@@ -8,7 +8,7 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
     NodeStateMessage, PanelItem, PanelNode, Presence,
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::polled_subscription, clock::Clock},
+    background_runtime::{background_work::source_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -236,7 +236,7 @@ impl PanelNode for PolicyFile {
         match message {
             PolicyFileMessage::Fetched(delivery) => {
                 if let PolicyFileAccess::ApiToken { policy_file, .. } = &mut self.access {
-                    policy_file.receive_polled(delivery, clock);
+                    policy_file.receive(delivery, clock);
                 }
                 NodeAction::None
             }
@@ -256,7 +256,7 @@ impl PanelNode for PolicyFile {
             (Liveness::Open, PolicyFileAccess::ApiToken { token_path, .. }) => self
                 .system_bus
                 .subscription(|bus| {
-                    polled_subscription(TailscalePolicyFileSource {
+                    source_subscription(TailscalePolicyFileSource {
                         system_bus: bus,
                         key_file: token_path.clone(),
                     })

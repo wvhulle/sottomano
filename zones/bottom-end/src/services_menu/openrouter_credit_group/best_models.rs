@@ -10,7 +10,7 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
     NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::polled_subscription, clock::Clock},
+    background_runtime::{background_work::source_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -230,7 +230,7 @@ impl PanelNode for BestModels {
     ) -> NodeAction<BestModelsMessage> {
         match message {
             BestModelsMessage::Rankings(delivery) => {
-                self.rankings.receive_polled(delivery, clock);
+                self.rankings.receive(delivery, clock);
                 NodeAction::None
             }
             BestModelsMessage::State(message) => {
@@ -253,7 +253,7 @@ impl PanelNode for BestModels {
             Liveness::Open | Liveness::Shown => self
                 .system_bus
                 .subscription(|bus| {
-                    polled_subscription(OpenRouterModelRankingsSource {
+                    source_subscription(OpenRouterModelRankingsSource {
                         system_bus: bus,
                         management_key: management_key.clone(),
                         price_caps: configured_price_caps(

@@ -9,7 +9,7 @@ use sottomano_panel_nodes::group_indicators::{
     },
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::polled_subscription, clock::Clock},
+    background_runtime::{background_work::source_subscription, clock::Clock},
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         hover_card_body::{
@@ -185,7 +185,7 @@ impl PanelNode for CopilotMeteredQuota {
     ) -> NodeAction<CopilotMeteredMessage> {
         match message {
             CopilotMeteredMessage::Metered(delivery) => {
-                self.metered.receive_polled(delivery, clock);
+                self.metered.receive(delivery, clock);
                 let Some(metered) = self.metered.get() else {
                     return NodeAction::None;
                 };
@@ -214,7 +214,7 @@ impl PanelNode for CopilotMeteredQuota {
             Liveness::Open | Liveness::Shown => self
                 .system_bus
                 .subscription(|bus| {
-                    polled_subscription(CopilotMeteredSource {
+                    source_subscription(CopilotMeteredSource {
                         system_bus: bus,
                         key_file: gh_auth_token.clone(),
                     })

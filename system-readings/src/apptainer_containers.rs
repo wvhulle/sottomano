@@ -5,15 +5,17 @@ use std::{
 };
 
 use bytesize::ByteSize;
+use futures::Stream;
 use procfs::process::Process;
 use rustix::fs::makedev;
 use sottomano_system_ids::{ProcessId, ProcessParent, UserId};
 use udev::{Device, DeviceType};
 
 use crate::{
-    PolledSource, Source,
+    PolledSource, ReadCadence, Source,
     blocking_background_work::blocking_poll,
     qemu_virtual_machines::procfs_qemu_processes::account_names_by_uid,
+    source_loops::poll_loop,
     system_protocol_clients::{
         procfs_process_scan::{ProcessOwner, ScannedProcess, scan_processes},
         sysfs_attribute_reads::FileReadError,
@@ -42,6 +44,18 @@ impl Source for ApptainerProbeSource {
     type SourceError = FileReadError;
 
     const NAME: &'static str = "Apptainer presence";
+
+    fn read_values(
+        self,
+    ) -> impl Stream<Item = Result<Self::Value, Self::SourceError>> + Send + 'static {
+        poll_loop(self)
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Polled {
+            period: Self::POLL_PERIOD,
+        }
+    }
 }
 
 impl PolledSource for ApptainerProbeSource {
@@ -73,6 +87,18 @@ impl Source for ApptainerContainerListingsSource {
     type SourceError = FileReadError;
 
     const NAME: &'static str = "Apptainer container names";
+
+    fn read_values(
+        self,
+    ) -> impl Stream<Item = Result<Self::Value, Self::SourceError>> + Send + 'static {
+        poll_loop(self)
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Polled {
+            period: Self::POLL_PERIOD,
+        }
+    }
 }
 
 impl PolledSource for ApptainerContainerListingsSource {
@@ -159,6 +185,18 @@ impl Source for ApptainerContainersSource {
     type SourceError = FileReadError;
 
     const NAME: &'static str = "Apptainer containers";
+
+    fn read_values(
+        self,
+    ) -> impl Stream<Item = Result<Self::Value, Self::SourceError>> + Send + 'static {
+        poll_loop(self)
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Polled {
+            period: Self::POLL_PERIOD,
+        }
+    }
 }
 
 impl PolledSource for ApptainerContainersSource {

@@ -1,6 +1,6 @@
 use std::{future::ready, num::NonZeroU32, sync::Arc};
 
-use futures::{Stream, StreamExt, TryFutureExt, stream, stream::FusedStream};
+use futures::{Stream, StreamExt, TryFutureExt, stream};
 use futures_rx::RxExt;
 use zbus::{
     Connection, MatchRule, Message, MessageStream,
@@ -12,7 +12,7 @@ use zbus::{
 };
 
 use crate::{
-    PushedSource, Source, StateChange,
+    ReadCadence, Source, StateChange,
     login_session_presence::{
         cgroup_inhibitor_app_names::InhibitorAppNames, inhibit_reason_text::InhibitReason,
     },
@@ -46,15 +46,16 @@ impl Source for ScreenSaverInhibitorsSource {
     type SourceError = BusReadError;
 
     const NAME: &'static str = "Idle inhibitors";
-}
 
-impl PushedSource for ScreenSaverInhibitorsSource {
-    fn pushed_values(
+    fn read_values(
         self,
-    ) -> impl FusedStream<Item = Result<ScreenSaverInhibitors, Self::SourceError>> + Send + 'static
-    {
+    ) -> impl Stream<Item = Result<ScreenSaverInhibitors, Self::SourceError>> + Send + 'static {
         let session_bus = self.session_bus;
         inhibitor_changes(session_bus).try_flatten_stream().fuse()
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Pushed
     }
 }
 

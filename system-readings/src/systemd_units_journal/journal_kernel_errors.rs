@@ -1,13 +1,13 @@
 use std::{collections::HashMap, io, time::SystemTime};
 
-use futures::{StreamExt, TryStreamExt, stream::FusedStream};
+use futures::{Stream, StreamExt, TryStreamExt};
 use serde::Deserialize;
 use serde_with::{DisplayFromStr, serde_as};
 use sottomano_toml_config::severity::Severity;
 use systemd::journal::Journal;
 
 use crate::{
-    PushedSource, Source,
+    ReadCadence, Source,
     system_protocol_clients::journal_follow::{
         EVENT_HORIZON, JournalEvent, JournalFollowError, journal_windows,
     },
@@ -22,16 +22,18 @@ impl Source for RepeatedKernelMessagesSource {
     type SourceError = JournalFollowError;
 
     const NAME: &'static str = "Kernel errors";
-}
 
-impl PushedSource for RepeatedKernelMessagesSource {
-    fn pushed_values(
+    fn read_values(
         self,
-    ) -> impl FusedStream<Item = Result<Vec<RepeatedKernelMessage>, Self::SourceError>> + Send + 'static
+    ) -> impl Stream<Item = Result<Vec<RepeatedKernelMessage>, Self::SourceError>> + Send + 'static
     {
         journal_windows::<KernelEntry>(())
             .map_ok(repeated_kernel_messages)
             .fuse()
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Pushed
     }
 }
 

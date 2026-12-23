@@ -5,7 +5,7 @@ use std::{
     time::{Duration, SystemTime},
 };
 
-use futures::{Stream, StreamExt, future::ready, stream, stream::FusedStream};
+use futures::{Stream, StreamExt, future::ready, stream};
 use inotify::{Inotify, WatchMask};
 use procfs::{
     ProcError,
@@ -17,7 +17,7 @@ use sottomano_pipewire_session::{
 };
 
 use crate::{
-    PushedSource, Source, SourcePresence,
+    ReadCadence, Source, SourcePresence,
     blocking_background_work::blocking,
     source_loops::{CarriedRead, ChangeTriggerStreams, RereadSchedule},
     system_protocol_clients::{
@@ -63,12 +63,10 @@ impl Source for CameraHoldersSource {
     type SourceError = CameraWatchFailure;
 
     const NAME: &'static str = "Camera devices";
-}
 
-impl PushedSource for CameraHoldersSource {
-    fn pushed_values(
+    fn read_values(
         self,
-    ) -> impl FusedStream<Item = Result<CameraHolders, Self::SourceError>> + Send + 'static {
+    ) -> impl Stream<Item = Result<CameraHolders, Self::SourceError>> + Send + 'static {
         let device_events = match armed_device_events() {
             Ok(device_events) => device_events.boxed(),
             Err(watch_failure) => {
@@ -96,6 +94,10 @@ impl PushedSource for CameraHoldersSource {
             )
             .boxed()
             .fuse()
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Pushed
     }
 }
 

@@ -9,10 +9,7 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
     CascadeGroup, DrawPlacement, Liveness, NodeAction, NodeStateMessage, PanelNode,
 };
 use sottomano_surfaces::{
-    background_runtime::{
-        background_work::{polled_subscription, pushed_subscription},
-        clock::Clock,
-    },
+    background_runtime::{background_work::source_subscription, clock::Clock},
     hover_cards::latest_source_value::LatestSourceValue,
 };
 use sottomano_system_readings::{
@@ -155,7 +152,7 @@ impl PanelNode for NetworkMenu {
                 .update(message, config, clock, ())
                 .map(NetworkMenuMessage::VpnTunnels),
             NetworkMenuMessage::RoutedGateways(delivery) => {
-                self.routed_gateways.receive_pushed(delivery);
+                self.routed_gateways.receive(delivery, clock);
                 match self.routed_gateways.get() {
                     Some(_) => self.gateway_latencies.inputs_found(),
                     None => self.gateway_latencies.inputs_missing(),
@@ -163,7 +160,7 @@ impl PanelNode for NetworkMenu {
                 NodeAction::None
             }
             NetworkMenuMessage::GatewayLatencies(delivery) => {
-                self.gateway_latencies.receive_polled(delivery, clock);
+                self.gateway_latencies.receive(delivery, clock);
                 NodeAction::None
             }
             NetworkMenuMessage::Shared(shared) => {
@@ -247,13 +244,13 @@ impl PanelNode for NetworkMenu {
             Subscription::batch([
                 self.system_bus
                     .subscription(|system_bus| {
-                        pushed_subscription(RoutedGatewaysSource { system_bus })
+                        source_subscription(RoutedGatewaysSource { system_bus })
                     })
                     .map(NetworkMenuMessage::RoutedGateways),
                 self.routed_gateways
                     .get()
                     .map_or_else(Subscription::none, |routed_gateways| {
-                        polled_subscription(GatewayLatenciesSource {
+                        source_subscription(GatewayLatenciesSource {
                             routed: routed_gateways.clone(),
                         })
                     })

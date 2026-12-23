@@ -14,7 +14,7 @@ use sottomano_panel_nodes::group_indicators::{
     },
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::polled_subscription, clock::Clock},
+    background_runtime::{background_work::source_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -202,7 +202,7 @@ impl PanelNode for MemoryGrowthTrend {
     ) -> NodeAction<MemoryGrowthMessage> {
         match message {
             MemoryGrowthMessage::Growth(delivery) => {
-                self.growth.receive_polled(delivery, clock);
+                self.growth.receive(delivery, clock);
                 let Some(growth) = self.growth.get() else {
                     return NodeAction::None;
                 };
@@ -225,7 +225,7 @@ impl PanelNode for MemoryGrowthTrend {
     ) -> Subscription<MemoryGrowthMessage> {
         match self.state.liveness(parent_state) {
             Liveness::Closed => Subscription::none(),
-            Liveness::Open | Liveness::Shown => polled_subscription(MemoryGrowthSource {
+            Liveness::Open | Liveness::Shown => source_subscription(MemoryGrowthSource {
                 trend_config: config
                     .panel_menus
                     .hardware

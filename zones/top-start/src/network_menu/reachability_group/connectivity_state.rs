@@ -8,7 +8,7 @@ use sottomano_panel_nodes::group_indicators::{
     },
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::pushed_subscription, clock::Clock},
+    background_runtime::{background_work::source_subscription, clock::Clock},
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         hover_card_body::{
@@ -125,7 +125,7 @@ impl PanelNode for UplinkState {
     ) -> NodeAction<UplinkStateMessage> {
         match message {
             UplinkStateMessage::Connectivity(delivery) => {
-                self.connectivity.receive_pushed(delivery);
+                self.connectivity.receive(delivery, clock);
                 let Some(uplink) = self.connectivity.get() else {
                     return NodeAction::None;
                 };
@@ -155,7 +155,7 @@ impl PanelNode for UplinkState {
             Liveness::Open | Liveness::Shown => self
                 .system_bus
                 .subscription(|system_bus| {
-                    pushed_subscription(UplinkConnectivitySource { system_bus })
+                    source_subscription(UplinkConnectivitySource { system_bus })
                 })
                 .map(UplinkStateMessage::Connectivity),
         }

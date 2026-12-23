@@ -179,7 +179,7 @@ impl PanelNode for GpuCoreClock {
     ) -> NodeAction<GpuCoreClockMessage> {
         match message {
             GpuCoreClockMessage::Clocks(delivery) => {
-                self.clocks.receive_polled(delivery, clock);
+                self.clocks.receive(delivery, clock);
                 NodeAction::None
             }
             GpuCoreClockMessage::State(message) => self.state.update(message, parent_state),

@@ -17,7 +17,7 @@ use sottomano_panel_nodes::{
     group_menus::group_menu_state::GroupMenuMessage,
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::push_polled_subscription, clock::Clock},
+    background_runtime::{background_work::source_subscription, clock::Clock},
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         hover_card_body::shown_hover_card::HoverCard, latest_source_value::LatestSourceValue,
@@ -269,7 +269,7 @@ impl PanelNode for MtpDeviceGroup {
                     }
                     None => MemberBaseline::Awaiting,
                 };
-                self.portable_devices.receive_push_polled(delivery, clock);
+                self.portable_devices.receive(delivery, clock);
                 let reconciled = self.reconcile_cards(config, clock);
                 let notices = self.membership_notices(&baseline, config);
                 NodeAction::Batch(
@@ -314,7 +314,7 @@ impl PanelNode for MtpDeviceGroup {
     ) -> Subscription<MtpDeviceMessage> {
         self.session_bus
             .subscription(|session_bus| {
-                push_polled_subscription(PortableMediaDevicesSource { session_bus })
+                source_subscription(PortableMediaDevicesSource { session_bus })
             })
             .map(MtpDeviceMessage::Discovered)
     }

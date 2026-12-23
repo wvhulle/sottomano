@@ -1,10 +1,10 @@
 use std::{env, path::PathBuf};
 
-use futures::{Stream, StreamExt, TryFutureExt, stream::FusedStream};
+use futures::{Stream, StreamExt, TryFutureExt};
 use zbus::{proxy, proxy::CacheProperties};
 
 use crate::{
-    PushedSource, Source,
+    ReadCadence, Source,
     backing_service_availability::Availability,
     source_loops::ChangeTriggerStreams,
     system_protocol_clients::{
@@ -78,15 +78,17 @@ impl Source for AutoBrightnessSource {
             }
         })
     }
-}
 
-impl PushedSource for AutoBrightnessSource {
-    fn pushed_values(
+    fn read_values(
         self,
-    ) -> impl FusedStream<Item = Result<AutoBrightness, Self::SourceError>> + Send + 'static {
+    ) -> impl Stream<Item = Result<AutoBrightness, Self::SourceError>> + Send + 'static {
         let session_bus = self.session_bus;
         let session_bus = session_bus.clone();
         calibration_changes(session_bus).try_flatten_stream().fuse()
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Pushed
     }
 }
 

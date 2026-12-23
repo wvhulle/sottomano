@@ -15,7 +15,7 @@ use sottomano_panel_nodes::group_indicators::{
     toggle_control::ToggleControl,
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::polled_subscription, clock::Clock},
+    background_runtime::{background_work::source_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -463,7 +463,7 @@ impl PanelNode for ComputeGroup {
     ) -> NodeAction<ComputeMessage> {
         match message {
             ComputeMessage::CpuClock(delivery) => {
-                self.cpu_clock.receive_polled(delivery, clock);
+                self.cpu_clock.receive(delivery, clock);
                 match self.cpu_clock.get() {
                     Some(cpu_clock) => self
                         .cpu_clock_limits
@@ -480,7 +480,7 @@ impl PanelNode for ComputeGroup {
                 }
             }
             ComputeMessage::CpuTemperature(delivery) => {
-                self.temperature.receive_polled(delivery, clock);
+                self.temperature.receive(delivery, clock);
                 match self.temperature.get() {
                     Some(temperature) => self
                         .cpu_temperature
@@ -499,11 +499,11 @@ impl PanelNode for ComputeGroup {
                 }
             }
             ComputeMessage::CoreLoads(delivery) => {
-                self.core_loads.receive_polled(delivery, clock);
+                self.core_loads.receive(delivery, clock);
                 NodeAction::None
             }
             ComputeMessage::CacheTraffic(delivery) => {
-                self.cache_traffic.receive_polled(delivery, clock);
+                self.cache_traffic.receive(delivery, clock);
                 NodeAction::None
             }
             ComputeMessage::CpuLoad(message) => self
@@ -578,8 +578,8 @@ impl PanelNode for ComputeGroup {
         .any(|liveness| *liveness != Liveness::Closed);
         let shared_readings = if readers_live {
             Subscription::batch([
-                polled_subscription(CpuClockSource).map(ComputeMessage::CpuClock),
-                polled_subscription(CpuTemperatureSource {
+                source_subscription(CpuClockSource).map(ComputeMessage::CpuClock),
+                source_subscription(CpuTemperatureSource {
                     config: config
                         .panel_menus
                         .hardware
@@ -588,8 +588,8 @@ impl PanelNode for ComputeGroup {
                         .clone(),
                 })
                 .map(ComputeMessage::CpuTemperature),
-                polled_subscription(CpuCoreLoadsSource).map(ComputeMessage::CoreLoads),
-                polled_subscription(L3CacheTrafficSource).map(ComputeMessage::CacheTraffic),
+                source_subscription(CpuCoreLoadsSource).map(ComputeMessage::CoreLoads),
+                source_subscription(L3CacheTrafficSource).map(ComputeMessage::CacheTraffic),
             ])
         } else {
             Subscription::none()

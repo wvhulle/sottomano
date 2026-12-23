@@ -1,4 +1,4 @@
-use futures::{Stream, StreamExt, TryFutureExt, stream, stream::FusedStream};
+use futures::{Stream, StreamExt, TryFutureExt, stream};
 use tokio::task::spawn_blocking;
 use zbus::{OwnedObjectPath, proxy::CacheProperties};
 use zbus_systemd::systemd1::{ManagerProxy, ServiceProxy};
@@ -8,7 +8,7 @@ use super::{
     ensure_subscribed, state_changed_at, systemd_signal,
 };
 use crate::{
-    PushedSource, Source,
+    ReadCadence, Source,
     source_loops::ChangeTriggerStreams,
     system_protocol_clients::{dbus_change_signals::change_triggers, dbus_desktop_buses::ScopeBus},
     systemd_units_journal::{
@@ -75,17 +75,19 @@ impl Source for FailedUnitsSource {
     type SourceError = zbus::Error;
 
     const NAME: &'static str = "Failed systemd units";
-}
 
-impl PushedSource for FailedUnitsSource {
-    fn pushed_values(
+    fn read_values(
         self,
-    ) -> impl FusedStream<Item = Result<FailedUnits, Self::SourceError>> + Send + 'static {
+    ) -> impl Stream<Item = Result<FailedUnits, Self::SourceError>> + Send + 'static {
         let scope = self.systemd_unit_scope;
         watch_failed(self.scope_bus.connection().clone(), scope)
             .try_flatten_stream()
             .map(move |listed| listed.map(|units| FailedUnits { units, scope }))
             .fuse()
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Pushed
     }
 }
 

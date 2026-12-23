@@ -1,12 +1,13 @@
 use std::path::PathBuf;
 
+use futures::Stream;
 use procfs::process::Process as Proc;
 use sottomano_compositor_model::{compositor_ids::WindowId, compositor_window_facts::WindowAppId};
 use sottomano_system_ids::ProcessId;
 use tokio::task::spawn_blocking;
 
 use crate::{
-    ReadOnceSource, Source,
+    ReadCadence, ReadOnceSource, Source,
     blocking_background_work::Panicked,
     desktop_windows_apps::{
         nix_store_packages::{
@@ -15,6 +16,7 @@ use crate::{
         },
         process_tree_inspection::Error,
     },
+    source_loops::read_once_loop,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -108,6 +110,16 @@ impl Source for InspectionSource {
     type SourceError = Error;
 
     const NAME: &'static str = "Package";
+
+    fn read_values(
+        self,
+    ) -> impl Stream<Item = Result<Self::Value, Self::SourceError>> + Send + 'static {
+        read_once_loop(self)
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::ReadOnce
+    }
 }
 
 impl ReadOnceSource for InspectionSource {

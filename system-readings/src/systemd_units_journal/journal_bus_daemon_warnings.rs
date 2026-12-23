@@ -1,13 +1,13 @@
 use std::{io, time::SystemTime};
 
-use futures::{StreamExt, stream::FusedStream};
+use futures::{Stream, StreamExt};
 use serde::Deserialize;
 use serde_with::{DisplayFromStr, serde_as};
 use sottomano_toml_config::severity::Severity;
 use systemd::journal::Journal;
 
 use crate::{
-    PushedSource, Source,
+    ReadCadence, Source,
     system_protocol_clients::journal_follow::{JournalEvent, JournalFollowError, journal_windows},
     systemd_units_journal::{SystemdUnitScope, journal_record_fields::JournalPriority},
 };
@@ -73,14 +73,15 @@ impl Source for BusDaemonWarningsSource {
     type SourceError = JournalFollowError;
 
     const NAME: &'static str = "Bus daemon warnings";
-}
 
-impl PushedSource for BusDaemonWarningsSource {
-    fn pushed_values(
+    fn read_values(
         self,
-    ) -> impl FusedStream<Item = Result<Vec<BusDaemonWarning>, Self::SourceError>> + Send + 'static
-    {
+    ) -> impl Stream<Item = Result<Vec<BusDaemonWarning>, Self::SourceError>> + Send + 'static {
         let daemon_journal = self.daemon_journal;
         journal_windows::<BusDaemonWarning>(daemon_journal).fuse()
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Pushed
     }
 }

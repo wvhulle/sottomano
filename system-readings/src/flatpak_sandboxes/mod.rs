@@ -4,13 +4,13 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use futures::{Stream, StreamExt, stream::FusedStream};
+use futures::{Stream, StreamExt};
 use procfs::{ProcError, process::Process};
 use serde::Deserialize;
 use sottomano_system_ids::ProcessId;
 
 use crate::{
-    PushedSource, Source,
+    ReadCadence, Source,
     blocking_background_work::blocking_poll,
     container_runtime_facts::{ContainerMemoryUse, ContainerStartTime},
     source_loops::{ChangeTriggerStreams, ChangeWatchFailure, ExitWatchedReading},
@@ -40,12 +40,10 @@ impl Source for FlatpakProbeSource {
     type SourceError = FileReadError;
 
     const NAME: &'static str = "Flatpak instance presence";
-}
 
-impl PushedSource for FlatpakProbeSource {
-    fn pushed_values(
+    fn read_values(
         self,
-    ) -> impl FusedStream<Item = Result<FlatpakProbe, Self::SourceError>> + Send + 'static {
+    ) -> impl Stream<Item = Result<FlatpakProbe, Self::SourceError>> + Send + 'static {
         flatpak_instance_changes()
             .exit_or_triggered_rereads(|| {
                 blocking_poll(|| {
@@ -59,6 +57,10 @@ impl PushedSource for FlatpakProbeSource {
                 })
             })
             .fuse()
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Pushed
     }
 }
 
@@ -157,12 +159,10 @@ impl Source for FlatpakSandboxListingsSource {
     type SourceError = FileReadError;
 
     const NAME: &'static str = "Flatpak app ids";
-}
 
-impl PushedSource for FlatpakSandboxListingsSource {
-    fn pushed_values(
+    fn read_values(
         self,
-    ) -> impl FusedStream<Item = Result<Vec<FlatpakSandboxListing>, Self::SourceError>> + Send + 'static
+    ) -> impl Stream<Item = Result<Vec<FlatpakSandboxListing>, Self::SourceError>> + Send + 'static
     {
         flatpak_instance_changes()
             .exit_or_triggered_rereads(|| {
@@ -178,6 +178,10 @@ impl PushedSource for FlatpakSandboxListingsSource {
                 })
             })
             .fuse()
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Pushed
     }
 }
 
@@ -211,13 +215,10 @@ impl Source for FlatpakSandboxesSource {
     type SourceError = FileReadError;
 
     const NAME: &'static str = "Flatpak sandboxes";
-}
 
-impl PushedSource for FlatpakSandboxesSource {
-    fn pushed_values(
+    fn read_values(
         self,
-    ) -> impl FusedStream<Item = Result<Vec<FlatpakSandbox>, Self::SourceError>> + Send + 'static
-    {
+    ) -> impl Stream<Item = Result<Vec<FlatpakSandbox>, Self::SourceError>> + Send + 'static {
         flatpak_instance_changes()
             .exit_or_triggered_rereads(|| {
                 blocking_poll(|| {
@@ -229,6 +230,10 @@ impl PushedSource for FlatpakSandboxesSource {
                 })
             })
             .fuse()
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Pushed
     }
 }
 

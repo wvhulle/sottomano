@@ -15,7 +15,7 @@ use sottomano_panel_nodes::{
     },
 };
 use sottomano_surfaces::{
-    background_runtime::background_work::SourceDelivery,
+    background_runtime::{background_work::SourceDelivery, clock::Clock},
     hover_cards::latest_source_value::LatestSourceValue,
 };
 use sottomano_system_readings::{
@@ -122,26 +122,30 @@ const fn custody_switch_position(controller_custody: ControllerCustody) -> Switc
 }
 
 impl GamepadState {
-    pub(super) fn receive_property(&mut self, reading: SteerPropertyReading) -> GroupReconciling {
+    pub(super) fn receive_property(
+        &mut self,
+        reading: SteerPropertyReading,
+        clock: Clock,
+    ) -> GroupReconciling {
         match reading {
             SteerPropertyReading::Controllers(outcome) => {
-                self.controllers.receive_pushed(*outcome);
+                self.controllers.receive(*outcome, clock);
                 GroupReconciling::Needed
             }
             SteerPropertyReading::Bindings(outcome) => {
-                self.bindings.receive_pushed(*outcome);
+                self.bindings.receive(*outcome, clock);
                 GroupReconciling::Needed
             }
             SteerPropertyReading::CompositorControllers(outcome) => {
-                self.compositor_controllers.receive_pushed(*outcome);
+                self.compositor_controllers.receive(*outcome, clock);
                 GroupReconciling::Unneeded
             }
             SteerPropertyReading::Discovery(outcome) => {
-                self.discovery.receive_pushed(*outcome);
+                self.discovery.receive(*outcome, clock);
                 GroupReconciling::Unneeded
             }
             SteerPropertyReading::RadioSurroundings(outcome) => {
-                self.radio_surroundings.receive_pushed(*outcome);
+                self.radio_surroundings.receive(*outcome, clock);
                 GroupReconciling::Unneeded
             }
         }

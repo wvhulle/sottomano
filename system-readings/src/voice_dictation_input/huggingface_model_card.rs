@@ -1,8 +1,10 @@
 use chrono::{DateTime, Utc};
+use futures::Stream;
 use serde::Deserialize;
 
 use crate::{
-    ReadOnceSource, Source,
+    ReadCadence, ReadOnceSource, Source,
+    source_loops::read_once_loop,
     system_protocol_clients::http_json_client::{self, HttpJsonClient},
 };
 
@@ -43,6 +45,16 @@ impl Source for HuggingFaceModelCardSource {
     type SourceError = http_json_client::Error;
 
     const NAME: &'static str = "On Hugging Face";
+
+    fn read_values(
+        self,
+    ) -> impl Stream<Item = Result<Self::Value, Self::SourceError>> + Send + 'static {
+        read_once_loop(self)
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::ReadOnce
+    }
 }
 
 impl ReadOnceSource for HuggingFaceModelCardSource {

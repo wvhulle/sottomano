@@ -1,4 +1,3 @@
-use futures::stream::FusedStream;
 mod audio_connect_failures;
 
 use futures::{Stream, StreamExt, future::ready, stream};
@@ -12,7 +11,7 @@ use sottomano_pipewire_session::{SessionEvent, session_events};
 
 pub use self::audio_connect_failures::AudioConnectError;
 use crate::{
-    PushedSource, Source,
+    ReadCadence, Source,
     backing_service_availability::{Availability, AvailabilityStreams},
     system_protocol_clients::inotify_file_presence::path_present,
 };
@@ -62,12 +61,10 @@ impl Source for AudioGraphSource {
             Availability::Unavailable => Err(AudioConnectError::SocketMissing),
         })
     }
-}
 
-impl PushedSource for AudioGraphSource {
-    fn pushed_values(
+    fn read_values(
         self,
-    ) -> impl FusedStream<Item = Result<AudioGraph, Self::SourceError>> + Send + 'static {
+    ) -> impl Stream<Item = Result<AudioGraph, Self::SourceError>> + Send + 'static {
         session_events()
             .scan(AudioGraph::default(), |graph, session_event| {
                 let next = match session_event {
@@ -88,5 +85,9 @@ impl PushedSource for AudioGraphSource {
             })
             .filter_map(ready)
             .fuse()
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Pushed
     }
 }

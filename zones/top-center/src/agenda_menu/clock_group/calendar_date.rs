@@ -9,13 +9,13 @@ use corredo::{
     popovers::{MenuRow, MenuRowContent},
     theming::text_color,
 };
-use iced::{Element, Subscription};
+use iced::{Element, Subscription, futures::Stream};
 use sottomano_panel_nodes::group_indicators::node_tree::{
     CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction, NodeStateMessage,
     NodeValue, PanelItem, PanelNode,
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::polled_subscription, clock::Clock},
+    background_runtime::{background_work::source_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -29,7 +29,9 @@ use sottomano_surfaces::{
     localized_text::localized_time::LocalizedTimeFormat,
     shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_figures},
 };
-use sottomano_system_readings::{PollAlignment, PolledSource, Source};
+use sottomano_system_readings::{
+    PollAlignment, PolledSource, ReadCadence, Source, source_loops::poll_loop,
+};
 use sottomano_toml_config::Config;
 
 const LOCAL_DATE_GLYPH: Phosphor = Phosphor::CalendarBlank(Weight::Regular);
@@ -47,6 +49,18 @@ impl Source for LocalDateSource {
     type SourceError = Infallible;
 
     const NAME: &'static str = "Local date";
+
+    fn read_values(
+        self,
+    ) -> impl Stream<Item = Result<Self::Value, Self::SourceError>> + Send + 'static {
+        poll_loop(self)
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Polled {
+            period: Self::POLL_PERIOD,
+        }
+    }
 }
 
 const DATE_CHECK_PERIOD: Duration = Duration::from_mins(1);
@@ -157,7 +171,7 @@ impl PanelNode for CalendarDate {
     ) -> NodeAction<CalendarDateMessage> {
         match message {
             CalendarDateMessage::Date(delivery) => {
-                self.date.receive_polled(delivery, clock);
+                self.date.receive(delivery, clock);
                 NodeAction::None
             }
             CalendarDateMessage::State(message) => self.state.update(message, parent_state),
@@ -172,7 +186,7 @@ impl PanelNode for CalendarDate {
         match self.state.liveness(parent_state) {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Shown => {
-                polled_subscription(LocalDateSource).map(CalendarDateMessage::Date)
+                source_subscription(LocalDateSource).map(CalendarDateMessage::Date)
             }
         }
     }

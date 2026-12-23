@@ -16,10 +16,7 @@ use sottomano_panel_nodes::group_indicators::{
     slider_control::{ControlMessage, SliderShownIndicator},
 };
 use sottomano_surfaces::{
-    background_runtime::{
-        background_work::{polled_subscription, pushed_subscription},
-        clock::Clock,
-    },
+    background_runtime::{background_work::source_subscription, clock::Clock},
     hover_cards::{
         hover_card_body::{Section, shown_hover_card::HoverCard},
         latest_source_value::LatestSourceValue,
@@ -75,12 +72,12 @@ impl PowerProfile {
     pub fn status_feeds(system_bus: &BusLink<SystemBus>) -> Subscription<PowerProfileMessage> {
         Subscription::batch([
             system_bus
-                .subscription(|system_bus| pushed_subscription(ProfileStatusSource { system_bus }))
+                .subscription(|system_bus| source_subscription(ProfileStatusSource { system_bus }))
                 .map(|delivery| {
                     PowerProfileMessage::Control(ProfileControlMessage::Status(delivery))
                 }),
             system_bus
-                .subscription(|system_bus| polled_subscription(ConditionsSource { system_bus }))
+                .subscription(|system_bus| source_subscription(ConditionsSource { system_bus }))
                 .map(|delivery| {
                     PowerProfileMessage::Control(ProfileControlMessage::Conditions(delivery))
                 }),
@@ -209,7 +206,7 @@ impl PanelNode for PowerProfile {
                     .into()
             }
             PowerProfileMessage::CpuTuning(delivery) => {
-                self.cpu_tuning.receive_pushed(delivery);
+                self.cpu_tuning.receive(delivery, clock);
                 NodeAction::None
             }
             PowerProfileMessage::State(message @ NodeStateMessage::GroupChanged) => {
@@ -236,7 +233,7 @@ impl PanelNode for PowerProfile {
             Liveness::Open => Subscription::batch([
                 Self::status_feeds(&self.system_bus),
                 self.system_bus
-                    .subscription(|system_bus| pushed_subscription(CpuTuningSource { system_bus }))
+                    .subscription(|system_bus| source_subscription(CpuTuningSource { system_bus }))
                     .map(PowerProfileMessage::CpuTuning),
             ]),
         }

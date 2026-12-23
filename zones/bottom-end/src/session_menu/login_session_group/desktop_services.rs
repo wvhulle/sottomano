@@ -10,7 +10,7 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
     NodeStateMessage, NodeValue, PanelItem, PanelNode,
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::pushed_subscription, clock::Clock},
+    background_runtime::{background_work::source_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -140,12 +140,12 @@ impl PanelNode for DesktopServicesRow {
         &mut self,
         message: DesktopServicesMessage,
         _config: &Config,
-        _clock: Clock,
+        clock: Clock,
         parent_state: Self::ParentState<'_>,
     ) -> NodeAction<DesktopServicesMessage> {
         match message {
             DesktopServicesMessage::GraphicalTarget(delivery) => {
-                self.graphical_target.receive_pushed(delivery);
+                self.graphical_target.receive(delivery, clock);
                 NodeAction::None
             }
             DesktopServicesMessage::State(message) => {
@@ -164,7 +164,7 @@ impl PanelNode for DesktopServicesRow {
             Liveness::Open => self
                 .session_bus
                 .subscription(|session_bus| {
-                    pushed_subscription(GraphicalSessionTargetSource { session_bus })
+                    source_subscription(GraphicalSessionTargetSource { session_bus })
                 })
                 .map(DesktopServicesMessage::GraphicalTarget),
             Liveness::Shown | Liveness::Closed => Subscription::none(),

@@ -2,7 +2,7 @@ use std::marker::PhantomData;
 
 use corredo::engagement::Engagement;
 use sottomano_panel_nodes::group_indicators::node_tree::{BusLink, CardedNode};
-use sottomano_surfaces::background_runtime::background_work::polled_subscription;
+use sottomano_surfaces::background_runtime::background_work::source_subscription;
 use sottomano_system_readings::{
     ai_usage_spend::{
         openrouter_credits::{OpenRouterSpendSource, OpenRouterStrictBudgetSource},
@@ -243,7 +243,7 @@ impl PanelNode for OpenRouterCreditGroup {
     ) -> NodeAction<OpenRouterCreditMessage> {
         match message {
             OpenRouterCreditMessage::Spend(delivery) => {
-                self.spend.receive_polled(delivery, clock);
+                self.spend.receive(delivery, clock);
                 let Some(spend) = self.spend.get() else {
                     return NodeAction::None;
                 };
@@ -319,7 +319,7 @@ impl PanelNode for OpenRouterCreditGroup {
                 let budget = &config.panel_menus.services.openrouter_credit;
                 self.system_bus
                     .subscription(|bus| {
-                        polled_subscription(OpenRouterSpendSource {
+                        source_subscription(OpenRouterSpendSource {
                             system_bus: bus,
                             open_router_account: OpenRouterAccount {
                                 management_key: management_key.clone(),

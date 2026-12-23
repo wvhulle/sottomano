@@ -17,7 +17,7 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
     NodeValue, PanelNode, RestoredStates,
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::polled_subscription, clock::Clock},
+    background_runtime::{background_work::source_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -328,7 +328,7 @@ impl PanelNode for StorageSpaceGroup {
     ) -> Subscription<StorageSpaceMessage> {
         let card_feeds = self.cards.iter().map(|(mount_point, card)| {
             let usage = if usage_readers_live(card) {
-                polled_subscription(FilesystemUsageSource {
+                source_subscription(FilesystemUsageSource {
                     filesystem_mount: card.mount.clone(),
                 })
                 .with(mount_point.clone())
@@ -343,7 +343,7 @@ impl PanelNode for StorageSpaceGroup {
             };
             let subvolume_usage =
                 if card.mount.fs_type == BCACHEFS_FS_TYPE && subvolume_readers_live(card) {
-                    polled_subscription(BcachefsSubvolumeUsageSource {
+                    source_subscription(BcachefsSubvolumeUsageSource {
                         filesystem_mount: card.mount.clone(),
                     })
                     .with(mount_point.clone())

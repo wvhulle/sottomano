@@ -41,7 +41,8 @@ use sottomano_panel_nodes::{
     menu_update::ScreenOffOverride,
 };
 use sottomano_surfaces::{
-    background_runtime::sqlite_singleton_flag, hover_cards::latest_source_value::LatestSourceValue,
+    background_runtime::{clock::Clock, sqlite_singleton_flag},
+    hover_cards::latest_source_value::LatestSourceValue,
 };
 use sottomano_system_readings::{
     login_session_presence::{
@@ -170,8 +171,9 @@ impl IdleChainState {
     pub fn receive_sleep_obstacles(
         &mut self,
         delivery: Result<SleepObstacles, <SleepObstaclesSource as Source>::SourceError>,
+        clock: Clock,
     ) -> Task<IdlePauseMessage> {
-        self.sleep_obstacles.receive_pushed(delivery);
+        self.sleep_obstacles.receive(delivery, clock);
         let hibernate_availability =
             self.sleep_obstacles
                 .get()
@@ -191,8 +193,9 @@ impl IdleChainState {
             ScreenSaverInhibitors,
             <ScreenSaverInhibitorsSource as Source>::SourceError,
         >,
+        clock: Clock,
     ) {
-        self.idle_inhibitors.receive_pushed(delivery);
+        self.idle_inhibitors.receive(delivery, clock);
         self.refresh_pause_blockers();
     }
 
@@ -202,8 +205,9 @@ impl IdleChainState {
             CompositorIdleInhibition,
             <CompositorIdleInhibitionSource as Source>::SourceError,
         >,
+        clock: Clock,
     ) {
-        self.idle_inhibition.receive_pushed(delivery);
+        self.idle_inhibition.receive(delivery, clock);
         self.refresh_pause_blockers();
     }
 

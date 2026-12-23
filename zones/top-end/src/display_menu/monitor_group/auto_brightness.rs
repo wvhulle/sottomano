@@ -13,7 +13,7 @@ use sottomano_panel_nodes::group_indicators::{
     toggle_control::{ToggleControl, ToggleMessage, ToggleableSource},
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::pushed_subscription, clock::Clock},
+    background_runtime::{background_work::source_subscription, clock::Clock},
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::hover_card_body::{Section, shown_hover_card::HoverCard},
     indicator_group_identity::NodeName,
@@ -135,13 +135,13 @@ impl PanelNode for AutoBrightnessSwitch {
         &mut self,
         message: AutoBrightnessMessage,
         _config: &Config,
-        _clock: Clock,
+        clock: Clock,
         parent_state: Self::ParentState<'_>,
     ) -> NodeAction<AutoBrightnessMessage> {
         match message {
             AutoBrightnessMessage::Toggle(toggle_message) => self
                 .toggle
-                .update_pushed(toggle_message)
+                .update(toggle_message, clock)
                 .map(AutoBrightnessMessage::Toggle)
                 .into(),
             AutoBrightnessMessage::Pressed => {
@@ -178,7 +178,7 @@ impl PanelNode for AutoBrightnessSwitch {
                 .session_bus
                 .subscription(|session_bus| {
                     self.system_bus.subscription(|system_bus| {
-                        pushed_subscription(AutoBrightnessSource {
+                        source_subscription(AutoBrightnessSource {
                             session_bus,
                             system_bus,
                         })

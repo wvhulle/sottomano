@@ -5,7 +5,7 @@ use std::{
 };
 
 use chrono::NaiveDateTime;
-use futures::{StreamExt, TryStreamExt, stream, stream::FusedStream};
+use futures::{Stream, StreamExt, TryStreamExt, stream};
 use procfs::{ProcError, process::Process};
 use sottomano_system_ids::ProcessId;
 
@@ -15,7 +15,7 @@ use super::{
     steam_log_lines::{LogLineShape, SteamAppId, game_process_log_lines::GameProcessLogLine},
     steam_root_location::{SteamClientPresence, SteamFollowFailure, SteamRoot},
 };
-use crate::{PushedSource, Source};
+use crate::{ReadCadence, Source};
 
 const GAME_PROCESS_LOG_FILE: &str = "gameprocess_log.txt";
 
@@ -132,13 +132,10 @@ impl Source for RunningSteamGamesSource {
     type SourceError = SteamFollowFailure;
 
     const NAME: &'static str = "running Steam games";
-}
 
-impl PushedSource for RunningSteamGamesSource {
-    fn pushed_values(
+    fn read_values(
         self,
-    ) -> impl FusedStream<Item = Result<RunningSteamGames, Self::SourceError>> + Send + 'static
-    {
+    ) -> impl Stream<Item = Result<RunningSteamGames, Self::SourceError>> + Send + 'static {
         stream::once(ready(
             SteamRoot::located().ok_or(SteamFollowFailure::NotInstalled),
         ))
@@ -162,5 +159,9 @@ impl PushedSource for RunningSteamGamesSource {
         })
         .try_flatten()
         .fuse()
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Pushed
     }
 }

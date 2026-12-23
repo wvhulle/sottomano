@@ -435,11 +435,11 @@ impl PanelNode for DiskDriveCard {
     ) -> NodeAction<DiskDriveMessage> {
         match message {
             DiskDriveMessage::Space(delivery) => {
-                self.space.receive_polled(*delivery, clock);
+                self.space.receive(*delivery, clock);
                 self.receive_space(config, clock)
             }
             DiskDriveMessage::Activity(delivery) => {
-                self.activity.receive_polled(delivery, clock);
+                self.activity.receive(delivery, clock);
                 NodeAction::None
             }
             DiskDriveMessage::DiskSpace(message) => self

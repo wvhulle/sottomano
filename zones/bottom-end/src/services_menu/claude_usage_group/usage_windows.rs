@@ -12,7 +12,7 @@ use sottomano_panel_nodes::group_indicators::{
     },
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::polled_subscription, clock::Clock},
+    background_runtime::{background_work::source_subscription, clock::Clock},
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         hover_card_body::{
@@ -260,7 +260,7 @@ impl PanelNode for UsageWindowsRow {
     ) -> NodeAction<UsageWindowsMessage> {
         match message {
             UsageWindowsMessage::Windows(delivery) => {
-                self.windows.receive_polled(*delivery, clock);
+                self.windows.receive(*delivery, clock);
                 let Some(windows) = self.windows.get() else {
                     return NodeAction::None;
                 };
@@ -289,7 +289,7 @@ impl PanelNode for UsageWindowsRow {
             Liveness::Open | Liveness::Shown => self
                 .system_bus
                 .subscription(|bus| {
-                    polled_subscription(ClaudeUsageWindowsSource {
+                    source_subscription(ClaudeUsageWindowsSource {
                         system_bus: bus,
                         key_file: credentials.clone(),
                     })

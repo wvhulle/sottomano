@@ -23,7 +23,10 @@ use crate::{
 
 pub mod mount_compression_options;
 
+use futures::Stream;
 use mount_compression_options::Compression;
+
+use crate::{ReadCadence, source_loops::poll_loop};
 
 const BLOCK_FILESYSTEM_DISCOVERY_POLLING: Duration = Duration::from_secs(60);
 
@@ -86,6 +89,18 @@ impl Source for BlockFilesystemDiscoverySource {
     type SourceError = FileReadError;
 
     const NAME: &'static str = "Mounted filesystems";
+
+    fn read_values(
+        self,
+    ) -> impl Stream<Item = Result<Self::Value, Self::SourceError>> + Send + 'static {
+        poll_loop(self)
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Polled {
+            period: Self::POLL_PERIOD,
+        }
+    }
 }
 
 impl PolledSource for BlockFilesystemDiscoverySource {

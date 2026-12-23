@@ -1,7 +1,7 @@
 use corredo::engagement::Engagement;
 use sottomano_panel_nodes::group_indicators::node_tree::{BusLink, CardedNode, NodeValue};
 use sottomano_surfaces::{
-    background_runtime::background_work::pushed_subscription,
+    background_runtime::background_work::source_subscription,
     hover_cards::hover_card_body::shown_hover_card::HoverCard,
 };
 use sottomano_system_readings::{Source, system_protocol_clients::dbus_desktop_buses::SystemBus};
@@ -329,7 +329,7 @@ impl PanelNode for WallpaperGroup {
     ) -> NodeAction<WallpaperMessage> {
         match message {
             WallpaperMessage::Lookup(delivery) => {
-                self.lookup.receive_pushed(*delivery);
+                self.lookup.receive(*delivery, clock);
                 NodeAction::None
             }
             WallpaperMessage::WallpaperLookup(message) => self
@@ -391,7 +391,7 @@ impl PanelNode for WallpaperGroup {
         if readers_live {
             self.system_bus
                 .subscription(|bus| {
-                    pushed_subscription(WallpaperLookupSource {
+                    source_subscription(WallpaperLookupSource {
                         system_bus: bus,
                         key_file: unsplash_key.clone(),
                     })

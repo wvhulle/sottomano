@@ -2,7 +2,7 @@ use std::borrow::Cow;
 
 use iced::{Subscription, Task};
 use sottomano_surfaces::{
-    background_runtime::{background_work::pushed_subscription, clock::Clock},
+    background_runtime::{background_work::source_subscription, clock::Clock},
     glyph_icons::phosphor::Phosphor,
     hover_cards::{
         hover_card_body::{Section, SectionBody, dictionary_table},
@@ -152,7 +152,7 @@ impl UnitSwitch {
 
     pub fn subscription(&self) -> Subscription<UnitSwitchMessage> {
         match &self.scope_bus {
-            BusLink::Connected(scope_bus) => pushed_subscription(UnitActiveStateSource {
+            BusLink::Connected(scope_bus) => source_subscription(UnitActiveStateSource {
                 scope_bus: scope_bus.clone(),
                 scoped_systemd_unit: self.unit.clone(),
             })
@@ -161,10 +161,10 @@ impl UnitSwitch {
         }
     }
 
-    pub fn update(&mut self, message: UnitSwitchMessage, _clock: Clock) -> Task<UnitSwitchMessage> {
+    pub fn update(&mut self, message: UnitSwitchMessage, clock: Clock) -> Task<UnitSwitchMessage> {
         match message {
             UnitSwitchMessage::ActiveState(delivery) => {
-                self.active_state.receive_pushed(delivery);
+                self.active_state.receive(delivery, clock);
                 Task::none()
             }
             UnitSwitchMessage::Requested {

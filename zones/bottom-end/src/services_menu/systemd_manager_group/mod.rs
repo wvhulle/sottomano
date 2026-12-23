@@ -1,6 +1,6 @@
 use corredo::engagement::Engagement;
 use sottomano_panel_nodes::group_indicators::node_tree::{BusLink, CardedNode};
-use sottomano_surfaces::background_runtime::background_work::pushed_subscription;
+use sottomano_surfaces::background_runtime::background_work::source_subscription;
 use sottomano_system_readings::{
     system_protocol_clients::dbus_desktop_buses::{SessionBus, SystemBus},
     systemd_units_journal::{
@@ -293,7 +293,7 @@ impl PanelNode for SystemdManagerGroup {
     ) -> NodeAction<SystemdManagerMessage> {
         match message {
             SystemdManagerMessage::Boot(delivery) => {
-                self.boot.receive_pushed(delivery);
+                self.boot.receive(delivery, clock);
                 let Some(timeline) = self.boot.get() else {
                     return NodeAction::None;
                 };
@@ -391,7 +391,7 @@ impl PanelNode for SystemdManagerGroup {
             self.session_bus
                 .subscription(|session_bus| {
                     self.system_bus.subscription(|system_bus| {
-                        pushed_subscription(BootTimelineSource {
+                        source_subscription(BootTimelineSource {
                             session_bus,
                             system_bus,
                             slow_unit: systemd_manager.slow_boot_unit,

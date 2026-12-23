@@ -4,9 +4,10 @@ use futures::{Stream, StreamExt, stream};
 use udev::{Device, Enumerator};
 
 use crate::{
-    ReadOnceSource, Source,
+    ReadCadence, ReadOnceSource, Source,
     backing_service_availability::Availability,
     blocking_background_work::blocking_poll,
+    source_loops::read_once_loop,
     system_protocol_clients::{
         sysfs_attribute_reads::{FileReadError, KernelReportError},
         udev_device_attributes::DeviceAttributes,
@@ -111,6 +112,16 @@ impl Source for X3dCachePreferenceSource {
             Availability::Available => Ok(()),
             Availability::Unavailable => Err(FileReadError::Missing("X3D cache mode file")),
         })
+    }
+
+    fn read_values(
+        self,
+    ) -> impl Stream<Item = Result<Self::Value, Self::SourceError>> + Send + 'static {
+        read_once_loop(self)
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::ReadOnce
     }
 }
 

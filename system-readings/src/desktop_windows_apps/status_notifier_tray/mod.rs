@@ -4,7 +4,7 @@ use std::{
     sync::{Arc, PoisonError},
 };
 
-use futures::{Stream, StreamExt, TryStreamExt, stream, stream::FusedStream};
+use futures::{Stream, StreamExt, TryStreamExt, stream};
 use image::RgbaImage;
 pub use system_tray::item::Status;
 use system_tray::{
@@ -15,7 +15,7 @@ use tokio_stream::wrappers::{BroadcastStream, errors::BroadcastStreamRecvError};
 use zbus::{fdo::DBusProxy, names::BusName};
 
 use crate::{
-    PushedSource, Source,
+    Source,
     desktop_windows_apps::application_menu_nodes::{MenuNode, tray_menu_nodes},
     non_empty_text::non_empty,
     system_protocol_clients::dbus_desktop_buses::{OwnerProcess, SessionBus},
@@ -28,6 +28,8 @@ mod tray_item_pixmaps;
 pub use tray_host_failures::TrayHostFailure;
 pub(crate) use tray_item_pixmaps::capped_to_side_limit;
 use tray_item_pixmaps::tray_item_icon;
+
+use crate::ReadCadence;
 
 const OWNER_LOOKUPS_IN_FLIGHT: usize = 16;
 
@@ -268,12 +270,10 @@ impl Source for TrayItemsSource {
     type SourceError = TrayHostFailure;
 
     const NAME: &'static str = "Tray";
-}
 
-impl PushedSource for TrayItemsSource {
-    fn pushed_values(
+    fn read_values(
         self,
-    ) -> impl FusedStream<Item = Result<Vec<TrayItem>, Self::SourceError>> + Send + 'static {
+    ) -> impl Stream<Item = Result<Vec<TrayItem>, Self::SourceError>> + Send + 'static {
         let session_bus = self.session_bus;
         updates(&session_bus)
             .filter_map(|update| {
@@ -284,6 +284,10 @@ impl PushedSource for TrayItemsSource {
                 })
             })
             .fuse()
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Pushed
     }
 }
 

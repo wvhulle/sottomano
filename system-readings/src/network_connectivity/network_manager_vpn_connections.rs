@@ -1,8 +1,8 @@
-use futures::{Stream, StreamExt, stream::FusedStream, try_join};
+use futures::{Stream, StreamExt, try_join};
 use zbus::{Connection, OwnedObjectPath};
 
 use crate::{
-    PushedSource, Source,
+    ReadCadence, Source,
     backing_service_availability::Availability,
     network_connectivity::{
         network_manager_proxies::{
@@ -237,15 +237,16 @@ impl Source for NetworkManagerVpnsSource {
             }
         })
     }
-}
 
-impl PushedSource for NetworkManagerVpnsSource {
-    fn pushed_values(
+    fn read_values(
         self,
-    ) -> impl FusedStream<Item = Result<NetworkManagerVpns, Self::SourceError>> + Send + 'static
-    {
+    ) -> impl Stream<Item = Result<NetworkManagerVpns, Self::SourceError>> + Send + 'static {
         let system_bus = self.system_bus;
         let system = system_bus.connection;
         nm_samples(system.clone(), WATCHED_VPN_PROPERTIES, read).fuse()
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Pushed
     }
 }

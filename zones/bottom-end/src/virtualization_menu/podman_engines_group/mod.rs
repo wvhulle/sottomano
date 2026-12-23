@@ -13,7 +13,7 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
     PanelItem, PanelNode, PinState, RestoredStates,
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::push_polled_subscription, clock::Clock},
+    background_runtime::{background_work::source_subscription, clock::Clock},
     glyph_icons::{icon_glyph::IconGlyph, simple_icons::SimpleIcon},
     hover_cards::{
         hover_card_body::shown_hover_card::HoverCard, latest_source_value::LatestSourceValue,
@@ -285,7 +285,7 @@ impl PanelNode for PodmanEnginesGroup {
     ) -> NodeAction<PodmanEnginesMessage> {
         match message {
             PodmanEnginesMessage::Services(scoped_commands) => {
-                self.services.receive_pushed(scoped_commands);
+                self.services.receive(scoped_commands, clock);
                 self.adopt_discovered();
                 self.reconcile_containers()
             }
@@ -293,7 +293,7 @@ impl PanelNode for PodmanEnginesGroup {
                 self.readouts
                     .entry(socket_path)
                     .or_default()
-                    .receive_push_polled(delivery, clock);
+                    .receive(delivery, clock);
                 self.reconcile_containers()
             }
             PodmanEnginesMessage::Container(name, message) => {
@@ -349,7 +349,7 @@ impl PanelNode for PodmanEnginesGroup {
                     &self.system_bus,
                 )
                 .subscription(|scope_bus| {
-                    push_polled_subscription(EngineListingSource {
+                    source_subscription(EngineListingSource {
                         scope_bus,
                         discovered_podman_engine: engine.clone(),
                     })

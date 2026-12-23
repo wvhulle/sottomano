@@ -13,10 +13,7 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
     PanelItem, PanelNode, PinState, RestoredStates,
 };
 use sottomano_surfaces::{
-    background_runtime::{
-        background_work::{push_polled_subscription, pushed_subscription},
-        clock::Clock,
-    },
+    background_runtime::{background_work::source_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -319,12 +316,12 @@ impl PanelNode for VpnTunnelsGroup {
     ) -> NodeAction<VpnTunnelsMessage> {
         match message {
             VpnTunnelsMessage::Wireguard(delivery) => {
-                self.wireguard.receive_push_polled(delivery, clock);
+                self.wireguard.receive(delivery, clock);
                 self.reconcile_tunnels();
                 NodeAction::None
             }
             VpnTunnelsMessage::NetworkManagerVpns(delivery) => {
-                self.network_manager_vpns.receive_pushed(delivery);
+                self.network_manager_vpns.receive(delivery, clock);
                 self.reconcile_connections();
                 NodeAction::None
             }
@@ -379,13 +376,11 @@ impl PanelNode for VpnTunnelsGroup {
         Subscription::batch(
             [
                 self.system_bus
-                    .subscription(|system_bus| {
-                        push_polled_subscription(WireguardSource { system_bus })
-                    })
+                    .subscription(|system_bus| source_subscription(WireguardSource { system_bus }))
                     .map(VpnTunnelsMessage::Wireguard),
                 self.system_bus
                     .subscription(|system_bus| {
-                        pushed_subscription(NetworkManagerVpnsSource { system_bus })
+                        source_subscription(NetworkManagerVpnsSource { system_bus })
                     })
                     .map(VpnTunnelsMessage::NetworkManagerVpns),
             ]

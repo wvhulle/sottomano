@@ -1,4 +1,4 @@
-use futures::{Stream, StreamExt, TryFutureExt, stream::FusedStream};
+use futures::{Stream, StreamExt, TryFutureExt};
 use gamepad_steer_proxy::{
     compositor_custody::CompositorControllers,
     connected_controllers::{ConnectedControllers, DeviceDiscovery},
@@ -12,7 +12,7 @@ use gamepad_steer_proxy::{
 };
 
 use crate::{
-    PushedSource, Source,
+    ReadCadence, Source,
     backing_service_availability::AvailabilityStreams,
     system_protocol_clients::dbus_desktop_buses::{BusReadError, SessionBus, name_owned},
 };
@@ -66,18 +66,19 @@ impl Source for ConnectedControllersSource {
     type SourceError = BusReadError;
 
     const NAME: &'static str = "Gamepads";
-}
 
-impl PushedSource for ConnectedControllersSource {
-    fn pushed_values(
+    fn read_values(
         self,
-    ) -> impl FusedStream<Item = Result<ConnectedControllers, Self::SourceError>> + Send + 'static
-    {
+    ) -> impl Stream<Item = Result<ConnectedControllers, Self::SourceError>> + Send + 'static {
         let session_bus = self.session_bus;
         steer_property_values(session_bus, |proxy| async move {
             followed_controllers(&proxy).await
         })
         .fuse()
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Pushed
     }
 }
 
@@ -91,18 +92,19 @@ impl Source for GamepadBindingsConfigSource {
     type SourceError = BusReadError;
 
     const NAME: &'static str = "Gamepad bindings";
-}
 
-impl PushedSource for GamepadBindingsConfigSource {
-    fn pushed_values(
+    fn read_values(
         self,
-    ) -> impl FusedStream<Item = Result<GamepadBindingsConfig, Self::SourceError>> + Send + 'static
-    {
+    ) -> impl Stream<Item = Result<GamepadBindingsConfig, Self::SourceError>> + Send + 'static {
         let session_bus = self.session_bus;
         steer_property_values(session_bus, |proxy| async move {
             followed_bindings(&proxy).await
         })
         .fuse()
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Pushed
     }
 }
 
@@ -116,18 +118,19 @@ impl Source for CompositorControllersSource {
     type SourceError = BusReadError;
 
     const NAME: &'static str = "Compositor controllers";
-}
 
-impl PushedSource for CompositorControllersSource {
-    fn pushed_values(
+    fn read_values(
         self,
-    ) -> impl FusedStream<Item = Result<CompositorControllers, Self::SourceError>> + Send + 'static
-    {
+    ) -> impl Stream<Item = Result<CompositorControllers, Self::SourceError>> + Send + 'static {
         let session_bus = self.session_bus;
         steer_property_values(session_bus, |proxy| async move {
             followed_compositor_controllers(&proxy).await
         })
         .fuse()
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Pushed
     }
 }
 
@@ -141,17 +144,19 @@ impl Source for DeviceDiscoverySource {
     type SourceError = BusReadError;
 
     const NAME: &'static str = "Gamepad discovery";
-}
 
-impl PushedSource for DeviceDiscoverySource {
-    fn pushed_values(
+    fn read_values(
         self,
-    ) -> impl FusedStream<Item = Result<DeviceDiscovery, Self::SourceError>> + Send + 'static {
+    ) -> impl Stream<Item = Result<DeviceDiscovery, Self::SourceError>> + Send + 'static {
         let session_bus = self.session_bus;
         steer_property_values(session_bus, |proxy| async move {
             followed_discovery(&proxy).await
         })
         .fuse()
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Pushed
     }
 }
 
@@ -165,17 +170,18 @@ impl Source for RadioSurroundingsSource {
     type SourceError = BusReadError;
 
     const NAME: &'static str = "Gamepad radio surroundings";
-}
 
-impl PushedSource for RadioSurroundingsSource {
-    fn pushed_values(
+    fn read_values(
         self,
-    ) -> impl FusedStream<Item = Result<RadioSurroundings, Self::SourceError>> + Send + 'static
-    {
+    ) -> impl Stream<Item = Result<RadioSurroundings, Self::SourceError>> + Send + 'static {
         let session_bus = self.session_bus;
         steer_property_values(session_bus, |proxy| async move {
             followed_radio_surroundings(&proxy).await
         })
         .fuse()
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Pushed
     }
 }

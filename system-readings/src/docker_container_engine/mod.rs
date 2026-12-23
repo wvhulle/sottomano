@@ -11,7 +11,7 @@ use futures::{Stream, StreamExt, stream::FusedStream};
 use serde::Deserialize;
 
 use crate::{
-    PushPolledSource, PushedSource, Source,
+    PushPolledSource, ReadCadence, Source,
     backing_service_availability::Availability,
     blocking_background_work::PreparedOnce,
     container_run_state::ContainerRunState,
@@ -22,7 +22,10 @@ use crate::{
         },
         systemd_service_engine_discovery::EngineOwner,
     },
-    source_loops::{ChangeTriggerStreams, RereadSchedule, SamplingNeed, debounced},
+    source_loops::{
+        ChangeTriggerStreams, RereadSchedule, SamplingNeed, debounced, push_poll_cadence,
+        push_poll_loop,
+    },
     system_protocol_clients::{
         http_json_client::UnixSocketJsonClient, inotify_file_presence::path_present,
     },
@@ -145,13 +148,10 @@ impl Source for DockerEngineProbeSource {
     type SourceError = Infallible;
 
     const NAME: &'static str = "Docker engine presence";
-}
 
-impl PushedSource for DockerEngineProbeSource {
-    fn pushed_values(
+    fn read_values(
         self,
-    ) -> impl FusedStream<Item = Result<DockerEngineProbe, Self::SourceError>> + Send + 'static
-    {
+    ) -> impl Stream<Item = Result<DockerEngineProbe, Self::SourceError>> + Send + 'static {
         let socket_path = self.socket_path;
         path_present(socket_path)
             .map(|presence| {
@@ -160,6 +160,10 @@ impl PushedSource for DockerEngineProbeSource {
                 })
             })
             .fuse()
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Pushed
     }
 }
 
@@ -203,13 +207,10 @@ impl Source for DockerEngineListingSource {
             Availability::Unavailable => Err(EngineReadError::SocketMissing),
         })
     }
-}
 
-impl PushedSource for DockerEngineListingSource {
-    fn pushed_values(
+    fn read_values(
         self,
-    ) -> impl FusedStream<Item = Result<DockerEngineListing, Self::SourceError>> + Send + 'static
-    {
+    ) -> impl Stream<Item = Result<DockerEngineListing, Self::SourceError>> + Send + 'static {
         let socket_path = self.socket_path;
         let listed_socket = socket_path.clone();
         docker_events::docker_container_event_triggers(socket_path)
@@ -222,6 +223,10 @@ impl PushedSource for DockerEngineListingSource {
                 |_: &Result<DockerEngineListing, EngineReadError>| RereadSchedule::WaitForTrigger,
             )
             .fuse()
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Pushed
     }
 }
 
@@ -273,6 +278,16 @@ impl Source for DockerEngineReadoutSource {
             Availability::Available => Ok(()),
             Availability::Unavailable => Err(EngineReadError::SocketMissing),
         })
+    }
+
+    fn read_values(
+        self,
+    ) -> impl Stream<Item = Result<Self::Value, Self::SourceError>> + Send + 'static {
+        push_poll_loop(self)
+    }
+
+    fn read_cadence(value: &Self::Value) -> ReadCadence {
+        push_poll_cadence::<Self>(value)
     }
 }
 

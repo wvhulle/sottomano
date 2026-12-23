@@ -4,10 +4,10 @@ use std::{
     time::{Duration, SystemTime},
 };
 
-use futures::{StreamExt, stream::FusedStream};
+use futures::{Stream, StreamExt, stream::FusedStream};
 
 use crate::{
-    PushPolledSource, Source,
+    PushPolledSource, ReadCadence, Source,
     blocking_background_work::PreparedOnce,
     ci_runner_tasks::{
         CiRunnerTasks, CiTask, RunnerAccess, TaskDeadline, TaskRepository, TaskStopControl,
@@ -21,7 +21,7 @@ use crate::{
         },
         running_set_changes::running_set_triggers,
     },
-    source_loops::SamplingNeed,
+    source_loops::{SamplingNeed, push_poll_cadence, push_poll_loop},
     system_protocol_clients::{
         http_json_client::{self, HttpJsonClient},
         journal_follow::JournalFollowError,
@@ -165,6 +165,16 @@ impl Source for WoodpeckerAgentTasksSource {
     type SourceError = JournalFollowError;
 
     const NAME: &'static str = "Woodpecker agent tasks";
+
+    fn read_values(
+        self,
+    ) -> impl Stream<Item = Result<Self::Value, Self::SourceError>> + Send + 'static {
+        push_poll_loop(self)
+    }
+
+    fn read_cadence(value: &Self::Value) -> ReadCadence {
+        push_poll_cadence::<Self>(value)
+    }
 }
 
 #[derive(Default)]

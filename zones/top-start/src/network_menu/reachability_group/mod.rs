@@ -12,10 +12,7 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
     NodeStateMessage, PanelItem, PanelNode, PinState, Presence,
 };
 use sottomano_surfaces::{
-    background_runtime::{
-        background_work::{polled_subscription, pushed_subscription},
-        clock::Clock,
-    },
+    background_runtime::{background_work::source_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -334,7 +331,7 @@ impl PanelNode for ReachabilityGroup {
     ) -> NodeAction<ReachabilityMessage> {
         match message {
             ReachabilityMessage::Uplink(delivery) => {
-                self.uplink.receive_pushed(delivery);
+                self.uplink.receive(delivery, clock);
                 match self.uplink.get() {
                     Some(_) => self.throughput.inputs_found(),
                     None => self.throughput.inputs_missing(),
@@ -342,7 +339,7 @@ impl PanelNode for ReachabilityGroup {
                 NodeAction::None
             }
             ReachabilityMessage::Throughput(delivery) => {
-                self.throughput.receive_polled(delivery, clock);
+                self.throughput.receive(delivery, clock);
                 self.tally_metered_volume(config, clock).into()
             }
             ReachabilityMessage::MeteredTotalsLoaded(loaded) => {
@@ -397,13 +394,13 @@ impl PanelNode for ReachabilityGroup {
         Subscription::batch([
             self.system_bus
                 .subscription(|system_bus| {
-                    pushed_subscription(ThroughputUplinkSource { system_bus })
+                    source_subscription(ThroughputUplinkSource { system_bus })
                 })
                 .map(ReachabilityMessage::Uplink),
             self.uplink
                 .get()
                 .map_or_else(Subscription::none, |uplink| {
-                    polled_subscription(InterfaceThroughputSource {
+                    source_subscription(InterfaceThroughputSource {
                         uplink: uplink.clone(),
                     })
                 })

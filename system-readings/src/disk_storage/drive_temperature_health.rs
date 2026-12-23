@@ -1,5 +1,6 @@
 use std::time::Duration;
 
+use futures::Stream;
 use sottomano_toml_config::{
     panel_menus::hardware_menu::temperature_sensors::{
         SensorChoice, SensorConfig, ThresholdOverrides,
@@ -16,7 +17,7 @@ use super::{
     filesystem_device_errors::DeviceErrors,
 };
 use crate::{
-    PolledSource, Source,
+    PolledSource, ReadCadence, Source,
     blocking_background_work::blocking_poll,
     cpu_memory_compute::{
         hwmon_temperature_sensors::{ChosenSensors, HwmonChip, LimitKind},
@@ -25,6 +26,7 @@ use crate::{
     host_machine_identity::udev_hardware_identity::{
         DeviceIdentity, ParentPciVendor, pci_parent_vendor,
     },
+    source_loops::poll_loop,
     system_protocol_clients::sysfs_attribute_reads::FileReadError,
 };
 
@@ -127,6 +129,18 @@ impl Source for DriveHealthSource {
     type SourceError = FileReadError;
 
     const NAME: &'static str = "Drive health";
+
+    fn read_values(
+        self,
+    ) -> impl Stream<Item = Result<Self::Value, Self::SourceError>> + Send + 'static {
+        poll_loop(self)
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Polled {
+            period: Self::POLL_PERIOD,
+        }
+    }
 }
 
 impl PolledSource for DriveHealthSource {

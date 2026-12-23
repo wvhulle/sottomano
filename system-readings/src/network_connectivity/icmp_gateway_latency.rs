@@ -1,14 +1,12 @@
 use std::{collections::BTreeMap, mem, net::SocketAddr, time::Duration};
 
 use futures::{
-    StreamExt,
-    stream::{
-        FusedStream, {self},
-    },
+    Stream, StreamExt,
+    stream::{self},
 };
 
 use crate::{
-    PolledSource, PushedSource, Source,
+    PolledSource, ReadCadence, Source,
     network_connectivity::{
         icmp_echo_probes::{
             LatencyProbeError, PROBE_POLLING, ProbeOutcome, ProbeWindow, echo_round_trip,
@@ -17,6 +15,7 @@ use crate::{
         network_manager_proxies::{self, DeviceGateway},
         nm_samples,
     },
+    source_loops::poll_loop,
     system_protocol_clients::dbus_desktop_buses::{BusReadError, SystemBus},
 };
 
@@ -48,12 +47,10 @@ impl Source for RoutedGatewaysSource {
     type SourceError = BusReadError;
 
     const NAME: &'static str = "Routers";
-}
 
-impl PushedSource for RoutedGatewaysSource {
-    fn pushed_values(
+    fn read_values(
         self,
-    ) -> impl FusedStream<Item = Result<RoutedGateways, Self::SourceError>> + Send + 'static {
+    ) -> impl Stream<Item = Result<RoutedGateways, Self::SourceError>> + Send + 'static {
         let system_bus = self.system_bus;
         nm_samples(
             system_bus.connection,
@@ -62,6 +59,10 @@ impl PushedSource for RoutedGatewaysSource {
         )
         .map(|listed_gateways| listed_gateways.map(|gateways| RoutedGateways { gateways }))
         .fuse()
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Pushed
     }
 }
 
@@ -75,6 +76,18 @@ impl Source for GatewayLatenciesSource {
     type SourceError = LatencyProbeError;
 
     const NAME: &'static str = "Router latency";
+
+    fn read_values(
+        self,
+    ) -> impl Stream<Item = Result<Self::Value, Self::SourceError>> + Send + 'static {
+        poll_loop(self)
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Polled {
+            period: Self::POLL_PERIOD,
+        }
+    }
 }
 
 impl PolledSource for GatewayLatenciesSource {

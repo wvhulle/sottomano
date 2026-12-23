@@ -8,7 +8,7 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
     NodeValue, PanelItem, PanelNode, Presence,
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::polled_subscription, clock::Clock},
+    background_runtime::{background_work::source_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -127,7 +127,7 @@ impl PanelNode for CpuPowerDraw {
     ) -> NodeAction<CpuPowerDrawMessage> {
         match message {
             CpuPowerDrawMessage::Power(delivery) => {
-                self.power.receive_polled(delivery, clock);
+                self.power.receive(delivery, clock);
                 NodeAction::None
             }
             CpuPowerDrawMessage::State(message) => self.state.update(message, parent_state),
@@ -142,7 +142,7 @@ impl PanelNode for CpuPowerDraw {
         match self.state.liveness(parent_state) {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Shown => {
-                polled_subscription(CpuPowerSource).map(CpuPowerDrawMessage::Power)
+                source_subscription(CpuPowerSource).map(CpuPowerDrawMessage::Power)
             }
         }
     }

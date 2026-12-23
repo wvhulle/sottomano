@@ -292,7 +292,7 @@ impl PanelNode for OpenTasks {
     ) -> NodeAction<OpenTasksMessage> {
         match message {
             OpenTasksMessage::Tasks(delivery) => {
-                self.tasks.receive_push_polled(*delivery, clock);
+                self.tasks.receive(*delivery, clock);
                 match self.tasks.get() {
                     Some(found) => self.state.raised(
                         &OpenTasks::alert(found, clock),

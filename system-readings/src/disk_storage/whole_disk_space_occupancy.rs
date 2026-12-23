@@ -1,6 +1,7 @@
 use std::{path::PathBuf, time::Duration};
 
 use bytesize::ByteSize;
+use futures::Stream;
 use rustix::fs::statvfs;
 
 use super::{
@@ -8,8 +9,9 @@ use super::{
     block_filesystem_mounts::{FilesystemMount, KernelDevice},
 };
 use crate::{
-    PolledSource, Source,
+    PolledSource, ReadCadence, Source,
     blocking_background_work::blocking_poll,
+    source_loops::poll_loop,
     system_protocol_clients::{
         sysfs_attribute_reads::{FileReadError, KernelReportError},
         udev_device_attributes::DeviceAttributes,
@@ -77,6 +79,18 @@ impl Source for DiskSpaceOccupancySource {
     type SourceError = FileReadError;
 
     const NAME: &'static str = "Disk space";
+
+    fn read_values(
+        self,
+    ) -> impl Stream<Item = Result<Self::Value, Self::SourceError>> + Send + 'static {
+        poll_loop(self)
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Polled {
+            period: Self::POLL_PERIOD,
+        }
+    }
 }
 
 impl PolledSource for DiskSpaceOccupancySource {

@@ -1,13 +1,13 @@
 use std::{collections::BTreeMap, future::ready, path::PathBuf};
 
-use futures::{Stream, StreamExt, TryFutureExt, stream, stream::FusedStream};
+use futures::{Stream, StreamExt, TryFutureExt, stream};
 use futures_rx::RxExt;
 use zbus::{OwnedObjectPath, proxy::CacheProperties};
 use zbus_systemd::systemd1::{ManagerProxy, ServiceProxy};
 
 use super::{SystemdUnitScope, UNIT_PROPERTY_READS_IN_FLIGHT, UnitRow, ensure_subscribed};
 use crate::{
-    PushedSource, Source,
+    ReadCadence, Source,
     ai_usage_spend::llama_server_slots::LLAMA_SERVER_PROGRAM,
     ci_runner_tasks::systemd_service_runner_discovery::{
         FORGEJO_RUNNER_PROGRAM, WOODPECKER_AGENT_PROGRAM,
@@ -124,16 +124,18 @@ impl Source for ServiceCommandsSource {
     type SourceError = zbus::Error;
 
     const NAME: &'static str = "Systemd service commands";
-}
 
-impl PushedSource for ServiceCommandsSource {
-    fn pushed_values(
+    fn read_values(
         self,
-    ) -> impl FusedStream<Item = Result<ServiceCommands, Self::SourceError>> + Send + 'static {
+    ) -> impl Stream<Item = Result<ServiceCommands, Self::SourceError>> + Send + 'static {
         watch_service_commands(self.scope_bus.connection().clone())
             .try_flatten_stream()
             .map(|listed| listed.map(|services| ServiceCommands { services }))
             .fuse()
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Pushed
     }
 }
 

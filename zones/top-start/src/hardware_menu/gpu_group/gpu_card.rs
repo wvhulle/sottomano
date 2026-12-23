@@ -343,7 +343,7 @@ impl PanelNode for GpuCard {
                 let GpuDeviceAccess::Readable { snapshot, .. } = &mut self.device.access else {
                     return NodeAction::None;
                 };
-                snapshot.receive_polled(delivery, clock);
+                snapshot.receive(delivery, clock);
                 let Some(temperature_label) = self.device.temperature_label() else {
                     return NodeAction::None;
                 };

@@ -32,11 +32,11 @@ use libpod_engine_sampler::EngineSampler;
 use tokio::net::UnixStream;
 
 use crate::{
-    Source,
+    ReadCadence, Source,
     blocking_background_work::Panicked,
     ci_runner_tasks::forgejo_runner_container_names::parse_forgejo_container_name,
     podman_container_engine::libpod_inspect_ci_identity::WoodpeckerStepIdentity,
-    source_loops::SamplingNeed,
+    source_loops::{SamplingNeed, push_poll_cadence, push_poll_loop},
     system_protocol_clients::{
         http_json_client,
         journal_follow::JournalFollowError,
@@ -282,6 +282,16 @@ impl Source for EngineListingSource {
                 Err(watch_failure) => Err(EngineReadError::UnitUnwatched(watch_failure)),
             })
             .distinct_until_changed()
+    }
+
+    fn read_values(
+        self,
+    ) -> impl Stream<Item = Result<Self::Value, Self::SourceError>> + Send + 'static {
+        push_poll_loop(self)
+    }
+
+    fn read_cadence(value: &Self::Value) -> ReadCadence {
+        push_poll_cadence::<Self>(value)
     }
 }
 

@@ -131,14 +131,14 @@ impl PowerProfileControl {
     ) -> Task<ProfileControlMessage> {
         match profile_message {
             ProfileControlMessage::Status(delivery) => {
-                self.status.receive_pushed(delivery);
+                self.status.receive(delivery, clock);
                 if let Some(profile) = self.active_profile() {
                     self.control
                         .update(ControlMessage::Sample(profile.position()));
                 }
             }
             ProfileControlMessage::Conditions(delivery) => {
-                self.conditions.receive_polled(delivery, clock);
+                self.conditions.receive(delivery, clock);
             }
             ProfileControlMessage::Loaded(models) => {
                 self.profile_models = DrainModelLearning::Learning {

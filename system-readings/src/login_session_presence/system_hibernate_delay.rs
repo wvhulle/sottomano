@@ -6,10 +6,10 @@ use std::{
     time::Duration,
 };
 
-use futures::{StreamExt, future::ready, stream::FusedStream};
+use futures::{Stream, StreamExt, future::ready};
 
 use crate::{
-    PushedSource, Source, SourcePresence,
+    ReadCadence, Source, SourcePresence,
     source_loops::{ChangeTriggerStreams, ChangeWatchFailure},
     system_protocol_clients::inotify_directory_changes::{WatchTarget, changes},
 };
@@ -52,12 +52,10 @@ impl Source for HibernateDelaySource {
     type SourceError = HibernateDelayReadError;
 
     const NAME: &'static str = "Hibernate delay";
-}
 
-impl PushedSource for HibernateDelaySource {
-    fn pushed_values(
+    fn read_values(
         self,
-    ) -> impl FusedStream<Item = Result<HibernateDelay, Self::SourceError>> + Send + 'static {
+    ) -> impl Stream<Item = Result<HibernateDelay, Self::SourceError>> + Send + 'static {
         changes(
             DROP_IN_DIRECTORIES_BY_PRECEDENCE
                 .into_iter()
@@ -67,6 +65,10 @@ impl PushedSource for HibernateDelaySource {
         )
         .triggered_rereads(|| ready(read_hibernate_delay()))
         .fuse()
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Pushed
     }
 }
 

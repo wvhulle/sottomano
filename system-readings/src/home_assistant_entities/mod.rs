@@ -1,6 +1,3 @@
-use futures::stream::FusedStream;
-
-use crate::PushedSource;
 pub mod entity_controls;
 mod entity_state_diffs;
 mod labelled_registry;
@@ -25,7 +22,7 @@ use self::{
     websocket_session::{CommandId, HomeAssistantSession, ServerMessage},
 };
 use crate::{
-    Source, SourcePresence, network_connectivity::internet_connectivity_gate,
+    ReadCadence, Source, SourcePresence, network_connectivity::internet_connectivity_gate,
     system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
 
@@ -231,17 +228,19 @@ impl Source for LabelledHomeSource {
         internet_connectivity_gate::online_gate(self.system_bus.clone())
             .map(|access| access.map_err(Self::SourceError::from))
     }
-}
 
-impl PushedSource for LabelledHomeSource {
-    fn pushed_values(
+    fn read_values(
         self,
-    ) -> impl FusedStream<Item = Result<LabelledHome, Self::SourceError>> + Send + 'static {
+    ) -> impl Stream<Item = Result<LabelledHome, Self::SourceError>> + Send + 'static {
         stream::unfold(
             WatchStep::Connecting(self.home_assistant_login),
             next_watched_home,
         )
         .chain(stream::pending())
         .fuse()
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Pushed
     }
 }

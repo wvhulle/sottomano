@@ -332,7 +332,7 @@ impl PanelNode for ClamavProtectionGroup {
     ) -> NodeAction<ClamavProtectionMessage> {
         match message {
             ClamavProtectionMessage::Delivered(delivery) => {
-                self.receive_delivery(delivery);
+                self.receive_delivery(delivery, clock);
                 NodeAction::None
             }
             ClamavProtectionMessage::UnresolvedDetections(message) => self

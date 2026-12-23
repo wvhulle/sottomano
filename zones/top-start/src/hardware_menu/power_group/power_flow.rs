@@ -9,7 +9,7 @@ use sottomano_panel_nodes::group_indicators::{
     },
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::pushed_subscription, clock::Clock},
+    background_runtime::{background_work::source_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -258,12 +258,12 @@ impl PanelNode for PowerFlow {
         &mut self,
         message: PowerFlowMessage,
         _config: &Config,
-        _clock: Clock,
+        clock: Clock,
         parent_state: Self::ParentState<'_>,
     ) -> NodeAction<PowerFlowMessage> {
         match message {
             PowerFlowMessage::Charger(delivery) => {
-                self.charger.receive_pushed(delivery);
+                self.charger.receive(delivery, clock);
                 NodeAction::None
             }
             PowerFlowMessage::State(message) => self.state.update(message, parent_state),
@@ -277,7 +277,7 @@ impl PanelNode for PowerFlow {
     ) -> Subscription<PowerFlowMessage> {
         match self.state.liveness(parent_state) {
             Liveness::Open => {
-                pushed_subscription(ChargerSupplySource).map(PowerFlowMessage::Charger)
+                source_subscription(ChargerSupplySource).map(PowerFlowMessage::Charger)
             }
             Liveness::Shown | Liveness::Closed => Subscription::none(),
         }

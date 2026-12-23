@@ -349,7 +349,7 @@ impl PanelNode for UpcomingEvents {
     ) -> NodeAction<UpcomingEventsMessage> {
         match message {
             UpcomingEventsMessage::Events(delivery) => {
-                self.events.receive_push_polled(*delivery, clock);
+                self.events.receive(*delivery, clock);
                 match self.events.get() {
                     Some(found) => self.state.raised(
                         &UpcomingEvents::alert(found, clock),

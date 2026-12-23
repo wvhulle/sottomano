@@ -207,7 +207,7 @@ impl PanelNode for DriveHealthState {
     ) -> NodeAction<DriveHealthMessage> {
         match message {
             DriveHealthMessage::Health(delivery) => {
-                self.health.receive_polled(delivery, clock);
+                self.health.receive(delivery, clock);
                 let Some(health) = self.health.get() else {
                     return NodeAction::None;
                 };

@@ -51,21 +51,21 @@ impl WindowList {
     pub fn hover_process(&mut self, watched: Watched, config: &Config) -> Task<WindowListMessage> {
         self.hovered_window = ProcessHover::Watching(watched.window);
         Task::batch([
-            self.process_tree.start_hover_poll(
+            self.process_tree.start_hover(
                 ProcessSource {
                     watched: watched.clone(),
                 },
                 WindowListMessage::ProcessTreeScanned,
                 config,
             ),
-            self.inspection.start_hover_read_once(
+            self.inspection.start_hover(
                 InspectionSource {
                     watched: watched.clone(),
                 },
                 |received| WindowListMessage::ProcessInspected(Box::new(received)),
                 config,
             ),
-            self.package_facts.start_hover_poll(
+            self.package_facts.start_hover(
                 NixPackageFactsSource {
                     watched,
                     upstream_branch: config.output_windows.nixpkgs_branch.clone(),

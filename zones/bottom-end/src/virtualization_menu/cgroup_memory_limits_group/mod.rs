@@ -1,6 +1,6 @@
 use sottomano_panel_nodes::group_indicators::node_tree::CardedNode;
 use sottomano_surfaces::{
-    background_runtime::background_work::polled_subscription,
+    background_runtime::background_work::source_subscription,
     hover_cards::hover_card_body::shown_hover_card::HoverCard,
 };
 use sottomano_system_readings::{Source, cgroup_memory_limits::LimitedCgroupsSource};
@@ -235,7 +235,7 @@ impl PanelNode for CgroupMemoryLimitsGroup {
     ) -> NodeAction<CgroupMemoryLimitsMessage> {
         match message {
             CgroupMemoryLimitsMessage::Cgroups(delivery) => {
-                self.readout.receive_polled(delivery, clock);
+                self.readout.receive(delivery, clock);
                 self.reconcile_cgroups()
             }
             CgroupMemoryLimitsMessage::Cgroup(name, message) => {
@@ -278,7 +278,7 @@ impl PanelNode for CgroupMemoryLimitsGroup {
                 .values()
                 .any(|cgroup| cgroup.state.liveness(&self.state) != Liveness::Closed);
         if listed {
-            polled_subscription(LimitedCgroupsSource).map(CgroupMemoryLimitsMessage::Cgroups)
+            source_subscription(LimitedCgroupsSource).map(CgroupMemoryLimitsMessage::Cgroups)
         } else {
             Subscription::none()
         }

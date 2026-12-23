@@ -25,9 +25,12 @@ mod launched_process_facts;
 #[cfg(test)]
 mod process_tree_pruning_tests;
 
+use futures::Stream;
 pub use launched_process_facts::{
     CgroupScope, Inspection, InspectionSource, Launch, LaunchBinary, Watched, launch,
 };
+
+use crate::{ReadCadence, source_loops::poll_loop};
 
 const SCAN_INTERVAL: Duration = Duration::from_secs(1);
 const SAMPLE_WINDOW: Duration = Duration::from_millis(500);
@@ -312,6 +315,18 @@ impl Source for ProcessSource {
     type SourceError = Error;
 
     const NAME: &'static str = "Process";
+
+    fn read_values(
+        self,
+    ) -> impl Stream<Item = Result<Self::Value, Self::SourceError>> + Send + 'static {
+        poll_loop(self)
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Polled {
+            period: Self::POLL_PERIOD,
+        }
+    }
 }
 
 impl PolledSource for ProcessSource {

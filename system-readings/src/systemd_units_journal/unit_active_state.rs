@@ -1,6 +1,6 @@
 use std::pin::pin;
 
-use futures::{Stream, StreamExt, TryFutureExt, TryStreamExt, stream, stream::FusedStream};
+use futures::{Stream, StreamExt, TryFutureExt, TryStreamExt, stream};
 use tokio::select;
 use zbus::{
     OwnedObjectPath,
@@ -10,7 +10,7 @@ use zbus_systemd::systemd1::{ManagerProxy, UnitProxy};
 
 use super::{ScopedSystemdUnit, UNIT_PROPERTY_READS_IN_FLIGHT, ensure_subscribed, unit_proxy};
 use crate::{
-    PushedSource, Source, backing_service_availability::Availability,
+    ReadCadence, Source, backing_service_availability::Availability,
     container_run_state::RunChange, source_loops::ChangeTriggerStreams,
     system_protocol_clients::dbus_desktop_buses::ScopeBus,
 };
@@ -80,15 +80,17 @@ impl Source for UnitActiveStateSource {
     type SourceError = zbus::Error;
 
     const NAME: &'static str = "Systemd unit activity";
-}
 
-impl PushedSource for UnitActiveStateSource {
-    fn pushed_values(
+    fn read_values(
         self,
-    ) -> impl FusedStream<Item = Result<UnitActiveState, Self::SourceError>> + Send + 'static {
+    ) -> impl Stream<Item = Result<UnitActiveState, Self::SourceError>> + Send + 'static {
         unit_activity(&self.scope_bus, &self.scoped_systemd_unit)
             .map(|activity| activity.map(|activity| UnitActiveState { activity }))
             .fuse()
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Pushed
     }
 }
 

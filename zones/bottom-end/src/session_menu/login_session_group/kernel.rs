@@ -8,7 +8,7 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
     NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::pushed_subscription, clock::Clock},
+    background_runtime::{background_work::source_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -152,12 +152,12 @@ impl PanelNode for KernelRow {
         &mut self,
         message: KernelMessage,
         _config: &Config,
-        _clock: Clock,
+        clock: Clock,
         parent_state: Self::ParentState<'_>,
     ) -> NodeAction<KernelMessage> {
         match message {
             KernelMessage::System(delivery) => {
-                self.system.receive_pushed(delivery);
+                self.system.receive(delivery, clock);
                 NodeAction::None
             }
             KernelMessage::State(message) => {
@@ -177,7 +177,7 @@ impl PanelNode for KernelRow {
             Liveness::Open | Liveness::Shown => self
                 .system_bus
                 .subscription(|system_bus| {
-                    pushed_subscription(OperatingSystemIdentitySource { system_bus })
+                    source_subscription(OperatingSystemIdentitySource { system_bus })
                 })
                 .map(KernelMessage::System),
         }

@@ -1,13 +1,13 @@
 use std::{convert::identity, future::ready};
 
-use futures::{Stream, StreamExt, TryStreamExt, stream, stream::FusedStream};
+use futures::{Stream, StreamExt, TryStreamExt, stream};
 use notulist_dictation_proxy::{
     BoundShortcuts, Dictation6Proxy, DictationPhase, ShortcutHint, followed_bound_shortcuts,
     followed_dictation_phases, followed_shortcut_hints,
 };
 
 use crate::{
-    PushedSource, Source,
+    ReadCadence, Source,
     system_protocol_clients::dbus_desktop_buses::{BusReadError, SessionBus},
     voice_dictation_input::notulist_followed_deliveries,
 };
@@ -78,14 +78,15 @@ impl Source for NotulistDictationSource {
     type SourceError = BusReadError;
 
     const NAME: &'static str = "Dictation";
-}
 
-impl PushedSource for NotulistDictationSource {
-    fn pushed_values(
+    fn read_values(
         self,
-    ) -> impl FusedStream<Item = Result<NotulistDictation, Self::SourceError>> + Send + 'static
-    {
+    ) -> impl Stream<Item = Result<NotulistDictation, Self::SourceError>> + Send + 'static {
         let session_bus = self.session_bus;
         notulist_followed_deliveries(session_bus, followed_dictation, identity).fuse()
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Pushed
     }
 }

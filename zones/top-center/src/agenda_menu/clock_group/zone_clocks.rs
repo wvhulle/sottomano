@@ -9,7 +9,7 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
     PinState, RestoredStates,
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::polled_subscription, clock::Clock},
+    background_runtime::{background_work::source_subscription, clock::Clock},
     hover_cards::{IndicatorKey, latest_source_value::LatestSourceValue},
     indicator_group_identity::IndicatorGroupIdentity,
 };
@@ -207,7 +207,7 @@ impl PanelNode for ZoneClocks {
                 .iter()
                 .filter(|zone_clock| zone_clock.state.liveness(parent_state) != Liveness::Closed)
                 .map(|zone_clock| {
-                    polled_subscription(ZoneTimeSource {
+                    source_subscription(ZoneTimeSource {
                         zone: zone_clock.zone,
                     })
                     .with(zone_clock.zone)

@@ -1,9 +1,9 @@
 use std::{future::ready, sync::Arc, time::Duration};
 
-use futures::{Stream, StreamExt, TryFutureExt, TryStreamExt, stream, stream::FusedStream};
+use futures::{Stream, StreamExt, TryFutureExt, TryStreamExt, stream};
 
 use crate::{
-    PushedSource, Source, SourcePresence,
+    ReadCadence, Source, SourcePresence,
     login_session_presence::wayland_idle_notify::{
         CountedActivity, IdleEdge, IdleNotifier, IdleTrigger, InputOnly, InputOrInhibitors,
         TaggedEdge,
@@ -53,17 +53,19 @@ impl Source for CompositorIdleInhibitionSource {
     type SourceError = IdleInhibitionError;
 
     const NAME: &'static str = "Idle inhibition";
-}
 
-impl PushedSource for CompositorIdleInhibitionSource {
-    fn pushed_values(
+    fn read_values(
         self,
-    ) -> impl FusedStream<Item = Result<CompositorIdleInhibition, Self::SourceError>> + Send + 'static
+    ) -> impl Stream<Item = Result<CompositorIdleInhibition, Self::SourceError>> + Send + 'static
     {
         let observed_after = self.observed_after;
         inhibition_changes(observed_after)
             .try_flatten_stream()
             .fuse()
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Pushed
     }
 }
 

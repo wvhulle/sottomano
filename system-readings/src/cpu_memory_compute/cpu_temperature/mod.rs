@@ -41,6 +41,8 @@ mod cpu_package_sensors;
 
 use cpu_package_sensors::detected_cpu_sensors;
 
+use crate::{ReadCadence, source_loops::poll_loop};
+
 const TEMPERATURE_POLLING: Duration = Duration::from_secs(5);
 
 #[derive(Debug, Clone, PartialEq)]
@@ -95,6 +97,18 @@ impl Source for CpuCoreTemperaturesSource {
     type SourceError = FileReadError;
 
     const NAME: &'static str = "Chiplets";
+
+    fn read_values(
+        self,
+    ) -> impl Stream<Item = Result<Self::Value, Self::SourceError>> + Send + 'static {
+        poll_loop(self)
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Polled {
+            period: Self::POLL_PERIOD,
+        }
+    }
 }
 
 impl PolledSource for CpuCoreTemperaturesSource {
@@ -229,6 +243,18 @@ impl Source for CpuTemperatureSource {
                 Ok(_) | Err(_) => Err(CpuTemperatureError::NoTemperatureSensor),
             }
         })
+    }
+
+    fn read_values(
+        self,
+    ) -> impl Stream<Item = Result<Self::Value, Self::SourceError>> + Send + 'static {
+        poll_loop(self)
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Polled {
+            period: Self::POLL_PERIOD,
+        }
     }
 }
 

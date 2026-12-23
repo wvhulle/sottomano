@@ -1,6 +1,6 @@
 use std::time::{Duration, Instant, SystemTime};
 
-use futures::{Stream, StreamExt, TryFutureExt, stream, stream::FusedStream};
+use futures::{Stream, StreamExt, TryFutureExt, stream};
 use zbus::{OwnedObjectPath, proxy::CacheProperties};
 use zbus_systemd::systemd1::{ManagerProxy, ServiceProxy};
 
@@ -9,7 +9,7 @@ use super::{
     state_changed_at,
 };
 use crate::{
-    PushedSource, Source,
+    ReadCadence, Source,
     source_loops::{ChangeTriggerStreams, RereadSchedule},
     system_protocol_clients::dbus_desktop_buses::ScopeBus,
     systemd_units_journal::SystemdJobId,
@@ -52,18 +52,20 @@ impl Source for SlowJobsSource {
     type SourceError = zbus::Error;
 
     const NAME: &'static str = "Slow systemd jobs";
-}
 
-impl PushedSource for SlowJobsSource {
-    fn pushed_values(
+    fn read_values(
         self,
-    ) -> impl FusedStream<Item = Result<SlowJobs, Self::SourceError>> + Send + 'static {
+    ) -> impl Stream<Item = Result<SlowJobs, Self::SourceError>> + Send + 'static {
         let scope = self.scope;
         let slow_after = self.slow_after;
         watch_running_jobs(self.scope_bus.connection().clone(), slow_after)
             .try_flatten_stream()
             .map(move |listed| listed.map(|jobs| SlowJobs { jobs, scope }))
             .fuse()
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Pushed
     }
 }
 

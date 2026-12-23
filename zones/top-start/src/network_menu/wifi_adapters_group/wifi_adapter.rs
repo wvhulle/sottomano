@@ -12,7 +12,7 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
     PanelItem, PanelNode, PinState,
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::pushed_subscription, clock::Clock},
+    background_runtime::{background_work::source_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -316,7 +316,7 @@ impl PanelNode for WifiAdapterGroup {
     ) -> NodeAction<WifiAdapterMessage> {
         match message {
             WifiAdapterMessage::Details(delivery) => {
-                self.details.receive_pushed(*delivery);
+                self.details.receive(*delivery, clock);
                 NodeAction::None
             }
             WifiAdapterMessage::Signal(message) => self
@@ -376,7 +376,7 @@ impl PanelNode for WifiAdapterGroup {
         if card_open {
             Subscription::batch([self
                 .system_bus
-                .subscription(|system_bus| pushed_subscription(WifiDetailsSource { system_bus }))
+                .subscription(|system_bus| source_subscription(WifiDetailsSource { system_bus }))
                 .map(|delivery| WifiAdapterMessage::Details(Box::new(delivery)))])
         } else {
             Subscription::none()

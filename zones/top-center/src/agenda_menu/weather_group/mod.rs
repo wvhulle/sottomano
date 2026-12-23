@@ -324,7 +324,7 @@ impl PanelNode for WeatherGroup {
         match message {
             WeatherMessage::LocationRenewed => NodeAction::None,
             WeatherMessage::Pollen(delivery) => {
-                self.pollen.receive_polled(delivery, clock);
+                self.pollen.receive(delivery, clock);
                 let airborne = self
                     .pollen
                     .get()

@@ -7,7 +7,7 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
     CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, PanelNode, RestoredStates,
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::pushed_subscription, clock::Clock},
+    background_runtime::{background_work::source_subscription, clock::Clock},
     hover_cards::{IndicatorKey, hover_card_body::shown_hover_card::HoverCard},
     icon_catalog::drawable_icon_catalog::IconCatalog,
     indicator_group_identity::NodeName,
@@ -200,11 +200,11 @@ impl PanelNode for SteamGamesGroup {
     ) -> NodeAction<SteamGamesMessage> {
         match message {
             SteamGamesMessage::RunningGames(delivery) => {
-                self.running_games.receive_pushed(delivery);
+                self.running_games.receive(delivery, clock);
                 self.reconciled_games(config, clock)
             }
             SteamGamesMessage::LibraryUsage(delivery) => {
-                self.library_usage.receive_pushed(delivery);
+                self.library_usage.receive(delivery, clock);
                 self.reconciled_games(config, clock)
             }
             SteamGamesMessage::Game(app_id, message) => {
@@ -245,8 +245,8 @@ impl PanelNode for SteamGamesGroup {
     ) -> Subscription<SteamGamesMessage> {
         Subscription::batch(
             [
-                pushed_subscription(RunningSteamGamesSource).map(SteamGamesMessage::RunningGames),
-                pushed_subscription(SteamLibraryUsageSource).map(SteamGamesMessage::LibraryUsage),
+                source_subscription(RunningSteamGamesSource).map(SteamGamesMessage::RunningGames),
+                source_subscription(SteamLibraryUsageSource).map(SteamGamesMessage::LibraryUsage),
             ]
             .into_iter()
             .chain(self.games.iter().map(|(app_id, game)| {

@@ -1,9 +1,9 @@
-use futures::{Stream, StreamExt, TryStreamExt, stream, stream::FusedStream, try_join};
+use futures::{Stream, StreamExt, TryStreamExt, stream, try_join};
 use uom::si::f64::InformationRate;
 use zbus::Connection;
 
 use crate::{
-    PushedSource, Source,
+    ReadCadence, Source,
     backing_service_availability::Availability,
     network_connectivity::{
         interface_bus_attachment::{AdapterIdentity, InterfaceAttachment},
@@ -172,12 +172,10 @@ impl Source for EthernetSource {
             }
         })
     }
-}
 
-impl PushedSource for EthernetSource {
-    fn pushed_values(
+    fn read_values(
         self,
-    ) -> impl FusedStream<Item = Result<Ethernet, Self::SourceError>> + Send + 'static {
+    ) -> impl Stream<Item = Result<Ethernet, Self::SourceError>> + Send + 'static {
         let system_bus = self.system_bus;
         let system = system_bus.connection;
         nm_samples(
@@ -186,6 +184,10 @@ impl PushedSource for EthernetSource {
             read,
         )
         .fuse()
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Pushed
     }
 }
 
@@ -210,12 +212,10 @@ impl Source for EthernetDetailsSource {
             }
         })
     }
-}
 
-impl PushedSource for EthernetDetailsSource {
-    fn pushed_values(
+    fn read_values(
         self,
-    ) -> impl FusedStream<Item = Result<EthernetDetails, Self::SourceError>> + Send + 'static {
+    ) -> impl Stream<Item = Result<EthernetDetails, Self::SourceError>> + Send + 'static {
         let system_bus = self.system_bus;
         let system = system_bus.connection;
         nm_samples(
@@ -230,5 +230,9 @@ impl PushedSource for EthernetDetailsSource {
             read_details,
         )
         .fuse()
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Pushed
     }
 }

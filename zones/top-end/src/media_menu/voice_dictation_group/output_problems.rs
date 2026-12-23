@@ -13,7 +13,7 @@ use sottomano_panel_nodes::group_indicators::{
     },
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::pushed_subscription, clock::Clock},
+    background_runtime::{background_work::source_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -170,7 +170,7 @@ impl PanelNode for OutputProblems {
     ) -> NodeAction<OutputProblemsMessage> {
         match message {
             OutputProblemsMessage::Problems(delivery) => {
-                self.problems.receive_pushed(delivery);
+                self.problems.receive(delivery, clock);
                 let Some(output) = self.problems.get() else {
                     return NodeAction::None;
                 };
@@ -199,7 +199,7 @@ impl PanelNode for OutputProblems {
             Liveness::Open | Liveness::Shown => self
                 .session_bus
                 .subscription(|session_bus| {
-                    pushed_subscription(NotulistOutputProblemsSource { session_bus })
+                    source_subscription(NotulistOutputProblemsSource { session_bus })
                 })
                 .map(OutputProblemsMessage::Problems),
         }

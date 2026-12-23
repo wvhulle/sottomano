@@ -16,7 +16,7 @@ use sottomano_panel_nodes::group_indicators::{
     },
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::polled_subscription, clock::Clock},
+    background_runtime::{background_work::source_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -224,7 +224,7 @@ impl PanelNode for SwapPaging {
     ) -> NodeAction<SwapPagingMessage> {
         match message {
             SwapPagingMessage::Activity(delivery) => {
-                self.activity.receive_polled(delivery, clock);
+                self.activity.receive(delivery, clock);
                 let Some(activity) = self.activity.get() else {
                     return NodeAction::None;
                 };
@@ -242,7 +242,7 @@ impl PanelNode for SwapPaging {
                 )
             }
             SwapPagingMessage::SwappedProcesses(delivery) => {
-                self.swapped_processes.receive_polled(delivery, clock);
+                self.swapped_processes.receive(delivery, clock);
                 NodeAction::None
             }
             SwapPagingMessage::State(message) => self.state.update(message, parent_state),
@@ -254,13 +254,13 @@ impl PanelNode for SwapPaging {
         _config: &Config,
         parent_state: Self::ParentState<'_>,
     ) -> Subscription<SwapPagingMessage> {
-        let activity = || polled_subscription(SwapActivitySource).map(SwapPagingMessage::Activity);
+        let activity = || source_subscription(SwapActivitySource).map(SwapPagingMessage::Activity);
         match self.state.liveness(parent_state) {
             Liveness::Closed => Subscription::none(),
             Liveness::Shown => activity(),
             Liveness::Open => Subscription::batch([
                 activity(),
-                polled_subscription(SwappedProcessesSource)
+                source_subscription(SwappedProcessesSource)
                     .map(SwapPagingMessage::SwappedProcesses),
             ]),
         }

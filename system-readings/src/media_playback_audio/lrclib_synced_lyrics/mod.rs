@@ -16,6 +16,8 @@ mod lrc_timed_lines;
 
 use lrc_timed_lines::parse_lrc_lines;
 
+use crate::{ReadCadence, source_loops::read_once_loop};
+
 const LRCLIB_GET_API: &str = "https://lrclib.net/api/get";
 const LRCLIB_SEARCH_API: &str = "https://lrclib.net/api/search";
 const USER_AGENT: &str = "sottomano/0.1 (https://codeberg.org/wvhulle/sottomano)";
@@ -263,6 +265,16 @@ impl Source for TrackLyricsSource {
     fn gate(&self) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
         internet_connectivity_gate::online_gate(self.system_bus.clone())
             .map(|access| access.map_err(Self::SourceError::from))
+    }
+
+    fn read_values(
+        self,
+    ) -> impl Stream<Item = Result<Self::Value, Self::SourceError>> + Send + 'static {
+        read_once_loop(self)
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::ReadOnce
     }
 }
 

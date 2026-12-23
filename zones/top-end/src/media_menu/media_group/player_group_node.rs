@@ -20,7 +20,7 @@ use sottomano_panel_nodes::{
     menu_update::ShellRequest,
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::read_once_subscription, clock::Clock},
+    background_runtime::{background_work::source_subscription, clock::Clock},
     hover_cards::{MouseGesture, latest_source_value::CommandOutcome},
     shell_theme::menu_row_metrics::menu_metrics,
 };
@@ -308,14 +308,14 @@ impl PanelNode for PlayerGroup {
     ) -> NodeAction<PlayerMessage> {
         match message {
             PlayerMessage::Sampled(delivery) => {
-                self.media.receive_pushed(*delivery);
+                self.media.receive(*delivery, clock);
                 self.follow_media(clock.instant).into()
             }
             PlayerMessage::Lyrics(delivered_query, delivery) => {
                 if let TrackLyricsLookup::Queried { query, lyrics } = &mut self.lyrics
                     && *query == delivered_query
                 {
-                    lyrics.receive_read_once(*delivery);
+                    lyrics.receive(*delivery, clock);
                 }
                 NodeAction::None
             }
@@ -439,7 +439,7 @@ impl PanelNode for PlayerGroup {
             {
                 self.system_bus
                     .subscription(|bus| {
-                        read_once_subscription(TrackLyricsSource {
+                        source_subscription(TrackLyricsSource {
                             system_bus: bus,
                             lyrics_query: query.clone(),
                         })

@@ -11,7 +11,7 @@ use sottomano_panel_nodes::group_indicators::{
     },
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::polled_subscription, clock::Clock},
+    background_runtime::{background_work::source_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -336,7 +336,7 @@ impl PanelNode for CpuTemperature {
     ) -> NodeAction<CpuTemperatureMessage> {
         match message {
             CpuTemperatureMessage::CoreTemperatures(delivery) => {
-                self.core_temperatures.receive_polled(delivery, clock);
+                self.core_temperatures.receive(delivery, clock);
                 NodeAction::None
             }
             CpuTemperatureMessage::State(message) => self.state.update(message, parent_state),
@@ -349,7 +349,7 @@ impl PanelNode for CpuTemperature {
         parent_state: Self::ParentState<'_>,
     ) -> Subscription<CpuTemperatureMessage> {
         match self.state.liveness(parent_state) {
-            Liveness::Open => polled_subscription(CpuCoreTemperaturesSource {
+            Liveness::Open => source_subscription(CpuCoreTemperaturesSource {
                 overrides: config
                     .panel_menus
                     .hardware

@@ -323,7 +323,7 @@ impl PanelNode for CiRunsGroup {
     ) -> NodeAction<CiRunsMessage> {
         match message {
             CiRunsMessage::Services(scoped_commands) => {
-                self.services.receive_pushed(scoped_commands);
+                self.services.receive(scoped_commands, clock);
                 self.woodpecker_watches.adopt_discovered(&self.services);
                 self.forgejo_watches.adopt_discovered(&self.services);
                 self.reconcile_rows();

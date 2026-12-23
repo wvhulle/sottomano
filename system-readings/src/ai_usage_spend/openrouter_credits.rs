@@ -8,7 +8,7 @@ use serde_json::json;
 use sottomano_toml_config::severity::Severity;
 
 use crate::{
-    PolledSource, Source,
+    PolledSource, ReadCadence, Source,
     ai_usage_spend::{
         calendar_spend_forecast::{CalendarSpan, SpendBudget},
         model_spend_ranking::{ModelRanking, ModelSpend},
@@ -18,6 +18,7 @@ use crate::{
     },
     network_connectivity::internet_connectivity_gate,
     secret_file_reads::{AuthenticatedFetchError, read_secret},
+    source_loops::poll_loop,
     system_protocol_clients::{
         dbus_desktop_buses::SystemBus,
         http_json_client::{self, HttpJsonClient},
@@ -154,6 +155,18 @@ impl Source for OpenRouterSpendSource {
         internet_connectivity_gate::online_gate(self.system_bus.clone())
             .map(|access| access.map_err(Self::SourceError::from))
     }
+
+    fn read_values(
+        self,
+    ) -> impl Stream<Item = Result<Self::Value, Self::SourceError>> + Send + 'static {
+        poll_loop(self)
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Polled {
+            period: Self::POLL_PERIOD,
+        }
+    }
 }
 
 impl PolledSource for OpenRouterSpendSource {
@@ -277,6 +290,18 @@ impl Source for OpenRouterStrictBudgetSource {
     fn gate(&self) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
         internet_connectivity_gate::online_gate(self.system_bus.clone())
             .map(|access| access.map_err(Self::SourceError::from))
+    }
+
+    fn read_values(
+        self,
+    ) -> impl Stream<Item = Result<Self::Value, Self::SourceError>> + Send + 'static {
+        poll_loop(self)
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Polled {
+            period: Self::POLL_PERIOD,
+        }
     }
 }
 

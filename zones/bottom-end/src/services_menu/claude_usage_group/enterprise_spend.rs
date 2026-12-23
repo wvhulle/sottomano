@@ -11,7 +11,7 @@ use sottomano_panel_nodes::group_indicators::{
     },
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::polled_subscription, clock::Clock},
+    background_runtime::{background_work::source_subscription, clock::Clock},
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         hover_card_body::{Section, SectionBody, dictionary_table, shown_hover_card::HoverCard},
@@ -198,7 +198,7 @@ impl PanelNode for EnterpriseSpendRow {
     ) -> NodeAction<EnterpriseSpendMessage> {
         match message {
             EnterpriseSpendMessage::Spend(delivery) => {
-                self.spend.receive_polled(delivery, clock);
+                self.spend.receive(delivery, clock);
                 let Some(spend) = self.spend.get() else {
                     return NodeAction::None;
                 };
@@ -208,7 +208,7 @@ impl PanelNode for EnterpriseSpendRow {
                     .raised(&alert, &self.name(), config, clock, parent_state)
             }
             EnterpriseSpendMessage::Organization(delivery) => {
-                self.organization.receive_polled(delivery, clock);
+                self.organization.receive(delivery, clock);
                 NodeAction::None
             }
             EnterpriseSpendMessage::State(message) => {
@@ -229,7 +229,7 @@ impl PanelNode for EnterpriseSpendRow {
         let spend_feed = || {
             self.system_bus
                 .subscription(|bus| {
-                    polled_subscription(ClaudeEnterpriseSpendSource {
+                    source_subscription(ClaudeEnterpriseSpendSource {
                         system_bus: bus,
                         key_file: credentials.clone(),
                     })
@@ -243,7 +243,7 @@ impl PanelNode for EnterpriseSpendRow {
                 spend_feed(),
                 self.system_bus
                     .subscription(|bus| {
-                        polled_subscription(ClaudeOrganizationSource {
+                        source_subscription(ClaudeOrganizationSource {
                             system_bus: bus,
                             key_file: credentials.clone(),
                         })

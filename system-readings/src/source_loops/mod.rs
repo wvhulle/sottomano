@@ -31,9 +31,12 @@ use tokio::{
     time::{Instant as TokioClockInstant, Sleep, sleep, sleep_until},
 };
 
-pub use self::{poll_loop::poll_loop, push_poll_loop::push_poll_loop};
+pub use self::{
+    poll_loop::poll_loop,
+    push_poll_loop::{push_poll_cadence, push_poll_loop},
+};
 use crate::{
-    PushedSource, ReadOnceSource, Source, SourcePresence,
+    ReadOnceSource, Source, SourcePresence,
     system_protocol_clients::pidfd_process_exits::exits_of_watched,
 };
 
@@ -362,18 +365,16 @@ pub fn debounced<TriggerFailure: Send + 'static>(
     )
 }
 
-pub fn push_loop<Pushed: PushedSource>(
-    source: Pushed,
-) -> impl Stream<Item = Result<Pushed::Value, Pushed::SourceError>> + Send + 'static {
-    gated(source, Pushed::pushed_values)
+pub fn gated_values<Gated: Source>(
+    source: Gated,
+) -> impl Stream<Item = Result<Gated::Value, Gated::SourceError>> + Send + 'static {
+    gated(source, Gated::read_values)
 }
 
 pub fn read_once_loop<ReadOnce: ReadOnceSource>(
     source: ReadOnce,
 ) -> impl Stream<Item = Result<ReadOnce::Value, ReadOnce::SourceError>> + Send + 'static {
-    gated(source, |source| {
-        stream::once(async move { source.read_once().await })
-    })
+    stream::once(async move { source.read_once().await })
 }
 
 impl From<ChangeWatchFailure> for SourcePresence {

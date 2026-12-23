@@ -14,7 +14,7 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
     NodeAction, NodeStateMessage, PanelItem, PanelNode, PinState, Presence, RestoredStates,
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::polled_subscription, clock::Clock},
+    background_runtime::{background_work::source_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -374,7 +374,7 @@ impl PanelNode for MemoryBoardGroup {
                 NodeAction::None
             }
             MemoryBoardMessage::ModuleTemperatures(delivery) => {
-                self.temperature_readout.receive_polled(delivery, clock);
+                self.temperature_readout.receive(delivery, clock);
                 self.reconcile_modules();
                 NodeAction::None
             }
@@ -446,7 +446,7 @@ impl PanelNode for MemoryBoardGroup {
                     .map(|module| module.state.liveness(&self.state)),
             ),
         ) {
-            polled_subscription(MemoryModuleTemperaturesSource)
+            source_subscription(MemoryModuleTemperaturesSource)
                 .map(MemoryBoardMessage::ModuleTemperatures)
         } else {
             Subscription::none()

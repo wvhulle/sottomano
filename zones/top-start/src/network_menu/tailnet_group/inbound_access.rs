@@ -10,7 +10,7 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
     PanelItem, PanelNode, Presence,
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::polled_subscription, clock::Clock},
+    background_runtime::{background_work::source_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -332,7 +332,7 @@ impl PanelNode for InboundAccess {
     ) -> NodeAction<InboundAccessMessage> {
         match message {
             InboundAccessMessage::Fetched(delivery) => {
-                self.inbound_access.receive_polled(delivery, clock);
+                self.inbound_access.receive(delivery, clock);
                 NodeAction::None
             }
             InboundAccessMessage::State(message) => self.state.update(message, parent_state),
@@ -346,7 +346,7 @@ impl PanelNode for InboundAccess {
     ) -> Subscription<InboundAccessMessage> {
         match self.state.liveness(parent_state) {
             Liveness::Open => {
-                polled_subscription(TailscaleInboundAccessSource).map(InboundAccessMessage::Fetched)
+                source_subscription(TailscaleInboundAccessSource).map(InboundAccessMessage::Fetched)
             }
             Liveness::Shown | Liveness::Closed => Subscription::none(),
         }

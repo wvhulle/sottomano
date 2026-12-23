@@ -6,14 +6,14 @@ use std::{
     time::Duration,
 };
 
-use futures::{StreamExt, stream::FusedStream};
+use futures::{Stream, StreamExt};
 
 use crate::{
-    PolledSource, PushedSource, Source,
+    PolledSource, ReadCadence, Source,
     blocking_background_work::blocking_poll,
     container_run_state::ContainerRunState,
     container_runtime_facts::ContainerMemoryUse,
-    source_loops::ChangeTriggerStreams,
+    source_loops::{ChangeTriggerStreams, poll_loop},
     system_protocol_clients::{
         inotify_directory_changes::{WatchTarget, changes},
         sysfs_attribute_reads::FileReadError,
@@ -56,12 +56,10 @@ impl Source for LxcProbeSource {
     type SourceError = FileReadError;
 
     const NAME: &'static str = "LXC presence";
-}
 
-impl PushedSource for LxcProbeSource {
-    fn pushed_values(
+    fn read_values(
         self,
-    ) -> impl FusedStream<Item = Result<LxcProbe, Self::SourceError>> + Send + 'static {
+    ) -> impl Stream<Item = Result<LxcProbe, Self::SourceError>> + Send + 'static {
         changes(
             [Path::new(DEFAULT_LXC_PATH).to_path_buf()]
                 .into_iter()
@@ -71,6 +69,10 @@ impl PushedSource for LxcProbeSource {
         )
         .triggered_rereads(|| ready(Ok(counted_lxc_containers(Path::new(DEFAULT_LXC_PATH)))))
         .fuse()
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Pushed
     }
 }
 
@@ -101,6 +103,18 @@ impl Source for LxcContainerListingsSource {
     type SourceError = FileReadError;
 
     const NAME: &'static str = "LXC container names";
+
+    fn read_values(
+        self,
+    ) -> impl Stream<Item = Result<Self::Value, Self::SourceError>> + Send + 'static {
+        poll_loop(self)
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Polled {
+            period: Self::POLL_PERIOD,
+        }
+    }
 }
 
 impl PolledSource for LxcContainerListingsSource {
@@ -145,6 +159,18 @@ impl Source for LxcContainersSource {
     type SourceError = FileReadError;
 
     const NAME: &'static str = "LXC containers";
+
+    fn read_values(
+        self,
+    ) -> impl Stream<Item = Result<Self::Value, Self::SourceError>> + Send + 'static {
+        poll_loop(self)
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Polled {
+            period: Self::POLL_PERIOD,
+        }
+    }
 }
 
 impl PolledSource for LxcContainersSource {

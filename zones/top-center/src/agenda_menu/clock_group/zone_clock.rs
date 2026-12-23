@@ -11,7 +11,7 @@ use corredo::{
     popovers::{MenuRow, MenuRowContent},
     theming::text_color,
 };
-use iced::Element;
+use iced::{Element, futures::Stream};
 use sottomano_panel_nodes::group_indicators::node_tree::{
     CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, NodeValue,
     PanelItem, PanelNode,
@@ -31,7 +31,9 @@ use sottomano_surfaces::{
     localized_text::localized_time::LocalizedTimeFormat,
     shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_figures},
 };
-use sottomano_system_readings::{PollAlignment, PolledSource, Source};
+use sottomano_system_readings::{
+    PollAlignment, PolledSource, ReadCadence, Source, source_loops::poll_loop,
+};
 use sottomano_toml_config::Config;
 
 use super::TICK;
@@ -54,6 +56,18 @@ impl Source for ZoneTimeSource {
     type SourceError = Infallible;
 
     const NAME: &'static str = "Zone time";
+
+    fn read_values(
+        self,
+    ) -> impl Stream<Item = Result<Self::Value, Self::SourceError>> + Send + 'static {
+        poll_loop(self)
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Polled {
+            period: Self::POLL_PERIOD,
+        }
+    }
 }
 
 impl PolledSource for ZoneTimeSource {
@@ -198,7 +212,7 @@ impl PanelNode for ZoneClock {
     ) -> NodeAction<ZoneClockMessage> {
         match message {
             ZoneClockMessage::Time(delivery) => {
-                self.time.receive_polled(delivery, clock);
+                self.time.receive(delivery, clock);
                 NodeAction::None
             }
             ZoneClockMessage::State(message) => self.state.update(message, parent_state),

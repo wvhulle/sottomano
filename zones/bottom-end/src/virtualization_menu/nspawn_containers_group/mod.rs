@@ -1,6 +1,6 @@
 use sottomano_panel_nodes::group_indicators::node_tree::{BusLink, CardedNode};
 use sottomano_surfaces::{
-    background_runtime::background_work::push_polled_subscription,
+    background_runtime::background_work::source_subscription,
     hover_cards::hover_card_body::shown_hover_card::HoverCard,
 };
 use sottomano_system_readings::{
@@ -245,7 +245,7 @@ impl PanelNode for NspawnContainersGroup {
     ) -> NodeAction<NspawnContainersMessage> {
         match message {
             NspawnContainersMessage::Containers(delivery) => {
-                self.readout.receive_push_polled(delivery, clock);
+                self.readout.receive(delivery, clock);
                 self.reconcile_containers()
             }
             NspawnContainersMessage::Container(name, message) => {
@@ -295,7 +295,7 @@ impl PanelNode for NspawnContainersGroup {
             [if listed {
                 self.system_bus
                     .subscription(|system_bus| {
-                        push_polled_subscription(NspawnContainersReadoutSource { system_bus })
+                        source_subscription(NspawnContainersReadoutSource { system_bus })
                     })
                     .map(NspawnContainersMessage::Containers)
             } else {

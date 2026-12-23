@@ -13,7 +13,7 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
     BusLink, CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, PanelNode, RestoredStates,
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::pushed_subscription, clock::Clock},
+    background_runtime::{background_work::source_subscription, clock::Clock},
     hover_cards::{
         hover_card_body::shown_hover_card::HoverCard, latest_source_value::LatestSourceValue,
     },
@@ -256,7 +256,7 @@ impl PanelNode for WifiAdapters {
     ) -> NodeAction<WifiAdaptersMessage> {
         match message {
             WifiAdaptersMessage::Discovered(delivery) => {
-                self.discovery.receive_pushed(delivery);
+                self.discovery.receive(delivery, clock);
                 let kept_devices: BTreeSet<String> = self.adapters.keys().cloned().collect();
                 self.reconcile();
                 self.restored_instances(|device| !kept_devices.contains(device), config, clock)
@@ -286,7 +286,7 @@ impl PanelNode for WifiAdapters {
         Subscription::batch(
             once(
                 self.system_bus
-                    .subscription(|system_bus| pushed_subscription(WifiSource { system_bus }))
+                    .subscription(|system_bus| source_subscription(WifiSource { system_bus }))
                     .map(WifiAdaptersMessage::Discovered),
             )
             .chain(self.adapters.iter().map(|(device, adapter)| {

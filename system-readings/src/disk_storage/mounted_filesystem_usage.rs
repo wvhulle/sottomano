@@ -1,6 +1,7 @@
 use std::time::Duration;
 
 use bytesize::ByteSize;
+use futures::Stream;
 use rustix::fs::{StatVfs, StatVfsMountFlags, statvfs};
 
 use super::{
@@ -11,8 +12,8 @@ use super::{
     udev_volume_identity::VolumeIdentity,
 };
 use crate::{
-    PolledSource, Source, blocking_background_work::blocking_poll,
-    system_protocol_clients::sysfs_attribute_reads::FileReadError,
+    PolledSource, ReadCadence, Source, blocking_background_work::blocking_poll,
+    source_loops::poll_loop, system_protocol_clients::sysfs_attribute_reads::FileReadError,
 };
 
 const FILESYSTEM_USAGE_POLLING: Duration = Duration::from_secs(60);
@@ -96,6 +97,18 @@ impl Source for FilesystemUsageSource {
     type SourceError = FileReadError;
 
     const NAME: &'static str = "Disk usage";
+
+    fn read_values(
+        self,
+    ) -> impl Stream<Item = Result<Self::Value, Self::SourceError>> + Send + 'static {
+        poll_loop(self)
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Polled {
+            period: Self::POLL_PERIOD,
+        }
+    }
 }
 
 impl PolledSource for FilesystemUsageSource {

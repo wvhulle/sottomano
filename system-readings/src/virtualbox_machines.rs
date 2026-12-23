@@ -5,12 +5,14 @@ use std::{
 };
 
 use bytesize::ByteSize;
+use futures::Stream;
 use sottomano_system_ids::ProcessId;
 
 use crate::{
-    PolledSource, Source,
+    PolledSource, ReadCadence, Source,
     blocking_background_work::blocking_poll,
     guest_machine_sizing::{GuestCoreCount, GuestMemorySize},
+    source_loops::poll_loop,
     system_protocol_clients::{
         procfs_process_scan::{ScannedProcess, program_stem, readable_text, scan_processes},
         shell_command_output::{self, blocking},
@@ -41,6 +43,18 @@ impl Source for VirtualBoxMachineProbeSource {
     type SourceError = FileReadError;
 
     const NAME: &'static str = "VirtualBox presence";
+
+    fn read_values(
+        self,
+    ) -> impl Stream<Item = Result<Self::Value, Self::SourceError>> + Send + 'static {
+        poll_loop(self)
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Polled {
+            period: Self::POLL_PERIOD,
+        }
+    }
 }
 
 impl PolledSource for VirtualBoxMachineProbeSource {
@@ -93,6 +107,18 @@ impl Source for VirtualBoxMachineListingsSource {
     type SourceError = FileReadError;
 
     const NAME: &'static str = "VirtualBox machine names";
+
+    fn read_values(
+        self,
+    ) -> impl Stream<Item = Result<Self::Value, Self::SourceError>> + Send + 'static {
+        poll_loop(self)
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Polled {
+            period: Self::POLL_PERIOD,
+        }
+    }
 }
 
 impl PolledSource for VirtualBoxMachineListingsSource {
@@ -208,6 +234,18 @@ impl Source for VirtualBoxMachinesSource {
     type SourceError = FileReadError;
 
     const NAME: &'static str = "VirtualBox machines";
+
+    fn read_values(
+        self,
+    ) -> impl Stream<Item = Result<Self::Value, Self::SourceError>> + Send + 'static {
+        poll_loop(self)
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Polled {
+            period: Self::POLL_PERIOD,
+        }
+    }
 }
 
 impl PolledSource for VirtualBoxMachinesSource {

@@ -10,7 +10,7 @@ use sottomano_panel_nodes::group_indicators::{
     },
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::pushed_subscription, clock::Clock},
+    background_runtime::{background_work::source_subscription, clock::Clock},
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         hover_card_body::{
@@ -199,7 +199,7 @@ impl PanelNode for CcusageBlockRow {
     ) -> NodeAction<CcusageBlockMessage> {
         match message {
             CcusageBlockMessage::Delivered(delivery) => {
-                self.block.receive_pushed(delivery);
+                self.block.receive(delivery, clock);
                 let Some(reading) = self.block.get() else {
                     return NodeAction::None;
                 };
@@ -218,7 +218,7 @@ impl PanelNode for CcusageBlockRow {
     ) -> Subscription<CcusageBlockMessage> {
         match self.state.liveness(parent_state) {
             Liveness::Closed => Subscription::none(),
-            Liveness::Open | Liveness::Shown => pushed_subscription(ClaudeCcusageBlockSource {
+            Liveness::Open | Liveness::Shown => source_subscription(ClaudeCcusageBlockSource {
                 logs: claude_local_logs(config, &self.credentials),
             })
             .map(CcusageBlockMessage::Delivered),

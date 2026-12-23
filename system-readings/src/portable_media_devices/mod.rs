@@ -8,13 +8,14 @@ mod kmtpd_daemon_devices;
 mod mtp_device_failures;
 
 use bytesize::ByteSize;
-use futures::StreamExt;
+use futures::{Stream, StreamExt};
 use futures_rx::RxExt;
 
 pub use self::mtp_device_failures::MtpDeviceFailure;
 use crate::{
-    Source,
+    ReadCadence, Source,
     backing_service_availability::Availability,
+    source_loops::{push_poll_cadence, push_poll_loop},
     system_protocol_clients::dbus_desktop_buses::{BusReadError, SessionBus, name_owned},
 };
 
@@ -111,6 +112,16 @@ impl Source for PortableMediaDevicesSource {
     type SourceError = PortableDeviceReadError;
 
     const NAME: &'static str = "Portable devices";
+
+    fn read_values(
+        self,
+    ) -> impl Stream<Item = Result<Self::Value, Self::SourceError>> + Send + 'static {
+        push_poll_loop(self)
+    }
+
+    fn read_cadence(value: &Self::Value) -> ReadCadence {
+        push_poll_cadence::<Self>(value)
+    }
 }
 
 impl PushPolledSource for PortableMediaDevicesSource {

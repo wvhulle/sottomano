@@ -1,11 +1,11 @@
 use std::future::ready;
 
 use chrono::{DateTime, Local, Utc};
-use futures::{Stream, StreamExt, TryFutureExt, stream, stream::FusedStream};
+use futures::{Stream, StreamExt, TryFutureExt, stream};
 
 use super::Error;
 use crate::{
-    PushedSource, Source,
+    ReadCadence, Source,
     ai_usage_spend::{
         calendar_spend_forecast::SpendBudget,
         ccusage_cli_reports::{self, Agent, Period, TRANSCRIPT_REREAD_MINIMUM_GAP},
@@ -59,12 +59,10 @@ impl Source for CopilotCcusageSource {
             }
         })
     }
-}
 
-impl PushedSource for CopilotCcusageSource {
-    fn pushed_values(
+    fn read_values(
         self,
-    ) -> impl FusedStream<Item = Result<CopilotCcusage, Self::SourceError>> + Send + 'static {
+    ) -> impl Stream<Item = Result<CopilotCcusage, Self::SourceError>> + Send + 'static {
         let budget = self.spend_budget;
         ready(Ok(ccusage_cli_reports::transcript_changes(
             Agent::CopilotCli,
@@ -76,6 +74,10 @@ impl PushedSource for CopilotCcusageSource {
         )))
         .try_flatten_stream()
         .fuse()
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Pushed
     }
 }
 

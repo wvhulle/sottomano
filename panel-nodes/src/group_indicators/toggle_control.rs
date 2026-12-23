@@ -2,8 +2,9 @@ use std::borrow::Cow;
 
 use iced::{Subscription, Task};
 use sottomano_surfaces::{
-    background_runtime::background_work::{
-        first_pushed_value, first_read_once_value, pushed_subscription, read_once_subscription,
+    background_runtime::{
+        background_work::{first_source_value, source_subscription},
+        clock::Clock,
     },
     glyph_icons::phosphor::Phosphor,
     hover_cards::{
@@ -14,7 +15,7 @@ use sottomano_surfaces::{
     shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::{
-    PushedSource, ReadOnceSource, Source,
+    Source,
     home_assistant_entities::entity_controls::EntityPower,
     network_connectivity::{
         network_manager_proxies::{LinkPhase, RadioPower},
@@ -154,41 +155,19 @@ pub enum ToggleMessage<S: ToggleableSource> {
     Refused(S::SourceError),
 }
 
-impl<S: ToggleableSource + PushedSource> ToggleControl<S> {
-    pub fn pushed_subscription(source: S) -> Subscription<ToggleMessage<S>> {
-        pushed_subscription(source).map(ToggleMessage::Sample)
+impl<S: ToggleableSource> ToggleControl<S> {
+    pub fn subscription(source: S) -> Subscription<ToggleMessage<S>> {
+        source_subscription(source).map(ToggleMessage::Sample)
     }
 
-    pub fn refresh_pushed(source: S) -> Task<ToggleMessage<S>> {
-        first_pushed_value(source).map(ToggleMessage::Sample)
+    pub fn refresh(source: S) -> Task<ToggleMessage<S>> {
+        first_source_value(source).map(ToggleMessage::Sample)
     }
 
-    pub fn update_pushed(&mut self, message: ToggleMessage<S>) -> Task<ToggleMessage<S>> {
+    pub fn update(&mut self, message: ToggleMessage<S>, clock: Clock) -> Task<ToggleMessage<S>> {
         match message {
             ToggleMessage::Sample(sample) => {
-                self.sample.receive_pushed(sample);
-                Task::none()
-            }
-            command_message @ (ToggleMessage::Applied | ToggleMessage::Refused(_)) => {
-                self.command_answered(command_message)
-            }
-        }
-    }
-}
-
-impl<S: ToggleableSource + ReadOnceSource> ToggleControl<S> {
-    pub fn read_once_subscription(source: S) -> Subscription<ToggleMessage<S>> {
-        read_once_subscription(source).map(ToggleMessage::Sample)
-    }
-
-    pub fn refresh_read_once(source: S) -> Task<ToggleMessage<S>> {
-        first_read_once_value(source).map(ToggleMessage::Sample)
-    }
-
-    pub fn update_read_once(&mut self, message: ToggleMessage<S>) -> Task<ToggleMessage<S>> {
-        match message {
-            ToggleMessage::Sample(sample) => {
-                self.sample.receive_read_once(sample);
+                self.sample.receive(sample, clock);
                 Task::none()
             }
             command_message @ (ToggleMessage::Applied | ToggleMessage::Refused(_)) => {

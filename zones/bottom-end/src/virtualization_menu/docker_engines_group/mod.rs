@@ -10,10 +10,7 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
     PanelNode, PinState, RestoredStates,
 };
 use sottomano_surfaces::{
-    background_runtime::{
-        background_work::{push_polled_subscription, pushed_subscription},
-        clock::Clock,
-    },
+    background_runtime::{background_work::source_subscription, clock::Clock},
     glyph_icons::{icon_glyph::IconGlyph, simple_icons::SimpleIcon},
     hover_cards::{
         hover_card_body::shown_hover_card::HoverCard, latest_source_value::LatestSourceValue,
@@ -327,21 +324,21 @@ impl PanelNode for DockerEnginesGroup {
                 self.probes
                     .entry(socket_path)
                     .or_default()
-                    .receive_pushed(delivery);
+                    .receive(delivery, clock);
                 self.reconcile_containers()
             }
             DockerEnginesMessage::Listing(socket_path, delivery) => {
                 self.listings
                     .entry(socket_path)
                     .or_default()
-                    .receive_pushed(delivery);
+                    .receive(delivery, clock);
                 self.reconcile_containers()
             }
             DockerEnginesMessage::Readout(socket_path, delivery) => {
                 self.readouts
                     .entry(socket_path)
                     .or_default()
-                    .receive_push_polled(delivery, clock);
+                    .receive(delivery, clock);
                 self.reconcile_containers()
             }
             DockerEnginesMessage::Container(name, message) => {
@@ -390,13 +387,13 @@ impl PanelNode for DockerEnginesGroup {
         Subscription::batch(self.engines.iter().flat_map(|engine| {
             let socket_path = engine.socket_path.clone();
             [
-                pushed_subscription(DockerEngineProbeSource {
+                source_subscription(DockerEngineProbeSource {
                     socket_path: socket_path.clone(),
                 })
                 .with(socket_path.clone())
                 .map(|(key, fetch)| DockerEnginesMessage::Probe(key, fetch)),
                 if listed {
-                    pushed_subscription(DockerEngineListingSource {
+                    source_subscription(DockerEngineListingSource {
                         socket_path: socket_path.clone(),
                     })
                     .with(socket_path.clone())
@@ -405,7 +402,7 @@ impl PanelNode for DockerEnginesGroup {
                     Subscription::none()
                 },
                 if detailed {
-                    push_polled_subscription(DockerEngineReadoutSource {
+                    source_subscription(DockerEngineReadoutSource {
                         socket_path: socket_path.clone(),
                     })
                     .with(socket_path)

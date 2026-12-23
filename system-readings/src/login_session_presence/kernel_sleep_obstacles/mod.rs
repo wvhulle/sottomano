@@ -1,13 +1,13 @@
 use std::{sync::Arc, time::Duration};
 
 use chrono::{DateTime, Utc};
-use futures::{Stream, StreamExt, TryFutureExt, future::ready, stream, stream::FusedStream};
+use futures::{Stream, StreamExt, TryFutureExt, future::ready, stream};
 use sottomano_system_ids::ProcessId;
 use zbus::fdo::PropertiesProxy;
 use zbus_systemd::login1::ManagerProxy;
 
 use crate::{
-    PushedSource, Source,
+    Source,
     host_machine_identity::hostname1_os_identity::at_micros,
     login_session_presence::{
         cgroup_inhibitor_app_names::InhibitorAppNames,
@@ -23,6 +23,8 @@ use crate::{
 mod kernel_hibernation_checks;
 
 use kernel_hibernation_checks::{read_kernel_hibernation, read_kernel_text};
+
+use crate::ReadCadence;
 
 const LOGIND_SERVICE: &str = "org.freedesktop.login1";
 const LOGIND_PATH: &str = "/org/freedesktop/login1";
@@ -224,13 +226,15 @@ impl Source for SleepObstaclesSource {
     type SourceError = BusReadError;
 
     const NAME: &'static str = "Sleep obstacles";
-}
 
-impl PushedSource for SleepObstaclesSource {
-    fn pushed_values(
+    fn read_values(
         self,
-    ) -> impl FusedStream<Item = Result<SleepObstacles, Self::SourceError>> + Send + 'static {
+    ) -> impl Stream<Item = Result<SleepObstacles, Self::SourceError>> + Send + 'static {
         obstacle_changes(self).try_flatten_stream().fuse()
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Pushed
     }
 }
 

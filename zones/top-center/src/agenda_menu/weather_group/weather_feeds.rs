@@ -1,7 +1,7 @@
 use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::node_tree::Liveness;
 use sottomano_surfaces::{
-    background_runtime::background_work::polled_subscription,
+    background_runtime::background_work::source_subscription,
     hover_cards::latest_source_value::LatestSourceValue,
 };
 use sottomano_system_readings::weather::{
@@ -53,7 +53,7 @@ impl WeatherGroup {
             while_live(self.outside_temperature.state.liveness(&self.state), || {
                 self.system_bus
                     .subscription(|bus| {
-                        polled_subscription(OutdoorTemperatureSource {
+                        source_subscription(OutdoorTemperatureSource {
                             system_bus: bus,
                             geo_coordinates: open_meteo,
                         })
@@ -68,7 +68,7 @@ impl WeatherGroup {
                 Subscription::batch([
                     self.system_bus
                         .subscription(|bus| {
-                            polled_subscription(RainSource {
+                            source_subscription(RainSource {
                                 system_bus: bus,
                                 geo_coordinates: buienradar,
                             })
@@ -78,7 +78,7 @@ impl WeatherGroup {
                         }),
                     self.system_bus
                         .subscription(|bus| {
-                            polled_subscription(PrecipitationModelSource {
+                            source_subscription(PrecipitationModelSource {
                                 system_bus: bus,
                                 geo_coordinates: open_meteo,
                             })
@@ -93,7 +93,7 @@ impl WeatherGroup {
             while_live(self.wind_force.state.liveness(&self.state), || {
                 self.system_bus
                     .subscription(|bus| {
-                        polled_subscription(WindSource {
+                        source_subscription(WindSource {
                             system_bus: bus,
                             geo_coordinates: open_meteo,
                         })
@@ -103,7 +103,7 @@ impl WeatherGroup {
             while_live(pollen_liveness, || {
                 self.system_bus
                     .subscription(|bus| {
-                        polled_subscription(PollenForecastSource {
+                        source_subscription(PollenForecastSource {
                             system_bus: bus,
                             geo_coordinates: open_meteo,
                         })

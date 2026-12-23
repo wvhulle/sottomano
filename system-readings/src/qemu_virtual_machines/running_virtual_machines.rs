@@ -6,12 +6,12 @@ use std::{
 };
 
 use bytesize::ByteSize;
-use futures::{StreamExt, stream, stream::FusedStream};
+use futures::{Stream, StreamExt, stream, stream::FusedStream};
 use rustix::process::getuid;
 use sottomano_system_ids::{ProcessId, UserId};
 
 use crate::{
-    PushPolledSource, Source,
+    PushPolledSource, ReadCadence, Source,
     blocking_background_work::{PreparedOnce, blocking},
     qemu_virtual_machines::{
         libvirt_domain_control::{
@@ -26,7 +26,7 @@ use crate::{
         qemu_command_line_arguments::{QemuLaunchArguments, QmpSocketAccess},
         qmp_monitor_events::{GuestRunState, query_qmp_run_state},
     },
-    source_loops::{ChangeWatchFailure, debounced},
+    source_loops::{ChangeWatchFailure, debounced, push_poll_cadence, push_poll_loop},
     system_protocol_clients::{
         dbus_desktop_buses::SystemBus,
         procfs_process_tree::{CpuTickCheckpoints, ProcessTreeCpuLoad},
@@ -323,6 +323,16 @@ impl Source for VirtualMachinesReadoutSource {
     type SourceError = ChangeWatchFailure;
 
     const NAME: &'static str = "Virtual machines";
+
+    fn read_values(
+        self,
+    ) -> impl Stream<Item = Result<Self::Value, Self::SourceError>> + Send + 'static {
+        push_poll_loop(self)
+    }
+
+    fn read_cadence(value: &Self::Value) -> ReadCadence {
+        push_poll_cadence::<Self>(value)
+    }
 }
 
 impl PushPolledSource for VirtualMachinesReadoutSource {

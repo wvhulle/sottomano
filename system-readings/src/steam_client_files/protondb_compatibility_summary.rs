@@ -1,8 +1,10 @@
+use futures::Stream;
 use serde::Deserialize;
 
 use super::steam_log_lines::SteamAppId;
 use crate::{
-    ReadOnceSource, Source,
+    ReadCadence, ReadOnceSource, Source,
+    source_loops::read_once_loop,
     system_protocol_clients::http_json_client::{self, HttpJsonClient},
 };
 
@@ -82,6 +84,16 @@ impl Source for ProtonDbCompatibilitySource {
     type SourceError = http_json_client::Error;
 
     const NAME: &'static str = "On ProtonDB";
+
+    fn read_values(
+        self,
+    ) -> impl Stream<Item = Result<Self::Value, Self::SourceError>> + Send + 'static {
+        read_once_loop(self)
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::ReadOnce
+    }
 }
 
 impl ReadOnceSource for ProtonDbCompatibilitySource {

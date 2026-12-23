@@ -15,7 +15,7 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
 };
 use sottomano_surfaces::{
     background_runtime::{
-        background_work::{logged_failure_task, pushed_subscription},
+        background_work::{logged_failure_task, source_subscription},
         clock::Clock,
     },
     hover_cards::{IndicatorKey, hover_card_body::shown_hover_card::HoverCard},
@@ -240,7 +240,7 @@ impl PanelNode for GamepadGroup {
     ) -> NodeAction<GamepadMessage> {
         match message {
             GamepadMessage::SteerProperty(reading) => {
-                match self.gamepad_state.receive_property(reading) {
+                match self.gamepad_state.receive_property(reading, clock) {
                     GroupReconciling::Needed => self.reconciled_groups(config, clock),
                     GroupReconciling::Unneeded => NodeAction::None,
                 }
@@ -344,7 +344,7 @@ impl PanelNode for GamepadGroup {
         Subscription::batch([
             self.session_bus
                 .subscription(|session_bus| {
-                    pushed_subscription(ConnectedControllersSource { session_bus })
+                    source_subscription(ConnectedControllersSource { session_bus })
                 })
                 .map(|outcome| {
                     GamepadMessage::SteerProperty(SteerPropertyReading::Controllers(Box::new(
@@ -353,14 +353,14 @@ impl PanelNode for GamepadGroup {
                 }),
             self.session_bus
                 .subscription(|session_bus| {
-                    pushed_subscription(GamepadBindingsConfigSource { session_bus })
+                    source_subscription(GamepadBindingsConfigSource { session_bus })
                 })
                 .map(|outcome| {
                     GamepadMessage::SteerProperty(SteerPropertyReading::Bindings(Box::new(outcome)))
                 }),
             self.session_bus
                 .subscription(|session_bus| {
-                    pushed_subscription(CompositorControllersSource { session_bus })
+                    source_subscription(CompositorControllersSource { session_bus })
                 })
                 .map(|outcome| {
                     GamepadMessage::SteerProperty(SteerPropertyReading::CompositorControllers(
@@ -369,7 +369,7 @@ impl PanelNode for GamepadGroup {
                 }),
             self.session_bus
                 .subscription(|session_bus| {
-                    pushed_subscription(DeviceDiscoverySource { session_bus })
+                    source_subscription(DeviceDiscoverySource { session_bus })
                 })
                 .map(|outcome| {
                     GamepadMessage::SteerProperty(SteerPropertyReading::Discovery(Box::new(
@@ -378,7 +378,7 @@ impl PanelNode for GamepadGroup {
                 }),
             self.session_bus
                 .subscription(|session_bus| {
-                    pushed_subscription(RadioSurroundingsSource { session_bus })
+                    source_subscription(RadioSurroundingsSource { session_bus })
                 })
                 .map(|outcome| {
                     GamepadMessage::SteerProperty(SteerPropertyReading::RadioSurroundings(

@@ -1,5 +1,6 @@
 use std::time::{Duration, Instant};
 
+use futures::Stream;
 use tokio::time::sleep;
 use uom::si::{
     f64::{Information, InformationRate, Ratio, Time},
@@ -10,8 +11,9 @@ use uom::si::{
 
 use super::block_filesystem_mounts::KernelDevice;
 use crate::{
-    PolledSource, Source,
+    PolledSource, ReadCadence, Source,
     restarting_counters::count_since_counter_restart,
+    source_loops::poll_loop,
     system_protocol_clients::{
         sysfs_attribute_reads::{FileReadError, KernelReportError},
         udev_device_attributes::DeviceAttributes,
@@ -54,6 +56,18 @@ impl Source for DiskActivitySource {
     type SourceError = FileReadError;
 
     const NAME: &'static str = "Disk activity";
+
+    fn read_values(
+        self,
+    ) -> impl Stream<Item = Result<Self::Value, Self::SourceError>> + Send + 'static {
+        poll_loop(self)
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Polled {
+            period: Self::POLL_PERIOD,
+        }
+    }
 }
 
 impl PolledSource for DiskActivitySource {

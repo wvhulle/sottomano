@@ -15,7 +15,7 @@ use sottomano_panel_nodes::group_indicators::{
 };
 use sottomano_surfaces::{
     background_runtime::{
-        background_work::pushed_subscription, clock::Clock, terminal_command::TerminalCommand,
+        background_work::source_subscription, clock::Clock, terminal_command::TerminalCommand,
     },
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
@@ -216,7 +216,7 @@ impl PanelNode for LastShutdownRow {
     ) -> NodeAction<LastShutdownMessage> {
         match message {
             LastShutdownMessage::Shutdown(delivery) => {
-                self.shutdown.receive_pushed(delivery);
+                self.shutdown.receive(delivery, clock);
                 let Some(shutdown) = self.shutdown.get() else {
                     return NodeAction::None;
                 };
@@ -236,7 +236,7 @@ impl PanelNode for LastShutdownRow {
     ) -> Subscription<LastShutdownMessage> {
         match self.state.liveness(parent_state) {
             Liveness::Closed => Subscription::none(),
-            Liveness::Open | Liveness::Shown => pushed_subscription(LastShutdownSource {
+            Liveness::Open | Liveness::Shown => source_subscription(LastShutdownSource {
                 slow_stop: config
                     .panel_menus
                     .services

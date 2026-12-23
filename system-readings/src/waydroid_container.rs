@@ -1,14 +1,15 @@
 use std::{collections::HashMap, convert::Infallible, path::PathBuf, time::Duration};
 
-use futures::{StreamExt, future::ready, stream, stream::FusedStream};
+use futures::{Stream, StreamExt, future::ready, stream};
 use tokio::fs;
 use zbus::{proxy, proxy::CacheProperties};
 
 use crate::{
-    PolledSource, PushedSource, Source,
+    PolledSource, ReadCadence, Source,
     backing_service_availability::Availability,
     container_run_state::ContainerRunState,
     container_runtime_facts::ContainerMemoryUse,
+    source_loops::poll_loop,
     system_protocol_clients::{
         dbus_desktop_buses::SystemBus,
         inotify_file_presence::path_present,
@@ -80,12 +81,10 @@ impl Source for WaydroidProbeSource {
     type SourceError = Infallible;
 
     const NAME: &'static str = "Waydroid presence";
-}
 
-impl PushedSource for WaydroidProbeSource {
-    fn pushed_values(
+    fn read_values(
         self,
-    ) -> impl FusedStream<Item = Result<WaydroidProbe, Self::SourceError>> + Send + 'static {
+    ) -> impl Stream<Item = Result<WaydroidProbe, Self::SourceError>> + Send + 'static {
         let Some(payload_cgroup) = waydroid_payload_cgroup() else {
             return stream::once(ready(Ok(WaydroidProbe {
                 container_availability: Availability::Unavailable,
@@ -101,6 +100,10 @@ impl PushedSource for WaydroidProbeSource {
             })
             .boxed()
             .fuse()
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Pushed
     }
 }
 
@@ -123,6 +126,18 @@ impl Source for WaydroidListingSource {
     type SourceError = Infallible;
 
     const NAME: &'static str = "Waydroid state";
+
+    fn read_values(
+        self,
+    ) -> impl Stream<Item = Result<Self::Value, Self::SourceError>> + Send + 'static {
+        poll_loop(self)
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Polled {
+            period: Self::POLL_PERIOD,
+        }
+    }
 }
 
 impl PolledSource for WaydroidListingSource {
@@ -236,6 +251,18 @@ impl Source for WaydroidReadoutSource {
     type SourceError = Infallible;
 
     const NAME: &'static str = "Waydroid";
+
+    fn read_values(
+        self,
+    ) -> impl Stream<Item = Result<Self::Value, Self::SourceError>> + Send + 'static {
+        poll_loop(self)
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Polled {
+            period: Self::POLL_PERIOD,
+        }
+    }
 }
 
 impl PolledSource for WaydroidReadoutSource {

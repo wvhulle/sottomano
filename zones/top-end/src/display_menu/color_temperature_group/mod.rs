@@ -1,5 +1,5 @@
 use sottomano_panel_nodes::group_indicators::node_tree::BusLink;
-use sottomano_surfaces::background_runtime::background_work::pushed_subscription;
+use sottomano_surfaces::background_runtime::background_work::source_subscription;
 use sottomano_system_readings::{
     Source, screen_brightness_color::gammarelay_color_temperature::ColorTemperatureSource,
     system_protocol_clients::dbus_desktop_buses::SessionBus,
@@ -296,7 +296,7 @@ impl PanelNode for ColorTemperatureGroup {
     ) -> NodeAction<ColorTemperatureMessage> {
         match message {
             ColorTemperatureMessage::Gamma(delivery) => {
-                self.gamma.receive_pushed(delivery);
+                self.gamma.receive(delivery, clock);
                 if let Some(gamma) = self.gamma.get() {
                     self.dimming
                         .slider
@@ -365,7 +365,7 @@ impl PanelNode for ColorTemperatureGroup {
         let gamma_feed = if readers_live {
             self.session_bus
                 .subscription(|session_bus| {
-                    pushed_subscription(ColorTemperatureSource { session_bus })
+                    source_subscription(ColorTemperatureSource { session_bus })
                 })
                 .map(ColorTemperatureMessage::Gamma)
         } else {

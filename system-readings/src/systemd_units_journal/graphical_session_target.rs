@@ -1,12 +1,12 @@
 use std::{env, future::ready};
 
-use futures::{Stream, StreamExt, TryFutureExt, stream, stream::FusedStream};
+use futures::{Stream, StreamExt, TryFutureExt, stream};
 use zbus_systemd::systemd1::{ManagerProxy, UnitProxy};
 
 use crate::{
-    PushedSource, ReadOnceSource, Source,
+    ReadCadence, ReadOnceSource, Source,
     non_empty_text::non_empty,
-    source_loops::ChangeTriggerStreams,
+    source_loops::{ChangeTriggerStreams, read_once_loop},
     system_protocol_clients::dbus_desktop_buses::{BusReadError, SessionBus},
     systemd_units_journal::{SystemdTimestamp, ensure_subscribed, realtime_usec_timestamp},
 };
@@ -47,6 +47,16 @@ impl Source for GraphicalSessionSource {
     type SourceError = BusReadError;
 
     const NAME: &'static str = "Where apps connect to it";
+
+    fn read_values(
+        self,
+    ) -> impl Stream<Item = Result<Self::Value, Self::SourceError>> + Send + 'static {
+        read_once_loop(self)
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::ReadOnce
+    }
 }
 
 impl ReadOnceSource for GraphicalSessionSource {
@@ -93,15 +103,17 @@ impl Source for GraphicalSessionTargetSource {
     type SourceError = BusReadError;
 
     const NAME: &'static str = "Desktop startup progress";
-}
 
-impl PushedSource for GraphicalSessionTargetSource {
-    fn pushed_values(
+    fn read_values(
         self,
-    ) -> impl FusedStream<Item = Result<GraphicalSessionTarget, Self::SourceError>> + Send + 'static
+    ) -> impl Stream<Item = Result<GraphicalSessionTarget, Self::SourceError>> + Send + 'static
     {
         let session_bus = self.session_bus;
         target_changes(session_bus).try_flatten_stream().fuse()
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Pushed
     }
 }
 

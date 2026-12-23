@@ -14,7 +14,7 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
 };
 use sottomano_surfaces::{
     background_runtime::{
-        background_work::{first_polled_value, polled_subscription},
+        background_work::{first_source_value, source_subscription},
         clock::Clock,
     },
     glyph_icons::{icon_glyph::IconGlyph, simple_icons::SimpleIcon},
@@ -100,8 +100,8 @@ pub fn running_presence(tailscale: &LatestSourceValue<TailscaleSource>) -> Prese
 
 fn refreshed_feeds() -> Task<TailnetMessage> {
     Task::batch([
-        first_polled_value(TailscaleSource).map(TailnetMessage::Tailscale),
-        first_polled_value(TailscaleExitNodesSource).map(TailnetMessage::ExitNodes),
+        first_source_value(TailscaleSource).map(TailnetMessage::Tailscale),
+        first_source_value(TailscaleExitNodesSource).map(TailnetMessage::ExitNodes),
     ])
 }
 
@@ -254,11 +254,11 @@ impl PanelNode for TailnetGroup {
     ) -> NodeAction<TailnetMessage> {
         match message {
             TailnetMessage::Tailscale(delivery) => {
-                self.tailscale.receive_polled(delivery, clock);
+                self.tailscale.receive(delivery, clock);
                 NodeAction::None
             }
             TailnetMessage::ExitNodes(delivery) => {
-                self.exit_nodes.receive_polled(delivery, clock);
+                self.exit_nodes.receive(delivery, clock);
                 self.exit_node_rows.reconcile(&self.exit_nodes, &self.state);
                 NodeAction::None
             }
@@ -329,8 +329,8 @@ impl PanelNode for TailnetGroup {
         .any(|liveness| liveness != Liveness::Closed);
         let shared_readings = if readers_live {
             Subscription::batch([
-                polled_subscription(TailscaleSource).map(TailnetMessage::Tailscale),
-                polled_subscription(TailscaleExitNodesSource).map(TailnetMessage::ExitNodes),
+                source_subscription(TailscaleSource).map(TailnetMessage::Tailscale),
+                source_subscription(TailscaleExitNodesSource).map(TailnetMessage::ExitNodes),
             ])
         } else {
             Subscription::none()

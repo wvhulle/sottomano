@@ -25,6 +25,8 @@ mod nixpkgs_meta_entry;
 
 use nixpkgs_meta_entry::nixpkgs_listing;
 
+use crate::{ReadCadence, source_loops::poll_loop};
+
 const NIX_PACKAGE_FACTS_POLLING: Duration = Duration::from_secs(600);
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -170,6 +172,18 @@ impl Source for NixPackageFactsSource {
                 }
             }
         })
+    }
+
+    fn read_values(
+        self,
+    ) -> impl Stream<Item = Result<Self::Value, Self::SourceError>> + Send + 'static {
+        poll_loop(self)
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Polled {
+            period: Self::POLL_PERIOD,
+        }
     }
 }
 

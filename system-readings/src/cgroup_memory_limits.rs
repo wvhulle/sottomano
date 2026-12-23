@@ -4,9 +4,12 @@ use std::{
     time::Duration,
 };
 
+use futures::Stream;
+
 use crate::{
-    PolledSource, Source,
+    PolledSource, ReadCadence, Source,
     blocking_background_work::blocking_poll,
+    source_loops::poll_loop,
     system_protocol_clients::{
         sysfs_attribute_reads::FileReadError,
         sysfs_cgroup_memory::{CgroupMemorySample, cgroup2_root, read_cgroup_memory},
@@ -38,6 +41,18 @@ impl Source for LimitedCgroupsSource {
     type SourceError = FileReadError;
 
     const NAME: &'static str = "Memory limits";
+
+    fn read_values(
+        self,
+    ) -> impl Stream<Item = Result<Self::Value, Self::SourceError>> + Send + 'static {
+        poll_loop(self)
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Polled {
+            period: Self::POLL_PERIOD,
+        }
+    }
 }
 
 impl PolledSource for LimitedCgroupsSource {

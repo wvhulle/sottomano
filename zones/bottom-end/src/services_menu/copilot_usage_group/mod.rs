@@ -3,7 +3,7 @@ use std::marker::PhantomData;
 use corredo::engagement::Engagement;
 use sottomano_panel_nodes::group_indicators::node_tree::{BusLink, CardedNode, NodeValue};
 use sottomano_surfaces::{
-    background_runtime::background_work::pushed_subscription,
+    background_runtime::background_work::source_subscription,
     hover_cards::hover_card_body::shown_hover_card::HoverCard,
 };
 use sottomano_system_readings::ai_usage_spend::copilot_usage::{
@@ -359,7 +359,7 @@ impl PanelNode for CopilotUsageGroup {
     ) -> NodeAction<CopilotUsageMessage> {
         match message {
             CopilotUsageMessage::Cli(delivery) => {
-                self.cli.receive_pushed(delivery);
+                self.cli.receive(delivery, clock);
                 let Some(ccusage) = self.cli.get() else {
                     return NodeAction::None;
                 };
@@ -427,7 +427,7 @@ impl PanelNode for CopilotUsageGroup {
         .iter()
         .any(|liveness| *liveness != Liveness::Closed);
         let shared_readings = if readers_live {
-            pushed_subscription(CopilotCcusageSource {
+            source_subscription(CopilotCcusageSource {
                 spend_budget: cli_budget(config),
             })
             .map(CopilotUsageMessage::Cli)

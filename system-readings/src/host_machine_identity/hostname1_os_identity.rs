@@ -1,12 +1,12 @@
 use std::{fs, str::FromStr};
 
 use chrono::{DateTime, Utc};
-use futures::{Stream, StreamExt, TryFutureExt, stream, stream::FusedStream};
+use futures::{Stream, StreamExt, TryFutureExt, stream};
 use zbus::proxy::CacheProperties;
 use zbus_systemd::hostname1::HostnamedProxy;
 
 use crate::{
-    PushedSource, Source,
+    ReadCadence, Source,
     host_machine_identity::{
         fwupd_firmware_upgrades::FirmwareReleaseDate,
         udev_hardware_identity::{HardwareText, reported},
@@ -70,15 +70,17 @@ impl Source for OperatingSystemIdentitySource {
     type SourceError = BusReadError;
 
     const NAME: &'static str = "Operating system";
-}
 
-impl PushedSource for OperatingSystemIdentitySource {
-    fn pushed_values(
+    fn read_values(
         self,
-    ) -> impl FusedStream<Item = Result<OperatingSystemIdentity, Self::SourceError>> + Send + 'static
+    ) -> impl Stream<Item = Result<OperatingSystemIdentity, Self::SourceError>> + Send + 'static
     {
         let system_bus = self.system_bus;
         identity_changes(system_bus).try_flatten_stream().fuse()
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Pushed
     }
 }
 

@@ -9,7 +9,7 @@ use sottomano_panel_nodes::group_indicators::{
     },
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::polled_subscription, clock::Clock},
+    background_runtime::{background_work::source_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -125,7 +125,7 @@ impl PanelNode for CpuLoad {
     ) -> NodeAction<CpuLoadMessage> {
         match message {
             CpuLoadMessage::Usage(delivery) => {
-                self.usage.receive_polled(delivery, clock);
+                self.usage.receive(delivery, clock);
                 let Some(usage) = self.usage.get() else {
                     return NodeAction::None;
                 };
@@ -149,7 +149,7 @@ impl PanelNode for CpuLoad {
         match self.state.liveness(parent_state) {
             Liveness::Closed => Subscription::none(),
             Liveness::Shown | Liveness::Open => {
-                polled_subscription(CpuUsageSource).map(CpuLoadMessage::Usage)
+                source_subscription(CpuUsageSource).map(CpuLoadMessage::Usage)
             }
         }
     }

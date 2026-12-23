@@ -1,10 +1,10 @@
 use std::convert::identity;
 
-use futures::{StreamExt, stream::FusedStream};
+use futures::{Stream, StreamExt};
 use protection_status_proxy::{ReductionsReading, protection_reduction_changes};
 
 use crate::{
-    PushedSource, Source,
+    ReadCadence, Source,
     clamav_protection::lazaret_followed_deliveries,
     system_protocol_clients::dbus_desktop_buses::{BusReadError, SessionBus},
 };
@@ -19,14 +19,15 @@ impl Source for ReductionsReadingSource {
     type SourceError = BusReadError;
 
     const NAME: &'static str = "Reduced settings";
-}
 
-impl PushedSource for ReductionsReadingSource {
-    fn pushed_values(
+    fn read_values(
         self,
-    ) -> impl FusedStream<Item = Result<ReductionsReading, Self::SourceError>> + Send + 'static
-    {
+    ) -> impl Stream<Item = Result<ReductionsReading, Self::SourceError>> + Send + 'static {
         let session_bus = self.session_bus;
         lazaret_followed_deliveries(session_bus, protection_reduction_changes, identity).fuse()
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Pushed
     }
 }

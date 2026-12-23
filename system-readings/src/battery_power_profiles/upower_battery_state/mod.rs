@@ -1,9 +1,6 @@
 use futures::{TryFutureExt, stream::FusedStream};
 
-use crate::{
-    PushPolledSource, PushedSource,
-    system_protocol_clients::udev_device_attributes::DeviceAttributes,
-};
+use crate::{PushPolledSource, system_protocol_clients::udev_device_attributes::DeviceAttributes};
 #[cfg(test)]
 mod upower_battery_reading_tests;
 
@@ -26,11 +23,11 @@ use uom::si::{
 use zbus::{Connection, OwnedObjectPath, proxy, proxy::CacheProperties};
 
 use crate::{
-    Source,
+    ReadCadence, Source,
     backing_service_availability::Availability,
     blocking_background_work::blocking_poll,
     host_machine_identity::udev_hardware_identity::{DeviceIdentity, HardwareText},
-    source_loops::{ChangeTriggerStreams, ChangeWatchFailure},
+    source_loops::{ChangeTriggerStreams, ChangeWatchFailure, push_poll_cadence, push_poll_loop},
     system_protocol_clients::{
         dbus_change_signals::{change_triggers, properties_changed_rule},
         dbus_desktop_buses::SystemBus,
@@ -133,12 +130,10 @@ impl Source for ChargerSupplySource {
     type SourceError = FileReadError;
 
     const NAME: &'static str = "Charger";
-}
 
-impl PushedSource for ChargerSupplySource {
-    fn pushed_values(
+    fn read_values(
         self,
-    ) -> impl FusedStream<Item = Result<ChargerSupply, Self::SourceError>> + Send + 'static {
+    ) -> impl Stream<Item = Result<ChargerSupply, Self::SourceError>> + Send + 'static {
         device_events(POWER_SUPPLY_SUBSYSTEM)
             .triggered_rereads(|| {
                 blocking_poll(|| {
@@ -152,6 +147,10 @@ impl PushedSource for ChargerSupplySource {
                 })
             })
             .fuse()
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Pushed
     }
 }
 
@@ -235,6 +234,16 @@ impl Source for BatterySource {
             Availability::Available => Ok(()),
             Availability::Unavailable => Err(FileReadError::Missing("battery")),
         })
+    }
+
+    fn read_values(
+        self,
+    ) -> impl Stream<Item = Result<Self::Value, Self::SourceError>> + Send + 'static {
+        push_poll_loop(self)
+    }
+
+    fn read_cadence(value: &Self::Value) -> ReadCadence {
+        push_poll_cadence::<Self>(value)
     }
 }
 

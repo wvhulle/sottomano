@@ -1,6 +1,6 @@
 use sottomano_panel_nodes::group_indicators::node_tree::{BusLink, CardedNode};
 use sottomano_surfaces::{
-    background_runtime::background_work::{polled_subscription, pushed_subscription},
+    background_runtime::background_work::source_subscription,
     hover_cards::hover_card_body::shown_hover_card::HoverCard,
 };
 use sottomano_system_readings::{
@@ -283,15 +283,15 @@ impl PanelNode for WaydroidContainerGroup {
     ) -> NodeAction<WaydroidGroupMessage> {
         match message {
             WaydroidGroupMessage::Probe(delivery) => {
-                self.probe.receive_pushed(delivery);
+                self.probe.receive(delivery, clock);
                 NodeAction::None
             }
             WaydroidGroupMessage::Listing(delivery) => {
-                self.listing.receive_polled(delivery, clock);
+                self.listing.receive(delivery, clock);
                 NodeAction::None
             }
             WaydroidGroupMessage::Readout(delivery) => {
-                self.detail.receive_polled(delivery, clock);
+                self.detail.receive(delivery, clock);
                 NodeAction::None
             }
             WaydroidGroupMessage::Container(message) => self
@@ -341,11 +341,11 @@ impl PanelNode for WaydroidContainerGroup {
             .any(|liveness| *liveness != Liveness::Closed);
         let detailed = rows_liveness.contains(&Liveness::Open);
         Subscription::batch([
-            pushed_subscription(WaydroidProbeSource).map(WaydroidGroupMessage::Probe),
+            source_subscription(WaydroidProbeSource).map(WaydroidGroupMessage::Probe),
             if listed {
                 self.system_bus
                     .subscription(|system_bus| {
-                        polled_subscription(WaydroidListingSource { system_bus })
+                        source_subscription(WaydroidListingSource { system_bus })
                     })
                     .map(WaydroidGroupMessage::Listing)
             } else {
@@ -354,7 +354,7 @@ impl PanelNode for WaydroidContainerGroup {
             if detailed {
                 self.system_bus
                     .subscription(|system_bus| {
-                        polled_subscription(WaydroidReadoutSource { system_bus })
+                        source_subscription(WaydroidReadoutSource { system_bus })
                     })
                     .map(WaydroidGroupMessage::Readout)
             } else {

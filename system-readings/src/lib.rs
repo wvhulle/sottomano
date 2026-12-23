@@ -77,6 +77,20 @@ pub trait Source: Clone + Debug + Hash + Send + Sync + 'static {
     ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<Self> {
         stream::once(ready(Ok(())))
     }
+
+    fn read_values(
+        self,
+    ) -> impl Stream<Item = Result<Self::Value, Self::SourceError>> + Send + 'static;
+
+    fn read_cadence(value: &Self::Value) -> ReadCadence;
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ReadCadence {
+    Pushed,
+    Polled { period: Duration },
+    PushedAndPolled { period: Duration },
+    ReadOnce,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -95,12 +109,6 @@ pub trait PolledSource: Source {
         &self,
         state: &mut Self::PollState,
     ) -> impl Future<Output = Result<Self::Value, Self::SourceError>> + Send;
-}
-
-pub trait PushedSource: Source {
-    fn pushed_values(
-        self,
-    ) -> impl FusedStream<Item = Result<Self::Value, Self::SourceError>> + Send + 'static;
 }
 
 pub trait PushPolledSource: Source {

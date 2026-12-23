@@ -9,10 +9,7 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
     CascadeGroup, DrawPlacement, Liveness, NodeAction, NodeStateMessage, PanelNode, RestoredStates,
 };
 use sottomano_surfaces::{
-    background_runtime::{
-        background_work::{polled_subscription, read_once_subscription},
-        clock::Clock,
-    },
+    background_runtime::{background_work::source_subscription, clock::Clock},
     hover_cards::{
         hover_card_body::shown_hover_card::HoverCard, latest_source_value::LatestSourceValue,
     },
@@ -62,7 +59,7 @@ fn instance_action(bus: &PciBusId, action: NodeAction<GpuCardMessage>) -> NodeAc
 }
 
 fn card_feeds(card: &GpuCard) -> Subscription<GpuMessage> {
-    let runtime_power = polled_subscription(GpuRuntimePowerSource {
+    let runtime_power = source_subscription(GpuRuntimePowerSource {
         pci_bus_id: card.bus.clone(),
     })
     .with(card.bus.clone())
@@ -73,7 +70,7 @@ fn card_feeds(card: &GpuCard) -> Subscription<GpuMessage> {
         return runtime_power;
     };
     let snapshot = if card.snapshot_readers_live() {
-        polled_subscription(GpuSnapshotSource {
+        source_subscription(GpuSnapshotSource {
             gpu_handle: handle.clone(),
         })
         .with(card.bus.clone())
@@ -82,7 +79,7 @@ fn card_feeds(card: &GpuCard) -> Subscription<GpuMessage> {
         Subscription::none()
     };
     let clocks = match card.gpu_core_clock.state.liveness(&card.state) {
-        Liveness::Open => polled_subscription(GpuClocksSource {
+        Liveness::Open => source_subscription(GpuClocksSource {
             gpu_handle: handle.clone(),
         })
         .with(card.bus.clone())
@@ -95,7 +92,7 @@ fn card_feeds(card: &GpuCard) -> Subscription<GpuMessage> {
         Liveness::Shown | Liveness::Closed => Subscription::none(),
     };
     let processes = match card.gpu_memory_use.state.liveness(&card.state) {
-        Liveness::Open => polled_subscription(GpuProcessesSource {
+        Liveness::Open => source_subscription(GpuProcessesSource {
             gpu_handle: handle.clone(),
         })
         .with(card.bus.clone())
@@ -287,7 +284,7 @@ impl PanelNode for GpuGroup {
     ) -> NodeAction<GpuMessage> {
         match message {
             GpuMessage::Discovered(delivery) => {
-                self.discovery.receive_read_once(delivery);
+                self.discovery.receive(delivery, clock);
                 self.reconcile_cards(config, clock)
             }
             GpuMessage::Instance(bus, message) => match self.cards.get_mut(&bus) {
@@ -323,7 +320,7 @@ impl PanelNode for GpuGroup {
         _parent_state: Self::ParentState<'_>,
     ) -> Subscription<GpuMessage> {
         Subscription::batch(
-            once(read_once_subscription(GpuDiscoverySource).map(GpuMessage::Discovered))
+            once(source_subscription(GpuDiscoverySource).map(GpuMessage::Discovered))
                 .chain(self.cards.values().map(card_feeds)),
         )
     }

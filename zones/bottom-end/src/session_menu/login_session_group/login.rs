@@ -10,7 +10,7 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
     NodeStateMessage, NodeValue, PanelItem, PanelNode,
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::pushed_subscription, clock::Clock},
+    background_runtime::{background_work::source_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -195,12 +195,12 @@ impl PanelNode for LoginRow {
         &mut self,
         message: LoginMessage,
         _config: &Config,
-        _clock: Clock,
+        clock: Clock,
         parent_state: Self::ParentState<'_>,
     ) -> NodeAction<LoginMessage> {
         match message {
             LoginMessage::Session(delivery) => {
-                self.session.receive_pushed(*delivery);
+                self.session.receive(*delivery, clock);
                 NodeAction::None
             }
             LoginMessage::State(message) => {
@@ -218,7 +218,7 @@ impl PanelNode for LoginRow {
         match self.state.liveness(parent_state) {
             Liveness::Open => self
                 .system_bus
-                .subscription(|system_bus| pushed_subscription(SessionInfoSource { system_bus }))
+                .subscription(|system_bus| source_subscription(SessionInfoSource { system_bus }))
                 .map(|delivery| LoginMessage::Session(Box::new(delivery))),
             Liveness::Shown | Liveness::Closed => Subscription::none(),
         }

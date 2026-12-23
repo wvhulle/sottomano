@@ -1,7 +1,7 @@
 use backlight::BacklightFromParent;
 use sottomano_panel_nodes::group_indicators::node_tree::{BusLink, CardedNode};
 use sottomano_surfaces::{
-    background_runtime::background_work::push_polled_subscription,
+    background_runtime::background_work::source_subscription,
     hover_cards::hover_card_body::shown_hover_card::HoverCard,
 };
 use sottomano_system_readings::{
@@ -341,7 +341,7 @@ impl PanelNode for MonitorGroup {
     ) -> NodeAction<MonitorMessage> {
         match message {
             MonitorMessage::Backlights(delivery) => {
-                self.backlights.receive_push_polled(delivery, clock);
+                self.backlights.receive(delivery, clock);
                 self.synced(config, clock)
             }
             MonitorMessage::BacklightSliders(BacklightSlidersMessage::Reread(
@@ -400,9 +400,7 @@ impl PanelNode for MonitorGroup {
     ) -> Subscription<MonitorMessage> {
         Subscription::batch([
             self.system_bus
-                .subscription(|system_bus| {
-                    push_polled_subscription(BacklightsSource { system_bus })
-                })
+                .subscription(|system_bus| source_subscription(BacklightsSource { system_bus }))
                 .map(MonitorMessage::Backlights),
             self.backlight_sliders
                 .subscription(config, &self.state)

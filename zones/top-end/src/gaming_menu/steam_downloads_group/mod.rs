@@ -1,6 +1,6 @@
 use sottomano_panel_nodes::group_indicators::node_tree::CardedNode;
 use sottomano_surfaces::{
-    background_runtime::background_work::pushed_subscription,
+    background_runtime::background_work::source_subscription,
     hover_cards::hover_card_body::shown_hover_card::HoverCard,
 };
 use sottomano_system_readings::{
@@ -264,7 +264,7 @@ impl PanelNode for SteamDownloadsGroup {
     ) -> NodeAction<SteamDownloadsMessage> {
         match message {
             SteamDownloadsMessage::ContentActivity(delivery) => {
-                self.content_activity.receive_pushed(delivery);
+                self.content_activity.receive(delivery, clock);
                 self.reconcile_rows();
                 NodeAction::None
             }
@@ -319,7 +319,7 @@ impl PanelNode for SteamDownloadsGroup {
         _config: &Config,
         _parent_state: Self::ParentState<'_>,
     ) -> Subscription<SteamDownloadsMessage> {
-        pushed_subscription(SteamContentActivitySource).map(SteamDownloadsMessage::ContentActivity)
+        source_subscription(SteamContentActivitySource).map(SteamDownloadsMessage::ContentActivity)
     }
 }
 

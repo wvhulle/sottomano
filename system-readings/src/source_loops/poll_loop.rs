@@ -4,28 +4,23 @@ use chrono::{DateTime, Local};
 use futures::{Stream, stream};
 use tokio::time::sleep;
 
-use super::gated;
 use crate::{PollAlignment, PolledSource};
 
 pub fn poll_loop<Polled: PolledSource>(
     source: Polled,
 ) -> impl Stream<Item = Result<Polled::Value, Polled::SourceError>> + Send + 'static {
-    gated(source, move |source| {
-        stream::unfold(
-            (source, Polled::PollState::default(), Duration::ZERO),
-            move |(source, mut poll_state, wait_before_read)| async move {
-                sleep(wait_before_read).await;
-                let outcome = source.poll(&mut poll_state).await;
-                let next_tick_wait = match Polled::POLL_ALIGNMENT {
-                    PollAlignment::FromStart => Polled::POLL_PERIOD,
-                    PollAlignment::WallClock => {
-                        until_next_boundary(Local::now(), Polled::POLL_PERIOD)
-                    }
-                };
-                Some((outcome, (source, poll_state, next_tick_wait)))
-            },
-        )
-    })
+    stream::unfold(
+        (source, Polled::PollState::default(), Duration::ZERO),
+        move |(source, mut poll_state, wait_before_read)| async move {
+            sleep(wait_before_read).await;
+            let outcome = source.poll(&mut poll_state).await;
+            let next_tick_wait = match Polled::POLL_ALIGNMENT {
+                PollAlignment::FromStart => Polled::POLL_PERIOD,
+                PollAlignment::WallClock => until_next_boundary(Local::now(), Polled::POLL_PERIOD),
+            };
+            Some((outcome, (source, poll_state, next_tick_wait)))
+        },
+    )
 }
 
 fn until_next_boundary(now: DateTime<Local>, period: Duration) -> Duration {

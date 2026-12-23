@@ -1,7 +1,7 @@
 use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::node_tree::BusLink;
 use sottomano_surfaces::{
-    background_runtime::background_work::pushed_subscription,
+    background_runtime::{background_work::source_subscription, clock::Clock},
     hover_cards::latest_source_value::LatestSourceValue,
 };
 use sottomano_system_readings::{
@@ -36,7 +36,7 @@ impl DiscoveredSystemdServices {
         Subscription::batch(DISCOVERED_SCOPES.map(|scope| {
             BusLink::<ScopeBus>::serving_scope(scope, session_bus, system_bus)
                 .subscription(|scope_bus| {
-                    pushed_subscription(ServiceCommandsSource {
+                    source_subscription(ServiceCommandsSource {
                         scope_bus,
                         systemd_unit_scope: scope,
                     })
@@ -46,9 +46,9 @@ impl DiscoveredSystemdServices {
         }))
     }
 
-    pub fn receive_pushed(&mut self, scoped_commands: ScopedServiceCommands) {
+    pub fn receive(&mut self, scoped_commands: ScopedServiceCommands, clock: Clock) {
         self.services_in_mut(scoped_commands.scope)
-            .receive_pushed(scoped_commands.delivery);
+            .receive(scoped_commands.delivery, clock);
     }
 
     fn services_in_mut(

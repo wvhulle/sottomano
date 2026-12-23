@@ -6,7 +6,7 @@ use iced::{
 use sottomano_panel_nodes::group_indicators::node_tree::{
     CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, PanelNode,
 };
-use sottomano_surfaces::background_runtime::{background_work::polled_subscription, clock::Clock};
+use sottomano_surfaces::background_runtime::{background_work::source_subscription, clock::Clock};
 use sottomano_system_readings::{
     Source,
     disk_storage::block_filesystem_mounts::{
@@ -84,7 +84,7 @@ impl PanelNode for StorageMenu {
                     Some(_) => DiscoveryHistory::LaterDelivery,
                     None => DiscoveryHistory::FirstDelivery,
                 };
-                self.block_discovery.receive_polled(delivery, clock);
+                self.block_discovery.receive(delivery, clock);
                 NodeAction::Batch(vec![
                     self.storage_space_group
                         .update(
@@ -146,7 +146,7 @@ impl PanelNode for StorageMenu {
         _parent_state: Self::ParentState<'_>,
     ) -> Subscription<StorageMenuMessage> {
         Subscription::batch([
-            polled_subscription(BlockFilesystemDiscoverySource)
+            source_subscription(BlockFilesystemDiscoverySource)
                 .map(StorageMenuMessage::BlockDiscovery),
             self.storage_space_group
                 .subscription(config, &self.block_discovery)

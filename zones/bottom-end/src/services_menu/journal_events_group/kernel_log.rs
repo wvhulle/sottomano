@@ -20,7 +20,7 @@ use sottomano_panel_nodes::group_indicators::{
 };
 use sottomano_surfaces::{
     background_runtime::{
-        background_work::pushed_subscription, clock::Clock, terminal_command::TerminalCommand,
+        background_work::source_subscription, clock::Clock, terminal_command::TerminalCommand,
     },
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
@@ -272,7 +272,7 @@ impl PanelNode for KernelLog {
     ) -> NodeAction<KernelLogMessage> {
         match message {
             KernelLogMessage::Entries(delivery) => {
-                self.entries.receive_pushed(delivery);
+                self.entries.receive(delivery, clock);
                 let Some(entries) = self.entries.get() else {
                     return NodeAction::None;
                 };
@@ -296,7 +296,7 @@ impl PanelNode for KernelLog {
             (SystemdUnitScope::UserSession, _)
             | (SystemdUnitScope::SystemWide, Liveness::Closed) => Subscription::none(),
             (SystemdUnitScope::SystemWide, Liveness::Open | Liveness::Shown) => {
-                pushed_subscription(RepeatedKernelMessagesSource).map(KernelLogMessage::Entries)
+                source_subscription(RepeatedKernelMessagesSource).map(KernelLogMessage::Entries)
             }
         }
     }

@@ -1,11 +1,11 @@
 use std::ops::RangeInclusive;
 
-use futures::{Stream, StreamExt, TryFutureExt, stream, stream::FusedStream};
+use futures::{Stream, StreamExt, TryFutureExt, stream};
 use uom::si::{f64::ThermodynamicTemperature, thermodynamic_temperature};
 use zbus::{proxy, proxy::CacheProperties};
 
 use crate::{
-    PushedSource, Source,
+    ReadCadence, Source,
     backing_service_availability::Availability,
     source_loops::ChangeTriggerStreams,
     system_protocol_clients::dbus_desktop_buses::{BusReadError, SessionBus, name_owned},
@@ -57,15 +57,17 @@ impl Source for ColorTemperatureSource {
             }
         })
     }
-}
 
-impl PushedSource for ColorTemperatureSource {
-    fn pushed_values(
+    fn read_values(
         self,
-    ) -> impl FusedStream<Item = Result<ColorTemperature, Self::SourceError>> + Send + 'static {
+    ) -> impl Stream<Item = Result<ColorTemperature, Self::SourceError>> + Send + 'static {
         let session_bus = self.session_bus;
         let session_bus = session_bus.clone();
         relay_changes(session_bus).try_flatten_stream().fuse()
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Pushed
     }
 }
 

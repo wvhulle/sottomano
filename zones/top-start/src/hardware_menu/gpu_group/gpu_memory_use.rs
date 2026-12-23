@@ -190,7 +190,7 @@ impl PanelNode for GpuMemoryUse {
     ) -> NodeAction<GpuMemoryUseMessage> {
         match message {
             GpuMemoryUseMessage::Processes(delivery) => {
-                self.processes.receive_polled(delivery, clock);
+                self.processes.receive(delivery, clock);
                 NodeAction::None
             }
             GpuMemoryUseMessage::State(message) => self.state.update(message, parent_state),

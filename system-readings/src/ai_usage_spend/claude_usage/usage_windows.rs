@@ -12,12 +12,13 @@ use super::{
     oauth_usage_api::{self, PlanReply},
 };
 use crate::{
-    PolledSource, Source,
+    PolledSource, ReadCadence, Source,
     ai_usage_spend::{
         spend_money::{Money, minor_units_money},
         subscription_plan::SubscriptionPlan,
         usage_quota::Quota,
     },
+    source_loops::poll_loop,
     system_protocol_clients::{
         dbus_desktop_buses::SystemBus,
         http_json_client::{HttpJsonClient, deserialize_percent_ratio},
@@ -211,6 +212,18 @@ impl Source for ClaudeUsageWindowsSource {
 
     fn gate(&self) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
         login_online_gate(&self.system_bus, &self.key_file, LoginKind::Subscription)
+    }
+
+    fn read_values(
+        self,
+    ) -> impl Stream<Item = Result<Self::Value, Self::SourceError>> + Send + 'static {
+        poll_loop(self)
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Polled {
+            period: Self::POLL_PERIOD,
+        }
     }
 }
 

@@ -1,9 +1,9 @@
 use std::path::Path;
 
-use futures::{StreamExt, TryStreamExt, stream::FusedStream};
+use futures::{Stream, StreamExt, TryStreamExt};
 
 use crate::{
-    PushedSource, Source,
+    ReadCadence, Source,
     battery_power_profiles::power_profiles_daemon::active_profile_changes,
     blocking_background_work::blocking_poll,
     cpu_memory_compute::{core_device, cpu_root_device},
@@ -95,16 +95,18 @@ impl Source for CpuTuningSource {
     type SourceError = FileReadError;
 
     const NAME: &'static str = "CPU tuning";
-}
 
-impl PushedSource for CpuTuningSource {
-    fn pushed_values(
+    fn read_values(
         self,
-    ) -> impl FusedStream<Item = Result<CpuTuning, Self::SourceError>> + Send + 'static {
+    ) -> impl Stream<Item = Result<CpuTuning, Self::SourceError>> + Send + 'static {
         let system_bus = self.system_bus;
         active_profile_changes(system_bus.connection)
             .map_err(ChangeWatchFailure::from)
             .triggered_rereads(|| blocking_poll(read_cpu_tuning))
             .fuse()
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Pushed
     }
 }

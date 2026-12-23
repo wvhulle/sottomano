@@ -1,12 +1,9 @@
 use std::convert::Infallible;
 
-use futures::{
-    FutureExt, StreamExt,
-    stream::{self, FusedStream},
-};
+use futures::{FutureExt, Stream, StreamExt, stream};
 
-use super::push_loop;
-use crate::{PushedSource, Source};
+use super::gated_values;
+use crate::{ReadCadence, Source};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct SettledStage {
@@ -21,23 +18,23 @@ impl Source for SettledStagesSource {
     type SourceError = Infallible;
 
     const NAME: &'static str = "settled stage";
-}
 
-impl PushedSource for SettledStagesSource {
-    fn pushed_values(
-        self,
-    ) -> impl FusedStream<Item = Result<SettledStage, Infallible>> + Send + 'static {
+    fn read_values(self) -> impl Stream<Item = Result<SettledStage, Infallible>> + Send + 'static {
         stream::iter([1, 2].map(|stage_number| Ok(SettledStage { stage_number }))).fuse()
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Pushed
     }
 }
 
 #[tokio::test]
-async fn finished_pushed_stream_is_not_restarted() {
-    let delivered_stages: Vec<_> = push_loop(SettledStagesSource)
+async fn finished_source_stream_is_not_restarted() {
+    let delivered_stages: Vec<_> = gated_values(SettledStagesSource)
         .take(3)
         .collect()
         .now_or_never()
-        .expect("a finished pushed stream ends instead of waiting or restarting");
+        .expect("a finished source stream ends instead of waiting or restarting");
     assert_eq!(
         delivered_stages,
         [1, 2].map(|stage_number| Ok(SettledStage { stage_number }))

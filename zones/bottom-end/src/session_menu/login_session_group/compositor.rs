@@ -10,7 +10,7 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
     NodeValue, PanelItem, PanelNode,
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::read_once_subscription, clock::Clock},
+    background_runtime::{background_work::source_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -188,12 +188,12 @@ impl PanelNode for CompositorRow {
         &mut self,
         message: CompositorMessage,
         _config: &Config,
-        _clock: Clock,
+        clock: Clock,
         parent_state: Self::ParentState<'_>,
     ) -> NodeAction<CompositorMessage> {
         match message {
             CompositorMessage::Graphical(delivery) => {
-                self.graphical.receive_read_once(delivery);
+                self.graphical.receive(delivery, clock);
                 NodeAction::None
             }
             CompositorMessage::VersionReported(version) => {
@@ -211,7 +211,7 @@ impl PanelNode for CompositorRow {
     ) -> Subscription<CompositorMessage> {
         match self.state.liveness(parent_state) {
             Liveness::Open => {
-                read_once_subscription(GraphicalSessionSource).map(CompositorMessage::Graphical)
+                source_subscription(GraphicalSessionSource).map(CompositorMessage::Graphical)
             }
             Liveness::Shown | Liveness::Closed => Subscription::none(),
         }

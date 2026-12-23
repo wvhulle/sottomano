@@ -6,7 +6,7 @@ use std::{
 };
 
 use bytesize::ByteSize;
-use futures::{StreamExt, stream::FusedStream};
+use futures::{Stream, StreamExt};
 use udev::Device;
 use uom::si::{
     f64::{Information, InformationRate, Time},
@@ -17,10 +17,11 @@ use uom::si::{
 };
 
 use crate::{
-    PolledSource, PushedSource, Source,
+    PolledSource, ReadCadence, Source,
     network_connectivity::{
         network_manager_proxies, network_manager_proxies::Metering, nm_samples,
     },
+    source_loops::poll_loop,
     system_protocol_clients::dbus_desktop_buses::{BusReadError, SystemBus},
 };
 
@@ -112,12 +113,10 @@ impl Source for ThroughputUplinkSource {
     type SourceError = BusReadError;
 
     const NAME: &'static str = "Uplink interfaces";
-}
 
-impl PushedSource for ThroughputUplinkSource {
-    fn pushed_values(
+    fn read_values(
         self,
-    ) -> impl FusedStream<Item = Result<ThroughputUplink, Self::SourceError>> + Send + 'static {
+    ) -> impl Stream<Item = Result<ThroughputUplink, Self::SourceError>> + Send + 'static {
         let system_bus = self.system_bus;
         nm_samples(
             system_bus.connection,
@@ -134,6 +133,10 @@ impl PushedSource for ThroughputUplinkSource {
         })
         .fuse()
     }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Pushed
+    }
 }
 
 #[derive(Debug, Clone, Hash)]
@@ -146,6 +149,18 @@ impl Source for InterfaceThroughputSource {
     type SourceError = BusReadError;
 
     const NAME: &'static str = "Network throughput";
+
+    fn read_values(
+        self,
+    ) -> impl Stream<Item = Result<Self::Value, Self::SourceError>> + Send + 'static {
+        poll_loop(self)
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Polled {
+            period: Self::POLL_PERIOD,
+        }
+    }
 }
 
 impl PolledSource for InterfaceThroughputSource {

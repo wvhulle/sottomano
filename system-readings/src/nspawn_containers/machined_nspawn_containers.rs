@@ -5,13 +5,13 @@ use std::{
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
-use futures::{StreamExt, stream::FusedStream};
+use futures::{Stream, StreamExt, stream::FusedStream};
 use sottomano_system_ids::ProcessId;
 
 use crate::{
-    PushPolledSource, Source,
+    PushPolledSource, ReadCadence, Source,
     container_runtime_facts::{ContainerMemoryUse, ContainerStartTime},
-    source_loops::{ChangeWatchFailure, debounced},
+    source_loops::{ChangeWatchFailure, debounced, push_poll_cadence, push_poll_loop},
     system_protocol_clients::{
         dbus_desktop_buses::SystemBus, sysfs_cgroup_memory::unit_memory_of_process,
     },
@@ -255,6 +255,16 @@ impl Source for NspawnContainersReadoutSource {
     type SourceError = ChangeWatchFailure;
 
     const NAME: &'static str = "Nspawn containers";
+
+    fn read_values(
+        self,
+    ) -> impl Stream<Item = Result<Self::Value, Self::SourceError>> + Send + 'static {
+        push_poll_loop(self)
+    }
+
+    fn read_cadence(value: &Self::Value) -> ReadCadence {
+        push_poll_cadence::<Self>(value)
+    }
 }
 
 impl PushPolledSource for NspawnContainersReadoutSource {

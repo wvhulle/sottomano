@@ -183,11 +183,11 @@ impl PanelNode for RainOutlook {
     ) -> NodeAction<RainOutlookMessage> {
         match message {
             RainOutlookMessage::Rain(delivery) => {
-                self.rain.receive_polled(delivery, clock);
+                self.rain.receive(delivery, clock);
                 self.raised_alert(config, clock, parent_state)
             }
             RainOutlookMessage::PrecipitationModel(delivery) => {
-                self.precipitation_model.receive_polled(delivery, clock);
+                self.precipitation_model.receive(delivery, clock);
                 self.raised_alert(config, clock, parent_state)
             }
             RainOutlookMessage::State(message) => self.state.update(message, parent_state),

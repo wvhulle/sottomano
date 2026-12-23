@@ -10,7 +10,7 @@ use sottomano_panel_nodes::group_indicators::{
     unit_switch::{ServiceReadiness, UnitSwitch, UnitSwitchFace},
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::polled_subscription, clock::Clock},
+    background_runtime::{background_work::source_subscription, clock::Clock},
     hover_cards::{
         IndicatorKey, hover_card_body::shown_hover_card::HoverCard,
         latest_source_value::LatestSourceValue,
@@ -363,7 +363,7 @@ impl LlamaServerInstance {
     ) -> NodeAction<LlamaInstanceMessage> {
         match message {
             LlamaInstanceMessage::Server(delivery) => {
-                self.server.receive_polled(delivery, clock);
+                self.server.receive(delivery, clock);
                 NodeAction::None
             }
             LlamaInstanceMessage::ServedModel(message) => self
@@ -400,7 +400,7 @@ impl LlamaServerInstance {
                 .map(LlamaInstanceMessage::ServerSwitch),
             self.scope_bus
                 .subscription(|bus| {
-                    polled_subscription(LlamaServerSource {
+                    source_subscription(LlamaServerSource {
                         scope_bus: bus,
                         llama_server_unit: self.discovered.clone(),
                     })

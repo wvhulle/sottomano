@@ -13,7 +13,7 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
     PanelNode, RestoredStates,
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::polled_subscription, clock::Clock},
+    background_runtime::{background_work::source_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -354,7 +354,7 @@ impl PanelNode for PhysicalDriveGroup {
                 )
                 .any(live);
             let space = if space_live {
-                polled_subscription(card.occupancy_source.clone())
+                source_subscription(card.occupancy_source.clone())
                     .with(card.disk.clone())
                     .map(|(disk, delivery)| {
                         PhysicalDriveMessage::Instance(
@@ -368,7 +368,7 @@ impl PanelNode for PhysicalDriveGroup {
             let activity = if live(card.disk_reads.state.liveness(&card.state))
                 || live(card.disk_writes.state.liveness(&card.state))
             {
-                polled_subscription(DiskActivitySource {
+                source_subscription(DiskActivitySource {
                     kernel_device: card.disk.clone(),
                 })
                 .with(card.disk.clone())
@@ -379,7 +379,7 @@ impl PanelNode for PhysicalDriveGroup {
                 Subscription::none()
             };
             let health = if live(card.drive_health.state.liveness(&card.state)) {
-                polled_subscription(DriveHealthSource {
+                source_subscription(DriveHealthSource {
                     disk: card.disk.clone(),
                     sensor: sensor.clone(),
                 })

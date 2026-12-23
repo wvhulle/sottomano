@@ -1,12 +1,12 @@
 use std::future::ready;
 
 use chrono::{DateTime, Local, Utc};
-use futures::{StreamExt, TryFutureExt, stream::FusedStream};
+use futures::{Stream, StreamExt, TryFutureExt};
 use sottomano_toml_config::secrets::StoredSecret;
 
 use super::{Error, local_log_samples};
 use crate::{
-    PushedSource, Source,
+    ReadCadence, Source,
     ai_usage_spend::{
         calendar_spend_forecast::SpendBudget,
         ccusage_cli_reports::{
@@ -52,13 +52,10 @@ impl Source for ClaudeCcusagePeriodsSource {
     type SourceError = Error;
 
     const NAME: &'static str = "API-priced spend";
-}
 
-impl PushedSource for ClaudeCcusagePeriodsSource {
-    fn pushed_values(
+    fn read_values(
         self,
-    ) -> impl FusedStream<Item = Result<ClaudeCcusagePeriods, Self::SourceError>> + Send + 'static
-    {
+    ) -> impl Stream<Item = Result<ClaudeCcusagePeriods, Self::SourceError>> + Send + 'static {
         let logs = self.logs;
         local_log_samples(logs, SubscriptionCoverage::Uncovered, |logs| {
             ready(Ok(ccusage_cli_reports::transcript_changes(
@@ -72,6 +69,10 @@ impl PushedSource for ClaudeCcusagePeriodsSource {
             .try_flatten_stream()
         })
         .fuse()
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Pushed
     }
 }
 
@@ -100,13 +101,10 @@ impl Source for ClaudeCcusageBlockSource {
     type SourceError = Error;
 
     const NAME: &'static str = "5-hour block spend";
-}
 
-impl PushedSource for ClaudeCcusageBlockSource {
-    fn pushed_values(
+    fn read_values(
         self,
-    ) -> impl FusedStream<Item = Result<ClaudeCcusageBlock, Self::SourceError>> + Send + 'static
-    {
+    ) -> impl Stream<Item = Result<ClaudeCcusageBlock, Self::SourceError>> + Send + 'static {
         let logs = self.logs;
         local_log_samples(logs, SubscriptionCoverage::Uncovered, |_| {
             ccusage_cli_reports::transcript_changes(Agent::ClaudeCode).paced_rereads(
@@ -123,6 +121,10 @@ impl PushedSource for ClaudeCcusageBlockSource {
             )
         })
         .fuse()
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Pushed
     }
 }
 

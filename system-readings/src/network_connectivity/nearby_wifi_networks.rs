@@ -1,10 +1,10 @@
 use std::collections::HashMap;
 
-use futures::{Stream, StreamExt, TryStreamExt, stream, stream::FusedStream, try_join};
+use futures::{Stream, StreamExt, TryStreamExt, stream, try_join};
 use zbus::{Connection, OwnedObjectPath};
 
 use crate::{
-    PushedSource, Source,
+    ReadCadence, Source,
     backing_service_availability::Availability,
     network_connectivity::{
         network_manager_proxies::{self, ApInfo, DeviceInfo, NetworkName, WirelessProfile},
@@ -159,13 +159,10 @@ impl Source for NearbyWifiNetworksSource {
             }
         })
     }
-}
 
-impl PushedSource for NearbyWifiNetworksSource {
-    fn pushed_values(
+    fn read_values(
         self,
-    ) -> impl FusedStream<Item = Result<NearbyWifiNetworks, Self::SourceError>> + Send + 'static
-    {
+    ) -> impl Stream<Item = Result<NearbyWifiNetworks, Self::SourceError>> + Send + 'static {
         let system_bus = self.system_bus;
         let system = system_bus.connection;
         nm_samples(
@@ -178,5 +175,9 @@ impl PushedSource for NearbyWifiNetworksSource {
             read_nearby_networks,
         )
         .fuse()
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Pushed
     }
 }

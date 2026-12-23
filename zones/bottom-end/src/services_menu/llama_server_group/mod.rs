@@ -1,6 +1,6 @@
 use corredo::engagement::Engagement;
 use sottomano_surfaces::{
-    background_runtime::background_work::read_once_subscription,
+    background_runtime::background_work::source_subscription,
     hover_cards::hover_card_body::shown_hover_card::HoverCard,
 };
 use sottomano_system_readings::{
@@ -192,14 +192,14 @@ impl LlamaServerGroup {
             return Subscription::none();
         };
         let props = match &resident_model.instance {
-            ChildInstance::Listening(listening) => read_once_subscription(LlamaModelPropsSource {
+            ChildInstance::Listening(listening) => source_subscription(LlamaModelPropsSource {
                 model_instance: listening.clone(),
             })
             .map(LlamaServerMessage::ModelProps),
             ChildInstance::NotListening => Subscription::none(),
         };
         let gguf = match &resident_model.model_file {
-            ModelFileArgument::Given(model_file) => read_once_subscription(GgufModelCardSource {
+            ModelFileArgument::Given(model_file) => source_subscription(GgufModelCardSource {
                 model_file: model_file.clone(),
             })
             .map(LlamaServerMessage::GgufCard),
@@ -211,7 +211,7 @@ impl LlamaServerGroup {
             .get()
             .and_then(GgufModelCard::base_model_repository)
         {
-            Some(repository) => read_once_subscription(HuggingFaceModelCardSource {
+            Some(repository) => source_subscription(HuggingFaceModelCardSource {
                 repository: repository.to_owned(),
             })
             .map(LlamaServerMessage::BaseModelCard),
@@ -290,11 +290,11 @@ impl PanelNode for LlamaServerGroup {
                 .update(message, config, clock, &self.state)
                 .map(LlamaServerMessage::System),
             LlamaServerMessage::ModelProps(delivery) => {
-                self.model_cards.model_props.receive_read_once(delivery);
+                self.model_cards.model_props.receive(delivery, clock);
                 NodeAction::None
             }
             LlamaServerMessage::GgufCard(delivery) => {
-                self.model_cards.gguf_card.receive_read_once(delivery);
+                self.model_cards.gguf_card.receive(delivery, clock);
                 match self
                     .model_cards
                     .gguf_card
@@ -307,7 +307,7 @@ impl PanelNode for LlamaServerGroup {
                 NodeAction::None
             }
             LlamaServerMessage::BaseModelCard(delivery) => {
-                self.model_cards.base_model_card.receive_read_once(delivery);
+                self.model_cards.base_model_card.receive(delivery, clock);
                 NodeAction::None
             }
             LlamaServerMessage::State(

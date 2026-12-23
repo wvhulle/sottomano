@@ -1,13 +1,13 @@
 use std::{collections::HashMap, io, time::SystemTime};
 
-use futures::{StreamExt, stream::FusedStream};
+use futures::{Stream, StreamExt};
 use serde::Deserialize;
 use serde_with::{DisplayFromStr, serde_as};
 use sottomano_toml_config::severity::Severity;
 use systemd::journal::Journal;
 
 use crate::{
-    PushedSource, Source,
+    ReadCadence, Source,
     system_protocol_clients::journal_follow::{JournalEvent, JournalFollowError, journal_windows},
     systemd_units_journal::journal_record_fields::{
         JournalPriority, JournalTransport, LoggingUnit, MessageId, OwningUnit,
@@ -23,14 +23,16 @@ impl Source for ServiceErrorEntriesSource {
     type SourceError = JournalFollowError;
 
     const NAME: &'static str = "Service errors";
-}
 
-impl PushedSource for ServiceErrorEntriesSource {
-    fn pushed_values(
+    fn read_values(
         self,
-    ) -> impl FusedStream<Item = Result<Vec<ServiceErrorEntry>, Self::SourceError>> + Send + 'static
+    ) -> impl Stream<Item = Result<Vec<ServiceErrorEntry>, Self::SourceError>> + Send + 'static
     {
         journal_windows::<ServiceErrorEntry>(()).fuse()
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Pushed
     }
 }
 

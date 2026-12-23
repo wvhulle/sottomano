@@ -12,7 +12,7 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
     NodeAction, NodeStateMessage, PanelItem, PanelNode, PinState, Presence,
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::push_polled_subscription, clock::Clock},
+    background_runtime::{background_work::source_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -433,7 +433,7 @@ impl PanelNode for PowerGroup {
             .any(|liveness| *liveness != Liveness::Closed);
         let battery = if battery_readers_live {
             self.system_bus
-                .subscription(|system_bus| push_polled_subscription(BatterySource { system_bus }))
+                .subscription(|system_bus| source_subscription(BatterySource { system_bus }))
                 .map(PowerMessage::Battery)
         } else {
             Subscription::none()

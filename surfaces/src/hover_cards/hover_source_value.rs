@@ -2,13 +2,10 @@ use std::collections::HashMap;
 
 use iced::{
     Task,
-    futures::{Stream, StreamExt, stream},
+    futures::{StreamExt, stream},
     task::Handle,
 };
-use sottomano_system_readings::{
-    PolledSource, ReadOnceSource, Source,
-    source_loops::{poll_loop, read_once_loop},
-};
+use sottomano_system_readings::{Source, source_loops::gated_values};
 use sottomano_toml_config::Config;
 use tokio::time::sleep;
 
@@ -43,68 +40,21 @@ impl<S: Source> Default for HoverSourceValue<S> {
     }
 }
 
-impl<S: PolledSource> HoverSourceValue<S>
-where
-    S: Eq,
-{
-    pub fn start_hover_poll<Message: Send + 'static>(
-        &mut self,
-        source: S,
-        received: fn(SourceDelivery<S>) -> Message,
-        config: &Config,
-    ) -> Task<Message> {
-        let read_source = source.clone();
-        self.start_hover(source, received, config, move || poll_loop(read_source))
-    }
-
-    pub fn receive_polled(&mut self, outcome: SourceDelivery<S>, clock: Clock) {
-        if let Some(latest) = self.hovered_latest_mut() {
-            latest.receive_polled(outcome, clock);
-        }
-    }
-}
-
-impl<S: ReadOnceSource> HoverSourceValue<S>
-where
-    S: Eq,
-{
-    pub fn start_hover_read_once<Message: Send + 'static>(
-        &mut self,
-        source: S,
-        received: fn(SourceDelivery<S>) -> Message,
-        config: &Config,
-    ) -> Task<Message> {
-        let read_source = source.clone();
-        self.start_hover(source, received, config, move || {
-            read_once_loop(read_source)
-        })
-    }
-
-    pub fn receive_read_once(&mut self, outcome: SourceDelivery<S>) {
-        if let Some(latest) = self.hovered_latest_mut() {
-            latest.receive_read_once(outcome);
-        }
-    }
-}
-
 impl<S: Source> HoverSourceValue<S>
 where
     S: Eq,
 {
-    fn start_hover<Message: Send + 'static, Values>(
+    pub fn start_hover<Message: Send + 'static>(
         &mut self,
         source: S,
         received: fn(SourceDelivery<S>) -> Message,
         config: &Config,
-        source_values: impl FnOnce() -> Values + Send + 'static,
-    ) -> Task<Message>
-    where
-        Values: Stream<Item = Result<S::Value, S::SourceError>> + Send + 'static,
-    {
+    ) -> Task<Message> {
         let debug_delay = config.hover_cards.loading.debug_delay;
+        let read_source = source.clone();
         let delayed_values = stream::once(async move {
             sleep(debug_delay).await;
-            source_values()
+            gated_values(read_source)
         })
         .flatten();
         let (task, reading) = Task::run(delayed_values, received).abortable();
@@ -114,6 +64,12 @@ where
             read_handle: reading.abort_on_drop(),
         };
         task
+    }
+
+    pub fn receive(&mut self, outcome: SourceDelivery<S>, clock: Clock) {
+        if let Some(latest) = self.hovered_latest_mut() {
+            latest.receive(outcome, clock);
+        }
     }
 
     pub fn stop(&mut self) {

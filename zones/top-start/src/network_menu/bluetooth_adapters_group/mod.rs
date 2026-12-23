@@ -12,10 +12,7 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
     BusLink, CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, PanelNode, RestoredStates,
 };
 use sottomano_surfaces::{
-    background_runtime::{
-        background_work::{push_polled_subscription, pushed_subscription},
-        clock::Clock,
-    },
+    background_runtime::{background_work::source_subscription, clock::Clock},
     hover_cards::{
         hover_card_body::shown_hover_card::HoverCard, latest_source_value::LatestSourceValue,
     },
@@ -309,7 +306,7 @@ impl PanelNode for BluetoothAdapters {
                     Some(bluetooth) => MemberBaseline::Delivered(connected_peripherals(bluetooth)),
                     None => MemberBaseline::Awaiting,
                 };
-                self.discovery.receive_push_polled(*delivery, clock);
+                self.discovery.receive(*delivery, clock);
                 let notices = match self.discovery.get() {
                     Some(bluetooth) => {
                         self.reconnects.observe(bluetooth, clock.utc());
@@ -337,7 +334,7 @@ impl PanelNode for BluetoothAdapters {
                 )
             }
             BluetoothAdaptersMessage::KernelErrors(outcome) => {
-                self.kernel_errors.receive_pushed(outcome);
+                self.kernel_errors.receive(outcome, clock);
                 self.reconcile();
                 NodeAction::None
             }
@@ -364,11 +361,9 @@ impl PanelNode for BluetoothAdapters {
         Subscription::batch(
             [
                 self.system_bus
-                    .subscription(|system_bus| {
-                        push_polled_subscription(BluetoothSource { system_bus })
-                    })
+                    .subscription(|system_bus| source_subscription(BluetoothSource { system_bus }))
                     .map(|delivery| BluetoothAdaptersMessage::Discovered(Box::new(delivery))),
-                pushed_subscription(DeviceKernelErrorsSource)
+                source_subscription(DeviceKernelErrorsSource)
                     .map(BluetoothAdaptersMessage::KernelErrors),
             ]
             .into_iter()

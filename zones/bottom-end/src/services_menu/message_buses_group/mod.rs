@@ -15,7 +15,7 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
     NodeStateMessage, PanelItem, PanelNode, PinState, Presence,
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::pushed_subscription, clock::Clock},
+    background_runtime::{background_work::source_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -285,7 +285,7 @@ fn daemon_warnings_subscription(
     unit_scope: SystemdUnitScope,
 ) -> Subscription<DaemonWarningsDelivery> {
     match daemon_unit {
-        BusDaemonUnit::Systemd(daemon_unit) => pushed_subscription(BusDaemonWarningsSource {
+        BusDaemonUnit::Systemd(daemon_unit) => source_subscription(BusDaemonWarningsSource {
             daemon_journal: BusDaemonJournal {
                 daemon_unit,
                 unit_scope,
@@ -370,11 +370,11 @@ impl PanelNode for MessageBusesGroup {
                 .update(message, config, clock, &self.state)
                 .map(MessageBusesMessage::SystemConnection),
             MessageBusesMessage::SessionDaemonWarnings(delivery) => {
-                self.session_daemon_warnings.receive_pushed(delivery);
+                self.session_daemon_warnings.receive(delivery, clock);
                 NodeAction::None
             }
             MessageBusesMessage::SystemDaemonWarnings(delivery) => {
-                self.system_daemon_warnings.receive_pushed(delivery);
+                self.system_daemon_warnings.receive(delivery, clock);
                 NodeAction::None
             }
             MessageBusesMessage::DaemonWarnings(message) => self

@@ -1,6 +1,6 @@
 use sottomano_panel_nodes::group_indicators::node_tree::CardedNode;
 use sottomano_surfaces::{
-    background_runtime::background_work::{polled_subscription, pushed_subscription},
+    background_runtime::background_work::source_subscription,
     hover_cards::hover_card_body::shown_hover_card::HoverCard,
 };
 use sottomano_system_readings::{
@@ -311,21 +311,21 @@ impl PanelNode for IncusInstancesGroup {
                 self.probes
                     .entry(instance_daemon)
                     .or_default()
-                    .receive_pushed(delivery);
+                    .receive(delivery, clock);
                 self.reconcile_instances()
             }
             IncusInstancesMessage::Listings(instance_daemon, delivery) => {
                 self.listings
                     .entry(instance_daemon)
                     .or_default()
-                    .receive_polled(delivery, clock);
+                    .receive(delivery, clock);
                 self.reconcile_instances()
             }
             IncusInstancesMessage::Details(instance_daemon, delivery) => {
                 self.details
                     .entry(instance_daemon)
                     .or_default()
-                    .receive_polled(delivery, clock);
+                    .receive(delivery, clock);
                 self.reconcile_instances()
             }
             IncusInstancesMessage::Instance(name, message) => {
@@ -373,18 +373,18 @@ impl PanelNode for IncusInstancesGroup {
             || rows_liveness().any(|liveness| liveness == Liveness::Open);
         Subscription::batch(WATCHED_DAEMONS.into_iter().flat_map(|instance_daemon| {
             [
-                pushed_subscription(InstanceDaemonProbeSource { instance_daemon })
+                source_subscription(InstanceDaemonProbeSource { instance_daemon })
                     .with(instance_daemon)
                     .map(|(key, fetch)| IncusInstancesMessage::Probe(key, fetch)),
                 if listed {
-                    polled_subscription(DaemonInstanceListingsSource { instance_daemon })
+                    source_subscription(DaemonInstanceListingsSource { instance_daemon })
                         .with(instance_daemon)
                         .map(|(key, fetch)| IncusInstancesMessage::Listings(key, fetch))
                 } else {
                     Subscription::none()
                 },
                 if detailed {
-                    polled_subscription(DaemonInstancesSource { instance_daemon })
+                    source_subscription(DaemonInstancesSource { instance_daemon })
                         .with(instance_daemon)
                         .map(|(key, fetch)| IncusInstancesMessage::Details(key, fetch))
                 } else {

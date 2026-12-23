@@ -9,7 +9,7 @@ use corredo::{
     popovers::{MenuRow, MenuRowContent},
     theming::text_color,
 };
-use iced::{Element, Subscription};
+use iced::{Element, Subscription, futures::Stream};
 use sottomano_panel_nodes::group_indicators::{
     indicator_controls::IndicatorPinning,
     node_tree::{
@@ -18,7 +18,7 @@ use sottomano_panel_nodes::group_indicators::{
     },
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::polled_subscription, clock::Clock},
+    background_runtime::{background_work::source_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -32,7 +32,9 @@ use sottomano_surfaces::{
     localized_text::localized_time::LocalizedTimeFormat,
     shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_figures},
 };
-use sottomano_system_readings::{PollAlignment, PolledSource, Source};
+use sottomano_system_readings::{
+    PollAlignment, PolledSource, ReadCadence, Source, source_loops::poll_loop,
+};
 use sottomano_toml_config::{Config, panel_pin_setting::PanelPinSetting};
 
 use super::TICK;
@@ -54,6 +56,18 @@ impl Source for LocalTimeSource {
     type SourceError = Infallible;
 
     const NAME: &'static str = "Local time";
+
+    fn read_values(
+        self,
+    ) -> impl Stream<Item = Result<Self::Value, Self::SourceError>> + Send + 'static {
+        poll_loop(self)
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Polled {
+            period: Self::POLL_PERIOD,
+        }
+    }
 }
 
 impl PolledSource for LocalTimeSource {
@@ -161,7 +175,7 @@ impl PanelNode for TimeOfDay {
         self.state.pinning = local_time_pinning(config);
         match message {
             TimeOfDayMessage::Time(delivery) => {
-                self.time.receive_polled(delivery, clock);
+                self.time.receive(delivery, clock);
                 NodeAction::None
             }
             TimeOfDayMessage::State(message) => self.state.update(message, parent_state),
@@ -176,7 +190,7 @@ impl PanelNode for TimeOfDay {
         match self.state.liveness(parent_state) {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Shown => {
-                polled_subscription(LocalTimeSource).map(TimeOfDayMessage::Time)
+                source_subscription(LocalTimeSource).map(TimeOfDayMessage::Time)
             }
         }
     }

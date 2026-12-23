@@ -1,8 +1,8 @@
-use futures::{Stream, StreamExt, TryFutureExt, stream, stream::FusedStream};
+use futures::{Stream, StreamExt, TryFutureExt, stream};
 use zbus_systemd::systemd1::ManagerProxy;
 
 use crate::{
-    PushedSource, Source,
+    ReadCadence, Source,
     source_loops::ChangeTriggerStreams,
     system_protocol_clients::{
         dbus_change_signals::change_triggers,
@@ -31,17 +31,18 @@ impl Source for UserServiceManagerSource {
     type SourceError = BusReadError;
 
     const NAME: &'static str = "Your systemd instance right now";
-}
 
-impl PushedSource for UserServiceManagerSource {
-    fn pushed_values(
+    fn read_values(
         self,
-    ) -> impl FusedStream<Item = Result<UserServiceManager, Self::SourceError>> + Send + 'static
-    {
+    ) -> impl Stream<Item = Result<UserServiceManager, Self::SourceError>> + Send + 'static {
         let session_bus = self.session_bus;
         manager_state_changes(session_bus)
             .try_flatten_stream()
             .fuse()
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Pushed
     }
 }
 

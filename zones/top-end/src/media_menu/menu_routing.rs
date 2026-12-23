@@ -8,7 +8,7 @@ use iced::{
 use sottomano_panel_nodes::group_indicators::node_tree::{
     CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, PanelNode, Presence,
 };
-use sottomano_surfaces::background_runtime::{background_work::pushed_subscription, clock::Clock};
+use sottomano_surfaces::background_runtime::{background_work::source_subscription, clock::Clock};
 use sottomano_system_readings::{
     Source,
     desktop_windows_apps::desktop_entries::DesktopEntries,
@@ -106,7 +106,7 @@ impl PanelNode for MediaMenu {
                 .map(MediaMenuMessage::MediaPlayers),
             MediaMenuMessage::AudioSession(message) => {
                 let captures_before = self.capture_readings().capturing_processes();
-                let applied_change = self.audio_session.update(message, config);
+                let applied_change = self.audio_session.update(message, config, clock);
                 NodeAction::Batch(vec![
                     self.audio_group
                         .follow_graph(applied_change, &self.audio_session.graph, config, clock)
@@ -125,7 +125,7 @@ impl PanelNode for MediaMenu {
             }
             MediaMenuMessage::CameraHolders(delivery) => {
                 let captures_before = self.capture_readings().capturing_processes();
-                self.camera_holders.receive_pushed(delivery);
+                self.camera_holders.receive(delivery, clock);
                 self.capture_group
                     .follow_captures(
                         AppliedChange::Restructured,
@@ -191,7 +191,7 @@ impl PanelNode for MediaMenu {
                 .subscription(config, ())
                 .map(MediaMenuMessage::MediaPlayers),
             AudioSession::subscription().map(MediaMenuMessage::AudioSession),
-            pushed_subscription(CameraHoldersSource).map(MediaMenuMessage::CameraHolders),
+            source_subscription(CameraHoldersSource).map(MediaMenuMessage::CameraHolders),
             self.voice_dictation_group
                 .subscription(config, ())
                 .map(MediaMenuMessage::VoiceDictation),

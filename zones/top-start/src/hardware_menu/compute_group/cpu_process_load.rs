@@ -7,7 +7,7 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
     NodeValue, PanelItem, PanelNode,
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::polled_subscription, clock::Clock},
+    background_runtime::{background_work::source_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -130,7 +130,7 @@ impl PanelNode for CpuProcessLoad {
     ) -> NodeAction<CpuProcessLoadMessage> {
         match message {
             CpuProcessLoadMessage::BusyProcesses(delivery) => {
-                self.busy_processes.receive_polled(delivery, clock);
+                self.busy_processes.receive(delivery, clock);
                 NodeAction::None
             }
             CpuProcessLoadMessage::State(message) => self.state.update(message, parent_state),
@@ -144,7 +144,7 @@ impl PanelNode for CpuProcessLoad {
     ) -> Subscription<CpuProcessLoadMessage> {
         match self.state.liveness(parent_state) {
             Liveness::Closed => Subscription::none(),
-            Liveness::Shown | Liveness::Open => polled_subscription(CpuBusyProcessesSource)
+            Liveness::Shown | Liveness::Open => source_subscription(CpuBusyProcessesSource)
                 .map(CpuProcessLoadMessage::BusyProcesses),
         }
     }

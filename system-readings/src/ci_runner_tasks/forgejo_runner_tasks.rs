@@ -9,7 +9,7 @@ use futures::{FutureExt, Stream, StreamExt, stream::FusedStream};
 
 use super::forgejo_runner_container_names::ForgejoTaskId;
 use crate::{
-    PushPolledSource, Source,
+    PushPolledSource, ReadCadence, Source,
     blocking_background_work::PreparedOnce,
     ci_runner_tasks::{
         CiRunnerTasks, CiTask, RunnerAccess, TaskDeadline, TaskRepository, TaskStopControl,
@@ -25,7 +25,7 @@ use crate::{
         },
         running_set_changes::running_set_triggers,
     },
-    source_loops::SamplingNeed,
+    source_loops::{SamplingNeed, push_poll_cadence, push_poll_loop},
     system_protocol_clients::journal_follow::{JournalFollowError, journal_windows},
 };
 
@@ -106,6 +106,16 @@ impl Source for ForgejoRunnerTasksSource {
     type SourceError = JournalFollowError;
 
     const NAME: &'static str = "Forgejo runner tasks";
+
+    fn read_values(
+        self,
+    ) -> impl Stream<Item = Result<Self::Value, Self::SourceError>> + Send + 'static {
+        push_poll_loop(self)
+    }
+
+    fn read_cadence(value: &Self::Value) -> ReadCadence {
+        push_poll_cadence::<Self>(value)
+    }
 }
 
 impl PushPolledSource for ForgejoRunnerTasksSource {

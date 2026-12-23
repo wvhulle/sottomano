@@ -1,5 +1,5 @@
 use sottomano_panel_nodes::group_indicators::node_tree::BusLink;
-use sottomano_surfaces::background_runtime::background_work::pushed_subscription;
+use sottomano_surfaces::background_runtime::background_work::source_subscription;
 use sottomano_system_readings::{
     Source, login_session_presence::logind_session_facts::SessionIdentitySource,
     system_protocol_clients::dbus_desktop_buses::SystemBus,
@@ -348,7 +348,7 @@ impl PanelNode for LoginSessionGroup {
     ) -> NodeAction<LoginSessionMessage> {
         match message {
             LoginSessionMessage::Identity(delivery) => {
-                self.identity.receive_pushed(delivery);
+                self.identity.receive(delivery, clock);
                 NodeAction::None
             }
             LoginSessionMessage::Kernel(message) => self
@@ -421,7 +421,7 @@ impl PanelNode for LoginSessionGroup {
         let shared_readings = if readers_live {
             self.system_bus
                 .subscription(|system_bus| {
-                    pushed_subscription(SessionIdentitySource { system_bus })
+                    source_subscription(SessionIdentitySource { system_bus })
                 })
                 .map(LoginSessionMessage::Identity)
         } else {

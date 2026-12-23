@@ -1,14 +1,14 @@
 use std::num::NonZeroU32;
 
 use chrono::{DateTime, Utc};
-use futures::{Stream, StreamExt, TryFutureExt, stream, stream::FusedStream};
+use futures::{Stream, StreamExt, TryFutureExt, stream};
 use procfs::process::Process as Proc;
 use sottomano_system_ids::{ProcessId, UserId};
 use zbus::proxy::CacheProperties;
 use zbus_systemd::login1::{ManagerProxy, SessionProxy};
 
 use crate::{
-    PushedSource, Source,
+    ReadCadence, Source,
     host_machine_identity::hostname1_os_identity::at_micros,
     login_session_presence::{greetd_greeter_program::greeter_program, logind_manager::session_id},
     non_empty_text::non_empty,
@@ -88,14 +88,16 @@ impl Source for SessionIdentitySource {
     type SourceError = BusReadError;
 
     const NAME: &'static str = "Session identity";
-}
 
-impl PushedSource for SessionIdentitySource {
-    fn pushed_values(
+    fn read_values(
         self,
-    ) -> impl FusedStream<Item = Result<SessionIdentity, Self::SourceError>> + Send + 'static {
+    ) -> impl Stream<Item = Result<SessionIdentity, Self::SourceError>> + Send + 'static {
         let system_bus = self.system_bus;
         identity_changes(system_bus).try_flatten_stream().fuse()
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Pushed
     }
 }
 
@@ -203,14 +205,16 @@ impl Source for SessionInfoSource {
     type SourceError = BusReadError;
 
     const NAME: &'static str = "Login session";
-}
 
-impl PushedSource for SessionInfoSource {
-    fn pushed_values(
+    fn read_values(
         self,
-    ) -> impl FusedStream<Item = Result<SessionInfo, Self::SourceError>> + Send + 'static {
+    ) -> impl Stream<Item = Result<SessionInfo, Self::SourceError>> + Send + 'static {
         let system_bus = self.system_bus;
         session_changes(system_bus).try_flatten_stream().fuse()
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Pushed
     }
 }
 

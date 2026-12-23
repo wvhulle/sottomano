@@ -11,12 +11,13 @@ use zbus::{
 
 pub use crate::network_connectivity::hid_sysfs_bluetooth_peripherals::DeviceBattery;
 use crate::{
-    PushPolledSource, Source,
+    PushPolledSource, ReadCadence, Source,
     backing_service_availability::Availability,
     battery_power_profiles::upower_battery_state::ChargeStatus,
     network_connectivity::{
         hid_sysfs_bluetooth_peripherals::hid_peripherals_with_address, interface,
     },
+    source_loops::{push_poll_cadence, push_poll_loop},
     system_protocol_clients::{
         dbus_change_signals::object_manager_changes,
         dbus_desktop_buses::{BusReadError, Properties, SystemBus, name_owned, prop},
@@ -308,6 +309,16 @@ impl Source for BluetoothSource {
             Availability::Available => Ok(()),
             Availability::Unavailable => Err(BusReadError::Absent),
         })
+    }
+
+    fn read_values(
+        self,
+    ) -> impl Stream<Item = Result<Self::Value, Self::SourceError>> + Send + 'static {
+        push_poll_loop(self)
+    }
+
+    fn read_cadence(value: &Self::Value) -> ReadCadence {
+        push_poll_cadence::<Self>(value)
     }
 }
 

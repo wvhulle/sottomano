@@ -1,13 +1,15 @@
 use std::{cmp::Reverse, time::Duration};
 
 use bytesize::ByteSize;
+use futures::Stream;
 use procfs::{Current, Meminfo, WithCurrentSystemInfo, process::all_processes};
 use sottomano_system_ids::ProcessId;
 
 use crate::{
-    PolledSource, Source,
+    PolledSource, ReadCadence, Source,
     blocking_background_work::blocking_poll,
     desktop_windows_apps::process_tree_inspection::binary_name,
+    source_loops::poll_loop,
     system_protocol_clients::sysfs_attribute_reads::{FileReadError, KernelReportError},
 };
 
@@ -36,6 +38,18 @@ impl Source for MemorySource {
     type SourceError = FileReadError;
 
     const NAME: &'static str = "RAM";
+
+    fn read_values(
+        self,
+    ) -> impl Stream<Item = Result<Self::Value, Self::SourceError>> + Send + 'static {
+        poll_loop(self)
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Polled {
+            period: Self::POLL_PERIOD,
+        }
+    }
 }
 
 impl PolledSource for MemorySource {
@@ -83,6 +97,18 @@ impl Source for MemoryProcessesSource {
     type SourceError = FileReadError;
 
     const NAME: &'static str = "Resident memory";
+
+    fn read_values(
+        self,
+    ) -> impl Stream<Item = Result<Self::Value, Self::SourceError>> + Send + 'static {
+        poll_loop(self)
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Polled {
+            period: Self::POLL_PERIOD,
+        }
+    }
 }
 
 impl PolledSource for MemoryProcessesSource {

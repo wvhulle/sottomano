@@ -14,7 +14,7 @@ use sottomano_panel_nodes::group_indicators::{
     toggle_control::{ToggleControl, ToggleMessage, ToggleableSource},
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::read_once_subscription, clock::Clock},
+    background_runtime::{background_work::source_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -212,13 +212,13 @@ impl PanelNode for X3dCacheMode {
         &mut self,
         message: X3dCacheModeMessage,
         _config: &Config,
-        _clock: Clock,
+        clock: Clock,
         parent_state: Self::ParentState<'_>,
     ) -> NodeAction<X3dCacheModeMessage> {
         match message {
             X3dCacheModeMessage::Toggle(toggle_message) => self
                 .preference
-                .update_read_once(toggle_message)
+                .update(toggle_message, clock)
                 .map(X3dCacheModeMessage::Toggle)
                 .into(),
             X3dCacheModeMessage::Pressed => self
@@ -237,7 +237,7 @@ impl PanelNode for X3dCacheMode {
     ) -> Subscription<X3dCacheModeMessage> {
         match self.state.liveness(parent_state) {
             Liveness::Closed => Subscription::none(),
-            Liveness::Open | Liveness::Shown => read_once_subscription(X3dCachePreferenceSource)
+            Liveness::Open | Liveness::Shown => source_subscription(X3dCachePreferenceSource)
                 .map(|delivery| X3dCacheModeMessage::Toggle(ToggleMessage::Sample(delivery))),
         }
     }

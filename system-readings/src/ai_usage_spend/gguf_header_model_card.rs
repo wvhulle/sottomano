@@ -6,9 +6,10 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use futures::Stream;
 use tokio::task::spawn_blocking;
 
-use crate::{ReadOnceSource, Source, SourcePresence};
+use crate::{ReadCadence, ReadOnceSource, Source, SourcePresence, source_loops::read_once_loop};
 
 const GGUF_MAGIC: &[u8; 4] = b"GGUF";
 const OLDEST_READABLE_VERSION: u32 = 2;
@@ -271,6 +272,16 @@ impl Source for GgufModelCardSource {
     type SourceError = GgufHeaderError;
 
     const NAME: &'static str = "Model card";
+
+    fn read_values(
+        self,
+    ) -> impl Stream<Item = Result<Self::Value, Self::SourceError>> + Send + 'static {
+        read_once_loop(self)
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::ReadOnce
+    }
 }
 
 impl ReadOnceSource for GgufModelCardSource {

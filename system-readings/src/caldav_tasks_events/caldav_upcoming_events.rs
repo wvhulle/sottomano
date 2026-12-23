@@ -9,7 +9,7 @@ use futures::{Stream, StreamExt, future::join_all, stream::FusedStream};
 
 use super::caldav_agenda::{AgendaSnapshotPolling, account_change_triggers, online_account_gate};
 use crate::{
-    PushPolledSource, Source,
+    PushPolledSource, ReadCadence, Source,
     blocking_background_work::PreparedOnce,
     caldav_tasks_events::{
         caldav_agenda::{
@@ -21,7 +21,7 @@ use crate::{
         caldav_server_provider::CaldavProvider,
         webcal_feed_expansion::download_feed_events,
     },
-    source_loops::FailureReread,
+    source_loops::{FailureReread, push_poll_cadence, push_poll_loop},
     system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
 
@@ -247,6 +247,16 @@ impl Source for UpcomingEventListSource {
 
     fn gate(&self) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
         online_account_gate(&self.system_bus)
+    }
+
+    fn read_values(
+        self,
+    ) -> impl Stream<Item = Result<Self::Value, Self::SourceError>> + Send + 'static {
+        push_poll_loop(self)
+    }
+
+    fn read_cadence(value: &Self::Value) -> ReadCadence {
+        push_poll_cadence::<Self>(value)
     }
 }
 

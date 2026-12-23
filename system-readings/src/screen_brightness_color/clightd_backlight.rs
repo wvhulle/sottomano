@@ -6,9 +6,10 @@ use udev::Device;
 use zbus::{Type, proxy, proxy::CacheProperties};
 
 use crate::{
-    PushPolledSource, Source,
+    PushPolledSource, ReadCadence, Source,
     backing_service_availability::Availability,
     blocking_background_work::PreparedOnce,
+    source_loops::{push_poll_cadence, push_poll_loop},
     system_protocol_clients::{
         dbus_desktop_buses::{BusReadError, SystemBus, name_owned},
         udev_device_attributes::DeviceAttributes,
@@ -78,6 +79,16 @@ impl Source for BacklightsSource {
                 Availability::Unavailable => Err(BusReadError::Absent),
             }
         })
+    }
+
+    fn read_values(
+        self,
+    ) -> impl Stream<Item = Result<Self::Value, Self::SourceError>> + Send + 'static {
+        push_poll_loop(self)
+    }
+
+    fn read_cadence(value: &Self::Value) -> ReadCadence {
+        push_poll_cadence::<Self>(value)
     }
 }
 

@@ -6,17 +6,18 @@ use std::{
 };
 
 use bytesize::ByteSize;
-use futures::{Stream, StreamExt, stream::FusedStream};
+use futures::{Stream, StreamExt};
 use serde::Deserialize;
 
 use crate::{
-    PolledSource, PushedSource, Source,
+    PolledSource, ReadCadence, Source,
     backing_service_availability::Availability,
     container_run_state::ContainerRunState,
     container_runtime_facts::ContainerMemoryUse,
     podman_container_engine::libpod_running_containers::{
         EngineReadError, classified_engine_failure,
     },
+    source_loops::poll_loop,
     system_protocol_clients::{
         http_json_client::UnixSocketJsonClient, inotify_file_presence::path_present,
     },
@@ -43,13 +44,10 @@ impl Source for InstanceDaemonProbeSource {
     type SourceError = Infallible;
 
     const NAME: &'static str = "Incus daemon presence";
-}
 
-impl PushedSource for InstanceDaemonProbeSource {
-    fn pushed_values(
+    fn read_values(
         self,
-    ) -> impl FusedStream<Item = Result<InstanceDaemonProbe, Self::SourceError>> + Send + 'static
-    {
+    ) -> impl Stream<Item = Result<InstanceDaemonProbe, Self::SourceError>> + Send + 'static {
         let instance_daemon = self.instance_daemon;
         path_present(instance_daemon.socket_path())
             .map(|presence| {
@@ -58,6 +56,10 @@ impl PushedSource for InstanceDaemonProbeSource {
                 })
             })
             .fuse()
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Pushed
     }
 }
 
@@ -110,6 +112,18 @@ impl Source for DaemonInstanceListingsSource {
             Availability::Available => Ok(()),
             Availability::Unavailable => Err(EngineReadError::SocketMissing),
         })
+    }
+
+    fn read_values(
+        self,
+    ) -> impl Stream<Item = Result<Self::Value, Self::SourceError>> + Send + 'static {
+        poll_loop(self)
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Polled {
+            period: Self::POLL_PERIOD,
+        }
     }
 }
 
@@ -318,6 +332,18 @@ impl Source for DaemonInstancesSource {
             Availability::Available => Ok(()),
             Availability::Unavailable => Err(EngineReadError::SocketMissing),
         })
+    }
+
+    fn read_values(
+        self,
+    ) -> impl Stream<Item = Result<Self::Value, Self::SourceError>> + Send + 'static {
+        poll_loop(self)
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Polled {
+            period: Self::POLL_PERIOD,
+        }
     }
 }
 

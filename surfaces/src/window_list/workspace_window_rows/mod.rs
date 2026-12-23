@@ -168,15 +168,15 @@ impl WindowList {
                 Action::None
             }
             WindowListMessage::ProcessTreeScanned(fetched) => {
-                self.process_tree.receive_polled(fetched, clock);
+                self.process_tree.receive(fetched, clock);
                 Action::None
             }
             WindowListMessage::ProcessInspected(fetched) => {
-                self.inspection.receive_read_once(*fetched);
+                self.inspection.receive(*fetched, clock);
                 Action::None
             }
             WindowListMessage::PackageFactsRead(fetched) => {
-                self.package_facts.receive_polled(*fetched, clock);
+                self.package_facts.receive(*fetched, clock);
                 Action::None
             }
         }

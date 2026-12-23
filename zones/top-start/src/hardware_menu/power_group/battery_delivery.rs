@@ -25,7 +25,7 @@ impl PowerGroup {
         clock: Clock,
     ) -> NodeAction<PowerMessage> {
         let previous_connection = self.battery.get().map(ChargerConnection::from);
-        self.battery.receive_push_polled(delivery, clock);
+        self.battery.receive(delivery, clock);
         let Some(battery) = self.battery.get() else {
             return NodeAction::None;
         };

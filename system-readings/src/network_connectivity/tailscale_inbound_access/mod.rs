@@ -11,11 +11,12 @@ use ipnet::IpNet;
 use serde::Deserialize;
 
 use crate::{
-    PolledSource, Source,
+    PolledSource, ReadCadence, Source,
     backing_service_availability::Availability,
     network_connectivity::tailscale_status::{
         Error, TailscaleNodeJson, TailscaleStatusJson, null_as_empty,
     },
+    source_loops::poll_loop,
     system_protocol_clients::shell_command_output,
 };
 
@@ -311,6 +312,18 @@ impl Source for TailscaleInboundAccessSource {
                 .map(|_: TailscaleInboundAccess| ()),
             }
         })
+    }
+
+    fn read_values(
+        self,
+    ) -> impl Stream<Item = Result<Self::Value, Self::SourceError>> + Send + 'static {
+        poll_loop(self)
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Polled {
+            period: Self::POLL_PERIOD,
+        }
     }
 }
 

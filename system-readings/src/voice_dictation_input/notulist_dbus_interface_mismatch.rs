@@ -1,8 +1,8 @@
-use futures::{StreamExt, stream::FusedStream};
+use futures::{Stream, StreamExt};
 use notulist_dictation_proxy::{DICTATION_INTERFACE, DictationInterfaceOffer};
 
 use crate::{
-    PushedSource, Source,
+    ReadCadence, Source,
     system_protocol_clients::dbus_desktop_buses::{BusReadError, SessionBus},
     voice_dictation_input::{NotulistInterfaces, notulist_interface_offers},
 };
@@ -23,12 +23,10 @@ impl Source for NotulistInterfaceMismatchSource {
     type SourceError = BusReadError;
 
     const NAME: &'static str = "Interface mismatch";
-}
 
-impl PushedSource for NotulistInterfaceMismatchSource {
-    fn pushed_values(
+    fn read_values(
         self,
-    ) -> impl FusedStream<Item = Result<NotulistInterfaceMismatch, Self::SourceError>> + Send + 'static
+    ) -> impl Stream<Item = Result<NotulistInterfaceMismatch, Self::SourceError>> + Send + 'static
     {
         let session_bus = self.session_bus;
         notulist_interface_offers(session_bus.connection)
@@ -44,5 +42,9 @@ impl PushedSource for NotulistInterfaceMismatchSource {
                 | NotulistInterfaces::NotRunning => Err(BusReadError::Absent),
             })
             .fuse()
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Pushed
     }
 }

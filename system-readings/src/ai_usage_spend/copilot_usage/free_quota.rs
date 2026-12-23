@@ -5,8 +5,9 @@ use futures::Stream;
 
 use super::{CopilotPlan, Error, QuotaReset, USER_POLLING, plan_online_gate, user_info};
 use crate::{
-    PolledSource, Source,
+    PolledSource, ReadCadence, Source,
     ai_usage_spend::subscription_plan::SubscriptionPlan,
+    source_loops::poll_loop,
     system_protocol_clients::{dbus_desktop_buses::SystemBus, http_json_client::HttpJsonClient},
 };
 
@@ -32,6 +33,18 @@ impl Source for CopilotFreeSource {
 
     fn gate(&self) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
         plan_online_gate(&self.system_bus, &self.key_file, CopilotPlan::Free)
+    }
+
+    fn read_values(
+        self,
+    ) -> impl Stream<Item = Result<Self::Value, Self::SourceError>> + Send + 'static {
+        poll_loop(self)
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Polled {
+            period: Self::POLL_PERIOD,
+        }
     }
 }
 

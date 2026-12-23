@@ -5,6 +5,7 @@ use std::{
 };
 
 use bytesize::ByteSize;
+use futures::Stream;
 use procfs::{
     Current, Meminfo, WithCurrentSystemInfo,
     process::{Process, all_processes},
@@ -22,10 +23,11 @@ use uom::si::{
 };
 
 use crate::{
-    PolledSource, Source,
+    PolledSource, ReadCadence, Source,
     blocking_background_work::{PreparedOnce, blocking_poll_carrying},
     cpu_memory_compute::cpu_busy_processes::ProcessIncarnation,
     desktop_windows_apps::process_tree_inspection::binary_name,
+    source_loops::poll_loop,
     system_protocol_clients::sysfs_attribute_reads::{FileReadError, KernelReportError},
 };
 
@@ -85,6 +87,18 @@ impl Source for MemoryGrowthSource {
     type SourceError = FileReadError;
 
     const NAME: &'static str = "RAM growth";
+
+    fn read_values(
+        self,
+    ) -> impl Stream<Item = Result<Self::Value, Self::SourceError>> + Send + 'static {
+        poll_loop(self)
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Polled {
+            period: Self::POLL_PERIOD,
+        }
+    }
 }
 
 impl PolledSource for MemoryGrowthSource {

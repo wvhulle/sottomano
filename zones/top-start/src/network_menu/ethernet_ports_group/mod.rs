@@ -13,7 +13,7 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
     BusLink, CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, PanelNode, RestoredStates,
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::pushed_subscription, clock::Clock},
+    background_runtime::{background_work::source_subscription, clock::Clock},
     hover_cards::{
         hover_card_body::shown_hover_card::HoverCard, latest_source_value::LatestSourceValue,
     },
@@ -259,7 +259,7 @@ impl PanelNode for EthernetPorts {
     ) -> NodeAction<EthernetPortsMessage> {
         match message {
             EthernetPortsMessage::Discovered(delivery) => {
-                self.discovery.receive_pushed(delivery);
+                self.discovery.receive(delivery, clock);
                 let kept_ports: BTreeSet<String> = self.ports.keys().cloned().collect();
                 self.reconcile();
                 self.restored_instances(|port_name| !kept_ports.contains(port_name), config, clock)
@@ -288,7 +288,7 @@ impl PanelNode for EthernetPorts {
         Subscription::batch(
             once(
                 self.system_bus
-                    .subscription(|system_bus| pushed_subscription(EthernetSource { system_bus }))
+                    .subscription(|system_bus| source_subscription(EthernetSource { system_bus }))
                     .map(EthernetPortsMessage::Discovered),
             )
             .chain(self.ports.iter().map(|(port_name, port)| {

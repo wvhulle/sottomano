@@ -10,15 +10,16 @@ use std::{
 };
 
 use bytesize::ByteSize;
+use futures::Stream;
 use procfs::process::all_processes;
 
 use crate::{
-    Source,
+    ReadCadence, Source,
     microvm_guests::hypervisor_command_lines::{
         HypervisorApiSocket, HypervisorLaunch, HypervisorMachineName, LaunchConfigFile,
         MicrovmHypervisor, launched_hypervisor, parsed_launch, with_firecracker_config,
     },
-    source_loops::ChangeWatchFailure,
+    source_loops::{ChangeWatchFailure, poll_loop},
     system_protocol_clients::{
         dbus_desktop_buses::SystemBus,
         procfs_process_scan::scan_processes,
@@ -55,6 +56,18 @@ impl Source for MicrovmProbeSource {
     type SourceError = FileReadError;
 
     const NAME: &'static str = "MicroVM presence";
+
+    fn read_values(
+        self,
+    ) -> impl Stream<Item = Result<Self::Value, Self::SourceError>> + Send + 'static {
+        poll_loop(self)
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Polled {
+            period: Self::POLL_PERIOD,
+        }
+    }
 }
 
 impl PolledSource for MicrovmProbeSource {
@@ -114,6 +127,18 @@ impl Source for MicrovmGuestListingsSource {
     type SourceError = FileReadError;
 
     const NAME: &'static str = "MicroVM machine names";
+
+    fn read_values(
+        self,
+    ) -> impl Stream<Item = Result<Self::Value, Self::SourceError>> + Send + 'static {
+        poll_loop(self)
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Polled {
+            period: Self::POLL_PERIOD,
+        }
+    }
 }
 
 impl PolledSource for MicrovmGuestListingsSource {
@@ -186,6 +211,18 @@ impl Source for MicrovmGuestsSource {
     type SourceError = FileReadError;
 
     const NAME: &'static str = "MicroVMs";
+
+    fn read_values(
+        self,
+    ) -> impl Stream<Item = Result<Self::Value, Self::SourceError>> + Send + 'static {
+        poll_loop(self)
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Polled {
+            period: Self::POLL_PERIOD,
+        }
+    }
 }
 
 impl PolledSource for MicrovmGuestsSource {
@@ -319,6 +356,18 @@ impl Source for MicrovmUnitsSource {
     type SourceError = ChangeWatchFailure;
 
     const NAME: &'static str = "MicroVM units";
+
+    fn read_values(
+        self,
+    ) -> impl Stream<Item = Result<Self::Value, Self::SourceError>> + Send + 'static {
+        poll_loop(self)
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Polled {
+            period: Self::POLL_PERIOD,
+        }
+    }
 }
 
 impl PolledSource for MicrovmUnitsSource {

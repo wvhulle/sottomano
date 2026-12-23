@@ -1,9 +1,6 @@
 use std::{mem::take, time::Duration};
 
-use sottomano_system_readings::{
-    PolledSource, PushPolledSource, PushedSource, ReadOnceSource, Source, SourcePresence,
-    source_loops::SamplingNeed,
-};
+use sottomano_system_readings::{ReadCadence, Source, SourcePresence};
 use sottomano_toml_config::secrets::StoredSecret;
 
 use crate::{
@@ -37,22 +34,7 @@ pub enum LatestSourceValue<S: Source> {
     },
 }
 
-impl<S: PolledSource> LatestSourceValue<S> {
-    pub fn receive_polled(&mut self, outcome: SourceDelivery<S>, clock: Clock) {
-        *self = take(self).received(outcome, |_| SectionBadge::Poll {
-            period: S::POLL_PERIOD,
-            received_at: clock.instant,
-        });
-    }
-}
-
-impl<S: PushedSource> LatestSourceValue<S> {
-    pub fn receive_pushed(&mut self, outcome: SourceDelivery<S>) {
-        *self = take(self).received(outcome, |_| SectionBadge::Push);
-    }
-}
-
-impl<S: PushedSource> LatestSourceValue<S>
+impl<S: Source> LatestSourceValue<S>
 where
     S::Value: Default,
 {
@@ -78,24 +60,6 @@ where
     }
 }
 
-impl<S: PushPolledSource> LatestSourceValue<S> {
-    pub fn receive_push_polled(&mut self, outcome: SourceDelivery<S>, clock: Clock) {
-        *self = take(self).received(outcome, |value| match S::sampling_need(value) {
-            SamplingNeed::Settled => SectionBadge::Push,
-            SamplingNeed::KeepSampling => SectionBadge::PushPoll {
-                period: S::poll_period(value),
-                received_at: clock.instant,
-            },
-        });
-    }
-}
-
-impl<S: ReadOnceSource> LatestSourceValue<S> {
-    pub fn receive_read_once(&mut self, outcome: SourceDelivery<S>) {
-        *self = take(self).received(outcome, |_| SectionBadge::ReadOnce);
-    }
-}
-
 struct HeldValue<'held, S> {
     value: &'held S,
     badge: SectionBadge,
@@ -113,6 +77,21 @@ impl<S: Source> LatestSourceValue<S> {
             StoredSecret::Present(_) => LatestSourceValue::Awaiting,
             StoredSecret::Absent => LatestSourceValue::InputsMissing,
         }
+    }
+
+    pub fn receive(&mut self, outcome: SourceDelivery<S>, clock: Clock) {
+        *self = take(self).received(outcome, |value| match S::read_cadence(value) {
+            ReadCadence::Pushed => SectionBadge::Push,
+            ReadCadence::Polled { period } => SectionBadge::Poll {
+                period,
+                received_at: clock.instant,
+            },
+            ReadCadence::PushedAndPolled { period } => SectionBadge::PushPoll {
+                period,
+                received_at: clock.instant,
+            },
+            ReadCadence::ReadOnce => SectionBadge::ReadOnce,
+        });
     }
 
     pub fn inputs_missing(&mut self) {

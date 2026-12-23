@@ -1,12 +1,12 @@
 use std::fmt::{Display, Formatter, Result as FormatResult};
 
 use chrono::{DateTime, Utc};
-use futures::{Stream, StreamExt, TryFutureExt, stream, stream::FusedStream};
+use futures::{Stream, StreamExt, TryFutureExt, stream};
 use sottomano_toml_config::severity::{Crossing, Severity, SeverityLimits};
 use zbus::{proxy, proxy::CacheProperties};
 
 use crate::{
-    PushedSource, Source,
+    ReadCadence, Source,
     host_machine_identity::udev_hardware_identity::{HardwareText, reported},
     source_loops::ChangeTriggerStreams,
     system_protocol_clients::dbus_desktop_buses::{BusReadError, Properties, SystemBus, prop},
@@ -134,15 +134,16 @@ impl Source for FirmwareUpgradesSource {
     type SourceError = BusReadError;
 
     const NAME: &'static str = "Firmware upgrades";
-}
 
-impl PushedSource for FirmwareUpgradesSource {
-    fn pushed_values(
+    fn read_values(
         self,
-    ) -> impl FusedStream<Item = Result<Vec<FirmwareUpgrade>, Self::SourceError>> + Send + 'static
-    {
+    ) -> impl Stream<Item = Result<Vec<FirmwareUpgrade>, Self::SourceError>> + Send + 'static {
         let system_bus = self.system_bus;
         signalled_upgrades(system_bus.connection).fuse()
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Pushed
     }
 }
 

@@ -4,12 +4,13 @@ use chrono::{DateTime, Utc};
 use futures::{Stream, StreamExt, stream};
 
 use crate::{
-    PolledSource, Source,
+    PolledSource, ReadCadence, Source,
     backing_service_availability::Availability,
     network_connectivity::tailscale_status::{
         Error, ExitNodeOffer, ExitNodeUse, NodeLastSeen, TailscaleNodeJson, TailscalePrefsJson,
         TailscaleStatusJson,
     },
+    source_loops::poll_loop,
     system_protocol_clients::shell_command_output,
 };
 
@@ -136,6 +137,18 @@ impl Source for TailscaleExitNodesSource {
                 .map(|_: TailscaleExitNodes| ()),
             }
         })
+    }
+
+    fn read_values(
+        self,
+    ) -> impl Stream<Item = Result<Self::Value, Self::SourceError>> + Send + 'static {
+        poll_loop(self)
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Polled {
+            period: Self::POLL_PERIOD,
+        }
     }
 }
 

@@ -13,7 +13,7 @@ use sottomano_panel_nodes::group_indicators::{
     },
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::polled_subscription, clock::Clock},
+    background_runtime::{background_work::source_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -191,7 +191,7 @@ impl PanelNode for MemoryUsage {
     ) -> NodeAction<MemoryUsageMessage> {
         match message {
             MemoryUsageMessage::Memory(delivery) => {
-                self.memory.receive_polled(delivery, clock);
+                self.memory.receive(delivery, clock);
                 let Some(memory) = self.memory.get() else {
                     return NodeAction::None;
                 };
@@ -204,7 +204,7 @@ impl PanelNode for MemoryUsage {
                 )
             }
             MemoryUsageMessage::MemoryProcesses(delivery) => {
-                self.memory_processes.receive_polled(delivery, clock);
+                self.memory_processes.receive(delivery, clock);
                 NodeAction::None
             }
             MemoryUsageMessage::State(message) => self.state.update(message, parent_state),
@@ -216,13 +216,13 @@ impl PanelNode for MemoryUsage {
         _config: &Config,
         parent_state: Self::ParentState<'_>,
     ) -> Subscription<MemoryUsageMessage> {
-        let memory = || polled_subscription(MemorySource).map(MemoryUsageMessage::Memory);
+        let memory = || source_subscription(MemorySource).map(MemoryUsageMessage::Memory);
         match self.state.liveness(parent_state) {
             Liveness::Closed => Subscription::none(),
             Liveness::Shown => memory(),
             Liveness::Open => Subscription::batch([
                 memory(),
-                polled_subscription(MemoryProcessesSource).map(MemoryUsageMessage::MemoryProcesses),
+                source_subscription(MemoryProcessesSource).map(MemoryUsageMessage::MemoryProcesses),
             ]),
         }
     }

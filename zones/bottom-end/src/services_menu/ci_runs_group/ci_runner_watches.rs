@@ -3,13 +3,13 @@ use std::collections::BTreeMap;
 use iced::Subscription;
 use sottomano_surfaces::{
     background_runtime::{
-        background_work::{SourceDelivery, push_polled_subscription},
+        background_work::{SourceDelivery, source_subscription},
         clock::Clock,
     },
     hover_cards::latest_source_value::LatestSourceValue,
 };
 use sottomano_system_readings::{
-    PushPolledSource,
+    Source,
     ci_runner_tasks::{
         CiRunnerTasks, forgejo_runner_tasks::ForgejoRunnerTasksSource,
         systemd_service_runner_discovery::DiscoveredCiRunner,
@@ -25,7 +25,7 @@ use super::{
     discovered_systemd_services::DiscoveredSystemdServices,
 };
 
-pub trait CiRunnerSnapshot: PushPolledSource<SourceError = JournalFollowError> {
+pub trait CiRunnerSnapshot: Source<SourceError = JournalFollowError> {
     const KIND: CiRunnerKind;
 
     fn runner(value: &Self::Value) -> &CiRunnerTasks;
@@ -96,7 +96,7 @@ impl<S: CiRunnerSnapshot> CiRunnerWatches<S> {
         delivered: fn(String, SourceDelivery<S>) -> Message,
     ) -> Subscription<Message> {
         Subscription::batch(self.discovered_runners.iter().map(|discovered| {
-            push_polled_subscription(discovered.source.clone())
+            source_subscription(discovered.source.clone())
                 .with((discovered.label.clone(), delivered))
                 .map(|((label, delivered), fetch)| delivered(label, fetch))
         }))
@@ -117,7 +117,7 @@ impl<S: CiRunnerSnapshot> CiRunnerWatches<S> {
         self.runners
             .entry(runner_label)
             .or_default()
-            .receive_push_polled(delivery, clock);
+            .receive(delivery, clock);
     }
 
     pub fn delivered_runners(&self) -> impl Iterator<Item = WatchedCiRunner<'_>> {

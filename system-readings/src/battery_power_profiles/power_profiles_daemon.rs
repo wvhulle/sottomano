@@ -1,16 +1,16 @@
 use std::{str::FromStr, time::Duration};
 
-use futures::{Stream, StreamExt, TryFutureExt, stream, stream::FusedStream};
+use futures::{Stream, StreamExt, TryFutureExt, stream};
 use zbus::{proxy, proxy::CacheProperties};
 
 use crate::{
-    PolledSource, PushedSource, Source,
+    PolledSource, ReadCadence, Source,
     backing_service_availability::Availability,
     blocking_background_work::blocking_poll,
     cpu_memory_compute::cpu_core_loads,
     non_empty_text::non_empty,
     screen_brightness_color::clightd_backlight,
-    source_loops::ChangeTriggerStreams,
+    source_loops::{ChangeTriggerStreams, poll_loop},
     system_protocol_clients::{
         dbus_desktop_buses::{BusReadError, Properties, SystemBus, name_owned, prop, text_prop},
         sysfs_attribute_reads,
@@ -173,6 +173,18 @@ impl Source for ConditionsSource {
             }
         })
     }
+
+    fn read_values(
+        self,
+    ) -> impl Stream<Item = Result<Self::Value, Self::SourceError>> + Send + 'static {
+        poll_loop(self)
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Polled {
+            period: Self::POLL_PERIOD,
+        }
+    }
 }
 
 impl PolledSource for ConditionsSource {
@@ -253,12 +265,10 @@ impl Source for ProfileStatusSource {
             Availability::Unavailable => Err(BusReadError::Absent),
         })
     }
-}
 
-impl PushedSource for ProfileStatusSource {
-    fn pushed_values(
+    fn read_values(
         self,
-    ) -> impl FusedStream<Item = Result<ProfileStatus, Self::SourceError>> + Send + 'static {
+    ) -> impl Stream<Item = Result<ProfileStatus, Self::SourceError>> + Send + 'static {
         let system_bus = self.system_bus;
         let system = system_bus.connection;
         let system = system.clone();
@@ -266,6 +276,10 @@ impl PushedSource for ProfileStatusSource {
             .try_flatten_stream()
             .map(|status| status)
             .fuse()
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Pushed
     }
 }
 

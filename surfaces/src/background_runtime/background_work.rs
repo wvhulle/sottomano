@@ -10,9 +10,7 @@ use sottomano_compositor_model::{
 };
 use sottomano_system_commands::desktop_windows_apps::clipboard_copy;
 use sottomano_system_readings::{
-    PolledSource, PushPolledSource, PushedSource, ReadOnceSource, Source,
-    blocking_background_work::blocking,
-    source_loops::{poll_loop, push_loop, push_poll_loop, read_once_loop},
+    Source, blocking_background_work::blocking, source_loops::gated_values,
 };
 
 pub type SourceDelivery<Carrier> =
@@ -37,27 +35,9 @@ pub fn logged_compositor_request<Message: Send + 'static>(
     )
 }
 
-pub fn polled_subscription<S: PolledSource>(source: S) -> Subscription<SourceDelivery<S>> {
+pub fn source_subscription<S: Source>(source: S) -> Subscription<SourceDelivery<S>> {
     Subscription::run_with(source, |source| {
-        source_spanned_stream(S::NAME, poll_loop(source.clone()))
-    })
-}
-
-pub fn pushed_subscription<S: PushedSource>(source: S) -> Subscription<SourceDelivery<S>> {
-    Subscription::run_with(source, |source| {
-        source_spanned_stream(S::NAME, push_loop(source.clone()))
-    })
-}
-
-pub fn push_polled_subscription<S: PushPolledSource>(source: S) -> Subscription<SourceDelivery<S>> {
-    Subscription::run_with(source, |source| {
-        source_spanned_stream(S::NAME, push_poll_loop(source.clone()))
-    })
-}
-
-pub fn read_once_subscription<S: ReadOnceSource>(source: S) -> Subscription<SourceDelivery<S>> {
-    Subscription::run_with(source, |source| {
-        source_spanned_stream(S::NAME, read_once_loop(source.clone()))
+        source_spanned_stream(S::NAME, gated_values(source.clone()))
     })
 }
 
@@ -72,23 +52,9 @@ fn source_spanned_stream<SourceItem>(
     })
 }
 
-pub fn first_pushed_value<S: PushedSource>(source: S) -> Task<SourceDelivery<S>> {
+pub fn first_source_value<S: Source>(source: S) -> Task<SourceDelivery<S>> {
     Task::run(
-        source_spanned_stream(S::NAME, push_loop(source)).take(1),
-        identity,
-    )
-}
-
-pub fn first_read_once_value<S: ReadOnceSource>(source: S) -> Task<SourceDelivery<S>> {
-    Task::run(
-        source_spanned_stream(S::NAME, read_once_loop(source)).take(1),
-        identity,
-    )
-}
-
-pub fn first_polled_value<S: PolledSource>(source: S) -> Task<SourceDelivery<S>> {
-    Task::run(
-        source_spanned_stream(S::NAME, poll_loop(source)).take(1),
+        source_spanned_stream(S::NAME, gated_values(source)).take(1),
         identity,
     )
 }

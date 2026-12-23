@@ -10,7 +10,7 @@ use corredo::{
 use futures_rx::RxExt;
 use iced::{
     Element,
-    futures::{Stream, StreamExt, stream, stream::FusedStream},
+    futures::{Stream, StreamExt, stream},
     widget::Space,
 };
 use sottomano_panel_nodes::group_indicators::node_tree::{
@@ -32,7 +32,7 @@ use sottomano_surfaces::{
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
-    PushedSource, Source, SourcePresence,
+    ReadCadence, Source, SourcePresence,
     backing_service_availability::Availability,
     network_connectivity::{
         internet_connectivity_gate, internet_connectivity_gate::InternetUnreachable,
@@ -131,17 +131,17 @@ impl Source for WallpaperLookupSource {
             },
         )
     }
-}
 
-impl PushedSource for WallpaperLookupSource {
-    fn pushed_values(
-        self,
-    ) -> impl FusedStream<Item = Result<Lookup, Self::SourceError>> + Send + 'static {
+    fn read_values(self) -> impl Stream<Item = Result<Lookup, Self::SourceError>> + Send + 'static {
         let unsplash_key = self.key_file;
         wallpaper_place_article::displayed()
             .distinct_until_changed()
             .flat_map(move |displayed| displayed_lookups(displayed, unsplash_key.clone()))
             .fuse()
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Pushed
     }
 }
 

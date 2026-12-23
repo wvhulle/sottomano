@@ -1,12 +1,12 @@
 use std::future::ready;
 
-use futures::{Stream, StreamExt, TryFutureExt, stream, stream::FusedStream};
+use futures::{Stream, StreamExt, TryFutureExt, stream};
 use futures_rx::RxExt;
 use sottomano_toml_config::secrets::StoredSecret;
 
 use super::{Error, credential_paths, logged_out_kinds, logins};
 use crate::{
-    PushedSource, Source,
+    ReadCadence, Source,
     ai_usage_spend::{
         ccusage_cli_reports::{self, Agent, TRANSCRIPT_REREAD_MINIMUM_GAP},
         claude_usage::SubscriptionCoverage,
@@ -51,13 +51,10 @@ impl Source for ClaudeCcusageModelsSource {
             }
         })
     }
-}
 
-impl PushedSource for ClaudeCcusageModelsSource {
-    fn pushed_values(
+    fn read_values(
         self,
-    ) -> impl FusedStream<Item = Result<ClaudeCcusageModels, Self::SourceError>> + Send + 'static
-    {
+    ) -> impl Stream<Item = Result<ClaudeCcusageModels, Self::SourceError>> + Send + 'static {
         let credentials = self.stored_secret;
         let subscription_logins = stream::iter(logged_out_kinds(&credentials))
             .chain(stream::iter(credential_paths(&credentials)).flat_map(logins))
@@ -76,6 +73,10 @@ impl PushedSource for ClaudeCcusageModelsSource {
                 .try_flatten_stream()
             })
             .fuse()
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Pushed
     }
 }
 

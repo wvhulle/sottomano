@@ -306,11 +306,11 @@ impl PanelNode for FilesystemCard {
     ) -> NodeAction<FilesystemMessage> {
         match message {
             FilesystemMessage::Usage(delivery) => {
-                self.usage.receive_polled(*delivery, clock);
+                self.usage.receive(*delivery, clock);
                 self.usage_alerts(config, clock)
             }
             FilesystemMessage::SubvolumeUsage(delivery) => {
-                self.subvolume_usage.receive_polled(*delivery, clock);
+                self.subvolume_usage.receive(*delivery, clock);
                 self.reconcile_subvolumes();
                 NodeAction::None
             }

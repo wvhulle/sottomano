@@ -1,6 +1,6 @@
 use std::{collections::HashMap, time::Duration};
 
-use futures::{StreamExt, TryFutureExt, stream, stream::FusedStream, try_join};
+use futures::{Stream, StreamExt, TryFutureExt, stream, stream::FusedStream, try_join};
 use zbus::{Connection, fdo};
 
 use super::{
@@ -8,10 +8,11 @@ use super::{
     wireguard_kernel_dumps::{KernelTunnelStatus, kernel_wireguard_interfaces, read_kernel_tunnel},
 };
 use crate::{
-    PushPolledSource, Source,
+    PushPolledSource, ReadCadence, Source,
     network_connectivity::network_manager_proxies::{
         self, ActivationState, ActiveWireguard, WireguardProfile,
     },
+    source_loops::{push_poll_cadence, push_poll_loop},
     system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
 
@@ -100,6 +101,16 @@ impl Source for WireguardSource {
     type SourceError = zbus::Error;
 
     const NAME: &'static str = "WireGuard tunnel list";
+
+    fn read_values(
+        self,
+    ) -> impl Stream<Item = Result<Self::Value, Self::SourceError>> + Send + 'static {
+        push_poll_loop(self)
+    }
+
+    fn read_cadence(value: &Self::Value) -> ReadCadence {
+        push_poll_cadence::<Self>(value)
+    }
 }
 
 impl PushPolledSource for WireguardSource {

@@ -8,9 +8,7 @@ use iced::{
 use sottomano_panel_nodes::group_indicators::node_tree::{
     CascadeGroup, DrawPlacement, Liveness, NodeAction, NodeStateMessage, PanelNode,
 };
-use sottomano_surfaces::background_runtime::{
-    background_work::read_once_subscription, clock::Clock,
-};
+use sottomano_surfaces::background_runtime::{background_work::source_subscription, clock::Clock};
 use sottomano_system_readings::{
     Source,
     host_machine_identity::udev_hardware_identity::{HostHardware, HostHardwareSource},
@@ -82,7 +80,7 @@ impl PanelNode for HardwareMenu {
     ) -> NodeAction<HardwareMenuMessage> {
         match message {
             HardwareMenuMessage::HostHardware(delivery) => {
-                self.host_hardware.receive_read_once(*delivery);
+                self.host_hardware.receive(*delivery, clock);
                 self.memory_board_group
                     .update(
                         MemoryBoardMessage::HardwareRenewed,
@@ -153,9 +151,7 @@ impl PanelNode for HardwareMenu {
         .any(|liveness| liveness != Liveness::Closed);
         let host_hardware = if host_hardware_live {
             self.system_bus
-                .subscription(|system_bus| {
-                    read_once_subscription(HostHardwareSource { system_bus })
-                })
+                .subscription(|system_bus| source_subscription(HostHardwareSource { system_bus }))
                 .map(|delivery| HardwareMenuMessage::HostHardware(Box::new(delivery)))
         } else {
             Subscription::none()

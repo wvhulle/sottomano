@@ -11,7 +11,7 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
     NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::pushed_subscription, clock::Clock},
+    background_runtime::{background_work::source_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -213,12 +213,12 @@ impl PanelNode for PipelineStageNow {
         &mut self,
         message: PipelineStageMessage,
         _config: &Config,
-        _clock: Clock,
+        clock: Clock,
         parent_state: Self::ParentState<'_>,
     ) -> NodeAction<PipelineStageMessage> {
         match message {
             PipelineStageMessage::Pipeline(delivery) => {
-                self.pipeline.receive_pushed(delivery);
+                self.pipeline.receive(delivery, clock);
                 NodeAction::None
             }
             PipelineStageMessage::State(message) => {
@@ -238,7 +238,7 @@ impl PanelNode for PipelineStageNow {
             Liveness::Open | Liveness::Shown => self
                 .session_bus
                 .subscription(|session_bus| {
-                    pushed_subscription(NotulistPipelineSource { session_bus })
+                    source_subscription(NotulistPipelineSource { session_bus })
                 })
                 .map(PipelineStageMessage::Pipeline),
         }

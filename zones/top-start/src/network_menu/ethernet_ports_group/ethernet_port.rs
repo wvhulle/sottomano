@@ -12,7 +12,7 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
     NodeStateMessage, PanelItem, PanelNode, PinState, Presence,
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::pushed_subscription, clock::Clock},
+    background_runtime::{background_work::source_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -425,7 +425,7 @@ impl PanelNode for EthernetPortGroup {
     ) -> NodeAction<EthernetPortMessage> {
         match message {
             EthernetPortMessage::Details(delivery) => {
-                self.details.receive_pushed(delivery);
+                self.details.receive(delivery, clock);
                 NodeAction::None
             }
             EthernetPortMessage::Link(message) => self
@@ -482,7 +482,7 @@ impl PanelNode for EthernetPortGroup {
             Subscription::batch([self
                 .system_bus
                 .subscription(|system_bus| {
-                    pushed_subscription(EthernetDetailsSource { system_bus })
+                    source_subscription(EthernetDetailsSource { system_bus })
                 })
                 .map(EthernetPortMessage::Details)])
         } else {

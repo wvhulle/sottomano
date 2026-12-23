@@ -10,7 +10,7 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
     NodeStateMessage, NodeValue, PanelItem, PanelNode,
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::pushed_subscription, clock::Clock},
+    background_runtime::{background_work::source_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -144,12 +144,12 @@ impl PanelNode for ServiceManagerRow {
         &mut self,
         message: ServiceManagerMessage,
         _config: &Config,
-        _clock: Clock,
+        clock: Clock,
         parent_state: Self::ParentState<'_>,
     ) -> NodeAction<ServiceManagerMessage> {
         match message {
             ServiceManagerMessage::ServiceManager(delivery) => {
-                self.service_manager.receive_pushed(delivery);
+                self.service_manager.receive(delivery, clock);
                 NodeAction::None
             }
             ServiceManagerMessage::State(message) => {
@@ -168,7 +168,7 @@ impl PanelNode for ServiceManagerRow {
             Liveness::Open => self
                 .session_bus
                 .subscription(|session_bus| {
-                    pushed_subscription(UserServiceManagerSource { session_bus })
+                    source_subscription(UserServiceManagerSource { session_bus })
                 })
                 .map(ServiceManagerMessage::ServiceManager),
             Liveness::Shown | Liveness::Closed => Subscription::none(),

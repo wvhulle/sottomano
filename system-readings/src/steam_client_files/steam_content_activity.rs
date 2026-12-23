@@ -1,7 +1,7 @@
 use std::{collections::BTreeMap, future::ready, path::PathBuf};
 
 use chrono::{NaiveDateTime, TimeDelta};
-use futures::{StreamExt, TryStreamExt, stream, stream::FusedStream};
+use futures::{Stream, StreamExt, TryStreamExt, stream};
 use uom::si::{f64::InformationRate, information_rate::megabit_per_second};
 
 use super::{
@@ -14,7 +14,7 @@ use super::{
     steam_root_location::{SteamFollowFailure, SteamRoot},
 };
 use crate::{
-    PushedSource, Source,
+    ReadCadence, Source,
     system_protocol_clients::inotify_directory_changes::{self, WatchTarget},
 };
 
@@ -181,13 +181,10 @@ impl Source for SteamContentActivitySource {
     type SourceError = SteamFollowFailure;
 
     const NAME: &'static str = "Steam downloads";
-}
 
-impl PushedSource for SteamContentActivitySource {
-    fn pushed_values(
+    fn read_values(
         self,
-    ) -> impl FusedStream<Item = Result<SteamContentActivity, Self::SourceError>> + Send + 'static
-    {
+    ) -> impl Stream<Item = Result<SteamContentActivity, Self::SourceError>> + Send + 'static {
         stream::once(ready(
             SteamRoot::located().ok_or(SteamFollowFailure::NotInstalled),
         ))
@@ -218,5 +215,9 @@ impl PushedSource for SteamContentActivitySource {
         })
         .try_flatten()
         .fuse()
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Pushed
     }
 }

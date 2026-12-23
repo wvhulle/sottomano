@@ -7,7 +7,7 @@ use std::{
     time::SystemTime,
 };
 
-use futures::{StreamExt, stream::FusedStream};
+use futures::{Stream, StreamExt};
 use rustix::process::Signal;
 use serde::Deserialize;
 use serde_with::{DisplayFromStr, serde_as};
@@ -16,7 +16,7 @@ use sottomano_toml_config::severity::Severity;
 use systemd::journal::{Journal, OpenOptions};
 
 use crate::{
-    PushedSource, Source,
+    ReadCadence, Source,
     system_protocol_clients::{
         journal_follow::{JournalEvent, JournalFollowError, journal_windows},
         text_field_records::decode_text_fields,
@@ -35,14 +35,15 @@ impl Source for CoredumpEntriesSource {
     type SourceError = JournalFollowError;
 
     const NAME: &'static str = "Coredumps";
-}
 
-impl PushedSource for CoredumpEntriesSource {
-    fn pushed_values(
+    fn read_values(
         self,
-    ) -> impl FusedStream<Item = Result<Vec<CoredumpEntry>, Self::SourceError>> + Send + 'static
-    {
+    ) -> impl Stream<Item = Result<Vec<CoredumpEntry>, Self::SourceError>> + Send + 'static {
         journal_windows::<CoredumpEntry>(()).fuse()
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Pushed
     }
 }
 

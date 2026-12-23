@@ -370,12 +370,12 @@ impl PanelNode for TrayGroup {
                     .pixmap_handles
                     .refreshed(items.iter().flat_map(TrayItem::pixmaps));
                 self.reconcile_rows(&items);
-                self.items.receive_pushed(Ok(items));
+                self.items.receive(Ok(items), clock);
                 NodeAction::None
             }
             TrayMessage::Update(TrayUpdate::HostFailed(failure)) => {
                 self.host = TrayHostConnection::Disconnected;
-                self.items.receive_pushed(Err(failure));
+                self.items.receive(Err(failure), clock);
                 NodeAction::None
             }
             TrayMessage::Item(address, message) => {

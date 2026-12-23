@@ -1,8 +1,8 @@
-use futures::{StreamExt, stream::FusedStream};
+use futures::{Stream, StreamExt};
 use notulist_dictation_proxy::{OutputProblem, followed_output_problems};
 
 use crate::{
-    PushedSource, Source,
+    ReadCadence, Source,
     system_protocol_clients::dbus_desktop_buses::{BusReadError, SessionBus},
     voice_dictation_input::notulist_followed_deliveries,
 };
@@ -22,12 +22,10 @@ impl Source for NotulistOutputProblemsSource {
     type SourceError = BusReadError;
 
     const NAME: &'static str = "Typing output";
-}
 
-impl PushedSource for NotulistOutputProblemsSource {
-    fn pushed_values(
+    fn read_values(
         self,
-    ) -> impl FusedStream<Item = Result<NotulistOutputProblems, Self::SourceError>> + Send + 'static
+    ) -> impl Stream<Item = Result<NotulistOutputProblems, Self::SourceError>> + Send + 'static
     {
         let session_bus = self.session_bus;
         notulist_followed_deliveries(
@@ -36,5 +34,9 @@ impl PushedSource for NotulistOutputProblemsSource {
             |problems| NotulistOutputProblems { problems },
         )
         .fuse()
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Pushed
     }
 }

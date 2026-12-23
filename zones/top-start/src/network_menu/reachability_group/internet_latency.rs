@@ -14,7 +14,7 @@ use sottomano_panel_nodes::group_indicators::{
     },
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::polled_subscription, clock::Clock},
+    background_runtime::{background_work::source_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -126,7 +126,7 @@ impl PanelNode for InternetRoundTrip {
     ) -> NodeAction<InternetRoundTripMessage> {
         match message {
             InternetRoundTripMessage::Latency(delivery) => {
-                self.latency.receive_polled(delivery, clock);
+                self.latency.receive(delivery, clock);
                 let Some(latency) = self.latency.get() else {
                     return NodeAction::None;
                 };
@@ -145,7 +145,7 @@ impl PanelNode for InternetRoundTrip {
     ) -> Subscription<InternetRoundTripMessage> {
         match self.state.liveness(parent_state) {
             Liveness::Closed => Subscription::none(),
-            Liveness::Open | Liveness::Shown => polled_subscription(InternetLatencySource {
+            Liveness::Open | Liveness::Shown => source_subscription(InternetLatencySource {
                 internet_host: config.panel_menus.network.reachability.latency_target,
             })
             .map(InternetRoundTripMessage::Latency),

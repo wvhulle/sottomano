@@ -8,7 +8,7 @@ use sottomano_panel_nodes::group_indicators::{
     },
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::pushed_subscription, clock::Clock},
+    background_runtime::{background_work::source_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -137,7 +137,7 @@ impl PanelNode for InterfaceMismatch {
     ) -> NodeAction<InterfaceMismatchMessage> {
         match message {
             InterfaceMismatchMessage::Mismatch(delivery) => {
-                self.mismatch.receive_pushed(delivery);
+                self.mismatch.receive(delivery, clock);
                 match self.mismatch.get() {
                     Some(_) => self.state.raised(
                         &NodeAlert::from(MISMATCH_LOOK),
@@ -166,7 +166,7 @@ impl PanelNode for InterfaceMismatch {
             Liveness::Open | Liveness::Shown => self
                 .session_bus
                 .subscription(|session_bus| {
-                    pushed_subscription(NotulistInterfaceMismatchSource { session_bus })
+                    source_subscription(NotulistInterfaceMismatchSource { session_bus })
                 })
                 .map(InterfaceMismatchMessage::Mismatch),
         }

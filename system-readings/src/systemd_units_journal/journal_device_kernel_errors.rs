@@ -3,12 +3,12 @@ use std::{
     time::{Duration, SystemTime},
 };
 
-use futures::{StreamExt, stream::FusedStream};
+use futures::{Stream, StreamExt};
 use serde::Deserialize;
 use systemd::journal::Journal;
 
 use crate::{
-    PushedSource, Source,
+    ReadCadence, Source,
     system_protocol_clients::journal_follow::{JournalEvent, JournalFollowError, journal_windows},
     systemd_units_journal::journal_record_fields::{JournalPriority, JournalTransport},
 };
@@ -80,15 +80,16 @@ impl Source for DeviceKernelErrorsSource {
     type SourceError = JournalFollowError;
 
     const NAME: &'static str = "Kernel messages";
-}
 
-impl PushedSource for DeviceKernelErrorsSource {
-    fn pushed_values(
+    fn read_values(
         self,
-    ) -> impl FusedStream<Item = Result<DeviceKernelErrors, Self::SourceError>> + Send + 'static
-    {
+    ) -> impl Stream<Item = Result<DeviceKernelErrors, Self::SourceError>> + Send + 'static {
         journal_windows::<DeviceKernelError>(())
             .map(|window| window.map(|errors| DeviceKernelErrors { errors }))
             .fuse()
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Pushed
     }
 }

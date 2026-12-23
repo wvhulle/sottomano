@@ -1,5 +1,5 @@
 use sottomano_panel_nodes::group_indicators::node_tree::{BusLink, NodeValue};
-use sottomano_surfaces::background_runtime::background_work::pushed_subscription;
+use sottomano_surfaces::background_runtime::background_work::source_subscription;
 use sottomano_system_readings::{
     Source, home_assistant_entities::LabelledHomeSource,
     system_protocol_clients::dbus_desktop_buses::SystemBus,
@@ -351,7 +351,7 @@ impl PanelNode for HomeAssistantGroup {
     ) -> NodeAction<HomeAssistantMessage> {
         match message {
             HomeAssistantMessage::Home(delivery) => {
-                self.home.receive_pushed(delivery);
+                self.home.receive(delivery, clock);
                 self.reconcile_areas(config, clock)
             }
             HomeAssistantMessage::Area(
@@ -385,7 +385,7 @@ impl PanelNode for HomeAssistantGroup {
     ) -> Subscription<HomeAssistantMessage> {
         match self.login(config) {
             Ok(login) if self.subscribed_while_shown() => self.system_bus.subscription(|bus| {
-                pushed_subscription(LabelledHomeSource {
+                source_subscription(LabelledHomeSource {
                     system_bus: bus,
                     home_assistant_login: login,
                 })

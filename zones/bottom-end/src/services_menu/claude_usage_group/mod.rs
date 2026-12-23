@@ -2,7 +2,7 @@ use std::marker::PhantomData;
 
 use corredo::engagement::Engagement;
 use sottomano_panel_nodes::group_indicators::node_tree::BusLink;
-use sottomano_surfaces::background_runtime::background_work::pushed_subscription;
+use sottomano_surfaces::background_runtime::background_work::source_subscription;
 use sottomano_system_readings::ai_usage_spend::claude_usage::{
     ClaudeCcusageBlockSource, ClaudeCcusageModelsSource, ClaudeCcusagePeriodsSource,
     ClaudeEnterpriseSpendSource, ClaudeUsageWindowsSource,
@@ -258,7 +258,7 @@ impl PanelNode for ClaudeUsageGroup {
     ) -> NodeAction<ClaudeUsageMessage> {
         match message {
             ClaudeUsageMessage::Models(delivery) => {
-                self.models.receive_pushed(delivery);
+                self.models.receive(delivery, clock);
                 NodeAction::None
             }
             ClaudeUsageMessage::UsageWindows(message) => self
@@ -317,7 +317,7 @@ impl PanelNode for ClaudeUsageGroup {
         .iter()
         .any(|liveness| *liveness != Liveness::Closed);
         let shared_readings = if readers_live {
-            pushed_subscription(ClaudeCcusageModelsSource {
+            source_subscription(ClaudeCcusageModelsSource {
                 stored_secret: self.credentials.clone(),
             })
             .map(ClaudeUsageMessage::Models)

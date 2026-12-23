@@ -128,7 +128,7 @@ impl PanelNode for WindForce {
     ) -> NodeAction<WindForceMessage> {
         match message {
             WindForceMessage::Wind(delivery) => {
-                self.wind.receive_polled(delivery, clock);
+                self.wind.receive(delivery, clock);
                 match self.wind.get() {
                     Some(wind) => self.state.raised(
                         &NodeAlert::from(wind_severity(wind)),

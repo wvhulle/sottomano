@@ -4,7 +4,7 @@ use protection_status_proxy::{
     UpdaterState,
 };
 use sottomano_panel_nodes::group_indicators::node_tree::{IndicatorState, Liveness};
-use sottomano_surfaces::background_runtime::background_work::pushed_subscription;
+use sottomano_surfaces::background_runtime::{background_work::source_subscription, clock::Clock};
 use sottomano_system_readings::{
     clamav_protection::{
         lazaret_dbus_daemon_state::DaemonStateSource,
@@ -34,17 +34,17 @@ pub enum ProtectionDelivery {
 }
 
 impl ClamavProtectionGroup {
-    pub(super) fn receive_delivery(&mut self, delivery: ProtectionDelivery) {
+    pub(super) fn receive_delivery(&mut self, delivery: ProtectionDelivery, clock: Clock) {
         match delivery {
-            ProtectionDelivery::Detections(outcome) => self.detections.receive_pushed(outcome),
-            ProtectionDelivery::Daemon(outcome) => self.daemon.receive_pushed(outcome),
-            ProtectionDelivery::OnAccess(outcome) => self.on_access.receive_pushed(outcome),
-            ProtectionDelivery::Reductions(outcome) => self.reductions.receive_pushed(outcome),
-            ProtectionDelivery::Database(outcome) => self.database.receive_pushed(outcome),
-            ProtectionDelivery::Updater(outcome) => self.updater.receive_pushed(outcome),
-            ProtectionDelivery::ManualScan(outcome) => self.manual_scan.receive_pushed(outcome),
+            ProtectionDelivery::Detections(outcome) => self.detections.receive(outcome, clock),
+            ProtectionDelivery::Daemon(outcome) => self.daemon.receive(outcome, clock),
+            ProtectionDelivery::OnAccess(outcome) => self.on_access.receive(outcome, clock),
+            ProtectionDelivery::Reductions(outcome) => self.reductions.receive(outcome, clock),
+            ProtectionDelivery::Database(outcome) => self.database.receive(outcome, clock),
+            ProtectionDelivery::Updater(outcome) => self.updater.receive(outcome, clock),
+            ProtectionDelivery::ManualScan(outcome) => self.manual_scan.receive(outcome, clock),
             ProtectionDelivery::ScheduledScan(outcome) => {
-                self.scheduled_scan.receive_pushed(outcome);
+                self.scheduled_scan.receive(outcome, clock);
             }
         }
     }
@@ -60,17 +60,17 @@ impl ClamavProtectionGroup {
             Subscription::batch([
                 self.session_bus
                     .subscription(|session_bus| {
-                        pushed_subscription(DaemonStateSource { session_bus })
+                        source_subscription(DaemonStateSource { session_bus })
                     })
                     .map(ProtectionDelivery::Daemon),
                 self.session_bus
                     .subscription(|session_bus| {
-                        pushed_subscription(OnAccessStateSource { session_bus })
+                        source_subscription(OnAccessStateSource { session_bus })
                     })
                     .map(ProtectionDelivery::OnAccess),
                 self.session_bus
                     .subscription(|session_bus| {
-                        pushed_subscription(ReductionsReadingSource { session_bus })
+                        source_subscription(ReductionsReadingSource { session_bus })
                     })
                     .map(ProtectionDelivery::Reductions),
             ])
@@ -81,12 +81,12 @@ impl ClamavProtectionGroup {
             Subscription::batch([
                 self.session_bus
                     .subscription(|session_bus| {
-                        pushed_subscription(DatabaseReadingSource { session_bus })
+                        source_subscription(DatabaseReadingSource { session_bus })
                     })
                     .map(ProtectionDelivery::Database),
                 self.session_bus
                     .subscription(|session_bus| {
-                        pushed_subscription(UpdaterStateSource { session_bus })
+                        source_subscription(UpdaterStateSource { session_bus })
                     })
                     .map(ProtectionDelivery::Updater),
             ])
@@ -97,12 +97,12 @@ impl ClamavProtectionGroup {
             Subscription::batch([
                 self.session_bus
                     .subscription(|session_bus| {
-                        pushed_subscription(ManualScanSource { session_bus })
+                        source_subscription(ManualScanSource { session_bus })
                     })
                     .map(ProtectionDelivery::ManualScan),
                 self.session_bus
                     .subscription(|session_bus| {
-                        pushed_subscription(ScheduledScanSource { session_bus })
+                        source_subscription(ScheduledScanSource { session_bus })
                     })
                     .map(ProtectionDelivery::ScheduledScan),
             ])
@@ -112,7 +112,7 @@ impl ClamavProtectionGroup {
         Subscription::batch([
             self.session_bus
                 .subscription(|session_bus| {
-                    pushed_subscription(OpenDetectionsSource { session_bus })
+                    source_subscription(OpenDetectionsSource { session_bus })
                 })
                 .map(ProtectionDelivery::Detections),
             protection_feeds,

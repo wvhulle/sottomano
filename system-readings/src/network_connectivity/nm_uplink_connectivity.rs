@@ -1,7 +1,7 @@
-use futures::{StreamExt, stream::FusedStream};
+use futures::{Stream, StreamExt};
 
 use crate::{
-    PushedSource, Source,
+    ReadCadence, Source,
     network_connectivity::{
         network_manager_proxies::{self, Connectivity},
         nm_samples,
@@ -24,13 +24,10 @@ impl Source for UplinkConnectivitySource {
     type SourceError = BusReadError;
 
     const NAME: &'static str = "Connectivity";
-}
 
-impl PushedSource for UplinkConnectivitySource {
-    fn pushed_values(
+    fn read_values(
         self,
-    ) -> impl FusedStream<Item = Result<UplinkConnectivity, Self::SourceError>> + Send + 'static
-    {
+    ) -> impl Stream<Item = Result<UplinkConnectivity, Self::SourceError>> + Send + 'static {
         let system_bus = self.system_bus;
         nm_samples(
             system_bus.connection,
@@ -39,5 +36,9 @@ impl PushedSource for UplinkConnectivitySource {
         )
         .map(|sample| sample.map(|connectivity| UplinkConnectivity { connectivity }))
         .fuse()
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Pushed
     }
 }

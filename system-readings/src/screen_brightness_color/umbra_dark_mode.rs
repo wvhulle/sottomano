@@ -1,9 +1,9 @@
 use std::{env, path::PathBuf};
 
-use futures::{Stream, StreamExt, stream, stream::FusedStream};
+use futures::{Stream, StreamExt, stream};
 
 use crate::{
-    PushedSource, Source,
+    ReadCadence, Source,
     backing_service_availability::Availability,
     screen_brightness_color::solar_switch_schedule::ColorMode,
     source_loops::ChangeTriggerStreams,
@@ -42,15 +42,17 @@ impl Source for DarkModeSource {
             }
         })
     }
-}
 
-impl PushedSource for DarkModeSource {
-    fn pushed_values(
+    fn read_values(
         self,
-    ) -> impl FusedStream<Item = Result<DarkMode, Self::SourceError>> + Send + 'static {
+    ) -> impl Stream<Item = Result<DarkMode, Self::SourceError>> + Send + 'static {
         changes(mode_file().map(WatchTarget::File).into_iter().collect())
             .triggered_rereads(DarkMode::read)
             .fuse()
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Pushed
     }
 }
 

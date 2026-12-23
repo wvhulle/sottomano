@@ -9,8 +9,9 @@ use super::{
     quota_reset, user_info,
 };
 use crate::{
-    PolledSource, Source,
+    PolledSource, ReadCadence, Source,
     ai_usage_spend::{subscription_plan::SubscriptionPlan, usage_quota::Quota},
+    source_loops::poll_loop,
     system_protocol_clients::{dbus_desktop_buses::SystemBus, http_json_client::HttpJsonClient},
 };
 
@@ -51,6 +52,18 @@ impl Source for CopilotMeteredSource {
 
     fn gate(&self) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
         plan_online_gate(&self.system_bus, &self.key_file, CopilotPlan::Metered)
+    }
+
+    fn read_values(
+        self,
+    ) -> impl Stream<Item = Result<Self::Value, Self::SourceError>> + Send + 'static {
+        poll_loop(self)
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Polled {
+            period: Self::POLL_PERIOD,
+        }
     }
 }
 

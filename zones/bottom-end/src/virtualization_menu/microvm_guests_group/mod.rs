@@ -1,6 +1,6 @@
 use sottomano_panel_nodes::group_indicators::node_tree::{BusLink, CardedNode};
 use sottomano_surfaces::{
-    background_runtime::background_work::polled_subscription,
+    background_runtime::background_work::source_subscription,
     hover_cards::hover_card_body::shown_hover_card::HoverCard,
 };
 use sottomano_system_readings::{
@@ -322,19 +322,19 @@ impl PanelNode for MicrovmGuestsGroup {
     ) -> NodeAction<MicrovmGuestsMessage> {
         match message {
             MicrovmGuestsMessage::Probe(delivery) => {
-                self.probe.receive_polled(delivery, clock);
+                self.probe.receive(delivery, clock);
                 NodeAction::None
             }
             MicrovmGuestsMessage::Listings(delivery) => {
-                self.listings.receive_polled(delivery, clock);
+                self.listings.receive(delivery, clock);
                 self.reconcile_guests()
             }
             MicrovmGuestsMessage::Machines(delivery) => {
-                self.detail.receive_polled(delivery, clock);
+                self.detail.receive(delivery, clock);
                 self.reconcile_guests()
             }
             MicrovmGuestsMessage::Units(delivery) => {
-                self.units.receive_polled(delivery, clock);
+                self.units.receive(delivery, clock);
                 self.reconcile_guests()
             }
             MicrovmGuestsMessage::Guest(name, message) => {
@@ -388,22 +388,22 @@ impl PanelNode for MicrovmGuestsGroup {
             Subscription::batch([
                 self.system_bus
                     .subscription(|system_bus| {
-                        polled_subscription(MicrovmUnitsSource { system_bus })
+                        source_subscription(MicrovmUnitsSource { system_bus })
                     })
                     .map(MicrovmGuestsMessage::Units),
-                polled_subscription(MicrovmGuestListingsSource).map(MicrovmGuestsMessage::Listings),
+                source_subscription(MicrovmGuestListingsSource).map(MicrovmGuestsMessage::Listings),
             ])
         } else {
             Subscription::none()
         };
         let detail_feed = if detailed {
-            polled_subscription(MicrovmGuestsSource).map(MicrovmGuestsMessage::Machines)
+            source_subscription(MicrovmGuestsSource).map(MicrovmGuestsMessage::Machines)
         } else {
             Subscription::none()
         };
         Subscription::batch(
             [
-                polled_subscription(MicrovmProbeSource).map(MicrovmGuestsMessage::Probe),
+                source_subscription(MicrovmProbeSource).map(MicrovmGuestsMessage::Probe),
                 listing_feeds,
                 detail_feed,
             ]

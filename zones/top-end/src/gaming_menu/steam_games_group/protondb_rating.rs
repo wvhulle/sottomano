@@ -8,7 +8,7 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
     PanelItem, PanelNode,
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::read_once_subscription, clock::Clock},
+    background_runtime::{background_work::source_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -148,12 +148,12 @@ impl PanelNode for ProtonDbRow {
         &mut self,
         message: ProtonDbMessage,
         _config: &Config,
-        _clock: Clock,
+        clock: Clock,
         parent_state: Self::ParentState<'_>,
     ) -> NodeAction<ProtonDbMessage> {
         match message {
             ProtonDbMessage::Compatibility(delivery) => {
-                self.compatibility.receive_read_once(delivery);
+                self.compatibility.receive(delivery, clock);
                 NodeAction::None
             }
             ProtonDbMessage::State(message) => self.state.update(message, parent_state),
@@ -166,7 +166,7 @@ impl PanelNode for ProtonDbRow {
         parent_state: Self::ParentState<'_>,
     ) -> Subscription<ProtonDbMessage> {
         match self.state.liveness(parent_state) {
-            Liveness::Open => read_once_subscription(ProtonDbCompatibilitySource {
+            Liveness::Open => source_subscription(ProtonDbCompatibilitySource {
                 steam_app_id: self.app_id,
             })
             .map(ProtonDbMessage::Compatibility),

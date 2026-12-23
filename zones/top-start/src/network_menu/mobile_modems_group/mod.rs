@@ -13,7 +13,7 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
     BusLink, CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, PanelNode, RestoredStates,
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::pushed_subscription, clock::Clock},
+    background_runtime::{background_work::source_subscription, clock::Clock},
     hover_cards::{
         hover_card_body::shown_hover_card::HoverCard, latest_source_value::LatestSourceValue,
     },
@@ -250,7 +250,7 @@ impl PanelNode for MobileModems {
     ) -> NodeAction<MobileModemsMessage> {
         match message {
             MobileModemsMessage::Discovered(delivery) => {
-                self.discovery.receive_pushed(delivery);
+                self.discovery.receive(delivery, clock);
                 let kept_modems: BTreeSet<String> = self.modems.keys().cloned().collect();
                 self.reconcile();
                 self.restored_instances(
@@ -285,7 +285,7 @@ impl PanelNode for MobileModems {
             once(
                 self.system_bus
                     .subscription(|bus| {
-                        pushed_subscription(modem_manager_mobile::MobileModemsSource {
+                        source_subscription(modem_manager_mobile::MobileModemsSource {
                             system_bus: bus,
                         })
                     })

@@ -12,7 +12,7 @@ use sottomano_panel_nodes::group_indicators::{
 };
 use sottomano_surfaces::{
     background_runtime::{
-        background_work::{logged_failure_task, pushed_subscription},
+        background_work::{logged_failure_task, source_subscription},
         clock::Clock,
     },
     hover_cards::{
@@ -160,7 +160,7 @@ impl PanelNode for WireguardTunnel {
         &mut self,
         message: WireguardTunnelMessage,
         _config: &Config,
-        _clock: Clock,
+        clock: Clock,
         parent_state: Self::ParentState<'_>,
     ) -> NodeAction<WireguardTunnelMessage> {
         match message {
@@ -175,7 +175,7 @@ impl PanelNode for WireguardTunnel {
                 .into()
             }
             WireguardTunnelMessage::Address(delivery) => {
-                self.tunnel_address.receive_pushed(delivery);
+                self.tunnel_address.receive(delivery, clock);
                 NodeAction::None
             }
             WireguardTunnelMessage::State(message) => {
@@ -194,7 +194,7 @@ impl PanelNode for WireguardTunnel {
             Liveness::Open => self
                 .system_bus
                 .subscription(|bus| {
-                    pushed_subscription(TunnelAddressSource {
+                    source_subscription(TunnelAddressSource {
                         system_bus: bus,
                         tunnel_name: self.tunnel.interface.clone(),
                     })

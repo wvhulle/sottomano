@@ -10,8 +10,8 @@ use serde::{Deserialize, Deserializer};
 use serde_json::Value;
 
 use crate::{
-    PolledSource, Source, SourcePresence, backing_service_availability::Availability,
-    system_protocol_clients::shell_command_output,
+    PolledSource, ReadCadence, Source, SourcePresence, backing_service_availability::Availability,
+    source_loops::poll_loop, system_protocol_clients::shell_command_output,
 };
 
 const TAILSCALE_POLLING: Duration = Duration::from_secs(10);
@@ -326,6 +326,18 @@ impl Source for TailscaleSource {
                 .map(|_: Tailscale| ()),
             }
         })
+    }
+
+    fn read_values(
+        self,
+    ) -> impl Stream<Item = Result<Self::Value, Self::SourceError>> + Send + 'static {
+        poll_loop(self)
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Polled {
+            period: Self::POLL_PERIOD,
+        }
     }
 }
 

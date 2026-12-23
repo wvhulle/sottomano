@@ -1,9 +1,9 @@
-use futures::{Stream, StreamExt, TryStreamExt, stream, stream::FusedStream, try_join};
+use futures::{Stream, StreamExt, TryStreamExt, stream, try_join};
 use uom::si::f64::{Frequency, InformationRate};
 use zbus::Connection;
 
 use crate::{
-    PushedSource, Source,
+    ReadCadence, Source,
     backing_service_availability::Availability,
     network_connectivity::{
         interface_bus_attachment::{AdapterIdentity, InterfaceAttachment},
@@ -188,12 +188,8 @@ impl Source for WifiSource {
             }
         })
     }
-}
 
-impl PushedSource for WifiSource {
-    fn pushed_values(
-        self,
-    ) -> impl FusedStream<Item = Result<Wifi, Self::SourceError>> + Send + 'static {
+    fn read_values(self) -> impl Stream<Item = Result<Wifi, Self::SourceError>> + Send + 'static {
         let system_bus = self.system_bus;
         let system = system_bus.connection;
         nm_samples(
@@ -207,6 +203,10 @@ impl PushedSource for WifiSource {
             read,
         )
         .fuse()
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Pushed
     }
 }
 
@@ -231,12 +231,10 @@ impl Source for WifiDetailsSource {
             }
         })
     }
-}
 
-impl PushedSource for WifiDetailsSource {
-    fn pushed_values(
+    fn read_values(
         self,
-    ) -> impl FusedStream<Item = Result<WifiDetails, Self::SourceError>> + Send + 'static {
+    ) -> impl Stream<Item = Result<WifiDetails, Self::SourceError>> + Send + 'static {
         let system_bus = self.system_bus;
         let system = system_bus.connection;
         nm_samples(
@@ -251,5 +249,9 @@ impl PushedSource for WifiDetailsSource {
             read_details,
         )
         .fuse()
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Pushed
     }
 }

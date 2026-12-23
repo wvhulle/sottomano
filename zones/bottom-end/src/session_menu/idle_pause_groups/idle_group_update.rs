@@ -7,7 +7,7 @@ use sottomano_panel_nodes::group_indicators::{
     row_selection::RowSelection,
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::pushed_subscription, clock::Clock},
+    background_runtime::{background_work::source_subscription, clock::Clock},
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::login_session_presence::{
@@ -150,19 +150,19 @@ impl PanelNode for IdlePauseGroups {
                 rearmed.into()
             }
             IdlePauseMessage::SleepObstacles(delivery) => {
-                let rearmed = self.chain_state.receive_sleep_obstacles(*delivery);
+                let rearmed = self.chain_state.receive_sleep_obstacles(*delivery, clock);
                 rearmed.into()
             }
             IdlePauseMessage::IdleInhibitors(delivery) => {
-                self.chain_state.receive_idle_inhibitors(*delivery);
+                self.chain_state.receive_idle_inhibitors(*delivery, clock);
                 NodeAction::None
             }
             IdlePauseMessage::IdleInhibition(delivery) => {
-                self.chain_state.receive_idle_inhibition(*delivery);
+                self.chain_state.receive_idle_inhibition(*delivery, clock);
                 NodeAction::None
             }
             IdlePauseMessage::HibernateDelay(delivery) => {
-                self.chain_state.hibernate_delay.receive_pushed(*delivery);
+                self.chain_state.hibernate_delay.receive(*delivery, clock);
                 NodeAction::None
             }
             IdlePauseMessage::HibernateDelayApplied(outcome) => {
@@ -241,7 +241,7 @@ impl PanelNode for IdlePauseGroups {
         Subscription::batch([
             self.system_bus
                 .subscription(|bus| {
-                    pushed_subscription(SleepObstaclesSource {
+                    source_subscription(SleepObstaclesSource {
                         system_bus: bus,
                         idle_onset_after: config
                             .panel_menus
@@ -254,12 +254,12 @@ impl PanelNode for IdlePauseGroups {
                 .map(|delivery| IdlePauseMessage::SleepObstacles(Box::new(delivery))),
             self.session_bus
                 .subscription(|session_bus| {
-                    pushed_subscription(ScreenSaverInhibitorsSource { session_bus })
+                    source_subscription(ScreenSaverInhibitorsSource { session_bus })
                 })
                 .map(|delivery| IdlePauseMessage::IdleInhibitors(Box::new(delivery))),
-            pushed_subscription(HibernateDelaySource)
+            source_subscription(HibernateDelaySource)
                 .map(|delivery| IdlePauseMessage::HibernateDelay(Box::new(delivery))),
-            pushed_subscription(CompositorIdleInhibitionSource {
+            source_subscription(CompositorIdleInhibitionSource {
                 observed_after: config.panel_menus.agenda.session_focus.idle_detection_delay,
             })
             .map(|delivery| IdlePauseMessage::IdleInhibition(Box::new(delivery))),

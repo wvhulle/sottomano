@@ -1,7 +1,9 @@
 use std::fmt::{Display, Formatter, Result as FmtResult};
 
+use futures::Stream;
+
 use crate::{
-    ReadOnceSource, Source, SourcePresence,
+    ReadCadence, ReadOnceSource, Source, SourcePresence,
     blocking_background_work::{Panicked, blocking_poll},
     host_machine_identity::{
         hostname1_os_identity::MachineInfo,
@@ -9,6 +11,7 @@ use crate::{
             CpuModel, MemorySlotModule, UdevProperties, memory_slot_modules::memory_modules,
         },
     },
+    source_loops::read_once_loop,
     system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
 
@@ -58,6 +61,16 @@ impl Source for HostHardwareSource {
     type SourceError = HostHardwareError;
 
     const NAME: &'static str = "Host hardware";
+
+    fn read_values(
+        self,
+    ) -> impl Stream<Item = Result<Self::Value, Self::SourceError>> + Send + 'static {
+        read_once_loop(self)
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::ReadOnce
+    }
 }
 
 impl ReadOnceSource for HostHardwareSource {

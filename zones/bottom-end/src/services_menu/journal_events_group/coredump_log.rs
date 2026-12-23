@@ -20,7 +20,7 @@ use sottomano_panel_nodes::group_indicators::{
 };
 use sottomano_surfaces::{
     background_runtime::{
-        background_work::pushed_subscription, clock::Clock, terminal_command::TerminalCommand,
+        background_work::source_subscription, clock::Clock, terminal_command::TerminalCommand,
     },
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
@@ -253,7 +253,7 @@ impl PanelNode for CoredumpLog {
     ) -> NodeAction<CoredumpLogMessage> {
         match message {
             CoredumpLogMessage::Entries(delivery) => {
-                self.entries.receive_pushed(delivery);
+                self.entries.receive(delivery, clock);
                 let Some(entries) = self.entries.get() else {
                     return NodeAction::None;
                 };
@@ -279,7 +279,7 @@ impl PanelNode for CoredumpLog {
         match self.state.liveness(parent_state) {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Shown => {
-                pushed_subscription(CoredumpEntriesSource).map(CoredumpLogMessage::Entries)
+                source_subscription(CoredumpEntriesSource).map(CoredumpLogMessage::Entries)
             }
         }
     }

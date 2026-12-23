@@ -15,8 +15,9 @@ use serde::Deserialize;
 
 use self::llama_server_listings::fetch_server;
 use crate::{
-    Source,
+    ReadCadence, Source,
     ai_usage_spend::token_quantities::{TokenCount, TokenRate},
+    source_loops::{poll_loop, read_once_loop},
     system_protocol_clients::http_json_client::{self, HttpJsonClient},
     systemd_units_journal::{
         ScopedSystemdUnit, SystemdUnitScope, service_commands::ServiceCommand,
@@ -283,6 +284,18 @@ impl Source for LlamaServerSource {
             }
         })
     }
+
+    fn read_values(
+        self,
+    ) -> impl Stream<Item = Result<Self::Value, Self::SourceError>> + Send + 'static {
+        poll_loop(self)
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Polled {
+            period: Self::POLL_PERIOD,
+        }
+    }
 }
 
 #[derive(Default)]
@@ -348,6 +361,16 @@ impl Source for LlamaModelPropsSource {
     type SourceError = http_json_client::Error;
 
     const NAME: &'static str = "Model";
+
+    fn read_values(
+        self,
+    ) -> impl Stream<Item = Result<Self::Value, Self::SourceError>> + Send + 'static {
+        read_once_loop(self)
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::ReadOnce
+    }
 }
 
 impl ReadOnceSource for LlamaModelPropsSource {

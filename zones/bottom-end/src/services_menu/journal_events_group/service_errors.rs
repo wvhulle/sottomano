@@ -20,7 +20,7 @@ use sottomano_panel_nodes::group_indicators::{
 };
 use sottomano_surfaces::{
     background_runtime::{
-        background_work::pushed_subscription, clock::Clock, terminal_command::TerminalCommand,
+        background_work::source_subscription, clock::Clock, terminal_command::TerminalCommand,
     },
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
@@ -280,7 +280,7 @@ impl PanelNode for ServiceErrorLog {
     ) -> NodeAction<ServiceErrorLogMessage> {
         match message {
             ServiceErrorLogMessage::Entries(delivery) => {
-                self.entries.receive_pushed(delivery);
+                self.entries.receive(delivery, clock);
                 let Some(entries) = self.entries.get() else {
                     return NodeAction::None;
                 };
@@ -306,7 +306,7 @@ impl PanelNode for ServiceErrorLog {
         match self.state.liveness(parent_state) {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Shown => {
-                pushed_subscription(ServiceErrorEntriesSource).map(ServiceErrorLogMessage::Entries)
+                source_subscription(ServiceErrorEntriesSource).map(ServiceErrorLogMessage::Entries)
             }
         }
     }

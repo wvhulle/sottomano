@@ -1,10 +1,7 @@
 use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::process_usage_cells::approximate_memory_text;
 use sottomano_surfaces::{
-    background_runtime::{
-        background_work::{polled_subscription, pushed_subscription},
-        clock::Clock,
-    },
+    background_runtime::{background_work::source_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -112,23 +109,23 @@ impl ContainerFamily for LxcFamily {
     }
 
     fn probe_subscription() -> Subscription<ContainerFamilyMessage<Self>> {
-        pushed_subscription(LxcProbeSource).map(ContainerFamilyMessage::Probe)
+        source_subscription(LxcProbeSource).map(ContainerFamilyMessage::Probe)
     }
 
     fn listings_subscription() -> Subscription<ContainerFamilyMessage<Self>> {
-        polled_subscription(LxcContainerListingsSource).map(ContainerFamilyMessage::Listings)
+        source_subscription(LxcContainerListingsSource).map(ContainerFamilyMessage::Listings)
     }
 
     fn detail_subscription() -> Subscription<ContainerFamilyMessage<Self>> {
-        polled_subscription(LxcContainersSource).map(ContainerFamilyMessage::Detail)
+        source_subscription(LxcContainersSource).map(ContainerFamilyMessage::Detail)
     }
 
     fn receive_probe(
         probe: &mut LatestSourceValue<Self::Probe>,
         outcome: Result<<Self::Probe as Source>::Value, <Self::Probe as Source>::SourceError>,
-        _clock: Clock,
+        clock: Clock,
     ) {
-        probe.receive_pushed(outcome);
+        probe.receive(outcome, clock);
     }
 
     fn receive_listings(
@@ -136,7 +133,7 @@ impl ContainerFamily for LxcFamily {
         outcome: Result<<Self::Listings as Source>::Value, <Self::Listings as Source>::SourceError>,
         clock: Clock,
     ) {
-        listings.receive_polled(outcome, clock);
+        listings.receive(outcome, clock);
     }
 
     fn receive_detail(
@@ -144,7 +141,7 @@ impl ContainerFamily for LxcFamily {
         outcome: Result<<Self::Detail as Source>::Value, <Self::Detail as Source>::SourceError>,
         clock: Clock,
     ) {
-        detail.receive_polled(outcome, clock);
+        detail.receive(outcome, clock);
     }
 
     fn running_count(probe: &LxcProbe) -> usize {

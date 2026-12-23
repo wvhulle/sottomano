@@ -1,5 +1,6 @@
 use std::{thread, time::Duration};
 
+use futures::Stream;
 use procfs::{CpuInfo, CpuTime, Current, CurrentSI, KernelStats};
 use uom::si::{f64::Ratio, ratio::ratio};
 
@@ -8,8 +9,9 @@ use super::{
     cpu_topology::CpuTopology,
 };
 use crate::{
-    PolledSource, Source,
+    PolledSource, ReadCadence, Source,
     blocking_background_work::{PreparedOnce, blocking_poll, blocking_poll_carrying},
+    source_loops::poll_loop,
     system_protocol_clients::sysfs_attribute_reads::{
         CpuTickCounter, FileReadError, KernelReportError,
     },
@@ -46,6 +48,18 @@ impl Source for CpuUsageSource {
     type SourceError = FileReadError;
 
     const NAME: &'static str = "CPU load";
+
+    fn read_values(
+        self,
+    ) -> impl Stream<Item = Result<Self::Value, Self::SourceError>> + Send + 'static {
+        poll_loop(self)
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Polled {
+            period: Self::POLL_PERIOD,
+        }
+    }
 }
 
 impl PolledSource for CpuUsageSource {
@@ -66,6 +80,18 @@ impl Source for CpuCoreLoadsSource {
     type SourceError = FileReadError;
 
     const NAME: &'static str = "CPU load per chiplet";
+
+    fn read_values(
+        self,
+    ) -> impl Stream<Item = Result<Self::Value, Self::SourceError>> + Send + 'static {
+        poll_loop(self)
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Polled {
+            period: Self::POLL_PERIOD,
+        }
+    }
 }
 
 impl PolledSource for CpuCoreLoadsSource {

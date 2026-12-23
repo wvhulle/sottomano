@@ -19,7 +19,7 @@ use sottomano_panel_nodes::group_indicators::{
 };
 use sottomano_surfaces::{
     background_runtime::{
-        background_work::{copy_to_clipboard, logged_failure_task, pushed_subscription},
+        background_work::{copy_to_clipboard, logged_failure_task, source_subscription},
         clock::Clock,
         terminal_command::TerminalCommand,
     },
@@ -258,7 +258,7 @@ impl PanelNode for FailedUnitsRow {
     ) -> NodeAction<FailedUnitsMessage> {
         match message {
             FailedUnitsMessage::Failed(delivery) => {
-                self.failed.receive_pushed(delivery);
+                self.failed.receive(delivery, clock);
                 let Some(failed) = self.failed.get() else {
                     return NodeAction::None;
                 };
@@ -301,7 +301,7 @@ impl PanelNode for FailedUnitsRow {
             Liveness::Open | Liveness::Shown => self
                 .scope_bus
                 .subscription(|bus| {
-                    pushed_subscription(FailedUnitsSource {
+                    source_subscription(FailedUnitsSource {
                         scope_bus: bus,
                         systemd_unit_scope: self.scope,
                     })

@@ -4,7 +4,7 @@ use std::{
 };
 
 use bytesize::ByteSize;
-use futures::future::join;
+use futures::{Stream, future::join};
 use sottomano_system_ids::ProcessId;
 use uom::si::{
     f64::{Power, Ratio},
@@ -21,8 +21,9 @@ use super::{
     qmlib_gpu_sampler::{self, DrmGpuWorker},
 };
 use crate::{
-    PolledSource, ReadOnceSource, Source, SourcePresence,
+    PolledSource, ReadCadence, ReadOnceSource, Source, SourcePresence,
     blocking_background_work::{Panicked, blocking_poll},
+    source_loops::{poll_loop, read_once_loop},
     system_protocol_clients::{sysfs_attribute_reads, udev_device_attributes::DeviceAttributes},
 };
 
@@ -117,6 +118,16 @@ impl Source for GpuDiscoverySource {
     type SourceError = Error;
 
     const NAME: &'static str = "GPU discovery";
+
+    fn read_values(
+        self,
+    ) -> impl Stream<Item = Result<Self::Value, Self::SourceError>> + Send + 'static {
+        read_once_loop(self)
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::ReadOnce
+    }
 }
 
 impl ReadOnceSource for GpuDiscoverySource {
@@ -156,6 +167,18 @@ impl Source for GpuRuntimePowerSource {
     type SourceError = sysfs_attribute_reads::FileReadError;
 
     const NAME: &'static str = "GPU runtime power";
+
+    fn read_values(
+        self,
+    ) -> impl Stream<Item = Result<Self::Value, Self::SourceError>> + Send + 'static {
+        poll_loop(self)
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Polled {
+            period: Self::POLL_PERIOD,
+        }
+    }
 }
 
 impl PolledSource for GpuRuntimePowerSource {
@@ -309,6 +332,18 @@ impl Source for GpuSnapshotSource {
     type SourceError = Error;
 
     const NAME: &'static str = "GPU load";
+
+    fn read_values(
+        self,
+    ) -> impl Stream<Item = Result<Self::Value, Self::SourceError>> + Send + 'static {
+        poll_loop(self)
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Polled {
+            period: Self::POLL_PERIOD,
+        }
+    }
 }
 
 impl PolledSource for GpuSnapshotSource {
@@ -336,6 +371,18 @@ impl Source for GpuClocksSource {
     type SourceError = Error;
 
     const NAME: &'static str = "Clocks";
+
+    fn read_values(
+        self,
+    ) -> impl Stream<Item = Result<Self::Value, Self::SourceError>> + Send + 'static {
+        poll_loop(self)
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Polled {
+            period: Self::POLL_PERIOD,
+        }
+    }
 }
 
 impl PolledSource for GpuClocksSource {
@@ -363,6 +410,18 @@ impl Source for GpuProcessesSource {
     type SourceError = Error;
 
     const NAME: &'static str = "Processes";
+
+    fn read_values(
+        self,
+    ) -> impl Stream<Item = Result<Self::Value, Self::SourceError>> + Send + 'static {
+        poll_loop(self)
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Polled {
+            period: Self::POLL_PERIOD,
+        }
+    }
 }
 
 impl PolledSource for GpuProcessesSource {

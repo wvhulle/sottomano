@@ -5,12 +5,14 @@ use std::{
 };
 
 use bytesize::ByteSize;
+use futures::Stream;
 use sottomano_system_ids::ProcessId;
 
 use crate::{
-    PolledSource, Source,
+    PolledSource, ReadCadence, Source,
     blocking_background_work::blocking_poll,
     guest_machine_sizing::{GuestCoreCount, GuestMemorySize},
+    source_loops::poll_loop,
     system_protocol_clients::{
         procfs_process_scan::{program_stem, readable_text, scan_processes},
         sysfs_attribute_reads::FileReadError,
@@ -37,6 +39,18 @@ impl Source for VmwareMachineProbeSource {
     type SourceError = FileReadError;
 
     const NAME: &'static str = "VMware presence";
+
+    fn read_values(
+        self,
+    ) -> impl Stream<Item = Result<Self::Value, Self::SourceError>> + Send + 'static {
+        poll_loop(self)
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Polled {
+            period: Self::POLL_PERIOD,
+        }
+    }
 }
 
 impl PolledSource for VmwareMachineProbeSource {
@@ -72,6 +86,18 @@ impl Source for VmwareMachineListingsSource {
     type SourceError = FileReadError;
 
     const NAME: &'static str = "VMware machine names";
+
+    fn read_values(
+        self,
+    ) -> impl Stream<Item = Result<Self::Value, Self::SourceError>> + Send + 'static {
+        poll_loop(self)
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Polled {
+            period: Self::POLL_PERIOD,
+        }
+    }
 }
 
 impl PolledSource for VmwareMachineListingsSource {
@@ -130,6 +156,18 @@ impl Source for VmwareMachinesSource {
     type SourceError = FileReadError;
 
     const NAME: &'static str = "VMware machines";
+
+    fn read_values(
+        self,
+    ) -> impl Stream<Item = Result<Self::Value, Self::SourceError>> + Send + 'static {
+        poll_loop(self)
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Polled {
+            period: Self::POLL_PERIOD,
+        }
+    }
 }
 
 impl PolledSource for VmwareMachinesSource {

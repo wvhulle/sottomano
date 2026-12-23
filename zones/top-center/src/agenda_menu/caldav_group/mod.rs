@@ -1,6 +1,6 @@
 use sottomano_panel_nodes::group_indicators::node_tree::{BusLink, CardedNode};
 use sottomano_surfaces::{
-    background_runtime::background_work::push_polled_subscription,
+    background_runtime::background_work::source_subscription,
     hover_cards::hover_card_body::shown_hover_card::HoverCard,
 };
 use sottomano_system_readings::{
@@ -301,7 +301,7 @@ impl PanelNode for CaldavGroup {
             Liveness::Open | Liveness::Shown => self
                 .system_bus
                 .subscription(|bus| {
-                    push_polled_subscription(UpcomingEventListSource {
+                    source_subscription(UpcomingEventListSource {
                         system_bus: bus,
                         caldav_account: account.clone(),
                     })
@@ -315,7 +315,7 @@ impl PanelNode for CaldavGroup {
             Liveness::Open | Liveness::Shown => self
                 .system_bus
                 .subscription(|bus| {
-                    push_polled_subscription(OpenTaskListSource {
+                    source_subscription(OpenTaskListSource {
                         system_bus: bus,
                         caldav_account: account,
                     })

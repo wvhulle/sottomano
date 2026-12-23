@@ -1,14 +1,12 @@
-use futures::stream::FusedStream;
 use zbus_systemd::systemd1::ManagerProxy;
 
-use crate::PushedSource;
 mod boot_stage_phases;
 mod startup_comparison;
 mod unit_activation_ranking;
 
 use std::time::Duration;
 
-use futures::{StreamExt, TryStreamExt, future::ready, stream};
+use futures::{Stream, StreamExt, TryStreamExt, future::ready, stream};
 
 pub use self::{
     boot_stage_phases::{BootPhase, BootPhases, BootStage, InitrdPhase, OsStartupPhases},
@@ -19,7 +17,7 @@ pub use self::{
 };
 use super::ensure_subscribed;
 use crate::{
-    Source,
+    ReadCadence, Source,
     blocking_background_work::blocking,
     system_protocol_clients::dbus_desktop_buses::{SessionBus, SystemBus},
     systemd_units_journal::{
@@ -115,12 +113,10 @@ impl Source for BootTimelineSource {
     type SourceError = zbus::Error;
 
     const NAME: &'static str = "Boot timeline";
-}
 
-impl PushedSource for BootTimelineSource {
-    fn pushed_values(
+    fn read_values(
         self,
-    ) -> impl FusedStream<Item = Result<BootTimeline, Self::SourceError>> + Send + 'static {
+    ) -> impl Stream<Item = Result<BootTimeline, Self::SourceError>> + Send + 'static {
         let BootTimelineSource {
             session_bus,
             system_bus,
@@ -158,6 +154,10 @@ impl PushedSource for BootTimelineSource {
         })
         .try_flatten()
         .fuse()
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Pushed
     }
 }
 

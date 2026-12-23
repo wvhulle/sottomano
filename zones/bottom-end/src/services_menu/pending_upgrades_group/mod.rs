@@ -1,7 +1,7 @@
 use corredo::engagement::Engagement;
 use sottomano_panel_nodes::group_indicators::node_tree::{BusLink, CardedNode, NodeValue};
 use sottomano_surfaces::{
-    background_runtime::background_work::pushed_subscription,
+    background_runtime::background_work::source_subscription,
     hover_cards::hover_card_body::shown_hover_card::HoverCard,
 };
 use sottomano_system_readings::{
@@ -268,7 +268,7 @@ impl PanelNode for PendingUpgradesGroup {
     ) -> NodeAction<PendingUpgradesMessage> {
         match message {
             PendingUpgradesMessage::Firmware(delivery) => {
-                self.firmware.receive_pushed(delivery);
+                self.firmware.receive(delivery, clock);
                 let Some(upgrades) = self.firmware.get() else {
                     return NodeAction::None;
                 };
@@ -330,7 +330,7 @@ impl PanelNode for PendingUpgradesGroup {
         if readers_live {
             self.system_bus
                 .subscription(|system_bus| {
-                    pushed_subscription(FirmwareUpgradesSource { system_bus })
+                    source_subscription(FirmwareUpgradesSource { system_bus })
                 })
                 .map(PendingUpgradesMessage::Firmware)
         } else {

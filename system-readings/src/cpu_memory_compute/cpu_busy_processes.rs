@@ -1,13 +1,15 @@
 use std::{collections::HashMap, thread, time::Duration};
 
+use futures::Stream;
 use procfs::{CurrentSI, KernelStats, process::all_processes};
 use sottomano_system_ids::ProcessId;
 use uom::si::f64::Ratio;
 
 use crate::{
-    PolledSource, Source,
+    PolledSource, ReadCadence, Source,
     blocking_background_work::blocking_poll,
     desktop_windows_apps::process_tree_inspection::{CpuCapacity, binary_name},
+    source_loops::poll_loop,
     system_protocol_clients::sysfs_attribute_reads::FileReadError,
 };
 
@@ -36,6 +38,18 @@ impl Source for CpuBusyProcessesSource {
     type SourceError = FileReadError;
 
     const NAME: &'static str = "CPU load per process";
+
+    fn read_values(
+        self,
+    ) -> impl Stream<Item = Result<Self::Value, Self::SourceError>> + Send + 'static {
+        poll_loop(self)
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Polled {
+            period: Self::POLL_PERIOD,
+        }
+    }
 }
 
 impl PolledSource for CpuBusyProcessesSource {

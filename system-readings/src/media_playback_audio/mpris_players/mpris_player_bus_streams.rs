@@ -1,8 +1,4 @@
-use futures::{
-    Stream, StreamExt, TryFutureExt,
-    future::ready,
-    stream::{FusedStream, select},
-};
+use futures::{Stream, StreamExt, TryFutureExt, future::ready, stream::select};
 use zbus::{
     Connection, MatchRule, MessageStream,
     fdo::{DBusProxy, PropertiesProxy},
@@ -17,7 +13,7 @@ use super::{
     mpris_property_decoding::{artists, controllable_setting, declared_queue_order, parsed},
 };
 use crate::{
-    PushedSource, Source,
+    ReadCadence, Source,
     source_loops::ChangeTriggerStreams,
     system_protocol_clients::{
         dbus_change_signals::signal_messages,
@@ -128,16 +124,18 @@ impl Source for PlayerBusOwnersSource {
     type SourceError = zbus::Error;
 
     const NAME: &'static str = "Media players";
-}
 
-impl PushedSource for PlayerBusOwnersSource {
-    fn pushed_values(
+    fn read_values(
         self,
-    ) -> impl FusedStream<Item = Result<PlayerBusOwners, Self::SourceError>> + Send + 'static {
+    ) -> impl Stream<Item = Result<PlayerBusOwners, Self::SourceError>> + Send + 'static {
         let session_bus = self.session_bus;
         connect_player_owners(session_bus.connection)
             .try_flatten_stream()
             .fuse()
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Pushed
     }
 }
 
@@ -173,12 +171,8 @@ impl Source for MediaSource {
     type SourceError = zbus::Error;
 
     const NAME: &'static str = "Media player";
-}
 
-impl PushedSource for MediaSource {
-    fn pushed_values(
-        self,
-    ) -> impl FusedStream<Item = Result<Media, Self::SourceError>> + Send + 'static {
+    fn read_values(self) -> impl Stream<Item = Result<Media, Self::SourceError>> + Send + 'static {
         let MediaSource {
             session_bus,
             player,
@@ -186,6 +180,10 @@ impl PushedSource for MediaSource {
         connect_player(session_bus.connection, player.clone())
             .try_flatten_stream()
             .fuse()
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Pushed
     }
 }
 

@@ -5,14 +5,14 @@ use std::{
     time::SystemTime,
 };
 
-use futures::{StreamExt, stream::FusedStream};
+use futures::{Stream, StreamExt};
 use serde::Deserialize;
 use serde_with::{DisplayFromStr, serde_as};
 use sottomano_toml_config::severity::Severity;
 use systemd::journal::Journal;
 
 use crate::{
-    PushedSource, Source,
+    ReadCadence, Source,
     system_protocol_clients::journal_follow::{JournalEvent, JournalFollowError, journal_windows},
     systemd_units_journal::journal_record_fields::{
         JournalPriority, MessageId, OwningUnit, SubjectUnit,
@@ -27,16 +27,17 @@ impl Source for OomKillEntriesSource {
     type SourceError = JournalFollowError;
 
     const NAME: &'static str = "OOM kills";
-}
 
-impl PushedSource for OomKillEntriesSource {
-    fn pushed_values(
+    fn read_values(
         self,
-    ) -> impl FusedStream<Item = Result<Vec<OomKillEntry>, Self::SourceError>> + Send + 'static
-    {
+    ) -> impl Stream<Item = Result<Vec<OomKillEntry>, Self::SourceError>> + Send + 'static {
         journal_windows::<OomKillEntry>(())
             .map(|entries| entries.map(OomKillEntry::innermost))
             .fuse()
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Pushed
     }
 }
 

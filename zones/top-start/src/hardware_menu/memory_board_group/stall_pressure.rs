@@ -8,7 +8,7 @@ use sottomano_panel_nodes::group_indicators::{
     },
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::polled_subscription, clock::Clock},
+    background_runtime::{background_work::source_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -166,7 +166,7 @@ impl PanelNode for StallPressure {
     ) -> NodeAction<StallPressureMessage> {
         match message {
             StallPressureMessage::Pressure(delivery) => {
-                self.pressure.receive_polled(delivery, clock);
+                self.pressure.receive(delivery, clock);
                 let Some(pressure) = self.pressure.get() else {
                     return NodeAction::None;
                 };
@@ -190,7 +190,7 @@ impl PanelNode for StallPressure {
         match self.state.liveness(parent_state) {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Shown => {
-                polled_subscription(MemoryStallPressureSource).map(StallPressureMessage::Pressure)
+                source_subscription(MemoryStallPressureSource).map(StallPressureMessage::Pressure)
             }
         }
     }

@@ -5,7 +5,7 @@ use sottomano_panel_nodes::group_indicators::process_usage_cells::{
     approximate_memory_text, uptime_entry,
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::polled_subscription, clock::Clock},
+    background_runtime::{background_work::source_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -120,15 +120,15 @@ impl ContainerFamily for ApptainerFamily {
     }
 
     fn probe_subscription() -> Subscription<ContainerFamilyMessage<Self>> {
-        polled_subscription(ApptainerProbeSource).map(ContainerFamilyMessage::Probe)
+        source_subscription(ApptainerProbeSource).map(ContainerFamilyMessage::Probe)
     }
 
     fn listings_subscription() -> Subscription<ContainerFamilyMessage<Self>> {
-        polled_subscription(ApptainerContainerListingsSource).map(ContainerFamilyMessage::Listings)
+        source_subscription(ApptainerContainerListingsSource).map(ContainerFamilyMessage::Listings)
     }
 
     fn detail_subscription() -> Subscription<ContainerFamilyMessage<Self>> {
-        polled_subscription(ApptainerContainersSource).map(ContainerFamilyMessage::Detail)
+        source_subscription(ApptainerContainersSource).map(ContainerFamilyMessage::Detail)
     }
 
     fn receive_probe(
@@ -136,7 +136,7 @@ impl ContainerFamily for ApptainerFamily {
         outcome: Result<<Self::Probe as Source>::Value, <Self::Probe as Source>::SourceError>,
         clock: Clock,
     ) {
-        probe.receive_polled(outcome, clock);
+        probe.receive(outcome, clock);
     }
 
     fn receive_listings(
@@ -144,7 +144,7 @@ impl ContainerFamily for ApptainerFamily {
         outcome: Result<<Self::Listings as Source>::Value, <Self::Listings as Source>::SourceError>,
         clock: Clock,
     ) {
-        listings.receive_polled(outcome, clock);
+        listings.receive(outcome, clock);
     }
 
     fn receive_detail(
@@ -152,7 +152,7 @@ impl ContainerFamily for ApptainerFamily {
         outcome: Result<<Self::Detail as Source>::Value, <Self::Detail as Source>::SourceError>,
         clock: Clock,
     ) {
-        detail.receive_polled(outcome, clock);
+        detail.receive(outcome, clock);
     }
 
     fn running_count(probe: &ApptainerProbe) -> usize {

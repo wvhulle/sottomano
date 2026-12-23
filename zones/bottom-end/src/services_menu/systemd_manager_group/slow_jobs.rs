@@ -21,7 +21,7 @@ use sottomano_panel_nodes::group_indicators::{
 };
 use sottomano_surfaces::{
     background_runtime::{
-        background_work::pushed_subscription, clock::Clock, terminal_command::TerminalCommand,
+        background_work::source_subscription, clock::Clock, terminal_command::TerminalCommand,
     },
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
@@ -272,7 +272,7 @@ impl PanelNode for SlowJobsRow {
     ) -> NodeAction<SlowJobsMessage> {
         match message {
             SlowJobsMessage::Jobs(delivery) => {
-                self.jobs.receive_pushed(delivery);
+                self.jobs.receive(delivery, clock);
                 let Some(jobs) = self.jobs.get() else {
                     return NodeAction::None;
                 };
@@ -302,7 +302,7 @@ impl PanelNode for SlowJobsRow {
             Liveness::Open | Liveness::Shown => self
                 .scope_bus
                 .subscription(|bus| {
-                    pushed_subscription(SlowJobsSource {
+                    source_subscription(SlowJobsSource {
                         scope_bus: bus,
                         scope: self.scope,
                         slow_after: config.panel_menus.services.systemd_manager.slow_job,

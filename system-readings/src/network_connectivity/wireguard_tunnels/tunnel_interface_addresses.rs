@@ -1,9 +1,9 @@
-use futures::{Stream, StreamExt, TryFutureExt, TryStreamExt, stream::FusedStream};
+use futures::{Stream, StreamExt, TryFutureExt, TryStreamExt};
 use serde_json::Value as Json;
 
 use super::TunnelAddress;
 use crate::{
-    PushedSource, Source,
+    ReadCadence, Source,
     network_connectivity::network_manager_proxies,
     source_loops::{ChangeTriggerStreams, ChangeWatchFailure},
     system_protocol_clients::{
@@ -23,14 +23,16 @@ impl Source for TunnelAddressSource {
     type SourceError = WatchedCommandError;
 
     const NAME: &'static str = "Tunnel address";
-}
 
-impl PushedSource for TunnelAddressSource {
-    fn pushed_values(
+    fn read_values(
         self,
-    ) -> impl FusedStream<Item = Result<TunnelAddress, Self::SourceError>> + Send + 'static {
+    ) -> impl Stream<Item = Result<TunnelAddress, Self::SourceError>> + Send + 'static {
         let watched = self;
         address_changes(watched).try_flatten_stream().fuse()
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Pushed
     }
 }
 

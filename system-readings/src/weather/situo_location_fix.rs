@@ -1,8 +1,8 @@
-use futures::{StreamExt, TryStreamExt, stream::FusedStream};
+use futures::{Stream, StreamExt, TryStreamExt};
 use situo_location_proxy::{GeoCoordinates, LocationUpdate, location_updates};
 
 use super::Error;
-use crate::{PushedSource, Source, system_protocol_clients::dbus_desktop_buses::SystemBus};
+use crate::{ReadCadence, Source, system_protocol_clients::dbus_desktop_buses::SystemBus};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ForecastGrid {
@@ -40,16 +40,18 @@ impl Source for LocationUpdateSource {
     type SourceError = Error;
 
     const NAME: &'static str = "Location";
-}
 
-impl PushedSource for LocationUpdateSource {
-    fn pushed_values(
+    fn read_values(
         self,
-    ) -> impl FusedStream<Item = Result<LocationUpdate, Self::SourceError>> + Send + 'static {
+    ) -> impl Stream<Item = Result<LocationUpdate, Self::SourceError>> + Send + 'static {
         let system_bus = self.system_bus;
         location_updates(system_bus.connection)
             .map_err(Error::from)
             .fuse()
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Pushed
     }
 }
 

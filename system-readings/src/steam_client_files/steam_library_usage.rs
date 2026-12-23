@@ -1,6 +1,6 @@
 use std::{collections::HashSet, future::ready, io};
 
-use futures::{StreamExt, TryStreamExt, stream, stream::FusedStream};
+use futures::{Stream, StreamExt, TryStreamExt, stream};
 use rustix::fs::statvfs;
 
 use super::{
@@ -11,7 +11,7 @@ use super::{
     steam_root_location::SteamRoot,
 };
 use crate::{
-    PushedSource, Source, SourcePresence,
+    ReadCadence, Source, SourcePresence,
     source_loops::{ChangeTriggerStreams, ChangeWatchFailure},
     system_protocol_clients::inotify_directory_changes::{self, WatchTarget},
 };
@@ -94,13 +94,10 @@ impl Source for SteamLibraryUsageSource {
     type SourceError = SteamLibraryReadFailure;
 
     const NAME: &'static str = "Steam library";
-}
 
-impl PushedSource for SteamLibraryUsageSource {
-    fn pushed_values(
+    fn read_values(
         self,
-    ) -> impl FusedStream<Item = Result<SteamLibraryUsage, Self::SourceError>> + Send + 'static
-    {
+    ) -> impl Stream<Item = Result<SteamLibraryUsage, Self::SourceError>> + Send + 'static {
         stream::once(ready(
             SteamRoot::located().ok_or(SteamLibraryReadFailure::NotInstalled),
         ))
@@ -122,6 +119,10 @@ impl PushedSource for SteamLibraryUsageSource {
         })
         .try_flatten()
         .fuse()
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Pushed
     }
 }
 

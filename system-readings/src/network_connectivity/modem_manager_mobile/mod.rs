@@ -1,7 +1,7 @@
-use futures::{StreamExt, stream::FusedStream};
+use futures::StreamExt;
 
 use crate::{
-    PushedSource, backing_service_availability::Availability,
+    backing_service_availability::Availability,
     system_protocol_clients::dbus_desktop_buses::name_owned,
 };
 mod modem_state_codes;
@@ -14,7 +14,7 @@ pub use modem_state_codes::{ModemFailure, ModemState, NetworkRegistration};
 use zbus::{OwnedObjectPath, OwnedVariant, fdo::ManagedObjects, names::OwnedInterfaceName};
 
 use crate::{
-    Source,
+    ReadCadence, Source,
     host_machine_identity::udev_hardware_identity::{DeviceIdentity, HardwareText, reported},
     network_connectivity::{
         interface, interface_bus_attachment::AdapterIdentity, managed_objects_samples,
@@ -275,14 +275,16 @@ impl Source for MobileModemsSource {
             Availability::Unavailable => Err(BusReadError::Absent),
         })
     }
-}
 
-impl PushedSource for MobileModemsSource {
-    fn pushed_values(
+    fn read_values(
         self,
-    ) -> impl FusedStream<Item = Result<MobileModems, Self::SourceError>> + Send + 'static {
+    ) -> impl Stream<Item = Result<MobileModems, Self::SourceError>> + Send + 'static {
         let system_bus = self.system_bus;
         let system = system_bus.connection;
         managed_objects_samples(system.clone(), SERVICE, ROOT, sample).fuse()
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Pushed
     }
 }

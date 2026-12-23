@@ -6,14 +6,14 @@ use std::{
     time::{Duration, SystemTime},
 };
 
-use futures::{StreamExt, stream, stream::FusedStream};
+use futures::{Stream, StreamExt, stream};
 use serde::Deserialize;
 use serde_with::{DisplayFromStr, serde_as};
 use sottomano_toml_config::severity::Severity;
 use systemd::{id128::Id128, journal::OpenOptions};
 
 use crate::{
-    PushedSource, Source, SourcePresence,
+    ReadCadence, Source, SourcePresence,
     blocking_background_work::{Panicked, blocking_poll},
     system_protocol_clients::text_field_records::decode_text_fields,
     systemd_units_journal::{
@@ -313,14 +313,16 @@ impl Source for LastShutdownSource {
     type SourceError = ShutdownReadError;
 
     const NAME: &'static str = "Last shutdown";
-}
 
-impl PushedSource for LastShutdownSource {
-    fn pushed_values(
+    fn read_values(
         self,
-    ) -> impl FusedStream<Item = Result<LastShutdown, Self::SourceError>> + Send + 'static {
+    ) -> impl Stream<Item = Result<LastShutdown, Self::SourceError>> + Send + 'static {
         let slow_stop = self.slow_stop;
         stream::once(blocking_poll(move || read_last_shutdown(slow_stop))).fuse()
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Pushed
     }
 }
 

@@ -184,7 +184,7 @@ impl PanelNode for OutsideTemperature {
     ) -> NodeAction<OutsideTemperatureMessage> {
         match message {
             OutsideTemperatureMessage::Temperature(delivery) => {
-                self.temperature.receive_polled(delivery, clock);
+                self.temperature.receive(delivery, clock);
                 NodeAction::None
             }
             OutsideTemperatureMessage::State(message) => self.state.update(message, parent_state),

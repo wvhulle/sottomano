@@ -15,7 +15,7 @@ use sottomano_panel_nodes::{
     group_indicators::node_tree::{NodeAction, NodeStateMessage, PanelNode},
     group_menus::group_menu_state::StoredNodeStates,
 };
-use sottomano_surfaces::background_runtime::{background_work::pushed_subscription, clock::Clock};
+use sottomano_surfaces::background_runtime::{background_work::source_subscription, clock::Clock};
 use sottomano_system_readings::{
     Source, system_protocol_clients::dbus_desktop_buses::SystemBus,
     weather::situo_location_fix::LocationUpdateSource,
@@ -154,7 +154,7 @@ impl PanelMenus {
                         (),
                     )
                     .map(PanelMenusMessage::TopEnd);
-                self.location.receive_pushed(delivery);
+                self.location.receive(delivery, clock);
                 NodeAction::Batch(vec![
                     dark_mode_fix,
                     self.top_center
@@ -271,7 +271,7 @@ impl PanelMenus {
         system_bus: &SystemBus,
     ) -> Subscription<PanelMenusMessage> {
         Subscription::batch([
-            pushed_subscription(LocationUpdateSource {
+            source_subscription(LocationUpdateSource {
                 system_bus: system_bus.clone(),
             })
             .map(PanelMenusMessage::Location),

@@ -8,9 +8,10 @@ use uom::si::{f64::Ratio, ratio::ratio};
 
 use super::cpu_topology::cpulist;
 use crate::{
-    PolledSource, Source,
+    PolledSource, ReadCadence, Source,
     backing_service_availability::Availability,
     blocking_background_work::blocking_poll,
+    source_loops::poll_loop,
     system_protocol_clients::{
         sysfs_attribute_reads::{FileReadError, KernelReportError},
         udev_device_attributes::DeviceAttributes,
@@ -57,6 +58,18 @@ impl Source for L3CacheTrafficSource {
             Availability::Available => Ok(()),
             Availability::Unavailable => Err(FileReadError::Missing("L3 cache event counter")),
         })
+    }
+
+    fn read_values(
+        self,
+    ) -> impl Stream<Item = Result<Self::Value, Self::SourceError>> + Send + 'static {
+        poll_loop(self)
+    }
+
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Polled {
+            period: Self::POLL_PERIOD,
+        }
     }
 }
 

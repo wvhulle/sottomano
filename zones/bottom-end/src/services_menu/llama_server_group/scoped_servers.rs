@@ -9,7 +9,7 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
     PanelNode, RestoredStates,
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::pushed_subscription, clock::Clock},
+    background_runtime::{background_work::source_subscription, clock::Clock},
     hover_cards::{
         hover_card_body::shown_hover_card::HoverCard, latest_source_value::LatestSourceValue,
     },
@@ -201,7 +201,7 @@ impl PanelNode for ScopedLlamaServers {
     ) -> NodeAction<ScopedServersMessage> {
         match message {
             ScopedServersMessage::Services(delivery) => {
-                self.services.receive_pushed(delivery);
+                self.services.receive(delivery, clock);
                 self.adopt_discovered();
                 NodeAction::None
             }
@@ -243,7 +243,7 @@ impl PanelNode for ScopedLlamaServers {
             [self
                 .scope_bus
                 .subscription(|bus| {
-                    pushed_subscription(ServiceCommandsSource {
+                    source_subscription(ServiceCommandsSource {
                         scope_bus: bus,
                         systemd_unit_scope: self.scope,
                     })

@@ -1,5 +1,7 @@
 use iced::Subscription;
-use sottomano_surfaces::hover_cards::latest_source_value::LatestSourceValue;
+use sottomano_surfaces::{
+    background_runtime::clock::Clock, hover_cards::latest_source_value::LatestSourceValue,
+};
 use sottomano_system_readings::media_playback_audio::pipewire_audio::{
     self, AppliedChange, AudioConnectError, AudioEvent, AudioGraphSource, Commands, GraphChange,
     LevelChangeFailure, LevelRequest, LevelTarget, ProcessId,
@@ -45,7 +47,12 @@ pub enum AudioSessionMessage {
 }
 
 impl AudioSession {
-    pub fn update(&mut self, message: AudioSessionMessage, config: &Config) -> AppliedChange {
+    pub fn update(
+        &mut self,
+        message: AudioSessionMessage,
+        config: &Config,
+        clock: Clock,
+    ) -> AppliedChange {
         match message {
             AudioSessionMessage::Connected(commands) => {
                 self.command_link = PipewireCommandLink::Connected(commands);
@@ -63,12 +70,12 @@ impl AudioSession {
             AudioSessionMessage::Disconnected => {
                 self.command_link = PipewireCommandLink::Disconnected;
                 self.graph
-                    .receive_pushed(Err(AudioConnectError::Disconnected));
+                    .receive(Err(AudioConnectError::Disconnected), clock);
                 AppliedChange::Restructured
             }
             AudioSessionMessage::ConnectFailed(connect_failure) => {
                 self.command_link = PipewireCommandLink::Disconnected;
-                self.graph.receive_pushed(Err(connect_failure));
+                self.graph.receive(Err(connect_failure), clock);
                 AppliedChange::Restructured
             }
         }

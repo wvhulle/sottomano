@@ -1,6 +1,6 @@
 use sottomano_panel_nodes::group_indicators::node_tree::BusLink;
 use sottomano_surfaces::{
-    background_runtime::background_work::{SourceDelivery, pushed_subscription},
+    background_runtime::background_work::{SourceDelivery, source_subscription},
     hover_cards::hover_card_body::shown_hover_card::HoverCard,
 };
 use sottomano_system_readings::{
@@ -230,7 +230,7 @@ impl PanelNode for MediaPlayers {
     ) -> NodeAction<MediaPlayersMessage> {
         let action = match message {
             MediaPlayersMessage::Discovered(delivery) => {
-                self.player_owners.receive_pushed(delivery);
+                self.player_owners.receive(delivery, clock);
                 let listed_buses: Vec<String> = self
                     .listed_player_owners()
                     .map(|owner| owner.bus.clone())
@@ -279,7 +279,7 @@ impl PanelNode for MediaPlayers {
         let player_samples = self.listed_player_owners().map(|owner| {
             self.session_bus
                 .subscription(|bus| {
-                    pushed_subscription(MediaSource {
+                    source_subscription(MediaSource {
                         session_bus: bus,
                         player: owner.clone(),
                     })
@@ -302,7 +302,7 @@ impl PanelNode for MediaPlayers {
             [self
                 .session_bus
                 .subscription(|session_bus| {
-                    pushed_subscription(PlayerBusOwnersSource { session_bus })
+                    source_subscription(PlayerBusOwnersSource { session_bus })
                 })
                 .map(MediaPlayersMessage::Discovered)]
             .into_iter()
