@@ -34,7 +34,6 @@ use zbus_systemd::systemd1::{ManagerProxy, UnitProxy};
 
 use crate::{
     host_machine_identity::hostname1_os_identity::at_micros,
-    system_protocol_clients::dbus_desktop_buses::{OnBus, ScopeBus},
     systemd_units_journal::journal_record_fields::disjunctive_journal_matches,
 };
 
@@ -66,12 +65,6 @@ impl fmt::Display for SystemdJobId {
 pub struct ScopedSystemdUnit {
     pub scope: SystemdUnitScope,
     pub unit_name: String,
-}
-
-impl<Inputs> OnBus<ScopeBus, Inputs> {
-    pub fn connection(&self) -> zbus::Connection {
-        self.bus.connection().clone()
-    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

@@ -13,7 +13,6 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
 };
 use sottomano_system_readings::{
-    container_family_snapshots::FamilyDetails,
     container_run_state::ContainerRunState,
     container_runtime_facts::ContainerMemoryUse,
     lxc_containers::{LxcConfigFile, LxcContainer, LxcContainerListing},
@@ -30,32 +29,26 @@ pub fn seed(_clock: Clock) -> MenuSeed {
         topic: GroupMenuTopic::Virtualization,
         position: Position::Top,
         families: vec![IndicatorGroupFamily::LxcContainers],
-        messages: [LxcContainersMessage::Detail(Ok(Arc::new(FamilyDetails {
-            details: vec![
-                LxcContainer {
-                    listing: LxcContainerListing {
-                        container_name: "backup".to_owned(),
-                        run_state: ContainerRunState::Stopped,
-                    },
-                    memory_in_use: ContainerMemoryUse::Unaccounted,
-                    configured_addresses: Vec::new(),
-                    config_path: LxcConfigFile::InLxcPath(PathBuf::from(
-                        "/var/lib/lxc/backup/config",
-                    )),
+        messages: [LxcContainersMessage::Detail(Ok(Arc::new(vec![
+            LxcContainer {
+                listing: LxcContainerListing {
+                    container_name: "backup".to_owned(),
+                    run_state: ContainerRunState::Stopped,
                 },
-                LxcContainer {
-                    listing: LxcContainerListing {
-                        container_name: HOVERED_CONTAINER_NAME.to_owned(),
-                        run_state: ContainerRunState::Running,
-                    },
-                    memory_in_use: ContainerMemoryUse::Measured(ByteSize::mib(530)),
-                    configured_addresses: vec!["10.0.3.15/24".to_owned()],
-                    config_path: LxcConfigFile::InLxcPath(PathBuf::from(
-                        "/var/lib/lxc/media/config",
-                    )),
+                memory_in_use: ContainerMemoryUse::Unaccounted,
+                configured_addresses: Vec::new(),
+                config_path: LxcConfigFile::InLxcPath(PathBuf::from("/var/lib/lxc/backup/config")),
+            },
+            LxcContainer {
+                listing: LxcContainerListing {
+                    container_name: HOVERED_CONTAINER_NAME.to_owned(),
+                    run_state: ContainerRunState::Running,
                 },
-            ],
-        })))]
+                memory_in_use: ContainerMemoryUse::Measured(ByteSize::mib(530)),
+                configured_addresses: vec!["10.0.3.15/24".to_owned()],
+                config_path: LxcConfigFile::InLxcPath(PathBuf::from("/var/lib/lxc/media/config")),
+            },
+        ])))]
         .into_iter()
         .map(|message| {
             PanelMenusMessage::BottomEnd(BottomEndMessage::Virtualization(

@@ -8,7 +8,7 @@ use sottomano_surfaces::{
     notification_toasts::membership_changes::{MemberBaseline, membership_changes},
 };
 use sottomano_system_readings::disk_storage::block_filesystem_mounts::{
-    BlockFilesystemDiscovery, KernelDevice,
+    BlockFilesystemDiscoverySource, KernelDevice,
 };
 use sottomano_toml_config::{Config, notification_categories::NotificationCategory};
 
@@ -17,7 +17,7 @@ use super::{HARD_DRIVES_GLYPH, PhysicalDriveGroup, disk_group_identity};
 impl PhysicalDriveGroup {
     pub(super) fn membership_notices(
         &self,
-        discovery: &LatestSourceValue<BlockFilesystemDiscovery>,
+        discovery: &LatestSourceValue<BlockFilesystemDiscoverySource>,
         baseline: &MemberBaseline<KernelDevice>,
         config: &Config,
     ) -> Vec<ShellNotice> {

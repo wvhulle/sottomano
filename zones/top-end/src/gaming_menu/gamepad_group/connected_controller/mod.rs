@@ -9,7 +9,6 @@ use gamepad_steer_proxy::{
     player_indicators::ControllerMarking,
 };
 use iced_controller_diagram::{ArtworkLoadError, ControllerArtwork};
-use sottomano_panel_nodes::gamepad_steer_properties::ConnectedControllers;
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     hover_cards::{
@@ -22,7 +21,9 @@ use sottomano_surfaces::{
     },
     shell_theme::status_look::{Activity, StatusLook},
 };
-use sottomano_system_readings::ShellSource;
+use sottomano_system_readings::{
+    ShellSource, gamepad_steer_properties::ConnectedControllersSource,
+};
 use sottomano_toml_config::{Config, severity::Severity};
 
 use super::{
@@ -37,7 +38,7 @@ pub use self::connected_controller_row::{CONNECTED_CONTROLLER_NAME, ConnectedCon
 impl<Family> ShellSource for ConnectedController<'_, Family> {}
 
 pub struct ConnectedController<'view, Family> {
-    pub controllers: &'view LatestSourceValue<ConnectedControllers>,
+    pub controllers: &'view LatestSourceValue<ConnectedControllersSource>,
     pub gamepad: &'view ConnectedGamepad,
     pub bindings: &'view GamepadBindingsConfig,
     pub custody: ControllerCustody,

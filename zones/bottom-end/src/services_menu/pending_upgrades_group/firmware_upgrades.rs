@@ -36,7 +36,9 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::host_machine_identity::{
-    fwupd_firmware_upgrades::{FirmwareReleaseDate, FirmwareUpgrade, ReleaseSummary, Urgency},
+    fwupd_firmware_upgrades::{
+        FirmwareReleaseDate, FirmwareUpgrade, FirmwareUpgradesSource, ReleaseSummary, Urgency,
+    },
     udev_hardware_identity::HardwareText,
 };
 use sottomano_toml_config::{
@@ -151,7 +153,7 @@ impl From<NodeStateMessage> for FirmwareUpgradesMessage {
 }
 
 impl FirmwareUpgrades {
-    fn badge(firmware: &LatestSourceValue<Vec<FirmwareUpgrade>>) -> ReadoutBadge {
+    fn badge(firmware: &LatestSourceValue<FirmwareUpgradesSource>) -> ReadoutBadge {
         match firmware
             .get()
             .map_or(0, |upgrades| firmware_upgrades_badge(upgrades))
@@ -164,7 +166,7 @@ impl FirmwareUpgrades {
 
 impl PanelNode for FirmwareUpgrades {
     type Message = FirmwareUpgradesMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<Vec<FirmwareUpgrade>>;
+    type FromParent<'parent> = &'parent LatestSourceValue<FirmwareUpgradesSource>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -177,7 +179,7 @@ impl PanelNode for FirmwareUpgrades {
     ) -> Element<'node, FirmwareUpgradesMessage> {
         fn value_view<'node>(
             config: &'node Config,
-            firmware: &'node LatestSourceValue<Vec<FirmwareUpgrade>>,
+            firmware: &'node LatestSourceValue<FirmwareUpgradesSource>,
         ) -> Element<'node, FirmwareUpgradesMessage> {
             NodeValue::from(firmware).view(config, |_upgrades| Space::new().into())
         }

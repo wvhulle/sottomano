@@ -21,7 +21,7 @@ const DISK_SPACE_OCCUPANCY_POLLING: Duration = Duration::from_secs(60);
 const SECTOR_BYTES: u64 = 512;
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct DiskOccupancyInputs {
+pub struct DiskSpaceOccupancySource {
     pub disk: KernelDevice,
     pub filesystems: Vec<FilesystemMount>,
 }
@@ -72,36 +72,35 @@ impl DiskSpaceOccupancy {
     }
 }
 
-impl Source for DiskSpaceOccupancy {
+impl Source for DiskSpaceOccupancySource {
+    type Value = DiskSpaceOccupancy;
     type SourceError = FileReadError;
-    type SourceInputs = DiskOccupancyInputs;
 
     const NAME: &'static str = "Disk space";
 }
 
-impl PolledSource for DiskSpaceOccupancy {
+impl PolledSource for DiskSpaceOccupancySource {
     const POLL_PERIOD: Duration = DISK_SPACE_OCCUPANCY_POLLING;
 
     type PollState = ();
 
-    async fn poll(
-        inputs: &Self::SourceInputs,
-        _poll_state: &mut (),
-    ) -> Result<Self, Self::SourceError> {
-        let inputs: Self::SourceInputs = inputs.clone();
-        blocking_poll(move || read_disk_occupancy(&inputs)).await
+    async fn poll(&self, _poll_state: &mut ()) -> Result<DiskSpaceOccupancy, Self::SourceError> {
+        let source = self.clone();
+        blocking_poll(move || read_disk_occupancy(&source)).await
     }
 }
 
-fn read_disk_occupancy(inputs: &DiskOccupancyInputs) -> Result<DiskSpaceOccupancy, FileReadError> {
+fn read_disk_occupancy(
+    source: &DiskSpaceOccupancySource,
+) -> Result<DiskSpaceOccupancy, FileReadError> {
     Ok(DiskSpaceOccupancy {
-        disk: inputs.disk.name.clone(),
-        capacity: block_device_size(&inputs.disk)?,
-        filesystem_shares: inputs
+        disk: source.disk.name.clone(),
+        capacity: block_device_size(&source.disk)?,
+        filesystem_shares: source
             .filesystems
             .iter()
-            .filter(|filesystem| filesystem.whole_disks().contains(&inputs.disk))
-            .map(|filesystem| filesystem_share_on_disk(filesystem, &inputs.disk))
+            .filter(|filesystem| filesystem.whole_disks().contains(&source.disk))
+            .map(|filesystem| filesystem_share_on_disk(filesystem, &source.disk))
             .collect::<Result<_, _>>()?,
     })
 }

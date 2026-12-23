@@ -42,7 +42,7 @@ use sottomano_system_readings::{
     desktop_windows_apps::window_edge_placement::WindowOwner,
     qemu_virtual_machines::{
         qemu_command_line_arguments::GuestDisplay,
-        running_virtual_machines::{GuestPowerControl, VirtualMachinesReadout},
+        running_virtual_machines::{GuestPowerControl, VirtualMachinesReadoutSource},
     },
 };
 use sottomano_toml_config::Config;
@@ -95,7 +95,7 @@ impl VirtualMachineRow {
     pub fn value_view<'node>(
         &self,
         config: &Config,
-        readout: &LatestSourceValue<VirtualMachinesReadout>,
+        readout: &LatestSourceValue<VirtualMachinesReadoutSource>,
     ) -> Element<'node, VirtualMachineMessage> {
         let power_glyph = self.gestures(config, readout).power_glyph();
         let label = match &self.record {
@@ -115,7 +115,7 @@ impl VirtualMachineRow {
 
 impl PanelNode for VirtualMachineRow {
     type Message = VirtualMachineMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<VirtualMachinesReadout>;
+    type FromParent<'parent> = &'parent LatestSourceValue<VirtualMachinesReadoutSource>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(

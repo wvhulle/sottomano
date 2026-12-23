@@ -32,8 +32,9 @@ use sottomano_surfaces::{
 use sottomano_system_readings::{
     Source,
     disk_storage::{
-        bcachefs_subvolume_usage::BcachefsSubvolumeUsage, block_filesystem_mounts::FilesystemMount,
-        mounted_filesystem_usage::FilesystemUsage,
+        bcachefs_subvolume_usage::{BcachefsSubvolumeUsage, BcachefsSubvolumeUsageSource},
+        block_filesystem_mounts::FilesystemMount,
+        mounted_filesystem_usage::{FilesystemUsage, FilesystemUsageSource},
     },
 };
 use sottomano_toml_config::Config;
@@ -54,8 +55,8 @@ pub fn mount_group_identity(primary_mount_point: &Path) -> IndicatorGroupIdentit
 
 pub struct FilesystemCard {
     pub mount: FilesystemMount,
-    pub usage: LatestSourceValue<FilesystemUsage>,
-    pub subvolume_usage: LatestSourceValue<BcachefsSubvolumeUsage>,
+    pub usage: LatestSourceValue<FilesystemUsageSource>,
+    pub subvolume_usage: LatestSourceValue<BcachefsSubvolumeUsageSource>,
     pub filesystem_space: FilesystemSpace,
     pub properties: Vec<MountedProperty>,
     pub subvolumes: BTreeMap<PathBuf, SubvolumeSpace>,
@@ -67,9 +68,14 @@ pub struct FilesystemCard {
 
 #[derive(Debug, Clone)]
 pub enum FilesystemMessage {
-    Usage(Box<Result<Arc<FilesystemUsage>, <FilesystemUsage as Source>::SourceError>>),
+    Usage(Box<Result<Arc<FilesystemUsage>, <FilesystemUsageSource as Source>::SourceError>>),
     SubvolumeUsage(
-        Box<Result<Arc<BcachefsSubvolumeUsage>, <BcachefsSubvolumeUsage as Source>::SourceError>>,
+        Box<
+            Result<
+                Arc<BcachefsSubvolumeUsage>,
+                <BcachefsSubvolumeUsageSource as Source>::SourceError,
+            >,
+        >,
     ),
     FilesystemSpace(NodeStateMessage),
     Property(FilesystemProperty, NodeStateMessage),
@@ -101,7 +107,7 @@ impl FilesystemCard {
                 state: IndicatorState {
                     alerting: AlertDeclaration::Declared,
                     default_watch: AlertWatch::Watched,
-                    ..row_state(FilesystemUsage::NAME)
+                    ..row_state(FilesystemUsageSource::NAME)
                 },
             },
             properties: LISTED_PROPERTIES
@@ -117,7 +123,7 @@ impl FilesystemCard {
                 .collect(),
             subvolumes: BTreeMap::new(),
             subvolume_failure: SubvolumeUsageFailure {
-                state: row_state(BcachefsSubvolumeUsage::NAME),
+                state: row_state(BcachefsSubvolumeUsageSource::NAME),
             },
             snapshot_deletion: SnapshotDeletionState {
                 state: row_state(SNAPSHOT_DELETION_NAME),

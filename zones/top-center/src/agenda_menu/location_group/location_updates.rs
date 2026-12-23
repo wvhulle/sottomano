@@ -25,6 +25,7 @@ use sottomano_surfaces::{
         themed_text::panel_text,
     },
 };
+use sottomano_system_readings::weather::situo_location_fix::LocationUpdateSource;
 use sottomano_toml_config::{Config, severity::Severity};
 use uom::si::time::second;
 
@@ -139,7 +140,7 @@ pub struct LocationUpdates {
 
 impl PanelNode for LocationUpdates {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<LocationUpdate>;
+    type FromParent<'parent> = &'parent LatestSourceValue<LocationUpdateSource>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -152,7 +153,7 @@ impl PanelNode for LocationUpdates {
     ) -> Element<'node, NodeStateMessage> {
         fn value_view<'node>(
             config: &'node Config,
-            location: &'node LatestSourceValue<LocationUpdate>,
+            location: &'node LatestSourceValue<LocationUpdateSource>,
         ) -> Element<'node, NodeStateMessage> {
             NodeValue::from(location)
                 .unlisted_while_missing()
@@ -167,7 +168,7 @@ impl PanelNode for LocationUpdates {
 
         fn icon_view<'node>(
             config: &Config,
-            location: &LatestSourceValue<LocationUpdate>,
+            location: &LatestSourceValue<LocationUpdateSource>,
         ) -> Element<'node, NodeStateMessage> {
             let look = match location.get() {
                 Some(fix) => update_status_look(fix.update_status),

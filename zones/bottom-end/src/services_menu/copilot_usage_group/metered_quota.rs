@@ -32,11 +32,11 @@ use sottomano_surfaces::{
 use sottomano_system_readings::{
     Source,
     ai_usage_spend::{
-        copilot_usage::{CopilotMetered, QuotaReset, USER_ENDPOINT},
+        copilot_usage::{CopilotMetered, CopilotMeteredSource, QuotaReset, USER_ENDPOINT},
         subscription_plan::SubscriptionPlan,
         usage_quota::Quota,
     },
-    system_protocol_clients::dbus_desktop_buses::{OnBus, SystemBus},
+    system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
 use sottomano_toml_config::{Config, secrets::StoredSecret, severity::Severity};
 
@@ -88,7 +88,7 @@ pub fn copilot_metered_section(metered: &CopilotMetered) -> SectionBody {
 }
 
 pub struct CopilotMeteredQuota {
-    pub metered: LatestSourceValue<CopilotMetered>,
+    pub metered: LatestSourceValue<CopilotMeteredSource>,
     pub gh_auth_token: StoredSecret,
     pub state: IndicatorState,
     pub system_bus: BusLink<SystemBus>,
@@ -96,7 +96,7 @@ pub struct CopilotMeteredQuota {
 
 #[derive(Debug, Clone)]
 pub enum CopilotMeteredMessage {
-    Metered(Result<Arc<CopilotMetered>, <CopilotMetered as Source>::SourceError>),
+    Metered(Result<Arc<CopilotMetered>, <CopilotMeteredSource as Source>::SourceError>),
     State(NodeStateMessage),
 }
 
@@ -216,19 +216,19 @@ impl PanelNode for CopilotMeteredQuota {
             Liveness::Open | Liveness::Shown => self
                 .system_bus
                 .subscription(|bus| {
-                    let subscription_key = gh_auth_token.clone();
-                    let inputs = subscription_key.clone();
-                    polled_subscription::<CopilotMetered>(OnBus { bus, inputs })
-                        .with(subscription_key)
+                    polled_subscription(CopilotMeteredSource {
+                        system_bus: bus,
+                        key_file: gh_auth_token.clone(),
+                    })
                 })
-                .map(|(_gh_auth_token, delivery)| CopilotMeteredMessage::Metered(delivery)),
+                .map(CopilotMeteredMessage::Metered),
         }
     }
 }
 
 impl CardedNode for CopilotMeteredQuota {
     fn name(&self) -> NodeName {
-        NodeName::fixed(CopilotMetered::NAME)
+        NodeName::fixed(CopilotMeteredSource::NAME)
     }
 
     fn hover_card<'node>(

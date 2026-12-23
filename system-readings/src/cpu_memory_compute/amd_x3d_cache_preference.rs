@@ -91,17 +91,18 @@ impl X3dCachePreference {
     }
 }
 
-impl Source for X3dCachePreference {
+#[derive(Debug, Clone, Hash)]
+pub struct X3dCachePreferenceSource;
+
+impl Source for X3dCachePreferenceSource {
+    type Value = X3dCachePreference;
     type SourceError = FileReadError;
-    type SourceInputs = ();
 
     const NAME: &'static str = "X3D scheduling preference";
 
-    fn gate(
-        (): &Self::SourceInputs,
-    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+    fn gate(&self) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
         let exposed = async {
-            match Self::mode_device() {
+            match X3dCachePreference::mode_device() {
                 Some(_) => Availability::Available,
                 None => Availability::Unavailable,
             }
@@ -113,8 +114,8 @@ impl Source for X3dCachePreference {
     }
 }
 
-impl ReadOnceSource for X3dCachePreference {
-    async fn read_once((): &Self::SourceInputs) -> Result<Self, Self::SourceError> {
-        blocking_poll(Self::read).await
+impl ReadOnceSource for X3dCachePreferenceSource {
+    async fn read_once(&self) -> Result<X3dCachePreference, Self::SourceError> {
+        blocking_poll(X3dCachePreference::read).await
     }
 }

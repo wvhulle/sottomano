@@ -9,17 +9,23 @@ use crate::{
     system_protocol_clients::dbus_desktop_buses::{BusReadError, SessionBus},
 };
 
-impl Source for OnAccessState {
+#[derive(Debug, Clone, Hash)]
+pub struct OnAccessStateSource {
+    pub session_bus: SessionBus,
+}
+
+impl Source for OnAccessStateSource {
+    type Value = OnAccessState;
     type SourceError = BusReadError;
-    type SourceInputs = SessionBus;
 
     const NAME: &'static str = "On-access scanning";
 }
 
-impl PushedSource for OnAccessState {
+impl PushedSource for OnAccessStateSource {
     fn pushed_values(
-        session_bus: SessionBus,
-    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        self,
+    ) -> impl FusedStream<Item = Result<OnAccessState, Self::SourceError>> + Send + 'static {
+        let session_bus = self.session_bus;
         lazaret_followed_deliveries(session_bus, on_access_state_changes, identity).fuse()
     }
 }

@@ -44,8 +44,8 @@ use sottomano_system_commands::{
 use sottomano_system_readings::{
     ci_runner_tasks::{
         CiRunnerTasks, CiTask, RunnerAccess, TaskDeadline, TaskRepository, TaskStopControl,
-        TaskUsage, TaskWebLog, forgejo_runner_tasks::ForgejoRunnerTasks,
-        woodpecker_agent_tasks::WoodpeckerAgentTasks,
+        TaskUsage, TaskWebLog, forgejo_runner_tasks::ForgejoRunnerTasksSource,
+        woodpecker_agent_tasks::WoodpeckerAgentTasksSource,
     },
     podman_container_engine::libpod_running_containers::EngineReadError,
 };
@@ -68,8 +68,8 @@ impl CiRunnerKind {
 
 #[derive(Clone, Copy)]
 pub enum RunnerSourceValue<'snapshot> {
-    Woodpecker(&'snapshot LatestSourceValue<WoodpeckerAgentTasks>),
-    Forgejo(&'snapshot LatestSourceValue<ForgejoRunnerTasks>),
+    Woodpecker(&'snapshot LatestSourceValue<WoodpeckerAgentTasksSource>),
+    Forgejo(&'snapshot LatestSourceValue<ForgejoRunnerTasksSource>),
 }
 
 impl RunnerSourceValue<'_> {

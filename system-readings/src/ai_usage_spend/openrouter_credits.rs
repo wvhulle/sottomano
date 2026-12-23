@@ -19,7 +19,7 @@ use crate::{
     network_connectivity::internet_connectivity_gate,
     secret_file_reads::{AuthenticatedFetchError, read_secret},
     system_protocol_clients::{
-        dbus_desktop_buses::{OnBus, SystemBus},
+        dbus_desktop_buses::SystemBus,
         http_json_client::{self, HttpJsonClient},
     },
 };
@@ -138,38 +138,34 @@ impl OpenRouterSpend {
     }
 }
 
-impl Source for OpenRouterSpend {
+#[derive(Debug, Clone, Hash)]
+pub struct OpenRouterSpendSource {
+    pub system_bus: SystemBus,
+    pub open_router_account: OpenRouterAccount,
+}
+
+impl Source for OpenRouterSpendSource {
+    type Value = OpenRouterSpend;
     type SourceError = AuthenticatedFetchError;
-    type SourceInputs = OnBus<SystemBus, OpenRouterAccount>;
 
     const NAME: &'static str = "OpenRouter soft budget";
 
-    fn gate(
-        inputs: &Self::SourceInputs,
-    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
-        internet_connectivity_gate::online_gate(inputs.bus.clone())
+    fn gate(&self) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        internet_connectivity_gate::online_gate(self.system_bus.clone())
             .map(|access| access.map_err(Self::SourceError::from))
     }
 }
 
-impl PolledSource for OpenRouterSpend {
+impl PolledSource for OpenRouterSpendSource {
     const POLL_PERIOD: Duration = OPEN_ROUTER_SPEND_POLLING;
 
     type PollState = HttpJsonClient;
 
     async fn poll(
-        inputs: &Self::SourceInputs,
+        &self,
         http_client: &mut HttpJsonClient,
-    ) -> Result<Self, Self::SourceError> {
-        Self::poll(http_client, inputs.inputs.clone()).await
-    }
-}
-
-impl OpenRouterSpend {
-    async fn poll(
-        http_client: &HttpJsonClient,
-        account: OpenRouterAccount,
-    ) -> Result<Self, AuthenticatedFetchError> {
+    ) -> Result<OpenRouterSpend, Self::SourceError> {
+        let account = self.open_router_account.clone();
         let key = read_secret(&account.management_key)?;
         let today = Local::now().date_naive();
         let week = CalendarSpan::week_containing(today);
@@ -180,7 +176,7 @@ impl OpenRouterSpend {
             CalendarSpan::day(week.since.min(month.since)),
         )
         .await?;
-        Ok(Self {
+        Ok(OpenRouterSpend {
             today: SpanSpend::within(CalendarSpan::day(today), &hourly),
             week: SpanSpend::within(week, &hourly),
             month: SpanSpend::within(month, &hourly),
@@ -266,40 +262,36 @@ impl OpenRouterStrictBudget {
     }
 }
 
-impl Source for OpenRouterStrictBudget {
+#[derive(Debug, Clone, Hash)]
+pub struct OpenRouterStrictBudgetSource {
+    pub system_bus: SystemBus,
+    pub key_file: PathBuf,
+}
+
+impl Source for OpenRouterStrictBudgetSource {
+    type Value = OpenRouterStrictBudget;
     type SourceError = AuthenticatedFetchError;
-    type SourceInputs = OnBus<SystemBus, PathBuf>;
 
     const NAME: &'static str = "OpenRouter strict budget";
 
-    fn gate(
-        inputs: &Self::SourceInputs,
-    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
-        internet_connectivity_gate::online_gate(inputs.bus.clone())
+    fn gate(&self) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        internet_connectivity_gate::online_gate(self.system_bus.clone())
             .map(|access| access.map_err(Self::SourceError::from))
     }
 }
 
-impl PolledSource for OpenRouterStrictBudget {
+impl PolledSource for OpenRouterStrictBudgetSource {
     const POLL_PERIOD: Duration = OPEN_ROUTER_STRICT_BUDGET_POLLING;
 
     type PollState = HttpJsonClient;
 
     async fn poll(
-        inputs: &Self::SourceInputs,
+        &self,
         http_client: &mut HttpJsonClient,
-    ) -> Result<Self, Self::SourceError> {
-        Self::poll(http_client, inputs.inputs.clone()).await
-    }
-}
-
-impl OpenRouterStrictBudget {
-    async fn poll(
-        http_client: &HttpJsonClient,
-        key: PathBuf,
-    ) -> Result<Self, AuthenticatedFetchError> {
+    ) -> Result<OpenRouterStrictBudget, Self::SourceError> {
+        let key = self.key_file.clone();
         let key = read_secret(&key)?;
-        Ok(Self {
+        Ok(OpenRouterStrictBudget {
             credits: credits(http_client, &key).await?,
             key_limits: key_limits(http_client, &key).await?,
         })

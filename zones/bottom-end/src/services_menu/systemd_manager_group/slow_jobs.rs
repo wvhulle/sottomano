@@ -1,4 +1,4 @@
-use std::{borrow::Cow, sync::Arc, time::Duration};
+use std::{borrow::Cow, sync::Arc};
 
 use chrono::{DateTime, Utc};
 use corredo::{
@@ -44,10 +44,10 @@ use sottomano_surfaces::{
 };
 use sottomano_system_readings::{
     Source,
-    system_protocol_clients::dbus_desktop_buses::{OnBus, ScopeBus},
+    system_protocol_clients::dbus_desktop_buses::ScopeBus,
     systemd_units_journal::{
         SystemdUnitScope,
-        slow_running_jobs::{SlowJob, SlowJobs, SlowJobsWatch},
+        slow_running_jobs::{SlowJob, SlowJobs, SlowJobsSource},
     },
 };
 use sottomano_toml_config::{
@@ -56,12 +56,6 @@ use sottomano_toml_config::{
 };
 
 use super::unit_toast_key;
-
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-struct SlowJobsSettings {
-    scope: SystemdUnitScope,
-    slow_after: Duration,
-}
 
 const SLOW_JOBS_GLYPH: Phosphor = Phosphor::HourglassMedium(Weight::Regular);
 
@@ -154,14 +148,14 @@ pub(super) fn slow_jobs_section(jobs: &SlowJobs) -> SectionBody {
 
 pub struct SlowJobsRow {
     pub scope: SystemdUnitScope,
-    pub jobs: LatestSourceValue<SlowJobs>,
+    pub jobs: LatestSourceValue<SlowJobsSource>,
     pub state: IndicatorState,
     pub scope_bus: BusLink<ScopeBus>,
 }
 
 #[derive(Debug, Clone)]
 pub enum SlowJobsMessage {
-    Jobs(Result<Arc<SlowJobs>, <SlowJobs as Source>::SourceError>),
+    Jobs(Result<Arc<SlowJobs>, <SlowJobsSource as Source>::SourceError>),
     OpenLog(TerminalCommand),
     State(NodeStateMessage),
 }
@@ -308,21 +302,13 @@ impl PanelNode for SlowJobsRow {
             Liveness::Open | Liveness::Shown => self
                 .scope_bus
                 .subscription(|bus| {
-                    let subscription_key = SlowJobsSettings {
+                    pushed_subscription(SlowJobsSource {
+                        scope_bus: bus,
                         scope: self.scope,
                         slow_after: config.panel_menus.services.systemd_manager.slow_job,
-                    };
-                    let settings = subscription_key.clone();
-                    pushed_subscription::<SlowJobs>(SlowJobsWatch {
-                        systemd: OnBus {
-                            bus,
-                            inputs: settings.scope,
-                        },
-                        slow_after: settings.slow_after,
                     })
-                    .with(subscription_key)
                 })
-                .map(|(_settings, delivery)| SlowJobsMessage::Jobs(delivery)),
+                .map(SlowJobsMessage::Jobs),
         }
     }
 }

@@ -33,8 +33,10 @@ use sottomano_surfaces::{
 use sottomano_system_readings::{
     Source,
     disk_storage::{
-        bcachefs_subvolume_usage::{BcachefsSubvolume, BcachefsSubvolumeUsage, SubvolumeMount},
-        mounted_filesystem_usage::{FilesystemUsage, MountAccess},
+        bcachefs_subvolume_usage::{
+            BcachefsSubvolume, BcachefsSubvolumeUsage, BcachefsSubvolumeUsageSource, SubvolumeMount,
+        },
+        mounted_filesystem_usage::{FilesystemUsageSource, MountAccess},
     },
 };
 use sottomano_toml_config::Config;
@@ -144,8 +146,8 @@ pub struct SubvolumeSpace {
 
 #[derive(Clone, Copy)]
 pub struct SubvolumeFromParent<'parent> {
-    pub subvolume_usage: &'parent LatestSourceValue<BcachefsSubvolumeUsage>,
-    pub usage: &'parent LatestSourceValue<FilesystemUsage>,
+    pub subvolume_usage: &'parent LatestSourceValue<BcachefsSubvolumeUsageSource>,
+    pub usage: &'parent LatestSourceValue<FilesystemUsageSource>,
 }
 
 impl SubvolumeSpace {
@@ -162,7 +164,7 @@ impl SubvolumeSpace {
     fn value_view<'node>(
         &'node self,
         config: &'node Config,
-        subvolume_usage: &'node LatestSourceValue<BcachefsSubvolumeUsage>,
+        subvolume_usage: &'node LatestSourceValue<BcachefsSubvolumeUsageSource>,
     ) -> Element<'node, NodeStateMessage> {
         NodeValue::from(subvolume_usage).view(config, |subvolumes| {
             match self.subvolume(subvolumes) {
@@ -234,7 +236,7 @@ impl CardedNode for SubvolumeSpace {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let sections = [combined_section(
-            BcachefsSubvolumeUsage::NAME,
+            BcachefsSubvolumeUsageSource::NAME,
             from_parent.subvolume_usage,
             from_parent.usage,
             |subvolumes, usage| {
@@ -262,7 +264,7 @@ pub struct SubvolumeUsageFailure {
 
 impl PanelNode for SubvolumeUsageFailure {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<BcachefsSubvolumeUsage>;
+    type FromParent<'parent> = &'parent LatestSourceValue<BcachefsSubvolumeUsageSource>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -275,7 +277,7 @@ impl PanelNode for SubvolumeUsageFailure {
     ) -> Element<'node, NodeStateMessage> {
         fn value_view<'node>(
             config: &'node Config,
-            subvolume_usage: &'node LatestSourceValue<BcachefsSubvolumeUsage>,
+            subvolume_usage: &'node LatestSourceValue<BcachefsSubvolumeUsageSource>,
         ) -> Element<'node, NodeStateMessage> {
             match subvolume_usage.failure() {
                 Some(_read_failure) => NodeValue::<()>::Missing(MissingCause::Failed)
@@ -316,7 +318,7 @@ impl PanelNode for SubvolumeUsageFailure {
 
 impl CardedNode for SubvolumeUsageFailure {
     fn name(&self) -> NodeName {
-        NodeName::fixed(BcachefsSubvolumeUsage::NAME)
+        NodeName::fixed(BcachefsSubvolumeUsageSource::NAME)
     }
 
     fn hover_card<'node>(

@@ -6,7 +6,7 @@ use iced::{
     widget::{Space, row},
 };
 use sottomano_panel_nodes::{
-    gamepad_steer_properties::{ConnectedControllers, MeasuredReportTiming, ReportHealth},
+    gamepad_steer_properties::{MeasuredReportTiming, ReportHealth},
     group_indicators::{
         gauge::{Gauge, percent_fill},
         node_tree::{
@@ -43,6 +43,7 @@ use sottomano_surfaces::{
 use sottomano_system_commands::network_connectivity::bluez_bluetooth_commands::disconnect_bluetooth_device;
 use sottomano_system_readings::{
     battery_power_profiles::upower_battery_state::ChargeStatus,
+    gamepad_steer_properties::ConnectedControllersSource,
     network_connectivity::bluez_bluetooth::{ConnectedDevice, DeviceBattery, DeviceKind},
     system_protocol_clients::{dbus_desktop_buses::SystemBus, journal_follow::unexpired_events},
     systemd_units_journal::journal_device_kernel_errors::DeviceKernelError,
@@ -127,7 +128,7 @@ fn charging_description(charging: ChargeStatus) -> Option<&'static str> {
 #[derive(Clone, Copy)]
 pub struct PeripheralRowFromParent<'parent> {
     pub row_input: BluetoothAdapterRowFromParent<'parent>,
-    pub connected_controllers: &'parent LatestSourceValue<ConnectedControllers>,
+    pub connected_controllers: &'parent LatestSourceValue<ConnectedControllersSource>,
     pub reconnects: &'parent ReconnectHistory,
 }
 
@@ -160,7 +161,7 @@ impl ConnectedPeripheral {
 
     fn input_reports(
         &self,
-        connected_controllers: &LatestSourceValue<ConnectedControllers>,
+        connected_controllers: &LatestSourceValue<ConnectedControllersSource>,
     ) -> InputReports {
         match connected_controllers
             .get()

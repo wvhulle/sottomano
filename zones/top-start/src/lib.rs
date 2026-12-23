@@ -1,10 +1,10 @@
 use sottomano_surfaces::hover_cards::latest_source_value::LatestSourceValue;
+use sottomano_system_readings::gamepad_steer_properties::ConnectedControllersSource;
 pub mod hardware_menu;
 pub mod network_menu;
 pub mod storage_menu;
 use iced::{Element, Subscription};
 use sottomano_panel_nodes::{
-    gamepad_steer_properties::ConnectedControllers,
     group_indicators::node_tree::{DrawPlacement, NodeAction, NodeStateMessage, PanelNode},
     group_menus::{group_menu_state::GroupMenuTopic, group_menu_view::MenuHandleLook},
     menu_update::ShellRequest,
@@ -37,7 +37,7 @@ pub enum TopStartMessage {
 #[derive(Clone, Copy)]
 pub struct TopStartFromParent<'parent> {
     pub handles: ZoneHandles<'parent>,
-    pub connected_controllers: &'parent LatestSourceValue<ConnectedControllers>,
+    pub connected_controllers: &'parent LatestSourceValue<ConnectedControllersSource>,
 }
 
 impl PanelNode for TopStartZone {

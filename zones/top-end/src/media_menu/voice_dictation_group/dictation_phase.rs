@@ -37,8 +37,9 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::{
-    Source, system_protocol_clients::dbus_desktop_buses::SessionBus,
-    voice_dictation_input::notulist_dbus_dictation::NotulistDictation,
+    Source,
+    system_protocol_clients::dbus_desktop_buses::SessionBus,
+    voice_dictation_input::notulist_dbus_dictation::{NotulistDictation, NotulistDictationSource},
 };
 use sottomano_toml_config::{Config, severity::Severity};
 
@@ -349,7 +350,7 @@ impl PanelNode for DictationPhaseSwitch {
 
 impl CardedNode for DictationPhaseSwitch {
     fn name(&self) -> NodeName {
-        NodeName::fixed(NotulistDictation::NAME)
+        NodeName::fixed(NotulistDictationSource::NAME)
     }
 
     fn hover_card<'node>(

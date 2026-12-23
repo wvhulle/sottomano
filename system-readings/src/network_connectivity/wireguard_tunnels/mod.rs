@@ -1,6 +1,9 @@
 mod tunnel_interface_addresses;
 mod wireguard_kernel_dumps;
 mod wireguard_tunnel_assembly;
+pub use self::{
+    tunnel_interface_addresses::TunnelAddressSource, wireguard_tunnel_assembly::WireguardSource,
+};
 #[cfg(test)]
 mod wireguard_tunnels_tests;
 

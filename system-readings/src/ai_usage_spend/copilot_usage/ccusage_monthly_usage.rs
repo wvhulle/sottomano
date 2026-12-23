@@ -33,15 +33,18 @@ impl CopilotCcusage {
     }
 }
 
-impl Source for CopilotCcusage {
+#[derive(Debug, Clone, Hash)]
+pub struct CopilotCcusageSource {
+    pub spend_budget: SpendBudget,
+}
+
+impl Source for CopilotCcusageSource {
+    type Value = CopilotCcusage;
     type SourceError = Error;
-    type SourceInputs = SpendBudget;
 
     const NAME: &'static str = "Copilot CLI spend";
 
-    fn gate(
-        _inputs: &Self::SourceInputs,
-    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+    fn gate(&self) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
         stream::once(ccusage_cli_reports::ccusage_availability()).map(|availability| {
             match availability {
                 Availability::Available => Ok(()),
@@ -52,23 +55,23 @@ impl Source for CopilotCcusage {
                         },
                     )))
                 }
-                .map(|_: Self| ()),
+                .map(|_: CopilotCcusage| ()),
             }
         })
     }
 }
 
-impl PushedSource for CopilotCcusage {
+impl PushedSource for CopilotCcusageSource {
     fn pushed_values(
-        inputs: Self::SourceInputs,
-    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
-        let budget: SpendBudget = inputs;
+        self,
+    ) -> impl FusedStream<Item = Result<CopilotCcusage, Self::SourceError>> + Send + 'static {
+        let budget = self.spend_budget;
         ready(Ok(ccusage_cli_reports::transcript_changes(
             Agent::CopilotCli,
         )
         .paced_rereads(
             TRANSCRIPT_REREAD_MINIMUM_GAP,
-            move || Self::read(budget.clone().clone()),
+            move || CopilotCcusage::read(budget.clone().clone()),
             |_| ccusage_cli_reports::next_local_midnight(),
         )))
         .try_flatten_stream()

@@ -24,7 +24,7 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::network_connectivity::tailscale_exit_nodes::{
-    ExitNodeChoices, ExitNodeLanAccess, TailscaleExitNodes,
+    ExitNodeChoices, ExitNodeLanAccess, TailscaleExitNodes, TailscaleExitNodesSource,
 };
 use sottomano_toml_config::Config;
 
@@ -41,7 +41,7 @@ pub fn lan_access_entry(exit_node_choices: &ExitNodeChoices) -> LabeledValue {
 }
 
 pub fn running_exit_node_choices(
-    exit_nodes: &LatestSourceValue<TailscaleExitNodes>,
+    exit_nodes: &LatestSourceValue<TailscaleExitNodesSource>,
 ) -> Option<&ExitNodeChoices> {
     match exit_nodes.get()? {
         TailscaleExitNodes::Running(exit_node_choices) => Some(exit_node_choices),
@@ -59,7 +59,7 @@ impl ExitLanAccess {
 
 impl PanelNode for ExitLanAccess {
     type Message = TailnetRowMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<TailscaleExitNodes>;
+    type FromParent<'parent> = &'parent LatestSourceValue<TailscaleExitNodesSource>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn gestures<'node>(
@@ -99,7 +99,7 @@ impl PanelNode for ExitLanAccess {
     ) -> Element<'node, TailnetRowMessage> {
         fn value_view<'node>(
             config: &'node Config,
-            exit_nodes: &'node LatestSourceValue<TailscaleExitNodes>,
+            exit_nodes: &'node LatestSourceValue<TailscaleExitNodesSource>,
             gestures: &NodeGestures<'node, TailnetRowMessage>,
         ) -> Element<'node, TailnetRowMessage> {
             NodeValue::from(exit_nodes).view(config, |_| gestures.power_glyph().view(config))
@@ -107,7 +107,7 @@ impl PanelNode for ExitLanAccess {
 
         fn icon_view<'node>(
             config: &Config,
-            exit_nodes: &LatestSourceValue<TailscaleExitNodes>,
+            exit_nodes: &LatestSourceValue<TailscaleExitNodesSource>,
         ) -> Element<'node, TailnetRowMessage> {
             let look = match running_exit_node_choices(exit_nodes) {
                 Some(exit_node_choices) => {

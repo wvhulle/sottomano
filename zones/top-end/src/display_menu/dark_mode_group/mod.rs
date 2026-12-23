@@ -3,6 +3,10 @@ use std::sync::Arc;
 use situo_location_proxy::LocationUpdate;
 use sottomano_panel_nodes::group_indicators::node_tree::CardedNode;
 use sottomano_surfaces::hover_cards::hover_card_body::shown_hover_card::HoverCard;
+use sottomano_system_readings::{
+    screen_brightness_color::umbra_dark_mode::DarkModeSource,
+    weather::situo_location_fix::LocationUpdateSource,
+};
 
 mod appearance_requests;
 mod auto_switch;
@@ -44,7 +48,7 @@ use sottomano_system_readings::{
     Source,
     desktop_notifications::appearance_requests::{AppearanceRequest, AppearanceStatus},
     login_session_presence::logind_manager,
-    screen_brightness_color::{solar_switch_schedule::ColorMode, umbra_dark_mode::DarkMode},
+    screen_brightness_color::solar_switch_schedule::ColorMode,
     system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
 use sottomano_toml_config::Config;
@@ -76,7 +80,7 @@ pub struct DarkModeGroup {
 #[derive(Debug, Clone)]
 pub enum DarkModeMessage {
     ScheduleLoaded(DarkModeSchedule),
-    LocationFix(Result<Arc<LocationUpdate>, <LocationUpdate as Source>::SourceError>),
+    LocationFix(Result<Arc<LocationUpdate>, <LocationUpdateSource as Source>::SourceError>),
     SwitchDue,
     SwitchScheme(ColorMode),
     Requested(AppearanceRequest),
@@ -103,7 +107,7 @@ impl DarkModeGroup {
         Self {
             color_mode: ColorModeSwitch {
                 mode_toggle: ToggleControl::default(),
-                state: row_state(NodeName::fixed(DarkMode::NAME)),
+                state: row_state(NodeName::fixed(DarkModeSource::NAME)),
             },
             auto_switch: AutoSwitch {
                 schedule: AutoSwitchToggle::new(clock),

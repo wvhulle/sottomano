@@ -45,23 +45,29 @@ pub struct ZoneTime {
     pub at: DateTime<Utc>,
 }
 
-impl Source for ZoneTime {
+#[derive(Debug, Clone, Hash)]
+pub struct ZoneTimeSource {
+    pub zone: Tz,
+}
+
+impl Source for ZoneTimeSource {
+    type Value = ZoneTime;
     type SourceError = Infallible;
-    type SourceInputs = Tz;
 
     const NAME: &'static str = "Zone time";
 }
 
-impl PolledSource for ZoneTime {
+impl PolledSource for ZoneTimeSource {
     const POLL_PERIOD: Duration = TICK;
     const POLL_ALIGNMENT: PollAlignment = PollAlignment::WallClock;
 
     type PollState = ();
 
     fn poll(
-        zone: &Self::SourceInputs,
+        &self,
         _poll_state: &mut (),
-    ) -> impl Future<Output = Result<Self, Self::SourceError>> + Send {
+    ) -> impl Future<Output = Result<ZoneTime, Self::SourceError>> + Send {
+        let zone = &self.zone;
         ready(Ok(ZoneTime {
             time_zone: *zone,
             at: Clock::real().utc(),
@@ -123,13 +129,13 @@ pub(super) fn zone_clock_name(zone: Tz) -> NodeName {
 
 pub struct ZoneClock {
     pub zone: Tz,
-    pub time: LatestSourceValue<ZoneTime>,
+    pub time: LatestSourceValue<ZoneTimeSource>,
     pub state: IndicatorState,
 }
 
 #[derive(Debug, Clone)]
 pub enum ZoneClockMessage {
-    Time(Result<Arc<ZoneTime>, <ZoneTime as Source>::SourceError>),
+    Time(Result<Arc<ZoneTime>, <ZoneTimeSource as Source>::SourceError>),
     State(NodeStateMessage),
 }
 

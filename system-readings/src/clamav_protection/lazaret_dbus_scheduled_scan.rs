@@ -9,17 +9,23 @@ use crate::{
     system_protocol_clients::dbus_desktop_buses::{BusReadError, SessionBus},
 };
 
-impl Source for ScheduledScan {
+#[derive(Debug, Clone, Hash)]
+pub struct ScheduledScanSource {
+    pub session_bus: SessionBus,
+}
+
+impl Source for ScheduledScanSource {
+    type Value = ScheduledScan;
     type SourceError = BusReadError;
-    type SourceInputs = SessionBus;
 
     const NAME: &'static str = "Scheduled scan";
 }
 
-impl PushedSource for ScheduledScan {
+impl PushedSource for ScheduledScanSource {
     fn pushed_values(
-        session_bus: SessionBus,
-    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        self,
+    ) -> impl FusedStream<Item = Result<ScheduledScan, Self::SourceError>> + Send + 'static {
+        let session_bus = self.session_bus;
         lazaret_followed_deliveries(session_bus, scheduled_scan_changes, identity).fuse()
     }
 }

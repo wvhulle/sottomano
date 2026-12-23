@@ -47,23 +47,26 @@ pub struct LocalTime {
     pub at: DateTime<Local>,
 }
 
-impl Source for LocalTime {
+#[derive(Debug, Clone, Hash)]
+pub struct LocalTimeSource;
+
+impl Source for LocalTimeSource {
+    type Value = LocalTime;
     type SourceError = Infallible;
-    type SourceInputs = ();
 
     const NAME: &'static str = "Local time";
 }
 
-impl PolledSource for LocalTime {
+impl PolledSource for LocalTimeSource {
     const POLL_PERIOD: Duration = TICK;
     const POLL_ALIGNMENT: PollAlignment = PollAlignment::WallClock;
 
     type PollState = ();
 
     fn poll(
-        (): &Self::SourceInputs,
+        &self,
         _poll_state: &mut (),
-    ) -> impl Future<Output = Result<Self, Self::SourceError>> + Send {
+    ) -> impl Future<Output = Result<LocalTime, Self::SourceError>> + Send {
         ready(Ok(LocalTime {
             at: Clock::real().local(),
         }))
@@ -89,13 +92,13 @@ pub(super) fn local_time_pinning(config: &Config) -> IndicatorPinning {
 }
 
 pub struct TimeOfDay {
-    pub time: LatestSourceValue<LocalTime>,
+    pub time: LatestSourceValue<LocalTimeSource>,
     pub state: IndicatorState,
 }
 
 #[derive(Debug, Clone)]
 pub enum TimeOfDayMessage {
-    Time(Result<Arc<LocalTime>, <LocalTime as Source>::SourceError>),
+    Time(Result<Arc<LocalTime>, <LocalTimeSource as Source>::SourceError>),
     State(NodeStateMessage),
 }
 
@@ -174,7 +177,7 @@ impl PanelNode for TimeOfDay {
         match self.state.liveness(parent_state) {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Shown => {
-                polled_subscription::<LocalTime>(()).map(TimeOfDayMessage::Time)
+                polled_subscription(LocalTimeSource).map(TimeOfDayMessage::Time)
             }
         }
     }
@@ -182,7 +185,7 @@ impl PanelNode for TimeOfDay {
 
 impl CardedNode for TimeOfDay {
     fn name(&self) -> NodeName {
-        NodeName::fixed(LocalTime::NAME)
+        NodeName::fixed(LocalTimeSource::NAME)
     }
 
     fn hover_card<'node>(

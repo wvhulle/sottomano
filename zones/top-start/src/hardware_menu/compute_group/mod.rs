@@ -32,14 +32,14 @@ use sottomano_surfaces::{
 use sottomano_system_readings::{
     Source,
     cpu_memory_compute::{
-        amd_l3_pmu_cache_traffic::L3CacheTraffic,
-        amd_x3d_cache_preference::X3dCachePreference,
-        cpu_busy_processes::CpuBusyProcesses,
-        cpu_clock_frequency::CpuClock,
-        cpu_core_loads::{CpuCoreLoads, CpuUsage},
-        cpu_temperature::Temperature,
+        amd_l3_pmu_cache_traffic::{L3CacheTraffic, L3CacheTrafficSource},
+        amd_x3d_cache_preference::X3dCachePreferenceSource,
+        cpu_busy_processes::CpuBusyProcessesSource,
+        cpu_clock_frequency::{CpuClock, CpuClockSource},
+        cpu_core_loads::{CpuCoreLoads, CpuCoreLoadsSource, CpuUsageSource},
+        cpu_temperature::{CpuTemperatureSource, Temperature},
     },
-    host_machine_identity::udev_hardware_identity::HostHardware,
+    host_machine_identity::udev_hardware_identity::HostHardwareSource,
 };
 use sottomano_toml_config::Config;
 
@@ -85,18 +85,18 @@ impl Default for ComputeGroup {
                 usage: LatestSourceValue::default(),
                 state: IndicatorState {
                     alerting: AlertDeclaration::Declared,
-                    ..row_state(CpuUsage::NAME)
+                    ..row_state(CpuUsageSource::NAME)
                 },
             },
             cpu_process_load: CpuProcessLoad {
                 busy_processes: LatestSourceValue::default(),
-                state: row_state(CpuBusyProcesses::NAME),
+                state: row_state(CpuBusyProcessesSource::NAME),
             },
             cpu_chiplet_load: CpuChipletLoad {
-                state: row_state(CpuCoreLoads::NAME),
+                state: row_state(CpuCoreLoadsSource::NAME),
             },
             cpu_frequency: CpuFrequency {
-                state: row_state(CpuClock::NAME),
+                state: row_state(CpuClockSource::NAME),
             },
             cpu_clock_limits: CpuClockLimits {
                 state: IndicatorState {
@@ -109,7 +109,7 @@ impl Default for ComputeGroup {
                 state: IndicatorState {
                     alerting: AlertDeclaration::Declared,
                     default_watch: AlertWatch::Watched,
-                    ..row_state(Temperature::NAME)
+                    ..row_state(CpuTemperatureSource::NAME)
                 },
             },
             cpu_power_draw: CpuPowerDraw {
@@ -121,7 +121,7 @@ impl Default for ComputeGroup {
             },
             x3d_cache_mode: X3dCacheMode {
                 preference: ToggleControl::default(),
-                state: row_state(X3dCachePreference::NAME),
+                state: row_state(X3dCachePreferenceSource::NAME),
             },
             state,
         }
@@ -152,10 +152,10 @@ impl ComputeGroup {
 }
 
 pub struct ComputeGroup {
-    pub cpu_clock: LatestSourceValue<CpuClock>,
-    pub temperature: LatestSourceValue<Temperature>,
-    pub core_loads: LatestSourceValue<CpuCoreLoads>,
-    pub cache_traffic: LatestSourceValue<L3CacheTraffic>,
+    pub cpu_clock: LatestSourceValue<CpuClockSource>,
+    pub temperature: LatestSourceValue<CpuTemperatureSource>,
+    pub core_loads: LatestSourceValue<CpuCoreLoadsSource>,
+    pub cache_traffic: LatestSourceValue<L3CacheTrafficSource>,
     pub cpu_load: CpuLoad,
     pub cpu_process_load: CpuProcessLoad,
     pub cpu_chiplet_load: CpuChipletLoad,
@@ -170,10 +170,10 @@ pub struct ComputeGroup {
 
 #[derive(Debug, Clone)]
 pub enum ComputeMessage {
-    CpuClock(Result<Arc<CpuClock>, <CpuClock as Source>::SourceError>),
-    CpuTemperature(Result<Arc<Temperature>, <Temperature as Source>::SourceError>),
-    CoreLoads(Result<Arc<CpuCoreLoads>, <CpuCoreLoads as Source>::SourceError>),
-    CacheTraffic(Result<Arc<L3CacheTraffic>, <L3CacheTraffic as Source>::SourceError>),
+    CpuClock(Result<Arc<CpuClock>, <CpuClockSource as Source>::SourceError>),
+    CpuTemperature(Result<Arc<Temperature>, <CpuTemperatureSource as Source>::SourceError>),
+    CoreLoads(Result<Arc<CpuCoreLoads>, <CpuCoreLoadsSource as Source>::SourceError>),
+    CacheTraffic(Result<Arc<L3CacheTraffic>, <L3CacheTrafficSource as Source>::SourceError>),
     CpuLoad(CpuLoadMessage),
     CpuProcessLoad(CpuProcessLoadMessage),
     CpuChipletLoad(NodeStateMessage),
@@ -207,7 +207,7 @@ impl ComputeGroup {
     #[must_use]
     pub fn rows_view<'node>(
         &'node self,
-        hardware: &'node LatestSourceValue<HostHardware>,
+        hardware: &'node LatestSourceValue<HostHardwareSource>,
         config: &'node Config,
         clock: Clock,
         layout: MenuRowLayout,
@@ -224,7 +224,7 @@ impl ComputeGroup {
 
     fn placed_rows<'node, Placed>(
         &'node self,
-        hardware: &'node LatestSourceValue<HostHardware>,
+        hardware: &'node LatestSourceValue<HostHardwareSource>,
         config: &'node Config,
         clock: Clock,
         place: DrawPlacement,
@@ -395,7 +395,7 @@ impl ComputeGroup {
 impl PanelNode for ComputeGroup {
     type Message = ComputeMessage;
     type FromParent<'parent> = ();
-    type ParentState<'parent> = &'parent LatestSourceValue<HostHardware>;
+    type ParentState<'parent> = &'parent LatestSourceValue<HostHardwareSource>;
 
     fn view<'node>(
         &'node self,
@@ -580,18 +580,18 @@ impl PanelNode for ComputeGroup {
         .any(|liveness| *liveness != Liveness::Closed);
         let shared_readings = if readers_live {
             Subscription::batch([
-                polled_subscription::<CpuClock>(()).map(ComputeMessage::CpuClock),
-                polled_subscription::<Temperature>(
-                    config
+                polled_subscription(CpuClockSource).map(ComputeMessage::CpuClock),
+                polled_subscription(CpuTemperatureSource {
+                    config: config
                         .panel_menus
                         .hardware
                         .compute
                         .temperature_sensors
                         .clone(),
-                )
+                })
                 .map(ComputeMessage::CpuTemperature),
-                polled_subscription::<CpuCoreLoads>(()).map(ComputeMessage::CoreLoads),
-                polled_subscription::<L3CacheTraffic>(()).map(ComputeMessage::CacheTraffic),
+                polled_subscription(CpuCoreLoadsSource).map(ComputeMessage::CoreLoads),
+                polled_subscription(L3CacheTrafficSource).map(ComputeMessage::CacheTraffic),
             ])
         } else {
             Subscription::none()
@@ -626,7 +626,7 @@ impl ComputeGroup {
     #[must_use]
     pub fn card(
         &self,
-        hardware: &LatestSourceValue<HostHardware>,
+        hardware: &LatestSourceValue<HostHardwareSource>,
         config: &Config,
         clock: Clock,
         row: &NodeName,

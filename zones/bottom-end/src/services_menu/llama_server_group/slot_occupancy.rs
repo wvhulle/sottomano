@@ -25,7 +25,9 @@ use sottomano_surfaces::{
         status_look::{Activity, StatusLook},
     },
 };
-use sottomano_system_readings::ai_usage_spend::llama_server_slots::{LlamaServer, SlotWork};
+use sottomano_system_readings::ai_usage_spend::llama_server_slots::{
+    LlamaServer, LlamaServerSource, SlotWork,
+};
 use sottomano_toml_config::Config;
 use uom::si::{f64::Ratio, ratio::ratio};
 
@@ -54,7 +56,7 @@ pub struct SlotOccupancyRow {
 
 impl PanelNode for SlotOccupancyRow {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<LlamaServer>;
+    type FromParent<'parent> = &'parent LatestSourceValue<LlamaServerSource>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(

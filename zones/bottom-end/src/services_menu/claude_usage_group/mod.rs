@@ -3,6 +3,10 @@ use std::{marker::PhantomData, sync::Arc};
 use corredo::engagement::Engagement;
 use sottomano_panel_nodes::group_indicators::node_tree::BusLink;
 use sottomano_surfaces::background_runtime::background_work::pushed_subscription;
+use sottomano_system_readings::ai_usage_spend::claude_usage::{
+    ClaudeCcusageBlockSource, ClaudeCcusageModelsSource, ClaudeCcusagePeriodsSource,
+    ClaudeEnterpriseSpendSource, ClaudeUsageWindowsSource,
+};
 pub mod ccusage_block;
 pub mod ccusage_periods;
 mod enterprise_spend;
@@ -29,13 +33,7 @@ use sottomano_surfaces::{
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::menu_row_metrics::menu_metrics,
 };
-use sottomano_system_readings::{
-    Source,
-    ai_usage_spend::claude_usage::{
-        ClaudeCcusageBlock, ClaudeCcusageModels, ClaudeCcusagePeriods, ClaudeEnterpriseSpend,
-        ClaudeUsageWindows,
-    },
-};
+use sottomano_system_readings::{Source, ai_usage_spend::claude_usage::ClaudeCcusageModels};
 use sottomano_toml_config::{Config, secrets::StoredSecret};
 
 use self::{
@@ -49,20 +47,20 @@ use crate::services_menu::most_used_model::{
 };
 
 pub struct ClaudeUsageGroup {
-    pub models: LatestSourceValue<ClaudeCcusageModels>,
+    pub models: LatestSourceValue<ClaudeCcusageModelsSource>,
     pub credentials: StoredSecret,
     pub usage_windows: UsageWindowsRow,
     pub enterprise_spend: EnterpriseSpendRow,
     pub ccusage_periods: CcusagePeriodsRow,
     pub ccusage_block: CcusageBlockRow,
-    pub most_used_model: MostUsedModel<ClaudeCcusageModels, 3>,
-    pub most_used_spend: MostUsedSpend<ClaudeCcusageModels, 3>,
+    pub most_used_model: MostUsedModel<ClaudeCcusageModelsSource, 3>,
+    pub most_used_spend: MostUsedSpend<ClaudeCcusageModelsSource, 3>,
     pub state: GroupState,
 }
 
 #[derive(Debug, Clone)]
 pub enum ClaudeUsageMessage {
-    Models(Result<Arc<ClaudeCcusageModels>, <ClaudeCcusageModels as Source>::SourceError>),
+    Models(Result<Arc<ClaudeCcusageModels>, <ClaudeCcusageModelsSource as Source>::SourceError>),
     UsageWindows(UsageWindowsMessage),
     EnterpriseSpend(EnterpriseSpendMessage),
     CcusagePeriods(CcusagePeriodsMessage),
@@ -98,24 +96,24 @@ impl ClaudeUsageGroup {
                 system_bus: BusLink::Connecting,
                 windows: LatestSourceValue::keyed_by_secret(&credentials),
                 credentials: credentials.clone(),
-                state: alerting_state(ClaudeUsageWindows::NAME),
+                state: alerting_state(ClaudeUsageWindowsSource::NAME),
             },
             enterprise_spend: EnterpriseSpendRow {
                 system_bus: BusLink::Connecting,
                 spend: LatestSourceValue::keyed_by_secret(&credentials),
                 organization: LatestSourceValue::keyed_by_secret(&credentials),
                 credentials: credentials.clone(),
-                state: alerting_state(ClaudeEnterpriseSpend::NAME),
+                state: alerting_state(ClaudeEnterpriseSpendSource::NAME),
             },
             ccusage_periods: CcusagePeriodsRow {
                 periods: LatestSourceValue::default(),
                 credentials: credentials.clone(),
-                state: alerting_state(ClaudeCcusagePeriods::NAME),
+                state: alerting_state(ClaudeCcusagePeriodsSource::NAME),
             },
             ccusage_block: CcusageBlockRow {
                 block: LatestSourceValue::default(),
                 credentials: credentials.clone(),
-                state: row_state(ClaudeCcusageBlock::NAME),
+                state: row_state(ClaudeCcusageBlockSource::NAME),
             },
             most_used_model: MostUsedModel {
                 state: row_state(MOST_USED_MODEL_NAME),
@@ -319,8 +317,10 @@ impl PanelNode for ClaudeUsageGroup {
         .iter()
         .any(|liveness| *liveness != Liveness::Closed);
         let shared_readings = if readers_live {
-            pushed_subscription::<ClaudeCcusageModels>(self.credentials.clone())
-                .map(ClaudeUsageMessage::Models)
+            pushed_subscription(ClaudeCcusageModelsSource {
+                stored_secret: self.credentials.clone(),
+            })
+            .map(ClaudeUsageMessage::Models)
         } else {
             Subscription::none()
         };

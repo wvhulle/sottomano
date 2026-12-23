@@ -13,7 +13,6 @@ use udev::{Device, DeviceType};
 use crate::{
     PolledSource, Source,
     blocking_background_work::blocking_poll,
-    container_family_snapshots::{FamilyDetails, FamilyListings},
     qemu_virtual_machines::procfs_qemu_processes::account_names_by_uid,
     system_protocol_clients::{
         procfs_process_scan::{ProcessOwner, ScannedProcess, scan_processes},
@@ -35,22 +34,22 @@ pub struct ApptainerProbe {
     pub running_count: usize,
 }
 
-impl Source for ApptainerProbe {
+#[derive(Debug, Clone, Hash)]
+pub struct ApptainerProbeSource;
+
+impl Source for ApptainerProbeSource {
+    type Value = ApptainerProbe;
     type SourceError = FileReadError;
-    type SourceInputs = ();
 
     const NAME: &'static str = "Apptainer presence";
 }
 
-impl PolledSource for ApptainerProbe {
+impl PolledSource for ApptainerProbeSource {
     const POLL_PERIOD: Duration = APPTAINER_PROBE_POLLING;
 
     type PollState = ();
 
-    async fn poll(
-        (): &Self::SourceInputs,
-        _poll_state: &mut (),
-    ) -> Result<Self, Self::SourceError> {
+    async fn poll(&self, _poll_state: &mut ()) -> Result<ApptainerProbe, Self::SourceError> {
         blocking_poll(move || {
             Ok(ApptainerProbe {
                 running_count: scan_processes(is_runtime_parent)?.matched_processes.len(),
@@ -66,27 +65,30 @@ pub struct ApptainerContainerListing {
     pub container_name: String,
 }
 
-impl Source for FamilyListings<ApptainerContainerListing> {
+#[derive(Debug, Clone, Hash)]
+pub struct ApptainerContainerListingsSource;
+
+impl Source for ApptainerContainerListingsSource {
+    type Value = Vec<ApptainerContainerListing>;
     type SourceError = FileReadError;
-    type SourceInputs = ();
 
     const NAME: &'static str = "Apptainer container names";
 }
 
-impl PolledSource for FamilyListings<ApptainerContainerListing> {
+impl PolledSource for ApptainerContainerListingsSource {
     const POLL_PERIOD: Duration = CONTAINER_POLL_PERIOD;
 
     type PollState = ();
 
     async fn poll(
-        (): &Self::SourceInputs,
+        &self,
         _poll_state: &mut (),
-    ) -> Result<Self, Self::SourceError> {
+    ) -> Result<Vec<ApptainerContainerListing>, Self::SourceError> {
         blocking_poll(named_runtime_parents).await
     }
 }
 
-fn named_runtime_parents() -> Result<FamilyListings<ApptainerContainerListing>, FileReadError> {
+fn named_runtime_parents() -> Result<Vec<ApptainerContainerListing>, FileReadError> {
     let process_scan = scan_processes(is_runtime_parent)?;
     let listings = process_scan
         .matched_processes
@@ -106,7 +108,7 @@ fn named_runtime_parents() -> Result<FamilyListings<ApptainerContainerListing>, 
             }
         })
         .collect();
-    Ok(FamilyListings { listings })
+    Ok(listings)
 }
 
 fn named_after_image(runtime_pid: ProcessId, image_file: &ApptainerImage) -> String {
@@ -149,22 +151,25 @@ pub struct ApptainerContainer {
     pub memory_in_use: ByteSize,
 }
 
-impl Source for FamilyDetails<ApptainerContainer> {
+#[derive(Debug, Clone, Hash)]
+pub struct ApptainerContainersSource;
+
+impl Source for ApptainerContainersSource {
+    type Value = Vec<ApptainerContainer>;
     type SourceError = FileReadError;
-    type SourceInputs = ();
 
     const NAME: &'static str = "Apptainer containers";
 }
 
-impl PolledSource for FamilyDetails<ApptainerContainer> {
+impl PolledSource for ApptainerContainersSource {
     const POLL_PERIOD: Duration = CONTAINER_POLL_PERIOD;
 
     type PollState = ();
 
     async fn poll(
-        (): &Self::SourceInputs,
+        &self,
         _poll_state: &mut (),
-    ) -> Result<Self, Self::SourceError> {
+    ) -> Result<Vec<ApptainerContainer>, Self::SourceError> {
         blocking_poll(scanned_containers).await
     }
 }
@@ -214,7 +219,7 @@ fn loop_backing_file(container_pid: ProcessId) -> Option<PathBuf> {
     })
 }
 
-fn scanned_containers() -> Result<FamilyDetails<ApptainerContainer>, FileReadError> {
+fn scanned_containers() -> Result<Vec<ApptainerContainer>, FileReadError> {
     let process_scan = scan_processes(is_runtime_parent)?;
     let account_names = if process_scan.matched_processes.is_empty() {
         HashMap::new()
@@ -269,5 +274,5 @@ fn scanned_containers() -> Result<FamilyDetails<ApptainerContainer>, FileReadErr
             .container_name
             .cmp(&second.listing.container_name)
     });
-    Ok(FamilyDetails { details })
+    Ok(details)
 }

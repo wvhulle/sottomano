@@ -5,7 +5,7 @@ use sottomano_surfaces::{
     background_runtime::background_work::polled_subscription,
     hover_cards::hover_card_body::shown_hover_card::HoverCard,
 };
-use sottomano_system_readings::Source;
+use sottomano_system_readings::{Source, cgroup_memory_limits::LimitedCgroupsSource};
 mod limited_cgroup_row;
 
 use std::{collections::BTreeMap, mem::take};
@@ -39,7 +39,7 @@ pub use self::limited_cgroup_row::{LimitedCgroupMessage, LimitedCgroupRow};
 use super::reconciled_rows::reconciled_rows;
 
 pub struct CgroupMemoryLimitsGroup {
-    pub readout: LatestSourceValue<LimitedCgroups>,
+    pub readout: LatestSourceValue<LimitedCgroupsSource>,
     pub cgroups: BTreeMap<String, LimitedCgroupRow>,
     pub restored: RestoredStates,
     pub state: GroupState,
@@ -47,7 +47,7 @@ pub struct CgroupMemoryLimitsGroup {
 
 #[derive(Debug, Clone)]
 pub enum CgroupMemoryLimitsMessage {
-    Cgroups(Result<Arc<LimitedCgroups>, <LimitedCgroups as Source>::SourceError>),
+    Cgroups(Result<Arc<LimitedCgroups>, <LimitedCgroupsSource as Source>::SourceError>),
     Cgroup(String, LimitedCgroupMessage),
     State(NodeStateMessage),
 }
@@ -280,7 +280,7 @@ impl PanelNode for CgroupMemoryLimitsGroup {
                 .values()
                 .any(|cgroup| cgroup.state.liveness(&self.state) != Liveness::Closed);
         if listed {
-            polled_subscription::<LimitedCgroups>(()).map(CgroupMemoryLimitsMessage::Cgroups)
+            polled_subscription(LimitedCgroupsSource).map(CgroupMemoryLimitsMessage::Cgroups)
         } else {
             Subscription::none()
         }

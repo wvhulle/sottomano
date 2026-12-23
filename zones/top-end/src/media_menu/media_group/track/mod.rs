@@ -1,5 +1,6 @@
 use sottomano_panel_nodes::group_indicators::node_tree::{CardedNode, GroupState, NodeValue};
 use sottomano_surfaces::hover_cards::hover_card_body::{SectionBody, shown_hover_card::HoverCard};
+use sottomano_system_readings::media_playback_audio::mpris_players::MediaSource;
 pub(super) mod track_hover_card;
 
 use std::borrow::Cow;
@@ -72,7 +73,7 @@ pub(super) fn label_spans<'view>(config: &Config, media: &Media) -> Vec<Span<'vi
     vec![span(title.clone()).font(resolved_font_faces(&config.theme.font).regular)]
 }
 
-pub(super) fn player_section(player_snapshot: &LatestSourceValue<Media>) -> Section {
+pub(super) fn player_section(player_snapshot: &LatestSourceValue<MediaSource>) -> Section {
     player_snapshot.section(|media| {
         SectionBody::from(dictionary_table([
             LabeledValue::new("Player", media.identity.clone()),

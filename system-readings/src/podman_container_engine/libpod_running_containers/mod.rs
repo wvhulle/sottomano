@@ -9,7 +9,7 @@ use crate::{
         running_set_changes::running_set_triggers,
         systemd_service_engine_discovery::DiscoveredPodmanEngine,
     },
-    system_protocol_clients::dbus_desktop_buses::{OnBus, ScopeBus},
+    system_protocol_clients::dbus_desktop_buses::ScopeBus,
     systemd_units_journal::unit_active_state::unit_or_trigger_running,
 };
 pub(crate) mod libpod_engine_sampler;
@@ -262,33 +262,34 @@ impl EngineListing {
     }
 }
 
-impl Source for EngineListing {
+#[derive(Debug, Clone, Hash)]
+pub struct EngineListingSource {
+    pub scope_bus: ScopeBus,
+    pub discovered_podman_engine: DiscoveredPodmanEngine,
+}
+
+impl Source for EngineListingSource {
+    type Value = EngineListing;
     type SourceError = EngineReadError;
-    type SourceInputs = OnBus<ScopeBus, DiscoveredPodmanEngine>;
 
     const NAME: &'static str = "Podman containers";
 
-    fn gate(
-        engine: &Self::SourceInputs,
-    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
-        unit_or_trigger_running(OnBus {
-            bus: engine.bus.clone(),
-            inputs: engine.inputs.unit.clone(),
-        })
-        .map(|reachability| match reachability {
-            Ok(Availability::Available) => Ok(()),
-            Ok(Availability::Unavailable) => Err(EngineReadError::EngineStopped),
-            Err(watch_failure) => Err(EngineReadError::UnitUnwatched(watch_failure)),
-        })
-        .distinct_until_changed()
+    fn gate(&self) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        unit_or_trigger_running(&self.scope_bus, &self.discovered_podman_engine.unit)
+            .map(|reachability| match reachability {
+                Ok(Availability::Available) => Ok(()),
+                Ok(Availability::Unavailable) => Err(EngineReadError::EngineStopped),
+                Err(watch_failure) => Err(EngineReadError::UnitUnwatched(watch_failure)),
+            })
+            .distinct_until_changed()
     }
 }
 
-impl PushPolledSource for EngineListing {
+impl PushPolledSource for EngineListingSource {
     type PollState = PreparedOnce<EngineSampler>;
 
     fn change_triggers(
-        _engine: &Self::SourceInputs,
+        &self,
     ) -> impl FusedStream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
         running_set_triggers()
             .map(|trigger| trigger.map_err(EngineReadError::from))
@@ -296,21 +297,21 @@ impl PushPolledSource for EngineListing {
     }
 
     async fn poll(
-        engine: &Self::SourceInputs,
+        &self,
         sampler: &mut PreparedOnce<EngineSampler>,
-    ) -> Result<Self, Self::SourceError> {
+    ) -> Result<EngineListing, Self::SourceError> {
         sampler
-            .prepared_with(|| EngineSampler::new(engine.inputs.socket_path.clone()))
+            .prepared_with(|| EngineSampler::new(self.discovered_podman_engine.socket_path.clone()))
             .sample_listing()
             .await
     }
 
-    fn poll_period(&self) -> Duration {
+    fn poll_period(_value: &Self::Value) -> Duration {
         ENGINE_POLL_PERIOD
     }
 
-    fn sampling_need(&self) -> SamplingNeed {
-        EngineListing::sampling_need(self)
+    fn sampling_need(value: &Self::Value) -> SamplingNeed {
+        EngineListing::sampling_need(value)
     }
 }
 

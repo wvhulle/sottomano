@@ -38,42 +38,45 @@ pub struct CpuCoreLoads {
     pub topology: CpuTopology,
 }
 
-impl Source for CpuUsage {
+#[derive(Debug, Clone, Hash)]
+pub struct CpuUsageSource;
+
+impl Source for CpuUsageSource {
+    type Value = CpuUsage;
     type SourceError = FileReadError;
-    type SourceInputs = ();
 
     const NAME: &'static str = "CPU load";
 }
 
-impl PolledSource for CpuUsage {
+impl PolledSource for CpuUsageSource {
     const POLL_PERIOD: Duration = CPU_USAGE_POLLING;
 
     type PollState = ();
 
-    async fn poll(
-        (): &Self::SourceInputs,
-        _poll_state: &mut (),
-    ) -> Result<Self, Self::SourceError> {
+    async fn poll(&self, _poll_state: &mut ()) -> Result<CpuUsage, Self::SourceError> {
         blocking_poll(read_cpu_usage).await
     }
 }
 
-impl Source for CpuCoreLoads {
+#[derive(Debug, Clone, Hash)]
+pub struct CpuCoreLoadsSource;
+
+impl Source for CpuCoreLoadsSource {
+    type Value = CpuCoreLoads;
     type SourceError = FileReadError;
-    type SourceInputs = ();
 
     const NAME: &'static str = "CPU load per chiplet";
 }
 
-impl PolledSource for CpuCoreLoads {
+impl PolledSource for CpuCoreLoadsSource {
     const POLL_PERIOD: Duration = CPU_USAGE_POLLING;
 
     type PollState = PreparedOnce<CpuTopology>;
 
     async fn poll(
-        (): &Self::SourceInputs,
+        &self,
         topology: &mut PreparedOnce<CpuTopology>,
-    ) -> Result<Self, Self::SourceError> {
+    ) -> Result<CpuCoreLoads, Self::SourceError> {
         blocking_poll_carrying(topology, |topology| {
             read_core_loads(topology.prepared_with(CpuTopology::detect).clone())
         })

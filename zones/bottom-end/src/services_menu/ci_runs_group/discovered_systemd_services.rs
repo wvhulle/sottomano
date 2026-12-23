@@ -8,10 +8,10 @@ use sottomano_surfaces::{
 };
 use sottomano_system_readings::{
     Source,
-    system_protocol_clients::dbus_desktop_buses::{OnBus, ScopeBus, SessionBus, SystemBus},
+    system_protocol_clients::dbus_desktop_buses::{ScopeBus, SessionBus, SystemBus},
     systemd_units_journal::{
         SystemdUnitScope,
-        service_commands::{ServiceCommand, ServiceCommands},
+        service_commands::{ServiceCommand, ServiceCommands, ServiceCommandsSource},
     },
 };
 
@@ -21,13 +21,13 @@ const DISCOVERED_SCOPES: [SystemdUnitScope; 2] =
 #[derive(Debug, Clone)]
 pub struct ScopedServiceCommands {
     pub scope: SystemdUnitScope,
-    pub delivery: Result<Arc<ServiceCommands>, <ServiceCommands as Source>::SourceError>,
+    pub delivery: Result<Arc<ServiceCommands>, <ServiceCommandsSource as Source>::SourceError>,
 }
 
 #[derive(Default)]
 pub struct DiscoveredSystemdServices {
-    user_services: LatestSourceValue<ServiceCommands>,
-    system_services: LatestSourceValue<ServiceCommands>,
+    user_services: LatestSourceValue<ServiceCommandsSource>,
+    system_services: LatestSourceValue<ServiceCommandsSource>,
 }
 
 impl DiscoveredSystemdServices {
@@ -38,9 +38,9 @@ impl DiscoveredSystemdServices {
         Subscription::batch(DISCOVERED_SCOPES.map(|scope| {
             BusLink::<ScopeBus>::serving_scope(scope, session_bus, system_bus)
                 .subscription(|scope_bus| {
-                    pushed_subscription::<ServiceCommands>(OnBus {
-                        bus: scope_bus,
-                        inputs: scope,
+                    pushed_subscription(ServiceCommandsSource {
+                        scope_bus,
+                        systemd_unit_scope: scope,
                     })
                     .with(scope)
                 })
@@ -56,14 +56,14 @@ impl DiscoveredSystemdServices {
     fn services_in_mut(
         &mut self,
         scope: SystemdUnitScope,
-    ) -> &mut LatestSourceValue<ServiceCommands> {
+    ) -> &mut LatestSourceValue<ServiceCommandsSource> {
         match scope {
             SystemdUnitScope::UserSession => &mut self.user_services,
             SystemdUnitScope::SystemWide => &mut self.system_services,
         }
     }
 
-    fn services_in(&self, scope: SystemdUnitScope) -> &LatestSourceValue<ServiceCommands> {
+    fn services_in(&self, scope: SystemdUnitScope) -> &LatestSourceValue<ServiceCommandsSource> {
         match scope {
             SystemdUnitScope::UserSession => &self.user_services,
             SystemdUnitScope::SystemWide => &self.system_services,

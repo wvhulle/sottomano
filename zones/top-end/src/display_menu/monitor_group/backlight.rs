@@ -31,7 +31,7 @@ use sottomano_surfaces::{
     shell_theme::{engaged_looks::status_glyph, menu_row_metrics::menu_metrics},
 };
 use sottomano_system_readings::screen_brightness_color::clightd_backlight::{
-    Backlight, BacklightKind,
+    Backlight, BacklightKind, BacklightsSource,
 };
 use sottomano_toml_config::Config;
 
@@ -83,14 +83,14 @@ impl From<NodeStateMessage> for BacklightMessage {
 
 #[derive(Clone, Copy)]
 pub struct BacklightFromParent<'parent> {
-    pub backlights: &'parent LatestSourceValue<Vec<Backlight>>,
+    pub backlights: &'parent LatestSourceValue<BacklightsSource>,
     pub outputs: &'parent HashMap<String, OutputInfo>,
 }
 
 impl BacklightSlider {
     pub fn section(
         &self,
-        backlights: &LatestSourceValue<Vec<Backlight>>,
+        backlights: &LatestSourceValue<BacklightsSource>,
         outputs: &HashMap<String, OutputInfo>,
     ) -> Section {
         backlights.section(|known_backlights| {
@@ -117,7 +117,7 @@ impl BacklightSlider {
 
     fn output_identity(
         &self,
-        backlights: &LatestSourceValue<Vec<Backlight>>,
+        backlights: &LatestSourceValue<BacklightsSource>,
         outputs: &HashMap<String, OutputInfo>,
     ) -> HardwareIdentity {
         let output = backlights.get().and_then(|known_backlights| {

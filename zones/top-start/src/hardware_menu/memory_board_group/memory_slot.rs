@@ -30,7 +30,7 @@ use sottomano_system_readings::host_machine_identity::{
     fwupd_firmware_upgrades::FirmwareReleaseDate,
     hostname1_os_identity::MachineInfo,
     udev_hardware_identity::{
-        HardwareText, HostHardware, MemoryModule, MemorySlotModule, MemoryTransferRate,
+        HardwareText, HostHardwareSource, MemoryModule, MemorySlotModule, MemoryTransferRate,
     },
 };
 use sottomano_toml_config::Config;
@@ -76,7 +76,7 @@ pub fn matching_module_banks(slots: &[MemorySlotModule]) -> Vec<MatchingModuleBa
 }
 
 fn board_section(
-    hardware: &LatestSourceValue<HostHardware>,
+    hardware: &LatestSourceValue<HostHardwareSource>,
     machine: &MachineInfo,
 ) -> Option<Section> {
     if machine.hardware_vendor == HardwareText::Unreported
@@ -177,7 +177,7 @@ pub struct MemorySlot {
 }
 
 impl MemorySlot {
-    pub fn sections(&self, hardware: &LatestSourceValue<HostHardware>) -> Vec<Section> {
+    pub fn sections(&self, hardware: &LatestSourceValue<HostHardwareSource>) -> Vec<Section> {
         let board = match &self.board {
             SlotBoard::Described(machine) => board_section(hardware, machine),
             SlotBoard::Undescribed => None,
@@ -194,7 +194,7 @@ impl MemorySlot {
     fn value_view<'node>(
         &'node self,
         config: &'node Config,
-        hardware: &'node LatestSourceValue<HostHardware>,
+        hardware: &'node LatestSourceValue<HostHardwareSource>,
     ) -> Element<'node, NodeStateMessage> {
         NodeValue::from(hardware).view(config, |_hardware| {
             panel_figures(
@@ -208,7 +208,7 @@ impl MemorySlot {
 
 impl PanelNode for MemorySlot {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<HostHardware>;
+    type FromParent<'parent> = &'parent LatestSourceValue<HostHardwareSource>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(

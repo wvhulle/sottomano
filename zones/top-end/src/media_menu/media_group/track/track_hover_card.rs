@@ -12,7 +12,9 @@ use sottomano_surfaces::{
 };
 use sottomano_system_readings::{
     desktop_windows_apps::desktop_entries::{DesktopEntries, SchemeHandling},
-    media_playback_audio::mpris_players::{Media, TrackAlbum, TrackSource, TrackTitle},
+    media_playback_audio::mpris_players::{
+        Media, MediaSource, TrackAlbum, TrackSource, TrackTitle,
+    },
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -204,7 +206,7 @@ fn search_section(title: &str, media: &Media, desktop_entries: &DesktopEntries) 
 }
 
 pub(in crate::media_menu::media_group) fn track_hover_card(
-    player_snapshot: &LatestSourceValue<Media>,
+    player_snapshot: &LatestSourceValue<MediaSource>,
     desktop_entries: &DesktopEntries,
     clock: Clock,
 ) -> [Section; 2] {

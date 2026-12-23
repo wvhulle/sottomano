@@ -31,8 +31,10 @@ use sottomano_surfaces::{
 use sottomano_system_readings::{
     Source,
     network_connectivity::{
-        ethernet_connection::{Ethernet, EthernetDetails, Port, PortState},
-        icmp_gateway_latency::{GatewayLatencies, RoutedGateways},
+        ethernet_connection::{
+            EthernetDetails, EthernetDetailsSource, EthernetSource, Port, PortState,
+        },
+        icmp_gateway_latency::{GatewayLatenciesSource, RoutedGatewaysSource},
         network_manager_proxies::LinkPhase,
     },
     system_protocol_clients::dbus_desktop_buses::SystemBus,
@@ -53,10 +55,10 @@ use crate::network_menu::interface_address_sections::{
 pub struct EthernetPortRowFromParent<'parent> {
     pub port: &'parent PortState,
     pub marking: &'parent PortMarking,
-    pub discovery: &'parent LatestSourceValue<Ethernet>,
-    pub details: &'parent LatestSourceValue<EthernetDetails>,
-    pub gateway_latencies: &'parent LatestSourceValue<GatewayLatencies>,
-    pub routed_gateways: &'parent LatestSourceValue<RoutedGateways>,
+    pub discovery: &'parent LatestSourceValue<EthernetSource>,
+    pub details: &'parent LatestSourceValue<EthernetDetailsSource>,
+    pub gateway_latencies: &'parent LatestSourceValue<GatewayLatenciesSource>,
+    pub routed_gateways: &'parent LatestSourceValue<RoutedGatewaysSource>,
 }
 
 impl EthernetPortRowFromParent<'_> {
@@ -81,7 +83,7 @@ pub struct EthernetPortGroup {
     pub name: NodeName,
     pub port: PortState,
     pub marking: PortMarking,
-    pub details: LatestSourceValue<EthernetDetails>,
+    pub details: LatestSourceValue<EthernetDetailsSource>,
     pub link: PortLink,
     pub connection: PortConnection,
     pub ipv4_address: PortAddress,
@@ -93,7 +95,7 @@ pub struct EthernetPortGroup {
 
 #[derive(Debug, Clone)]
 pub enum EthernetPortMessage {
-    Details(Result<Arc<EthernetDetails>, <EthernetDetails as Source>::SourceError>),
+    Details(Result<Arc<EthernetDetails>, <EthernetDetailsSource as Source>::SourceError>),
     Link(NodeStateMessage),
     Connection(PortConnectionMessage),
     Ipv4Address(NodeStateMessage),
@@ -350,7 +352,7 @@ impl EthernetPortGroup {
 
 #[derive(Clone, Copy)]
 pub struct EthernetPortReadings<'parent> {
-    pub discovery: &'parent LatestSourceValue<Ethernet>,
+    pub discovery: &'parent LatestSourceValue<EthernetSource>,
     pub gateways: GatewayReadings<'parent>,
 }
 
@@ -481,7 +483,9 @@ impl PanelNode for EthernetPortGroup {
         if card_open {
             Subscription::batch([self
                 .system_bus
-                .subscription(pushed_subscription::<EthernetDetails>)
+                .subscription(|system_bus| {
+                    pushed_subscription(EthernetDetailsSource { system_bus })
+                })
                 .map(EthernetPortMessage::Details)])
         } else {
             Subscription::none()

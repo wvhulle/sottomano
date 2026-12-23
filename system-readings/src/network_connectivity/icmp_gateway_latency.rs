@@ -38,17 +38,23 @@ pub struct RoutedGateways {
     pub gateways: Vec<DeviceGateway>,
 }
 
-impl Source for RoutedGateways {
+#[derive(Debug, Clone, Hash)]
+pub struct RoutedGatewaysSource {
+    pub system_bus: SystemBus,
+}
+
+impl Source for RoutedGatewaysSource {
+    type Value = RoutedGateways;
     type SourceError = BusReadError;
-    type SourceInputs = SystemBus;
 
     const NAME: &'static str = "Routers";
 }
 
-impl PushedSource for RoutedGateways {
+impl PushedSource for RoutedGatewaysSource {
     fn pushed_values(
-        system_bus: SystemBus,
-    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        self,
+    ) -> impl FusedStream<Item = Result<RoutedGateways, Self::SourceError>> + Send + 'static {
+        let system_bus = self.system_bus;
         nm_samples(
             system_bus.connection,
             network_manager_proxies::GATEWAY_PROPERTIES,
@@ -59,22 +65,28 @@ impl PushedSource for RoutedGateways {
     }
 }
 
-impl Source for GatewayLatencies {
+#[derive(Debug, Clone, Hash)]
+pub struct GatewayLatenciesSource {
+    pub routed: RoutedGateways,
+}
+
+impl Source for GatewayLatenciesSource {
+    type Value = GatewayLatencies;
     type SourceError = LatencyProbeError;
-    type SourceInputs = RoutedGateways;
 
     const NAME: &'static str = "Router latency";
 }
 
-impl PolledSource for GatewayLatencies {
+impl PolledSource for GatewayLatenciesSource {
     const POLL_PERIOD: Duration = PROBE_POLLING;
 
     type PollState = GatewayProber;
 
     async fn poll(
-        routed: &Self::SourceInputs,
+        &self,
         prober: &mut GatewayProber,
-    ) -> Result<Self, Self::SourceError> {
+    ) -> Result<GatewayLatencies, Self::SourceError> {
+        let routed = &self.routed;
         prober.retarget(routed.gateways.clone());
         prober.probe_round().await
     }

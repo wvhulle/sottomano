@@ -7,10 +7,7 @@ use super::{CopilotPlan, Error, QuotaReset, USER_POLLING, plan_online_gate, user
 use crate::{
     PolledSource, Source,
     ai_usage_spend::subscription_plan::SubscriptionPlan,
-    system_protocol_clients::{
-        dbus_desktop_buses::{OnBus, SystemBus},
-        http_json_client::HttpJsonClient,
-    },
+    system_protocol_clients::{dbus_desktop_buses::SystemBus, http_json_client::HttpJsonClient},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -21,38 +18,34 @@ pub struct CopilotFree {
     pub reset: QuotaReset,
 }
 
-impl Source for CopilotFree {
+#[derive(Debug, Clone, Hash)]
+pub struct CopilotFreeSource {
+    pub system_bus: SystemBus,
+    pub key_file: PathBuf,
+}
+
+impl Source for CopilotFreeSource {
+    type Value = CopilotFree;
     type SourceError = Error;
-    type SourceInputs = OnBus<SystemBus, PathBuf>;
 
     const NAME: &'static str = "Copilot free quota";
 
-    fn gate(
-        account: &Self::SourceInputs,
-    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
-        plan_online_gate(account, CopilotPlan::Free)
+    fn gate(&self) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        plan_online_gate(&self.system_bus, &self.key_file, CopilotPlan::Free)
     }
 }
 
-impl PolledSource for CopilotFree {
+impl PolledSource for CopilotFreeSource {
     const POLL_PERIOD: Duration = USER_POLLING;
 
     type PollState = HttpJsonClient;
 
     async fn poll(
-        account: &Self::SourceInputs,
+        &self,
         http_client: &mut HttpJsonClient,
-    ) -> Result<Self, Self::SourceError> {
-        Self::poll(http_client.clone(), account.clone()).await
-    }
-}
-
-impl CopilotFree {
-    async fn poll(
-        http_client: HttpJsonClient,
-        key: OnBus<SystemBus, PathBuf>,
-    ) -> Result<Self, Error> {
-        let info = user_info(&http_client, &key.inputs).await?;
+    ) -> Result<CopilotFree, Self::SourceError> {
+        let http_client = http_client.clone();
+        let info = user_info(&http_client, &self.key_file).await?;
         let quotas = info.limited_user_quotas.as_ref().ok_or(Error::NoQuota)?;
         Ok(CopilotFree {
             plan: info.plan(),

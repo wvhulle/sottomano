@@ -44,7 +44,7 @@ use sottomano_system_readings::{
         agenda_moment_zones::AgendaMoment,
         caldav_event_query::{EventPhase, UpcomingEvent},
         caldav_server_provider::CaldavProvider,
-        caldav_upcoming_events::{CalendarAppLink, UpcomingEventList},
+        caldav_upcoming_events::{CalendarAppLink, UpcomingEventList, UpcomingEventListSource},
         nextcloud_web_links::NextcloudWebRoot,
     },
 };
@@ -251,13 +251,13 @@ fn calendar_app_section(calendar_app: &CalendarAppLink) -> SectionBody {
 }
 
 pub struct UpcomingEvents {
-    pub events: LatestSourceValue<UpcomingEventList>,
+    pub events: LatestSourceValue<UpcomingEventListSource>,
     pub state: IndicatorState,
 }
 
 #[derive(Debug, Clone)]
 pub enum UpcomingEventsMessage {
-    Events(Box<Result<Arc<UpcomingEventList>, <UpcomingEventList as Source>::SourceError>>),
+    Events(Box<Result<Arc<UpcomingEventList>, <UpcomingEventListSource as Source>::SourceError>>),
     State(NodeStateMessage),
 }
 
@@ -370,7 +370,7 @@ impl PanelNode for UpcomingEvents {
 
 impl CardedNode for UpcomingEvents {
     fn name(&self) -> NodeName {
-        NodeName::fixed(UpcomingEventList::NAME)
+        NodeName::fixed(UpcomingEventListSource::NAME)
     }
 
     fn hover_card<'node>(

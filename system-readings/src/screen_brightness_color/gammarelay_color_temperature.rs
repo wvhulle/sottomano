@@ -37,16 +37,19 @@ pub struct ColorTemperature {
     pub temperature: ThermodynamicTemperature,
 }
 
-impl Source for ColorTemperature {
+#[derive(Debug, Clone, Hash)]
+pub struct ColorTemperatureSource {
+    pub session_bus: SessionBus,
+}
+
+impl Source for ColorTemperatureSource {
+    type Value = ColorTemperature;
     type SourceError = BusReadError;
-    type SourceInputs = SessionBus;
 
     const NAME: &'static str = "Screen dimming";
 
-    fn gate(
-        inputs: &Self::SourceInputs,
-    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
-        let session_bus: SessionBus = inputs.clone();
+    fn gate(&self) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        let session_bus = self.session_bus.clone();
         name_owned(session_bus.connection.clone(), RELAY_SERVICE).map(|availability| {
             match availability {
                 Availability::Available => Ok(()),
@@ -56,11 +59,11 @@ impl Source for ColorTemperature {
     }
 }
 
-impl PushedSource for ColorTemperature {
+impl PushedSource for ColorTemperatureSource {
     fn pushed_values(
-        inputs: Self::SourceInputs,
-    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
-        let session_bus: SessionBus = inputs;
+        self,
+    ) -> impl FusedStream<Item = Result<ColorTemperature, Self::SourceError>> + Send + 'static {
+        let session_bus = self.session_bus;
         let session_bus = session_bus.clone();
         relay_changes(session_bus).try_flatten_stream().fuse()
     }

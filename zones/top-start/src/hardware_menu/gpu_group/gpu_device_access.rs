@@ -7,7 +7,7 @@ use sottomano_system_readings::{
     Source,
     cpu_memory_compute::pci_gpu_samples::{
         Error as GpuHandleError, GpuClockSpeed, GpuHandle, GpuMemory, GpuModel, GpuPowerDraw,
-        GpuPowerReading, GpuRuntimePower, GpuSnapshot, GpuTemperatureReading,
+        GpuPowerReading, GpuRuntimePower, GpuSnapshot, GpuSnapshotSource, GpuTemperatureReading,
     },
 };
 
@@ -16,7 +16,7 @@ use super::{gpu_clock_speed::GpuClockLabel, gpu_temperature::GpuTemperatureLabel
 pub enum GpuDeviceAccess {
     Readable {
         handle: GpuHandle,
-        snapshot: LatestSourceValue<GpuSnapshot>,
+        snapshot: LatestSourceValue<GpuSnapshotSource>,
     },
     Unreadable {
         handle_failure: GpuHandleError,
@@ -55,7 +55,7 @@ impl GpuDevice {
         match &self.access {
             GpuDeviceAccess::Readable { snapshot, .. } => snapshot.section(describe),
             GpuDeviceAccess::Unreadable { handle_failure } => {
-                Section::failed_source(GpuSnapshot::NAME, handle_failure.to_string())
+                Section::failed_source(GpuSnapshotSource::NAME, handle_failure.to_string())
             }
         }
     }

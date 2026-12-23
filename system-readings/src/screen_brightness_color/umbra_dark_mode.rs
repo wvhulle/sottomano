@@ -18,15 +18,16 @@ pub struct DarkMode {
     pub color_mode: ColorMode,
 }
 
-impl Source for DarkMode {
+#[derive(Debug, Clone, Hash)]
+pub struct DarkModeSource;
+
+impl Source for DarkModeSource {
+    type Value = DarkMode;
     type SourceError = WatchedCommandError;
-    type SourceInputs = ();
 
     const NAME: &'static str = "Color scheme";
 
-    fn gate(
-        (): &Self::SourceInputs,
-    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+    fn gate(&self) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
         stream::once(shell_command_output::program_availability("umbra")).map(|availability| {
             match availability {
                 Availability::Available => Ok(()),
@@ -37,18 +38,18 @@ impl Source for DarkMode {
                         },
                     ))
                 }
-                .map(|_: Self| ()),
+                .map(|_: DarkMode| ()),
             }
         })
     }
 }
 
-impl PushedSource for DarkMode {
+impl PushedSource for DarkModeSource {
     fn pushed_values(
-        (): Self::SourceInputs,
-    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        self,
+    ) -> impl FusedStream<Item = Result<DarkMode, Self::SourceError>> + Send + 'static {
         changes(mode_file().map(WatchTarget::File).into_iter().collect())
-            .triggered_rereads(Self::read)
+            .triggered_rereads(DarkMode::read)
             .fuse()
     }
 }

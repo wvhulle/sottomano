@@ -2,7 +2,10 @@ use std::sync::Arc;
 
 use sottomano_panel_nodes::group_indicators::node_tree::BusLink;
 use sottomano_surfaces::background_runtime::background_work::pushed_subscription;
-use sottomano_system_readings::{Source, system_protocol_clients::dbus_desktop_buses::SystemBus};
+use sottomano_system_readings::{
+    Source, login_session_presence::logind_session_facts::SessionIdentitySource,
+    system_protocol_clients::dbus_desktop_buses::SystemBus,
+};
 mod account;
 pub mod compositor;
 mod desktop_services;
@@ -48,7 +51,7 @@ use self::{
 };
 
 pub struct LoginSessionGroup {
-    pub identity: LatestSourceValue<SessionIdentity>,
+    pub identity: LatestSourceValue<SessionIdentitySource>,
     pub kernel: KernelRow,
     pub seat: SeatRow,
     pub login: LoginRow,
@@ -62,7 +65,7 @@ pub struct LoginSessionGroup {
 
 #[derive(Debug, Clone)]
 pub enum LoginSessionMessage {
-    Identity(Result<Arc<SessionIdentity>, <SessionIdentity as Source>::SourceError>),
+    Identity(Result<Arc<SessionIdentity>, <SessionIdentitySource as Source>::SourceError>),
     Kernel(KernelMessage),
     Seat(NodeStateMessage),
     Login(LoginMessage),
@@ -419,7 +422,9 @@ impl PanelNode for LoginSessionGroup {
         .any(|liveness| *liveness != Liveness::Closed);
         let shared_readings = if readers_live {
             self.system_bus
-                .subscription(pushed_subscription::<SessionIdentity>)
+                .subscription(|system_bus| {
+                    pushed_subscription(SessionIdentitySource { system_bus })
+                })
                 .map(LoginSessionMessage::Identity)
         } else {
             Subscription::none()

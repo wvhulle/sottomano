@@ -3,8 +3,8 @@ use std::sync::Arc;
 use sottomano_panel_nodes::group_indicators::node_tree::{BusLink, NodeValue};
 use sottomano_surfaces::background_runtime::background_work::pushed_subscription;
 use sottomano_system_readings::{
-    Source,
-    system_protocol_clients::dbus_desktop_buses::{OnBus, SystemBus},
+    Source, home_assistant_entities::LabelledHomeSource,
+    system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
 mod area_group;
 mod entity_glyphs;
@@ -55,7 +55,7 @@ use self::{
 
 pub struct HomeAssistantGroup {
     pub access_token: StoredSecret,
-    pub home: LatestSourceValue<LabelledHome>,
+    pub home: LatestSourceValue<LabelledHomeSource>,
     pub area_groups: BTreeMap<AreaPlacement, AreaGroup>,
     pub restored: RestoredStates,
     pub state: GroupState,
@@ -64,7 +64,7 @@ pub struct HomeAssistantGroup {
 
 #[derive(Debug, Clone)]
 pub enum HomeAssistantMessage {
-    Home(Result<Arc<LabelledHome>, <LabelledHome as Source>::SourceError>),
+    Home(Result<Arc<LabelledHome>, <LabelledHomeSource as Source>::SourceError>),
     Area(AreaPlacement, AreaMessage),
     State(NodeStateMessage),
 }
@@ -387,8 +387,11 @@ impl PanelNode for HomeAssistantGroup {
     ) -> Subscription<HomeAssistantMessage> {
         match self.login(config) {
             Ok(login) if self.subscribed_while_shown() => self.system_bus.subscription(|bus| {
-                pushed_subscription::<LabelledHome>(OnBus { bus, inputs: login })
-                    .map(HomeAssistantMessage::Home)
+                pushed_subscription(LabelledHomeSource {
+                    system_bus: bus,
+                    home_assistant_login: login,
+                })
+                .map(HomeAssistantMessage::Home)
             }),
             Ok(_) | Err(_) => Subscription::none(),
         }

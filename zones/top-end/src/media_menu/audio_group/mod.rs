@@ -1,5 +1,6 @@
 use sottomano_panel_nodes::group_indicators::node_tree::{CardedNode, NodeValue};
 use sottomano_surfaces::hover_cards::hover_card_body::shown_hover_card::HoverCard;
+use sottomano_system_readings::media_playback_audio::pipewire_audio::AudioGraphSource;
 mod audio_connection;
 mod audio_group_node;
 mod channel_level_control;
@@ -35,7 +36,7 @@ use sottomano_surfaces::{
 use sottomano_system_readings::{
     Source,
     media_playback_audio::pipewire_audio::{
-        AppliedChange, AudioGraph, ChannelLevels, DefaultChannel, Peaks, UnchosenDefaults,
+        AppliedChange, ChannelLevels, DefaultChannel, Peaks, UnchosenDefaults,
     },
 };
 use sottomano_toml_config::Config;
@@ -101,7 +102,7 @@ impl Default for AudioGroup {
         let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
         Self {
             audio_connection: AudioConnection {
-                state: row_state(AudioGraph::NAME),
+                state: row_state(AudioGraphSource::NAME),
             },
             speaker: ChannelVolume {
                 kind: ControlKind::Sink,
@@ -149,7 +150,7 @@ impl AudioGroup {
     pub fn follow_graph(
         &mut self,
         applied_change: AppliedChange,
-        audio: &LatestSourceValue<AudioGraph>,
+        audio: &LatestSourceValue<AudioGraphSource>,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<AudioMessage> {
@@ -172,7 +173,7 @@ impl AudioGroup {
     fn icon_view<'node>(
         &self,
         config: &Config,
-        audio: &LatestSourceValue<AudioGraph>,
+        audio: &LatestSourceValue<AudioGraphSource>,
     ) -> Element<'node, AudioMessage> {
         let glyph = IconGlyph::from(Phosphor::Equalizer(Weight::Regular));
         let size = config.theme.font.icon_size_px;
@@ -190,7 +191,7 @@ impl AudioGroup {
     fn headline_view<'node>(
         &'node self,
         config: &'node Config,
-        audio: &'node LatestSourceValue<AudioGraph>,
+        audio: &'node LatestSourceValue<AudioGraphSource>,
     ) -> Element<'node, AudioMessage> {
         NodeValue::from(audio).view(config, |audio_state| {
             let Some(_) = resolved_levels(&audio_state.sink()) else {
@@ -214,7 +215,7 @@ impl AudioGroup {
         config: &'node Config,
         clock: Clock,
         layout: MenuRowLayout,
-        audio: &'node LatestSourceValue<AudioGraph>,
+        audio: &'node LatestSourceValue<AudioGraphSource>,
     ) -> Vec<MenuItem<'node, AudioMessage>> {
         let place = DrawPlacement::MenuRow(layout);
         let connection = (presence_of_audio_connection(audio) == Presence::Listed).then(|| {
@@ -342,7 +343,7 @@ impl AudioGroup {
 }
 
 #[must_use]
-pub fn presence_of_audio_connection(audio: &LatestSourceValue<AudioGraph>) -> Presence {
+pub fn presence_of_audio_connection(audio: &LatestSourceValue<AudioGraphSource>) -> Presence {
     match NodeValue::from(audio) {
         NodeValue::Missing(cause) => cause.presence(),
         NodeValue::Fresh(graph) | NodeValue::Stale(graph) => match graph.unchosen_defaults() {
@@ -367,7 +368,7 @@ impl AudioGroup {
         config: &Config,
         clock: Clock,
         row: &NodeName,
-        audio: &LatestSourceValue<AudioGraph>,
+        audio: &LatestSourceValue<AudioGraphSource>,
     ) -> Option<HoverCard> {
         match row {
             name if *name == self.audio_connection.name() => Some(

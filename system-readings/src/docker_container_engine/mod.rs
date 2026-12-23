@@ -135,17 +135,24 @@ pub struct DockerEngineProbe {
     pub engine_availability: Availability,
 }
 
-impl Source for DockerEngineProbe {
+#[derive(Debug, Clone, Hash)]
+pub struct DockerEngineProbeSource {
+    pub socket_path: PathBuf,
+}
+
+impl Source for DockerEngineProbeSource {
+    type Value = DockerEngineProbe;
     type SourceError = Infallible;
-    type SourceInputs = PathBuf;
 
     const NAME: &'static str = "Docker engine presence";
 }
 
-impl PushedSource for DockerEngineProbe {
+impl PushedSource for DockerEngineProbeSource {
     fn pushed_values(
-        socket_path: PathBuf,
-    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        self,
+    ) -> impl FusedStream<Item = Result<DockerEngineProbe, Self::SourceError>> + Send + 'static
+    {
+        let socket_path = self.socket_path;
         path_present(socket_path)
             .map(|presence| {
                 Ok(DockerEngineProbe {
@@ -178,16 +185,19 @@ impl DockerEngineListing {
     }
 }
 
-impl Source for DockerEngineListing {
+#[derive(Debug, Clone, Hash)]
+pub struct DockerEngineListingSource {
+    pub socket_path: PathBuf,
+}
+
+impl Source for DockerEngineListingSource {
+    type Value = DockerEngineListing;
     type SourceError = EngineReadError;
-    type SourceInputs = PathBuf;
 
     const NAME: &'static str = "Docker container names";
 
-    fn gate(
-        inputs: &Self::SourceInputs,
-    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
-        let socket_path: PathBuf = inputs.clone();
+    fn gate(&self) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        let socket_path = self.socket_path.clone();
         path_present(socket_path).map(|availability| match availability {
             Availability::Available => Ok(()),
             Availability::Unavailable => Err(EngineReadError::SocketMissing),
@@ -195,11 +205,12 @@ impl Source for DockerEngineListing {
     }
 }
 
-impl PushedSource for DockerEngineListing {
+impl PushedSource for DockerEngineListingSource {
     fn pushed_values(
-        inputs: Self::SourceInputs,
-    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
-        let socket_path: PathBuf = inputs;
+        self,
+    ) -> impl FusedStream<Item = Result<DockerEngineListing, Self::SourceError>> + Send + 'static
+    {
+        let socket_path = self.socket_path;
         let listed_socket = socket_path.clone();
         docker_events::docker_container_event_triggers(socket_path)
             .paced_rereads(
@@ -208,7 +219,7 @@ impl PushedSource for DockerEngineListing {
                     let listed_socket = listed_socket.clone();
                     async move { listed_docker_names(&listed_socket).await }
                 },
-                |_: &Result<Self, EngineReadError>| RereadSchedule::WaitForTrigger,
+                |_: &Result<DockerEngineListing, EngineReadError>| RereadSchedule::WaitForTrigger,
             )
             .fuse()
     }
@@ -245,15 +256,19 @@ pub struct DockerEngineReadout {
     pub engine_listing: EngineListing,
 }
 
-impl Source for DockerEngineReadout {
+#[derive(Debug, Clone, Hash)]
+pub struct DockerEngineReadoutSource {
+    pub socket_path: PathBuf,
+}
+
+impl Source for DockerEngineReadoutSource {
+    type Value = DockerEngineReadout;
     type SourceError = EngineReadError;
-    type SourceInputs = PathBuf;
 
     const NAME: &'static str = "Docker containers";
 
-    fn gate(
-        socket_path: &Self::SourceInputs,
-    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+    fn gate(&self) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        let socket_path = &self.socket_path;
         path_present(socket_path.clone()).map(|availability| match availability {
             Availability::Available => Ok(()),
             Availability::Unavailable => Err(EngineReadError::SocketMissing),
@@ -261,12 +276,13 @@ impl Source for DockerEngineReadout {
     }
 }
 
-impl PushPolledSource for DockerEngineReadout {
+impl PushPolledSource for DockerEngineReadoutSource {
     type PollState = PreparedOnce<DockerEngineSampler>;
 
     fn change_triggers(
-        socket_path: &Self::SourceInputs,
+        &self,
     ) -> impl FusedStream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        let socket_path = &self.socket_path;
         debounced(
             docker_events::docker_container_event_triggers(socket_path.clone()),
             docker_events::TRIGGER_BURST_GAP,
@@ -276,9 +292,10 @@ impl PushPolledSource for DockerEngineReadout {
     }
 
     async fn poll(
-        socket_path: &Self::SourceInputs,
+        &self,
         sampler: &mut PreparedOnce<DockerEngineSampler>,
-    ) -> Result<Self, Self::SourceError> {
+    ) -> Result<DockerEngineReadout, Self::SourceError> {
+        let socket_path = &self.socket_path;
         sampler
             .prepared_with(|| DockerEngineSampler::new(socket_path.clone()))
             .sample()
@@ -286,11 +303,11 @@ impl PushPolledSource for DockerEngineReadout {
             .map(|engine_listing| DockerEngineReadout { engine_listing })
     }
 
-    fn poll_period(&self) -> Duration {
+    fn poll_period(_value: &Self::Value) -> Duration {
         DOCKER_POLL_PERIOD
     }
 
-    fn sampling_need(&self) -> SamplingNeed {
-        self.engine_listing.sampling_need()
+    fn sampling_need(value: &Self::Value) -> SamplingNeed {
+        value.engine_listing.sampling_need()
     }
 }

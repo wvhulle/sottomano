@@ -17,7 +17,7 @@ use sottomano_system_readings::qemu_virtual_machines::{
     qmp_monitor_events::GuestRunState,
     running_virtual_machines::{
         GuestPowerControl, LaunchContext, RunningVirtualMachine, VirtualMachineOrigin,
-        VirtualMachinesReadout,
+        VirtualMachinesReadoutSource,
     },
 };
 
@@ -178,7 +178,7 @@ impl MachineRecord {
 
     pub(super) fn sections(
         &self,
-        readout: &LatestSourceValue<VirtualMachinesReadout>,
+        readout: &LatestSourceValue<VirtualMachinesReadoutSource>,
         clock: Clock,
     ) -> Vec<Section> {
         match self {

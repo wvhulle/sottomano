@@ -28,8 +28,11 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::{
-    Source, system_protocol_clients::dbus_desktop_buses::SessionBus,
-    voice_dictation_input::notulist_dbus_interface_mismatch::NotulistInterfaceMismatch,
+    Source,
+    system_protocol_clients::dbus_desktop_buses::SessionBus,
+    voice_dictation_input::notulist_dbus_interface_mismatch::{
+        NotulistInterfaceMismatch, NotulistInterfaceMismatchSource,
+    },
 };
 use sottomano_toml_config::{Config, severity::Severity};
 
@@ -59,7 +62,7 @@ fn interface_mismatch_rows(mismatch: &NotulistInterfaceMismatch) -> [LabeledValu
 }
 
 pub struct InterfaceMismatch {
-    pub mismatch: LatestSourceValue<NotulistInterfaceMismatch>,
+    pub mismatch: LatestSourceValue<NotulistInterfaceMismatchSource>,
     pub state: IndicatorState,
     pub session_bus: BusLink<SessionBus>,
 }
@@ -67,7 +70,10 @@ pub struct InterfaceMismatch {
 #[derive(Debug, Clone)]
 pub enum InterfaceMismatchMessage {
     Mismatch(
-        Result<Arc<NotulistInterfaceMismatch>, <NotulistInterfaceMismatch as Source>::SourceError>,
+        Result<
+            Arc<NotulistInterfaceMismatch>,
+            <NotulistInterfaceMismatchSource as Source>::SourceError,
+        >,
     ),
     State(NodeStateMessage),
 }
@@ -167,7 +173,9 @@ impl PanelNode for InterfaceMismatch {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Shown => self
                 .session_bus
-                .subscription(pushed_subscription::<NotulistInterfaceMismatch>)
+                .subscription(|session_bus| {
+                    pushed_subscription(NotulistInterfaceMismatchSource { session_bus })
+                })
                 .map(InterfaceMismatchMessage::Mismatch),
         }
     }
@@ -175,7 +183,7 @@ impl PanelNode for InterfaceMismatch {
 
 impl CardedNode for InterfaceMismatch {
     fn name(&self) -> NodeName {
-        NodeName::fixed(NotulistInterfaceMismatch::NAME)
+        NodeName::fixed(NotulistInterfaceMismatchSource::NAME)
     }
 
     fn hover_card<'node>(

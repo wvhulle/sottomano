@@ -1,7 +1,7 @@
 use sottomano_panel_nodes::idle_chain::idle_notify_ladder::ActionTrigger;
 use sottomano_surfaces::hover_cards::latest_source_value::LatestSourceValue;
 use sottomano_system_readings::login_session_presence::{
-    compositor_idle_inhibition::CompositorIdleInhibition,
+    compositor_idle_inhibition::{CompositorIdleInhibition, CompositorIdleInhibitionSource},
     idle_session_actions::IdleAction,
     inhibit_reason_text::InhibitReason,
     kernel_sleep_obstacles::{
@@ -20,7 +20,7 @@ use super::{
 pub(in crate::session_menu::idle_pause_groups) struct ScreensaverFacts<'group> {
     pub idle_inhibitors: &'group [IdleInhibitor],
     pub armed_triggers: &'group [ActionTrigger],
-    pub idle_inhibition: &'group LatestSourceValue<CompositorIdleInhibition>,
+    pub idle_inhibition: &'group LatestSourceValue<CompositorIdleInhibitionSource>,
 }
 
 pub(in crate::session_menu::idle_pause_groups) fn screensaver_pause_blockers(

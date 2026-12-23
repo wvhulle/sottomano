@@ -41,23 +41,28 @@ pub struct SubvolumeMount {
     pub access: MountAccess,
 }
 
-impl Source for BcachefsSubvolumeUsage {
+#[derive(Debug, Clone, Hash)]
+pub struct BcachefsSubvolumeUsageSource {
+    pub filesystem_mount: FilesystemMount,
+}
+
+impl Source for BcachefsSubvolumeUsageSource {
+    type Value = BcachefsSubvolumeUsage;
     type SourceError = FileReadError;
-    type SourceInputs = FilesystemMount;
 
     const NAME: &'static str = "Subvolumes";
 }
 
-impl PolledSource for BcachefsSubvolumeUsage {
+impl PolledSource for BcachefsSubvolumeUsageSource {
     const POLL_PERIOD: Duration = BCACHEFS_SUBVOLUME_USAGE_POLLING;
 
     type PollState = ();
 
     async fn poll(
-        inputs: &Self::SourceInputs,
+        &self,
         _poll_state: &mut (),
-    ) -> Result<Self, Self::SourceError> {
-        let mount: Self::SourceInputs = inputs.clone();
+    ) -> Result<BcachefsSubvolumeUsage, Self::SourceError> {
+        let mount = self.filesystem_mount.clone();
         blocking_poll(move || read_subvolume_usage(&mount)).await
     }
 }

@@ -29,9 +29,9 @@ use self::{
     pending_upgrades_group::PendingUpgradesGroup, systemd_manager_group::SystemdManagerGroup,
 };
 
-pub fn snapshot_presence<Value: Source>(
-    snapshot: &LatestSourceValue<Value>,
-    listed: impl FnOnce(&Value) -> Presence,
+pub fn snapshot_presence<Snapshot: Source>(
+    snapshot: &LatestSourceValue<Snapshot>,
+    listed: impl FnOnce(&Snapshot::Value) -> Presence,
 ) -> Presence {
     match NodeValue::from(snapshot) {
         NodeValue::Fresh(value) | NodeValue::Stale(value) => listed(value),

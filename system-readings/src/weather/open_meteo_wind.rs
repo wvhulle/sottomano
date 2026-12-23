@@ -13,10 +13,7 @@ use super::Error;
 use crate::{
     PolledSource, Source,
     network_connectivity::internet_connectivity_gate,
-    system_protocol_clients::{
-        dbus_desktop_buses::{OnBus, SystemBus},
-        http_json_client::HttpJsonClient,
-    },
+    system_protocol_clients::{dbus_desktop_buses::SystemBus, http_json_client::HttpJsonClient},
 };
 
 const WIND_POLLING: Duration = Duration::from_secs(300);
@@ -72,35 +69,31 @@ impl Wind {
     }
 }
 
-impl Source for Wind {
+#[derive(Debug, Clone, Hash)]
+pub struct WindSource {
+    pub system_bus: SystemBus,
+    pub geo_coordinates: GeoCoordinates,
+}
+
+impl Source for WindSource {
+    type Value = Wind;
     type SourceError = Error;
-    type SourceInputs = OnBus<SystemBus, GeoCoordinates>;
 
     const NAME: &'static str = "Wind";
 
-    fn gate(
-        inputs: &Self::SourceInputs,
-    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
-        internet_connectivity_gate::online_gate(inputs.bus.clone())
+    fn gate(&self) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        internet_connectivity_gate::online_gate(self.system_bus.clone())
             .map(|access| access.map_err(Self::SourceError::from))
     }
 }
 
-impl PolledSource for Wind {
+impl PolledSource for WindSource {
     const POLL_PERIOD: Duration = WIND_POLLING;
 
     type PollState = HttpJsonClient;
 
-    async fn poll(
-        inputs: &Self::SourceInputs,
-        http_client: &mut HttpJsonClient,
-    ) -> Result<Self, Self::SourceError> {
-        Self::poll(http_client, inputs.inputs).await
-    }
-}
-
-impl Wind {
-    async fn poll(http_client: &HttpJsonClient, here: GeoCoordinates) -> Result<Self, Error> {
+    async fn poll(&self, http_client: &mut HttpJsonClient) -> Result<Wind, Self::SourceError> {
+        let here = self.geo_coordinates;
         let url = format!(
             "https://api.open-meteo.com/v1/forecast?latitude={}&longitude={}&current=wind_speed_10m,wind_gusts_10m,wind_direction_10m&timezone=auto",
             here.latitude_degrees(),

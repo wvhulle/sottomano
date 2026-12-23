@@ -10,8 +10,10 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
 };
 use sottomano_surfaces::background_runtime::{background_work::pushed_subscription, clock::Clock};
 use sottomano_system_readings::{
-    Source, desktop_windows_apps::desktop_entries::DesktopEntries,
-    media_playback_audio::pipewire_audio::AppliedChange, v4l2_camera_holders::CameraHolders,
+    Source,
+    desktop_windows_apps::desktop_entries::DesktopEntries,
+    media_playback_audio::pipewire_audio::AppliedChange,
+    v4l2_camera_holders::{CameraHolders, CameraHoldersSource},
 };
 use sottomano_toml_config::Config;
 
@@ -30,7 +32,7 @@ pub enum MediaMenuMessage {
     AudioSession(AudioSessionMessage),
     Audio(AudioMessage),
     Capture(CaptureMessage),
-    CameraHolders(Result<Arc<CameraHolders>, <CameraHolders as Source>::SourceError>),
+    CameraHolders(Result<Arc<CameraHolders>, <CameraHoldersSource as Source>::SourceError>),
     VoiceDictation(VoiceDictationMessage),
     Shared(NodeStateMessage),
 }
@@ -189,7 +191,7 @@ impl PanelNode for MediaMenu {
                 .subscription(config, ())
                 .map(MediaMenuMessage::MediaPlayers),
             AudioSession::subscription().map(MediaMenuMessage::AudioSession),
-            pushed_subscription::<CameraHolders>(()).map(MediaMenuMessage::CameraHolders),
+            pushed_subscription(CameraHoldersSource).map(MediaMenuMessage::CameraHolders),
             self.voice_dictation_group
                 .subscription(config, ())
                 .map(MediaMenuMessage::VoiceDictation),

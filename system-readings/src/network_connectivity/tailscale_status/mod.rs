@@ -305,15 +305,16 @@ impl TryFrom<&TailscaleNodeJson> for Peer {
     }
 }
 
-impl Source for Tailscale {
+#[derive(Debug, Clone, Hash)]
+pub struct TailscaleSource;
+
+impl Source for TailscaleSource {
+    type Value = Tailscale;
     type SourceError = Error;
-    type SourceInputs = ();
 
     const NAME: &'static str = "Tailnet connection";
 
-    fn gate(
-        (): &Self::SourceInputs,
-    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+    fn gate(&self) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
         stream::once(shell_command_output::program_availability("tailscale")).map(|availability| {
             match availability {
                 Availability::Available => Ok(()),
@@ -322,27 +323,18 @@ impl Source for Tailscale {
                         program: "tailscale".to_owned(),
                     }))
                 }
-                .map(|_: Self| ()),
+                .map(|_: Tailscale| ()),
             }
         })
     }
 }
 
-impl PolledSource for Tailscale {
+impl PolledSource for TailscaleSource {
     const POLL_PERIOD: Duration = TAILSCALE_POLLING;
 
     type PollState = ();
 
-    async fn poll(
-        (): &Self::SourceInputs,
-        _poll_state: &mut (),
-    ) -> Result<Self, Self::SourceError> {
-        Self::poll(()).await
-    }
-}
-
-impl Tailscale {
-    async fn poll(_key: ()) -> Result<Self, Error> {
+    async fn poll(&self, _poll_state: &mut ()) -> Result<Tailscale, Self::SourceError> {
         let status_json = shell_command_output::output("tailscale", &["status", "--json"]).await?;
         let status: TailscaleStatusJson =
             serde_json::from_str(&status_json).map_err(|_| Error::Malformed)?;
@@ -353,12 +345,14 @@ impl Tailscale {
                     shell_command_output::output("tailscale", &["debug", "prefs"]).await?;
                 let prefs: TailscalePrefsJson =
                     serde_json::from_str(&prefs_json).map_err(|_| Error::Malformed)?;
-                Self::running_from_status(status, &prefs)
+                Tailscale::running_from_status(status, &prefs)
             }
             _ => Ok(Tailscale::Stopped),
         }
     }
+}
 
+impl Tailscale {
     fn running_from_status(
         status: TailscaleStatusJson,
         prefs: &TailscalePrefsJson,

@@ -11,7 +11,7 @@ use super::{
 use crate::{
     PushedSource, Source,
     source_loops::{ChangeTriggerStreams, RereadSchedule},
-    system_protocol_clients::dbus_desktop_buses::{OnBus, ScopeBus},
+    system_protocol_clients::dbus_desktop_buses::ScopeBus,
     systemd_units_journal::SystemdJobId,
 };
 
@@ -40,26 +40,27 @@ impl SlowJobs {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct SlowJobsWatch {
-    pub systemd: OnBus<ScopeBus, SystemdUnitScope>,
+#[derive(Debug, Clone, Hash)]
+pub struct SlowJobsSource {
+    pub scope_bus: ScopeBus,
+    pub scope: SystemdUnitScope,
     pub slow_after: Duration,
 }
 
-impl Source for SlowJobs {
+impl Source for SlowJobsSource {
+    type Value = SlowJobs;
     type SourceError = zbus::Error;
-    type SourceInputs = SlowJobsWatch;
 
     const NAME: &'static str = "Slow systemd jobs";
 }
 
-impl PushedSource for SlowJobs {
+impl PushedSource for SlowJobsSource {
     fn pushed_values(
-        watch: SlowJobsWatch,
-    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
-        let scope = watch.systemd.inputs;
-        let slow_after = watch.slow_after;
-        watch_running_jobs(watch.systemd.connection(), slow_after)
+        self,
+    ) -> impl FusedStream<Item = Result<SlowJobs, Self::SourceError>> + Send + 'static {
+        let scope = self.scope;
+        let slow_after = self.slow_after;
+        watch_running_jobs(self.scope_bus.connection().clone(), slow_after)
             .try_flatten_stream()
             .map(move |listed| listed.map(|jobs| SlowJobs { jobs, scope }))
             .fuse()

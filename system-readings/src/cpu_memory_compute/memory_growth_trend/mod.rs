@@ -75,23 +75,28 @@ pub struct ChangingMemoryProcess {
     pub change_rate: InformationRate,
 }
 
-impl Source for MemoryGrowth {
+#[derive(Debug, Clone, Hash)]
+pub struct MemoryGrowthSource {
+    pub trend_config: MemoryGrowthTrendConfig,
+}
+
+impl Source for MemoryGrowthSource {
+    type Value = MemoryGrowth;
     type SourceError = FileReadError;
-    type SourceInputs = MemoryGrowthTrendConfig;
 
     const NAME: &'static str = "RAM growth";
 }
 
-impl PolledSource for MemoryGrowth {
+impl PolledSource for MemoryGrowthSource {
     const POLL_PERIOD: Duration = GROWTH_POLL_PERIOD;
 
     type PollState = PreparedOnce<SmoothedMemoryTrend>;
 
     async fn poll(
-        trend_config: &Self::SourceInputs,
+        &self,
         trend_state: &mut PreparedOnce<SmoothedMemoryTrend>,
-    ) -> Result<Self, Self::SourceError> {
-        let trend_config = trend_config.clone();
+    ) -> Result<MemoryGrowth, Self::SourceError> {
+        let trend_config = self.trend_config.clone();
         blocking_poll_carrying(trend_state, move |trend_state| {
             read_memory_growth(trend_state, &trend_config, Instant::now())
         })

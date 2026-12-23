@@ -6,14 +6,11 @@ use iced::{
     Alignment, Element,
     widget::{Row, row},
 };
-use sottomano_panel_nodes::{
-    gamepad_steer_properties::DeviceDiscovery,
-    group_indicators::{
-        indicator_drawing::failure_marker,
-        node_tree::{
-            CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
-            PanelItem, PanelNode, PinState,
-        },
+use sottomano_panel_nodes::group_indicators::{
+    indicator_drawing::failure_marker,
+    node_tree::{
+        CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
+        PanelItem, PanelNode, PinState,
     },
 };
 use sottomano_surfaces::{
@@ -35,6 +32,7 @@ use sottomano_surfaces::{
         status_look::{Activity, StatusLook},
     },
 };
+use sottomano_system_readings::gamepad_steer_properties::DeviceDiscoverySource;
 use sottomano_toml_config::{Config, severity::Severity};
 
 pub(super) const CONTROLLER_DISCOVERY_GROUP: &str = "controller_discovery";
@@ -50,7 +48,7 @@ pub struct DiscoveryFailureRow {
 }
 
 impl DiscoveryFailureRow {
-    pub fn sections(discovery: &LatestSourceValue<DeviceDiscovery>) -> Vec<Section> {
+    pub fn sections(discovery: &LatestSourceValue<DeviceDiscoverySource>) -> Vec<Section> {
         [discovery.titled_section("Error", |_| SectionBody {
             caption: Caption::Uncaptioned,
             content: SectionContent::Paragraph(
@@ -70,7 +68,7 @@ impl DiscoveryFailureRow {
 
 impl PanelNode for DiscoveryFailureRow {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<DeviceDiscovery>;
+    type FromParent<'parent> = &'parent LatestSourceValue<DeviceDiscoverySource>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -178,7 +176,7 @@ impl DiscoveryGroup {
         &'node self,
         config: &'node Config,
         clock: Clock,
-        discovery: &'node LatestSourceValue<DeviceDiscovery>,
+        discovery: &'node LatestSourceValue<DeviceDiscoverySource>,
         layout: MenuRowLayout,
     ) -> Vec<MenuItem<'node, DiscoveryMessage>> {
         vec![
@@ -200,7 +198,7 @@ impl DiscoveryGroup {
 
 impl PanelNode for DiscoveryGroup {
     type Message = DiscoveryMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<DeviceDiscovery>;
+    type FromParent<'parent> = &'parent LatestSourceValue<DeviceDiscoverySource>;
     type ParentState<'parent> = ();
 
     fn view<'node>(

@@ -28,7 +28,7 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::network_connectivity::tailscale_status::{
-    ExitNodeOffer, ExitOfferControl, ExitOfferSwitch, Tailscale,
+    ExitNodeOffer, ExitOfferControl, ExitOfferSwitch, Tailscale, TailscaleSource,
 };
 use sottomano_toml_config::{Config, severity::Severity};
 
@@ -44,7 +44,7 @@ fn exit_offer_text(exit_offer: ExitNodeOffer) -> &'static str {
     }
 }
 
-fn offer_status_look(tailscale: &LatestSourceValue<Tailscale>) -> StatusLook {
+fn offer_status_look(tailscale: &LatestSourceValue<TailscaleSource>) -> StatusLook {
     match tailscale.get() {
         Some(Tailscale::Running(tailnet)) => StatusLook::from(tailnet.exit_offer),
         Some(Tailscale::Stopped | Tailscale::Starting) | None => StatusLook::default(),
@@ -61,7 +61,7 @@ impl ExitOffer {
 
 impl PanelNode for ExitOffer {
     type Message = TailnetRowMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<Tailscale>;
+    type FromParent<'parent> = &'parent LatestSourceValue<TailscaleSource>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn gestures<'node>(
@@ -116,7 +116,7 @@ impl PanelNode for ExitOffer {
     ) -> Element<'node, TailnetRowMessage> {
         fn value_view<'node>(
             config: &'node Config,
-            tailscale: &'node LatestSourceValue<Tailscale>,
+            tailscale: &'node LatestSourceValue<TailscaleSource>,
             gestures: &NodeGestures<'node, TailnetRowMessage>,
         ) -> Element<'node, TailnetRowMessage> {
             NodeValue::from(tailscale).view(config, |tailscale| match tailscale {
@@ -132,7 +132,7 @@ impl PanelNode for ExitOffer {
 
         fn icon_view<'node>(
             config: &Config,
-            tailscale: &LatestSourceValue<Tailscale>,
+            tailscale: &LatestSourceValue<TailscaleSource>,
         ) -> Element<'node, TailnetRowMessage> {
             status_glyph(
                 Phosphor::Broadcast(Weight::Regular).into(),

@@ -7,7 +7,6 @@ pub mod caldav_tasks_events;
 pub mod cgroup_memory_limits;
 pub mod ci_runner_tasks;
 pub mod clamav_protection;
-pub mod container_family_snapshots;
 pub mod container_run_state;
 pub mod container_runtime_facts;
 pub mod cpu_memory_compute;
@@ -67,14 +66,14 @@ pub enum StateChange {
     Unchanged,
 }
 
-pub trait Source: Clone + Debug + Sized + Send + Sync + 'static {
+pub trait Source: Clone + Debug + Hash + Send + Sync + 'static {
+    type Value: Clone + Debug + Send + Sync + 'static;
     type SourceError: Clone + Debug + Display + Send + Into<SourcePresence> + 'static;
-    type SourceInputs: Clone + Hash + Send + Sync + 'static;
 
     const NAME: &'static str;
 
     fn gate(
-        _inputs: &Self::SourceInputs,
+        &self,
     ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<Self> {
         stream::once(ready(Ok(())))
     }
@@ -93,44 +92,42 @@ pub trait PolledSource: Source {
     type PollState: Default + Send + 'static;
 
     fn poll(
-        inputs: &Self::SourceInputs,
+        &self,
         state: &mut Self::PollState,
-    ) -> impl Future<Output = Result<Self, Self::SourceError>> + Send;
+    ) -> impl Future<Output = Result<Self::Value, Self::SourceError>> + Send;
 }
 
 pub trait PushedSource: Source {
     fn pushed_values(
-        inputs: Self::SourceInputs,
-    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static;
+        self,
+    ) -> impl FusedStream<Item = Result<Self::Value, Self::SourceError>> + Send + 'static;
 }
 
 pub trait PushPolledSource: Source {
     type PollState: Default + Send + 'static;
 
     fn change_triggers(
-        inputs: &Self::SourceInputs,
+        &self,
     ) -> impl FusedStream<Item = Result<(), Self::SourceError>> + Send + 'static + use<Self>;
 
     fn poll(
-        inputs: &Self::SourceInputs,
+        &self,
         state: &mut Self::PollState,
-    ) -> impl Future<Output = Result<Self, Self::SourceError>> + Send;
+    ) -> impl Future<Output = Result<Self::Value, Self::SourceError>> + Send;
 
-    fn poll_period(&self) -> Duration;
+    fn poll_period(value: &Self::Value) -> Duration;
 
-    fn sampling_need(&self) -> SamplingNeed {
+    fn sampling_need(_value: &Self::Value) -> SamplingNeed {
         SamplingNeed::KeepSampling
     }
 
-    fn failure_reread(_inputs: &Self::SourceInputs) -> FailureReread {
+    fn failure_reread(&self) -> FailureReread {
         FailureReread::OnTrigger
     }
 }
 
 pub trait ReadOnceSource: Source {
-    fn read_once(
-        inputs: &Self::SourceInputs,
-    ) -> impl Future<Output = Result<Self, Self::SourceError>> + Send;
+    fn read_once(&self) -> impl Future<Output = Result<Self::Value, Self::SourceError>> + Send;
 }
 
 pub trait ShellSource {}

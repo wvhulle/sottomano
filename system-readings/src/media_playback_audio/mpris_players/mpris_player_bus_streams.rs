@@ -21,7 +21,7 @@ use crate::{
     source_loops::ChangeTriggerStreams,
     system_protocol_clients::{
         dbus_change_signals::signal_messages,
-        dbus_desktop_buses::{OnBus, OwnerProcess, Properties, SessionBus, prop, text_prop},
+        dbus_desktop_buses::{OwnerProcess, Properties, SessionBus, prop, text_prop},
     },
 };
 
@@ -118,17 +118,23 @@ async fn listed_player_owners(dbus: &DBusProxy<'_>) -> zbus::Result<PlayerBusOwn
     })
 }
 
-impl Source for PlayerBusOwners {
+#[derive(Debug, Clone, Hash)]
+pub struct PlayerBusOwnersSource {
+    pub session_bus: SessionBus,
+}
+
+impl Source for PlayerBusOwnersSource {
+    type Value = PlayerBusOwners;
     type SourceError = zbus::Error;
-    type SourceInputs = SessionBus;
 
     const NAME: &'static str = "Media players";
 }
 
-impl PushedSource for PlayerBusOwners {
+impl PushedSource for PlayerBusOwnersSource {
     fn pushed_values(
-        session_bus: SessionBus,
-    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        self,
+    ) -> impl FusedStream<Item = Result<PlayerBusOwners, Self::SourceError>> + Send + 'static {
+        let session_bus = self.session_bus;
         connect_player_owners(session_bus.connection)
             .try_flatten_stream()
             .fuse()
@@ -156,20 +162,27 @@ async fn connect_player_owners(
     }))
 }
 
-impl Source for Media {
+#[derive(Debug, Clone, Hash)]
+pub struct MediaSource {
+    pub session_bus: SessionBus,
+    pub player: PlayerBusOwner,
+}
+
+impl Source for MediaSource {
+    type Value = Media;
     type SourceError = zbus::Error;
-    type SourceInputs = OnBus<SessionBus, PlayerBusOwner>;
 
     const NAME: &'static str = "Media player";
 }
 
-impl PushedSource for Media {
+impl PushedSource for MediaSource {
     fn pushed_values(
-        OnBus {
-            bus: session_bus,
-            inputs: player,
-        }: Self::SourceInputs,
-    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        self,
+    ) -> impl FusedStream<Item = Result<Media, Self::SourceError>> + Send + 'static {
+        let MediaSource {
+            session_bus,
+            player,
+        } = self;
         connect_player(session_bus.connection, player.clone())
             .try_flatten_stream()
             .fuse()

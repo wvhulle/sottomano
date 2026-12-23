@@ -23,15 +23,20 @@ use sottomano_surfaces::{
         themed_text::panel_text,
     },
 };
+use sottomano_system_readings::clamav_protection::{
+    lazaret_dbus_daemon_state::DaemonStateSource,
+    lazaret_dbus_on_access_state::OnAccessStateSource,
+    lazaret_dbus_protection_reductions::ReductionsReadingSource,
+};
 use sottomano_toml_config::{Config, severity::Severity};
 
 pub const PROTECTION_STATE_NAME: &str = "Protection";
 
 #[derive(Clone, Copy)]
 pub struct ProtectionReadings<'parent> {
-    pub daemon: &'parent LatestSourceValue<DaemonState>,
-    pub on_access: &'parent LatestSourceValue<OnAccessState>,
-    pub reductions: &'parent LatestSourceValue<ReductionsReading>,
+    pub daemon: &'parent LatestSourceValue<DaemonStateSource>,
+    pub on_access: &'parent LatestSourceValue<OnAccessStateSource>,
+    pub reductions: &'parent LatestSourceValue<ReductionsReadingSource>,
 }
 
 pub struct ProtectionStateIndicator {

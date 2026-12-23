@@ -29,7 +29,9 @@ use sottomano_surfaces::{
 };
 use sottomano_system_readings::{
     Source,
-    host_machine_identity::hostname1_os_identity::{Chassis, OperatingSystemIdentity},
+    host_machine_identity::hostname1_os_identity::{
+        Chassis, OperatingSystemIdentity, OperatingSystemIdentitySource,
+    },
     system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
 use sottomano_toml_config::Config;
@@ -70,14 +72,19 @@ fn kernel_section(system: &OperatingSystemIdentity) -> SectionBody {
 }
 
 pub struct KernelRow {
-    pub system: LatestSourceValue<OperatingSystemIdentity>,
+    pub system: LatestSourceValue<OperatingSystemIdentitySource>,
     pub state: IndicatorState,
     pub system_bus: BusLink<SystemBus>,
 }
 
 #[derive(Debug, Clone)]
 pub enum KernelMessage {
-    System(Result<Arc<OperatingSystemIdentity>, <OperatingSystemIdentity as Source>::SourceError>),
+    System(
+        Result<
+            Arc<OperatingSystemIdentity>,
+            <OperatingSystemIdentitySource as Source>::SourceError,
+        >,
+    ),
     State(NodeStateMessage),
 }
 
@@ -176,7 +183,9 @@ impl PanelNode for KernelRow {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Shown => self
                 .system_bus
-                .subscription(pushed_subscription::<OperatingSystemIdentity>)
+                .subscription(|system_bus| {
+                    pushed_subscription(OperatingSystemIdentitySource { system_bus })
+                })
                 .map(KernelMessage::System),
         }
     }

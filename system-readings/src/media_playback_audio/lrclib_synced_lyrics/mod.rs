@@ -7,7 +7,7 @@ use crate::{
     ReadOnceSource, Source,
     network_connectivity::internet_connectivity_gate,
     system_protocol_clients::{
-        dbus_desktop_buses::{OnBus, SystemBus},
+        dbus_desktop_buses::SystemBus,
         http_json_client::{self, HttpJsonClient},
     },
 };
@@ -248,23 +248,27 @@ async fn search_track_lyrics(
     Ok(closest_search_match(candidate_records, query))
 }
 
-impl Source for TrackLyrics {
+#[derive(Debug, Clone, Hash)]
+pub struct TrackLyricsSource {
+    pub system_bus: SystemBus,
+    pub lyrics_query: LyricsQuery,
+}
+
+impl Source for TrackLyricsSource {
+    type Value = TrackLyrics;
     type SourceError = http_json_client::Error;
-    type SourceInputs = OnBus<SystemBus, LyricsQuery>;
 
     const NAME: &'static str = "Lyrics";
 
-    fn gate(
-        inputs: &Self::SourceInputs,
-    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
-        internet_connectivity_gate::online_gate(inputs.bus.clone())
+    fn gate(&self) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        internet_connectivity_gate::online_gate(self.system_bus.clone())
             .map(|access| access.map_err(Self::SourceError::from))
     }
 }
 
-impl ReadOnceSource for TrackLyrics {
-    async fn read_once(inputs: &Self::SourceInputs) -> Result<Self, Self::SourceError> {
-        fetch_track_lyrics(&inputs.inputs).await
+impl ReadOnceSource for TrackLyricsSource {
+    async fn read_once(&self) -> Result<TrackLyrics, Self::SourceError> {
+        fetch_track_lyrics(&self.lyrics_query).await
     }
 }
 

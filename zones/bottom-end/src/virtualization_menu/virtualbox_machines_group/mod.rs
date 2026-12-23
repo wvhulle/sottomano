@@ -21,12 +21,12 @@ use sottomano_system_commands::{
 };
 use sottomano_system_readings::{
     Source,
-    container_family_snapshots::FamilyDetails,
     container_run_state::ContainerRunState,
     guest_machine_sizing::{GuestCoreCount, GuestMemorySize},
     virtualbox_machines::{
         RegisteredVirtualBoxMachine, VirtualBoxFrontend, VirtualBoxMachine,
-        VirtualBoxMachineListing, VirtualBoxMachineListings, VirtualBoxMachineProbe,
+        VirtualBoxMachineListing, VirtualBoxMachineListings, VirtualBoxMachineListingsSource,
+        VirtualBoxMachineProbe, VirtualBoxMachineProbeSource, VirtualBoxMachinesSource,
         VirtualBoxSettingsFile,
     },
 };
@@ -100,9 +100,9 @@ fn detailed_sections<Detail: Source>(
 }
 
 impl ContainerFamily for VirtualBoxFamily {
-    type Probe = VirtualBoxMachineProbe;
-    type Listings = VirtualBoxMachineListings;
-    type Detail = FamilyDetails<VirtualBoxMachine>;
+    type Probe = VirtualBoxMachineProbeSource;
+    type Listings = VirtualBoxMachineListingsSource;
+    type Detail = VirtualBoxMachinesSource;
     type Member = VirtualBoxMember;
     type PowerRequest = String;
 
@@ -117,20 +117,20 @@ impl ContainerFamily for VirtualBoxFamily {
     }
 
     fn probe_subscription() -> Subscription<ContainerFamilyMessage<Self>> {
-        polled_subscription::<Self::Probe>(()).map(ContainerFamilyMessage::Probe)
+        polled_subscription(VirtualBoxMachineProbeSource).map(ContainerFamilyMessage::Probe)
     }
 
     fn listings_subscription() -> Subscription<ContainerFamilyMessage<Self>> {
-        polled_subscription::<Self::Listings>(()).map(ContainerFamilyMessage::Listings)
+        polled_subscription(VirtualBoxMachineListingsSource).map(ContainerFamilyMessage::Listings)
     }
 
     fn detail_subscription() -> Subscription<ContainerFamilyMessage<Self>> {
-        polled_subscription::<Self::Detail>(()).map(ContainerFamilyMessage::Detail)
+        polled_subscription(VirtualBoxMachinesSource).map(ContainerFamilyMessage::Detail)
     }
 
     fn receive_probe(
         probe: &mut LatestSourceValue<Self::Probe>,
-        outcome: Result<Arc<Self::Probe>, <Self::Probe as Source>::SourceError>,
+        outcome: Result<Arc<<Self::Probe as Source>::Value>, <Self::Probe as Source>::SourceError>,
         clock: Clock,
     ) {
         probe.receive_polled(outcome, clock);
@@ -138,7 +138,10 @@ impl ContainerFamily for VirtualBoxFamily {
 
     fn receive_listings(
         listings: &mut LatestSourceValue<Self::Listings>,
-        outcome: Result<Arc<Self::Listings>, <Self::Listings as Source>::SourceError>,
+        outcome: Result<
+            Arc<<Self::Listings as Source>::Value>,
+            <Self::Listings as Source>::SourceError,
+        >,
         clock: Clock,
     ) {
         listings.receive_polled(outcome, clock);
@@ -146,7 +149,10 @@ impl ContainerFamily for VirtualBoxFamily {
 
     fn receive_detail(
         detail: &mut LatestSourceValue<Self::Detail>,
-        outcome: Result<Arc<Self::Detail>, <Self::Detail as Source>::SourceError>,
+        outcome: Result<
+            Arc<<Self::Detail as Source>::Value>,
+            <Self::Detail as Source>::SourceError,
+        >,
         clock: Clock,
     ) {
         detail.receive_polled(outcome, clock);
@@ -158,11 +164,10 @@ impl ContainerFamily for VirtualBoxFamily {
 
     fn members(
         listings: &VirtualBoxMachineListings,
-        detail: &LatestSourceValue<FamilyDetails<VirtualBoxMachine>>,
+        detail: &LatestSourceValue<VirtualBoxMachinesSource>,
     ) -> Vec<VirtualBoxMember> {
         let running: Vec<VirtualBoxMember> = match detail.get() {
-            Some(detail) if !detail.details.is_empty() => detail
-                .details
+            Some(detail) if !detail.is_empty() => detail
                 .iter()
                 .cloned()
                 .map(VirtualBoxMember::Detailed)

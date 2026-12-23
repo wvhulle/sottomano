@@ -14,23 +14,30 @@ pub struct UplinkConnectivity {
     pub connectivity: Connectivity,
 }
 
-impl Source for UplinkConnectivity {
+#[derive(Debug, Clone, Hash)]
+pub struct UplinkConnectivitySource {
+    pub system_bus: SystemBus,
+}
+
+impl Source for UplinkConnectivitySource {
+    type Value = UplinkConnectivity;
     type SourceError = BusReadError;
-    type SourceInputs = SystemBus;
 
     const NAME: &'static str = "Connectivity";
 }
 
-impl PushedSource for UplinkConnectivity {
+impl PushedSource for UplinkConnectivitySource {
     fn pushed_values(
-        system_bus: SystemBus,
-    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        self,
+    ) -> impl FusedStream<Item = Result<UplinkConnectivity, Self::SourceError>> + Send + 'static
+    {
+        let system_bus = self.system_bus;
         nm_samples(
             system_bus.connection,
             network_manager_proxies::CONNECTIVITY_PROPERTIES,
             network_manager_proxies::manager_connectivity,
         )
-        .map(|sample| sample.map(|connectivity| Self { connectivity }))
+        .map(|sample| sample.map(|connectivity| UplinkConnectivity { connectivity }))
         .fuse()
     }
 }

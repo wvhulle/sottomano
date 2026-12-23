@@ -27,7 +27,7 @@ use sottomano_system_readings::wallpaper_place_article::unsplash_photo_article::
 };
 use sottomano_toml_config::Config;
 
-use super::wallpaper_lookup::Lookup;
+use super::wallpaper_lookup::WallpaperLookupSource;
 
 pub(super) const WALLPAPER_ARTICLE_NAME: &str = "Wallpaper article";
 
@@ -91,7 +91,7 @@ pub struct WallpaperArticleLink {
 
 impl PanelNode for WallpaperArticleLink {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<Lookup>;
+    type FromParent<'parent> = &'parent LatestSourceValue<WallpaperLookupSource>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -104,7 +104,7 @@ impl PanelNode for WallpaperArticleLink {
     ) -> Element<'node, NodeStateMessage> {
         fn value_view<'node>(
             config: &'node Config,
-            lookup: &'node LatestSourceValue<Lookup>,
+            lookup: &'node LatestSourceValue<WallpaperLookupSource>,
         ) -> Element<'node, NodeStateMessage> {
             NodeValue::from(lookup)
                 .unlisted_while_missing()

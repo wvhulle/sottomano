@@ -28,7 +28,7 @@ use sottomano_surfaces::{
 };
 use sottomano_system_readings::{
     Source,
-    cpu_memory_compute::pci_gpu_samples::{GpuDiscovery, GpuSnapshot},
+    cpu_memory_compute::pci_gpu_samples::{GpuDiscoverySource, GpuSnapshot, GpuSnapshotSource},
 };
 use sottomano_toml_config::Config;
 
@@ -83,7 +83,7 @@ impl GpuLoad {
 #[derive(Clone, Copy)]
 pub struct GpuLoadFromParent<'parent> {
     pub device: &'parent GpuDevice,
-    pub discovery: &'parent LatestSourceValue<GpuDiscovery>,
+    pub discovery: &'parent LatestSourceValue<GpuDiscoverySource>,
 }
 
 impl PanelNode for GpuLoad {
@@ -128,7 +128,7 @@ impl PanelNode for GpuLoad {
 
 impl CardedNode for GpuLoad {
     fn name(&self) -> NodeName {
-        NodeName::fixed(GpuSnapshot::NAME)
+        NodeName::fixed(GpuSnapshotSource::NAME)
     }
 
     fn hover_card<'node>(

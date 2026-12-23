@@ -5,7 +5,13 @@ use sottomano_surfaces::{
     background_runtime::background_work::polled_subscription,
     hover_cards::hover_card_body::shown_hover_card::HoverCard,
 };
-use sottomano_system_readings::{Source, system_protocol_clients::dbus_desktop_buses::SystemBus};
+use sottomano_system_readings::{
+    Source,
+    microvm_guests::{
+        MicrovmGuestListingsSource, MicrovmGuestsSource, MicrovmProbeSource, MicrovmUnitsSource,
+    },
+    system_protocol_clients::dbus_desktop_buses::SystemBus,
+};
 mod microvm_guest_row;
 
 use std::{collections::BTreeMap, mem::take};
@@ -33,11 +39,8 @@ use sottomano_surfaces::{
         status_look::{Activity, StatusLook},
     },
 };
-use sottomano_system_readings::{
-    container_family_snapshots::{FamilyDetails, FamilyListings},
-    microvm_guests::{
-        EnclosingUnit, MicrovmGuest, MicrovmGuestListing, MicrovmProbe, MicrovmUnit, MicrovmUnits,
-    },
+use sottomano_system_readings::microvm_guests::{
+    EnclosingUnit, MicrovmGuest, MicrovmGuestListing, MicrovmProbe, MicrovmUnit, MicrovmUnits,
 };
 use sottomano_toml_config::Config;
 
@@ -48,10 +51,10 @@ pub use self::microvm_guest_row::{
 use super::reconciled_rows::reconciled_rows;
 
 pub struct MicrovmGuestsGroup {
-    pub probe: LatestSourceValue<MicrovmProbe>,
-    pub listings: LatestSourceValue<FamilyListings<MicrovmGuestListing>>,
-    pub detail: LatestSourceValue<FamilyDetails<MicrovmGuest>>,
-    pub units: LatestSourceValue<MicrovmUnits>,
+    pub probe: LatestSourceValue<MicrovmProbeSource>,
+    pub listings: LatestSourceValue<MicrovmGuestListingsSource>,
+    pub detail: LatestSourceValue<MicrovmGuestsSource>,
+    pub units: LatestSourceValue<MicrovmUnitsSource>,
     pub guests: BTreeMap<String, MicrovmGuestRow>,
     pub restored: RestoredStates,
     pub state: GroupState,
@@ -60,20 +63,12 @@ pub struct MicrovmGuestsGroup {
 
 #[derive(Debug, Clone)]
 pub enum MicrovmGuestsMessage {
-    Probe(Result<Arc<MicrovmProbe>, <MicrovmProbe as Source>::SourceError>),
+    Probe(Result<Arc<MicrovmProbe>, <MicrovmProbeSource as Source>::SourceError>),
     Listings(
-        Result<
-            Arc<FamilyListings<MicrovmGuestListing>>,
-            <FamilyListings<MicrovmGuestListing> as Source>::SourceError,
-        >,
+        Result<Arc<Vec<MicrovmGuestListing>>, <MicrovmGuestListingsSource as Source>::SourceError>,
     ),
-    Machines(
-        Result<
-            Arc<FamilyDetails<MicrovmGuest>>,
-            <FamilyDetails<MicrovmGuest> as Source>::SourceError,
-        >,
-    ),
-    Units(Result<Arc<MicrovmUnits>, <MicrovmUnits as Source>::SourceError>),
+    Machines(Result<Arc<Vec<MicrovmGuest>>, <MicrovmGuestsSource as Source>::SourceError>),
+    Units(Result<Arc<MicrovmUnits>, <MicrovmUnitsSource as Source>::SourceError>),
     Guest(String, MicrovmGuestMessage),
     State(NodeStateMessage),
 }
@@ -153,19 +148,17 @@ impl MicrovmGuestsGroup {
             |machine: &MicrovmGuest| units.iter().any(|unit| managed_by(machine, unit));
         let unit_records = units.iter().map(|unit| MicrovmRecord::Unit {
             unit: unit.clone(),
-            managed_guest: match self.detail.get().and_then(|detail| {
-                detail
-                    .details
-                    .iter()
-                    .find(|machine| managed_by(machine, unit))
-            }) {
+            managed_guest: match self
+                .detail
+                .get()
+                .and_then(|detail| detail.iter().find(|machine| managed_by(machine, unit)))
+            {
                 Some(machine) => ManagedGuest::Running(Box::new(machine.clone())),
                 None => ManagedGuest::NotRunning,
             },
         });
         let unmanaged_records: Vec<MicrovmRecord> = match self.detail.get() {
             Some(detail) => detail
-                .details
                 .iter()
                 .filter(|machine| !managed_by_unit(machine))
                 .cloned()
@@ -174,7 +167,6 @@ impl MicrovmGuestsGroup {
                 .collect(),
             None => match self.listings.get() {
                 Some(listings) => listings
-                    .listings
                     .iter()
                     .filter(|listing| {
                         !units
@@ -399,23 +391,23 @@ impl PanelNode for MicrovmGuestsGroup {
         let listing_feeds = if listed {
             Subscription::batch([
                 self.system_bus
-                    .subscription(polled_subscription::<MicrovmUnits>)
+                    .subscription(|system_bus| {
+                        polled_subscription(MicrovmUnitsSource { system_bus })
+                    })
                     .map(MicrovmGuestsMessage::Units),
-                polled_subscription::<FamilyListings<MicrovmGuestListing>>(())
-                    .map(MicrovmGuestsMessage::Listings),
+                polled_subscription(MicrovmGuestListingsSource).map(MicrovmGuestsMessage::Listings),
             ])
         } else {
             Subscription::none()
         };
         let detail_feed = if detailed {
-            polled_subscription::<FamilyDetails<MicrovmGuest>>(())
-                .map(MicrovmGuestsMessage::Machines)
+            polled_subscription(MicrovmGuestsSource).map(MicrovmGuestsMessage::Machines)
         } else {
             Subscription::none()
         };
         Subscription::batch(
             [
-                polled_subscription::<MicrovmProbe>(()).map(MicrovmGuestsMessage::Probe),
+                polled_subscription(MicrovmProbeSource).map(MicrovmGuestsMessage::Probe),
                 listing_feeds,
                 detail_feed,
             ]

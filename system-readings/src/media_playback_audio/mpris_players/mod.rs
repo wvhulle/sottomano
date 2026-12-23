@@ -19,6 +19,7 @@ use crate::{
 };
 
 mod mpris_player_bus_streams;
+pub use self::mpris_player_bus_streams::{MediaSource, PlayerBusOwnersSource};
 mod mpris_property_decoding;
 
 const PREFIX: &str = "org.mpris.MediaPlayer2.";

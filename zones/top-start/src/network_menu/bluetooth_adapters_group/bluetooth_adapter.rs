@@ -9,12 +9,9 @@ use iced::{
     Alignment, Element,
     widget::{Row, row},
 };
-use sottomano_panel_nodes::{
-    gamepad_steer_properties::ConnectedControllers,
-    group_indicators::node_tree::{
-        BusLink, CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction,
-        NodeStateMessage, PanelItem, PanelNode, PinState, RestoredStates,
-    },
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    BusLink, CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
+    PanelItem, PanelNode, PinState, RestoredStates,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -29,9 +26,10 @@ use sottomano_surfaces::{
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
-    network_connectivity::bluez_bluetooth::{Bluetooth, BluetoothAdapter},
+    gamepad_steer_properties::ConnectedControllersSource,
+    network_connectivity::bluez_bluetooth::{BluetoothAdapter, BluetoothSource},
     system_protocol_clients::dbus_desktop_buses::SystemBus,
-    systemd_units_journal::journal_device_kernel_errors::DeviceKernelErrors,
+    systemd_units_journal::journal_device_kernel_errors::DeviceKernelErrorsSource,
 };
 use sottomano_toml_config::Config;
 
@@ -46,16 +44,16 @@ use super::{
 pub struct BluetoothAdapterRowFromParent<'parent> {
     pub adapter: &'parent BluetoothAdapter,
     pub naming: &'parent AdapterNaming,
-    pub kernel_errors: &'parent LatestSourceValue<DeviceKernelErrors>,
-    pub discovery: &'parent LatestSourceValue<Bluetooth>,
+    pub kernel_errors: &'parent LatestSourceValue<DeviceKernelErrorsSource>,
+    pub discovery: &'parent LatestSourceValue<BluetoothSource>,
 }
 
 #[derive(Clone, Copy)]
 pub struct BluetoothAdapterFromParent<'parent> {
-    pub connected_controllers: &'parent LatestSourceValue<ConnectedControllers>,
+    pub connected_controllers: &'parent LatestSourceValue<ConnectedControllersSource>,
     pub reconnects: &'parent ReconnectHistory,
-    pub kernel_errors: &'parent LatestSourceValue<DeviceKernelErrors>,
-    pub discovery: &'parent LatestSourceValue<Bluetooth>,
+    pub kernel_errors: &'parent LatestSourceValue<DeviceKernelErrorsSource>,
+    pub discovery: &'parent LatestSourceValue<BluetoothSource>,
 }
 
 pub struct BluetoothAdapterGroup {

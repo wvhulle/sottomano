@@ -14,10 +14,12 @@ use sottomano_surfaces::{
 use sottomano_system_readings::{
     Source,
     container_run_state::RunChange,
-    system_protocol_clients::dbus_desktop_buses::{OnBus, ScopeBus},
+    system_protocol_clients::dbus_desktop_buses::ScopeBus,
     systemd_units_journal::{
         ScopedSystemdUnit,
-        unit_active_state::{UnitActiveState, UnitActivity, UnitChangeFailure, UnitControl},
+        unit_active_state::{
+            UnitActiveState, UnitActiveStateSource, UnitActivity, UnitChangeFailure, UnitControl,
+        },
     },
 };
 
@@ -90,7 +92,7 @@ impl UnitSwitchIndicator {
 pub struct UnitSwitch {
     unit: ScopedSystemdUnit,
     pub face: UnitSwitchFace,
-    active_state: LatestSourceValue<UnitActiveState>,
+    active_state: LatestSourceValue<UnitActiveStateSource>,
     scope_bus: BusLink<ScopeBus>,
 }
 
@@ -102,7 +104,7 @@ pub enum RecordedActivity {
 
 #[derive(Debug, Clone)]
 pub enum UnitSwitchMessage {
-    ActiveState(Result<Arc<UnitActiveState>, <UnitActiveState as Source>::SourceError>),
+    ActiveState(Result<Arc<UnitActiveState>, <UnitActiveStateSource as Source>::SourceError>),
     Requested {
         change: RunChange,
         before: RecordedActivity,
@@ -150,9 +152,9 @@ impl UnitSwitch {
 
     pub fn subscription(&self) -> Subscription<UnitSwitchMessage> {
         match &self.scope_bus {
-            BusLink::Connected(scope_bus) => pushed_subscription::<UnitActiveState>(OnBus {
-                bus: scope_bus.clone(),
-                inputs: self.unit.clone(),
+            BusLink::Connected(scope_bus) => pushed_subscription(UnitActiveStateSource {
+                scope_bus: scope_bus.clone(),
+                scoped_systemd_unit: self.unit.clone(),
             })
             .map(UnitSwitchMessage::ActiveState),
             BusLink::Connecting | BusLink::ConnectionLost(_) => Subscription::none(),

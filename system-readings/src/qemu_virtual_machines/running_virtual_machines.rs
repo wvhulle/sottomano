@@ -313,19 +313,25 @@ impl VirtualMachineSampler {
     }
 }
 
-impl Source for VirtualMachinesReadout {
+#[derive(Debug, Clone, Hash)]
+pub struct VirtualMachinesReadoutSource {
+    pub system_bus: SystemBus,
+}
+
+impl Source for VirtualMachinesReadoutSource {
+    type Value = VirtualMachinesReadout;
     type SourceError = ChangeWatchFailure;
-    type SourceInputs = SystemBus;
 
     const NAME: &'static str = "Virtual machines";
 }
 
-impl PushPolledSource for VirtualMachinesReadout {
+impl PushPolledSource for VirtualMachinesReadoutSource {
     type PollState = PreparedOnce<VirtualMachineSampler>;
 
     fn change_triggers(
-        system_bus: &Self::SourceInputs,
+        &self,
     ) -> impl FusedStream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        let system_bus = &self.system_bus;
         debounced(
             machine_set_changes(system_bus.connection.clone()),
             TRIGGER_BURST_GAP,
@@ -335,16 +341,17 @@ impl PushPolledSource for VirtualMachinesReadout {
     }
 
     async fn poll(
-        system_bus: &Self::SourceInputs,
+        &self,
         sampler: &mut PreparedOnce<VirtualMachineSampler>,
-    ) -> Result<Self, Self::SourceError> {
+    ) -> Result<VirtualMachinesReadout, Self::SourceError> {
+        let system_bus = &self.system_bus;
         Ok(sampler
             .prepared_with(|| VirtualMachineSampler::new(system_bus.connection.clone()))
             .sample()
             .await)
     }
 
-    fn poll_period(&self) -> Duration {
+    fn poll_period(_value: &Self::Value) -> Duration {
         VIRTUAL_MACHINE_POLL_PERIOD
     }
 }

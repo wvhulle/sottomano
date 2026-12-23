@@ -26,7 +26,7 @@ use sottomano_surfaces::{
     shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_text},
 };
 use sottomano_system_readings::network_connectivity::tailscale_status::{
-    NodeCapabilities, OwnCapabilities, Tailnet, Tailscale,
+    NodeCapabilities, OwnCapabilities, Tailnet, Tailscale, TailscaleSource,
 };
 use sottomano_toml_config::Config;
 
@@ -125,7 +125,7 @@ impl OwnNode {
 
 impl PanelNode for OwnNode {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<Tailscale>;
+    type FromParent<'parent> = &'parent LatestSourceValue<TailscaleSource>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -138,7 +138,7 @@ impl PanelNode for OwnNode {
     ) -> Element<'node, NodeStateMessage> {
         fn value_view<'node>(
             config: &'node Config,
-            tailscale: &'node LatestSourceValue<Tailscale>,
+            tailscale: &'node LatestSourceValue<TailscaleSource>,
         ) -> Element<'node, NodeStateMessage> {
             NodeValue::from(tailscale).view(config, |tailscale| match tailscale {
                 Tailscale::Running(tailnet) => {

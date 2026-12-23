@@ -40,25 +40,28 @@ pub struct LocalDate {
     pub at: DateTime<Local>,
 }
 
-impl Source for LocalDate {
+#[derive(Debug, Clone, Hash)]
+pub struct LocalDateSource;
+
+impl Source for LocalDateSource {
+    type Value = LocalDate;
     type SourceError = Infallible;
-    type SourceInputs = ();
 
     const NAME: &'static str = "Local date";
 }
 
 const DATE_CHECK_PERIOD: Duration = Duration::from_mins(1);
 
-impl PolledSource for LocalDate {
+impl PolledSource for LocalDateSource {
     const POLL_PERIOD: Duration = DATE_CHECK_PERIOD;
     const POLL_ALIGNMENT: PollAlignment = PollAlignment::WallClock;
 
     type PollState = ();
 
     fn poll(
-        (): &Self::SourceInputs,
+        &self,
         _poll_state: &mut (),
-    ) -> impl Future<Output = Result<Self, Self::SourceError>> + Send {
+    ) -> impl Future<Output = Result<LocalDate, Self::SourceError>> + Send {
         ready(Ok(LocalDate {
             at: Clock::real().local(),
         }))
@@ -83,13 +86,13 @@ impl From<&LocalDate> for SectionBody {
 }
 
 pub struct CalendarDate {
-    pub date: LatestSourceValue<LocalDate>,
+    pub date: LatestSourceValue<LocalDateSource>,
     pub state: IndicatorState,
 }
 
 #[derive(Debug, Clone)]
 pub enum CalendarDateMessage {
-    Date(Result<Arc<LocalDate>, <LocalDate as Source>::SourceError>),
+    Date(Result<Arc<LocalDate>, <LocalDateSource as Source>::SourceError>),
     State(NodeStateMessage),
 }
 
@@ -170,7 +173,7 @@ impl PanelNode for CalendarDate {
         match self.state.liveness(parent_state) {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Shown => {
-                polled_subscription::<LocalDate>(()).map(CalendarDateMessage::Date)
+                polled_subscription(LocalDateSource).map(CalendarDateMessage::Date)
             }
         }
     }
@@ -178,7 +181,7 @@ impl PanelNode for CalendarDate {
 
 impl CardedNode for CalendarDate {
     fn name(&self) -> NodeName {
-        NodeName::fixed(LocalDate::NAME)
+        NodeName::fixed(LocalDateSource::NAME)
     }
 
     fn hover_card<'node>(

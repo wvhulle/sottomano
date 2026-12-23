@@ -10,10 +10,7 @@ use super::{
 use crate::{
     PushedSource, Source,
     source_loops::ChangeTriggerStreams,
-    system_protocol_clients::{
-        dbus_change_signals::change_triggers,
-        dbus_desktop_buses::{OnBus, ScopeBus},
-    },
+    system_protocol_clients::{dbus_change_signals::change_triggers, dbus_desktop_buses::ScopeBus},
     systemd_units_journal::{
         journal_coredumps::CoredumpEntry, journal_record_fields::JournalPriority,
     },
@@ -67,19 +64,25 @@ pub struct FailedUnitRestart {
     pub unit: String,
 }
 
-impl Source for FailedUnits {
+#[derive(Debug, Clone, Hash)]
+pub struct FailedUnitsSource {
+    pub scope_bus: ScopeBus,
+    pub systemd_unit_scope: SystemdUnitScope,
+}
+
+impl Source for FailedUnitsSource {
+    type Value = FailedUnits;
     type SourceError = zbus::Error;
-    type SourceInputs = OnBus<ScopeBus, SystemdUnitScope>;
 
     const NAME: &'static str = "Failed systemd units";
 }
 
-impl PushedSource for FailedUnits {
+impl PushedSource for FailedUnitsSource {
     fn pushed_values(
-        systemd: OnBus<ScopeBus, SystemdUnitScope>,
-    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
-        let scope = systemd.inputs;
-        watch_failed(systemd.connection(), scope)
+        self,
+    ) -> impl FusedStream<Item = Result<FailedUnits, Self::SourceError>> + Send + 'static {
+        let scope = self.systemd_unit_scope;
+        watch_failed(self.scope_bus.connection().clone(), scope)
             .try_flatten_stream()
             .map(move |listed| listed.map(|units| FailedUnits { units, scope }))
             .fuse()

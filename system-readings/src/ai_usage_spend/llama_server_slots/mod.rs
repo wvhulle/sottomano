@@ -17,10 +17,7 @@ use self::llama_server_listings::fetch_server;
 use crate::{
     Source,
     ai_usage_spend::token_quantities::{TokenCount, TokenRate},
-    system_protocol_clients::{
-        dbus_desktop_buses::OnBus,
-        http_json_client::{self, HttpJsonClient},
-    },
+    system_protocol_clients::http_json_client::{self, HttpJsonClient},
     systemd_units_journal::{
         ScopedSystemdUnit, SystemdUnitScope, service_commands::ServiceCommand,
         unit_active_state::unit_running,
@@ -266,22 +263,24 @@ impl From<&LlamaServer> for AvailableLlamaModels {
     }
 }
 
-impl Source for LlamaServer {
+#[derive(Debug, Clone, Hash)]
+pub struct LlamaServerSource {
+    pub scope_bus: ScopeBus,
+    pub llama_server_unit: LlamaServerUnit,
+}
+
+impl Source for LlamaServerSource {
+    type Value = LlamaServer;
     type SourceError = LlamaServerError;
-    type SourceInputs = OnBus<ScopeBus, LlamaServerUnit>;
 
     const NAME: &'static str = "Llama server";
 
-    fn gate(
-        watch: &Self::SourceInputs,
-    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
-        unit_running(OnBus {
-            bus: watch.bus.clone(),
-            inputs: watch.inputs.unit.clone(),
-        })
-        .map(|availability| match availability {
-            Availability::Available => Ok(()),
-            Availability::Unavailable => Err(LlamaServerError::UnitStopped),
+    fn gate(&self) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        unit_running(&self.scope_bus, &self.llama_server_unit.unit).map(|availability| {
+            match availability {
+                Availability::Available => Ok(()),
+                Availability::Unavailable => Err(LlamaServerError::UnitStopped),
+            }
         })
     }
 }
@@ -299,16 +298,16 @@ pub struct LlamaServerSampler {
     previous: ServerSampleHistory,
 }
 
-impl PolledSource for LlamaServer {
+impl PolledSource for LlamaServerSource {
     const POLL_PERIOD: Duration = LLAMA_SERVER_POLLING;
 
     type PollState = LlamaServerSampler;
 
     async fn poll(
-        watch: &Self::SourceInputs,
+        &self,
         sampler: &mut LlamaServerSampler,
-    ) -> Result<Self, Self::SourceError> {
-        let fetched = fetch_server(&sampler.http_client, &watch.inputs.endpoint).await?;
+    ) -> Result<LlamaServer, Self::SourceError> {
+        let fetched = fetch_server(&sampler.http_client, &self.llama_server_unit.endpoint).await?;
         let rated_server = match &sampler.previous {
             ServerSampleHistory::Unsampled => LlamaServer {
                 generation_rate: DecodeRate::Unmeasured,
@@ -339,16 +338,21 @@ pub struct LlamaModelProps {
     pub modalities: Modalities,
 }
 
-impl Source for LlamaModelProps {
+#[derive(Debug, Clone, Hash)]
+pub struct LlamaModelPropsSource {
+    pub model_instance: ModelInstance,
+}
+
+impl Source for LlamaModelPropsSource {
+    type Value = LlamaModelProps;
     type SourceError = http_json_client::Error;
-    type SourceInputs = ModelInstance;
 
     const NAME: &'static str = "Model";
 }
 
-impl ReadOnceSource for LlamaModelProps {
-    async fn read_once(inputs: &Self::SourceInputs) -> Result<Self, Self::SourceError> {
-        let instance: ModelInstance = inputs.clone();
+impl ReadOnceSource for LlamaModelPropsSource {
+    async fn read_once(&self) -> Result<LlamaModelProps, Self::SourceError> {
+        let instance = self.model_instance.clone();
         async move {
             HttpJsonClient::default()
                 .get_json(&instance.url("props"), &[])

@@ -17,7 +17,7 @@ use crate::{
     },
     non_empty_text::non_empty,
     source_loops::ChangeTriggerStreams,
-    system_protocol_clients::dbus_desktop_buses::{BusReadError, OnBus, SystemBus},
+    system_protocol_clients::dbus_desktop_buses::{BusReadError, SystemBus},
 };
 
 mod kernel_hibernation_checks;
@@ -212,38 +212,36 @@ struct ObstacleReaders {
     window_pids: Arc<[ProcessId]>,
 }
 
-impl Source for SleepObstacles {
-    type SourceError = BusReadError;
-    type SourceInputs = OnBus<SystemBus, SleepObstacleWatch>;
-
-    const NAME: &'static str = "Sleep obstacles";
-}
-
-impl PushedSource for SleepObstacles {
-    fn pushed_values(
-        watch: OnBus<SystemBus, SleepObstacleWatch>,
-    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
-        obstacle_changes(watch).try_flatten_stream().fuse()
-    }
-}
-
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct SleepObstacleWatch {
+pub struct SleepObstaclesSource {
+    pub system_bus: SystemBus,
     pub idle_onset_after: Duration,
     pub window_pids: Vec<ProcessId>,
 }
 
+impl Source for SleepObstaclesSource {
+    type Value = SleepObstacles;
+    type SourceError = BusReadError;
+
+    const NAME: &'static str = "Sleep obstacles";
+}
+
+impl PushedSource for SleepObstaclesSource {
+    fn pushed_values(
+        self,
+    ) -> impl FusedStream<Item = Result<SleepObstacles, Self::SourceError>> + Send + 'static {
+        obstacle_changes(self).try_flatten_stream().fuse()
+    }
+}
+
 async fn obstacle_changes(
-    watch: OnBus<SystemBus, SleepObstacleWatch>,
+    watched: SleepObstaclesSource,
 ) -> Result<impl Stream<Item = Result<SleepObstacles, BusReadError>> + Send, BusReadError> {
-    let OnBus {
-        bus: system_bus,
-        inputs:
-            SleepObstacleWatch {
-                idle_onset_after,
-                window_pids,
-            },
-    } = watch;
+    let SleepObstaclesSource {
+        system_bus,
+        idle_onset_after,
+        window_pids,
+    } = watched;
     let manager = ManagerProxy::new(&system_bus.connection).await?;
     let logind_properties = PropertiesProxy::builder(&system_bus.connection)
         .destination(LOGIND_SERVICE)

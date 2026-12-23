@@ -16,7 +16,7 @@ use sottomano_surfaces::{
     indicator_group_identity::NodeName,
 };
 use sottomano_system_readings::{
-    Source, network_connectivity::tailscale_exit_nodes::TailscaleExitNodes,
+    Source, network_connectivity::tailscale_exit_nodes::TailscaleExitNodesSource,
 };
 use sottomano_toml_config::Config;
 
@@ -62,7 +62,7 @@ impl ExitNodeRows {
             },
             problem: ExitNodesProblem {
                 state: IndicatorState::from(
-                    group_state.row_key(&NodeName::fixed(TailscaleExitNodes::NAME)),
+                    group_state.row_key(&NodeName::fixed(TailscaleExitNodesSource::NAME)),
                 ),
             },
             restored: RestoredStates::Unrestored,
@@ -81,7 +81,7 @@ impl ExitNodeRows {
 
     pub fn reconcile(
         &mut self,
-        exit_nodes: &LatestSourceValue<TailscaleExitNodes>,
+        exit_nodes: &LatestSourceValue<TailscaleExitNodesSource>,
         group_state: &GroupState,
     ) {
         let options = running_exit_node_choices(exit_nodes)
@@ -114,7 +114,7 @@ impl ExitNodeRows {
         &self,
         config: &Config,
         row: &NodeName,
-        exit_nodes: &LatestSourceValue<TailscaleExitNodes>,
+        exit_nodes: &LatestSourceValue<TailscaleExitNodesSource>,
         clock: Clock,
         group_state: &GroupState,
     ) -> Option<HoverCard> {
@@ -140,7 +140,7 @@ impl ExitNodeRows {
     #[must_use]
     pub fn presence_of_problem(
         &self,
-        exit_nodes: &LatestSourceValue<TailscaleExitNodes>,
+        exit_nodes: &LatestSourceValue<TailscaleExitNodesSource>,
     ) -> Presence {
         match exit_nodes.failure() {
             Some(_) => Presence::Listed,
@@ -151,7 +151,7 @@ impl ExitNodeRows {
     #[must_use]
     pub fn presence_of_lan_access(
         &self,
-        exit_nodes: &LatestSourceValue<TailscaleExitNodes>,
+        exit_nodes: &LatestSourceValue<TailscaleExitNodesSource>,
     ) -> Presence {
         match running_exit_node_choices(exit_nodes) {
             Some(exit_node_choices) if !exit_node_choices.options.is_empty() => Presence::Listed,
@@ -165,7 +165,7 @@ impl ExitNodeRows {
         &'node self,
         config: &'node Config,
         clock: Clock,
-        input: &'node LatestSourceValue<TailscaleExitNodes>,
+        input: &'node LatestSourceValue<TailscaleExitNodesSource>,
         placement: DrawPlacement,
         placed: impl Fn(&IndicatorState, Element<'node, ExitNodeRowsMessage>) -> Placed,
         group_state: &'node GroupState,
@@ -217,7 +217,7 @@ impl ExitNodeRows {
 
 impl PanelNode for ExitNodeRows {
     type Message = ExitNodeRowsMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<TailscaleExitNodes>;
+    type FromParent<'parent> = &'parent LatestSourceValue<TailscaleExitNodesSource>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(

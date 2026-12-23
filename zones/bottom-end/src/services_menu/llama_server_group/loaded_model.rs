@@ -31,12 +31,13 @@ use sottomano_surfaces::{
 };
 use sottomano_system_readings::{
     ai_usage_spend::{
-        gguf_header_model_card::GgufModelCard,
+        gguf_header_model_card::GgufModelCardSource,
         llama_server_slots::{
-            AvailableLlamaModels, LlamaModel, LlamaModelProps, LlamaModelStatus, LlamaServer,
+            AvailableLlamaModels, LlamaModel, LlamaModelProps, LlamaModelPropsSource,
+            LlamaModelStatus, LlamaServer, LlamaServerSource,
         },
     },
-    voice_dictation_input::huggingface_model_card::HuggingFaceModelCard,
+    voice_dictation_input::huggingface_model_card::HuggingFaceModelCardSource,
 };
 use sottomano_toml_config::Config;
 
@@ -95,9 +96,9 @@ pub struct ServedModelRow {
 
 #[derive(Default)]
 pub struct LoadedModelCards {
-    pub model_props: LatestSourceValue<LlamaModelProps>,
-    pub gguf_card: LatestSourceValue<GgufModelCard>,
-    pub base_model_card: LatestSourceValue<HuggingFaceModelCard>,
+    pub model_props: LatestSourceValue<LlamaModelPropsSource>,
+    pub gguf_card: LatestSourceValue<GgufModelCardSource>,
+    pub base_model_card: LatestSourceValue<HuggingFaceModelCardSource>,
 }
 
 impl LoadedModelCards {
@@ -114,7 +115,7 @@ impl LoadedModelCards {
 #[derive(Clone, Copy)]
 pub struct ServedModelFromParent<'parent> {
     pub server: &'parent LlamaServer,
-    pub server_snapshot: &'parent LatestSourceValue<LlamaServer>,
+    pub server_snapshot: &'parent LatestSourceValue<LlamaServerSource>,
     pub endpoint: &'parent str,
     pub model_cards: &'parent LoadedModelCards,
 }

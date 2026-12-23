@@ -10,13 +10,8 @@ use iced::{
     Alignment, Element, Subscription,
     widget::{Column, Row},
 };
-use sottomano_panel_nodes::{
-    gamepad_steer_properties::{
-        CompositorControllers, ConnectedControllers, GamepadBindingsConfig, RadioSurroundings,
-    },
-    group_indicators::node_tree::{
-        BusLink, CardedNode, CascadeGroup, DrawPlacement, NodeAction, PanelNode,
-    },
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    BusLink, CardedNode, CascadeGroup, DrawPlacement, NodeAction, PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{
@@ -27,6 +22,10 @@ use sottomano_surfaces::{
     indicator_group_identity::NodeName,
 };
 use sottomano_system_commands::network_connectivity::bluez_bluetooth_commands::disconnect_bluetooth_address;
+use sottomano_system_readings::gamepad_steer_properties::{
+    CompositorControllersSource, ConnectedControllersSource, DeviceDiscoverySource,
+    GamepadBindingsConfigSource, RadioSurroundingsSource,
+};
 use sottomano_toml_config::Config;
 
 use super::{
@@ -344,33 +343,43 @@ impl PanelNode for GamepadGroup {
     ) -> Subscription<GamepadMessage> {
         Subscription::batch([
             self.session_bus
-                .subscription(pushed_subscription::<ConnectedControllers>)
+                .subscription(|session_bus| {
+                    pushed_subscription(ConnectedControllersSource { session_bus })
+                })
                 .map(|outcome| {
                     GamepadMessage::SteerProperty(SteerPropertyReading::Controllers(Box::new(
                         outcome,
                     )))
                 }),
             self.session_bus
-                .subscription(pushed_subscription::<GamepadBindingsConfig>)
+                .subscription(|session_bus| {
+                    pushed_subscription(GamepadBindingsConfigSource { session_bus })
+                })
                 .map(|outcome| {
                     GamepadMessage::SteerProperty(SteerPropertyReading::Bindings(Box::new(outcome)))
                 }),
             self.session_bus
-                .subscription(pushed_subscription::<CompositorControllers>)
+                .subscription(|session_bus| {
+                    pushed_subscription(CompositorControllersSource { session_bus })
+                })
                 .map(|outcome| {
                     GamepadMessage::SteerProperty(SteerPropertyReading::CompositorControllers(
                         Box::new(outcome),
                     ))
                 }),
             self.session_bus
-                .subscription(pushed_subscription::<DeviceDiscovery>)
+                .subscription(|session_bus| {
+                    pushed_subscription(DeviceDiscoverySource { session_bus })
+                })
                 .map(|outcome| {
                     GamepadMessage::SteerProperty(SteerPropertyReading::Discovery(Box::new(
                         outcome,
                     )))
                 }),
             self.session_bus
-                .subscription(pushed_subscription::<RadioSurroundings>)
+                .subscription(|session_bus| {
+                    pushed_subscription(RadioSurroundingsSource { session_bus })
+                })
                 .map(|outcome| {
                     GamepadMessage::SteerProperty(SteerPropertyReading::RadioSurroundings(
                         Box::new(outcome),

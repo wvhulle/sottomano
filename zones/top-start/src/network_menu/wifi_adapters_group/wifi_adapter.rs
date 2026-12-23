@@ -29,9 +29,11 @@ use sottomano_surfaces::{
 use sottomano_system_readings::{
     Source,
     network_connectivity::{
-        icmp_gateway_latency::{GatewayLatencies, RoutedGateways},
+        icmp_gateway_latency::{GatewayLatenciesSource, RoutedGatewaysSource},
         network_manager_proxies::RadioPower,
-        wifi_connection::{Wifi, WifiAdapter, WifiAdapterDetails, WifiDetails},
+        wifi_connection::{
+            WifiAdapter, WifiAdapterDetails, WifiDetails, WifiDetailsSource, WifiSource,
+        },
     },
     system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
@@ -52,10 +54,10 @@ use crate::network_menu::interface_address_sections::{
 pub struct WifiAdapterRowFromParent<'parent> {
     pub adapter: &'parent WifiAdapter,
     pub radio_power: &'parent RadioPower,
-    pub discovery: &'parent LatestSourceValue<Wifi>,
-    pub details: &'parent LatestSourceValue<WifiDetails>,
-    pub gateway_latencies: &'parent LatestSourceValue<GatewayLatencies>,
-    pub routed_gateways: &'parent LatestSourceValue<RoutedGateways>,
+    pub discovery: &'parent LatestSourceValue<WifiSource>,
+    pub details: &'parent LatestSourceValue<WifiDetailsSource>,
+    pub gateway_latencies: &'parent LatestSourceValue<GatewayLatenciesSource>,
+    pub routed_gateways: &'parent LatestSourceValue<RoutedGatewaysSource>,
 }
 
 impl WifiAdapterRowFromParent<'_> {
@@ -85,7 +87,7 @@ pub struct WifiAdapterGroup {
     pub name: NodeName,
     pub adapter: WifiAdapter,
     pub radio_power: RadioPower,
-    pub details: LatestSourceValue<WifiDetails>,
+    pub details: LatestSourceValue<WifiDetailsSource>,
     pub signal: AdapterSignal,
     pub connection: AdapterConnection,
     pub ipv4_address: AdapterAddress,
@@ -98,7 +100,7 @@ pub struct WifiAdapterGroup {
 
 #[derive(Debug, Clone)]
 pub enum WifiAdapterMessage {
-    Details(Box<Result<Arc<WifiDetails>, <WifiDetails as Source>::SourceError>>),
+    Details(Box<Result<Arc<WifiDetails>, <WifiDetailsSource as Source>::SourceError>>),
     Signal(NodeStateMessage),
     Connection(AdapterConnectionMessage),
     Ipv4Address(NodeStateMessage),
@@ -237,7 +239,7 @@ impl WifiAdapterGroup {
 
 #[derive(Clone, Copy)]
 pub struct WifiAdapterReadings<'parent> {
-    pub discovery: &'parent LatestSourceValue<Wifi>,
+    pub discovery: &'parent LatestSourceValue<WifiSource>,
     pub gateways: GatewayReadings<'parent>,
 }
 
@@ -376,7 +378,7 @@ impl PanelNode for WifiAdapterGroup {
         if card_open {
             Subscription::batch([self
                 .system_bus
-                .subscription(pushed_subscription::<WifiDetails>)
+                .subscription(|system_bus| pushed_subscription(WifiDetailsSource { system_bus }))
                 .map(|delivery| WifiAdapterMessage::Details(Box::new(delivery)))])
         } else {
             Subscription::none()

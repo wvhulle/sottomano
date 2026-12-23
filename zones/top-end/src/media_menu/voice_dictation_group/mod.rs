@@ -4,7 +4,17 @@ use sottomano_panel_nodes::group_indicators::node_tree::{BusLink, CardedNode, No
 use sottomano_surfaces::hover_cards::hover_card_body::{
     Caption, SectionBody, SectionContent, shown_hover_card::HoverCard,
 };
-use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SessionBus;
+use sottomano_system_readings::{
+    system_protocol_clients::dbus_desktop_buses::SessionBus,
+    voice_dictation_input::{
+        huggingface_model_card::HuggingFaceModelCardSource,
+        notulist_dbus_dictation::NotulistDictationSource,
+        notulist_dbus_engine::NotulistEngineSource,
+        notulist_dbus_interface_mismatch::NotulistInterfaceMismatchSource,
+        notulist_dbus_output_problems::NotulistOutputProblemsSource,
+        notulist_dbus_pipeline_activity::NotulistPipelineSource,
+    },
+};
 mod dictation_phase;
 mod inference_hardware;
 mod interface_mismatch;
@@ -44,9 +54,6 @@ use sottomano_system_readings::{
     voice_dictation_input::{
         huggingface_model_card::HuggingFaceModelCard, notulist_dbus_dictation::NotulistDictation,
         notulist_dbus_engine::NotulistEngine,
-        notulist_dbus_interface_mismatch::NotulistInterfaceMismatch,
-        notulist_dbus_output_problems::NotulistOutputProblems,
-        notulist_dbus_pipeline_activity::NotulistPipeline,
     },
 };
 use sottomano_toml_config::Config;
@@ -69,9 +76,9 @@ const INFERENCE_HARDWARE_NAME: &str = "Inference hardware";
 
 #[derive(Clone, Copy)]
 pub struct VoiceRowFromParent<'parent> {
-    pub dictation: &'parent LatestSourceValue<NotulistDictation>,
-    pub engine: &'parent LatestSourceValue<NotulistEngine>,
-    pub model_card: &'parent LatestSourceValue<HuggingFaceModelCard>,
+    pub dictation: &'parent LatestSourceValue<NotulistDictationSource>,
+    pub engine: &'parent LatestSourceValue<NotulistEngineSource>,
+    pub model_card: &'parent LatestSourceValue<HuggingFaceModelCardSource>,
 }
 
 impl VoiceRowFromParent<'_> {
@@ -108,9 +115,9 @@ impl VoiceRowFromParent<'_> {
 }
 
 pub struct VoiceDictationGroup {
-    pub dictation: LatestSourceValue<NotulistDictation>,
-    pub engine: LatestSourceValue<NotulistEngine>,
-    pub model_card: LatestSourceValue<HuggingFaceModelCard>,
+    pub dictation: LatestSourceValue<NotulistDictationSource>,
+    pub engine: LatestSourceValue<NotulistEngineSource>,
+    pub model_card: LatestSourceValue<HuggingFaceModelCardSource>,
     pub dictation_phase: DictationPhaseSwitch,
     pub interface_mismatch: InterfaceMismatch,
     pub pipeline_stage: PipelineStageNow,
@@ -125,9 +132,11 @@ pub struct VoiceDictationGroup {
 
 #[derive(Debug, Clone)]
 pub enum VoiceDictationMessage {
-    Dictation(Result<Arc<NotulistDictation>, <NotulistDictation as Source>::SourceError>),
-    Engine(Result<Arc<NotulistEngine>, <NotulistEngine as Source>::SourceError>),
-    ModelCard(Result<Arc<HuggingFaceModelCard>, <HuggingFaceModelCard as Source>::SourceError>),
+    Dictation(Result<Arc<NotulistDictation>, <NotulistDictationSource as Source>::SourceError>),
+    Engine(Result<Arc<NotulistEngine>, <NotulistEngineSource as Source>::SourceError>),
+    ModelCard(
+        Result<Arc<HuggingFaceModelCard>, <HuggingFaceModelCardSource as Source>::SourceError>,
+    ),
     DictationPhase(DictationPhaseMessage),
     InterfaceMismatch(InterfaceMismatchMessage),
     PipelineStage(PipelineStageMessage),
@@ -165,17 +174,17 @@ impl Default for VoiceDictationGroup {
             model_card: LatestSourceValue::default(),
             dictation_phase: DictationPhaseSwitch {
                 session_bus: BusLink::Connecting,
-                state: alerting_state(NotulistDictation::NAME),
+                state: alerting_state(NotulistDictationSource::NAME),
             },
             interface_mismatch: InterfaceMismatch {
                 session_bus: BusLink::Connecting,
                 mismatch: LatestSourceValue::default(),
-                state: alerting_state(NotulistInterfaceMismatch::NAME),
+                state: alerting_state(NotulistInterfaceMismatchSource::NAME),
             },
             pipeline_stage: PipelineStageNow {
                 session_bus: BusLink::Connecting,
                 pipeline: LatestSourceValue::default(),
-                state: row_state(NotulistPipeline::NAME),
+                state: row_state(NotulistPipelineSource::NAME),
             },
             speech_runtime: SpeechRuntime {
                 runtime: UnitSwitch::new(
@@ -197,7 +206,7 @@ impl Default for VoiceDictationGroup {
                 state: row_state(SPEECH_RUNTIME_NAME),
             },
             speech_model: SpeechModel {
-                state: alerting_state(NotulistEngine::NAME),
+                state: alerting_state(NotulistEngineSource::NAME),
             },
             runtime_configuration: RuntimeConfiguration {
                 state: row_state(RUNTIME_CONFIGURATION_NAME),
@@ -208,7 +217,7 @@ impl Default for VoiceDictationGroup {
             output_problems: OutputProblems {
                 session_bus: BusLink::Connecting,
                 problems: LatestSourceValue::default(),
-                state: alerting_state(NotulistOutputProblems::NAME),
+                state: alerting_state(NotulistOutputProblemsSource::NAME),
             },
             state,
         }

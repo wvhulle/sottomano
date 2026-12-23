@@ -85,22 +85,28 @@ pub struct CpuCoreTemperatures {
     pub topology: CpuTopology,
 }
 
-impl Source for CpuCoreTemperatures {
+#[derive(Debug, Clone, Hash)]
+pub struct CpuCoreTemperaturesSource {
+    pub overrides: ThresholdOverrides,
+}
+
+impl Source for CpuCoreTemperaturesSource {
+    type Value = CpuCoreTemperatures;
     type SourceError = FileReadError;
-    type SourceInputs = ThresholdOverrides;
 
     const NAME: &'static str = "Chiplets";
 }
 
-impl PolledSource for CpuCoreTemperatures {
+impl PolledSource for CpuCoreTemperaturesSource {
     const POLL_PERIOD: Duration = TEMPERATURE_POLLING;
 
     type PollState = PreparedOnce<CpuTopology>;
 
     async fn poll(
-        overrides: &Self::SourceInputs,
+        &self,
         topology: &mut PreparedOnce<CpuTopology>,
-    ) -> Result<Self, Self::SourceError> {
+    ) -> Result<CpuCoreTemperatures, Self::SourceError> {
+        let overrides = &self.overrides;
         let overrides = *overrides;
         blocking_poll_carrying(topology, move |topology| {
             Ok(CpuCoreTemperatures {
@@ -203,15 +209,19 @@ impl Default for TemperatureWatch {
     }
 }
 
-impl Source for Temperature {
+#[derive(Debug, Clone, Hash)]
+pub struct CpuTemperatureSource {
+    pub config: SensorConfig,
+}
+
+impl Source for CpuTemperatureSource {
+    type Value = Temperature;
     type SourceError = CpuTemperatureError;
-    type SourceInputs = SensorConfig;
 
     const NAME: &'static str = "CPU temperature";
 
-    fn gate(
-        config: &Self::SourceInputs,
-    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+    fn gate(&self) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        let config = &self.config;
         let choice = config.sensor.clone();
         stream::once(async move {
             match spawn_blocking(move || cpu_sensors(&choice)).await {
@@ -222,16 +232,13 @@ impl Source for Temperature {
     }
 }
 
-impl PolledSource for Temperature {
+impl PolledSource for CpuTemperatureSource {
     const POLL_PERIOD: Duration = TEMPERATURE_POLLING;
 
     type PollState = TemperatureWatch;
 
-    async fn poll(
-        config: &Self::SourceInputs,
-        watch: &mut TemperatureWatch,
-    ) -> Result<Self, Self::SourceError> {
-        let config = config.clone();
+    async fn poll(&self, watch: &mut TemperatureWatch) -> Result<Temperature, Self::SourceError> {
+        let config = self.config.clone();
         blocking_poll_carrying(watch, move |watch| {
             let probe = watch.probe.prepared_with(|| TemperatureProbe {
                 sensors: cpu_sensors(&config.sensor),

@@ -26,10 +26,12 @@ use sottomano_surfaces::{
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::disk_storage::{
-    block_filesystem_mounts::{BlockFilesystemDiscovery, KernelDevice},
-    disk_io_activity::DiskActivity,
-    drive_temperature_health::{DriveHealth, DriveHealthInputs},
-    whole_disk_space_occupancy::{DiskOccupancyInputs, DiskSpaceOccupancy},
+    block_filesystem_mounts::{
+        BlockFilesystemDiscovery, BlockFilesystemDiscoverySource, KernelDevice,
+    },
+    disk_io_activity::DiskActivitySource,
+    drive_temperature_health::DriveHealthSource,
+    whole_disk_space_occupancy::DiskSpaceOccupancySource,
 };
 use sottomano_toml_config::Config;
 
@@ -65,11 +67,11 @@ fn disk_group_title(discovery: &BlockFilesystemDiscovery, disk: &KernelDevice) -
     }
 }
 
-fn occupancy_inputs(
+fn occupancy_source(
     discovery: &BlockFilesystemDiscovery,
     disk: &KernelDevice,
-) -> DiskOccupancyInputs {
-    DiskOccupancyInputs {
+) -> DiskSpaceOccupancySource {
+    DiskSpaceOccupancySource {
         disk: disk.clone(),
         filesystems: discovery.filesystems.clone(),
     }
@@ -122,7 +124,7 @@ impl Default for PhysicalDriveGroup {
 impl PhysicalDriveGroup {
     fn receive_discovery(
         &mut self,
-        discovery: &LatestSourceValue<BlockFilesystemDiscovery>,
+        discovery: &LatestSourceValue<BlockFilesystemDiscoverySource>,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<PhysicalDriveMessage> {
@@ -133,7 +135,7 @@ impl PhysicalDriveGroup {
         self.cards.retain(|disk, _card| whole_disks.contains(disk));
         self.cards.values_mut().for_each(|card| {
             card.name = disk_group_title(discovery, &card.disk);
-            card.occupancy_inputs = occupancy_inputs(discovery, &card.disk);
+            card.occupancy_source = occupancy_source(discovery, &card.disk);
         });
         let fresh_disks: Vec<KernelDevice> = whole_disks
             .iter()
@@ -145,7 +147,7 @@ impl PhysicalDriveGroup {
                 disk.clone(),
                 disk_group_identity(disk),
                 disk_group_title(discovery, disk),
-                occupancy_inputs(discovery, disk),
+                occupancy_source(discovery, disk),
             );
             (disk.clone(), card)
         }));
@@ -183,7 +185,7 @@ impl PhysicalDriveGroup {
     #[must_use]
     pub fn cascade_groups<'node>(
         &'node self,
-        discovery: &'node LatestSourceValue<BlockFilesystemDiscovery>,
+        discovery: &'node LatestSourceValue<BlockFilesystemDiscoverySource>,
         config: &'node Config,
         clock: Clock,
         layout: MenuRowLayout,
@@ -237,7 +239,7 @@ impl PhysicalDriveGroup {
 impl PanelNode for PhysicalDriveGroup {
     type Message = PhysicalDriveMessage;
     type FromParent<'parent> = ();
-    type ParentState<'parent> = &'parent LatestSourceValue<BlockFilesystemDiscovery>;
+    type ParentState<'parent> = &'parent LatestSourceValue<BlockFilesystemDiscoverySource>;
 
     fn view<'node>(
         &'node self,
@@ -352,7 +354,7 @@ impl PanelNode for PhysicalDriveGroup {
                 )
                 .any(live);
             let space = if space_live {
-                polled_subscription::<DiskSpaceOccupancy>(card.occupancy_inputs.clone())
+                polled_subscription(card.occupancy_source.clone())
                     .with(card.disk.clone())
                     .map(|(disk, delivery)| {
                         PhysicalDriveMessage::Instance(
@@ -366,16 +368,18 @@ impl PanelNode for PhysicalDriveGroup {
             let activity = if live(card.disk_reads.state.liveness(&card.state))
                 || live(card.disk_writes.state.liveness(&card.state))
             {
-                polled_subscription::<DiskActivity>(card.disk.clone())
-                    .with(card.disk.clone())
-                    .map(|(disk, delivery)| {
-                        PhysicalDriveMessage::Instance(disk, DiskDriveMessage::Activity(delivery))
-                    })
+                polled_subscription(DiskActivitySource {
+                    kernel_device: card.disk.clone(),
+                })
+                .with(card.disk.clone())
+                .map(|(disk, delivery)| {
+                    PhysicalDriveMessage::Instance(disk, DiskDriveMessage::Activity(delivery))
+                })
             } else {
                 Subscription::none()
             };
             let health = if live(card.drive_health.state.liveness(&card.state)) {
-                polled_subscription::<DriveHealth>(DriveHealthInputs {
+                polled_subscription(DriveHealthSource {
                     disk: card.disk.clone(),
                     sensor: sensor.clone(),
                 })

@@ -37,7 +37,7 @@ mod modem_data;
 mod modem_signal;
 
 pub struct MobileModems {
-    pub discovery: LatestSourceValue<modem_manager_mobile::MobileModems>,
+    pub discovery: LatestSourceValue<modem_manager_mobile::MobileModemsSource>,
     pub modems: BTreeMap<String, MobileModemGroup>,
     pub restored: RestoredStates,
     pub system_bus: BusLink<SystemBus>,
@@ -48,7 +48,7 @@ pub enum MobileModemsMessage {
     Discovered(
         Result<
             Arc<modem_manager_mobile::MobileModems>,
-            <modem_manager_mobile::MobileModems as Source>::SourceError,
+            <modem_manager_mobile::MobileModemsSource as Source>::SourceError,
         >,
     ),
     Instance(String, MobileModemMessage),
@@ -286,7 +286,9 @@ impl PanelNode for MobileModems {
             once(
                 self.system_bus
                     .subscription(|bus| {
-                        pushed_subscription::<modem_manager_mobile::MobileModems>(bus)
+                        pushed_subscription(modem_manager_mobile::MobileModemsSource {
+                            system_bus: bus,
+                        })
                     })
                     .map(MobileModemsMessage::Discovered),
             )

@@ -36,10 +36,11 @@ use sottomano_system_readings::{
     ai_usage_spend::{
         openrouter_credits::{
             CreditStanding, LimitReset, OpenRouterKeyLimits, OpenRouterStrictBudget,
+            OpenRouterStrictBudgetSource,
         },
         spend_money::Money,
     },
-    system_protocol_clients::dbus_desktop_buses::{OnBus, SystemBus},
+    system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
 use sottomano_toml_config::{Config, secrets::StoredSecret, severity::Severity};
 
@@ -113,7 +114,7 @@ fn budget_severity(budget: &OpenRouterStrictBudget) -> Severity {
 }
 
 pub struct StrictBudget {
-    pub budget: LatestSourceValue<OpenRouterStrictBudget>,
+    pub budget: LatestSourceValue<OpenRouterStrictBudgetSource>,
     pub management_key: StoredSecret,
     pub state: IndicatorState,
     pub system_bus: BusLink<SystemBus>,
@@ -121,7 +122,9 @@ pub struct StrictBudget {
 
 #[derive(Debug, Clone)]
 pub enum StrictBudgetMessage {
-    Budget(Result<Arc<OpenRouterStrictBudget>, <OpenRouterStrictBudget as Source>::SourceError>),
+    Budget(
+        Result<Arc<OpenRouterStrictBudget>, <OpenRouterStrictBudgetSource as Source>::SourceError>,
+    ),
     State(NodeStateMessage),
 }
 
@@ -242,19 +245,19 @@ impl PanelNode for StrictBudget {
             Liveness::Open | Liveness::Shown => self
                 .system_bus
                 .subscription(|bus| {
-                    let subscription_key = management_key.clone();
-                    let inputs = subscription_key.clone();
-                    polled_subscription::<OpenRouterStrictBudget>(OnBus { bus, inputs })
-                        .with(subscription_key)
+                    polled_subscription(OpenRouterStrictBudgetSource {
+                        system_bus: bus,
+                        key_file: management_key.clone(),
+                    })
                 })
-                .map(|(_management_key, delivery)| StrictBudgetMessage::Budget(delivery)),
+                .map(StrictBudgetMessage::Budget),
         }
     }
 }
 
 impl CardedNode for StrictBudget {
     fn name(&self) -> NodeName {
-        NodeName::fixed(OpenRouterStrictBudget::NAME)
+        NodeName::fixed(OpenRouterStrictBudgetSource::NAME)
     }
 
     fn hover_card<'node>(

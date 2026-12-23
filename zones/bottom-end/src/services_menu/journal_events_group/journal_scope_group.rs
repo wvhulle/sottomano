@@ -25,7 +25,7 @@ use sottomano_surfaces::{
 };
 use sottomano_system_readings::{
     Source,
-    systemd_units_journal::{SystemdUnitScope, journal_service_errors::ServiceErrorEntry},
+    systemd_units_journal::{SystemdUnitScope, journal_service_errors::ServiceErrorEntriesSource},
 };
 use sottomano_toml_config::Config;
 
@@ -84,7 +84,7 @@ impl From<SystemdUnitScope> for JournalScopeGroup {
             service_errors: ServiceErrorLog {
                 unit_scope,
                 entries: LatestSourceValue::default(),
-                state: row_state(Vec::<ServiceErrorEntry>::NAME),
+                state: row_state(ServiceErrorEntriesSource::NAME),
             },
             coredumps: CoredumpLog {
                 unit_scope,

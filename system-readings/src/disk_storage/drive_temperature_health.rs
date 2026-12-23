@@ -45,7 +45,7 @@ pub struct DriveHealth {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct DriveHealthInputs {
+pub struct DriveHealthSource {
     pub disk: KernelDevice,
     pub sensor: SensorConfig,
 }
@@ -122,33 +122,30 @@ impl DriveTemperature {
     }
 }
 
-impl Source for DriveHealth {
+impl Source for DriveHealthSource {
+    type Value = DriveHealth;
     type SourceError = FileReadError;
-    type SourceInputs = DriveHealthInputs;
 
     const NAME: &'static str = "Drive health";
 }
 
-impl PolledSource for DriveHealth {
+impl PolledSource for DriveHealthSource {
     const POLL_PERIOD: Duration = DRIVE_HEALTH_POLLING;
 
     type PollState = ();
 
-    async fn poll(
-        inputs: &Self::SourceInputs,
-        _poll_state: &mut (),
-    ) -> Result<Self, Self::SourceError> {
-        let inputs: Self::SourceInputs = inputs.clone();
-        blocking_poll(move || read_drive_health(&inputs)).await
+    async fn poll(&self, _poll_state: &mut ()) -> Result<DriveHealth, Self::SourceError> {
+        let source = self.clone();
+        blocking_poll(move || read_drive_health(&source)).await
     }
 }
 
-fn read_drive_health(inputs: &DriveHealthInputs) -> Result<DriveHealth, FileReadError> {
-    let disk = &inputs.disk;
+fn read_drive_health(source: &DriveHealthSource) -> Result<DriveHealth, FileReadError> {
+    let disk = &source.disk;
     let controller = disk.device().and_then(|device| device.parent());
     let discovery = BlockFilesystemDiscovery::read_mountinfo()?;
     let sensor_choice = if discovery.root_disks().contains(disk) {
-        inputs.sensor.sensor.clone()
+        source.sensor.sensor.clone()
     } else {
         SensorChoice::Automatic
     };
@@ -178,7 +175,7 @@ fn read_drive_health(inputs: &DriveHealthInputs) -> Result<DriveHealth, FileRead
                 .map(HwmonChip::device_chips)
                 .unwrap_or_default(),
         ),
-        overrides: inputs.sensor.overrides(),
+        overrides: source.sensor.overrides(),
         errors,
     })
 }

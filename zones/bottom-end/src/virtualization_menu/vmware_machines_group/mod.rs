@@ -22,9 +22,11 @@ use sottomano_system_commands::{
 };
 use sottomano_system_readings::{
     Source,
-    container_family_snapshots::{FamilyDetails, FamilyListings},
     guest_machine_sizing::{GuestCoreCount, GuestMemorySize},
-    vmware_machines::{VmwareGuestOs, VmwareMachine, VmwareMachineListing, VmwareMachineProbe},
+    vmware_machines::{
+        VmwareGuestOs, VmwareMachine, VmwareMachineListing, VmwareMachineListingsSource,
+        VmwareMachineProbe, VmwareMachineProbeSource, VmwareMachinesSource,
+    },
 };
 
 use crate::virtualization_menu::{
@@ -87,9 +89,9 @@ fn detailed_sections<Detail: Source>(
 }
 
 impl ContainerFamily for VmwareFamily {
-    type Probe = VmwareMachineProbe;
-    type Listings = FamilyListings<VmwareMachineListing>;
-    type Detail = FamilyDetails<VmwareMachine>;
+    type Probe = VmwareMachineProbeSource;
+    type Listings = VmwareMachineListingsSource;
+    type Detail = VmwareMachinesSource;
     type Member = VmwareMember;
     type PowerRequest = PathBuf;
 
@@ -104,20 +106,20 @@ impl ContainerFamily for VmwareFamily {
     }
 
     fn probe_subscription() -> Subscription<ContainerFamilyMessage<Self>> {
-        polled_subscription::<Self::Probe>(()).map(ContainerFamilyMessage::Probe)
+        polled_subscription(VmwareMachineProbeSource).map(ContainerFamilyMessage::Probe)
     }
 
     fn listings_subscription() -> Subscription<ContainerFamilyMessage<Self>> {
-        polled_subscription::<Self::Listings>(()).map(ContainerFamilyMessage::Listings)
+        polled_subscription(VmwareMachineListingsSource).map(ContainerFamilyMessage::Listings)
     }
 
     fn detail_subscription() -> Subscription<ContainerFamilyMessage<Self>> {
-        polled_subscription::<Self::Detail>(()).map(ContainerFamilyMessage::Detail)
+        polled_subscription(VmwareMachinesSource).map(ContainerFamilyMessage::Detail)
     }
 
     fn receive_probe(
         probe: &mut LatestSourceValue<Self::Probe>,
-        outcome: Result<Arc<Self::Probe>, <Self::Probe as Source>::SourceError>,
+        outcome: Result<Arc<<Self::Probe as Source>::Value>, <Self::Probe as Source>::SourceError>,
         clock: Clock,
     ) {
         probe.receive_polled(outcome, clock);
@@ -125,7 +127,10 @@ impl ContainerFamily for VmwareFamily {
 
     fn receive_listings(
         listings: &mut LatestSourceValue<Self::Listings>,
-        outcome: Result<Arc<Self::Listings>, <Self::Listings as Source>::SourceError>,
+        outcome: Result<
+            Arc<<Self::Listings as Source>::Value>,
+            <Self::Listings as Source>::SourceError,
+        >,
         clock: Clock,
     ) {
         listings.receive_polled(outcome, clock);
@@ -133,7 +138,10 @@ impl ContainerFamily for VmwareFamily {
 
     fn receive_detail(
         detail: &mut LatestSourceValue<Self::Detail>,
-        outcome: Result<Arc<Self::Detail>, <Self::Detail as Source>::SourceError>,
+        outcome: Result<
+            Arc<<Self::Detail as Source>::Value>,
+            <Self::Detail as Source>::SourceError,
+        >,
         clock: Clock,
     ) {
         detail.receive_polled(outcome, clock);
@@ -144,22 +152,14 @@ impl ContainerFamily for VmwareFamily {
     }
 
     fn members(
-        listings: &FamilyListings<VmwareMachineListing>,
-        detail: &LatestSourceValue<FamilyDetails<VmwareMachine>>,
+        listings: &Vec<VmwareMachineListing>,
+        detail: &LatestSourceValue<VmwareMachinesSource>,
     ) -> Vec<VmwareMember> {
         match detail.get() {
-            Some(detail) if !detail.details.is_empty() => detail
-                .details
-                .iter()
-                .cloned()
-                .map(VmwareMember::Detailed)
-                .collect(),
-            Some(_) | None => listings
-                .listings
-                .iter()
-                .cloned()
-                .map(VmwareMember::Listed)
-                .collect(),
+            Some(detail) if !detail.is_empty() => {
+                detail.iter().cloned().map(VmwareMember::Detailed).collect()
+            }
+            Some(_) | None => listings.iter().cloned().map(VmwareMember::Listed).collect(),
         }
     }
 

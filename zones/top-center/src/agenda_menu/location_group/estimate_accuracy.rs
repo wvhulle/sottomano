@@ -30,6 +30,7 @@ use sottomano_surfaces::{
     localized_text::localized_quantities::Quantity,
     shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_figures},
 };
+use sottomano_system_readings::weather::situo_location_fix::LocationUpdateSource;
 use sottomano_toml_config::Config;
 use uom::{fmt::DisplayStyle::Abbreviation, si::length::meter};
 
@@ -163,7 +164,7 @@ pub struct EstimateAccuracy {
 
 impl PanelNode for EstimateAccuracy {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<LocationUpdate>;
+    type FromParent<'parent> = &'parent LatestSourceValue<LocationUpdateSource>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -176,7 +177,7 @@ impl PanelNode for EstimateAccuracy {
     ) -> Element<'node, NodeStateMessage> {
         fn value_view<'node>(
             config: &'node Config,
-            location: &'node LatestSourceValue<LocationUpdate>,
+            location: &'node LatestSourceValue<LocationUpdateSource>,
         ) -> Element<'node, NodeStateMessage> {
             NodeValue::from(location)
                 .unlisted_while_missing()
@@ -195,7 +196,7 @@ impl PanelNode for EstimateAccuracy {
 
         fn icon_view<'node>(
             config: &Config,
-            _location: &LatestSourceValue<LocationUpdate>,
+            _location: &LatestSourceValue<LocationUpdateSource>,
         ) -> Element<'node, NodeStateMessage> {
             IconGlyph::from(Phosphor::Crosshair(Weight::Regular))
                 .view(config.theme.font.icon_size_px, text_color)

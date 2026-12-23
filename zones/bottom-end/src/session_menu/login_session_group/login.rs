@@ -30,8 +30,8 @@ use sottomano_surfaces::{
 use sottomano_system_readings::{
     Source,
     login_session_presence::logind_session_facts::{
-        GreeterProgram, LeaderName, SessionGreeter, SessionIdentity, SessionIdleness, SessionInfo,
-        SessionProcesses,
+        GreeterProgram, LeaderName, SessionGreeter, SessionIdentity, SessionIdentitySource,
+        SessionIdleness, SessionInfo, SessionInfoSource, SessionProcesses,
     },
     system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
@@ -128,14 +128,14 @@ fn session_processes_section(session_processes: &SessionProcesses) -> SectionBod
 }
 
 pub struct LoginRow {
-    pub session: LatestSourceValue<SessionInfo>,
+    pub session: LatestSourceValue<SessionInfoSource>,
     pub state: IndicatorState,
     pub system_bus: BusLink<SystemBus>,
 }
 
 #[derive(Debug, Clone)]
 pub enum LoginMessage {
-    Session(Box<Result<Arc<SessionInfo>, <SessionInfo as Source>::SourceError>>),
+    Session(Box<Result<Arc<SessionInfo>, <SessionInfoSource as Source>::SourceError>>),
     State(NodeStateMessage),
 }
 
@@ -147,7 +147,7 @@ impl From<NodeStateMessage> for LoginMessage {
 
 impl PanelNode for LoginRow {
     type Message = LoginMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<SessionIdentity>;
+    type FromParent<'parent> = &'parent LatestSourceValue<SessionIdentitySource>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -160,7 +160,7 @@ impl PanelNode for LoginRow {
     ) -> Element<'node, LoginMessage> {
         fn value_view<'node>(
             config: &'node Config,
-            session_identity: &'node LatestSourceValue<SessionIdentity>,
+            session_identity: &'node LatestSourceValue<SessionIdentitySource>,
         ) -> Element<'node, LoginMessage> {
             NodeValue::from(session_identity).view(config, |identity| {
                 if identity.login_manager.is_empty() {
@@ -218,7 +218,7 @@ impl PanelNode for LoginRow {
         match self.state.liveness(parent_state) {
             Liveness::Open => self
                 .system_bus
-                .subscription(pushed_subscription::<SessionInfo>)
+                .subscription(|system_bus| pushed_subscription(SessionInfoSource { system_bus }))
                 .map(|delivery| LoginMessage::Session(Box::new(delivery))),
             Liveness::Shown | Liveness::Closed => Subscription::none(),
         }

@@ -24,15 +24,17 @@ use sottomano_surfaces::{
         engaged_looks::status_glyph, menu_row_metrics::menu_metrics, status_look::StatusLook,
     },
 };
-use sottomano_system_readings::systemd_units_journal::journal_bus_daemon_warnings::BusDaemonWarning;
+use sottomano_system_readings::systemd_units_journal::journal_bus_daemon_warnings::{
+    BusDaemonWarning, BusDaemonWarningsSource,
+};
 use sottomano_toml_config::Config;
 
 pub const BUS_DAEMON_WARNINGS_NAME: &str = "Bus daemon warnings";
 
 #[derive(Clone, Copy)]
 pub struct DaemonWarningsFromParent<'parent> {
-    pub session_daemon: &'parent LatestSourceValue<Vec<BusDaemonWarning>>,
-    pub system_daemon: &'parent LatestSourceValue<Vec<BusDaemonWarning>>,
+    pub session_daemon: &'parent LatestSourceValue<BusDaemonWarningsSource>,
+    pub system_daemon: &'parent LatestSourceValue<BusDaemonWarningsSource>,
 }
 
 impl<'parent> DaemonWarningsFromParent<'parent> {

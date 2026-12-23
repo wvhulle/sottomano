@@ -2,7 +2,9 @@ use std::sync::Arc;
 
 use sottomano_panel_nodes::group_indicators::node_tree::BusLink;
 use sottomano_system_readings::{
-    desktop_windows_apps::application_menu_nodes::MenuItemId,
+    desktop_windows_apps::{
+        application_menu_nodes::MenuItemId, status_notifier_tray::TrayItemsSource,
+    },
     system_protocol_clients::dbus_desktop_buses::SessionBus,
 };
 mod tray_host_commands;
@@ -65,7 +67,7 @@ pub struct TrayFromParent<'parent> {
 }
 
 pub struct TrayGroup {
-    pub items: LatestSourceValue<Vec<TrayItem>>,
+    pub items: LatestSourceValue<TrayItemsSource>,
     pub pixmap_handles: PixmapHandles,
     pub host: TrayHostConnection,
     pub rows: BTreeMap<String, TrayItemRow>,

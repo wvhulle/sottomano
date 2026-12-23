@@ -6,7 +6,12 @@ use sottomano_surfaces::{
     background_runtime::background_work::push_polled_subscription,
     hover_cards::hover_card_body::shown_hover_card::HoverCard,
 };
-use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SystemBus;
+use sottomano_system_readings::{
+    screen_brightness_color::{
+        clight_auto_brightness::AutoBrightnessSource, clightd_backlight::BacklightsSource,
+    },
+    system_protocol_clients::dbus_desktop_buses::SystemBus,
+};
 mod auto_brightness;
 mod backlight;
 mod backlight_sliders;
@@ -41,12 +46,7 @@ use sottomano_surfaces::{
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::menu_row_metrics::menu_metrics,
 };
-use sottomano_system_readings::{
-    Source,
-    screen_brightness_color::{
-        clight_auto_brightness::AutoBrightness, clightd_backlight::Backlight,
-    },
-};
+use sottomano_system_readings::{Source, screen_brightness_color::clightd_backlight::Backlight};
 use sottomano_toml_config::Config;
 
 use self::{
@@ -55,7 +55,7 @@ use self::{
 };
 
 pub struct MonitorGroup {
-    pub backlights: LatestSourceValue<Vec<Backlight>>,
+    pub backlights: LatestSourceValue<BacklightsSource>,
     pub backlight_sliders: BacklightSliders,
     pub auto_brightness: AutoBrightnessSwitch,
     pub state: GroupState,
@@ -64,7 +64,7 @@ pub struct MonitorGroup {
 
 #[derive(Debug, Clone)]
 pub enum MonitorMessage {
-    Backlights(Result<Arc<Vec<Backlight>>, <Vec<Backlight> as Source>::SourceError>),
+    Backlights(Result<Arc<Vec<Backlight>>, <BacklightsSource as Source>::SourceError>),
     BacklightSliders(BacklightSlidersMessage),
     AutoBrightness(AutoBrightnessMessage),
     State(NodeStateMessage),
@@ -90,7 +90,9 @@ impl Default for MonitorGroup {
                 session_bus: BusLink::Connecting,
                 system_bus: BusLink::Connecting,
                 toggle: ToggleControl::default(),
-                state: IndicatorState::from(state.row_key(&NodeName::fixed(AutoBrightness::NAME))),
+                state: IndicatorState::from(
+                    state.row_key(&NodeName::fixed(AutoBrightnessSource::NAME)),
+                ),
             },
             state,
         }
@@ -400,7 +402,9 @@ impl PanelNode for MonitorGroup {
     ) -> Subscription<MonitorMessage> {
         Subscription::batch([
             self.system_bus
-                .subscription(push_polled_subscription::<Vec<Backlight>>)
+                .subscription(|system_bus| {
+                    push_polled_subscription(BacklightsSource { system_bus })
+                })
                 .map(MonitorMessage::Backlights),
             self.backlight_sliders
                 .subscription(config, &self.state)

@@ -15,17 +15,21 @@ use crate::{
     },
 };
 
-impl Source for Vec<ServiceErrorEntry> {
+#[derive(Debug, Clone, Hash)]
+pub struct ServiceErrorEntriesSource;
+
+impl Source for ServiceErrorEntriesSource {
+    type Value = Vec<ServiceErrorEntry>;
     type SourceError = JournalFollowError;
-    type SourceInputs = ();
 
     const NAME: &'static str = "Service errors";
 }
 
-impl PushedSource for Vec<ServiceErrorEntry> {
+impl PushedSource for ServiceErrorEntriesSource {
     fn pushed_values(
-        _key: (),
-    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        self,
+    ) -> impl FusedStream<Item = Result<Vec<ServiceErrorEntry>, Self::SourceError>> + Send + 'static
+    {
         journal_windows::<ServiceErrorEntry>(()).fuse()
     }
 }

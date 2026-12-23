@@ -24,7 +24,7 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::battery_power_profiles::{
-    power_profiles_daemon::Profile, upower_battery_state::Battery,
+    power_profiles_daemon::Profile, upower_battery_state::BatterySource,
 };
 use sottomano_toml_config::{Config, severity::Severity};
 
@@ -36,7 +36,7 @@ use crate::hardware_menu::power_group::{
 };
 
 pub fn battery_time(
-    battery: &LatestSourceValue<Battery>,
+    battery: &LatestSourceValue<BatterySource>,
     charge_curve: &BatteryTimeIndicator,
     profile: &PowerProfileControl,
 ) -> Option<BatteryTime> {
@@ -65,7 +65,7 @@ pub struct BatteryTimeLeft {
 
 impl BatteryTimeLeft {
     pub fn presence(
-        battery: &LatestSourceValue<Battery>,
+        battery: &LatestSourceValue<BatterySource>,
         charge_curve: &BatteryTimeIndicator,
         profile: &PowerProfileControl,
     ) -> Presence {

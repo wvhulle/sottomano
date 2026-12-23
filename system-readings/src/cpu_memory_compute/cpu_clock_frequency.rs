@@ -156,15 +156,16 @@ impl CpuClock {
     }
 }
 
-impl Source for CpuClock {
+#[derive(Debug, Clone, Hash)]
+pub struct CpuClockSource;
+
+impl Source for CpuClockSource {
+    type Value = CpuClock;
     type SourceError = FileReadError;
-    type SourceInputs = ();
 
     const NAME: &'static str = "CPU clock";
 
-    fn gate(
-        (): &Self::SourceInputs,
-    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+    fn gate(&self) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
         stream::once(async {
             match spawn_blocking(core_freqs).await {
                 Ok(cores) if !cores.is_empty() => Ok(()),
@@ -174,15 +175,15 @@ impl Source for CpuClock {
     }
 }
 
-impl PolledSource for CpuClock {
+impl PolledSource for CpuClockSource {
     const POLL_PERIOD: Duration = CPU_CLOCK_POLLING;
 
     type PollState = PreparedOnce<ClockProbe>;
 
     async fn poll(
-        (): &Self::SourceInputs,
+        &self,
         clock_probe: &mut PreparedOnce<ClockProbe>,
-    ) -> Result<Self, Self::SourceError> {
+    ) -> Result<CpuClock, Self::SourceError> {
         blocking_poll_carrying(clock_probe, |clock_probe| {
             read_cpu_clock(clock_probe.prepared_with(|| ClockProbe {
                 topology: CpuTopology::detect(),

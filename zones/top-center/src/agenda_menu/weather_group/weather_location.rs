@@ -3,7 +3,6 @@ use corredo::{
     theming::text_color,
 };
 use iced::{Element, widget::Space};
-use situo_location_proxy::LocationUpdate;
 use sottomano_panel_nodes::group_indicators::node_tree::{
     CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, NodeValue,
     PanelItem, PanelNode,
@@ -23,7 +22,7 @@ use sottomano_surfaces::{
     localized_text::localized_quantities::Quantity,
     shell_theme::menu_row_metrics::menu_metrics,
 };
-use sottomano_system_readings::Source;
+use sottomano_system_readings::{Source, weather::situo_location_fix::LocationUpdateSource};
 use sottomano_toml_config::Config;
 
 pub struct WeatherLocation {
@@ -32,7 +31,7 @@ pub struct WeatherLocation {
 
 impl PanelNode for WeatherLocation {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<LocationUpdate>;
+    type FromParent<'parent> = &'parent LatestSourceValue<LocationUpdateSource>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -45,7 +44,7 @@ impl PanelNode for WeatherLocation {
     ) -> Element<'node, NodeStateMessage> {
         fn value_view<'node>(
             config: &'node Config,
-            location: &'node LatestSourceValue<LocationUpdate>,
+            location: &'node LatestSourceValue<LocationUpdateSource>,
         ) -> Element<'node, NodeStateMessage> {
             NodeValue::from(location).view(config, |_| Space::new().into())
         }
@@ -83,7 +82,7 @@ impl PanelNode for WeatherLocation {
 
 impl CardedNode for WeatherLocation {
     fn name(&self) -> NodeName {
-        NodeName::fixed(LocationUpdate::NAME)
+        NodeName::fixed(LocationUpdateSource::NAME)
     }
 
     fn hover_card<'node>(

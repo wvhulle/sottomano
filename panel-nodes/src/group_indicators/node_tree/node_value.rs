@@ -58,8 +58,8 @@ pub enum NodeValue<'node, Value> {
     Valueless,
 }
 
-impl<'node, Value: Source> From<&'node LatestSourceValue<Value>> for NodeValue<'node, Value> {
-    fn from(latest: &'node LatestSourceValue<Value>) -> Self {
+impl<'node, S: Source> From<&'node LatestSourceValue<S>> for NodeValue<'node, S::Value> {
+    fn from(latest: &'node LatestSourceValue<S>) -> Self {
         match latest {
             LatestSourceValue::Current { value, .. } => NodeValue::Fresh(value),
             LatestSourceValue::Stale { value, .. } => NodeValue::Stale(value),

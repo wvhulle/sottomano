@@ -1,17 +1,19 @@
-use std::{collections::BTreeMap, sync::Arc};
+use std::collections::BTreeMap;
 
 use iced::Subscription;
 use sottomano_surfaces::{
-    background_runtime::{background_work::push_polled_subscription, clock::Clock},
+    background_runtime::{
+        background_work::{SourceDelivery, push_polled_subscription},
+        clock::Clock,
+    },
     hover_cards::latest_source_value::LatestSourceValue,
 };
 use sottomano_system_readings::{
     PushPolledSource,
     ci_runner_tasks::{
-        CiRunnerTasks,
-        forgejo_runner_tasks::{ForgejoRunnerTasks, ForgejoRunnerWatch},
+        CiRunnerTasks, forgejo_runner_tasks::ForgejoRunnerTasksSource,
         systemd_service_runner_discovery::DiscoveredCiRunner,
-        woodpecker_agent_tasks::{WoodpeckerAgentTasks, WoodpeckerAgentWatch},
+        woodpecker_agent_tasks::WoodpeckerAgentTasksSource,
     },
     system_protocol_clients::journal_follow::JournalFollowError,
     systemd_units_journal::{SystemdUnitScope, service_commands::ServiceCommand},
@@ -26,21 +28,21 @@ use super::{
 pub trait CiRunnerSnapshot: PushPolledSource<SourceError = JournalFollowError> {
     const KIND: CiRunnerKind;
 
-    fn runner(&self) -> &CiRunnerTasks;
+    fn runner(value: &Self::Value) -> &CiRunnerTasks;
 
     fn runner_source_value(latest: &LatestSourceValue<Self>) -> RunnerSourceValue<'_>;
 
     fn discovered(
         scope: SystemdUnitScope,
         command: &ServiceCommand,
-    ) -> Option<DiscoveredCiRunner<Self::SourceInputs>>;
+    ) -> Option<DiscoveredCiRunner<Self>>;
 }
 
-impl CiRunnerSnapshot for WoodpeckerAgentTasks {
+impl CiRunnerSnapshot for WoodpeckerAgentTasksSource {
     const KIND: CiRunnerKind = CiRunnerKind::Woodpecker;
 
-    fn runner(&self) -> &CiRunnerTasks {
-        &self.runner
+    fn runner(value: &Self::Value) -> &CiRunnerTasks {
+        &value.runner
     }
 
     fn runner_source_value(latest: &LatestSourceValue<Self>) -> RunnerSourceValue<'_> {
@@ -50,16 +52,16 @@ impl CiRunnerSnapshot for WoodpeckerAgentTasks {
     fn discovered(
         scope: SystemdUnitScope,
         command: &ServiceCommand,
-    ) -> Option<DiscoveredCiRunner<WoodpeckerAgentWatch>> {
-        WoodpeckerAgentWatch::discovered(scope, command)
+    ) -> Option<DiscoveredCiRunner<Self>> {
+        WoodpeckerAgentTasksSource::discovered(scope, command)
     }
 }
 
-impl CiRunnerSnapshot for ForgejoRunnerTasks {
+impl CiRunnerSnapshot for ForgejoRunnerTasksSource {
     const KIND: CiRunnerKind = CiRunnerKind::Forgejo;
 
-    fn runner(&self) -> &CiRunnerTasks {
-        &self.runner
+    fn runner(value: &Self::Value) -> &CiRunnerTasks {
+        &value.runner
     }
 
     fn runner_source_value(latest: &LatestSourceValue<Self>) -> RunnerSourceValue<'_> {
@@ -69,13 +71,13 @@ impl CiRunnerSnapshot for ForgejoRunnerTasks {
     fn discovered(
         scope: SystemdUnitScope,
         command: &ServiceCommand,
-    ) -> Option<DiscoveredCiRunner<ForgejoRunnerWatch>> {
-        ForgejoRunnerWatch::discovered(scope, command)
+    ) -> Option<DiscoveredCiRunner<Self>> {
+        ForgejoRunnerTasksSource::discovered(scope, command)
     }
 }
 
 pub struct CiRunnerWatches<S: CiRunnerSnapshot> {
-    discovered_runners: Vec<DiscoveredCiRunner<S::SourceInputs>>,
+    discovered_runners: Vec<DiscoveredCiRunner<S>>,
     pub runners: BTreeMap<String, LatestSourceValue<S>>,
 }
 
@@ -91,17 +93,17 @@ impl<S: CiRunnerSnapshot> Default for CiRunnerWatches<S> {
 impl<S: CiRunnerSnapshot> CiRunnerWatches<S> {
     pub fn subscription<Message: Send + 'static>(
         &self,
-        delivered: fn(String, Result<Arc<S>, S::SourceError>) -> Message,
+        delivered: fn(String, SourceDelivery<S>) -> Message,
     ) -> Subscription<Message> {
         Subscription::batch(self.discovered_runners.iter().map(|discovered| {
-            push_polled_subscription::<S>(discovered.watch.clone())
+            push_polled_subscription(discovered.source.clone())
                 .with((discovered.label.clone(), delivered))
                 .map(|((label, delivered), fetch)| delivered(label, fetch))
         }))
     }
 
     pub fn adopt_discovered(&mut self, services: &DiscoveredSystemdServices) {
-        let discovered_runners: Vec<DiscoveredCiRunner<S::SourceInputs>> =
+        let discovered_runners: Vec<DiscoveredCiRunner<S>> =
             services.discovered(S::discovered).collect();
         self.runners.retain(|runner_label, _| {
             discovered_runners
@@ -111,12 +113,7 @@ impl<S: CiRunnerSnapshot> CiRunnerWatches<S> {
         self.discovered_runners = discovered_runners;
     }
 
-    pub fn receive(
-        &mut self,
-        runner_label: String,
-        delivery: Result<Arc<S>, S::SourceError>,
-        clock: Clock,
-    ) {
+    pub fn receive(&mut self, runner_label: String, delivery: SourceDelivery<S>, clock: Clock) {
         self.runners
             .entry(runner_label)
             .or_default()
@@ -129,7 +126,7 @@ impl<S: CiRunnerSnapshot> CiRunnerWatches<S> {
             Some(WatchedCiRunner {
                 kind: S::KIND,
                 runner_label: discovered.label.as_str(),
-                runner: latest.get()?.runner(),
+                runner: S::runner(latest.get()?),
                 source: S::runner_source_value(latest),
             })
         })

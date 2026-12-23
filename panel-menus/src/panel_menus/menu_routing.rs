@@ -16,7 +16,10 @@ use sottomano_panel_nodes::{
     group_menus::group_menu_state::StoredNodeStates,
 };
 use sottomano_surfaces::background_runtime::{background_work::pushed_subscription, clock::Clock};
-use sottomano_system_readings::{Source, system_protocol_clients::dbus_desktop_buses::SystemBus};
+use sottomano_system_readings::{
+    Source, system_protocol_clients::dbus_desktop_buses::SystemBus,
+    weather::situo_location_fix::LocationUpdateSource,
+};
 use sottomano_toml_config::Config;
 use sottomano_top_center_zone::{
     TopCenterMessage,
@@ -44,7 +47,7 @@ use super::PanelMenus;
 
 #[derive(Debug, Clone)]
 pub enum PanelMenusMessage {
-    Location(Result<Arc<LocationUpdate>, <LocationUpdate as Source>::SourceError>),
+    Location(Result<Arc<LocationUpdate>, <LocationUpdateSource as Source>::SourceError>),
     TopStart(TopStartMessage),
     TopCenter(TopCenterMessage),
     TopEnd(TopEndMessage),
@@ -268,8 +271,10 @@ impl PanelMenus {
         system_bus: &SystemBus,
     ) -> Subscription<PanelMenusMessage> {
         Subscription::batch([
-            pushed_subscription::<LocationUpdate>(system_bus.clone())
-                .map(PanelMenusMessage::Location),
+            pushed_subscription(LocationUpdateSource {
+                system_bus: system_bus.clone(),
+            })
+            .map(PanelMenusMessage::Location),
             self.top_end
                 .display
                 .bus_subscription(system_bus)

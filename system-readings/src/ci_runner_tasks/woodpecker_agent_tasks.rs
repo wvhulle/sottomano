@@ -124,12 +124,6 @@ pub struct WoodpeckerAgentTasks {
     pub runner: CiRunnerTasks,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct WoodpeckerAgentWatch {
-    pub varz_url: String,
-    pub engine_socket: PathBuf,
-}
-
 fn joined_agent_tasks(
     varz: &AgentVarz,
     engine_read: Result<EngineContainers, EngineReadError>,
@@ -160,9 +154,15 @@ fn unreachable_agent(failure: http_json_client::Error) -> CiRunnerTasks {
     }
 }
 
-impl Source for WoodpeckerAgentTasks {
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct WoodpeckerAgentTasksSource {
+    pub varz_url: String,
+    pub engine_socket: PathBuf,
+}
+
+impl Source for WoodpeckerAgentTasksSource {
+    type Value = WoodpeckerAgentTasks;
     type SourceError = JournalFollowError;
-    type SourceInputs = WoodpeckerAgentWatch;
 
     const NAME: &'static str = "Woodpecker agent tasks";
 }
@@ -173,38 +173,38 @@ pub struct AgentSampler {
     http_client: HttpJsonClient,
 }
 
-impl PushPolledSource for WoodpeckerAgentTasks {
+impl PushPolledSource for WoodpeckerAgentTasksSource {
     type PollState = AgentSampler;
 
     fn change_triggers(
-        _watch: &Self::SourceInputs,
+        &self,
     ) -> impl FusedStream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
         running_set_triggers().fuse()
     }
 
     async fn poll(
-        watch: &Self::SourceInputs,
+        &self,
         agent_sampler: &mut AgentSampler,
-    ) -> Result<Self, Self::SourceError> {
+    ) -> Result<WoodpeckerAgentTasks, Self::SourceError> {
         let engine_read = agent_sampler
             .engine
-            .prepared_with(|| EngineSampler::new(watch.engine_socket.clone()))
+            .prepared_with(|| EngineSampler::new(self.engine_socket.clone()))
             .sample()
             .await;
-        let runner = fetch_agent_varz(&agent_sampler.http_client, &watch.varz_url)
+        let runner = fetch_agent_varz(&agent_sampler.http_client, &self.varz_url)
             .await
             .map_or_else(unreachable_agent, |varz| {
-                joined_agent_tasks(&varz, engine_read, &watch.engine_socket)
+                joined_agent_tasks(&varz, engine_read, &self.engine_socket)
             });
         Ok(WoodpeckerAgentTasks { runner })
     }
 
-    fn poll_period(&self) -> Duration {
+    fn poll_period(_value: &Self::Value) -> Duration {
         ENGINE_POLL_PERIOD
     }
 
-    fn sampling_need(&self) -> SamplingNeed {
-        self.runner.sampling_need()
+    fn sampling_need(value: &Self::Value) -> SamplingNeed {
+        value.runner.sampling_need()
     }
 }
 

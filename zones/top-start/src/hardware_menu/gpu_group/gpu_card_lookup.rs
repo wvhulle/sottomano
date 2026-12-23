@@ -6,7 +6,7 @@ use sottomano_surfaces::{
     },
     indicator_group_identity::NodeName,
 };
-use sottomano_system_readings::cpu_memory_compute::pci_gpu_samples::GpuDiscovery;
+use sottomano_system_readings::cpu_memory_compute::pci_gpu_samples::GpuDiscoverySource;
 use sottomano_toml_config::Config;
 
 use super::{gpu_card::GpuCard, gpu_load::GpuLoadFromParent};
@@ -14,7 +14,7 @@ use super::{gpu_card::GpuCard, gpu_load::GpuLoadFromParent};
 impl GpuCard {
     pub fn card(
         &self,
-        discovery: &LatestSourceValue<GpuDiscovery>,
+        discovery: &LatestSourceValue<GpuDiscoverySource>,
         row: &NodeName,
         config: &Config,
         clock: Clock,

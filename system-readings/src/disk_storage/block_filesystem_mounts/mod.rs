@@ -78,23 +78,26 @@ pub struct BlockFilesystemDiscovery {
     pub drive_models: BTreeMap<KernelDevice, String>,
 }
 
-impl Source for BlockFilesystemDiscovery {
+#[derive(Debug, Clone, Hash)]
+pub struct BlockFilesystemDiscoverySource;
+
+impl Source for BlockFilesystemDiscoverySource {
+    type Value = BlockFilesystemDiscovery;
     type SourceError = FileReadError;
-    type SourceInputs = ();
 
     const NAME: &'static str = "Mounted filesystems";
 }
 
-impl PolledSource for BlockFilesystemDiscovery {
+impl PolledSource for BlockFilesystemDiscoverySource {
     const POLL_PERIOD: Duration = BLOCK_FILESYSTEM_DISCOVERY_POLLING;
 
     type PollState = ();
 
     async fn poll(
-        (): &Self::SourceInputs,
+        &self,
         _poll_state: &mut (),
-    ) -> Result<Self, Self::SourceError> {
-        blocking_poll(Self::read_mountinfo).await
+    ) -> Result<BlockFilesystemDiscovery, Self::SourceError> {
+        blocking_poll(BlockFilesystemDiscovery::read_mountinfo).await
     }
 }
 

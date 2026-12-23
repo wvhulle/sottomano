@@ -23,14 +23,18 @@ use sottomano_surfaces::{
         themed_text::panel_text,
     },
 };
+use sottomano_system_readings::clamav_protection::{
+    lazaret_dbus_signature_database::DatabaseReadingSource,
+    lazaret_dbus_updater_state::UpdaterStateSource,
+};
 use sottomano_toml_config::{Config, severity::Severity};
 
 pub const SIGNATURE_FRESHNESS_NAME: &str = "Signature freshness";
 
 #[derive(Clone, Copy)]
 pub struct FreshnessReadings<'parent> {
-    pub database: &'parent LatestSourceValue<DatabaseReading>,
-    pub updater: &'parent LatestSourceValue<UpdaterState>,
+    pub database: &'parent LatestSourceValue<DatabaseReadingSource>,
+    pub updater: &'parent LatestSourceValue<UpdaterStateSource>,
 }
 
 pub struct SignatureFreshnessIndicator {

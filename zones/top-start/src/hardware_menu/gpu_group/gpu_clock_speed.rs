@@ -29,7 +29,8 @@ use sottomano_surfaces::{
 use sottomano_system_readings::{
     Source,
     cpu_memory_compute::pci_gpu_samples::{
-        GpuClockSpeed, GpuClocks, GpuFanDuty, GpuPerformanceState, GpuThrottleReason,
+        GpuClockSpeed, GpuClocks, GpuClocksSource, GpuFanDuty, GpuPerformanceState,
+        GpuThrottleReason,
     },
 };
 use sottomano_toml_config::Config;
@@ -106,13 +107,13 @@ fn throttle_reason_text(reason: GpuThrottleReason) -> &'static str {
 }
 
 pub struct GpuCoreClock {
-    pub clocks: LatestSourceValue<GpuClocks>,
+    pub clocks: LatestSourceValue<GpuClocksSource>,
     pub state: IndicatorState,
 }
 
 #[derive(Debug, Clone)]
 pub enum GpuCoreClockMessage {
-    Clocks(Result<Arc<GpuClocks>, <GpuClocks as Source>::SourceError>),
+    Clocks(Result<Arc<GpuClocks>, <GpuClocksSource as Source>::SourceError>),
     State(NodeStateMessage),
 }
 

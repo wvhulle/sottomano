@@ -1,6 +1,7 @@
-use situo_location_proxy::{FixOrigin, LocationUpdate};
+use situo_location_proxy::FixOrigin;
 use sottomano_panel_nodes::group_indicators::node_tree::{CardedNode, NodeValue};
 use sottomano_surfaces::hover_cards::hover_card_body::shown_hover_card::HoverCard;
+use sottomano_system_readings::weather::situo_location_fix::LocationUpdateSource;
 mod estimate_accuracy;
 mod location_source;
 mod location_updates;
@@ -79,7 +80,7 @@ impl Default for LocationGroup {
         Self {
             system_bus: BusLink::Connecting,
             location_source: LocationSource {
-                state: row_state(LocationUpdate::NAME),
+                state: row_state(LocationUpdateSource::NAME),
             },
             place_fix: PlaceFix {
                 state: row_state("Place"),
@@ -105,7 +106,7 @@ impl LocationGroup {
     #[must_use]
     pub fn rows_view<'node>(
         &'node self,
-        location: &'node LatestSourceValue<LocationUpdate>,
+        location: &'node LatestSourceValue<LocationUpdateSource>,
         config: &'node Config,
         clock: Clock,
         layout: MenuRowLayout,
@@ -216,7 +217,7 @@ impl LocationGroup {
     #[must_use]
     pub fn presence_of_radio_estimate(
         &self,
-        location: &LatestSourceValue<LocationUpdate>,
+        location: &LatestSourceValue<LocationUpdateSource>,
     ) -> Presence {
         match NodeValue::from(location).unlisted_while_missing() {
             NodeValue::Fresh(fix) | NodeValue::Stale(fix) => match fix.fix.origin {
@@ -231,7 +232,7 @@ impl LocationGroup {
     #[must_use]
     pub fn presence_of_location_source(
         &self,
-        location: &LatestSourceValue<LocationUpdate>,
+        location: &LatestSourceValue<LocationUpdateSource>,
     ) -> Presence {
         match NodeValue::from(location) {
             NodeValue::Missing(cause) => cause.presence(),
@@ -242,7 +243,7 @@ impl LocationGroup {
     #[must_use]
     pub fn presence_of_estimate_accuracy(
         &self,
-        location: &LatestSourceValue<LocationUpdate>,
+        location: &LatestSourceValue<LocationUpdateSource>,
     ) -> Presence {
         match NodeValue::from(location).unlisted_while_missing() {
             NodeValue::Fresh(fix) | NodeValue::Stale(fix) => match fix.fix.origin {
@@ -257,7 +258,7 @@ impl LocationGroup {
     #[must_use]
     pub fn presence_of_location_updates(
         &self,
-        location: &LatestSourceValue<LocationUpdate>,
+        location: &LatestSourceValue<LocationUpdateSource>,
     ) -> Presence {
         match NodeValue::from(location).unlisted_while_missing() {
             NodeValue::Missing(cause) => cause.presence(),
@@ -266,7 +267,10 @@ impl LocationGroup {
     }
 
     #[must_use]
-    pub fn presence_of_place_fix(&self, location: &LatestSourceValue<LocationUpdate>) -> Presence {
+    pub fn presence_of_place_fix(
+        &self,
+        location: &LatestSourceValue<LocationUpdateSource>,
+    ) -> Presence {
         match NodeValue::from(location).unlisted_while_missing() {
             NodeValue::Missing(cause) => cause.presence(),
             NodeValue::Fresh(_) | NodeValue::Stale(_) | NodeValue::Valueless => Presence::Listed,
@@ -277,7 +281,7 @@ impl LocationGroup {
 impl PanelNode for LocationGroup {
     type Message = LocationMessage;
     type FromParent<'parent> = ();
-    type ParentState<'parent> = &'parent LatestSourceValue<LocationUpdate>;
+    type ParentState<'parent> = &'parent LatestSourceValue<LocationUpdateSource>;
 
     fn view<'node>(
         &'node self,
@@ -453,7 +457,7 @@ impl LocationGroup {
     #[must_use]
     pub fn card(
         &self,
-        location: &LatestSourceValue<LocationUpdate>,
+        location: &LatestSourceValue<LocationUpdateSource>,
         config: &Config,
         clock: Clock,
         row: &NodeName,

@@ -115,15 +115,16 @@ impl ExitNodeChoices {
     }
 }
 
-impl Source for TailscaleExitNodes {
+#[derive(Debug, Clone, Hash)]
+pub struct TailscaleExitNodesSource;
+
+impl Source for TailscaleExitNodesSource {
+    type Value = TailscaleExitNodes;
     type SourceError = Error;
-    type SourceInputs = ();
 
     const NAME: &'static str = "Tailscale exit nodes";
 
-    fn gate(
-        (): &Self::SourceInputs,
-    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+    fn gate(&self) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
         stream::once(shell_command_output::program_availability("tailscale")).map(|availability| {
             match availability {
                 Availability::Available => Ok(()),
@@ -132,27 +133,18 @@ impl Source for TailscaleExitNodes {
                         program: "tailscale".to_owned(),
                     }))
                 }
-                .map(|_: Self| ()),
+                .map(|_: TailscaleExitNodes| ()),
             }
         })
     }
 }
 
-impl PolledSource for TailscaleExitNodes {
+impl PolledSource for TailscaleExitNodesSource {
     const POLL_PERIOD: Duration = TAILSCALE_EXIT_NODES_POLLING;
 
     type PollState = ();
 
-    async fn poll(
-        (): &Self::SourceInputs,
-        _poll_state: &mut (),
-    ) -> Result<Self, Self::SourceError> {
-        Self::poll(()).await
-    }
-}
-
-impl TailscaleExitNodes {
-    async fn poll(_key: ()) -> Result<Self, Error> {
+    async fn poll(&self, _poll_state: &mut ()) -> Result<TailscaleExitNodes, Self::SourceError> {
         let status_json = shell_command_output::output("tailscale", &["status", "--json"]).await?;
         let status: TailscaleStatusJson =
             serde_json::from_str(&status_json).map_err(|_| Error::Malformed)?;
@@ -160,9 +152,11 @@ impl TailscaleExitNodes {
             return Ok(TailscaleExitNodes::NotRunning);
         }
         let prefs_json = shell_command_output::output("tailscale", &["debug", "prefs"]).await?;
-        Self::parsed_running_nodes(&status, &prefs_json)
+        TailscaleExitNodes::parsed_running_nodes(&status, &prefs_json)
     }
+}
 
+impl TailscaleExitNodes {
     fn parsed_running_nodes(status: &TailscaleStatusJson, prefs_json: &str) -> Result<Self, Error> {
         let prefs: TailscalePrefsJson =
             serde_json::from_str(prefs_json).map_err(|_| Error::Malformed)?;

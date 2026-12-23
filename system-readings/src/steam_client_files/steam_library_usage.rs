@@ -86,17 +86,21 @@ fn read_library_usage(
     Ok(SteamLibraryUsage { folders, app_kinds })
 }
 
-impl Source for SteamLibraryUsage {
+#[derive(Debug, Clone, Hash)]
+pub struct SteamLibraryUsageSource;
+
+impl Source for SteamLibraryUsageSource {
+    type Value = SteamLibraryUsage;
     type SourceError = SteamLibraryReadFailure;
-    type SourceInputs = ();
 
     const NAME: &'static str = "Steam library";
 }
 
-impl PushedSource for SteamLibraryUsage {
+impl PushedSource for SteamLibraryUsageSource {
     fn pushed_values(
-        (): Self::SourceInputs,
-    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        self,
+    ) -> impl FusedStream<Item = Result<SteamLibraryUsage, Self::SourceError>> + Send + 'static
+    {
         stream::once(ready(
             SteamRoot::located().ok_or(SteamLibraryReadFailure::NotInstalled),
         ))

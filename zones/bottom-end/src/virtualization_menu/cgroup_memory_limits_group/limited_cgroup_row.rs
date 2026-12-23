@@ -29,7 +29,7 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::{
-    cgroup_memory_limits::{LimitedCgroup, LimitedCgroups},
+    cgroup_memory_limits::{LimitedCgroup, LimitedCgroupsSource},
     system_protocol_clients::sysfs_cgroup_memory::{MemoryBound, MemoryPressure, SwapUsage},
 };
 use sottomano_toml_config::{Config, severity::Severity};
@@ -155,7 +155,7 @@ impl LimitedCgroupRow {
 
 impl PanelNode for LimitedCgroupRow {
     type Message = LimitedCgroupMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<LimitedCgroups>;
+    type FromParent<'parent> = &'parent LatestSourceValue<LimitedCgroupsSource>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(

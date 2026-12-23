@@ -32,12 +32,11 @@ use sottomano_system_commands::{
     incus_instances::change_instance_state, sink_write_errors::GuestPowerError,
 };
 use sottomano_system_readings::{
-    container_family_snapshots::{FamilyDetails, FamilyListings},
     container_run_state::{ContainerRunState, RunChange},
     container_runtime_facts::ContainerMemoryUse,
     incus_instances::{
-        DaemonInstance, DaemonInstanceListing, InstanceDaemon, InstanceImageDescription,
-        InstanceKind,
+        DaemonInstance, DaemonInstanceListing, DaemonInstanceListingsSource, DaemonInstancesSource,
+        InstanceDaemon, InstanceImageDescription, InstanceKind,
     },
 };
 use sottomano_toml_config::{Config, severity::Severity};
@@ -80,16 +79,16 @@ pub enum IncusRecord {
     Detailed {
         instance_daemon: InstanceDaemon,
         instance: DaemonInstance,
-        details: LatestSourceValue<FamilyDetails<DaemonInstance>>,
+        details: LatestSourceValue<DaemonInstancesSource>,
     },
     Listed {
         instance_daemon: InstanceDaemon,
         listing: DaemonInstanceListing,
-        listings: LatestSourceValue<FamilyListings<DaemonInstanceListing>>,
+        listings: LatestSourceValue<DaemonInstanceListingsSource>,
     },
     Unreadable {
         instance_daemon: InstanceDaemon,
-        listings: LatestSourceValue<FamilyListings<DaemonInstanceListing>>,
+        listings: LatestSourceValue<DaemonInstanceListingsSource>,
         failure_label: &'static str,
         failure_text: String,
     },

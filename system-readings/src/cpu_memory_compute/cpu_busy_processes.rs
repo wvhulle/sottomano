@@ -28,22 +28,22 @@ pub struct CpuBusyProcesses {
     pub processes: Vec<CpuBusyProcess>,
 }
 
-impl Source for CpuBusyProcesses {
+#[derive(Debug, Clone, Hash)]
+pub struct CpuBusyProcessesSource;
+
+impl Source for CpuBusyProcessesSource {
+    type Value = CpuBusyProcesses;
     type SourceError = FileReadError;
-    type SourceInputs = ();
 
     const NAME: &'static str = "CPU load per process";
 }
 
-impl PolledSource for CpuBusyProcesses {
+impl PolledSource for CpuBusyProcessesSource {
     const POLL_PERIOD: Duration = CPU_BUSY_PROCESSES_POLLING;
 
     type PollState = ();
 
-    async fn poll(
-        (): &Self::SourceInputs,
-        _poll_state: &mut (),
-    ) -> Result<Self, Self::SourceError> {
+    async fn poll(&self, _poll_state: &mut ()) -> Result<CpuBusyProcesses, Self::SourceError> {
         blocking_poll(read_cpu_busy_processes).await
     }
 }

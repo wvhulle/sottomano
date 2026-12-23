@@ -63,17 +63,24 @@ impl JournalEvent for BusDaemonWarning {
     }
 }
 
-impl Source for Vec<BusDaemonWarning> {
+#[derive(Debug, Clone, Hash)]
+pub struct BusDaemonWarningsSource {
+    pub daemon_journal: BusDaemonJournal,
+}
+
+impl Source for BusDaemonWarningsSource {
+    type Value = Vec<BusDaemonWarning>;
     type SourceError = JournalFollowError;
-    type SourceInputs = BusDaemonJournal;
 
     const NAME: &'static str = "Bus daemon warnings";
 }
 
-impl PushedSource for Vec<BusDaemonWarning> {
+impl PushedSource for BusDaemonWarningsSource {
     fn pushed_values(
-        daemon_journal: BusDaemonJournal,
-    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        self,
+    ) -> impl FusedStream<Item = Result<Vec<BusDaemonWarning>, Self::SourceError>> + Send + 'static
+    {
+        let daemon_journal = self.daemon_journal;
         journal_windows::<BusDaemonWarning>(daemon_journal).fuse()
     }
 }

@@ -8,10 +8,7 @@ use super::Error;
 use crate::{
     PolledSource, Source,
     network_connectivity::internet_connectivity_gate,
-    system_protocol_clients::{
-        dbus_desktop_buses::{OnBus, SystemBus},
-        http_json_client::HttpJsonClient,
-    },
+    system_protocol_clients::{dbus_desktop_buses::SystemBus, http_json_client::HttpJsonClient},
 };
 
 const POLLEN_POLLING: Duration = Duration::from_mins(30);
@@ -110,35 +107,31 @@ impl Pollen {
     }
 }
 
-impl Source for Pollen {
+#[derive(Debug, Clone, Hash)]
+pub struct PollenForecastSource {
+    pub system_bus: SystemBus,
+    pub geo_coordinates: GeoCoordinates,
+}
+
+impl Source for PollenForecastSource {
+    type Value = Pollen;
     type SourceError = Error;
-    type SourceInputs = OnBus<SystemBus, GeoCoordinates>;
 
     const NAME: &'static str = "Pollen";
 
-    fn gate(
-        inputs: &Self::SourceInputs,
-    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
-        internet_connectivity_gate::online_gate(inputs.bus.clone())
+    fn gate(&self) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        internet_connectivity_gate::online_gate(self.system_bus.clone())
             .map(|access| access.map_err(Self::SourceError::from))
     }
 }
 
-impl PolledSource for Pollen {
+impl PolledSource for PollenForecastSource {
     const POLL_PERIOD: Duration = POLLEN_POLLING;
 
     type PollState = HttpJsonClient;
 
-    async fn poll(
-        inputs: &Self::SourceInputs,
-        http_client: &mut HttpJsonClient,
-    ) -> Result<Self, Self::SourceError> {
-        Self::poll(http_client, inputs.inputs).await
-    }
-}
-
-impl Pollen {
-    async fn poll(http_client: &HttpJsonClient, here: GeoCoordinates) -> Result<Self, Error> {
+    async fn poll(&self, http_client: &mut HttpJsonClient) -> Result<Pollen, Self::SourceError> {
+        let here = self.geo_coordinates;
         let url = format!(
             "https://air-quality-api.open-meteo.com/v1/air-quality?latitude={}&longitude={}&current=alder_pollen,birch_pollen,grass_pollen,mugwort_pollen,olive_pollen,ragweed_pollen&timezone=auto",
             here.latitude_degrees(),

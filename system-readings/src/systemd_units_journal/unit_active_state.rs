@@ -10,11 +10,9 @@ use zbus_systemd::systemd1::{ManagerProxy, UnitProxy};
 
 use super::{ScopedSystemdUnit, UNIT_PROPERTY_READS_IN_FLIGHT, ensure_subscribed, unit_proxy};
 use crate::{
-    PushedSource, Source,
-    backing_service_availability::Availability,
-    container_run_state::RunChange,
-    source_loops::ChangeTriggerStreams,
-    system_protocol_clients::dbus_desktop_buses::{OnBus, ScopeBus},
+    PushedSource, Source, backing_service_availability::Availability,
+    container_run_state::RunChange, source_loops::ChangeTriggerStreams,
+    system_protocol_clients::dbus_desktop_buses::ScopeBus,
 };
 
 const JOB_DONE: &str = "done";
@@ -71,27 +69,34 @@ pub struct UnitActiveState {
     pub activity: UnitActivity,
 }
 
-impl Source for UnitActiveState {
+#[derive(Debug, Clone, Hash)]
+pub struct UnitActiveStateSource {
+    pub scope_bus: ScopeBus,
+    pub scoped_systemd_unit: ScopedSystemdUnit,
+}
+
+impl Source for UnitActiveStateSource {
+    type Value = UnitActiveState;
     type SourceError = zbus::Error;
-    type SourceInputs = OnBus<ScopeBus, ScopedSystemdUnit>;
 
     const NAME: &'static str = "Systemd unit activity";
 }
 
-impl PushedSource for UnitActiveState {
+impl PushedSource for UnitActiveStateSource {
     fn pushed_values(
-        unit: OnBus<ScopeBus, ScopedSystemdUnit>,
-    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
-        unit_activity(unit)
+        self,
+    ) -> impl FusedStream<Item = Result<UnitActiveState, Self::SourceError>> + Send + 'static {
+        unit_activity(&self.scope_bus, &self.scoped_systemd_unit)
             .map(|activity| activity.map(|activity| UnitActiveState { activity }))
             .fuse()
     }
 }
 
 pub fn unit_running(
-    unit: OnBus<ScopeBus, ScopedSystemdUnit>,
-) -> impl Stream<Item = Availability> + Send {
-    unit_activity(unit).map(|activity| match activity {
+    scope_bus: &ScopeBus,
+    unit: &ScopedSystemdUnit,
+) -> impl Stream<Item = Availability> + Send + use<> {
+    unit_activity(scope_bus, unit).map(|activity| match activity {
         Ok(UnitActivity::Running) => Availability::Available,
         Ok(_) => Availability::Unavailable,
         Err(activity_error) => {
@@ -102,9 +107,11 @@ pub fn unit_running(
 }
 
 pub fn unit_or_trigger_running(
-    unit: OnBus<ScopeBus, ScopedSystemdUnit>,
-) -> impl Stream<Item = zbus::Result<Availability>> + Send {
-    reachability_changes(unit.connection(), unit.inputs.unit_name).try_flatten_stream()
+    scope_bus: &ScopeBus,
+    unit: &ScopedSystemdUnit,
+) -> impl Stream<Item = zbus::Result<Availability>> + Send + use<> {
+    reachability_changes(scope_bus.connection().clone(), unit.unit_name.clone())
+        .try_flatten_stream()
 }
 
 async fn reachability_changes(
@@ -180,9 +187,10 @@ async fn reachability(watched_units: Vec<UnitProxy<'static>>) -> zbus::Result<Av
 }
 
 fn unit_activity(
-    unit: OnBus<ScopeBus, ScopedSystemdUnit>,
-) -> impl Stream<Item = zbus::Result<UnitActivity>> + Send {
-    activity_changes(unit.connection(), unit.inputs.unit_name).try_flatten_stream()
+    scope_bus: &ScopeBus,
+    unit: &ScopedSystemdUnit,
+) -> impl Stream<Item = zbus::Result<UnitActivity>> + Send + use<> {
+    activity_changes(scope_bus.connection().clone(), unit.unit_name.clone()).try_flatten_stream()
 }
 
 async fn activity_changes(

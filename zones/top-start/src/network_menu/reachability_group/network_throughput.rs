@@ -27,7 +27,8 @@ use sottomano_surfaces::{
 };
 use sottomano_system_readings::network_connectivity::{
     interface_throughput::{
-        InterfaceThroughput, LinkUsage, NetworkTrafficDirection, SCALE_END_MB_PER_S, Throughput,
+        InterfaceThroughput, InterfaceThroughputSource, LinkUsage, NetworkTrafficDirection,
+        SCALE_END_MB_PER_S, Throughput,
     },
     network_manager_proxies::Metering,
 };
@@ -135,7 +136,7 @@ impl DirectionThroughput {
 
     fn value<'source>(
         &self,
-        throughput: &'source LatestSourceValue<InterfaceThroughput>,
+        throughput: &'source LatestSourceValue<InterfaceThroughputSource>,
     ) -> NodeValue<'source, InterfaceThroughput> {
         match self.direction {
             NetworkTrafficDirection::Download => NodeValue::from(throughput),
@@ -143,7 +144,7 @@ impl DirectionThroughput {
         }
     }
 
-    pub fn presence(&self, throughput: &LatestSourceValue<InterfaceThroughput>) -> Presence {
+    pub fn presence(&self, throughput: &LatestSourceValue<InterfaceThroughputSource>) -> Presence {
         match self.value(throughput) {
             NodeValue::Missing(cause) => cause.presence(),
             NodeValue::Fresh(_) | NodeValue::Stale(_) | NodeValue::Valueless => Presence::Listed,
@@ -153,7 +154,7 @@ impl DirectionThroughput {
     fn icon_view<'node>(
         &self,
         config: &Config,
-        throughput: &LatestSourceValue<InterfaceThroughput>,
+        throughput: &LatestSourceValue<InterfaceThroughputSource>,
     ) -> Element<'node, NodeStateMessage> {
         let glyph = match self.direction {
             NetworkTrafficDirection::Upload => Phosphor::UploadSimple(Weight::Regular),
@@ -169,7 +170,7 @@ impl DirectionThroughput {
     fn value_view<'node>(
         &self,
         config: &'node Config,
-        throughput: &'node LatestSourceValue<InterfaceThroughput>,
+        throughput: &'node LatestSourceValue<InterfaceThroughputSource>,
     ) -> Element<'node, NodeStateMessage> {
         self.value(throughput).view(config, |samples| {
             let throughput = self.throughput(samples);
@@ -230,7 +231,7 @@ impl PanelNode for DirectionThroughput {
 
 #[derive(Clone, Copy)]
 pub struct ThroughputFromParent<'parent> {
-    pub throughput: &'parent LatestSourceValue<InterfaceThroughput>,
+    pub throughput: &'parent LatestSourceValue<InterfaceThroughputSource>,
     pub metered_volume: &'parent MeteredVolumeTally,
 }
 

@@ -28,22 +28,22 @@ impl Memory {
     }
 }
 
-impl Source for Memory {
+#[derive(Debug, Clone, Hash)]
+pub struct MemorySource;
+
+impl Source for MemorySource {
+    type Value = Memory;
     type SourceError = FileReadError;
-    type SourceInputs = ();
 
     const NAME: &'static str = "RAM";
 }
 
-impl PolledSource for Memory {
+impl PolledSource for MemorySource {
     const POLL_PERIOD: Duration = MEMORY_POLLING;
 
     type PollState = ();
 
-    async fn poll(
-        (): &Self::SourceInputs,
-        _poll_state: &mut (),
-    ) -> Result<Self, Self::SourceError> {
+    async fn poll(&self, _poll_state: &mut ()) -> Result<Memory, Self::SourceError> {
         blocking_poll(read_meminfo).await
     }
 }
@@ -75,22 +75,22 @@ pub struct MemoryProcesses {
     pub processes: Vec<MemoryProcess>,
 }
 
-impl Source for MemoryProcesses {
+#[derive(Debug, Clone, Hash)]
+pub struct MemoryProcessesSource;
+
+impl Source for MemoryProcessesSource {
+    type Value = MemoryProcesses;
     type SourceError = FileReadError;
-    type SourceInputs = ();
 
     const NAME: &'static str = "Resident memory";
 }
 
-impl PolledSource for MemoryProcesses {
+impl PolledSource for MemoryProcessesSource {
     const POLL_PERIOD: Duration = MEMORY_PROCESSES_POLLING;
 
     type PollState = ();
 
-    async fn poll(
-        (): &Self::SourceInputs,
-        _poll_state: &mut (),
-    ) -> Result<Self, Self::SourceError> {
+    async fn poll(&self, _poll_state: &mut ()) -> Result<MemoryProcesses, Self::SourceError> {
         blocking_poll(read_memory_processes).await
     }
 }

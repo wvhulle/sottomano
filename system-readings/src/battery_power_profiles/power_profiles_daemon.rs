@@ -148,16 +148,19 @@ impl Conditions {
     }
 }
 
-impl Source for Conditions {
+#[derive(Debug, Clone, Hash)]
+pub struct ConditionsSource {
+    pub system_bus: SystemBus,
+}
+
+impl Source for ConditionsSource {
+    type Value = Conditions;
     type SourceError = sysfs_attribute_reads::FileReadError;
-    type SourceInputs = SystemBus;
 
     const NAME: &'static str = "Power conditions";
 
-    fn gate(
-        inputs: &Self::SourceInputs,
-    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
-        let system_bus: SystemBus = inputs.clone();
+    fn gate(&self) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        let system_bus = self.system_bus.clone();
         name_owned(system_bus.connection.clone(), DAEMON_SERVICE).map(|availability| {
             match availability {
                 Availability::Available => Ok(()),
@@ -166,22 +169,19 @@ impl Source for Conditions {
                         "power-profiles-daemon",
                     ))
                 }
-                .map(|_: Self| ()),
+                .map(|_: Conditions| ()),
             }
         })
     }
 }
 
-impl PolledSource for Conditions {
+impl PolledSource for ConditionsSource {
     const POLL_PERIOD: Duration = CONDITIONS_POLLING;
 
     type PollState = ();
 
-    async fn poll(
-        inputs: &Self::SourceInputs,
-        _poll_state: &mut (),
-    ) -> Result<Self, Self::SourceError> {
-        let system_bus: SystemBus = inputs.clone();
+    async fn poll(&self, _poll_state: &mut ()) -> Result<Conditions, Self::SourceError> {
+        let system_bus = self.system_bus.clone();
         let _buses = system_bus.clone();
         blocking_poll(move || Ok(Conditions::current())).await
     }
@@ -234,16 +234,19 @@ pub struct ProfileStatus {
     pub degraded: PerformanceDegradation,
 }
 
-impl Source for ProfileStatus {
+#[derive(Debug, Clone, Hash)]
+pub struct ProfileStatusSource {
+    pub system_bus: SystemBus,
+}
+
+impl Source for ProfileStatusSource {
+    type Value = ProfileStatus;
     type SourceError = BusReadError;
-    type SourceInputs = SystemBus;
 
     const NAME: &'static str = "Power profile";
 
-    fn gate(
-        inputs: &Self::SourceInputs,
-    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
-        let system_bus: SystemBus = inputs.clone();
+    fn gate(&self) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        let system_bus = self.system_bus.clone();
         let system = system_bus.connection;
         name_owned(system.clone(), DAEMON_SERVICE).map(|availability| match availability {
             Availability::Available => Ok(()),
@@ -252,11 +255,11 @@ impl Source for ProfileStatus {
     }
 }
 
-impl PushedSource for ProfileStatus {
+impl PushedSource for ProfileStatusSource {
     fn pushed_values(
-        inputs: Self::SourceInputs,
-    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
-        let system_bus: SystemBus = inputs;
+        self,
+    ) -> impl FusedStream<Item = Result<ProfileStatus, Self::SourceError>> + Send + 'static {
+        let system_bus = self.system_bus;
         let system = system_bus.connection;
         let system = system.clone();
         status_changes(system)

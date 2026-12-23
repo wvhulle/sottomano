@@ -26,7 +26,8 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::portable_media_devices::{
-    DeviceStorage, DeviceStorageAccess, MtpReadPath, PortableMediaDevice, PortableMediaDevices,
+    DeviceStorage, DeviceStorageAccess, MtpReadPath, PortableMediaDevice,
+    PortableMediaDevicesSource,
 };
 use sottomano_toml_config::{Config, severity::Severity};
 
@@ -34,7 +35,7 @@ const LOCKED_INDICATOR_NAME: &str = "Device lock";
 const HELD_INDICATOR_NAME: &str = "Device access";
 
 fn storage_section(
-    devices: &LatestSourceValue<PortableMediaDevices>,
+    devices: &LatestSourceValue<PortableMediaDevicesSource>,
     storage: &DeviceStorage,
 ) -> Section {
     devices.titled_section("Storage", |_| {
@@ -48,7 +49,7 @@ fn storage_section(
 }
 
 fn device_section(
-    devices: &LatestSourceValue<PortableMediaDevices>,
+    devices: &LatestSourceValue<PortableMediaDevicesSource>,
     device: &PortableMediaDevice,
 ) -> Section {
     devices.titled_section("Device", |_| {
@@ -139,7 +140,7 @@ impl DeviceAccessRow {
 
     pub fn sections(
         &self,
-        devices: &LatestSourceValue<PortableMediaDevices>,
+        devices: &LatestSourceValue<PortableMediaDevicesSource>,
         device: &PortableMediaDevice,
     ) -> Vec<Section> {
         match &self.kind {
@@ -206,7 +207,7 @@ impl DeviceAccessRow {
 #[derive(Clone, Copy)]
 pub struct DeviceAccessFromParent<'parent> {
     pub device: &'parent PortableMediaDevice,
-    pub devices: &'parent LatestSourceValue<PortableMediaDevices>,
+    pub devices: &'parent LatestSourceValue<PortableMediaDevicesSource>,
 }
 
 impl PanelNode for DeviceAccessRow {

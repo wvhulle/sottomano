@@ -39,18 +39,21 @@ pub struct GraphicalSessionTarget {
     pub reached_at: SystemdTimestamp,
 }
 
-impl Source for GraphicalSession {
+#[derive(Debug, Clone, Hash)]
+pub struct GraphicalSessionSource;
+
+impl Source for GraphicalSessionSource {
+    type Value = GraphicalSession;
     type SourceError = BusReadError;
-    type SourceInputs = ();
 
     const NAME: &'static str = "Where apps connect to it";
 }
 
-impl ReadOnceSource for GraphicalSession {
+impl ReadOnceSource for GraphicalSessionSource {
     fn read_once(
-        (): &Self::SourceInputs,
-    ) -> impl Future<Output = Result<Self, Self::SourceError>> + Send {
-        ready(Self::read())
+        &self,
+    ) -> impl Future<Output = Result<GraphicalSession, Self::SourceError>> + Send {
+        ready(GraphicalSession::read())
     }
 }
 
@@ -80,17 +83,24 @@ fn session_environment_variable(variable_name: &str) -> Option<String> {
     }
 }
 
-impl Source for GraphicalSessionTarget {
+#[derive(Debug, Clone, Hash)]
+pub struct GraphicalSessionTargetSource {
+    pub session_bus: SessionBus,
+}
+
+impl Source for GraphicalSessionTargetSource {
+    type Value = GraphicalSessionTarget;
     type SourceError = BusReadError;
-    type SourceInputs = SessionBus;
 
     const NAME: &'static str = "Desktop startup progress";
 }
 
-impl PushedSource for GraphicalSessionTarget {
+impl PushedSource for GraphicalSessionTargetSource {
     fn pushed_values(
-        session_bus: SessionBus,
-    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        self,
+    ) -> impl FusedStream<Item = Result<GraphicalSessionTarget, Self::SourceError>> + Send + 'static
+    {
+        let session_bus = self.session_bus;
         target_changes(session_bus).try_flatten_stream().fuse()
     }
 }

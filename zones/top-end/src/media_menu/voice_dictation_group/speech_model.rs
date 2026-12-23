@@ -37,7 +37,8 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::{
-    Source, voice_dictation_input::notulist_dbus_engine::NotulistEngine,
+    Source,
+    voice_dictation_input::notulist_dbus_engine::{NotulistEngine, NotulistEngineSource},
 };
 use sottomano_toml_config::{Config, severity::Severity};
 
@@ -237,7 +238,7 @@ impl PanelNode for SpeechModel {
 
 impl CardedNode for SpeechModel {
     fn name(&self) -> NodeName {
-        NodeName::fixed(NotulistEngine::NAME)
+        NodeName::fixed(NotulistEngineSource::NAME)
     }
 
     fn hover_card<'node>(

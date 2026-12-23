@@ -1,6 +1,11 @@
 use std::sync::Arc;
 
-use sottomano_system_readings::Source;
+use sottomano_system_readings::{
+    Source,
+    steam_client_files::{
+        running_steam_games::RunningSteamGamesSource, steam_library_usage::SteamLibraryUsageSource,
+    },
+};
 mod game_processes;
 mod install_size;
 pub mod library_groups;
@@ -39,8 +44,8 @@ pub(super) fn steam_game_icon_request(app_id: SteamAppId) -> IconRequest {
 
 #[derive(Debug, Clone)]
 pub enum SteamGamesMessage {
-    RunningGames(Result<Arc<RunningSteamGames>, <RunningSteamGames as Source>::SourceError>),
-    LibraryUsage(Result<Arc<SteamLibraryUsage>, <SteamLibraryUsage as Source>::SourceError>),
+    RunningGames(Result<Arc<RunningSteamGames>, <RunningSteamGamesSource as Source>::SourceError>),
+    LibraryUsage(Result<Arc<SteamLibraryUsage>, <SteamLibraryUsageSource as Source>::SourceError>),
     Game(SteamAppId, SteamGameMessage),
     Tools(SteamToolsMessage),
     Shared(NodeStateMessage),
@@ -61,7 +66,7 @@ pub struct InstalledGame<'library> {
     installed_app: &'library InstalledSteamApp,
     folder_usage: &'library SteamLibraryFolderUsage,
     library_share: Ratio,
-    library: &'library LatestSourceValue<SteamLibraryUsage>,
+    library: &'library LatestSourceValue<SteamLibraryUsageSource>,
 }
 
 #[derive(Clone, Copy)]
@@ -70,7 +75,7 @@ pub enum GameActivity<'library> {
     Running {
         installed_game: InstalledGame<'library>,
         running_game: &'library RunningSteamGame,
-        running_games: &'library LatestSourceValue<RunningSteamGames>,
+        running_games: &'library LatestSourceValue<RunningSteamGamesSource>,
     },
 }
 
@@ -120,8 +125,8 @@ fn library_share(installed_app: &InstalledSteamApp, library_bytes: u64) -> Ratio
 }
 
 pub struct SteamGamesGroup {
-    pub running_games: LatestSourceValue<RunningSteamGames>,
-    pub library_usage: LatestSourceValue<SteamLibraryUsage>,
+    pub running_games: LatestSourceValue<RunningSteamGamesSource>,
+    pub library_usage: LatestSourceValue<SteamLibraryUsageSource>,
     pub games: BTreeMap<SteamAppId, SteamGame>,
     pub tools: SteamTools,
     pub stored: RestoredStates,
@@ -158,8 +163,8 @@ impl SteamGamesGroup {
 }
 
 fn game_activities<'library>(
-    running_games_source: &'library LatestSourceValue<RunningSteamGames>,
-    library: &'library LatestSourceValue<SteamLibraryUsage>,
+    running_games_source: &'library LatestSourceValue<RunningSteamGamesSource>,
+    library: &'library LatestSourceValue<SteamLibraryUsageSource>,
     library_usage: &'library SteamLibraryUsage,
 ) -> Vec<GameActivity<'library>> {
     let library_bytes: u64 = library_entries(library_usage)

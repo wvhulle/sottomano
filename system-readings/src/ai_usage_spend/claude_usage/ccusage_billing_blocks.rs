@@ -42,24 +42,31 @@ impl ClaudeCcusagePeriods {
     }
 }
 
-impl Source for ClaudeCcusagePeriods {
+#[derive(Debug, Clone, Hash)]
+pub struct ClaudeCcusagePeriodsSource {
+    pub logs: ClaudeLocalLogs,
+}
+
+impl Source for ClaudeCcusagePeriodsSource {
+    type Value = ClaudeCcusagePeriods;
     type SourceError = Error;
-    type SourceInputs = ClaudeLocalLogs;
 
     const NAME: &'static str = "API-priced spend";
 }
 
-impl PushedSource for ClaudeCcusagePeriods {
+impl PushedSource for ClaudeCcusagePeriodsSource {
     fn pushed_values(
-        logs: ClaudeLocalLogs,
-    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        self,
+    ) -> impl FusedStream<Item = Result<ClaudeCcusagePeriods, Self::SourceError>> + Send + 'static
+    {
+        let logs = self.logs;
         local_log_samples(logs, SubscriptionCoverage::Uncovered, |logs| {
             ready(Ok(ccusage_cli_reports::transcript_changes(
                 Agent::ClaudeCode,
             )
             .paced_rereads(
                 TRANSCRIPT_REREAD_MINIMUM_GAP,
-                move || Self::read(logs.clone()),
+                move || ClaudeCcusagePeriods::read(logs.clone()),
                 |_| ccusage_cli_reports::next_local_midnight(),
             )))
             .try_flatten_stream()
@@ -83,21 +90,28 @@ pub enum ClaudeCcusageBlock {
     NoActiveBlock,
 }
 
-impl Source for ClaudeCcusageBlock {
+#[derive(Debug, Clone, Hash)]
+pub struct ClaudeCcusageBlockSource {
+    pub logs: ClaudeLocalLogs,
+}
+
+impl Source for ClaudeCcusageBlockSource {
+    type Value = ClaudeCcusageBlock;
     type SourceError = Error;
-    type SourceInputs = ClaudeLocalLogs;
 
     const NAME: &'static str = "5-hour block spend";
 }
 
-impl PushedSource for ClaudeCcusageBlock {
+impl PushedSource for ClaudeCcusageBlockSource {
     fn pushed_values(
-        logs: ClaudeLocalLogs,
-    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        self,
+    ) -> impl FusedStream<Item = Result<ClaudeCcusageBlock, Self::SourceError>> + Send + 'static
+    {
+        let logs = self.logs;
         local_log_samples(logs, SubscriptionCoverage::Uncovered, |_| {
             ccusage_cli_reports::transcript_changes(Agent::ClaudeCode).paced_rereads(
                 TRANSCRIPT_REREAD_MINIMUM_GAP,
-                Self::read,
+                ClaudeCcusageBlock::read,
                 |block| match block {
                     Ok(ClaudeCcusageBlock::Active(active)) => RereadSchedule::RecheckAt(
                         ccusage_cli_reports::monotonic_instant(active.ends_at),

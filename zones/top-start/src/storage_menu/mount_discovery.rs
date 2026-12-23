@@ -3,7 +3,9 @@ use sottomano_surfaces::hover_cards::{
     latest_source_value::LatestSourceValue,
     value_cells::LabeledValue,
 };
-use sottomano_system_readings::disk_storage::block_filesystem_mounts::BlockFilesystemDiscovery;
+use sottomano_system_readings::disk_storage::block_filesystem_mounts::{
+    BlockFilesystemDiscovery, BlockFilesystemDiscoverySource,
+};
 
 fn block_filesystem_discovery_section(discovery: &BlockFilesystemDiscovery) -> SectionBody {
     if discovery.filesystems.is_empty() {
@@ -22,6 +24,8 @@ fn block_filesystem_discovery_section(discovery: &BlockFilesystemDiscovery) -> S
     )))
 }
 
-pub fn mount_discovery_section(discovery: &LatestSourceValue<BlockFilesystemDiscovery>) -> Section {
+pub fn mount_discovery_section(
+    discovery: &LatestSourceValue<BlockFilesystemDiscoverySource>,
+) -> Section {
     discovery.section(block_filesystem_discovery_section)
 }

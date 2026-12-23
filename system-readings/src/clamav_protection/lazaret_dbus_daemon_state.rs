@@ -9,17 +9,23 @@ use crate::{
     system_protocol_clients::dbus_desktop_buses::{BusReadError, SessionBus},
 };
 
-impl Source for DaemonState {
+#[derive(Debug, Clone, Hash)]
+pub struct DaemonStateSource {
+    pub session_bus: SessionBus,
+}
+
+impl Source for DaemonStateSource {
+    type Value = DaemonState;
     type SourceError = BusReadError;
-    type SourceInputs = SessionBus;
 
     const NAME: &'static str = "Scanner daemon";
 }
 
-impl PushedSource for DaemonState {
+impl PushedSource for DaemonStateSource {
     fn pushed_values(
-        session_bus: SessionBus,
-    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        self,
+    ) -> impl FusedStream<Item = Result<DaemonState, Self::SourceError>> + Send + 'static {
+        let session_bus = self.session_bus;
         lazaret_followed_deliveries(session_bus, daemon_state_changes, identity).fuse()
     }
 }

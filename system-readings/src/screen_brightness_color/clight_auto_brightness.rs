@@ -8,7 +8,7 @@ use crate::{
     backing_service_availability::Availability,
     source_loops::ChangeTriggerStreams,
     system_protocol_clients::{
-        dbus_desktop_buses::{BusReadError, SessionBus, name_owned},
+        dbus_desktop_buses::{BusReadError, SessionBus, SystemBus, name_owned},
         inotify_directory_changes::{WatchTarget, changes},
     },
 };
@@ -57,16 +57,20 @@ impl BrightnessCalibration {
     }
 }
 
-impl Source for AutoBrightness {
+#[derive(Debug, Clone, Hash)]
+pub struct AutoBrightnessSource {
+    pub session_bus: SessionBus,
+    pub system_bus: SystemBus,
+}
+
+impl Source for AutoBrightnessSource {
+    type Value = AutoBrightness;
     type SourceError = BusReadError;
-    type SourceInputs = SessionBus;
 
     const NAME: &'static str = "Auto-brightness";
 
-    fn gate(
-        inputs: &Self::SourceInputs,
-    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
-        let session_bus: SessionBus = inputs.clone();
+    fn gate(&self) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        let session_bus = self.session_bus.clone();
         name_owned(session_bus.connection.clone(), CLIGHT_SERVICE).map(|availability| {
             match availability {
                 Availability::Available => Ok(()),
@@ -76,11 +80,11 @@ impl Source for AutoBrightness {
     }
 }
 
-impl PushedSource for AutoBrightness {
+impl PushedSource for AutoBrightnessSource {
     fn pushed_values(
-        inputs: Self::SourceInputs,
-    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
-        let session_bus: SessionBus = inputs;
+        self,
+    ) -> impl FusedStream<Item = Result<AutoBrightness, Self::SourceError>> + Send + 'static {
+        let session_bus = self.session_bus;
         let session_bus = session_bus.clone();
         calibration_changes(session_bus).try_flatten_stream().fuse()
     }

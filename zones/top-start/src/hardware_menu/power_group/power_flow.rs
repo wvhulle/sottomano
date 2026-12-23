@@ -33,7 +33,7 @@ use sottomano_surfaces::{
 use sottomano_system_readings::{
     Source,
     battery_power_profiles::upower_battery_state::{
-        Battery, ChargeStatus, ChargerLimit, ChargerSupply,
+        Battery, BatterySource, ChargeStatus, ChargerLimit, ChargerSupply, ChargerSupplySource,
     },
 };
 use sottomano_toml_config::{Config, severity::Severity};
@@ -161,7 +161,7 @@ impl From<&PowerDraw> for SectionBody {
 }
 
 pub fn power_draw(
-    battery: &LatestSourceValue<Battery>,
+    battery: &LatestSourceValue<BatterySource>,
     profile: &PowerProfileControl,
 ) -> Option<PowerDraw> {
     battery
@@ -170,13 +170,13 @@ pub fn power_draw(
 }
 
 pub struct PowerFlow {
-    pub charger: LatestSourceValue<ChargerSupply>,
+    pub charger: LatestSourceValue<ChargerSupplySource>,
     pub state: IndicatorState,
 }
 
 #[derive(Debug, Clone)]
 pub enum PowerFlowMessage {
-    Charger(Result<Arc<ChargerSupply>, <ChargerSupply as Source>::SourceError>),
+    Charger(Result<Arc<ChargerSupply>, <ChargerSupplySource as Source>::SourceError>),
     State(NodeStateMessage),
 }
 
@@ -279,7 +279,7 @@ impl PanelNode for PowerFlow {
     ) -> Subscription<PowerFlowMessage> {
         match self.state.liveness(parent_state) {
             Liveness::Open => {
-                pushed_subscription::<ChargerSupply>(()).map(PowerFlowMessage::Charger)
+                pushed_subscription(ChargerSupplySource).map(PowerFlowMessage::Charger)
             }
             Liveness::Shown | Liveness::Closed => Subscription::none(),
         }

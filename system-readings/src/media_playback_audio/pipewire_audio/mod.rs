@@ -47,15 +47,16 @@ fn socket_present() -> impl Stream<Item = Availability> + Send {
     stream::iter(socket).flat_map(path_present)
 }
 
-impl Source for AudioGraph {
+#[derive(Debug, Clone, Hash)]
+pub struct AudioGraphSource;
+
+impl Source for AudioGraphSource {
+    type Value = AudioGraph;
     type SourceError = AudioConnectError;
-    type SourceInputs = ();
 
     const NAME: &'static str = "Audio connection";
 
-    fn gate(
-        (): &Self::SourceInputs,
-    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+    fn gate(&self) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
         socket_present().map(|availability| match availability {
             Availability::Available => Ok(()),
             Availability::Unavailable => Err(AudioConnectError::SocketMissing),
@@ -63,10 +64,10 @@ impl Source for AudioGraph {
     }
 }
 
-impl PushedSource for AudioGraph {
+impl PushedSource for AudioGraphSource {
     fn pushed_values(
-        (): Self::SourceInputs,
-    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        self,
+    ) -> impl FusedStream<Item = Result<AudioGraph, Self::SourceError>> + Send + 'static {
         session_events()
             .scan(AudioGraph::default(), |graph, session_event| {
                 let next = match session_event {

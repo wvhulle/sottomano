@@ -1,7 +1,7 @@
 use iced::Subscription;
 use sottomano_surfaces::hover_cards::latest_source_value::LatestSourceValue;
 use sottomano_system_readings::media_playback_audio::pipewire_audio::{
-    self, AppliedChange, AudioConnectError, AudioEvent, AudioGraph, Commands, GraphChange,
+    self, AppliedChange, AudioConnectError, AudioEvent, AudioGraphSource, Commands, GraphChange,
     LevelChangeFailure, LevelRequest, LevelTarget, ProcessId,
 };
 use sottomano_toml_config::{Config, element_visibility::ElementVisibility};
@@ -23,7 +23,7 @@ pub enum VolumeWriteFailure {
 }
 
 pub struct AudioSession {
-    pub graph: LatestSourceValue<AudioGraph>,
+    pub graph: LatestSourceValue<AudioGraphSource>,
     pub command_link: PipewireCommandLink,
 }
 

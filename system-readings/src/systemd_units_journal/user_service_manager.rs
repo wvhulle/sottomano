@@ -21,17 +21,24 @@ pub struct UserServiceManager {
     pub started_at: SystemdTimestamp,
 }
 
-impl Source for UserServiceManager {
+#[derive(Debug, Clone, Hash)]
+pub struct UserServiceManagerSource {
+    pub session_bus: SessionBus,
+}
+
+impl Source for UserServiceManagerSource {
+    type Value = UserServiceManager;
     type SourceError = BusReadError;
-    type SourceInputs = SessionBus;
 
     const NAME: &'static str = "Your systemd instance right now";
 }
 
-impl PushedSource for UserServiceManager {
+impl PushedSource for UserServiceManagerSource {
     fn pushed_values(
-        session_bus: SessionBus,
-    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        self,
+    ) -> impl FusedStream<Item = Result<UserServiceManager, Self::SourceError>> + Send + 'static
+    {
+        let session_bus = self.session_bus;
         manager_state_changes(session_bus)
             .try_flatten_stream()
             .fuse()

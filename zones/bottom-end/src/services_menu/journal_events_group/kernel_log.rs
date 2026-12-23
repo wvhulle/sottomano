@@ -42,7 +42,10 @@ use sottomano_system_readings::{
     Source,
     systemd_units_journal::{
         SystemdUnitScope,
-        journal_kernel_errors::{KernelOccurrence, RepeatedKernelMessage, live_kernel_occurrences},
+        journal_kernel_errors::{
+            KernelOccurrence, RepeatedKernelMessage, RepeatedKernelMessagesSource,
+            live_kernel_occurrences,
+        },
     },
 };
 use sottomano_toml_config::{Config, severity::Severity};
@@ -138,7 +141,7 @@ fn kernel_message_table(occurrences: &[KernelOccurrence]) -> SectionTable {
 
 pub struct KernelLog {
     pub unit_scope: SystemdUnitScope,
-    pub entries: LatestSourceValue<Vec<RepeatedKernelMessage>>,
+    pub entries: LatestSourceValue<RepeatedKernelMessagesSource>,
     pub state: IndicatorState,
 }
 
@@ -147,7 +150,7 @@ pub enum KernelLogMessage {
     Entries(
         Result<
             Arc<Vec<RepeatedKernelMessage>>,
-            <Vec<RepeatedKernelMessage> as Source>::SourceError,
+            <RepeatedKernelMessagesSource as Source>::SourceError,
         >,
     ),
     OpenLog(TerminalCommand),
@@ -300,7 +303,7 @@ impl PanelNode for KernelLog {
             (SystemdUnitScope::UserSession, _)
             | (SystemdUnitScope::SystemWide, Liveness::Closed) => Subscription::none(),
             (SystemdUnitScope::SystemWide, Liveness::Open | Liveness::Shown) => {
-                pushed_subscription::<Vec<RepeatedKernelMessage>>(()).map(KernelLogMessage::Entries)
+                pushed_subscription(RepeatedKernelMessagesSource).map(KernelLogMessage::Entries)
             }
         }
     }

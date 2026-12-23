@@ -36,7 +36,9 @@ use sottomano_system_readings::{
     },
     systemd_units_journal::{
         SystemdUnitScope,
-        journal_bus_daemon_warnings::{BusDaemonJournal, BusDaemonWarning},
+        journal_bus_daemon_warnings::{
+            BusDaemonJournal, BusDaemonWarning, BusDaemonWarningsSource,
+        },
     },
 };
 use sottomano_toml_config::Config;
@@ -52,14 +54,14 @@ pub struct MessageBusesGroup {
     pub system_bus: BusLink<SystemBus>,
     pub session_connection: BusConnection,
     pub system_connection: BusConnection,
-    pub session_daemon_warnings: LatestSourceValue<Vec<BusDaemonWarning>>,
-    pub system_daemon_warnings: LatestSourceValue<Vec<BusDaemonWarning>>,
+    pub session_daemon_warnings: LatestSourceValue<BusDaemonWarningsSource>,
+    pub system_daemon_warnings: LatestSourceValue<BusDaemonWarningsSource>,
     pub daemon_warnings: BusDaemonWarnings,
     pub state: GroupState,
 }
 
 type DaemonWarningsDelivery =
-    Result<Arc<Vec<BusDaemonWarning>>, <Vec<BusDaemonWarning> as Source>::SourceError>;
+    Result<Arc<Vec<BusDaemonWarning>>, <BusDaemonWarningsSource as Source>::SourceError>;
 
 #[derive(Debug, Clone)]
 pub enum MessageBusesMessage {
@@ -285,12 +287,12 @@ fn daemon_warnings_subscription(
     unit_scope: SystemdUnitScope,
 ) -> Subscription<DaemonWarningsDelivery> {
     match daemon_unit {
-        BusDaemonUnit::Systemd(daemon_unit) => {
-            pushed_subscription::<Vec<BusDaemonWarning>>(BusDaemonJournal {
+        BusDaemonUnit::Systemd(daemon_unit) => pushed_subscription(BusDaemonWarningsSource {
+            daemon_journal: BusDaemonJournal {
                 daemon_unit,
                 unit_scope,
-            })
-        }
+            },
+        }),
         BusDaemonUnit::Unmanaged => Subscription::none(),
     }
 }

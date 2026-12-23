@@ -256,16 +256,19 @@ fn modem_sample(
     })
 }
 
-impl Source for MobileModems {
+#[derive(Debug, Clone, Hash)]
+pub struct MobileModemsSource {
+    pub system_bus: SystemBus,
+}
+
+impl Source for MobileModemsSource {
+    type Value = MobileModems;
     type SourceError = BusReadError;
-    type SourceInputs = SystemBus;
 
     const NAME: &'static str = "Mobile broadband";
 
-    fn gate(
-        inputs: &Self::SourceInputs,
-    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
-        let system_bus: SystemBus = inputs.clone();
+    fn gate(&self) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        let system_bus = self.system_bus.clone();
         let system = system_bus.connection;
         name_owned(system.clone(), SERVICE).map(|availability| match availability {
             Availability::Available => Ok(()),
@@ -274,11 +277,11 @@ impl Source for MobileModems {
     }
 }
 
-impl PushedSource for MobileModems {
+impl PushedSource for MobileModemsSource {
     fn pushed_values(
-        inputs: Self::SourceInputs,
-    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
-        let system_bus: SystemBus = inputs;
+        self,
+    ) -> impl FusedStream<Item = Result<MobileModems, Self::SourceError>> + Send + 'static {
+        let system_bus = self.system_bus;
         let system = system_bus.connection;
         managed_objects_samples(system.clone(), SERVICE, ROOT, sample).fuse()
     }

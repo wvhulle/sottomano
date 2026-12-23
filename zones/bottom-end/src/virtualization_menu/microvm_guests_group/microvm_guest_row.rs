@@ -37,11 +37,11 @@ use sottomano_system_commands::{
     microvm_guests::press_guest_power_button, sink_write_errors::GuestPowerError,
 };
 use sottomano_system_readings::{
-    container_family_snapshots::{FamilyDetails, FamilyListings},
     container_run_state::ContainerRunState,
     guest_machine_sizing::{GuestCoreCount, GuestMemorySize},
     microvm_guests::{
-        EnclosingUnit, MicrovmGuest, MicrovmGuestListing, MicrovmUnit, MicrovmUnits,
+        EnclosingUnit, MicrovmGuest, MicrovmGuestListing, MicrovmGuestListingsSource,
+        MicrovmGuestsSource, MicrovmUnit, MicrovmUnitsSource,
         hypervisor_command_lines::{GuestKernelImage, HypervisorApiSocket},
         power_button_socket,
     },
@@ -145,9 +145,9 @@ fn guest_entries(machine: &MicrovmGuest, clock: Clock) -> Vec<LabeledValue> {
 
 #[derive(Clone, Copy)]
 pub struct MicrovmGroupReadings<'parent> {
-    pub units: &'parent LatestSourceValue<MicrovmUnits>,
-    pub detail: &'parent LatestSourceValue<FamilyDetails<MicrovmGuest>>,
-    pub listings: &'parent LatestSourceValue<FamilyListings<MicrovmGuestListing>>,
+    pub units: &'parent LatestSourceValue<MicrovmUnitsSource>,
+    pub detail: &'parent LatestSourceValue<MicrovmGuestsSource>,
+    pub listings: &'parent LatestSourceValue<MicrovmGuestListingsSource>,
 }
 
 pub struct MicrovmGuestRow {

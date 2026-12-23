@@ -37,15 +37,16 @@ pub struct SharedCacheTraffic {
     pub hit_rate: Ratio,
 }
 
-impl Source for L3CacheTraffic {
+#[derive(Debug, Clone, Hash)]
+pub struct L3CacheTrafficSource;
+
+impl Source for L3CacheTrafficSource {
+    type Value = L3CacheTraffic;
     type SourceError = FileReadError;
-    type SourceInputs = ();
 
     const NAME: &'static str = "L3 cache traffic";
 
-    fn gate(
-        (): &Self::SourceInputs,
-    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+    fn gate(&self) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
         let countable = async {
             match spawn_blocking(read_l3_cache_traffic).await {
                 Ok(Ok(_)) => Availability::Available,
@@ -59,15 +60,12 @@ impl Source for L3CacheTraffic {
     }
 }
 
-impl PolledSource for L3CacheTraffic {
+impl PolledSource for L3CacheTrafficSource {
     const POLL_PERIOD: Duration = L3_CACHE_TRAFFIC_POLLING;
 
     type PollState = ();
 
-    async fn poll(
-        (): &Self::SourceInputs,
-        _poll_state: &mut (),
-    ) -> Result<Self, Self::SourceError> {
+    async fn poll(&self, _poll_state: &mut ()) -> Result<L3CacheTraffic, Self::SourceError> {
         blocking_poll(read_l3_cache_traffic).await
     }
 }

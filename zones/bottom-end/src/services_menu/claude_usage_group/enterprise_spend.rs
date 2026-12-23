@@ -28,10 +28,13 @@ use sottomano_surfaces::{
 use sottomano_system_readings::{
     Source,
     ai_usage_spend::{
-        claude_usage::{ClaudeEnterpriseSpend, ClaudeOrganization, ExtraStatus, SpendLimit},
+        claude_usage::{
+            ClaudeEnterpriseSpend, ClaudeEnterpriseSpendSource, ClaudeOrganization,
+            ClaudeOrganizationSource, ExtraStatus, SpendLimit,
+        },
         usage_quota::Quota,
     },
-    system_protocol_clients::dbus_desktop_buses::{OnBus, SystemBus},
+    system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
 use sottomano_toml_config::{Config, secrets::StoredSecret, severity::Severity};
 
@@ -89,8 +92,8 @@ pub fn claude_organization_section(claude_organization: &ClaudeOrganization) -> 
 }
 
 pub struct EnterpriseSpendRow {
-    pub spend: LatestSourceValue<ClaudeEnterpriseSpend>,
-    pub organization: LatestSourceValue<ClaudeOrganization>,
+    pub spend: LatestSourceValue<ClaudeEnterpriseSpendSource>,
+    pub organization: LatestSourceValue<ClaudeOrganizationSource>,
     pub credentials: StoredSecret,
     pub state: IndicatorState,
     pub system_bus: BusLink<SystemBus>,
@@ -98,8 +101,10 @@ pub struct EnterpriseSpendRow {
 
 #[derive(Debug, Clone)]
 pub enum EnterpriseSpendMessage {
-    Spend(Result<Arc<ClaudeEnterpriseSpend>, <ClaudeEnterpriseSpend as Source>::SourceError>),
-    Organization(Result<Arc<ClaudeOrganization>, <ClaudeOrganization as Source>::SourceError>),
+    Spend(Result<Arc<ClaudeEnterpriseSpend>, <ClaudeEnterpriseSpendSource as Source>::SourceError>),
+    Organization(
+        Result<Arc<ClaudeOrganization>, <ClaudeOrganizationSource as Source>::SourceError>,
+    ),
     State(NodeStateMessage),
 }
 
@@ -230,12 +235,12 @@ impl PanelNode for EnterpriseSpendRow {
         let spend_feed = || {
             self.system_bus
                 .subscription(|bus| {
-                    let subscription_key = credentials.clone();
-                    let inputs = subscription_key.clone();
-                    polled_subscription::<ClaudeEnterpriseSpend>(OnBus { bus, inputs })
-                        .with(subscription_key)
+                    polled_subscription(ClaudeEnterpriseSpendSource {
+                        system_bus: bus,
+                        key_file: credentials.clone(),
+                    })
                 })
-                .map(|(_credentials, delivery)| EnterpriseSpendMessage::Spend(delivery))
+                .map(EnterpriseSpendMessage::Spend)
         };
         match self.state.liveness(parent_state) {
             Liveness::Closed => Subscription::none(),
@@ -244,12 +249,12 @@ impl PanelNode for EnterpriseSpendRow {
                 spend_feed(),
                 self.system_bus
                     .subscription(|bus| {
-                        let subscription_key = credentials.clone();
-                        let inputs = subscription_key.clone();
-                        polled_subscription::<ClaudeOrganization>(OnBus { bus, inputs })
-                            .with(subscription_key)
+                        polled_subscription(ClaudeOrganizationSource {
+                            system_bus: bus,
+                            key_file: credentials.clone(),
+                        })
                     })
-                    .map(|(_credentials, delivery)| EnterpriseSpendMessage::Organization(delivery)),
+                    .map(EnterpriseSpendMessage::Organization),
             ]),
         }
     }
@@ -257,7 +262,7 @@ impl PanelNode for EnterpriseSpendRow {
 
 impl CardedNode for EnterpriseSpendRow {
     fn name(&self) -> NodeName {
-        NodeName::fixed(ClaudeEnterpriseSpend::NAME)
+        NodeName::fixed(ClaudeEnterpriseSpendSource::NAME)
     }
 
     fn hover_card<'node>(

@@ -23,7 +23,7 @@ use sottomano_surfaces::{
     indicator_group_identity::NodeName,
     shell_theme::{engaged_looks::status_glyph, menu_row_metrics::menu_metrics},
 };
-use sottomano_system_readings::screen_brightness_color::gammarelay_color_temperature::ColorTemperature;
+use sottomano_system_readings::screen_brightness_color::gammarelay_color_temperature::ColorTemperatureSource;
 use sottomano_toml_config::Config;
 
 pub struct GammaSlider {
@@ -45,14 +45,14 @@ impl From<NodeStateMessage> for GammaSliderMessage {
 }
 
 impl GammaSlider {
-    pub fn presence(gamma: &LatestSourceValue<ColorTemperature>) -> Presence {
+    pub fn presence(gamma: &LatestSourceValue<ColorTemperatureSource>) -> Presence {
         match NodeValue::from(gamma) {
             NodeValue::Fresh(_) | NodeValue::Stale(_) => Presence::Listed,
             NodeValue::Missing(_) | NodeValue::Valueless => Presence::Unlisted,
         }
     }
 
-    pub fn section(&self, gamma: &LatestSourceValue<ColorTemperature>) -> Section {
+    pub fn section(&self, gamma: &LatestSourceValue<ColorTemperatureSource>) -> Section {
         gamma.section(|_| {
             SectionBody::from(dictionary_table([LabeledValue::new(
                 self.setting_label,
@@ -83,7 +83,7 @@ impl GammaSlider {
 
 impl PanelNode for GammaSlider {
     type Message = GammaSliderMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<ColorTemperature>;
+    type FromParent<'parent> = &'parent LatestSourceValue<ColorTemperatureSource>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(

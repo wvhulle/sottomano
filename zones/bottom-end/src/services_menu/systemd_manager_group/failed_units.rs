@@ -42,11 +42,12 @@ use sottomano_surfaces::{
 use sottomano_system_commands::systemd_units_journal::systemd_unit_restarts::restart_failed_unit;
 use sottomano_system_readings::{
     Source,
-    system_protocol_clients::dbus_desktop_buses::{OnBus, ScopeBus},
+    system_protocol_clients::dbus_desktop_buses::ScopeBus,
     systemd_units_journal::{
         SystemdUnitScope, UnitStateChange,
         failed_units::{
-            FailedUnitInfo, FailedUnitRestart, FailedUnits, ServiceEnding, UNIT_FAILURE_PRIORITY,
+            FailedUnitInfo, FailedUnitRestart, FailedUnits, FailedUnitsSource, ServiceEnding,
+            UNIT_FAILURE_PRIORITY,
         },
     },
 };
@@ -117,14 +118,14 @@ fn failed_unit_info_table_row(failed_unit_info: &FailedUnitInfo) -> TableRecord<
 
 pub struct FailedUnitsRow {
     pub scope: SystemdUnitScope,
-    pub failed: LatestSourceValue<FailedUnits>,
+    pub failed: LatestSourceValue<FailedUnitsSource>,
     pub state: IndicatorState,
     pub scope_bus: BusLink<ScopeBus>,
 }
 
 #[derive(Debug, Clone)]
 pub enum FailedUnitsMessage {
-    Failed(Result<Arc<FailedUnits>, <FailedUnits as Source>::SourceError>),
+    Failed(Result<Arc<FailedUnits>, <FailedUnitsSource as Source>::SourceError>),
     OpenLog(TerminalCommand),
     RestartFailedUnit(FailedUnitRestart),
     InspectCoredump(TerminalCommand),
@@ -301,11 +302,12 @@ impl PanelNode for FailedUnitsRow {
             Liveness::Open | Liveness::Shown => self
                 .scope_bus
                 .subscription(|bus| {
-                    let subscription_key = self.scope;
-                    let inputs = subscription_key;
-                    pushed_subscription::<FailedUnits>(OnBus { bus, inputs }).with(subscription_key)
+                    pushed_subscription(FailedUnitsSource {
+                        scope_bus: bus,
+                        systemd_unit_scope: self.scope,
+                    })
                 })
-                .map(|(_scope, delivery)| FailedUnitsMessage::Failed(delivery)),
+                .map(FailedUnitsMessage::Failed),
         }
     }
 }

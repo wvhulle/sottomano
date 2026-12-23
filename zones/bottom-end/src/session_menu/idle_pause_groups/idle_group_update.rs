@@ -10,15 +10,11 @@ use sottomano_surfaces::{
     background_runtime::{background_work::pushed_subscription, clock::Clock},
     shell_theme::menu_row_metrics::menu_metrics,
 };
-use sottomano_system_readings::{
-    login_session_presence::{
-        compositor_idle_inhibition::CompositorIdleInhibition,
-        idle_session_actions::StagedValue,
-        kernel_sleep_obstacles::{SleepObstacleWatch, SleepObstacles},
-        screensaver_bus_idle_inhibitors::ScreenSaverInhibitors,
-        system_hibernate_delay::HibernateDelay,
-    },
-    system_protocol_clients::dbus_desktop_buses::OnBus,
+use sottomano_system_readings::login_session_presence::{
+    compositor_idle_inhibition::CompositorIdleInhibitionSource, idle_session_actions::StagedValue,
+    kernel_sleep_obstacles::SleepObstaclesSource,
+    screensaver_bus_idle_inhibitors::ScreenSaverInhibitorsSource,
+    system_hibernate_delay::HibernateDelaySource,
 };
 use sottomano_toml_config::Config;
 
@@ -245,27 +241,27 @@ impl PanelNode for IdlePauseGroups {
         Subscription::batch([
             self.system_bus
                 .subscription(|bus| {
-                    let subscription_key = SleepObstacleWatch {
+                    pushed_subscription(SleepObstaclesSource {
+                        system_bus: bus,
                         idle_onset_after: config
                             .panel_menus
                             .agenda
                             .session_focus
                             .idle_detection_delay,
                         window_pids: self.compositor_window_pids.clone(),
-                    };
-                    let inputs = subscription_key.clone();
-                    pushed_subscription::<SleepObstacles>(OnBus { bus, inputs })
-                        .with(subscription_key)
+                    })
                 })
-                .map(|(_, delivery)| IdlePauseMessage::SleepObstacles(Box::new(delivery))),
+                .map(|delivery| IdlePauseMessage::SleepObstacles(Box::new(delivery))),
             self.session_bus
-                .subscription(pushed_subscription::<ScreenSaverInhibitors>)
+                .subscription(|session_bus| {
+                    pushed_subscription(ScreenSaverInhibitorsSource { session_bus })
+                })
                 .map(|delivery| IdlePauseMessage::IdleInhibitors(Box::new(delivery))),
-            pushed_subscription::<HibernateDelay>(())
+            pushed_subscription(HibernateDelaySource)
                 .map(|delivery| IdlePauseMessage::HibernateDelay(Box::new(delivery))),
-            pushed_subscription::<CompositorIdleInhibition>(
-                config.panel_menus.agenda.session_focus.idle_detection_delay,
-            )
+            pushed_subscription(CompositorIdleInhibitionSource {
+                observed_after: config.panel_menus.agenda.session_focus.idle_detection_delay,
+            })
             .map(|delivery| IdlePauseMessage::IdleInhibition(Box::new(delivery))),
         ])
     }

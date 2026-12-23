@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use gamepad_steer_nintendo::Nintendo;
 use gamepad_steer_playstation::PlayStation;
 use gamepad_steer_proxy::{
@@ -10,18 +8,21 @@ use gamepad_steer_proxy::{
 use gamepad_steer_steam::SteamController;
 use gamepad_steer_xbox::Xbox;
 use sottomano_panel_nodes::{
-    gamepad_steer_properties::{
-        CompositorControllers, ConnectedControllers, DeviceDiscovery, GamepadBindingsConfig,
-        RadioSurroundings,
-    },
+    gamepad_steer_properties::{DeviceDiscovery, GamepadBindingsConfig},
     group_indicators::{
         node_tree::{BusLink, NodeStateMessage, RestoredStates},
         toggle_control::SwitchPosition,
     },
 };
-use sottomano_surfaces::hover_cards::latest_source_value::LatestSourceValue;
+use sottomano_surfaces::{
+    background_runtime::background_work::SourceDelivery,
+    hover_cards::latest_source_value::LatestSourceValue,
+};
 use sottomano_system_readings::{
-    Source,
+    gamepad_steer_properties::{
+        CompositorControllersSource, ConnectedControllersSource, DeviceDiscoverySource,
+        GamepadBindingsConfigSource, RadioSurroundingsSource,
+    },
     system_protocol_clients::dbus_desktop_buses::{SessionBus, SystemBus},
 };
 
@@ -46,15 +47,15 @@ pub use self::{
     family_controllers::FamilyControllers,
 };
 
-type SteerReading<Property> = Box<Result<Arc<Property>, <Property as Source>::SourceError>>;
+type SteerReading<Carrier> = Box<SourceDelivery<Carrier>>;
 
 #[derive(Debug, Clone)]
 pub enum SteerPropertyReading {
-    Controllers(SteerReading<ConnectedControllers>),
-    Bindings(SteerReading<GamepadBindingsConfig>),
-    CompositorControllers(SteerReading<CompositorControllers>),
-    Discovery(SteerReading<DeviceDiscovery>),
-    RadioSurroundings(SteerReading<RadioSurroundings>),
+    Controllers(SteerReading<ConnectedControllersSource>),
+    Bindings(SteerReading<GamepadBindingsConfigSource>),
+    CompositorControllers(SteerReading<CompositorControllersSource>),
+    Discovery(SteerReading<DeviceDiscoverySource>),
+    RadioSurroundings(SteerReading<RadioSurroundingsSource>),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -106,11 +107,11 @@ impl<'parent> ControllerRowFromParent<'parent> {
 
 #[derive(Default)]
 pub struct GamepadState {
-    pub controllers: LatestSourceValue<ConnectedControllers>,
-    pub bindings: LatestSourceValue<GamepadBindingsConfig>,
-    pub compositor_controllers: LatestSourceValue<CompositorControllers>,
-    pub discovery: LatestSourceValue<DeviceDiscovery>,
-    pub radio_surroundings: LatestSourceValue<RadioSurroundings>,
+    pub controllers: LatestSourceValue<ConnectedControllersSource>,
+    pub bindings: LatestSourceValue<GamepadBindingsConfigSource>,
+    pub compositor_controllers: LatestSourceValue<CompositorControllersSource>,
+    pub discovery: LatestSourceValue<DeviceDiscoverySource>,
+    pub radio_surroundings: LatestSourceValue<RadioSurroundingsSource>,
 }
 
 const fn custody_switch_position(controller_custody: ControllerCustody) -> SwitchPosition {

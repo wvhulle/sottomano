@@ -25,7 +25,10 @@ use sottomano_surfaces::{
         menu_row_metrics::menu_metrics, status_look::StatusLook, themed_text::panel_figures,
     },
 };
-use sottomano_system_readings::{Source, cpu_memory_compute::cpu_busy_processes::CpuBusyProcesses};
+use sottomano_system_readings::{
+    Source,
+    cpu_memory_compute::cpu_busy_processes::{CpuBusyProcesses, CpuBusyProcessesSource},
+};
 use sottomano_toml_config::Config;
 use uom::si::ratio::ratio;
 
@@ -36,13 +39,13 @@ const CPU_PROCESS_LOAD_GLYPH: Phosphor = Phosphor::ListBullets(Weight::Regular);
 const LISTED_PROCESSES: NonZeroUsize = NonZeroUsize::new(10).unwrap();
 
 pub struct CpuProcessLoad {
-    pub busy_processes: LatestSourceValue<CpuBusyProcesses>,
+    pub busy_processes: LatestSourceValue<CpuBusyProcessesSource>,
     pub state: IndicatorState,
 }
 
 #[derive(Debug, Clone)]
 pub enum CpuProcessLoadMessage {
-    BusyProcesses(Result<Arc<CpuBusyProcesses>, <CpuBusyProcesses as Source>::SourceError>),
+    BusyProcesses(Result<Arc<CpuBusyProcesses>, <CpuBusyProcessesSource as Source>::SourceError>),
     State(NodeStateMessage),
 }
 
@@ -141,7 +144,7 @@ impl PanelNode for CpuProcessLoad {
     ) -> Subscription<CpuProcessLoadMessage> {
         match self.state.liveness(parent_state) {
             Liveness::Closed => Subscription::none(),
-            Liveness::Shown | Liveness::Open => polled_subscription::<CpuBusyProcesses>(())
+            Liveness::Shown | Liveness::Open => polled_subscription(CpuBusyProcessesSource)
                 .map(CpuProcessLoadMessage::BusyProcesses),
         }
     }
@@ -149,7 +152,7 @@ impl PanelNode for CpuProcessLoad {
 
 impl CardedNode for CpuProcessLoad {
     fn name(&self) -> NodeName {
-        NodeName::fixed(CpuBusyProcesses::NAME)
+        NodeName::fixed(CpuBusyProcessesSource::NAME)
     }
 
     fn hover_card<'node>(

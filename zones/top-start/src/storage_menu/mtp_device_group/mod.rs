@@ -27,7 +27,9 @@ use sottomano_surfaces::{
 };
 use sottomano_system_readings::{
     Source,
-    portable_media_devices::{PortableMediaDevice, PortableMediaDevices},
+    portable_media_devices::{
+        PortableMediaDevice, PortableMediaDevices, PortableMediaDevicesSource,
+    },
     system_protocol_clients::dbus_desktop_buses::SessionBus,
 };
 use sottomano_toml_config::{Config, notification_categories::NotificationCategory};
@@ -68,7 +70,7 @@ fn instance_action(
 }
 
 pub struct MtpDeviceGroup {
-    pub portable_devices: LatestSourceValue<PortableMediaDevices>,
+    pub portable_devices: LatestSourceValue<PortableMediaDevicesSource>,
     pub cards: BTreeMap<String, PortableDeviceCard>,
     pub stored: RestoredStates,
     pub session_bus: BusLink<SessionBus>,
@@ -76,7 +78,9 @@ pub struct MtpDeviceGroup {
 
 #[derive(Debug, Clone)]
 pub enum MtpDeviceMessage {
-    Discovered(Result<Arc<PortableMediaDevices>, <PortableMediaDevices as Source>::SourceError>),
+    Discovered(
+        Result<Arc<PortableMediaDevices>, <PortableMediaDevicesSource as Source>::SourceError>,
+    ),
     Instance(String, PortableDeviceMessage),
     Shared(NodeStateMessage),
 }
@@ -311,7 +315,9 @@ impl PanelNode for MtpDeviceGroup {
         _parent_state: Self::ParentState<'_>,
     ) -> Subscription<MtpDeviceMessage> {
         self.session_bus
-            .subscription(push_polled_subscription::<PortableMediaDevices>)
+            .subscription(|session_bus| {
+                push_polled_subscription(PortableMediaDevicesSource { session_bus })
+            })
             .map(MtpDeviceMessage::Discovered)
     }
 }

@@ -173,17 +173,21 @@ enum ContentChange {
     ManifestsWritten,
 }
 
-impl Source for SteamContentActivity {
+#[derive(Debug, Clone, Hash)]
+pub struct SteamContentActivitySource;
+
+impl Source for SteamContentActivitySource {
+    type Value = SteamContentActivity;
     type SourceError = SteamFollowFailure;
-    type SourceInputs = ();
 
     const NAME: &'static str = "Steam downloads";
 }
 
-impl PushedSource for SteamContentActivity {
+impl PushedSource for SteamContentActivitySource {
     fn pushed_values(
-        (): Self::SourceInputs,
-    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        self,
+    ) -> impl FusedStream<Item = Result<SteamContentActivity, Self::SourceError>> + Send + 'static
+    {
         stream::once(ready(
             SteamRoot::located().ok_or(SteamFollowFailure::NotInstalled),
         ))

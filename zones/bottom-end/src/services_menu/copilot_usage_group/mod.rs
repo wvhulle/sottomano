@@ -6,6 +6,9 @@ use sottomano_surfaces::{
     background_runtime::background_work::pushed_subscription,
     hover_cards::hover_card_body::shown_hover_card::HoverCard,
 };
+use sottomano_system_readings::ai_usage_spend::copilot_usage::{
+    CopilotCcusageSource, CopilotFreeSource, CopilotMeteredSource,
+};
 
 use self::cli_spend::copilot_ccusage_panel_visibility;
 mod cli_spend;
@@ -34,10 +37,7 @@ use sottomano_surfaces::{
 };
 use sottomano_system_readings::{
     Source,
-    ai_usage_spend::{
-        calendar_spend_forecast::SpendBudget,
-        copilot_usage::{CopilotCcusage, CopilotFree, CopilotMetered},
-    },
+    ai_usage_spend::{calendar_spend_forecast::SpendBudget, copilot_usage::CopilotCcusage},
 };
 use sottomano_toml_config::{Config, secrets::StoredSecret};
 
@@ -55,18 +55,18 @@ use crate::services_menu::{
 };
 
 pub struct CopilotUsageGroup {
-    pub cli: LatestSourceValue<CopilotCcusage>,
+    pub cli: LatestSourceValue<CopilotCcusageSource>,
     pub metered_quota: CopilotMeteredQuota,
     pub free_quota: CopilotFreeQuota,
     pub cli_spend: CopilotCliSpend,
-    pub most_used_model: MostUsedModel<CopilotCcusage, 1>,
-    pub most_used_spend: MostUsedSpend<CopilotCcusage, 1>,
+    pub most_used_model: MostUsedModel<CopilotCcusageSource, 1>,
+    pub most_used_spend: MostUsedSpend<CopilotCcusageSource, 1>,
     pub state: GroupState,
 }
 
 #[derive(Debug, Clone)]
 pub enum CopilotUsageMessage {
-    Cli(Result<Arc<CopilotCcusage>, <CopilotCcusage as Source>::SourceError>),
+    Cli(Result<Arc<CopilotCcusage>, <CopilotCcusageSource as Source>::SourceError>),
     MeteredQuota(CopilotMeteredMessage),
     FreeQuota(CopilotFreeMessage),
     CliSpend(NodeStateMessage),
@@ -105,19 +105,19 @@ impl CopilotUsageGroup {
                 gh_auth_token: gh_auth_token.clone(),
                 state: IndicatorState {
                     alerting: AlertDeclaration::Declared,
-                    ..row_state(CopilotMetered::NAME)
+                    ..row_state(CopilotMeteredSource::NAME)
                 },
             },
             free_quota: CopilotFreeQuota {
                 system_bus: BusLink::Connecting,
                 free: LatestSourceValue::keyed_by_secret(&gh_auth_token),
                 gh_auth_token,
-                state: row_state(CopilotFree::NAME),
+                state: row_state(CopilotFreeSource::NAME),
             },
             cli_spend: CopilotCliSpend {
                 state: IndicatorState {
                     alerting: AlertDeclaration::Declared,
-                    ..row_state(CopilotCcusage::NAME)
+                    ..row_state(CopilotCcusageSource::NAME)
                 },
             },
             most_used_model: MostUsedModel {
@@ -433,7 +433,10 @@ impl PanelNode for CopilotUsageGroup {
         .iter()
         .any(|liveness| *liveness != Liveness::Closed);
         let shared_readings = if readers_live {
-            pushed_subscription::<CopilotCcusage>(cli_budget(config)).map(CopilotUsageMessage::Cli)
+            pushed_subscription(CopilotCcusageSource {
+                spend_budget: cli_budget(config),
+            })
+            .map(CopilotUsageMessage::Cli)
         } else {
             Subscription::none()
         };

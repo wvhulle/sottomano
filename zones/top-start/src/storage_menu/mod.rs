@@ -6,7 +6,7 @@ use sottomano_surfaces::{
     },
     indicator_group_identity::{IndicatorGroupFamily, NodeName},
 };
-use sottomano_system_readings::disk_storage::block_filesystem_mounts::BlockFilesystemDiscovery;
+use sottomano_system_readings::disk_storage::block_filesystem_mounts::BlockFilesystemDiscoverySource;
 use sottomano_toml_config::Config;
 
 use self::{
@@ -22,7 +22,7 @@ pub mod storage_space_group;
 
 #[derive(Default)]
 pub struct StorageMenu {
-    pub block_discovery: LatestSourceValue<BlockFilesystemDiscovery>,
+    pub block_discovery: LatestSourceValue<BlockFilesystemDiscoverySource>,
     pub storage_space_group: StorageSpaceGroup,
     pub physical_drive_group: PhysicalDriveGroup,
     pub mtp_device_group: MtpDeviceGroup,

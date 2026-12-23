@@ -25,7 +25,9 @@ use sottomano_surfaces::{
     shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_figures},
 };
 use sottomano_system_readings::cpu_memory_compute::{
-    memory_module_temperatures::{MemoryModuleTemperature, MemoryModuleTemperatures},
+    memory_module_temperatures::{
+        MemoryModuleTemperature, MemoryModuleTemperatures, MemoryModuleTemperaturesSource,
+    },
     temperature_thresholds::celsius_text,
 };
 use sottomano_toml_config::Config;
@@ -53,7 +55,7 @@ impl ModuleTemperature {
     fn value_view<'node>(
         &'node self,
         config: &'node Config,
-        module_temperatures: &'node LatestSourceValue<MemoryModuleTemperatures>,
+        module_temperatures: &'node LatestSourceValue<MemoryModuleTemperaturesSource>,
     ) -> Element<'node, NodeStateMessage> {
         NodeValue::from(module_temperatures).view(config, |temperatures| {
             match self.reading(temperatures) {
@@ -68,7 +70,7 @@ impl ModuleTemperature {
 
 impl PanelNode for ModuleTemperature {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<MemoryModuleTemperatures>;
+    type FromParent<'parent> = &'parent LatestSourceValue<MemoryModuleTemperaturesSource>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(

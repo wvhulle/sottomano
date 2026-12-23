@@ -85,17 +85,23 @@ fn read_cpu_tuning() -> Result<CpuTuning, FileReadError> {
     })
 }
 
-impl Source for CpuTuning {
+#[derive(Debug, Clone, Hash)]
+pub struct CpuTuningSource {
+    pub system_bus: SystemBus,
+}
+
+impl Source for CpuTuningSource {
+    type Value = CpuTuning;
     type SourceError = FileReadError;
-    type SourceInputs = SystemBus;
 
     const NAME: &'static str = "CPU tuning";
 }
 
-impl PushedSource for CpuTuning {
+impl PushedSource for CpuTuningSource {
     fn pushed_values(
-        system_bus: SystemBus,
-    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        self,
+    ) -> impl FusedStream<Item = Result<CpuTuning, Self::SourceError>> + Send + 'static {
+        let system_bus = self.system_bus;
         active_profile_changes(system_bus.connection)
             .map_err(ChangeWatchFailure::from)
             .triggered_rereads(|| blocking_poll(read_cpu_tuning))

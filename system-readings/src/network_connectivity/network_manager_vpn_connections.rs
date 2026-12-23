@@ -216,16 +216,19 @@ async fn read(connection: Connection) -> Result<NetworkManagerVpns, BusReadError
     })
 }
 
-impl Source for NetworkManagerVpns {
+#[derive(Debug, Clone, Hash)]
+pub struct NetworkManagerVpnsSource {
+    pub system_bus: SystemBus,
+}
+
+impl Source for NetworkManagerVpnsSource {
+    type Value = NetworkManagerVpns;
     type SourceError = BusReadError;
-    type SourceInputs = SystemBus;
 
     const NAME: &'static str = "NetworkManager VPNs";
 
-    fn gate(
-        inputs: &Self::SourceInputs,
-    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
-        let system_bus: SystemBus = inputs.clone();
+    fn gate(&self) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        let system_bus = self.system_bus.clone();
         let system = system_bus.connection;
         name_owned(system.clone(), network_manager_proxies::SERVICE).map(|availability| {
             match availability {
@@ -236,11 +239,12 @@ impl Source for NetworkManagerVpns {
     }
 }
 
-impl PushedSource for NetworkManagerVpns {
+impl PushedSource for NetworkManagerVpnsSource {
     fn pushed_values(
-        inputs: Self::SourceInputs,
-    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
-        let system_bus: SystemBus = inputs;
+        self,
+    ) -> impl FusedStream<Item = Result<NetworkManagerVpns, Self::SourceError>> + Send + 'static
+    {
+        let system_bus = self.system_bus;
         let system = system_bus.connection;
         nm_samples(system.clone(), WATCHED_VPN_PROPERTIES, read).fuse()
     }

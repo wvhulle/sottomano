@@ -29,8 +29,10 @@ use sottomano_surfaces::{
 };
 use sottomano_system_readings::{
     Source,
-    login_session_presence::logind_session_facts::SessionIdentity,
-    systemd_units_journal::graphical_session_target::{DesktopName, GraphicalSession, Xwayland},
+    login_session_presence::logind_session_facts::{SessionIdentity, SessionIdentitySource},
+    systemd_units_journal::graphical_session_target::{
+        DesktopName, GraphicalSession, GraphicalSessionSource, Xwayland,
+    },
 };
 use sottomano_toml_config::Config;
 
@@ -113,14 +115,14 @@ pub enum CompositorVersion {
 }
 
 pub struct CompositorRow {
-    pub graphical: LatestSourceValue<GraphicalSession>,
+    pub graphical: LatestSourceValue<GraphicalSessionSource>,
     pub compositor_version: CompositorVersion,
     pub state: IndicatorState,
 }
 
 #[derive(Debug, Clone)]
 pub enum CompositorMessage {
-    Graphical(Result<Arc<GraphicalSession>, <GraphicalSession as Source>::SourceError>),
+    Graphical(Result<Arc<GraphicalSession>, <GraphicalSessionSource as Source>::SourceError>),
     VersionReported(String),
     State(NodeStateMessage),
 }
@@ -133,7 +135,7 @@ impl From<NodeStateMessage> for CompositorMessage {
 
 impl PanelNode for CompositorRow {
     type Message = CompositorMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<SessionIdentity>;
+    type FromParent<'parent> = &'parent LatestSourceValue<SessionIdentitySource>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -146,7 +148,7 @@ impl PanelNode for CompositorRow {
     ) -> Element<'node, CompositorMessage> {
         fn value_view<'node>(
             config: &'node Config,
-            session_identity: &'node LatestSourceValue<SessionIdentity>,
+            session_identity: &'node LatestSourceValue<SessionIdentitySource>,
         ) -> Element<'node, CompositorMessage> {
             NodeValue::from(session_identity).view(config, |identity| match &identity.desktop {
                 DesktopName::Named(desktop_name) => {
@@ -158,7 +160,7 @@ impl PanelNode for CompositorRow {
 
         fn icon_view<'node>(
             config: &Config,
-            session_identity: &LatestSourceValue<SessionIdentity>,
+            session_identity: &LatestSourceValue<SessionIdentitySource>,
         ) -> Element<'node, CompositorMessage> {
             match session_identity.get() {
                 Some(identity) => compositor_glyph(identity),
@@ -209,7 +211,7 @@ impl PanelNode for CompositorRow {
     ) -> Subscription<CompositorMessage> {
         match self.state.liveness(parent_state) {
             Liveness::Open => {
-                read_once_subscription::<GraphicalSession>(()).map(CompositorMessage::Graphical)
+                read_once_subscription(GraphicalSessionSource).map(CompositorMessage::Graphical)
             }
             Liveness::Shown | Liveness::Closed => Subscription::none(),
         }

@@ -35,8 +35,11 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::{
-    Source, system_protocol_clients::dbus_desktop_buses::SessionBus,
-    voice_dictation_input::notulist_dbus_output_problems::NotulistOutputProblems,
+    Source,
+    system_protocol_clients::dbus_desktop_buses::SessionBus,
+    voice_dictation_input::notulist_dbus_output_problems::{
+        NotulistOutputProblems, NotulistOutputProblemsSource,
+    },
 };
 use sottomano_toml_config::{Config, severity::Severity};
 
@@ -81,14 +84,16 @@ const fn output_problem_label(problem: &OutputProblem) -> &'static str {
 }
 
 pub struct OutputProblems {
-    pub problems: LatestSourceValue<NotulistOutputProblems>,
+    pub problems: LatestSourceValue<NotulistOutputProblemsSource>,
     pub state: IndicatorState,
     pub session_bus: BusLink<SessionBus>,
 }
 
 #[derive(Debug, Clone)]
 pub enum OutputProblemsMessage {
-    Problems(Result<Arc<NotulistOutputProblems>, <NotulistOutputProblems as Source>::SourceError>),
+    Problems(
+        Result<Arc<NotulistOutputProblems>, <NotulistOutputProblemsSource as Source>::SourceError>,
+    ),
     State(NodeStateMessage),
 }
 
@@ -197,7 +202,9 @@ impl PanelNode for OutputProblems {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Shown => self
                 .session_bus
-                .subscription(pushed_subscription::<NotulistOutputProblems>)
+                .subscription(|session_bus| {
+                    pushed_subscription(NotulistOutputProblemsSource { session_bus })
+                })
                 .map(OutputProblemsMessage::Problems),
         }
     }
@@ -205,7 +212,7 @@ impl PanelNode for OutputProblems {
 
 impl CardedNode for OutputProblems {
     fn name(&self) -> NodeName {
-        NodeName::fixed(NotulistOutputProblems::NAME)
+        NodeName::fixed(NotulistOutputProblemsSource::NAME)
     }
 
     fn hover_card<'node>(

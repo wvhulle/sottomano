@@ -124,17 +124,21 @@ impl GameProcessLogState {
     }
 }
 
-impl Source for RunningSteamGames {
+#[derive(Debug, Clone, Hash)]
+pub struct RunningSteamGamesSource;
+
+impl Source for RunningSteamGamesSource {
+    type Value = RunningSteamGames;
     type SourceError = SteamFollowFailure;
-    type SourceInputs = ();
 
     const NAME: &'static str = "running Steam games";
 }
 
-impl PushedSource for RunningSteamGames {
+impl PushedSource for RunningSteamGamesSource {
     fn pushed_values(
-        (): Self::SourceInputs,
-    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        self,
+    ) -> impl FusedStream<Item = Result<RunningSteamGames, Self::SourceError>> + Send + 'static
+    {
         stream::once(ready(
             SteamRoot::located().ok_or(SteamFollowFailure::NotInstalled),
         ))

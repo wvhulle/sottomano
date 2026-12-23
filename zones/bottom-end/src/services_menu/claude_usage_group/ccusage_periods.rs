@@ -32,7 +32,8 @@ use sottomano_system_readings::{
     ai_usage_spend::{
         ccusage_cli_reports::Period,
         claude_usage::{
-            ClaudeCcusagePeriods, ClaudeSpendThisMonth, ClaudeSpendThisWeek, ClaudeSpendToday,
+            ClaudeCcusagePeriods, ClaudeCcusagePeriodsSource, ClaudeSpendThisMonth,
+            ClaudeSpendThisWeek, ClaudeSpendToday,
         },
         usage_quota::Quota,
     },
@@ -72,7 +73,10 @@ fn period_section(
     ))
 }
 
-fn spend_sections(periods: &LatestSourceValue<ClaudeCcusagePeriods>, clock: Clock) -> [Section; 3] {
+fn spend_sections(
+    periods: &LatestSourceValue<ClaudeCcusagePeriodsSource>,
+    clock: Clock,
+) -> [Section; 3] {
     let now = clock.local();
     [
         periods.titled_section("Spend today", |periods_value| {
@@ -124,14 +128,16 @@ fn spend_sections(periods: &LatestSourceValue<ClaudeCcusagePeriods>, clock: Cloc
 }
 
 pub struct CcusagePeriodsRow {
-    pub periods: LatestSourceValue<ClaudeCcusagePeriods>,
+    pub periods: LatestSourceValue<ClaudeCcusagePeriodsSource>,
     pub credentials: StoredSecret,
     pub state: IndicatorState,
 }
 
 #[derive(Debug, Clone)]
 pub enum CcusagePeriodsMessage {
-    Delivered(Result<Arc<ClaudeCcusagePeriods>, <ClaudeCcusagePeriods as Source>::SourceError>),
+    Delivered(
+        Result<Arc<ClaudeCcusagePeriods>, <ClaudeCcusagePeriodsSource as Source>::SourceError>,
+    ),
     State(NodeStateMessage),
 }
 
@@ -244,9 +250,9 @@ impl PanelNode for CcusagePeriodsRow {
     ) -> Subscription<CcusagePeriodsMessage> {
         match self.state.liveness(parent_state) {
             Liveness::Closed => Subscription::none(),
-            Liveness::Open | Liveness::Shown => pushed_subscription::<ClaudeCcusagePeriods>(
-                claude_local_logs(config, &self.credentials),
-            )
+            Liveness::Open | Liveness::Shown => pushed_subscription(ClaudeCcusagePeriodsSource {
+                logs: claude_local_logs(config, &self.credentials),
+            })
             .map(CcusagePeriodsMessage::Delivered),
         }
     }
@@ -254,7 +260,7 @@ impl PanelNode for CcusagePeriodsRow {
 
 impl CardedNode for CcusagePeriodsRow {
     fn name(&self) -> NodeName {
-        NodeName::fixed(ClaudeCcusagePeriods::NAME)
+        NodeName::fixed(ClaudeCcusagePeriodsSource::NAME)
     }
 
     fn hover_card<'node>(

@@ -25,7 +25,10 @@ use sottomano_surfaces::{
     notification_toasts::ongoing_toast::{NotificationProgress, SeverityToast},
     shell_theme::{menu_row_metrics::menu_metrics, status_look::StatusLook},
 };
-use sottomano_system_readings::{Source, disk_storage::mounted_filesystem_usage::FilesystemUsage};
+use sottomano_system_readings::{
+    Source,
+    disk_storage::mounted_filesystem_usage::{FilesystemUsage, FilesystemUsageSource},
+};
 use sottomano_toml_config::{
     Config,
     severity::{Crossing, Severity, SeverityLimits},
@@ -78,7 +81,7 @@ pub struct FilesystemSpace {
 impl FilesystemSpace {
     pub fn value_view<'node, Message: 'node>(
         config: &'node Config,
-        usage: &'node LatestSourceValue<FilesystemUsage>,
+        usage: &'node LatestSourceValue<FilesystemUsageSource>,
     ) -> Element<'node, Message> {
         NodeValue::from(usage).view(config, |usage| {
             Gauge::new(
@@ -97,7 +100,7 @@ impl FilesystemSpace {
 
 impl PanelNode for FilesystemSpace {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<FilesystemUsage>;
+    type FromParent<'parent> = &'parent LatestSourceValue<FilesystemUsageSource>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -110,7 +113,7 @@ impl PanelNode for FilesystemSpace {
     ) -> Element<'node, NodeStateMessage> {
         fn icon_view<'node>(
             config: &Config,
-            usage: &LatestSourceValue<FilesystemUsage>,
+            usage: &LatestSourceValue<FilesystemUsageSource>,
         ) -> Element<'node, NodeStateMessage> {
             let look = match usage.get() {
                 Some(usage) => StatusLook {
@@ -152,7 +155,7 @@ impl PanelNode for FilesystemSpace {
 
 impl CardedNode for FilesystemSpace {
     fn name(&self) -> NodeName {
-        NodeName::fixed(FilesystemUsage::NAME)
+        NodeName::fixed(FilesystemUsageSource::NAME)
     }
 
     fn hover_card<'node>(

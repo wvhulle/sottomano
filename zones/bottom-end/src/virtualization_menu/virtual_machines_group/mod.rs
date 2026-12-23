@@ -5,7 +5,10 @@ use sottomano_surfaces::{
     background_runtime::background_work::push_polled_subscription,
     hover_cards::hover_card_body::shown_hover_card::HoverCard,
 };
-use sottomano_system_readings::{Source, system_protocol_clients::dbus_desktop_buses::SystemBus};
+use sottomano_system_readings::{
+    Source, qemu_virtual_machines::running_virtual_machines::VirtualMachinesReadoutSource,
+    system_protocol_clients::dbus_desktop_buses::SystemBus,
+};
 mod machine_record;
 mod virtual_machine_rows;
 
@@ -43,7 +46,7 @@ pub use self::{
 use super::reconciled_rows::reconciled_rows;
 
 pub struct VirtualMachinesGroup {
-    pub readout: LatestSourceValue<VirtualMachinesReadout>,
+    pub readout: LatestSourceValue<VirtualMachinesReadoutSource>,
     pub machines: BTreeMap<String, VirtualMachineRow>,
     pub restored: RestoredStates,
     pub state: GroupState,
@@ -52,7 +55,9 @@ pub struct VirtualMachinesGroup {
 
 #[derive(Debug, Clone)]
 pub enum VirtualMachinesMessage {
-    Machines(Result<Arc<VirtualMachinesReadout>, <VirtualMachinesReadout as Source>::SourceError>),
+    Machines(
+        Result<Arc<VirtualMachinesReadout>, <VirtualMachinesReadoutSource as Source>::SourceError>,
+    ),
     Machine(String, VirtualMachineMessage),
     State(NodeStateMessage),
 }
@@ -296,7 +301,9 @@ impl PanelNode for VirtualMachinesGroup {
                 .any(|machine| machine.state.liveness(&self.state) != Liveness::Closed);
         if listed {
             self.system_bus
-                .subscription(push_polled_subscription::<VirtualMachinesReadout>)
+                .subscription(|system_bus| {
+                    push_polled_subscription(VirtualMachinesReadoutSource { system_bus })
+                })
                 .map(VirtualMachinesMessage::Machines)
         } else {
             Subscription::none()

@@ -32,12 +32,12 @@ use sottomano_system_readings::{
     Source,
     ai_usage_spend::{
         openrouter_model_rankings::{
-            ModelRankingInputs, OpenRouterModelRankings, PriceCaps, ScoredModel,
+            OpenRouterModelRankings, OpenRouterModelRankingsSource, PriceCaps, ScoredModel,
         },
         spend_money::usd,
         token_quantities::token_price::TokenPrice,
     },
-    system_protocol_clients::dbus_desktop_buses::{OnBus, SystemBus},
+    system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
 use sottomano_toml_config::{
     Config, panel_menus::services_menu::spend_budget::OpenRouterBudgetConfig, secrets::StoredSecret,
@@ -155,7 +155,7 @@ fn scored_model_table_row(scored: &ScoredModel) -> TableRecord<5> {
 }
 
 pub struct BestModels {
-    pub rankings: LatestSourceValue<OpenRouterModelRankings>,
+    pub rankings: LatestSourceValue<OpenRouterModelRankingsSource>,
     pub management_key: StoredSecret,
     pub state: IndicatorState,
     pub system_bus: BusLink<SystemBus>,
@@ -164,7 +164,10 @@ pub struct BestModels {
 #[derive(Debug, Clone)]
 pub enum BestModelsMessage {
     Rankings(
-        Result<Arc<OpenRouterModelRankings>, <OpenRouterModelRankings as Source>::SourceError>,
+        Result<
+            Arc<OpenRouterModelRankings>,
+            <OpenRouterModelRankingsSource as Source>::SourceError,
+        >,
     ),
     State(NodeStateMessage),
 }
@@ -259,24 +262,22 @@ impl PanelNode for BestModels {
             Liveness::Open | Liveness::Shown => self
                 .system_bus
                 .subscription(|bus| {
-                    let subscription_key = ModelRankingInputs {
+                    polled_subscription(OpenRouterModelRankingsSource {
+                        system_bus: bus,
                         management_key: management_key.clone(),
                         price_caps: configured_price_caps(
                             &config.panel_menus.services.openrouter_credit,
                         ),
-                    };
-                    let inputs = subscription_key.clone();
-                    polled_subscription::<OpenRouterModelRankings>(OnBus { bus, inputs })
-                        .with(subscription_key)
+                    })
                 })
-                .map(|(_inputs, delivery)| BestModelsMessage::Rankings(delivery)),
+                .map(BestModelsMessage::Rankings),
         }
     }
 }
 
 impl CardedNode for BestModels {
     fn name(&self) -> NodeName {
-        NodeName::fixed(OpenRouterModelRankings::NAME)
+        NodeName::fixed(OpenRouterModelRankingsSource::NAME)
     }
 
     fn hover_card<'node>(

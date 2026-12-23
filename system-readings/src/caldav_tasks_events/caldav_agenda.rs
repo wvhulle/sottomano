@@ -7,7 +7,7 @@ use http::uri::InvalidUri;
 use libdav::ServiceForUrlError;
 
 use crate::{
-    Source, SourcePresence, StateChange,
+    SourcePresence, StateChange,
     caldav_tasks_events::{
         caldav_calendar_discovery::{
             CaldavLogin, CalendarCollection, CalendarHome, ChangeTracking, connect_calendar_home,
@@ -24,7 +24,7 @@ use crate::{
     },
     secret_file_reads::{SecretUnreadable, read_secret},
     source_loops::debounced,
-    system_protocol_clients::dbus_desktop_buses::{OnBus, SystemBus},
+    system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
 
 #[derive(Debug, Clone, thiserror::Error)]
@@ -134,15 +134,15 @@ pub(super) trait CalendarEntryQuery: Clone + Send + Sync + 'static {
 }
 
 pub(super) trait AgendaSnapshotPolling: Send + 'static {
-    type Snapshot: Source<SourceError = Error> + PartialEq;
+    type Snapshot: Clone + PartialEq + Send + Sync + 'static;
 
     fn polled_snapshot(&mut self) -> impl Future<Output = Result<Self::Snapshot, Error>> + Send;
 }
 
 pub(super) fn online_account_gate(
-    account: &OnBus<SystemBus, CaldavAccount>,
+    system_bus: &SystemBus,
 ) -> impl Stream<Item = Result<(), Error>> + Send + 'static + use<> {
-    internet_connectivity_gate::online_gate(account.bus.clone())
+    internet_connectivity_gate::online_gate(system_bus.clone())
         .map(|access| access.map_err(Error::from))
 }
 

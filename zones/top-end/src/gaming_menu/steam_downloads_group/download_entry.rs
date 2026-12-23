@@ -33,7 +33,7 @@ use sottomano_surfaces::{
 };
 use sottomano_system_readings::steam_client_files::{
     steam_app_manifests::InstalledSteamApp,
-    steam_content_activity::{QueuedUpdateHold, SteamContentActivity, SteamContentEntry},
+    steam_content_activity::{QueuedUpdateHold, SteamContentActivitySource, SteamContentEntry},
 };
 use sottomano_toml_config::Config;
 use uom::si::{f64::Ratio, ratio::ratio};
@@ -107,7 +107,7 @@ pub struct DownloadEntryRow {
 #[derive(Clone, Copy)]
 pub struct DownloadEntryFromParent<'parent> {
     pub entry: &'parent SteamContentEntry,
-    pub activity: &'parent LatestSourceValue<SteamContentActivity>,
+    pub activity: &'parent LatestSourceValue<SteamContentActivitySource>,
 }
 
 impl PanelNode for DownloadEntryRow {

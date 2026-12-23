@@ -29,11 +29,13 @@ use sottomano_surfaces::{
 use sottomano_system_readings::{
     Source,
     cpu_memory_compute::{
-        memory_growth_trend::MemoryGrowth, memory_module_temperatures::MemoryModuleTemperatures,
-        memory_stall_pressure::MemoryStallPressure, memory_usage::Memory,
-        swap_paging_activity::SwapActivity,
+        memory_growth_trend::MemoryGrowthSource,
+        memory_module_temperatures::{MemoryModuleTemperatures, MemoryModuleTemperaturesSource},
+        memory_stall_pressure::MemoryStallPressureSource,
+        memory_usage::MemorySource,
+        swap_paging_activity::SwapActivitySource,
     },
-    host_machine_identity::udev_hardware_identity::HostHardware,
+    host_machine_identity::udev_hardware_identity::HostHardwareSource,
     system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
 use sottomano_toml_config::Config;
@@ -57,7 +59,7 @@ pub mod stall_pressure;
 pub mod swap_activity;
 
 pub struct MemoryBoardGroup {
-    pub temperature_readout: LatestSourceValue<MemoryModuleTemperatures>,
+    pub temperature_readout: LatestSourceValue<MemoryModuleTemperaturesSource>,
     pub memory_usage: MemoryUsage,
     pub memory_growth: MemoryGrowthTrend,
     pub stall_pressure: StallPressure,
@@ -73,7 +75,10 @@ pub struct MemoryBoardGroup {
 pub enum MemoryBoardMessage {
     HardwareRenewed,
     ModuleTemperatures(
-        Result<Arc<MemoryModuleTemperatures>, <MemoryModuleTemperatures as Source>::SourceError>,
+        Result<
+            Arc<MemoryModuleTemperatures>,
+            <MemoryModuleTemperaturesSource as Source>::SourceError,
+        >,
     ),
     MemoryUsage(MemoryUsageMessage),
     MemoryGrowth(MemoryGrowthMessage),
@@ -116,21 +121,21 @@ impl Default for MemoryBoardGroup {
                 memory_processes: LatestSourceValue::default(),
                 state: IndicatorState {
                     default_watch: AlertWatch::Watched,
-                    ..alerting_state(Memory::NAME)
+                    ..alerting_state(MemorySource::NAME)
                 },
             },
             memory_growth: MemoryGrowthTrend {
                 growth: LatestSourceValue::default(),
-                state: alerting_state(MemoryGrowth::NAME),
+                state: alerting_state(MemoryGrowthSource::NAME),
             },
             stall_pressure: StallPressure {
                 pressure: LatestSourceValue::default(),
-                state: alerting_state(MemoryStallPressure::NAME),
+                state: alerting_state(MemoryStallPressureSource::NAME),
             },
             swap_paging: SwapPaging {
                 activity: LatestSourceValue::default(),
                 swapped_processes: LatestSourceValue::default(),
-                state: alerting_state(SwapActivity::NAME),
+                state: alerting_state(SwapActivitySource::NAME),
             },
             memory_slots: BTreeMap::new(),
             module_temperatures: BTreeMap::new(),
@@ -144,7 +149,7 @@ impl MemoryBoardGroup {
     #[must_use]
     pub fn rows_view<'node>(
         &'node self,
-        hardware: &'node LatestSourceValue<HostHardware>,
+        hardware: &'node LatestSourceValue<HostHardwareSource>,
         config: &'node Config,
         clock: Clock,
         layout: MenuRowLayout,
@@ -161,7 +166,7 @@ impl MemoryBoardGroup {
 
     fn placed_rows<'node, Placed>(
         &'node self,
-        hardware: &'node LatestSourceValue<HostHardware>,
+        hardware: &'node LatestSourceValue<HostHardwareSource>,
         config: &'node Config,
         clock: Clock,
         place: DrawPlacement,
@@ -303,7 +308,7 @@ impl MemoryBoardGroup {
 impl PanelNode for MemoryBoardGroup {
     type Message = MemoryBoardMessage;
     type FromParent<'parent> = ();
-    type ParentState<'parent> = &'parent LatestSourceValue<HostHardware>;
+    type ParentState<'parent> = &'parent LatestSourceValue<HostHardwareSource>;
 
     fn view<'node>(
         &'node self,
@@ -444,7 +449,7 @@ impl PanelNode for MemoryBoardGroup {
                     .map(|module| module.state.liveness(&self.state)),
             ),
         ) {
-            polled_subscription::<MemoryModuleTemperatures>(())
+            polled_subscription(MemoryModuleTemperaturesSource)
                 .map(MemoryBoardMessage::ModuleTemperatures)
         } else {
             Subscription::none()
@@ -484,7 +489,7 @@ impl MemoryBoardGroup {
     #[must_use]
     pub fn card(
         &self,
-        hardware: &LatestSourceValue<HostHardware>,
+        hardware: &LatestSourceValue<HostHardwareSource>,
         config: &Config,
         clock: Clock,
         row: &NodeName,

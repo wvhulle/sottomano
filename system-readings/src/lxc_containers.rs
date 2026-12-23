@@ -11,7 +11,6 @@ use futures::{StreamExt, stream::FusedStream};
 use crate::{
     PolledSource, PushedSource, Source,
     blocking_background_work::blocking_poll,
-    container_family_snapshots::{FamilyDetails, FamilyListings},
     container_run_state::ContainerRunState,
     container_runtime_facts::ContainerMemoryUse,
     source_loops::ChangeTriggerStreams,
@@ -49,17 +48,20 @@ pub struct LxcProbe {
     pub configured_count: usize,
 }
 
-impl Source for LxcProbe {
+#[derive(Debug, Clone, Hash)]
+pub struct LxcProbeSource;
+
+impl Source for LxcProbeSource {
+    type Value = LxcProbe;
     type SourceError = FileReadError;
-    type SourceInputs = ();
 
     const NAME: &'static str = "LXC presence";
 }
 
-impl PushedSource for LxcProbe {
+impl PushedSource for LxcProbeSource {
     fn pushed_values(
-        (): Self::SourceInputs,
-    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        self,
+    ) -> impl FusedStream<Item = Result<LxcProbe, Self::SourceError>> + Send + 'static {
         changes(
             [Path::new(DEFAULT_LXC_PATH).to_path_buf()]
                 .into_iter()
@@ -91,30 +93,33 @@ pub struct LxcContainerListing {
     pub run_state: ContainerRunState,
 }
 
-impl Source for FamilyListings<LxcContainerListing> {
+#[derive(Debug, Clone, Hash)]
+pub struct LxcContainerListingsSource;
+
+impl Source for LxcContainerListingsSource {
+    type Value = Vec<LxcContainerListing>;
     type SourceError = FileReadError;
-    type SourceInputs = ();
 
     const NAME: &'static str = "LXC container names";
 }
 
-impl PolledSource for FamilyListings<LxcContainerListing> {
+impl PolledSource for LxcContainerListingsSource {
     const POLL_PERIOD: Duration = CONTAINER_POLL_PERIOD;
 
     type PollState = ();
 
     async fn poll(
-        (): &Self::SourceInputs,
+        &self,
         _poll_state: &mut (),
-    ) -> Result<Self, Self::SourceError> {
+    ) -> Result<Vec<LxcContainerListing>, Self::SourceError> {
         blocking_poll(move || Ok(named_lxc_containers(Path::new(DEFAULT_LXC_PATH)))).await
     }
 }
 
-fn named_lxc_containers(lxc_path: &Path) -> FamilyListings<LxcContainerListing> {
+fn named_lxc_containers(lxc_path: &Path) -> Vec<LxcContainerListing> {
     let running_cgroups = running_payload_cgroups();
     let config_paths = configured_container_directories(lxc_path);
-    let listings = running_cgroups
+    running_cgroups
         .keys()
         .chain(config_paths.keys())
         .filter(|container_name| !EXCLUDED_CONTAINERS.contains(&container_name.as_str()))
@@ -129,26 +134,25 @@ fn named_lxc_containers(lxc_path: &Path) -> FamilyListings<LxcContainerListing> 
             },
             container_name,
         })
-        .collect();
-    FamilyListings { listings }
+        .collect()
 }
 
-impl Source for FamilyDetails<LxcContainer> {
+#[derive(Debug, Clone, Hash)]
+pub struct LxcContainersSource;
+
+impl Source for LxcContainersSource {
+    type Value = Vec<LxcContainer>;
     type SourceError = FileReadError;
-    type SourceInputs = ();
 
     const NAME: &'static str = "LXC containers";
 }
 
-impl PolledSource for FamilyDetails<LxcContainer> {
+impl PolledSource for LxcContainersSource {
     const POLL_PERIOD: Duration = CONTAINER_POLL_PERIOD;
 
     type PollState = ();
 
-    async fn poll(
-        (): &Self::SourceInputs,
-        _poll_state: &mut (),
-    ) -> Result<Self, Self::SourceError> {
+    async fn poll(&self, _poll_state: &mut ()) -> Result<Vec<LxcContainer>, Self::SourceError> {
         blocking_poll(move || Ok(listed_containers(Path::new(DEFAULT_LXC_PATH)))).await
     }
 }
@@ -205,7 +209,7 @@ fn configured_container_directories(lxc_path: &Path) -> BTreeMap<String, PathBuf
         .collect()
 }
 
-fn listed_containers(lxc_path: &Path) -> FamilyDetails<LxcContainer> {
+fn listed_containers(lxc_path: &Path) -> Vec<LxcContainer> {
     let mut running_cgroups = running_payload_cgroups();
     let mut config_paths = configured_container_directories(lxc_path);
     let container_names: Vec<String> = running_cgroups
@@ -216,7 +220,7 @@ fn listed_containers(lxc_path: &Path) -> FamilyDetails<LxcContainer> {
         .collect::<BTreeSet<String>>()
         .into_iter()
         .collect();
-    let details = container_names
+    container_names
         .into_iter()
         .map(|container_name| {
             let payload_cgroup = running_cgroups.remove(&container_name);
@@ -252,8 +256,7 @@ fn listed_containers(lxc_path: &Path) -> FamilyDetails<LxcContainer> {
                     .map_or(LxcConfigFile::OutsideLxcPath, LxcConfigFile::InLxcPath),
             }
         })
-        .collect();
-    FamilyDetails { details }
+        .collect()
 }
 
 fn utf8_directory_name(entry: &DirEntry) -> Option<String> {

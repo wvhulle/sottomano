@@ -19,17 +19,21 @@ use crate::{
     },
 };
 
-impl Source for Vec<OomKillEntry> {
+#[derive(Debug, Clone, Hash)]
+pub struct OomKillEntriesSource;
+
+impl Source for OomKillEntriesSource {
+    type Value = Vec<OomKillEntry>;
     type SourceError = JournalFollowError;
-    type SourceInputs = ();
 
     const NAME: &'static str = "OOM kills";
 }
 
-impl PushedSource for Vec<OomKillEntry> {
+impl PushedSource for OomKillEntriesSource {
     fn pushed_values(
-        _key: (),
-    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        self,
+    ) -> impl FusedStream<Item = Result<Vec<OomKillEntry>, Self::SourceError>> + Send + 'static
+    {
         journal_windows::<OomKillEntry>(())
             .map(|entries| entries.map(OomKillEntry::innermost))
             .fuse()

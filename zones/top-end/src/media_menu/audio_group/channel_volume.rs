@@ -26,7 +26,7 @@ use sottomano_surfaces::{
     shell_theme::{engaged_looks::status_glyph, menu_row_metrics::menu_metrics},
 };
 use sottomano_system_readings::media_playback_audio::pipewire_audio::{
-    AudioGraph, DeviceDescription,
+    AudioGraphSource, DeviceDescription,
 };
 use sottomano_toml_config::Config;
 
@@ -52,7 +52,7 @@ impl From<NodeStateMessage> for ChannelVolumeMessage {
 
 impl ChannelVolume {
     #[must_use]
-    pub fn presence(&self, audio: &LatestSourceValue<AudioGraph>) -> Presence {
+    pub fn presence(&self, audio: &LatestSourceValue<AudioGraphSource>) -> Presence {
         let Some(audio_state) = audio.get() else {
             return Presence::Unlisted;
         };
@@ -67,7 +67,7 @@ impl ChannelVolume {
     }
 
     #[must_use]
-    pub fn section(&self, audio: &LatestSourceValue<AudioGraph>) -> Section {
+    pub fn section(&self, audio: &LatestSourceValue<AudioGraphSource>) -> Section {
         audio.section(|audio_state| {
             let channel = match self.kind {
                 ControlKind::Sink => audio_state.sink(),
@@ -114,7 +114,7 @@ impl ChannelVolume {
 
 impl PanelNode for ChannelVolume {
     type Message = ChannelVolumeMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<AudioGraph>;
+    type FromParent<'parent> = &'parent LatestSourceValue<AudioGraphSource>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(

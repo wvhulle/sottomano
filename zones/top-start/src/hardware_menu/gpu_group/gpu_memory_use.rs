@@ -34,8 +34,8 @@ use sottomano_surfaces::{
 use sottomano_system_readings::{
     Source,
     cpu_memory_compute::pci_gpu_samples::{
-        GpuMemory, GpuProcessMemory, GpuProcessName, GpuProcesses, SharedGpuMemory,
-        SystemMemoryReading,
+        GpuMemory, GpuProcessMemory, GpuProcessName, GpuProcesses, GpuProcessesSource,
+        SharedGpuMemory, SystemMemoryReading,
     },
 };
 use sottomano_toml_config::Config;
@@ -102,13 +102,13 @@ pub fn gpu_processes_section(gpu_processes: &GpuProcesses) -> SectionBody {
 }
 
 pub struct GpuMemoryUse {
-    pub processes: LatestSourceValue<GpuProcesses>,
+    pub processes: LatestSourceValue<GpuProcessesSource>,
     pub state: IndicatorState,
 }
 
 #[derive(Debug, Clone)]
 pub enum GpuMemoryUseMessage {
-    Processes(Result<Arc<GpuProcesses>, <GpuProcesses as Source>::SourceError>),
+    Processes(Result<Arc<GpuProcesses>, <GpuProcessesSource as Source>::SourceError>),
     State(NodeStateMessage),
 }
 

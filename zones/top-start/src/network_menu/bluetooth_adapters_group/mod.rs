@@ -9,12 +9,8 @@ use iced::{
     Element, Subscription,
     widget::{Column, Row},
 };
-use sottomano_panel_nodes::{
-    gamepad_steer_properties::ConnectedControllers,
-    group_indicators::node_tree::{
-        BusLink, CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, PanelNode,
-        RestoredStates,
-    },
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    BusLink, CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, PanelNode, RestoredStates,
 };
 use sottomano_surfaces::{
     background_runtime::{
@@ -29,9 +25,12 @@ use sottomano_surfaces::{
 };
 use sottomano_system_readings::{
     Source,
-    network_connectivity::bluez_bluetooth::{Bluetooth, BluetoothAdapter},
+    gamepad_steer_properties::ConnectedControllersSource,
+    network_connectivity::bluez_bluetooth::{Bluetooth, BluetoothAdapter, BluetoothSource},
     system_protocol_clients::dbus_desktop_buses::SystemBus,
-    systemd_units_journal::journal_device_kernel_errors::DeviceKernelErrors,
+    systemd_units_journal::journal_device_kernel_errors::{
+        DeviceKernelErrors, DeviceKernelErrorsSource,
+    },
 };
 use sottomano_toml_config::Config;
 
@@ -52,9 +51,9 @@ mod peripheral_notices;
 mod reconnect_churn_counting;
 
 pub struct BluetoothAdapters {
-    pub discovery: LatestSourceValue<Bluetooth>,
+    pub discovery: LatestSourceValue<BluetoothSource>,
     pub reconnects: ReconnectHistory,
-    pub kernel_errors: LatestSourceValue<DeviceKernelErrors>,
+    pub kernel_errors: LatestSourceValue<DeviceKernelErrorsSource>,
     pub adapters: BTreeMap<String, BluetoothAdapterGroup>,
     pub restored: RestoredStates,
     pub system_bus: BusLink<SystemBus>,
@@ -62,8 +61,10 @@ pub struct BluetoothAdapters {
 
 #[derive(Debug, Clone)]
 pub enum BluetoothAdaptersMessage {
-    Discovered(Box<Result<Arc<Bluetooth>, <Bluetooth as Source>::SourceError>>),
-    KernelErrors(Result<Arc<DeviceKernelErrors>, <DeviceKernelErrors as Source>::SourceError>),
+    Discovered(Box<Result<Arc<Bluetooth>, <BluetoothSource as Source>::SourceError>>),
+    KernelErrors(
+        Result<Arc<DeviceKernelErrors>, <DeviceKernelErrorsSource as Source>::SourceError>,
+    ),
     Instance(String, BluetoothAdapterMessage),
     Shared(NodeStateMessage),
 }
@@ -188,7 +189,7 @@ impl BluetoothAdapters {
 
     fn adapter_input<'node>(
         &'node self,
-        connected_controllers: &'node LatestSourceValue<ConnectedControllers>,
+        connected_controllers: &'node LatestSourceValue<ConnectedControllersSource>,
     ) -> BluetoothAdapterFromParent<'node> {
         BluetoothAdapterFromParent {
             connected_controllers,
@@ -204,7 +205,7 @@ impl BluetoothAdapters {
         config: &'node Config,
         clock: Clock,
         layout: MenuRowLayout,
-        connected_controllers: &'node LatestSourceValue<ConnectedControllers>,
+        connected_controllers: &'node LatestSourceValue<ConnectedControllersSource>,
     ) -> Vec<CascadeGroup<'node, BluetoothAdaptersMessage>> {
         self.adapters
             .iter()
@@ -240,7 +241,7 @@ impl BluetoothAdapters {
         clock: Clock,
         identity: &IndicatorGroupIdentity,
         row: &NodeName,
-        connected_controllers: &LatestSourceValue<ConnectedControllers>,
+        connected_controllers: &LatestSourceValue<ConnectedControllersSource>,
     ) -> Option<HoverCard> {
         self.adapters
             .values()
@@ -258,7 +259,7 @@ impl BluetoothAdapters {
 
 impl PanelNode for BluetoothAdapters {
     type Message = BluetoothAdaptersMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<ConnectedControllers>;
+    type FromParent<'parent> = &'parent LatestSourceValue<ConnectedControllersSource>;
     type ParentState<'parent> = ();
 
     fn view<'node>(
@@ -366,9 +367,11 @@ impl PanelNode for BluetoothAdapters {
         Subscription::batch(
             [
                 self.system_bus
-                    .subscription(push_polled_subscription::<Bluetooth>)
+                    .subscription(|system_bus| {
+                        push_polled_subscription(BluetoothSource { system_bus })
+                    })
                     .map(|delivery| BluetoothAdaptersMessage::Discovered(Box::new(delivery))),
-                pushed_subscription::<DeviceKernelErrors>(())
+                pushed_subscription(DeviceKernelErrorsSource)
                     .map(BluetoothAdaptersMessage::KernelErrors),
             ]
             .into_iter()

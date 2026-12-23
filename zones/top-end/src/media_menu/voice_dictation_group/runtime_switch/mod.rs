@@ -1,5 +1,6 @@
 use sottomano_panel_nodes::group_indicators::node_tree::{CardedNode, GroupState};
 use sottomano_surfaces::hover_cards::hover_card_body::shown_hover_card::HoverCard;
+use sottomano_system_readings::voice_dictation_input::notulist_dbus_dictation::NotulistDictationSource;
 pub(super) mod speech_runtime_section;
 
 use std::borrow::Cow;
@@ -22,7 +23,6 @@ use sottomano_surfaces::{
         engaged_looks::status_glyph, menu_row_metrics::menu_metrics, status_look::StatusLook,
     },
 };
-use sottomano_system_readings::voice_dictation_input::notulist_dbus_dictation::NotulistDictation;
 use sottomano_toml_config::Config;
 
 use self::speech_runtime_section::{
@@ -50,7 +50,7 @@ impl From<NodeStateMessage> for SpeechRuntimeMessage {
     }
 }
 
-fn readiness(dictation: &LatestSourceValue<NotulistDictation>) -> ServiceReadiness {
+fn readiness(dictation: &LatestSourceValue<NotulistDictationSource>) -> ServiceReadiness {
     match dictation.get() {
         Some(_) => ServiceReadiness::Serving,
         None => ServiceReadiness::NotYetServing,

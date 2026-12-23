@@ -8,10 +8,7 @@ use crate::{
     PolledSource, Source,
     network_connectivity::internet_connectivity_gate,
     secret_file_reads::{AuthenticatedFetchError, read_secret},
-    system_protocol_clients::{
-        dbus_desktop_buses::{OnBus, SystemBus},
-        http_json_client::HttpJsonClient,
-    },
+    system_protocol_clients::{dbus_desktop_buses::SystemBus, http_json_client::HttpJsonClient},
 };
 
 const TAILSCALE_POLICY_FILE_POLLING: Duration = Duration::from_mins(5);
@@ -180,38 +177,34 @@ impl From<PolicyFileJson> for TailscalePolicyFile {
     }
 }
 
-impl Source for TailscalePolicyFile {
+#[derive(Debug, Clone, Hash)]
+pub struct TailscalePolicyFileSource {
+    pub system_bus: SystemBus,
+    pub key_file: PathBuf,
+}
+
+impl Source for TailscalePolicyFileSource {
+    type Value = TailscalePolicyFile;
     type SourceError = AuthenticatedFetchError;
-    type SourceInputs = OnBus<SystemBus, PathBuf>;
 
     const NAME: &'static str = "Tailscale policy file";
 
-    fn gate(
-        inputs: &Self::SourceInputs,
-    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
-        internet_connectivity_gate::online_gate(inputs.bus.clone())
+    fn gate(&self) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        internet_connectivity_gate::online_gate(self.system_bus.clone())
             .map(|access| access.map_err(Self::SourceError::from))
     }
 }
 
-impl PolledSource for TailscalePolicyFile {
+impl PolledSource for TailscalePolicyFileSource {
     const POLL_PERIOD: Duration = TAILSCALE_POLICY_FILE_POLLING;
 
     type PollState = HttpJsonClient;
 
     async fn poll(
-        inputs: &Self::SourceInputs,
+        &self,
         http_client: &mut HttpJsonClient,
-    ) -> Result<Self, Self::SourceError> {
-        Self::poll(http_client, inputs.inputs.clone()).await
-    }
-}
-
-impl TailscalePolicyFile {
-    async fn poll(
-        http_client: &HttpJsonClient,
-        token_path: PathBuf,
-    ) -> Result<Self, AuthenticatedFetchError> {
+    ) -> Result<TailscalePolicyFile, Self::SourceError> {
+        let token_path = self.key_file.clone();
         let token = read_secret(&token_path)?;
         let authorization = format!("Bearer {token}");
         let policy_file: PolicyFileJson = http_client

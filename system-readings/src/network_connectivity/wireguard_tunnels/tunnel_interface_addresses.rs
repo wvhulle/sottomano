@@ -7,39 +7,46 @@ use crate::{
     network_connectivity::network_manager_proxies,
     source_loops::{ChangeTriggerStreams, ChangeWatchFailure},
     system_protocol_clients::{
-        dbus_desktop_buses::{OnBus, SystemBus},
+        dbus_desktop_buses::SystemBus,
         shell_command_output::{self, WatchedCommandError},
     },
 };
 
-impl Source for TunnelAddress {
+#[derive(Debug, Clone, Hash)]
+pub struct TunnelAddressSource {
+    pub system_bus: SystemBus,
+    pub tunnel_name: String,
+}
+
+impl Source for TunnelAddressSource {
+    type Value = TunnelAddress;
     type SourceError = WatchedCommandError;
-    type SourceInputs = OnBus<SystemBus, String>;
 
     const NAME: &'static str = "Tunnel address";
 }
 
-impl PushedSource for TunnelAddress {
+impl PushedSource for TunnelAddressSource {
     fn pushed_values(
-        watched: OnBus<SystemBus, String>,
-    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        self,
+    ) -> impl FusedStream<Item = Result<TunnelAddress, Self::SourceError>> + Send + 'static {
+        let watched = self;
         address_changes(watched).try_flatten_stream().fuse()
     }
 }
 
 async fn address_changes(
-    watched: OnBus<SystemBus, String>,
+    watched: TunnelAddressSource,
 ) -> Result<
     impl Stream<Item = Result<TunnelAddress, WatchedCommandError>> + Send,
     WatchedCommandError,
 > {
     let addressing =
-        network_manager_proxies::changes(&watched.bus.connection, ADDRESSING_PROPERTIES)
+        network_manager_proxies::changes(&watched.system_bus.connection, ADDRESSING_PROPERTIES)
             .await
             .map_err(ChangeWatchFailure::from)?
             .map_err(ChangeWatchFailure::from);
     Ok(addressing.triggered_rereads(move || {
-        let tunnel = watched.inputs.clone();
+        let tunnel = watched.tunnel_name.clone();
         async move { Ok(interface_ip(&tunnel).await) }
     }))
 }

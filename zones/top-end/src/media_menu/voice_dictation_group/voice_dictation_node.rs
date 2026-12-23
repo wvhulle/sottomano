@@ -18,8 +18,8 @@ use sottomano_surfaces::{
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::voice_dictation_input::{
-    huggingface_model_card::HuggingFaceModelCard, notulist_dbus_dictation::NotulistDictation,
-    notulist_dbus_engine::NotulistEngine,
+    huggingface_model_card::HuggingFaceModelCardSource,
+    notulist_dbus_dictation::NotulistDictationSource, notulist_dbus_engine::NotulistEngineSource,
 };
 use sottomano_toml_config::Config;
 
@@ -337,22 +337,28 @@ impl PanelNode for VoiceDictationGroup {
         .any(|liveness| *liveness != Liveness::Closed);
         let engine_feed = if engine_readers_live {
             self.session_bus
-                .subscription(pushed_subscription::<NotulistEngine>)
+                .subscription(|session_bus| {
+                    pushed_subscription(NotulistEngineSource { session_bus })
+                })
                 .map(VoiceDictationMessage::Engine)
         } else {
             Subscription::none()
         };
         let model_card_feed = match self.speech_model.state.liveness(&self.state) {
             Liveness::Open => match self.row_input().model_repository() {
-                Some(repository) => read_once_subscription::<HuggingFaceModelCard>(repository)
-                    .map(VoiceDictationMessage::ModelCard),
+                Some(repository) => {
+                    read_once_subscription(HuggingFaceModelCardSource { repository })
+                        .map(VoiceDictationMessage::ModelCard)
+                }
                 None => Subscription::none(),
             },
             Liveness::Shown | Liveness::Closed => Subscription::none(),
         };
         Subscription::batch([
             self.session_bus
-                .subscription(pushed_subscription::<NotulistDictation>)
+                .subscription(|session_bus| {
+                    pushed_subscription(NotulistDictationSource { session_bus })
+                })
                 .map(VoiceDictationMessage::Dictation),
             engine_feed,
             model_card_feed,

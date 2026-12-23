@@ -27,7 +27,7 @@ use sottomano_surfaces::{
     localized_text::localized_quantities::Quantity,
     shell_theme::{menu_row_metrics::menu_metrics, status_look::StatusLook},
 };
-use sottomano_system_readings::host_machine_identity::fwupd_firmware_upgrades::FirmwareUpgrade;
+use sottomano_system_readings::host_machine_identity::fwupd_firmware_upgrades::FirmwareUpgradesSource;
 use sottomano_toml_config::Config;
 
 use super::firmware_upgrades;
@@ -39,7 +39,7 @@ pub struct AvailableUpgrades {
 }
 
 impl AvailableUpgrades {
-    pub fn badge(firmware: &LatestSourceValue<Vec<FirmwareUpgrade>>) -> ReadoutBadge {
+    pub fn badge(firmware: &LatestSourceValue<FirmwareUpgradesSource>) -> ReadoutBadge {
         match firmware.get().map_or(0, Vec::len) {
             0 => ReadoutBadge::Unbadged,
             total => ReadoutBadge::Counted(total),
@@ -49,7 +49,7 @@ impl AvailableUpgrades {
 
 impl PanelNode for AvailableUpgrades {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<Vec<FirmwareUpgrade>>;
+    type FromParent<'parent> = &'parent LatestSourceValue<FirmwareUpgradesSource>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(

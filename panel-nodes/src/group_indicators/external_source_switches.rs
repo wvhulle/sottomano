@@ -12,17 +12,16 @@ use sottomano_system_commands::{
     screen_brightness_color::{clight_calibration_writes, umbra_mode_writes},
 };
 use sottomano_system_readings::{
-    cpu_memory_compute::amd_x3d_cache_preference::X3dCachePreference,
+    cpu_memory_compute::amd_x3d_cache_preference::{X3dCachePreference, X3dCachePreferenceSource},
     media_playback_audio::pipewire_audio::MuteState,
     network_connectivity::bluez_bluetooth::AdapterPower,
     screen_brightness_color::{
-        clight_auto_brightness::{AutoBrightness, BrightnessCalibration},
+        clight_auto_brightness::{AutoBrightness, AutoBrightnessSource, BrightnessCalibration},
         solar_switch_schedule::ColorMode,
-        umbra_dark_mode::DarkMode,
+        umbra_dark_mode::{DarkMode, DarkModeSource},
     },
     system_protocol_clients::{
-        dbus_desktop_buses::{BusReadError, SessionBus, SystemBus},
-        shell_command_output::WatchedCommandError,
+        dbus_desktop_buses::BusReadError, shell_command_output::WatchedCommandError,
         sysfs_attribute_reads::FileReadError,
     },
     voice_dictation_input::notulist_dbus_dictation::NotulistDictation,
@@ -73,18 +72,16 @@ impl From<&NotulistDictation> for SwitchPosition {
     }
 }
 
-impl ToggleableSource for DarkMode {
-    type ToggleInputs = ();
-
-    fn toggled_value(&self) -> Self {
+impl ToggleableSource for DarkModeSource {
+    fn toggled_value(value: &DarkMode) -> DarkMode {
         DarkMode {
-            color_mode: self.color_mode.opposite_mode(),
+            color_mode: value.color_mode.opposite_mode(),
         }
     }
 
     fn apply_toggle(
         &self,
-        (): (),
+        _current: &DarkMode,
     ) -> impl Future<Output = Result<(), WatchedCommandError>> + Send + 'static {
         async fn toggled_color_mode() -> Result<(), WatchedCommandError> {
             Ok(umbra_mode_writes::toggle_mode().await?)
@@ -93,55 +90,44 @@ impl ToggleableSource for DarkMode {
         toggled_color_mode()
     }
 
-    fn switch_position(&self) -> SwitchPosition {
-        match self.color_mode {
+    fn switch_position(value: &DarkMode) -> SwitchPosition {
+        match value.color_mode {
             ColorMode::Dark => SwitchPosition::On,
             ColorMode::Light => SwitchPosition::Off,
         }
     }
 
-    fn press_action_text(&self) -> &'static str {
-        match self.color_mode {
+    fn press_action_text(value: &DarkMode) -> &'static str {
+        match value.color_mode {
             ColorMode::Dark => "switch apps and the desktop to the light theme",
             ColorMode::Light => "switch apps and the desktop to the dark theme",
         }
     }
 }
 
-#[derive(Debug, Clone)]
-pub struct BrightnessCalibrationBuses {
-    pub session_bus: SessionBus,
-    pub system_bus: SystemBus,
-}
-
-impl ToggleableSource for AutoBrightness {
-    type ToggleInputs = BrightnessCalibrationBuses;
-
-    fn toggled_value(&self) -> Self {
+impl ToggleableSource for AutoBrightnessSource {
+    fn toggled_value(value: &AutoBrightness) -> AutoBrightness {
         AutoBrightness {
-            calibration: self.calibration.flipped(),
+            calibration: value.calibration.flipped(),
         }
     }
 
     fn apply_toggle(
         &self,
-        BrightnessCalibrationBuses {
-            session_bus,
-            system_bus,
-        }: BrightnessCalibrationBuses,
+        _current: &AutoBrightness,
     ) -> impl Future<Output = Result<(), BusReadError>> + Send + 'static {
-        clight_calibration_writes::flip(session_bus, system_bus)
+        clight_calibration_writes::flip(self.session_bus.clone(), self.system_bus.clone())
     }
 
-    fn switch_position(&self) -> SwitchPosition {
-        match self.calibration {
+    fn switch_position(value: &AutoBrightness) -> SwitchPosition {
+        match value.calibration {
             BrightnessCalibration::FromWebcam => SwitchPosition::On,
             BrightnessCalibration::Fixed => SwitchPosition::Off,
         }
     }
 
-    fn press_action_text(&self) -> &'static str {
-        match self.calibration {
+    fn press_action_text(value: &AutoBrightness) -> &'static str {
+        match value.calibration {
             BrightnessCalibration::FromWebcam => {
                 "stop setting brightness from webcam light; keep the current level"
             }
@@ -159,30 +145,28 @@ impl From<&AdapterPower> for SwitchPosition {
     }
 }
 
-impl ToggleableSource for X3dCachePreference {
-    type ToggleInputs = ();
-
-    fn toggled_value(&self) -> Self {
-        self.other()
+impl ToggleableSource for X3dCachePreferenceSource {
+    fn toggled_value(value: &X3dCachePreference) -> X3dCachePreference {
+        value.other()
     }
 
     fn apply_toggle(
         &self,
-        (): (),
+        current: &X3dCachePreference,
     ) -> impl Future<Output = Result<(), FileReadError>> + Send + 'static {
-        let wanted_preference = self.other();
+        let wanted_preference = current.other();
         async move { write_x3d_cache_preference(wanted_preference) }
     }
 
-    fn switch_position(&self) -> SwitchPosition {
-        match self {
+    fn switch_position(value: &X3dCachePreference) -> SwitchPosition {
+        match value {
             X3dCachePreference::Cache => SwitchPosition::On,
             X3dCachePreference::Frequency => SwitchPosition::Off,
         }
     }
 
-    fn press_action_text(&self) -> &'static str {
-        match self {
+    fn press_action_text(value: &X3dCachePreference) -> &'static str {
+        match value {
             X3dCachePreference::Cache => "favour the high-clock cores instead",
             X3dCachePreference::Frequency => "favour the stacked-cache cores instead",
         }

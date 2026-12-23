@@ -25,7 +25,7 @@ use sottomano_surfaces::{
 };
 use sottomano_system_readings::{
     network_connectivity::{
-        modem_manager_mobile::{BearerTraffic, Mobile, MobileModems},
+        modem_manager_mobile::{BearerTraffic, Mobile, MobileModemsSource},
         network_manager_proxies::RadioPower,
     },
     system_protocol_clients::dbus_desktop_buses::SystemBus,
@@ -45,7 +45,7 @@ use crate::network_menu::interface_address_sections::AddressFamily;
 pub struct MobileModemRowFromParent<'parent> {
     pub modem: &'parent Mobile,
     pub any_radio_power: &'parent RadioPower,
-    pub discovery: &'parent LatestSourceValue<MobileModems>,
+    pub discovery: &'parent LatestSourceValue<MobileModemsSource>,
 }
 
 pub struct MobileModemGroup {
@@ -81,7 +81,7 @@ impl From<NodeStateMessage> for MobileModemMessage {
 impl MobileModemGroup {
     pub(super) fn row_input<'node>(
         &'node self,
-        discovery: &'node LatestSourceValue<MobileModems>,
+        discovery: &'node LatestSourceValue<MobileModemsSource>,
     ) -> MobileModemRowFromParent<'node> {
         MobileModemRowFromParent {
             modem: &self.modem,
@@ -134,7 +134,7 @@ impl MobileModemGroup {
 
     fn headline_view<'node>(
         &'node self,
-        discovery: &'node LatestSourceValue<MobileModems>,
+        discovery: &'node LatestSourceValue<MobileModemsSource>,
         config: &'node Config,
         clock: Clock,
         place: DrawPlacement,
@@ -146,7 +146,7 @@ impl MobileModemGroup {
 
     fn placed_rows<'node, Placed>(
         &'node self,
-        discovery: &'node LatestSourceValue<MobileModems>,
+        discovery: &'node LatestSourceValue<MobileModemsSource>,
         config: &'node Config,
         clock: Clock,
         place: DrawPlacement,
@@ -222,7 +222,7 @@ impl MobileModemGroup {
     #[must_use]
     pub fn rows_view<'node>(
         &'node self,
-        discovery: &'node LatestSourceValue<MobileModems>,
+        discovery: &'node LatestSourceValue<MobileModemsSource>,
         config: &'node Config,
         clock: Clock,
         layout: MenuRowLayout,
@@ -240,7 +240,7 @@ impl MobileModemGroup {
     #[must_use]
     pub fn card(
         &self,
-        discovery: &LatestSourceValue<MobileModems>,
+        discovery: &LatestSourceValue<MobileModemsSource>,
         config: &Config,
         row: &NodeName,
         clock: Clock,
@@ -322,7 +322,10 @@ impl MobileModemGroup {
     }
 
     #[must_use]
-    pub fn presence_of_connection(&self, discovery: &LatestSourceValue<MobileModems>) -> Presence {
+    pub fn presence_of_connection(
+        &self,
+        discovery: &LatestSourceValue<MobileModemsSource>,
+    ) -> Presence {
         let row_input = self.row_input(discovery);
         match row_input.modem.radio_power() {
             RadioPower::On => Presence::Listed,
@@ -331,7 +334,7 @@ impl MobileModemGroup {
     }
 
     #[must_use]
-    pub fn presence_of_data(&self, discovery: &LatestSourceValue<MobileModems>) -> Presence {
+    pub fn presence_of_data(&self, discovery: &LatestSourceValue<MobileModemsSource>) -> Presence {
         let row_input = self.row_input(discovery);
         match row_input.modem.traffic {
             BearerTraffic::Counted { .. } => Presence::Listed,
@@ -342,7 +345,7 @@ impl MobileModemGroup {
 
 impl PanelNode for MobileModemGroup {
     type Message = MobileModemMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<MobileModems>;
+    type FromParent<'parent> = &'parent LatestSourceValue<MobileModemsSource>;
     type ParentState<'parent> = ();
 
     fn view<'node>(

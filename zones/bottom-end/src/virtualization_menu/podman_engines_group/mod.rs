@@ -27,10 +27,10 @@ use sottomano_system_commands::container_power::ContainerEngineApi;
 use sottomano_system_readings::{
     Source,
     podman_container_engine::{
-        libpod_running_containers::EngineListing,
+        libpod_running_containers::{EngineListing, EngineListingSource},
         systemd_service_engine_discovery::DiscoveredPodmanEngine,
     },
-    system_protocol_clients::dbus_desktop_buses::{OnBus, ScopeBus, SessionBus, SystemBus},
+    system_protocol_clients::dbus_desktop_buses::{ScopeBus, SessionBus, SystemBus},
 };
 use sottomano_toml_config::Config;
 
@@ -51,7 +51,7 @@ use crate::{
 pub struct PodmanEnginesGroup {
     pub services: DiscoveredSystemdServices,
     pub engines: Vec<DiscoveredPodmanEngine>,
-    pub readouts: BTreeMap<PathBuf, LatestSourceValue<EngineListing>>,
+    pub readouts: BTreeMap<PathBuf, LatestSourceValue<EngineListingSource>>,
     pub containers: BTreeMap<String, EngineContainerRow>,
     pub restored: RestoredStates,
     pub state: GroupState,
@@ -64,7 +64,7 @@ pub enum PodmanEnginesMessage {
     Services(ScopedServiceCommands),
     Engine(
         PathBuf,
-        Result<Arc<EngineListing>, <EngineListing as Source>::SourceError>,
+        Result<Arc<EngineListing>, <EngineListingSource as Source>::SourceError>,
     ),
     Container(String, EngineContainerMessage),
     State(NodeStateMessage),
@@ -349,9 +349,9 @@ impl PanelNode for PodmanEnginesGroup {
                     &self.system_bus,
                 )
                 .subscription(|scope_bus| {
-                    push_polled_subscription::<EngineListing>(OnBus {
-                        bus: scope_bus,
-                        inputs: engine.clone(),
+                    push_polled_subscription(EngineListingSource {
+                        scope_bus,
+                        discovered_podman_engine: engine.clone(),
                     })
                     .with(engine.socket_path.clone())
                     .map(|(key, fetch)| PodmanEnginesMessage::Engine(key, fetch))

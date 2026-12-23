@@ -5,6 +5,10 @@ use sottomano_panel_nodes::group_indicators::node_tree::{BusLink, CardedNode};
 use sottomano_surfaces::hover_cards::hover_card_body::shown_hover_card::HoverCard;
 use sottomano_system_readings::{
     Source,
+    ci_runner_tasks::{
+        forgejo_runner_tasks::ForgejoRunnerTasksSource,
+        woodpecker_agent_tasks::WoodpeckerAgentTasksSource,
+    },
     system_protocol_clients::dbus_desktop_buses::{SessionBus, SystemBus},
 };
 mod ci_runner_watches;
@@ -52,8 +56,8 @@ use crate::services_menu::row_shown;
 
 pub struct CiRunsGroup {
     pub services: DiscoveredSystemdServices,
-    pub woodpecker_watches: CiRunnerWatches<WoodpeckerAgentTasks>,
-    pub forgejo_watches: CiRunnerWatches<ForgejoRunnerTasks>,
+    pub woodpecker_watches: CiRunnerWatches<WoodpeckerAgentTasksSource>,
+    pub forgejo_watches: CiRunnerWatches<ForgejoRunnerTasksSource>,
     pub task_rows: BTreeMap<String, CiTaskRow>,
     pub failure_rows: BTreeMap<String, CiRunnerFailureRow>,
     pub restored: RestoredStates,
@@ -67,11 +71,11 @@ pub enum CiRunsMessage {
     Services(ScopedServiceCommands),
     WoodpeckerRunner(
         String,
-        Result<Arc<WoodpeckerAgentTasks>, <WoodpeckerAgentTasks as Source>::SourceError>,
+        Result<Arc<WoodpeckerAgentTasks>, <WoodpeckerAgentTasksSource as Source>::SourceError>,
     ),
     ForgejoRunner(
         String,
-        Result<Arc<ForgejoRunnerTasks>, <ForgejoRunnerTasks as Source>::SourceError>,
+        Result<Arc<ForgejoRunnerTasks>, <ForgejoRunnerTasksSource as Source>::SourceError>,
     ),
     Task(String, CiTaskMessage),
     RunnerFailure(String, NodeStateMessage),

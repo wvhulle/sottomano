@@ -23,8 +23,10 @@ use sottomano_system_readings::{
             Estimate, RegressionState, load_power_regressions, save_power_regression,
             time_until_empty,
         },
-        power_profiles_daemon::{Conditions, Profile, ProfileStatus},
-        upower_battery_state::{Battery, ChargeStatus},
+        power_profiles_daemon::{
+            Conditions, ConditionsSource, Profile, ProfileStatus, ProfileStatusSource,
+        },
+        upower_battery_state::{Battery, BatterySource, ChargeStatus},
     },
     system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
@@ -51,8 +53,8 @@ const MIN_SAMPLE_W: f64 = 0.5;
 
 pub struct PowerProfileControl {
     pub control: SliderControl,
-    pub status: LatestSourceValue<ProfileStatus>,
-    conditions: LatestSourceValue<Conditions>,
+    pub status: LatestSourceValue<ProfileStatusSource>,
+    conditions: LatestSourceValue<ConditionsSource>,
     profile_models: DrainModelLearning,
 }
 
@@ -89,8 +91,8 @@ impl Default for PowerProfileControl {
 
 #[derive(Debug, Clone)]
 pub enum ProfileControlMessage {
-    Status(Result<Arc<ProfileStatus>, <ProfileStatus as Source>::SourceError>),
-    Conditions(Result<Arc<Conditions>, <Conditions as Source>::SourceError>),
+    Status(Result<Arc<ProfileStatus>, <ProfileStatusSource as Source>::SourceError>),
+    Conditions(Result<Arc<Conditions>, <ConditionsSource as Source>::SourceError>),
     Loaded(HashMap<Profile, RegressionState>),
     ControlCommitted(ControlMessage),
 }
@@ -226,7 +228,7 @@ impl PowerProfileControl {
 
     fn drain_estimates(
         &self,
-        battery: &LatestSourceValue<Battery>,
+        battery: &LatestSourceValue<BatterySource>,
     ) -> Option<HashMap<Profile, Option<Estimate>>> {
         let battery = battery.get()?;
         let &conditions = self.conditions.get()?;
@@ -267,14 +269,14 @@ impl PowerProfileControl {
         }
     }
 
-    pub fn active_estimate(&self, battery: &LatestSourceValue<Battery>) -> Option<Estimate> {
+    pub fn active_estimate(&self, battery: &LatestSourceValue<BatterySource>) -> Option<Estimate> {
         self.drain_estimates(battery)?
             .get(&self.active_profile()?)
             .copied()
             .flatten()
     }
 
-    pub fn sections(&self, battery: &LatestSourceValue<Battery>) -> Vec<Section> {
+    pub fn sections(&self, battery: &LatestSourceValue<BatterySource>) -> Vec<Section> {
         let active = LabeledValue::new("Active", self.control.readout_cell());
         let battery_life = self.drain_estimates(battery).map(|estimates| {
             combined_section(

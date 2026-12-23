@@ -34,7 +34,7 @@ use sottomano_surfaces::{
 use sottomano_system_readings::{
     Source,
     caldav_tasks_events::{
-        caldav_open_tasks::{OpenTaskList, TasksAppLink},
+        caldav_open_tasks::{OpenTaskList, OpenTaskListSource, TasksAppLink},
         caldav_server_provider::CaldavProvider,
         caldav_task_query::{OpenTask, PriorityBand, TaskDeadline, TaskDueStatus, TaskProgress},
         nextcloud_web_links::NextcloudWebRoot,
@@ -182,13 +182,13 @@ fn tasks_app_section(tasks_app: &TasksAppLink) -> SectionBody {
 }
 
 pub struct OpenTasks {
-    pub tasks: LatestSourceValue<OpenTaskList>,
+    pub tasks: LatestSourceValue<OpenTaskListSource>,
     pub state: IndicatorState,
 }
 
 #[derive(Debug, Clone)]
 pub enum OpenTasksMessage {
-    Tasks(Box<Result<Arc<OpenTaskList>, <OpenTaskList as Source>::SourceError>>),
+    Tasks(Box<Result<Arc<OpenTaskList>, <OpenTaskListSource as Source>::SourceError>>),
     State(NodeStateMessage),
 }
 
@@ -313,7 +313,7 @@ impl PanelNode for OpenTasks {
 
 impl CardedNode for OpenTasks {
     fn name(&self) -> NodeName {
-        NodeName::fixed(OpenTaskList::NAME)
+        NodeName::fixed(OpenTaskListSource::NAME)
     }
 
     fn hover_card<'node>(

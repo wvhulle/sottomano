@@ -78,17 +78,23 @@ pub enum SessionIdleness {
     Active,
 }
 
-impl Source for SessionIdentity {
+#[derive(Debug, Clone, Hash)]
+pub struct SessionIdentitySource {
+    pub system_bus: SystemBus,
+}
+
+impl Source for SessionIdentitySource {
+    type Value = SessionIdentity;
     type SourceError = BusReadError;
-    type SourceInputs = SystemBus;
 
     const NAME: &'static str = "Session identity";
 }
 
-impl PushedSource for SessionIdentity {
+impl PushedSource for SessionIdentitySource {
     fn pushed_values(
-        system_bus: SystemBus,
-    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        self,
+    ) -> impl FusedStream<Item = Result<SessionIdentity, Self::SourceError>> + Send + 'static {
+        let system_bus = self.system_bus;
         identity_changes(system_bus).try_flatten_stream().fuse()
     }
 }
@@ -187,17 +193,23 @@ impl From<&SessionInfo> for SessionProcesses {
     }
 }
 
-impl Source for SessionInfo {
+#[derive(Debug, Clone, Hash)]
+pub struct SessionInfoSource {
+    pub system_bus: SystemBus,
+}
+
+impl Source for SessionInfoSource {
+    type Value = SessionInfo;
     type SourceError = BusReadError;
-    type SourceInputs = SystemBus;
 
     const NAME: &'static str = "Login session";
 }
 
-impl PushedSource for SessionInfo {
+impl PushedSource for SessionInfoSource {
     fn pushed_values(
-        system_bus: SystemBus,
-    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        self,
+    ) -> impl FusedStream<Item = Result<SessionInfo, Self::SourceError>> + Send + 'static {
+        let system_bus = self.system_bus;
         session_changes(system_bus).try_flatten_stream().fuse()
     }
 }

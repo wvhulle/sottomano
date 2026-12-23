@@ -37,7 +37,9 @@ use sottomano_surfaces::{
 };
 use sottomano_system_readings::{
     Source,
-    cpu_memory_compute::swap_paging_activity::{Swap, SwapActivity, SwappedProcesses},
+    cpu_memory_compute::swap_paging_activity::{
+        Swap, SwapActivity, SwapActivitySource, SwappedProcesses, SwappedProcessesSource,
+    },
 };
 use sottomano_toml_config::{Config, severity::Severity};
 use uom::si::{
@@ -120,15 +122,17 @@ fn swap_activity_section(activity: &SwapActivity) -> SectionBody {
 }
 
 pub struct SwapPaging {
-    pub activity: LatestSourceValue<SwapActivity>,
-    pub swapped_processes: LatestSourceValue<SwappedProcesses>,
+    pub activity: LatestSourceValue<SwapActivitySource>,
+    pub swapped_processes: LatestSourceValue<SwappedProcessesSource>,
     pub state: IndicatorState,
 }
 
 #[derive(Debug, Clone)]
 pub enum SwapPagingMessage {
-    Activity(Result<Arc<SwapActivity>, <SwapActivity as Source>::SourceError>),
-    SwappedProcesses(Result<Arc<SwappedProcesses>, <SwappedProcesses as Source>::SourceError>),
+    Activity(Result<Arc<SwapActivity>, <SwapActivitySource as Source>::SourceError>),
+    SwappedProcesses(
+        Result<Arc<SwappedProcesses>, <SwappedProcessesSource as Source>::SourceError>,
+    ),
     State(NodeStateMessage),
 }
 
@@ -252,13 +256,13 @@ impl PanelNode for SwapPaging {
         _config: &Config,
         parent_state: Self::ParentState<'_>,
     ) -> Subscription<SwapPagingMessage> {
-        let activity = || polled_subscription::<SwapActivity>(()).map(SwapPagingMessage::Activity);
+        let activity = || polled_subscription(SwapActivitySource).map(SwapPagingMessage::Activity);
         match self.state.liveness(parent_state) {
             Liveness::Closed => Subscription::none(),
             Liveness::Shown => activity(),
             Liveness::Open => Subscription::batch([
                 activity(),
-                polled_subscription::<SwappedProcesses>(())
+                polled_subscription(SwappedProcessesSource)
                     .map(SwapPagingMessage::SwappedProcesses),
             ]),
         }
@@ -267,7 +271,7 @@ impl PanelNode for SwapPaging {
 
 impl CardedNode for SwapPaging {
     fn name(&self) -> NodeName {
-        NodeName::fixed(SwapActivity::NAME)
+        NodeName::fixed(SwapActivitySource::NAME)
     }
 
     fn hover_card<'node>(

@@ -32,8 +32,8 @@ use sottomano_system_readings::{
     Source,
     system_protocol_clients::dbus_desktop_buses::SessionBus,
     voice_dictation_input::{
-        notulist_dbus_dictation::NotulistDictation,
-        notulist_dbus_pipeline_activity::NotulistPipeline,
+        notulist_dbus_dictation::NotulistDictationSource,
+        notulist_dbus_pipeline_activity::{NotulistPipeline, NotulistPipelineSource},
     },
 };
 use sottomano_toml_config::{Config, severity::Severity};
@@ -128,14 +128,14 @@ fn seconds_cell(seconds: f64) -> Option<ValueCell> {
 }
 
 pub struct PipelineStageNow {
-    pub pipeline: LatestSourceValue<NotulistPipeline>,
+    pub pipeline: LatestSourceValue<NotulistPipelineSource>,
     pub state: IndicatorState,
     pub session_bus: BusLink<SessionBus>,
 }
 
 #[derive(Debug, Clone)]
 pub enum PipelineStageMessage {
-    Pipeline(Result<Arc<NotulistPipeline>, <NotulistPipeline as Source>::SourceError>),
+    Pipeline(Result<Arc<NotulistPipeline>, <NotulistPipelineSource as Source>::SourceError>),
     State(NodeStateMessage),
 }
 
@@ -147,7 +147,7 @@ impl From<NodeStateMessage> for PipelineStageMessage {
 
 impl PipelineStageNow {
     #[must_use]
-    pub fn presence(&self, dictation: &LatestSourceValue<NotulistDictation>) -> Presence {
+    pub fn presence(&self, dictation: &LatestSourceValue<NotulistDictationSource>) -> Presence {
         let pipeline_active = dictation.get().is_some_and(|dictation| {
             matches!(
                 dictation.phase,
@@ -237,7 +237,9 @@ impl PanelNode for PipelineStageNow {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Shown => self
                 .session_bus
-                .subscription(pushed_subscription::<NotulistPipeline>)
+                .subscription(|session_bus| {
+                    pushed_subscription(NotulistPipelineSource { session_bus })
+                })
                 .map(PipelineStageMessage::Pipeline),
         }
     }
@@ -245,7 +247,7 @@ impl PanelNode for PipelineStageNow {
 
 impl CardedNode for PipelineStageNow {
     fn name(&self) -> NodeName {
-        NodeName::fixed(NotulistPipeline::NAME)
+        NodeName::fixed(NotulistPipelineSource::NAME)
     }
 
     fn hover_card<'node>(

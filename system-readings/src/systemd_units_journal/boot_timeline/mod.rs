@@ -103,30 +103,30 @@ pub enum PreviousBootComparison {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct BootTimelineWatch {
+pub struct BootTimelineSource {
     pub session_bus: SessionBus,
     pub system_bus: SystemBus,
     pub slow_unit: Duration,
     pub slowdown_thresholds: StartupSlowdownThresholds,
 }
 
-impl Source for BootTimeline {
+impl Source for BootTimelineSource {
+    type Value = BootTimeline;
     type SourceError = zbus::Error;
-    type SourceInputs = BootTimelineWatch;
 
     const NAME: &'static str = "Boot timeline";
 }
 
-impl PushedSource for BootTimeline {
+impl PushedSource for BootTimelineSource {
     fn pushed_values(
-        watch: BootTimelineWatch,
-    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
-        let BootTimelineWatch {
+        self,
+    ) -> impl FusedStream<Item = Result<BootTimeline, Self::SourceError>> + Send + 'static {
+        let BootTimelineSource {
             session_bus,
             system_bus,
             slow_unit,
             slowdown_thresholds,
-        } = watch;
+        } = self;
         stream::once(system_boot(
             system_bus.connection.clone(),
             slow_unit,

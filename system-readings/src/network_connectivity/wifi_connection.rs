@@ -167,16 +167,19 @@ async fn read_details(connection: Connection) -> Result<WifiDetails, BusReadErro
     Ok(WifiDetails { adapters })
 }
 
-impl Source for Wifi {
+#[derive(Debug, Clone, Hash)]
+pub struct WifiSource {
+    pub system_bus: SystemBus,
+}
+
+impl Source for WifiSource {
+    type Value = Wifi;
     type SourceError = BusReadError;
-    type SourceInputs = SystemBus;
 
     const NAME: &'static str = "Wi-Fi";
 
-    fn gate(
-        inputs: &Self::SourceInputs,
-    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
-        let system_bus: SystemBus = inputs.clone();
+    fn gate(&self) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        let system_bus = self.system_bus.clone();
         let system = system_bus.connection;
         name_owned(system.clone(), network_manager_proxies::SERVICE).map(|availability| {
             match availability {
@@ -187,11 +190,11 @@ impl Source for Wifi {
     }
 }
 
-impl PushedSource for Wifi {
+impl PushedSource for WifiSource {
     fn pushed_values(
-        inputs: Self::SourceInputs,
-    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
-        let system_bus: SystemBus = inputs;
+        self,
+    ) -> impl FusedStream<Item = Result<Wifi, Self::SourceError>> + Send + 'static {
+        let system_bus = self.system_bus;
         let system = system_bus.connection;
         nm_samples(
             system.clone(),
@@ -207,16 +210,19 @@ impl PushedSource for Wifi {
     }
 }
 
-impl Source for WifiDetails {
+#[derive(Debug, Clone, Hash)]
+pub struct WifiDetailsSource {
+    pub system_bus: SystemBus,
+}
+
+impl Source for WifiDetailsSource {
+    type Value = WifiDetails;
     type SourceError = BusReadError;
-    type SourceInputs = SystemBus;
 
     const NAME: &'static str = "Wi-Fi details";
 
-    fn gate(
-        inputs: &Self::SourceInputs,
-    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
-        let system_bus: SystemBus = inputs.clone();
+    fn gate(&self) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        let system_bus = self.system_bus.clone();
         let system = system_bus.connection;
         name_owned(system.clone(), network_manager_proxies::SERVICE).map(|availability| {
             match availability {
@@ -227,11 +233,11 @@ impl Source for WifiDetails {
     }
 }
 
-impl PushedSource for WifiDetails {
+impl PushedSource for WifiDetailsSource {
     fn pushed_values(
-        inputs: Self::SourceInputs,
-    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
-        let system_bus: SystemBus = inputs;
+        self,
+    ) -> impl FusedStream<Item = Result<WifiDetails, Self::SourceError>> + Send + 'static {
+        let system_bus = self.system_bus;
         let system = system_bus.connection;
         nm_samples(
             system.clone(),

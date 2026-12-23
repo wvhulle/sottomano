@@ -14,7 +14,6 @@ use sottomano_surfaces::{
 };
 use sottomano_system_ids::ProcessId;
 use sottomano_system_readings::{
-    container_family_snapshots::FamilyDetails,
     guest_machine_sizing::{GuestCoreCount, GuestMemorySize},
     microvm_guests::{
         EnclosingUnit, MicrovmGuest, MicrovmGuestListing,
@@ -84,11 +83,10 @@ pub fn seed(clock: Clock) -> MenuSeed {
         topic: GroupMenuTopic::Virtualization,
         position: Position::Top,
         families: vec![IndicatorGroupFamily::MicrovmGuests],
-        messages: [MicrovmGuestsMessage::Machines(Ok(Arc::new(
-            FamilyDetails {
-                details: vec![ci_builder_microvm(clock), sandbox_firecracker(clock)],
-            },
-        )))]
+        messages: [MicrovmGuestsMessage::Machines(Ok(Arc::new(vec![
+            ci_builder_microvm(clock),
+            sandbox_firecracker(clock),
+        ])))]
         .into_iter()
         .map(|message| {
             PanelMenusMessage::BottomEnd(BottomEndMessage::Virtualization(

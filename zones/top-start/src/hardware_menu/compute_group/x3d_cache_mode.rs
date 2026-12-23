@@ -33,7 +33,8 @@ use sottomano_surfaces::{
 use sottomano_system_readings::{
     Source,
     cpu_memory_compute::{
-        amd_x3d_cache_preference::X3dCachePreference,
+        amd_x3d_cache_preference::{X3dCachePreference, X3dCachePreferenceSource},
+        cpu_clock_frequency::CpuClockSource,
         cpu_topology::{CoreRole, CpuTopology},
     },
 };
@@ -107,13 +108,13 @@ fn chiplet_roles_section(roles: &ChipletRoles) -> SectionBody {
 }
 
 pub struct X3dCacheMode {
-    pub preference: ToggleControl<X3dCachePreference>,
+    pub preference: ToggleControl<X3dCachePreferenceSource>,
     pub state: IndicatorState,
 }
 
 #[derive(Debug, Clone)]
 pub enum X3dCacheModeMessage {
-    Toggle(ToggleMessage<X3dCachePreference>),
+    Toggle(ToggleMessage<X3dCachePreferenceSource>),
     Pressed,
     State(NodeStateMessage),
 }
@@ -136,7 +137,7 @@ impl X3dCacheMode {
     fn value_view<'node>(
         &'node self,
         config: &'node Config,
-        input: &'node LatestSourceValue<CpuClock>,
+        input: &'node LatestSourceValue<CpuClockSource>,
     ) -> Element<'node, X3dCacheModeMessage> {
         NodeValue::from(&self.preference.sample).view(config, |preference| {
             row![
@@ -158,7 +159,7 @@ impl X3dCacheMode {
 
 impl PanelNode for X3dCacheMode {
     type Message = X3dCacheModeMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<CpuClock>;
+    type FromParent<'parent> = &'parent LatestSourceValue<CpuClockSource>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -198,9 +199,9 @@ impl PanelNode for X3dCacheMode {
         NodeGestures {
             gestures: vec![NodeGesture {
                 gesture: MouseGesture::LeftClick,
-                does: Cow::Borrowed(preference.press_action_text()),
+                does: Cow::Borrowed(X3dCachePreferenceSource::press_action_text(preference)),
                 response: GestureResponse::Switches {
-                    position: preference.switch_position(),
+                    position: X3dCachePreferenceSource::switch_position(preference),
                     message: X3dCacheModeMessage::Pressed,
                 },
             }],
@@ -222,7 +223,7 @@ impl PanelNode for X3dCacheMode {
                 .into(),
             X3dCacheModeMessage::Pressed => self
                 .preference
-                .press(())
+                .press(&X3dCachePreferenceSource)
                 .map(X3dCacheModeMessage::Toggle)
                 .into(),
             X3dCacheModeMessage::State(message) => self.state.update(message, parent_state),
@@ -236,7 +237,7 @@ impl PanelNode for X3dCacheMode {
     ) -> Subscription<X3dCacheModeMessage> {
         match self.state.liveness(parent_state) {
             Liveness::Closed => Subscription::none(),
-            Liveness::Open | Liveness::Shown => read_once_subscription::<X3dCachePreference>(())
+            Liveness::Open | Liveness::Shown => read_once_subscription(X3dCachePreferenceSource)
                 .map(|delivery| X3dCacheModeMessage::Toggle(ToggleMessage::Sample(delivery))),
         }
     }
@@ -244,7 +245,7 @@ impl PanelNode for X3dCacheMode {
 
 impl CardedNode for X3dCacheMode {
     fn name(&self) -> NodeName {
-        NodeName::fixed(X3dCachePreference::NAME)
+        NodeName::fixed(X3dCachePreferenceSource::NAME)
     }
 
     fn hover_card<'node>(

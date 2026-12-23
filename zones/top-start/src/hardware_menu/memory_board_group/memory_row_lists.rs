@@ -7,7 +7,7 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock, hover_cards::latest_source_value::LatestSourceValue,
     indicator_group_identity::NodeName,
 };
-use sottomano_system_readings::host_machine_identity::udev_hardware_identity::HostHardware;
+use sottomano_system_readings::host_machine_identity::udev_hardware_identity::HostHardwareSource;
 use sottomano_toml_config::Config;
 
 use super::{
@@ -48,7 +48,7 @@ where
 }
 
 impl MemoryBoardGroup {
-    pub(super) fn reconcile_slots(&mut self, hardware: &LatestSourceValue<HostHardware>) {
+    pub(super) fn reconcile_slots(&mut self, hardware: &LatestSourceValue<HostHardwareSource>) {
         let Some(hardware) = hardware.get() else {
             return;
         };

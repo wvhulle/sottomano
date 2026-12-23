@@ -4,8 +4,9 @@ use sottomano_surfaces::hover_cards::{
 };
 use sottomano_system_ids::ProcessId;
 use sottomano_system_readings::login_session_presence::{
-    compositor_idle_inhibition::CompositorIdleInhibition, kernel_sleep_obstacles::SleepObstacles,
-    screensaver_bus_idle_inhibitors::ScreenSaverInhibitors,
+    compositor_idle_inhibition::CompositorIdleInhibitionSource,
+    kernel_sleep_obstacles::SleepObstaclesSource,
+    screensaver_bus_idle_inhibitors::ScreenSaverInhibitorsSource,
 };
 pub(super) mod scheduled_shutdown;
 pub(super) mod sleep_obstacle_blockers;
@@ -181,9 +182,9 @@ impl From<&PauseBlocker> for TableRecord<2> {
 }
 
 pub(super) fn blocker_sections<'view>(
-    sleep_obstacles: &LatestSourceValue<SleepObstacles>,
-    idle_inhibitors: &LatestSourceValue<ScreenSaverInhibitors>,
-    idle_inhibition: &LatestSourceValue<CompositorIdleInhibition>,
+    sleep_obstacles: &LatestSourceValue<SleepObstaclesSource>,
+    idle_inhibitors: &LatestSourceValue<ScreenSaverInhibitorsSource>,
+    idle_inhibition: &LatestSourceValue<CompositorIdleInhibitionSource>,
     blockers: impl IntoIterator<Item = &'view PauseBlocker>,
 ) -> Vec<Section> {
     let blockers: Vec<&PauseBlocker> = blockers.into_iter().collect();

@@ -109,16 +109,19 @@ pub struct GpuDiscovery {
     pub gpus: Vec<DiscoveredGpu>,
 }
 
-impl Source for GpuDiscovery {
+#[derive(Debug, Clone, Hash)]
+pub struct GpuDiscoverySource;
+
+impl Source for GpuDiscoverySource {
+    type Value = GpuDiscovery;
     type SourceError = Error;
-    type SourceInputs = ();
 
     const NAME: &'static str = "GPU discovery";
 }
 
-impl ReadOnceSource for GpuDiscovery {
-    async fn read_once((): &Self::SourceInputs) -> Result<Self, Self::SourceError> {
-        Ok(Self::bound_to_known_drivers().await)
+impl ReadOnceSource for GpuDiscoverySource {
+    async fn read_once(&self) -> Result<GpuDiscovery, Self::SourceError> {
+        Ok(GpuDiscovery::bound_to_known_drivers().await)
     }
 }
 
@@ -143,23 +146,25 @@ pub enum GpuRuntimePower {
     Unreported,
 }
 
-impl Source for GpuRuntimePower {
+#[derive(Debug, Clone, Hash)]
+pub struct GpuRuntimePowerSource {
+    pub pci_bus_id: PciBusId,
+}
+
+impl Source for GpuRuntimePowerSource {
+    type Value = GpuRuntimePower;
     type SourceError = sysfs_attribute_reads::FileReadError;
-    type SourceInputs = PciBusId;
 
     const NAME: &'static str = "GPU runtime power";
 }
 
-impl PolledSource for GpuRuntimePower {
+impl PolledSource for GpuRuntimePowerSource {
     const POLL_PERIOD: Duration = GPU_RUNTIME_POWER_POLLING;
 
     type PollState = ();
 
-    async fn poll(
-        inputs: &Self::SourceInputs,
-        _poll_state: &mut (),
-    ) -> Result<Self, Self::SourceError> {
-        let inputs: Self::SourceInputs = inputs.clone();
+    async fn poll(&self, _poll_state: &mut ()) -> Result<GpuRuntimePower, Self::SourceError> {
+        let inputs = self.pci_bus_id.clone();
         blocking_poll(move || {
             let runtime_status =
                 udev::Device::from_subsystem_sysname("pci".to_owned(), inputs.bus_address.clone())
@@ -294,28 +299,26 @@ pub struct GpuProcesses {
     pub processes: Vec<GpuProcess>,
 }
 
-impl Source for GpuSnapshot {
+#[derive(Debug, Clone, Hash)]
+pub struct GpuSnapshotSource {
+    pub gpu_handle: GpuHandle,
+}
+
+impl Source for GpuSnapshotSource {
+    type Value = GpuSnapshot;
     type SourceError = Error;
-    type SourceInputs = GpuHandle;
 
     const NAME: &'static str = "GPU load";
 }
 
-impl PolledSource for GpuSnapshot {
+impl PolledSource for GpuSnapshotSource {
     const POLL_PERIOD: Duration = GPU_RUNTIME_POWER_POLLING;
 
     type PollState = ();
 
-    async fn poll(
-        inputs: &Self::SourceInputs,
-        _poll_state: &mut (),
-    ) -> Result<Self, Self::SourceError> {
-        Self::poll(inputs.clone()).await
-    }
-}
-
-impl GpuSnapshot {
-    async fn poll(handle: GpuHandle) -> Result<Self, Error> {
+    async fn poll(&self, _poll_state: &mut ()) -> Result<GpuSnapshot, Self::SourceError> {
+        let gpu_handle = &self.gpu_handle;
+        let handle = gpu_handle.clone();
         match handle {
             GpuHandle::Nvml(device) => Ok(nvml_gpu_samples::read_snapshot(device).await?),
             GpuHandle::Drm(worker) => qmlib_gpu_sampler::read_snapshot(worker).await,
@@ -323,28 +326,26 @@ impl GpuSnapshot {
     }
 }
 
-impl Source for GpuClocks {
+#[derive(Debug, Clone, Hash)]
+pub struct GpuClocksSource {
+    pub gpu_handle: GpuHandle,
+}
+
+impl Source for GpuClocksSource {
+    type Value = GpuClocks;
     type SourceError = Error;
-    type SourceInputs = GpuHandle;
 
     const NAME: &'static str = "Clocks";
 }
 
-impl PolledSource for GpuClocks {
+impl PolledSource for GpuClocksSource {
     const POLL_PERIOD: Duration = GPU_RUNTIME_POWER_POLLING;
 
     type PollState = ();
 
-    async fn poll(
-        inputs: &Self::SourceInputs,
-        _poll_state: &mut (),
-    ) -> Result<Self, Self::SourceError> {
-        Self::poll(inputs.clone()).await
-    }
-}
-
-impl GpuClocks {
-    async fn poll(handle: GpuHandle) -> Result<Self, Error> {
+    async fn poll(&self, _poll_state: &mut ()) -> Result<GpuClocks, Self::SourceError> {
+        let gpu_handle = &self.gpu_handle;
+        let handle = gpu_handle.clone();
         match handle {
             GpuHandle::Nvml(device) => Ok(nvml_gpu_samples::read_clocks(device).await?),
             GpuHandle::Drm(worker) => qmlib_gpu_sampler::read_clocks(worker).await,
@@ -352,28 +353,26 @@ impl GpuClocks {
     }
 }
 
-impl Source for GpuProcesses {
+#[derive(Debug, Clone, Hash)]
+pub struct GpuProcessesSource {
+    pub gpu_handle: GpuHandle,
+}
+
+impl Source for GpuProcessesSource {
+    type Value = GpuProcesses;
     type SourceError = Error;
-    type SourceInputs = GpuHandle;
 
     const NAME: &'static str = "Processes";
 }
 
-impl PolledSource for GpuProcesses {
+impl PolledSource for GpuProcessesSource {
     const POLL_PERIOD: Duration = GPU_RUNTIME_POWER_POLLING;
 
     type PollState = ();
 
-    async fn poll(
-        inputs: &Self::SourceInputs,
-        _poll_state: &mut (),
-    ) -> Result<Self, Self::SourceError> {
-        Self::poll(inputs.clone()).await
-    }
-}
-
-impl GpuProcesses {
-    async fn poll(handle: GpuHandle) -> Result<Self, Error> {
+    async fn poll(&self, _poll_state: &mut ()) -> Result<GpuProcesses, Self::SourceError> {
+        let gpu_handle = &self.gpu_handle;
+        let handle = gpu_handle.clone();
         match handle {
             GpuHandle::Nvml(device) => Ok(nvml_gpu_samples::read_processes(device).await?),
             GpuHandle::Drm(worker) => qmlib_gpu_sampler::read_processes(worker).await,

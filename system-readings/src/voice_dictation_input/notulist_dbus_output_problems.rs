@@ -12,17 +12,24 @@ pub struct NotulistOutputProblems {
     pub problems: Vec<OutputProblem>,
 }
 
-impl Source for NotulistOutputProblems {
+#[derive(Debug, Clone, Hash)]
+pub struct NotulistOutputProblemsSource {
+    pub session_bus: SessionBus,
+}
+
+impl Source for NotulistOutputProblemsSource {
+    type Value = NotulistOutputProblems;
     type SourceError = BusReadError;
-    type SourceInputs = SessionBus;
 
     const NAME: &'static str = "Typing output";
 }
 
-impl PushedSource for NotulistOutputProblems {
+impl PushedSource for NotulistOutputProblemsSource {
     fn pushed_values(
-        session_bus: SessionBus,
-    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        self,
+    ) -> impl FusedStream<Item = Result<NotulistOutputProblems, Self::SourceError>> + Send + 'static
+    {
+        let session_bus = self.session_bus;
         notulist_followed_deliveries(
             session_bus,
             |proxy| async move { Ok(followed_output_problems(&proxy).await) },

@@ -23,7 +23,7 @@ use sottomano_surfaces::{
 };
 use sottomano_system_readings::disk_storage::{
     bcachefs_filesystem_space::SnapshotDeletion,
-    mounted_filesystem_usage::{Filesystem, FilesystemUsage},
+    mounted_filesystem_usage::{Filesystem, FilesystemUsageSource},
 };
 use sottomano_toml_config::Config;
 
@@ -47,7 +47,7 @@ pub struct SnapshotDeletionState {
 impl SnapshotDeletionState {
     fn value_view<'node>(
         config: &'node Config,
-        usage: &'node LatestSourceValue<FilesystemUsage>,
+        usage: &'node LatestSourceValue<FilesystemUsageSource>,
     ) -> Element<'node, NodeStateMessage> {
         NodeValue::from(usage)
             .unlisted_while_missing()
@@ -57,7 +57,7 @@ impl SnapshotDeletionState {
             })
     }
 
-    pub fn presence(usage: &LatestSourceValue<FilesystemUsage>) -> Presence {
+    pub fn presence(usage: &LatestSourceValue<FilesystemUsageSource>) -> Presence {
         match usage.get().map(|usage| &usage.filesystem) {
             Some(Filesystem::Bcachefs(space))
                 if space.snapshot_deletion == SnapshotDeletion::Running =>
@@ -71,7 +71,7 @@ impl SnapshotDeletionState {
 
 impl PanelNode for SnapshotDeletionState {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<FilesystemUsage>;
+    type FromParent<'parent> = &'parent LatestSourceValue<FilesystemUsageSource>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(

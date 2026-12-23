@@ -28,8 +28,8 @@ use sottomano_system_readings::{
     Source,
     steam_client_files::{
         protondb_compatibility_summary::{
-            ProtonDbCompatibility, ProtonDbSummary, ProtonDbTier, ReportConfidence,
-            compatibility_page_url,
+            ProtonDbCompatibility, ProtonDbCompatibilitySource, ProtonDbSummary, ProtonDbTier,
+            ReportConfidence, compatibility_page_url,
         },
         steam_log_lines::SteamAppId,
     },
@@ -96,14 +96,14 @@ fn compatibility_section(app_id: SteamAppId, compatibility: &ProtonDbCompatibili
 
 pub struct ProtonDbRow {
     pub app_id: SteamAppId,
-    pub compatibility: LatestSourceValue<ProtonDbCompatibility>,
+    pub compatibility: LatestSourceValue<ProtonDbCompatibilitySource>,
     pub state: IndicatorState,
 }
 
 #[derive(Debug, Clone)]
 pub enum ProtonDbMessage {
     Compatibility(
-        Result<Arc<ProtonDbCompatibility>, <ProtonDbCompatibility as Source>::SourceError>,
+        Result<Arc<ProtonDbCompatibility>, <ProtonDbCompatibilitySource as Source>::SourceError>,
     ),
     State(NodeStateMessage),
 }
@@ -168,8 +168,10 @@ impl PanelNode for ProtonDbRow {
         parent_state: Self::ParentState<'_>,
     ) -> Subscription<ProtonDbMessage> {
         match self.state.liveness(parent_state) {
-            Liveness::Open => read_once_subscription::<ProtonDbCompatibility>(self.app_id)
-                .map(ProtonDbMessage::Compatibility),
+            Liveness::Open => read_once_subscription(ProtonDbCompatibilitySource {
+                steam_app_id: self.app_id,
+            })
+            .map(ProtonDbMessage::Compatibility),
             Liveness::Shown | Liveness::Closed => Subscription::none(),
         }
     }

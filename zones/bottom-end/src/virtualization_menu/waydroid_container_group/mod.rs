@@ -5,7 +5,11 @@ use sottomano_surfaces::{
     background_runtime::background_work::{polled_subscription, pushed_subscription},
     hover_cards::hover_card_body::shown_hover_card::HoverCard,
 };
-use sottomano_system_readings::{Source, system_protocol_clients::dbus_desktop_buses::SystemBus};
+use sottomano_system_readings::{
+    Source,
+    system_protocol_clients::dbus_desktop_buses::SystemBus,
+    waydroid_container::{WaydroidListingSource, WaydroidProbeSource, WaydroidReadoutSource},
+};
 mod waydroid_rows;
 mod waydroid_session_row;
 
@@ -52,9 +56,9 @@ pub const WAYDROID_CONTAINER_UNIT: &str = "waydroid-container.service";
 
 #[derive(Clone, Copy)]
 pub struct WaydroidRowFromParent<'parent> {
-    pub probe: &'parent LatestSourceValue<WaydroidProbe>,
-    pub listing: &'parent LatestSourceValue<WaydroidListing>,
-    pub detail: &'parent LatestSourceValue<WaydroidReadout>,
+    pub probe: &'parent LatestSourceValue<WaydroidProbeSource>,
+    pub listing: &'parent LatestSourceValue<WaydroidListingSource>,
+    pub detail: &'parent LatestSourceValue<WaydroidReadoutSource>,
 }
 
 impl WaydroidRowFromParent<'_> {
@@ -67,9 +71,9 @@ impl WaydroidRowFromParent<'_> {
 }
 
 pub struct WaydroidContainerGroup {
-    pub probe: LatestSourceValue<WaydroidProbe>,
-    pub listing: LatestSourceValue<WaydroidListing>,
-    pub detail: LatestSourceValue<WaydroidReadout>,
+    pub probe: LatestSourceValue<WaydroidProbeSource>,
+    pub listing: LatestSourceValue<WaydroidListingSource>,
+    pub detail: LatestSourceValue<WaydroidReadoutSource>,
     pub container: WaydroidContainerRow,
     pub session: WaydroidSessionRow,
     pub state: GroupState,
@@ -78,9 +82,9 @@ pub struct WaydroidContainerGroup {
 
 #[derive(Debug, Clone)]
 pub enum WaydroidGroupMessage {
-    Probe(Result<Arc<WaydroidProbe>, <WaydroidProbe as Source>::SourceError>),
-    Listing(Result<Arc<WaydroidListing>, <WaydroidListing as Source>::SourceError>),
-    Readout(Result<Arc<WaydroidReadout>, <WaydroidReadout as Source>::SourceError>),
+    Probe(Result<Arc<WaydroidProbe>, <WaydroidProbeSource as Source>::SourceError>),
+    Listing(Result<Arc<WaydroidListing>, <WaydroidListingSource as Source>::SourceError>),
+    Readout(Result<Arc<WaydroidReadout>, <WaydroidReadoutSource as Source>::SourceError>),
     Container(WaydroidContainerMessage),
     Session(WaydroidSessionMessage),
     State(NodeStateMessage),
@@ -339,17 +343,21 @@ impl PanelNode for WaydroidContainerGroup {
             .any(|liveness| *liveness != Liveness::Closed);
         let detailed = rows_liveness.contains(&Liveness::Open);
         Subscription::batch([
-            pushed_subscription::<WaydroidProbe>(()).map(WaydroidGroupMessage::Probe),
+            pushed_subscription(WaydroidProbeSource).map(WaydroidGroupMessage::Probe),
             if listed {
                 self.system_bus
-                    .subscription(polled_subscription::<WaydroidListing>)
+                    .subscription(|system_bus| {
+                        polled_subscription(WaydroidListingSource { system_bus })
+                    })
                     .map(WaydroidGroupMessage::Listing)
             } else {
                 Subscription::none()
             },
             if detailed {
                 self.system_bus
-                    .subscription(polled_subscription::<WaydroidReadout>)
+                    .subscription(|system_bus| {
+                        polled_subscription(WaydroidReadoutSource { system_bus })
+                    })
                     .map(WaydroidGroupMessage::Readout)
             } else {
                 Subscription::none()

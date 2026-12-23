@@ -2,7 +2,8 @@ use std::path::PathBuf;
 
 use crate::{
     ci_runner_tasks::{
-        forgejo_runner_tasks::ForgejoRunnerWatch, woodpecker_agent_tasks::WoodpeckerAgentWatch,
+        forgejo_runner_tasks::ForgejoRunnerTasksSource,
+        woodpecker_agent_tasks::WoodpeckerAgentTasksSource,
     },
     podman_container_engine::systemd_service_engine_discovery::unix_socket_of_uri,
     systemd_units_journal::{
@@ -21,10 +22,10 @@ const UNSPECIFIED_HOSTS: [&str; 3] = ["", "0.0.0.0", "[::]"];
 const LOOPBACK_HOST: &str = "localhost";
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct DiscoveredCiRunner<Watch> {
+pub struct DiscoveredCiRunner<RunnerSource> {
     pub unit: ScopedSystemdUnit,
     pub label: String,
-    pub watch: Watch,
+    pub source: RunnerSource,
 }
 
 fn runner_label(command: &ServiceCommand, program_name: &str) -> String {
@@ -54,23 +55,23 @@ fn varz_url_of_healthcheck_address(listen_address: &str) -> Option<String> {
     Some(format!("http://{reachable_host}:{port}/varz"))
 }
 
-fn discovered_runner<Watch>(
+fn discovered_runner<RunnerSource>(
     scope: SystemdUnitScope,
     command: &ServiceCommand,
     program_name: &str,
-    watch: Watch,
-) -> DiscoveredCiRunner<Watch> {
+    source: RunnerSource,
+) -> DiscoveredCiRunner<RunnerSource> {
     DiscoveredCiRunner {
         unit: ScopedSystemdUnit {
             scope,
             unit_name: command.unit.clone(),
         },
         label: runner_label(command, program_name),
-        watch,
+        source,
     }
 }
 
-impl WoodpeckerAgentWatch {
+impl WoodpeckerAgentTasksSource {
     #[must_use]
     pub fn discovered(
         scope: SystemdUnitScope,
@@ -79,7 +80,7 @@ impl WoodpeckerAgentWatch {
         if command.program_name() != Some(WOODPECKER_AGENT_PROGRAM) {
             return None;
         }
-        let watch = WoodpeckerAgentWatch {
+        let source = WoodpeckerAgentTasksSource {
             varz_url: varz_url_of_healthcheck_address(
                 command
                     .variable(HEALTHCHECK_ADDRESS_VARIABLE)
@@ -91,12 +92,12 @@ impl WoodpeckerAgentWatch {
             scope,
             command,
             WOODPECKER_AGENT_PROGRAM,
-            watch,
+            source,
         ))
     }
 }
 
-impl ForgejoRunnerWatch {
+impl ForgejoRunnerTasksSource {
     #[must_use]
     pub fn discovered(
         scope: SystemdUnitScope,
@@ -109,7 +110,7 @@ impl ForgejoRunnerWatch {
         if !runs_daemon {
             return None;
         }
-        let watch = ForgejoRunnerWatch {
+        let source = ForgejoRunnerTasksSource {
             unit_name: command.unit.clone(),
             engine_socket: engine_socket(command)?,
         };
@@ -117,7 +118,7 @@ impl ForgejoRunnerWatch {
             scope,
             command,
             FORGEJO_RUNNER_PROGRAM,
-            watch,
+            source,
         ))
     }
 }

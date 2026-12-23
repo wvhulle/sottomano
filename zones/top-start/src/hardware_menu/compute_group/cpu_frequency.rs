@@ -25,7 +25,10 @@ use sottomano_surfaces::{
     localized_text::localized_quantities::Quantity,
     shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_figures},
 };
-use sottomano_system_readings::{Source, cpu_memory_compute::cpu_clock_frequency::CpuClock};
+use sottomano_system_readings::{
+    Source,
+    cpu_memory_compute::cpu_clock_frequency::{CpuClock, CpuClockSource},
+};
 use sottomano_toml_config::Config;
 use uom::{
     fmt::DisplayStyle::Abbreviation,
@@ -70,7 +73,7 @@ impl PanelNode for CpuFrequency {
     ) -> Element<'node, NodeStateMessage> {
         fn value_view<'node>(
             config: &'node Config,
-            cpu_clock: &'node LatestSourceValue<CpuClock>,
+            cpu_clock: &'node LatestSourceValue<CpuClockSource>,
         ) -> Element<'node, NodeStateMessage> {
             NodeValue::from(cpu_clock).view(config, |cpu_clock| match cpu_clock.average() {
                 Some(average) => panel_figures(
@@ -114,7 +117,7 @@ impl PanelNode for CpuFrequency {
 
 impl CardedNode for CpuFrequency {
     fn name(&self) -> NodeName {
-        NodeName::fixed(CpuClock::NAME)
+        NodeName::fixed(CpuClockSource::NAME)
     }
 
     fn hover_card<'node>(

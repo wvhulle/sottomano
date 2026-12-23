@@ -25,9 +25,8 @@ use self::{
     websocket_session::{CommandId, HomeAssistantSession, ServerMessage},
 };
 use crate::{
-    Source, SourcePresence,
-    network_connectivity::internet_connectivity_gate,
-    system_protocol_clients::dbus_desktop_buses::{OnBus, SystemBus},
+    Source, SourcePresence, network_connectivity::internet_connectivity_gate,
+    system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -216,26 +215,33 @@ async fn next_watched_home(
     }
 }
 
-impl Source for LabelledHome {
+#[derive(Debug, Clone, Hash)]
+pub struct LabelledHomeSource {
+    pub system_bus: SystemBus,
+    pub home_assistant_login: HomeAssistantLogin,
+}
+
+impl Source for LabelledHomeSource {
+    type Value = LabelledHome;
     type SourceError = HomeAssistantFailure;
-    type SourceInputs = OnBus<SystemBus, HomeAssistantLogin>;
 
     const NAME: &'static str = "Home Assistant";
 
-    fn gate(
-        inputs: &Self::SourceInputs,
-    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
-        internet_connectivity_gate::online_gate(inputs.bus.clone())
+    fn gate(&self) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        internet_connectivity_gate::online_gate(self.system_bus.clone())
             .map(|access| access.map_err(Self::SourceError::from))
     }
 }
 
-impl PushedSource for LabelledHome {
+impl PushedSource for LabelledHomeSource {
     fn pushed_values(
-        server: OnBus<SystemBus, HomeAssistantLogin>,
-    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
-        stream::unfold(WatchStep::Connecting(server.inputs), next_watched_home)
-            .chain(stream::pending())
-            .fuse()
+        self,
+    ) -> impl FusedStream<Item = Result<LabelledHome, Self::SourceError>> + Send + 'static {
+        stream::unfold(
+            WatchStep::Connecting(self.home_assistant_login),
+            next_watched_home,
+        )
+        .chain(stream::pending())
+        .fuse()
     }
 }

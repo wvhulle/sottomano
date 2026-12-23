@@ -88,12 +88,6 @@ pub struct ForgejoRunnerTasks {
     pub runner: CiRunnerTasks,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct ForgejoRunnerWatch {
-    pub unit_name: String,
-    pub engine_socket: PathBuf,
-}
-
 pub struct ForgejoTaskWatch {
     sampler: EngineSampler,
     task_starts:
@@ -101,28 +95,34 @@ pub struct ForgejoTaskWatch {
     origins_by_task: HashMap<ForgejoTaskId, ForgejoTaskOrigin>,
 }
 
-impl Source for ForgejoRunnerTasks {
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct ForgejoRunnerTasksSource {
+    pub unit_name: String,
+    pub engine_socket: PathBuf,
+}
+
+impl Source for ForgejoRunnerTasksSource {
+    type Value = ForgejoRunnerTasks;
     type SourceError = JournalFollowError;
-    type SourceInputs = ForgejoRunnerWatch;
 
     const NAME: &'static str = "Forgejo runner tasks";
 }
 
-impl PushPolledSource for ForgejoRunnerTasks {
+impl PushPolledSource for ForgejoRunnerTasksSource {
     type PollState = PreparedOnce<ForgejoTaskWatch>;
 
     fn change_triggers(
-        _watch: &Self::SourceInputs,
+        &self,
     ) -> impl FusedStream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
         running_set_triggers().fuse()
     }
 
     async fn poll(
-        watch: &Self::SourceInputs,
+        &self,
         task_watch: &mut PreparedOnce<ForgejoTaskWatch>,
-    ) -> Result<Self, Self::SourceError> {
+    ) -> Result<ForgejoRunnerTasks, Self::SourceError> {
         let task_watch = task_watch.prepared_with(|| ForgejoTaskWatch {
-            sampler: EngineSampler::new(watch.engine_socket.clone()),
+            sampler: EngineSampler::new(self.engine_socket.clone()),
             task_starts: Box::pin(journal_windows::<ForgejoTaskStart>(())),
             origins_by_task: HashMap::new(),
         });
@@ -131,7 +131,7 @@ impl PushPolledSource for ForgejoRunnerTasks {
                 Ok(task_starts) => task_watch.origins_by_task.extend(
                     task_starts
                         .into_iter()
-                        .filter(|task_start| task_start.unit_name == watch.unit_name)
+                        .filter(|task_start| task_start.unit_name == self.unit_name)
                         .map(|task_start| {
                             (
                                 task_start.task_id,
@@ -149,7 +149,7 @@ impl PushPolledSource for ForgejoRunnerTasks {
         }
         let runner = match task_watch.sampler.sample().await {
             Ok(engine) => CiRunnerTasks {
-                tasks: forgejo_tasks(&engine, &task_watch.origins_by_task, &watch.engine_socket),
+                tasks: forgejo_tasks(&engine, &task_watch.origins_by_task, &self.engine_socket),
                 access: RunnerAccess::Complete,
             },
             Err(engine_failure) => CiRunnerTasks {
@@ -160,11 +160,11 @@ impl PushPolledSource for ForgejoRunnerTasks {
         Ok(ForgejoRunnerTasks { runner })
     }
 
-    fn poll_period(&self) -> Duration {
+    fn poll_period(_value: &Self::Value) -> Duration {
         ENGINE_POLL_PERIOD
     }
 
-    fn sampling_need(&self) -> SamplingNeed {
-        self.runner.sampling_need()
+    fn sampling_need(value: &Self::Value) -> SamplingNeed {
+        value.runner.sampling_need()
     }
 }

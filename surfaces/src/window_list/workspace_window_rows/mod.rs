@@ -1,7 +1,13 @@
 use std::sync::Arc;
 
 use sottomano_compositor_model::compositor_ids::{WindowId, WorkspaceId};
-use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SessionBus;
+use sottomano_system_readings::{
+    desktop_windows_apps::{
+        nix_package_facts::NixPackageFactsSource,
+        process_tree_inspection::{InspectionSource, ProcessSource},
+    },
+    system_protocol_clients::dbus_desktop_buses::SessionBus,
+};
 mod slot_extras;
 mod window_process_hover;
 pub use window_process_hover::browser_page_sections;
@@ -83,9 +89,9 @@ pub struct WindowList {
     jobs: JobProgress,
     folding: Folding,
     hovered_window: ProcessHover,
-    process_tree: HoverSourceValue<Process>,
-    inspection: HoverSourceValue<Inspection>,
-    package_facts: HoverSourceValue<NixPackageFacts>,
+    process_tree: HoverSourceValue<ProcessSource>,
+    inspection: HoverSourceValue<InspectionSource>,
+    package_facts: HoverSourceValue<NixPackageFactsSource>,
     output_workspaces: HashMap<String, OutputWorkspaces>,
 }
 

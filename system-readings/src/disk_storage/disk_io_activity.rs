@@ -44,33 +44,31 @@ pub struct DiskActivity {
     pub write: DiskTransfer,
 }
 
-impl Source for DiskActivity {
+#[derive(Debug, Clone, Hash)]
+pub struct DiskActivitySource {
+    pub kernel_device: KernelDevice,
+}
+
+impl Source for DiskActivitySource {
+    type Value = DiskActivity;
     type SourceError = FileReadError;
-    type SourceInputs = KernelDevice;
 
     const NAME: &'static str = "Disk activity";
 }
 
-impl PolledSource for DiskActivity {
+impl PolledSource for DiskActivitySource {
     const POLL_PERIOD: Duration = DISK_ACTIVITY_POLLING;
 
     type PollState = ();
 
-    async fn poll(
-        inputs: &Self::SourceInputs,
-        _poll_state: &mut (),
-    ) -> Result<Self, Self::SourceError> {
-        Self::poll(inputs.clone()).await
-    }
-}
-
-impl DiskActivity {
     #[expect(
         clippy::disallowed_methods,
         reason = "disk activity is the difference between two counter samples a fixed window \
                   apart inside one read"
     )]
-    async fn poll(disk: KernelDevice) -> Result<Self, FileReadError> {
+    async fn poll(&self, _poll_state: &mut ()) -> Result<DiskActivity, Self::SourceError> {
+        let kernel_device = &self.kernel_device;
+        let disk = kernel_device.clone();
         let earlier = CounterSample::take(&disk)?;
         sleep(SAMPLE_WINDOW).await;
         let later = CounterSample::take(&disk)?;

@@ -6,7 +6,10 @@ use sottomano_surfaces::{
     background_runtime::background_work::pushed_subscription,
     hover_cards::hover_card_body::shown_hover_card::HoverCard,
 };
-use sottomano_system_readings::{Source, system_protocol_clients::dbus_desktop_buses::SystemBus};
+use sottomano_system_readings::{
+    Source, host_machine_identity::fwupd_firmware_upgrades::FirmwareUpgradesSource,
+    system_protocol_clients::dbus_desktop_buses::SystemBus,
+};
 mod available_upgrades;
 mod firmware_upgrades;
 
@@ -45,7 +48,7 @@ use self::{
 use crate::services_menu::row_shown;
 
 pub struct PendingUpgradesGroup {
-    pub firmware: LatestSourceValue<Vec<FirmwareUpgrade>>,
+    pub firmware: LatestSourceValue<FirmwareUpgradesSource>,
     pub available_upgrades: AvailableUpgrades,
     pub firmware_upgrades: FirmwareUpgrades,
     pub state: GroupState,
@@ -54,7 +57,7 @@ pub struct PendingUpgradesGroup {
 
 #[derive(Debug, Clone)]
 pub enum PendingUpgradesMessage {
-    Firmware(Result<Arc<Vec<FirmwareUpgrade>>, <Vec<FirmwareUpgrade> as Source>::SourceError>),
+    Firmware(Result<Arc<Vec<FirmwareUpgrade>>, <FirmwareUpgradesSource as Source>::SourceError>),
     AvailableUpgrades(NodeStateMessage),
     FirmwareUpgrades(FirmwareUpgradesMessage),
     State(NodeStateMessage),
@@ -328,7 +331,9 @@ impl PanelNode for PendingUpgradesGroup {
         .any(|liveness| *liveness != Liveness::Closed);
         if readers_live {
             self.system_bus
-                .subscription(pushed_subscription::<Vec<FirmwareUpgrade>>)
+                .subscription(|system_bus| {
+                    pushed_subscription(FirmwareUpgradesSource { system_bus })
+                })
                 .map(PendingUpgradesMessage::Firmware)
         } else {
             Subscription::none()

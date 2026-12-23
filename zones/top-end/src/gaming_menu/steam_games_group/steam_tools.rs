@@ -28,7 +28,8 @@ use sottomano_surfaces::{
     shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_text},
 };
 use sottomano_system_readings::steam_client_files::{
-    steam_app_kinds::SteamLibraryRole, steam_library_usage::SteamLibraryUsage,
+    steam_app_kinds::SteamLibraryRole,
+    steam_library_usage::{SteamLibraryUsage, SteamLibraryUsageSource},
 };
 use sottomano_toml_config::Config;
 
@@ -104,7 +105,7 @@ impl SteamTools {
         &'node self,
         config: &'node Config,
         clock: Clock,
-        library: &'node LatestSourceValue<SteamLibraryUsage>,
+        library: &'node LatestSourceValue<SteamLibraryUsageSource>,
         layout: MenuRowLayout,
     ) -> Vec<MenuItem<'node, SteamToolsMessage>> {
         self.placed_rows(
@@ -121,7 +122,7 @@ impl SteamTools {
         &'node self,
         config: &'node Config,
         clock: Clock,
-        library: &'node LatestSourceValue<SteamLibraryUsage>,
+        library: &'node LatestSourceValue<SteamLibraryUsageSource>,
         place: DrawPlacement,
         selection: RowSelection,
         placed: impl Fn(&IndicatorState, Element<'node, SteamToolsMessage>) -> Placed,
@@ -162,7 +163,7 @@ impl SteamTools {
         &self,
         config: &Config,
         clock: Clock,
-        library: &LatestSourceValue<SteamLibraryUsage>,
+        library: &LatestSourceValue<SteamLibraryUsageSource>,
         row: &NodeName,
     ) -> Option<HoverCard> {
         let tools = sorted_tools(library.get()?);
@@ -231,7 +232,7 @@ impl SteamTools {
 
 impl PanelNode for SteamTools {
     type Message = SteamToolsMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<SteamLibraryUsage>;
+    type FromParent<'parent> = &'parent LatestSourceValue<SteamLibraryUsageSource>;
     type ParentState<'parent> = ();
 
     fn view<'node>(

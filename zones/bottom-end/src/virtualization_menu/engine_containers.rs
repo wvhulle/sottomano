@@ -24,10 +24,12 @@ use sottomano_surfaces::{
 use sottomano_system_commands::container_power::ContainerEngineApi;
 use sottomano_system_readings::{
     container_run_state::{ContainerRunState, RunChange},
-    docker_container_engine::{DockerContainerListing, DockerEngineListing, DockerEngineReadout},
+    docker_container_engine::{
+        DockerContainerListing, DockerEngineListingSource, DockerEngineReadoutSource,
+    },
     podman_container_engine::{
         libpod_running_containers::{
-            EngineListing, EngineReadError, RunningContainer, StoppedContainer,
+            EngineListing, EngineListingSource, EngineReadError, RunningContainer, StoppedContainer,
         },
         systemd_service_engine_discovery::EngineOwner,
     },
@@ -54,9 +56,9 @@ pub enum UnreadableUnit {
 
 #[derive(Debug, Clone)]
 pub enum EngineSourceValue {
-    DockerReadout(LatestSourceValue<DockerEngineReadout>),
-    DockerListing(LatestSourceValue<DockerEngineListing>),
-    PodmanListing(LatestSourceValue<EngineListing>),
+    DockerReadout(LatestSourceValue<DockerEngineReadoutSource>),
+    DockerListing(LatestSourceValue<DockerEngineListingSource>),
+    PodmanListing(LatestSourceValue<EngineListingSource>),
 }
 
 impl EngineSourceValue {

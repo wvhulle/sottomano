@@ -13,7 +13,6 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
 };
 use sottomano_system_readings::{
-    container_family_snapshots::FamilyDetails,
     container_run_state::ContainerRunState,
     container_runtime_facts::ContainerMemoryUse,
     incus_instances::{
@@ -64,26 +63,24 @@ pub fn seed(_clock: Clock) -> MenuSeed {
         families: vec![IndicatorGroupFamily::IncusInstances],
         messages: [IncusInstancesMessage::Details(
             InstanceDaemon::Incus,
-            Ok(Arc::new(FamilyDetails {
-                details: vec![
-                    daemon_instance(
-                        HOVERED_INSTANCE_NAME,
-                        InstanceKind::Container,
-                        ContainerRunState::Running,
-                        ContainerMemoryUse::Measured(ByteSize::mib(268)),
-                        &["10.41.7.23"],
-                        "Debian trixie amd64",
-                    ),
-                    daemon_instance(
-                        "fedora-desktop",
-                        InstanceKind::VirtualMachine,
-                        ContainerRunState::Stopped,
-                        ContainerMemoryUse::Unaccounted,
-                        &[],
-                        "Fedora 43 amd64",
-                    ),
-                ],
-            })),
+            Ok(Arc::new(vec![
+                daemon_instance(
+                    HOVERED_INSTANCE_NAME,
+                    InstanceKind::Container,
+                    ContainerRunState::Running,
+                    ContainerMemoryUse::Measured(ByteSize::mib(268)),
+                    &["10.41.7.23"],
+                    "Debian trixie amd64",
+                ),
+                daemon_instance(
+                    "fedora-desktop",
+                    InstanceKind::VirtualMachine,
+                    ContainerRunState::Stopped,
+                    ContainerMemoryUse::Unaccounted,
+                    &[],
+                    "Fedora 43 amd64",
+                ),
+            ])),
         )]
         .into_iter()
         .map(|message| {

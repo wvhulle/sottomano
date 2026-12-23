@@ -28,7 +28,9 @@ use sottomano_surfaces::{
 use sottomano_system_readings::{
     Source,
     ai_usage_spend::{
-        ccusage_cli_reports::UsageActivity, copilot_usage::CopilotCcusage, spend_money::usd,
+        ccusage_cli_reports::UsageActivity,
+        copilot_usage::{CopilotCcusage, CopilotCcusageSource},
+        spend_money::usd,
         usage_quota::Quota,
     },
 };
@@ -89,7 +91,7 @@ pub struct CopilotCliSpend {
 
 impl PanelNode for CopilotCliSpend {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<CopilotCcusage>;
+    type FromParent<'parent> = &'parent LatestSourceValue<CopilotCcusageSource>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -102,7 +104,7 @@ impl PanelNode for CopilotCliSpend {
     ) -> Element<'node, NodeStateMessage> {
         fn value_view<'node>(
             config: &'node Config,
-            cli: &'node LatestSourceValue<CopilotCcusage>,
+            cli: &'node LatestSourceValue<CopilotCcusageSource>,
             look: StatusLook,
         ) -> Element<'node, NodeStateMessage> {
             NodeValue::from(cli).view(config, |ccusage| {
@@ -161,7 +163,7 @@ impl PanelNode for CopilotCliSpend {
 
 impl CardedNode for CopilotCliSpend {
     fn name(&self) -> NodeName {
-        NodeName::fixed(CopilotCcusage::NAME)
+        NodeName::fixed(CopilotCcusageSource::NAME)
     }
 
     fn hover_card<'node>(

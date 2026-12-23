@@ -30,17 +30,23 @@ impl ForecastGrid {
     }
 }
 
-impl Source for LocationUpdate {
+#[derive(Debug, Clone, Hash)]
+pub struct LocationUpdateSource {
+    pub system_bus: SystemBus,
+}
+
+impl Source for LocationUpdateSource {
+    type Value = LocationUpdate;
     type SourceError = Error;
-    type SourceInputs = SystemBus;
 
     const NAME: &'static str = "Location";
 }
 
-impl PushedSource for LocationUpdate {
+impl PushedSource for LocationUpdateSource {
     fn pushed_values(
-        system_bus: SystemBus,
-    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        self,
+    ) -> impl FusedStream<Item = Result<LocationUpdate, Self::SourceError>> + Send + 'static {
+        let system_bus = self.system_bus;
         location_updates(system_bus.connection)
             .map_err(Error::from)
             .fuse()

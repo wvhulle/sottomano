@@ -26,7 +26,7 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::disk_storage::disk_io_activity::{
-    DiskActivity, DiskTransfer, DiskTransferDirection,
+    DiskActivity, DiskActivitySource, DiskTransfer, DiskTransferDirection,
 };
 use sottomano_toml_config::Config;
 use uom::si::{
@@ -88,7 +88,7 @@ impl DiskTransferRate {
     fn icon_view<'node>(
         &self,
         config: &Config,
-        activity: &LatestSourceValue<DiskActivity>,
+        activity: &LatestSourceValue<DiskActivitySource>,
     ) -> Element<'node, NodeStateMessage> {
         let look = match activity.get() {
             Some(activity) if self.transfer(activity).rate <= background_rate() => StatusLook {
@@ -108,7 +108,7 @@ impl DiskTransferRate {
     fn value_view<'node>(
         &'node self,
         config: &'node Config,
-        activity: &'node LatestSourceValue<DiskActivity>,
+        activity: &'node LatestSourceValue<DiskActivitySource>,
     ) -> Element<'node, NodeStateMessage> {
         let activity_value = match self.direction {
             DiskTransferDirection::Read => NodeValue::from(activity),
@@ -136,7 +136,7 @@ impl DiskTransferRate {
 
 impl PanelNode for DiskTransferRate {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<DiskActivity>;
+    type FromParent<'parent> = &'parent LatestSourceValue<DiskActivitySource>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(

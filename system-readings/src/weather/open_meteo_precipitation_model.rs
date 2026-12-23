@@ -14,10 +14,7 @@ use super::{
 use crate::{
     PolledSource, Source,
     network_connectivity::internet_connectivity_gate,
-    system_protocol_clients::{
-        dbus_desktop_buses::{OnBus, SystemBus},
-        http_json_client::HttpJsonClient,
-    },
+    system_protocol_clients::{dbus_desktop_buses::SystemBus, http_json_client::HttpJsonClient},
 };
 
 const PRECIPITATION_MODEL_POLLING: Duration = Duration::from_mins(15);
@@ -107,35 +104,34 @@ impl From<ModelResponse> for PrecipitationModel {
     }
 }
 
-impl Source for PrecipitationModel {
+#[derive(Debug, Clone, Hash)]
+pub struct PrecipitationModelSource {
+    pub system_bus: SystemBus,
+    pub geo_coordinates: GeoCoordinates,
+}
+
+impl Source for PrecipitationModelSource {
+    type Value = PrecipitationModel;
     type SourceError = Error;
-    type SourceInputs = OnBus<SystemBus, GeoCoordinates>;
 
     const NAME: &'static str = "Precipitation model";
 
-    fn gate(
-        inputs: &Self::SourceInputs,
-    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
-        internet_connectivity_gate::online_gate(inputs.bus.clone())
+    fn gate(&self) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        internet_connectivity_gate::online_gate(self.system_bus.clone())
             .map(|access| access.map_err(Self::SourceError::from))
     }
 }
 
-impl PolledSource for PrecipitationModel {
+impl PolledSource for PrecipitationModelSource {
     const POLL_PERIOD: Duration = PRECIPITATION_MODEL_POLLING;
 
     type PollState = HttpJsonClient;
 
     async fn poll(
-        inputs: &Self::SourceInputs,
+        &self,
         http_client: &mut HttpJsonClient,
-    ) -> Result<Self, Self::SourceError> {
-        Self::poll(http_client, inputs.inputs).await
-    }
-}
-
-impl PrecipitationModel {
-    async fn poll(http_client: &HttpJsonClient, here: GeoCoordinates) -> Result<Self, Error> {
+    ) -> Result<PrecipitationModel, Self::SourceError> {
+        let here = self.geo_coordinates;
         let url = format!(
             "https://api.open-meteo.com/v1/forecast?latitude={}&longitude={}&current=precipitation,weather_code,is_day&minutely_15=precipitation,weather_code,is_day&forecast_minutely_15=13&timezone=auto&timeformat=unixtime",
             here.latitude_degrees(),

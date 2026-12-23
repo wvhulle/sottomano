@@ -16,10 +16,6 @@ use iced::{
     Alignment, Element, Subscription,
     widget::{Row, row},
 };
-use protection_status_proxy::{
-    DaemonState, DatabaseReading, ManualScan, OnAccessState, ReductionsReading, ScheduledScan,
-    UpdaterState,
-};
 use sottomano_panel_nodes::group_indicators::{
     indicator_drawing::badged,
     node_tree::{
@@ -38,7 +34,16 @@ use sottomano_surfaces::{
     shell_theme::{menu_row_metrics::menu_metrics, status_look::StatusLook},
 };
 use sottomano_system_readings::{
-    Source, clamav_protection::lazaret_dbus_open_detections::OpenDetections,
+    Source,
+    clamav_protection::{
+        lazaret_dbus_daemon_state::DaemonStateSource, lazaret_dbus_manual_scan::ManualScanSource,
+        lazaret_dbus_on_access_state::OnAccessStateSource,
+        lazaret_dbus_open_detections::OpenDetectionsSource,
+        lazaret_dbus_protection_reductions::ReductionsReadingSource,
+        lazaret_dbus_scheduled_scan::ScheduledScanSource,
+        lazaret_dbus_signature_database::DatabaseReadingSource,
+        lazaret_dbus_updater_state::UpdaterStateSource,
+    },
     system_protocol_clients::dbus_desktop_buses::SessionBus,
 };
 use sottomano_toml_config::Config;
@@ -55,14 +60,14 @@ use self::{
 use crate::services_menu::{row_shown, snapshot_presence};
 
 pub struct ClamavProtectionGroup {
-    pub detections: LatestSourceValue<OpenDetections>,
-    pub daemon: LatestSourceValue<DaemonState>,
-    pub on_access: LatestSourceValue<OnAccessState>,
-    pub reductions: LatestSourceValue<ReductionsReading>,
-    pub database: LatestSourceValue<DatabaseReading>,
-    pub updater: LatestSourceValue<UpdaterState>,
-    pub manual_scan: LatestSourceValue<ManualScan>,
-    pub scheduled_scan: LatestSourceValue<ScheduledScan>,
+    pub detections: LatestSourceValue<OpenDetectionsSource>,
+    pub daemon: LatestSourceValue<DaemonStateSource>,
+    pub on_access: LatestSourceValue<OnAccessStateSource>,
+    pub reductions: LatestSourceValue<ReductionsReadingSource>,
+    pub database: LatestSourceValue<DatabaseReadingSource>,
+    pub updater: LatestSourceValue<UpdaterStateSource>,
+    pub manual_scan: LatestSourceValue<ManualScanSource>,
+    pub scheduled_scan: LatestSourceValue<ScheduledScanSource>,
     pub unresolved_detections: UnresolvedDetectionCount,
     pub protection_state: ProtectionStateIndicator,
     pub signature_freshness: SignatureFreshnessIndicator,
@@ -104,7 +109,7 @@ impl Default for ClamavProtectionGroup {
             manual_scan: LatestSourceValue::default(),
             scheduled_scan: LatestSourceValue::default(),
             unresolved_detections: UnresolvedDetectionCount {
-                state: row_state(OpenDetections::NAME),
+                state: row_state(OpenDetectionsSource::NAME),
             },
             protection_state: ProtectionStateIndicator {
                 state: row_state(PROTECTION_STATE_NAME),

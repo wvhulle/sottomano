@@ -33,8 +33,8 @@ use sottomano_system_readings::{
         configured_workspace_order::ConfiguredWorkspaces, desktop_entries::DesktopEntries,
         workspace_window_snapshot::Snapshot,
     },
-    media_playback_audio::pipewire_audio::AudioGraph,
-    v4l2_camera_holders::CameraHolders,
+    media_playback_audio::pipewire_audio::AudioGraphSource,
+    v4l2_camera_holders::CameraHoldersSource,
 };
 use sottomano_toml_config::{Config, screen_edges::Position};
 
@@ -79,8 +79,8 @@ pub struct ShowcasedDesktopSession {
     pub icon_catalog: IconCatalog,
     pub desktop_entries: DesktopEntries,
     pub favicons: Favicons,
-    pub audio_graph: LatestSourceValue<AudioGraph>,
-    pub camera_holders: LatestSourceValue<CameraHolders>,
+    pub audio_graph: LatestSourceValue<AudioGraphSource>,
+    pub camera_holders: LatestSourceValue<CameraHoldersSource>,
 }
 
 impl ShowcasedDesktopSession {

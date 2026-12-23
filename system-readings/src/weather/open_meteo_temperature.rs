@@ -17,7 +17,7 @@ use crate::{
     PolledSource, Source,
     network_connectivity::internet_connectivity_gate,
     system_protocol_clients::{
-        dbus_desktop_buses::{OnBus, SystemBus},
+        dbus_desktop_buses::SystemBus,
         http_json_client::{HttpJsonClient, deserialize_percent_ratio},
     },
 };
@@ -160,35 +160,34 @@ impl From<&Temperature> for HourlyForecast {
     }
 }
 
-impl Source for Temperature {
+#[derive(Debug, Clone, Hash)]
+pub struct OutdoorTemperatureSource {
+    pub system_bus: SystemBus,
+    pub geo_coordinates: GeoCoordinates,
+}
+
+impl Source for OutdoorTemperatureSource {
+    type Value = Temperature;
     type SourceError = Error;
-    type SourceInputs = OnBus<SystemBus, GeoCoordinates>;
 
     const NAME: &'static str = "Temperature forecast";
 
-    fn gate(
-        inputs: &Self::SourceInputs,
-    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
-        internet_connectivity_gate::online_gate(inputs.bus.clone())
+    fn gate(&self) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        internet_connectivity_gate::online_gate(self.system_bus.clone())
             .map(|access| access.map_err(Self::SourceError::from))
     }
 }
 
-impl PolledSource for Temperature {
+impl PolledSource for OutdoorTemperatureSource {
     const POLL_PERIOD: Duration = TEMPERATURE_POLLING;
 
     type PollState = HttpJsonClient;
 
     async fn poll(
-        inputs: &Self::SourceInputs,
+        &self,
         http_client: &mut HttpJsonClient,
-    ) -> Result<Self, Self::SourceError> {
-        Self::poll(http_client, inputs.inputs).await
-    }
-}
-
-impl Temperature {
-    async fn poll(http_client: &HttpJsonClient, here: GeoCoordinates) -> Result<Self, Error> {
+    ) -> Result<Temperature, Self::SourceError> {
+        let here = self.geo_coordinates;
         let url = format!(
             "https://api.open-meteo.com/v1/forecast?latitude={}&longitude={}&current=temperature_2m,weather_code,is_day,relative_humidity_2m,apparent_temperature&daily=temperature_2m_max,temperature_2m_min&hourly=temperature_2m,weather_code,is_day&forecast_days=2&past_hours=6&forecast_hours=12&timezone=auto&timeformat=unixtime",
             here.latitude_degrees(),

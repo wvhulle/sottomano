@@ -19,7 +19,7 @@ use sottomano_surfaces::{
 };
 use sottomano_system_readings::{
     desktop_windows_apps::{
-        status_notifier_tray::{TrayItem, TrayItemIcon, TrayTooltip},
+        status_notifier_tray::{TrayItem, TrayItemIcon, TrayItemsSource, TrayTooltip},
         window_edge_placement::{Placement, WindowOwner},
     },
     system_protocol_clients::dbus_desktop_buses::OwnerProcess,
@@ -135,7 +135,7 @@ pub(super) fn tray_item_section(item: &TrayItem) -> SectionBody {
 #[derive(Clone, Copy)]
 pub struct TrayRowFromParent<'parent> {
     pub item: &'parent TrayItem,
-    pub items: &'parent LatestSourceValue<Vec<TrayItem>>,
+    pub items: &'parent LatestSourceValue<TrayItemsSource>,
     pub icon_sources: DrawableIconSources<'parent>,
     pub window_placement: &'parent Placement,
 }

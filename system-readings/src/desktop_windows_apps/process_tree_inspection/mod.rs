@@ -25,7 +25,9 @@ mod launched_process_facts;
 #[cfg(test)]
 mod process_tree_pruning_tests;
 
-pub use launched_process_facts::{CgroupScope, Inspection, Launch, LaunchBinary, Watched, launch};
+pub use launched_process_facts::{
+    CgroupScope, Inspection, InspectionSource, Launch, LaunchBinary, Watched, launch,
+};
 
 const SCAN_INTERVAL: Duration = Duration::from_secs(1);
 const SAMPLE_WINDOW: Duration = Duration::from_millis(500);
@@ -300,33 +302,29 @@ fn forest(window: &CpuWindow, samples: &mut CpuSamples) -> Forest {
     Forest { roots }
 }
 
-impl Source for Process {
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct ProcessSource {
+    pub watched: Watched,
+}
+
+impl Source for ProcessSource {
+    type Value = Process;
     type SourceError = Error;
-    type SourceInputs = Watched;
 
     const NAME: &'static str = "Process";
 }
 
-impl PolledSource for Process {
+impl PolledSource for ProcessSource {
     const POLL_PERIOD: Duration = PROCESS_POLLING;
 
     type PollState = ();
 
-    async fn poll(
-        inputs: &Self::SourceInputs,
-        _poll_state: &mut (),
-    ) -> Result<Self, Self::SourceError> {
-        Self::poll(inputs.clone()).await
-    }
-}
-
-impl Process {
     #[expect(
         clippy::disallowed_methods,
         reason = "CPU use is the difference between two scans a fixed window apart inside one read"
     )]
-    async fn poll(watched: Watched) -> Result<Self, Error> {
-        let pid = watched.pid;
+    async fn poll(&self, _poll_state: &mut ()) -> Result<Process, Self::SourceError> {
+        let pid = self.watched.pid;
         let capacity = CpuCapacity::one_core();
         let scan = |samples: CpuSamples| spawn_blocking(move || sample(&samples, capacity));
         let first = scan(CpuSamples::none_yet())

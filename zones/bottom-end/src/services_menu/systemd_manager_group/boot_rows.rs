@@ -29,7 +29,8 @@ use sottomano_surfaces::{
 use sottomano_system_readings::{
     Source,
     systemd_units_journal::boot_timeline::{
-        BootTimeline, LoginStartup, PreviousBootComparison, SlowSystemUnits, SlowUserUnits,
+        BootTimeline, BootTimelineSource, LoginStartup, PreviousBootComparison, SlowSystemUnits,
+        SlowUserUnits,
     },
 };
 use sottomano_toml_config::{Config, severity::Severity};
@@ -64,14 +65,14 @@ pub struct BootDuration {
 }
 
 impl BootDuration {
-    pub fn presence(boot: &LatestSourceValue<BootTimeline>) -> Presence {
+    pub fn presence(boot: &LatestSourceValue<BootTimelineSource>) -> Presence {
         snapshot_presence(boot, |_timeline| Presence::Listed)
     }
 }
 
 impl PanelNode for BootDuration {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<BootTimeline>;
+    type FromParent<'parent> = &'parent LatestSourceValue<BootTimelineSource>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -84,7 +85,7 @@ impl PanelNode for BootDuration {
     ) -> Element<'node, NodeStateMessage> {
         fn value_view<'node>(
             config: &'node Config,
-            boot: &'node LatestSourceValue<BootTimeline>,
+            boot: &'node LatestSourceValue<BootTimelineSource>,
             look: StatusLook,
         ) -> Element<'node, NodeStateMessage> {
             let locale = config.calendar.locale;
@@ -149,7 +150,7 @@ impl PanelNode for BootDuration {
 
 impl CardedNode for BootDuration {
     fn name(&self) -> NodeName {
-        NodeName::fixed(BootTimeline::NAME)
+        NodeName::fixed(BootTimelineSource::NAME)
     }
 
     fn hover_card<'node>(
@@ -174,14 +175,14 @@ pub struct StartupUnits {
 }
 
 impl StartupUnits {
-    pub fn presence(boot: &LatestSourceValue<BootTimeline>) -> Presence {
+    pub fn presence(boot: &LatestSourceValue<BootTimelineSource>) -> Presence {
         match NodeValue::from(boot).unlisted_while_missing() {
             NodeValue::Missing(cause) => cause.presence(),
             NodeValue::Fresh(_) | NodeValue::Stale(_) | NodeValue::Valueless => Presence::Listed,
         }
     }
 
-    fn badge(boot: &LatestSourceValue<BootTimeline>) -> ReadoutBadge {
+    fn badge(boot: &LatestSourceValue<BootTimelineSource>) -> ReadoutBadge {
         match boot.get().map_or(0, |timeline| {
             StartupUnitsTimeline { timeline }.slow_unit_count()
         }) {
@@ -193,7 +194,7 @@ impl StartupUnits {
 
 impl PanelNode for StartupUnits {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<BootTimeline>;
+    type FromParent<'parent> = &'parent LatestSourceValue<BootTimelineSource>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -206,7 +207,7 @@ impl PanelNode for StartupUnits {
     ) -> Element<'node, NodeStateMessage> {
         fn value_view<'node>(
             config: &'node Config,
-            boot: &'node LatestSourceValue<BootTimeline>,
+            boot: &'node LatestSourceValue<BootTimelineSource>,
         ) -> Element<'node, NodeStateMessage> {
             NodeValue::from(boot)
                 .unlisted_while_missing()

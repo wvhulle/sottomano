@@ -13,7 +13,7 @@ use sottomano_surfaces::{
     indicator_group_identity::{IndicatorGroupIdentity, NodeName},
 };
 use sottomano_system_readings::weather::open_meteo_pollen::{
-    Allergen, AllergenConcentration, Pollen,
+    Allergen, AllergenConcentration, PollenForecastSource,
 };
 use sottomano_toml_config::Config;
 
@@ -116,7 +116,7 @@ impl AllergenLevels {
         &'node self,
         config: &'node Config,
         clock: Clock,
-        pollen: &'node LatestSourceValue<Pollen>,
+        pollen: &'node LatestSourceValue<PollenForecastSource>,
         layout: MenuRowLayout,
         group_state: &'node GroupState,
     ) -> Vec<MenuItem<'node, AllergenLevelsMessage>> {
@@ -143,7 +143,7 @@ impl AllergenLevels {
 
 impl PanelNode for AllergenLevels {
     type Message = AllergenLevelsMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<Pollen>;
+    type FromParent<'parent> = &'parent LatestSourceValue<PollenForecastSource>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(

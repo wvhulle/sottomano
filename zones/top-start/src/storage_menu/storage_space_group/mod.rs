@@ -29,8 +29,9 @@ use sottomano_surfaces::{
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::disk_storage::{
-    bcachefs_subvolume_usage::BcachefsSubvolumeUsage,
-    block_filesystem_mounts::BlockFilesystemDiscovery, mounted_filesystem_usage::FilesystemUsage,
+    bcachefs_subvolume_usage::BcachefsSubvolumeUsageSource,
+    block_filesystem_mounts::BlockFilesystemDiscoverySource,
+    mounted_filesystem_usage::FilesystemUsageSource,
 };
 use sottomano_toml_config::Config;
 
@@ -123,7 +124,7 @@ impl Default for StorageSpaceGroup {
 impl StorageSpaceGroup {
     fn reconcile_cards(
         &mut self,
-        discovery: &LatestSourceValue<BlockFilesystemDiscovery>,
+        discovery: &LatestSourceValue<BlockFilesystemDiscoverySource>,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<StorageSpaceMessage> {
@@ -173,7 +174,7 @@ impl StorageSpaceGroup {
     #[must_use]
     pub fn cascade_groups<'node>(
         &'node self,
-        discovery: &'node LatestSourceValue<BlockFilesystemDiscovery>,
+        discovery: &'node LatestSourceValue<BlockFilesystemDiscoverySource>,
         config: &'node Config,
         clock: Clock,
         layout: MenuRowLayout,
@@ -208,7 +209,7 @@ impl StorageSpaceGroup {
     #[must_use]
     pub fn card(
         &self,
-        discovery: &LatestSourceValue<BlockFilesystemDiscovery>,
+        discovery: &LatestSourceValue<BlockFilesystemDiscoverySource>,
         identity: &IndicatorGroupIdentity,
         row: &NodeName,
         config: &Config,
@@ -232,7 +233,7 @@ impl StorageSpaceGroup {
 impl PanelNode for StorageSpaceGroup {
     type Message = StorageSpaceMessage;
     type FromParent<'parent> = ();
-    type ParentState<'parent> = &'parent LatestSourceValue<BlockFilesystemDiscovery>;
+    type ParentState<'parent> = &'parent LatestSourceValue<BlockFilesystemDiscoverySource>;
 
     fn view<'node>(
         &'node self,
@@ -327,27 +328,31 @@ impl PanelNode for StorageSpaceGroup {
     ) -> Subscription<StorageSpaceMessage> {
         let card_feeds = self.cards.iter().map(|(mount_point, card)| {
             let usage = if usage_readers_live(card) {
-                polled_subscription::<FilesystemUsage>(card.mount.clone())
-                    .with(mount_point.clone())
-                    .map(|(mount_point, delivery)| {
-                        StorageSpaceMessage::Instance(
-                            mount_point,
-                            FilesystemMessage::Usage(Box::new(delivery)),
-                        )
-                    })
+                polled_subscription(FilesystemUsageSource {
+                    filesystem_mount: card.mount.clone(),
+                })
+                .with(mount_point.clone())
+                .map(|(mount_point, delivery)| {
+                    StorageSpaceMessage::Instance(
+                        mount_point,
+                        FilesystemMessage::Usage(Box::new(delivery)),
+                    )
+                })
             } else {
                 Subscription::none()
             };
             let subvolume_usage =
                 if card.mount.fs_type == BCACHEFS_FS_TYPE && subvolume_readers_live(card) {
-                    polled_subscription::<BcachefsSubvolumeUsage>(card.mount.clone())
-                        .with(mount_point.clone())
-                        .map(|(mount_point, delivery)| {
-                            StorageSpaceMessage::Instance(
-                                mount_point,
-                                FilesystemMessage::SubvolumeUsage(Box::new(delivery)),
-                            )
-                        })
+                    polled_subscription(BcachefsSubvolumeUsageSource {
+                        filesystem_mount: card.mount.clone(),
+                    })
+                    .with(mount_point.clone())
+                    .map(|(mount_point, delivery)| {
+                        StorageSpaceMessage::Instance(
+                            mount_point,
+                            FilesystemMessage::SubvolumeUsage(Box::new(delivery)),
+                        )
+                    })
                 } else {
                     Subscription::none()
                 };

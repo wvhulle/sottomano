@@ -37,7 +37,8 @@ use sottomano_surfaces::{
 use sottomano_system_readings::{
     Source,
     network_connectivity::tailscale_status::{
-        ADMIN_CONSOLE_URL, KeyExpiry, OnlinePeers, Peer, PeerPath, Tailscale, TailscaleSwitch,
+        ADMIN_CONSOLE_URL, KeyExpiry, OnlinePeers, Peer, PeerPath, Tailscale, TailscaleSource,
+        TailscaleSwitch,
     },
 };
 use sottomano_toml_config::{Config, severity::Severity};
@@ -188,7 +189,10 @@ pub struct TailscaleMembership {
     pub state: IndicatorState,
 }
 
-fn membership_status_look(tailscale: &LatestSourceValue<Tailscale>, clock: Clock) -> StatusLook {
+fn membership_status_look(
+    tailscale: &LatestSourceValue<TailscaleSource>,
+    clock: Clock,
+) -> StatusLook {
     match tailscale.get() {
         Some(Tailscale::Stopped) => StatusLook {
             activity: Activity::Off,
@@ -213,12 +217,12 @@ fn membership_status_look(tailscale: &LatestSourceValue<Tailscale>, clock: Clock
 }
 
 impl TailscaleMembership {
-    pub const NAME: &str = Tailscale::NAME;
+    pub const NAME: &str = TailscaleSource::NAME;
 }
 
 impl PanelNode for TailscaleMembership {
     type Message = TailnetRowMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<Tailscale>;
+    type FromParent<'parent> = &'parent LatestSourceValue<TailscaleSource>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn gestures<'node>(
@@ -273,7 +277,7 @@ impl PanelNode for TailscaleMembership {
     ) -> Element<'node, TailnetRowMessage> {
         fn value_view<'node>(
             config: &'node Config,
-            tailscale: &'node LatestSourceValue<Tailscale>,
+            tailscale: &'node LatestSourceValue<TailscaleSource>,
             clock: Clock,
             gestures: &NodeGestures<'node, TailnetRowMessage>,
         ) -> Element<'node, TailnetRowMessage> {
@@ -297,7 +301,7 @@ impl PanelNode for TailscaleMembership {
 
         fn icon_view<'node>(
             config: &Config,
-            tailscale: &LatestSourceValue<Tailscale>,
+            tailscale: &LatestSourceValue<TailscaleSource>,
             clock: Clock,
         ) -> Element<'node, TailnetRowMessage> {
             status_glyph(

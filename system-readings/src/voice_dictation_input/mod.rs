@@ -13,7 +13,6 @@ use notulist_dictation_proxy::{
 };
 
 use crate::{
-    Source,
     backing_service_availability::{Availability, AvailabilityStreams},
     system_protocol_clients::dbus_desktop_buses::{BusReadError, SessionBus, name_owned},
 };
@@ -63,9 +62,9 @@ fn notulist_followed_deliveries<S, Value, Followed, FollowedValues>(
     session_bus: SessionBus,
     follow: impl Fn(Dictation6Proxy<'static>) -> Followed + Clone + Send + Sync + 'static,
     snapshot_of: fn(Value) -> S,
-) -> impl Stream<Item = Result<S, S::SourceError>> + Send
+) -> impl Stream<Item = Result<S, BusReadError>> + Send
 where
-    S: Source<SourceError = BusReadError> + PartialEq,
+    S: PartialEq + Send + 'static,
     Followed: Future<Output = zbus::Result<FollowedValues>> + Send,
     FollowedValues: Stream<Item = zbus::Result<Value>> + Send,
     Value: 'static,

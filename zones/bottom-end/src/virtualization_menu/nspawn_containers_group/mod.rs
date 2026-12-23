@@ -5,7 +5,10 @@ use sottomano_surfaces::{
     background_runtime::background_work::push_polled_subscription,
     hover_cards::hover_card_body::shown_hover_card::HoverCard,
 };
-use sottomano_system_readings::{Source, system_protocol_clients::dbus_desktop_buses::SystemBus};
+use sottomano_system_readings::{
+    Source, nspawn_containers::machined_nspawn_containers::NspawnContainersReadoutSource,
+    system_protocol_clients::dbus_desktop_buses::SystemBus,
+};
 pub mod nspawn_container_row;
 
 use std::{collections::BTreeMap, mem::take};
@@ -41,7 +44,7 @@ pub use self::nspawn_container_row::{NspawnContainerMessage, NspawnContainerRow,
 use super::reconciled_rows::reconciled_rows;
 
 pub struct NspawnContainersGroup {
-    pub readout: LatestSourceValue<NspawnContainersReadout>,
+    pub readout: LatestSourceValue<NspawnContainersReadoutSource>,
     pub containers: BTreeMap<String, NspawnContainerRow>,
     pub restored: RestoredStates,
     pub state: GroupState,
@@ -51,7 +54,10 @@ pub struct NspawnContainersGroup {
 #[derive(Debug, Clone)]
 pub enum NspawnContainersMessage {
     Containers(
-        Result<Arc<NspawnContainersReadout>, <NspawnContainersReadout as Source>::SourceError>,
+        Result<
+            Arc<NspawnContainersReadout>,
+            <NspawnContainersReadoutSource as Source>::SourceError,
+        >,
     ),
     Container(String, NspawnContainerMessage),
     State(NodeStateMessage),
@@ -293,7 +299,9 @@ impl PanelNode for NspawnContainersGroup {
         Subscription::batch(
             [if listed {
                 self.system_bus
-                    .subscription(push_polled_subscription::<NspawnContainersReadout>)
+                    .subscription(|system_bus| {
+                        push_polled_subscription(NspawnContainersReadoutSource { system_bus })
+                    })
                     .map(NspawnContainersMessage::Containers)
             } else {
                 Subscription::none()

@@ -8,17 +8,16 @@ mod ccusage_monthly_usage;
 mod free_quota;
 mod metered_quota;
 
-use std::{
-    path::{Path, PathBuf},
-    time::Duration,
-};
+use std::{path::Path, time::Duration};
 
 use chrono::{DateTime, NaiveDate, NaiveTime, Utc};
 use futures::{Stream, StreamExt, stream};
 use serde::Deserialize;
 
 pub use self::{
-    ccusage_monthly_usage::CopilotCcusage, free_quota::CopilotFree, metered_quota::CopilotMetered,
+    ccusage_monthly_usage::{CopilotCcusage, CopilotCcusageSource},
+    free_quota::{CopilotFree, CopilotFreeSource},
+    metered_quota::{CopilotMetered, CopilotMeteredSource},
 };
 use crate::{
     ai_usage_spend::{ccusage_cli_reports, subscription_plan::SubscriptionPlan},
@@ -26,7 +25,6 @@ use crate::{
     network_connectivity::internet_connectivity_gate,
     secret_file_reads::{SecretUnreadable, read_secret},
     system_protocol_clients::{
-        dbus_desktop_buses::OnBus,
         http_json_client::{self, HttpJsonClient},
         inotify_file_presence::path_present,
     },
@@ -120,14 +118,15 @@ impl UserInfo {
 }
 
 pub(super) fn plan_online_gate(
-    account: &OnBus<SystemBus, PathBuf>,
+    system_bus: &SystemBus,
+    key_file: &Path,
     wanted_plan: CopilotPlan,
 ) -> impl Stream<Item = Result<(), Error>> + Send + 'static + use<> {
-    let system_bus = account.bus.clone();
-    let credentials = account.inputs.clone();
-    let missing_credentials = account.inputs.clone();
+    let system_bus = system_bus.clone();
+    let credentials = key_file.to_path_buf();
+    let missing_credentials = key_file.to_path_buf();
     let credentials_gate =
-        path_present(account.inputs.clone()).map(move |availability| match availability {
+        path_present(key_file.to_path_buf()).map(move |availability| match availability {
             Availability::Available => Ok(()),
             Availability::Unavailable => Err(Error::Secret(SecretUnreadable::Missing {
                 path: missing_credentials.clone(),

@@ -33,10 +33,11 @@ use sottomano_system_readings::{
     network_connectivity::{
         tailscale_policy_file::{
             ACCESS_CONTROLS_URL, PolicyRule, PolicySshAction, PolicySshRule, TailscalePolicyFile,
+            TailscalePolicyFileSource,
         },
-        tailscale_status::Tailscale,
+        tailscale_status::TailscaleSource,
     },
-    system_protocol_clients::dbus_desktop_buses::{OnBus, SystemBus},
+    system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
 use sottomano_toml_config::Config;
 
@@ -174,7 +175,7 @@ pub struct PolicyFile {
 
 #[derive(Debug, Clone)]
 pub enum PolicyFileMessage {
-    Fetched(Result<Arc<TailscalePolicyFile>, <TailscalePolicyFile as Source>::SourceError>),
+    Fetched(Result<Arc<TailscalePolicyFile>, <TailscalePolicyFileSource as Source>::SourceError>),
     State(NodeStateMessage),
 }
 
@@ -187,7 +188,7 @@ impl From<NodeStateMessage> for PolicyFileMessage {
 impl PolicyFile {
     pub const NAME: &str = "Policy file";
 
-    pub fn presence(&self, tailscale: &LatestSourceValue<Tailscale>) -> Presence {
+    pub fn presence(&self, tailscale: &LatestSourceValue<TailscaleSource>) -> Presence {
         match &self.access {
             PolicyFileAccess::ApiToken { .. } => running_presence(tailscale),
             PolicyFileAccess::NoApiToken => Presence::Unlisted,
@@ -197,7 +198,7 @@ impl PolicyFile {
 
 impl PanelNode for PolicyFile {
     type Message = PolicyFileMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<Tailscale>;
+    type FromParent<'parent> = &'parent LatestSourceValue<TailscaleSource>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -257,12 +258,12 @@ impl PanelNode for PolicyFile {
             (Liveness::Open, PolicyFileAccess::ApiToken { token_path, .. }) => self
                 .system_bus
                 .subscription(|bus| {
-                    let subscription_key = token_path.clone();
-                    let inputs = subscription_key.clone();
-                    polled_subscription::<TailscalePolicyFile>(OnBus { bus, inputs })
-                        .with(subscription_key)
+                    polled_subscription(TailscalePolicyFileSource {
+                        system_bus: bus,
+                        key_file: token_path.clone(),
+                    })
                 })
-                .map(|(_, delivery)| PolicyFileMessage::Fetched(delivery)),
+                .map(PolicyFileMessage::Fetched),
             (Liveness::Shown | Liveness::Closed, _)
             | (Liveness::Open, PolicyFileAccess::NoApiToken) => Subscription::none(),
         }

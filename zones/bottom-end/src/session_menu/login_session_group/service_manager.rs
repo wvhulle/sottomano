@@ -30,9 +30,12 @@ use sottomano_surfaces::{
 };
 use sottomano_system_readings::{
     Source,
-    login_session_presence::logind_session_facts::SessionIdentity,
+    login_session_presence::logind_session_facts::SessionIdentitySource,
     system_protocol_clients::dbus_desktop_buses::SessionBus,
-    systemd_units_journal::{SystemdTimestamp, user_service_manager::UserServiceManager},
+    systemd_units_journal::{
+        SystemdTimestamp,
+        user_service_manager::{UserServiceManager, UserServiceManagerSource},
+    },
 };
 use sottomano_toml_config::Config;
 
@@ -80,14 +83,16 @@ fn user_service_manager_section(user_service_manager: &UserServiceManager) -> Se
 }
 
 pub struct ServiceManagerRow {
-    pub service_manager: LatestSourceValue<UserServiceManager>,
+    pub service_manager: LatestSourceValue<UserServiceManagerSource>,
     pub state: IndicatorState,
     pub session_bus: BusLink<SessionBus>,
 }
 
 #[derive(Debug, Clone)]
 pub enum ServiceManagerMessage {
-    ServiceManager(Result<Arc<UserServiceManager>, <UserServiceManager as Source>::SourceError>),
+    ServiceManager(
+        Result<Arc<UserServiceManager>, <UserServiceManagerSource as Source>::SourceError>,
+    ),
     State(NodeStateMessage),
 }
 
@@ -99,7 +104,7 @@ impl From<NodeStateMessage> for ServiceManagerMessage {
 
 impl PanelNode for ServiceManagerRow {
     type Message = ServiceManagerMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<SessionIdentity>;
+    type FromParent<'parent> = &'parent LatestSourceValue<SessionIdentitySource>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -112,7 +117,7 @@ impl PanelNode for ServiceManagerRow {
     ) -> Element<'node, ServiceManagerMessage> {
         fn value_view<'node>(
             config: &'node Config,
-            session_identity: &'node LatestSourceValue<SessionIdentity>,
+            session_identity: &'node LatestSourceValue<SessionIdentitySource>,
         ) -> Element<'node, ServiceManagerMessage> {
             NodeValue::from(session_identity).view(config, |_| Space::new().into())
         }
@@ -164,7 +169,9 @@ impl PanelNode for ServiceManagerRow {
         match self.state.liveness(parent_state) {
             Liveness::Open => self
                 .session_bus
-                .subscription(pushed_subscription::<UserServiceManager>)
+                .subscription(|session_bus| {
+                    pushed_subscription(UserServiceManagerSource { session_bus })
+                })
                 .map(ServiceManagerMessage::ServiceManager),
             Liveness::Shown | Liveness::Closed => Subscription::none(),
         }

@@ -43,7 +43,7 @@ use sottomano_system_readings::{
     system_protocol_clients::journal_follow::unexpired_events,
     systemd_units_journal::{
         SystemdUnitScope,
-        journal_oom_kills::{OomKillEntry, OomKiller},
+        journal_oom_kills::{OomKillEntriesSource, OomKillEntry, OomKiller},
     },
 };
 use sottomano_toml_config::Config;
@@ -118,13 +118,13 @@ pub(super) fn oom_kill_log_section(entries: &[OomKillEntry]) -> SectionBody {
 
 pub struct OomKillLog {
     pub unit_scope: SystemdUnitScope,
-    pub entries: LatestSourceValue<Vec<OomKillEntry>>,
+    pub entries: LatestSourceValue<OomKillEntriesSource>,
     pub state: IndicatorState,
 }
 
 #[derive(Debug, Clone)]
 pub enum OomKillLogMessage {
-    Entries(Result<Arc<Vec<OomKillEntry>>, <Vec<OomKillEntry> as Source>::SourceError>),
+    Entries(Result<Arc<Vec<OomKillEntry>>, <OomKillEntriesSource as Source>::SourceError>),
     OpenLog(TerminalCommand),
     State(NodeStateMessage),
 }
@@ -276,7 +276,7 @@ impl PanelNode for OomKillLog {
         match self.state.liveness(parent_state) {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Shown => {
-                pushed_subscription::<Vec<OomKillEntry>>(()).map(OomKillLogMessage::Entries)
+                pushed_subscription(OomKillEntriesSource).map(OomKillLogMessage::Entries)
             }
         }
     }

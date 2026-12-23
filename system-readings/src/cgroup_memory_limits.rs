@@ -30,22 +30,22 @@ pub struct LimitedCgroups {
     pub cgroups: Vec<LimitedCgroup>,
 }
 
-impl Source for LimitedCgroups {
+#[derive(Debug, Clone, Hash)]
+pub struct LimitedCgroupsSource;
+
+impl Source for LimitedCgroupsSource {
+    type Value = LimitedCgroups;
     type SourceError = FileReadError;
-    type SourceInputs = ();
 
     const NAME: &'static str = "Memory limits";
 }
 
-impl PolledSource for LimitedCgroups {
+impl PolledSource for LimitedCgroupsSource {
     const POLL_PERIOD: Duration = LIMITED_CGROUPS_POLLING;
 
     type PollState = ();
 
-    async fn poll(
-        (): &Self::SourceInputs,
-        _poll_state: &mut (),
-    ) -> Result<Self, Self::SourceError> {
+    async fn poll(&self, _poll_state: &mut ()) -> Result<LimitedCgroups, Self::SourceError> {
         blocking_poll(|| {
             let cgroup_root = cgroup2_root().ok_or(FileReadError::NoCgroup2Mount)?;
             Ok(limited_cgroups_under(&cgroup_root))

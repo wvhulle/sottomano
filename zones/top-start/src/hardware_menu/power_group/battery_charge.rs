@@ -27,7 +27,7 @@ use sottomano_surfaces::{
     shell_theme::{menu_row_metrics::menu_metrics, status_look::StatusLook},
 };
 use sottomano_system_readings::battery_power_profiles::upower_battery_state::{
-    Battery, ChargeStatus,
+    Battery, BatterySource, ChargeStatus,
 };
 use sottomano_toml_config::{Config, severity::Severity};
 use uom::si::{f64::Ratio, ratio::percent};
@@ -88,7 +88,7 @@ impl BatteryCharge {
 
     pub fn icon_view<'node, Message: 'node>(
         config: &Config,
-        battery: &LatestSourceValue<Battery>,
+        battery: &LatestSourceValue<BatterySource>,
     ) -> Element<'node, Message> {
         let look = match battery.get() {
             Some(battery) => battery_look(battery),
@@ -104,7 +104,7 @@ impl BatteryCharge {
 
     pub fn value_view<'node, Message: 'node>(
         config: &'node Config,
-        battery: &'node LatestSourceValue<Battery>,
+        battery: &'node LatestSourceValue<BatterySource>,
     ) -> Element<'node, Message> {
         NodeValue::from(battery).view(config, |battery| {
             Gauge::new(

@@ -14,7 +14,7 @@ use crate::{
     },
     podman_container_engine::systemd_service_engine_discovery::PODMAN_PROGRAM,
     source_loops::ChangeTriggerStreams,
-    system_protocol_clients::dbus_desktop_buses::{OnBus, ScopeBus},
+    system_protocol_clients::dbus_desktop_buses::ScopeBus,
 };
 
 const SERVICE_SUFFIX: &str = ".service";
@@ -113,20 +113,26 @@ pub struct ServiceCommands {
     pub services: Vec<ServiceCommand>,
 }
 
-impl Source for ServiceCommands {
+#[derive(Debug, Clone, Hash)]
+pub struct ServiceCommandsSource {
+    pub scope_bus: ScopeBus,
+    pub systemd_unit_scope: SystemdUnitScope,
+}
+
+impl Source for ServiceCommandsSource {
+    type Value = ServiceCommands;
     type SourceError = zbus::Error;
-    type SourceInputs = OnBus<ScopeBus, SystemdUnitScope>;
 
     const NAME: &'static str = "Systemd service commands";
 }
 
-impl PushedSource for ServiceCommands {
+impl PushedSource for ServiceCommandsSource {
     fn pushed_values(
-        systemd: OnBus<ScopeBus, SystemdUnitScope>,
-    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
-        watch_service_commands(systemd.connection())
+        self,
+    ) -> impl FusedStream<Item = Result<ServiceCommands, Self::SourceError>> + Send + 'static {
+        watch_service_commands(self.scope_bus.connection().clone())
             .try_flatten_stream()
-            .map(|listed| listed.map(|services| Self { services }))
+            .map(|listed| listed.map(|services| ServiceCommands { services }))
             .fuse()
     }
 }

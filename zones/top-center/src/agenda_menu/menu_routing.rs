@@ -5,7 +5,6 @@ use iced::{
     Alignment, Element, Subscription, Task,
     widget::{Column, Space, row},
 };
-use situo_location_proxy::LocationUpdate;
 use sottomano_panel_nodes::group_indicators::node_tree::{
     CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, PanelNode,
 };
@@ -17,7 +16,10 @@ use sottomano_surfaces::{
     },
     indicator_group_identity::{IndicatorGroupFamily, NodeName},
 };
-use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SystemBus;
+use sottomano_system_readings::{
+    system_protocol_clients::dbus_desktop_buses::SystemBus,
+    weather::situo_location_fix::LocationUpdateSource,
+};
 use sottomano_toml_config::Config;
 
 use super::{
@@ -71,7 +73,7 @@ impl AgendaMenu {
     #[must_use]
     pub fn card(
         &self,
-        location: &LatestSourceValue<LocationUpdate>,
+        location: &LatestSourceValue<LocationUpdateSource>,
         key: &IndicatorKey,
         config: &Config,
         clock: Clock,
@@ -108,7 +110,7 @@ impl AgendaMenu {
 impl PanelNode for AgendaMenu {
     type Message = AgendaMenuMessage;
     type FromParent<'parent> = AgendaMenuFromParent;
-    type ParentState<'parent> = &'parent LatestSourceValue<LocationUpdate>;
+    type ParentState<'parent> = &'parent LatestSourceValue<LocationUpdateSource>;
 
     fn view<'node>(
         &'node self,
@@ -294,7 +296,7 @@ impl PanelNode for AgendaMenu {
 impl AgendaMenu {
     pub fn cascade_groups<'node>(
         &'node self,
-        location: &'node LatestSourceValue<LocationUpdate>,
+        location: &'node LatestSourceValue<LocationUpdateSource>,
         config: &'node Config,
         clock: Clock,
         layout: MenuRowLayout,

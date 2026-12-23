@@ -126,16 +126,13 @@ impl IconToggle {
 }
 
 pub trait ToggleableSource: Source {
-    type ToggleInputs;
-
-    #[must_use]
-    fn toggled_value(&self) -> Self;
+    fn toggled_value(value: &Self::Value) -> Self::Value;
     fn apply_toggle(
         &self,
-        toggle_inputs: Self::ToggleInputs,
+        current: &Self::Value,
     ) -> impl Future<Output = Result<(), Self::SourceError>> + Send + 'static;
-    fn press_action_text(&self) -> &'static str;
-    fn switch_position(&self) -> SwitchPosition;
+    fn press_action_text(value: &Self::Value) -> &'static str;
+    fn switch_position(value: &Self::Value) -> SwitchPosition;
 }
 
 pub struct ToggleControl<S: ToggleableSource> {
@@ -152,18 +149,18 @@ impl<S: ToggleableSource> Default for ToggleControl<S> {
 
 #[derive(Debug, Clone)]
 pub enum ToggleMessage<S: ToggleableSource> {
-    Sample(Result<Arc<S>, <S as Source>::SourceError>),
+    Sample(Result<Arc<S::Value>, <S as Source>::SourceError>),
     Applied,
     Refused(S::SourceError),
 }
 
 impl<S: ToggleableSource + PushedSource> ToggleControl<S> {
-    pub fn pushed_subscription(inputs: S::SourceInputs) -> Subscription<ToggleMessage<S>> {
-        pushed_subscription::<S>(inputs).map(ToggleMessage::Sample)
+    pub fn pushed_subscription(source: S) -> Subscription<ToggleMessage<S>> {
+        pushed_subscription(source).map(ToggleMessage::Sample)
     }
 
-    pub fn refresh_pushed(inputs: S::SourceInputs) -> Task<ToggleMessage<S>> {
-        first_pushed_value::<S>(inputs).map(ToggleMessage::Sample)
+    pub fn refresh_pushed(source: S) -> Task<ToggleMessage<S>> {
+        first_pushed_value(source).map(ToggleMessage::Sample)
     }
 
     pub fn update_pushed(&mut self, message: ToggleMessage<S>) -> Task<ToggleMessage<S>> {
@@ -180,12 +177,12 @@ impl<S: ToggleableSource + PushedSource> ToggleControl<S> {
 }
 
 impl<S: ToggleableSource + ReadOnceSource> ToggleControl<S> {
-    pub fn read_once_subscription(inputs: S::SourceInputs) -> Subscription<ToggleMessage<S>> {
-        read_once_subscription::<S>(inputs).map(ToggleMessage::Sample)
+    pub fn read_once_subscription(source: S) -> Subscription<ToggleMessage<S>> {
+        read_once_subscription(source).map(ToggleMessage::Sample)
     }
 
-    pub fn refresh_read_once(inputs: S::SourceInputs) -> Task<ToggleMessage<S>> {
-        first_read_once_value::<S>(inputs).map(ToggleMessage::Sample)
+    pub fn refresh_read_once(source: S) -> Task<ToggleMessage<S>> {
+        first_read_once_value(source).map(ToggleMessage::Sample)
     }
 
     pub fn update_read_once(&mut self, message: ToggleMessage<S>) -> Task<ToggleMessage<S>> {
@@ -210,12 +207,12 @@ impl<S: ToggleableSource> ToggleControl<S> {
         Task::none()
     }
 
-    pub fn press(&mut self, toggle_inputs: S::ToggleInputs) -> Task<ToggleMessage<S>> {
+    pub fn press(&mut self, source: &S) -> Task<ToggleMessage<S>> {
         let Some(current) = self.sample.get() else {
             return Task::none();
         };
-        let expected_value = Arc::new(current.toggled_value());
-        let toggle_applied = current.apply_toggle(toggle_inputs);
+        let expected_value = Arc::new(S::toggled_value(current));
+        let toggle_applied = source.apply_toggle(current);
         self.sample
             .apply_command(CommandOutcome::Applied { expected_value });
         Task::future(toggle_applied).map(|applied| match applied {
@@ -234,7 +231,7 @@ impl<S: ToggleableSource> From<&ToggleControl<S>> for Section {
         toggle_control.sample.section(|sample| {
             SectionBody::from(dictionary_table([LabeledValue::new(
                 "Switch",
-                match sample.switch_position() {
+                match S::switch_position(sample) {
                     SwitchPosition::On => "on",
                     SwitchPosition::Off => "off",
                 },

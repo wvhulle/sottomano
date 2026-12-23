@@ -25,18 +25,18 @@ use sottomano_surfaces::{
 };
 use sottomano_system_readings::{
     Source,
-    screen_brightness_color::{solar_switch_schedule::ColorMode, umbra_dark_mode::DarkMode},
+    screen_brightness_color::{solar_switch_schedule::ColorMode, umbra_dark_mode::DarkModeSource},
 };
 use sottomano_toml_config::Config;
 
 pub struct ColorModeSwitch {
-    pub mode_toggle: ToggleControl<DarkMode>,
+    pub mode_toggle: ToggleControl<DarkModeSource>,
     pub state: IndicatorState,
 }
 
 #[derive(Debug, Clone)]
 pub enum ColorModeSwitchMessage {
-    Toggle(ToggleMessage<DarkMode>),
+    Toggle(ToggleMessage<DarkModeSource>),
     Pressed,
     State(NodeStateMessage),
 }
@@ -106,9 +106,9 @@ impl PanelNode for ColorModeSwitch {
         NodeGestures {
             gestures: vec![NodeGesture {
                 gesture: MouseGesture::LeftClick,
-                does: Cow::Borrowed(mode.press_action_text()),
+                does: Cow::Borrowed(DarkModeSource::press_action_text(mode)),
                 response: GestureResponse::Switches {
-                    position: mode.switch_position(),
+                    position: DarkModeSource::switch_position(mode),
                     message: ColorModeSwitchMessage::Pressed,
                 },
             }],
@@ -130,7 +130,7 @@ impl PanelNode for ColorModeSwitch {
                 .into(),
             ColorModeSwitchMessage::Pressed => self
                 .mode_toggle
-                .press(())
+                .press(&DarkModeSource)
                 .map(ColorModeSwitchMessage::Toggle)
                 .into(),
             ColorModeSwitchMessage::State(message) => self.state.update(message, parent_state),
@@ -142,14 +142,14 @@ impl PanelNode for ColorModeSwitch {
         _config: &Config,
         _parent_state: Self::ParentState<'_>,
     ) -> Subscription<ColorModeSwitchMessage> {
-        pushed_subscription::<DarkMode>(())
+        pushed_subscription(DarkModeSource)
             .map(|delivery| ColorModeSwitchMessage::Toggle(ToggleMessage::Sample(delivery)))
     }
 }
 
 impl CardedNode for ColorModeSwitch {
     fn name(&self) -> NodeName {
-        NodeName::fixed(DarkMode::NAME)
+        NodeName::fixed(DarkModeSource::NAME)
     }
 
     fn hover_card<'node>(

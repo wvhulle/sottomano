@@ -16,7 +16,7 @@ use sottomano_surfaces::{
 };
 use sottomano_system_readings::steam_client_files::{
     steam_app_manifests::InstalledSteamApp,
-    steam_library_usage::{SteamLibraryFolderUsage, SteamLibraryUsage},
+    steam_library_usage::{SteamLibraryFolderUsage, SteamLibraryUsageSource},
 };
 use sottomano_toml_config::Config;
 
@@ -50,7 +50,7 @@ pub struct SteamToolRow {
 pub struct ToolRowFromParent<'parent> {
     pub installed_app: &'parent InstalledSteamApp,
     pub folder_usage: &'parent SteamLibraryFolderUsage,
-    pub library: &'parent LatestSourceValue<SteamLibraryUsage>,
+    pub library: &'parent LatestSourceValue<SteamLibraryUsageSource>,
 }
 
 impl PanelNode for SteamToolRow {

@@ -10,7 +10,6 @@ use sottomano_system_ids::ProcessId;
 use crate::{
     PolledSource, Source,
     blocking_background_work::blocking_poll,
-    container_family_snapshots::{FamilyDetails, FamilyListings},
     guest_machine_sizing::{GuestCoreCount, GuestMemorySize},
     system_protocol_clients::{
         procfs_process_scan::{program_stem, readable_text, scan_processes},
@@ -30,22 +29,22 @@ pub struct VmwareMachineProbe {
     pub running_count: usize,
 }
 
-impl Source for VmwareMachineProbe {
+#[derive(Debug, Clone, Hash)]
+pub struct VmwareMachineProbeSource;
+
+impl Source for VmwareMachineProbeSource {
+    type Value = VmwareMachineProbe;
     type SourceError = FileReadError;
-    type SourceInputs = ();
 
     const NAME: &'static str = "VMware presence";
 }
 
-impl PolledSource for VmwareMachineProbe {
+impl PolledSource for VmwareMachineProbeSource {
     const POLL_PERIOD: Duration = VMWARE_MACHINE_PROBE_POLLING;
 
     type PollState = ();
 
-    async fn poll(
-        (): &Self::SourceInputs,
-        _poll_state: &mut (),
-    ) -> Result<Self, Self::SourceError> {
+    async fn poll(&self, _poll_state: &mut ()) -> Result<VmwareMachineProbe, Self::SourceError> {
         blocking_poll(probed_machines).await
     }
 }
@@ -65,27 +64,30 @@ pub struct VmwareMachineListing {
     pub configuration_file: PathBuf,
 }
 
-impl Source for FamilyListings<VmwareMachineListing> {
+#[derive(Debug, Clone, Hash)]
+pub struct VmwareMachineListingsSource;
+
+impl Source for VmwareMachineListingsSource {
+    type Value = Vec<VmwareMachineListing>;
     type SourceError = FileReadError;
-    type SourceInputs = ();
 
     const NAME: &'static str = "VMware machine names";
 }
 
-impl PolledSource for FamilyListings<VmwareMachineListing> {
+impl PolledSource for VmwareMachineListingsSource {
     const POLL_PERIOD: Duration = MACHINE_POLL_PERIOD;
 
     type PollState = ();
 
     async fn poll(
-        (): &Self::SourceInputs,
+        &self,
         _poll_state: &mut (),
-    ) -> Result<Self, Self::SourceError> {
+    ) -> Result<Vec<VmwareMachineListing>, Self::SourceError> {
         blocking_poll(named_machines).await
     }
 }
 
-fn named_machines() -> Result<FamilyListings<VmwareMachineListing>, FileReadError> {
+fn named_machines() -> Result<Vec<VmwareMachineListing>, FileReadError> {
     let process_scan =
         scan_processes(|scanned| program_stem(&scanned.command_line) == Some(VMX_PROGRAM))?;
     let mut listings: Vec<VmwareMachineListing> = process_scan
@@ -101,7 +103,7 @@ fn named_machines() -> Result<FamilyListings<VmwareMachineListing>, FileReadErro
         })
         .collect();
     listings.sort_by(|first, second| first.machine_name.cmp(&second.machine_name));
-    Ok(FamilyListings { listings })
+    Ok(listings)
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -120,22 +122,22 @@ pub struct VmwareMachine {
     pub memory_in_use: ByteSize,
 }
 
-impl Source for FamilyDetails<VmwareMachine> {
+#[derive(Debug, Clone, Hash)]
+pub struct VmwareMachinesSource;
+
+impl Source for VmwareMachinesSource {
+    type Value = Vec<VmwareMachine>;
     type SourceError = FileReadError;
-    type SourceInputs = ();
 
     const NAME: &'static str = "VMware machines";
 }
 
-impl PolledSource for FamilyDetails<VmwareMachine> {
+impl PolledSource for VmwareMachinesSource {
     const POLL_PERIOD: Duration = MACHINE_POLL_PERIOD;
 
     type PollState = ();
 
-    async fn poll(
-        (): &Self::SourceInputs,
-        _poll_state: &mut (),
-    ) -> Result<Self, Self::SourceError> {
+    async fn poll(&self, _poll_state: &mut ()) -> Result<Vec<VmwareMachine>, Self::SourceError> {
         blocking_poll(scanned_machines).await
     }
 }
@@ -167,7 +169,7 @@ fn file_stem_text(configuration_file: &Path) -> String {
         .map_or_else(String::new, |file_stem| file_stem.display().to_string())
 }
 
-fn scanned_machines() -> Result<FamilyDetails<VmwareMachine>, FileReadError> {
+fn scanned_machines() -> Result<Vec<VmwareMachine>, FileReadError> {
     let process_scan =
         scan_processes(|scanned| program_stem(&scanned.command_line) == Some(VMX_PROGRAM))?;
     let mut details: Vec<VmwareMachine> = process_scan
@@ -224,5 +226,5 @@ fn scanned_machines() -> Result<FamilyDetails<VmwareMachine>, FileReadError> {
         })
         .collect();
     details.sort_by(|first, second| first.listing.machine_name.cmp(&second.listing.machine_name));
-    Ok(FamilyDetails { details })
+    Ok(details)
 }

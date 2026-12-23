@@ -15,7 +15,7 @@ use sottomano_surfaces::{
     window_list::window_sounds::WindowSounds,
 };
 use sottomano_system_readings::{
-    desktop_windows_apps::desktop_entries::DesktopEntries, v4l2_camera_holders::CameraHolders,
+    desktop_windows_apps::desktop_entries::DesktopEntries, v4l2_camera_holders::CameraHoldersSource,
 };
 use sottomano_toml_config::Config;
 
@@ -32,7 +32,7 @@ pub struct MediaMenu {
     pub media_players: MediaPlayers,
     pub audio_session: AudioSession,
     pub audio_group: AudioGroup,
-    pub camera_holders: LatestSourceValue<CameraHolders>,
+    pub camera_holders: LatestSourceValue<CameraHoldersSource>,
     pub capture_group: CaptureGroup,
     pub voice_dictation_group: VoiceDictationGroup,
 }

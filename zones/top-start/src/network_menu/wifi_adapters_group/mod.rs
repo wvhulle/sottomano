@@ -21,7 +21,8 @@ use sottomano_surfaces::{
     indicator_group_identity::{IndicatorGroupIdentity, NodeName},
 };
 use sottomano_system_readings::{
-    Source, network_connectivity::wifi_connection::Wifi,
+    Source,
+    network_connectivity::wifi_connection::{Wifi, WifiSource},
     system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
 use sottomano_toml_config::Config;
@@ -45,7 +46,7 @@ pub const ADAPTER_TITLES: AttachmentTitles = AttachmentTitles {
 };
 
 pub struct WifiAdapters {
-    pub discovery: LatestSourceValue<Wifi>,
+    pub discovery: LatestSourceValue<WifiSource>,
     pub adapters: BTreeMap<String, WifiAdapterGroup>,
     pub restored: RestoredStates,
     pub system_bus: BusLink<SystemBus>,
@@ -53,7 +54,7 @@ pub struct WifiAdapters {
 
 #[derive(Debug, Clone)]
 pub enum WifiAdaptersMessage {
-    Discovered(Result<Arc<Wifi>, <Wifi as Source>::SourceError>),
+    Discovered(Result<Arc<Wifi>, <WifiSource as Source>::SourceError>),
     Instance(String, WifiAdapterMessage),
     Shared(NodeStateMessage),
 }
@@ -286,7 +287,7 @@ impl PanelNode for WifiAdapters {
         Subscription::batch(
             once(
                 self.system_bus
-                    .subscription(pushed_subscription::<Wifi>)
+                    .subscription(|system_bus| pushed_subscription(WifiSource { system_bus }))
                     .map(WifiAdaptersMessage::Discovered),
             )
             .chain(self.adapters.iter().map(|(device, adapter)| {

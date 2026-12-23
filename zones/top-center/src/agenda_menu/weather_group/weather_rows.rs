@@ -1,5 +1,4 @@
 use corredo::popovers::{MenuItem, MenuRowLayout};
-use situo_location_proxy::LocationUpdate;
 use sottomano_panel_nodes::group_indicators::node_tree::{
     CardedNode, DrawPlacement, PanelNode, Presence,
 };
@@ -10,6 +9,7 @@ use sottomano_surfaces::{
     },
     indicator_group_identity::{IndicatorGroupFamily, NodeName},
 };
+use sottomano_system_readings::weather::situo_location_fix::LocationUpdateSource;
 use sottomano_toml_config::Config;
 
 use super::{WeatherGroup, WeatherMessage};
@@ -17,7 +17,7 @@ use super::{WeatherGroup, WeatherMessage};
 impl WeatherGroup {
     pub fn rows_view<'node>(
         &'node self,
-        location: &'node LatestSourceValue<LocationUpdate>,
+        location: &'node LatestSourceValue<LocationUpdateSource>,
         config: &'node Config,
         clock: Clock,
         layout: MenuRowLayout,
@@ -87,7 +87,7 @@ impl WeatherGroup {
     #[must_use]
     pub fn card(
         &self,
-        location: &LatestSourceValue<LocationUpdate>,
+        location: &LatestSourceValue<LocationUpdateSource>,
         config: &Config,
         clock: Clock,
         row: &NodeName,

@@ -25,15 +25,18 @@ pub struct ClaudeCcusageModels {
     pub month: ModelRanking,
 }
 
-impl Source for ClaudeCcusageModels {
+#[derive(Debug, Clone, Hash)]
+pub struct ClaudeCcusageModelsSource {
+    pub stored_secret: StoredSecret,
+}
+
+impl Source for ClaudeCcusageModelsSource {
+    type Value = ClaudeCcusageModels;
     type SourceError = Error;
-    type SourceInputs = StoredSecret;
 
     const NAME: &'static str = "Claude Code models";
 
-    fn gate(
-        _inputs: &Self::SourceInputs,
-    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+    fn gate(&self) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
         stream::once(ccusage_cli_reports::ccusage_availability()).map(|availability| {
             match availability {
                 Availability::Available => Ok(()),
@@ -44,17 +47,18 @@ impl Source for ClaudeCcusageModels {
                         },
                     )))
                 }
-                .map(|_: Self| ()),
+                .map(|_: ClaudeCcusageModels| ()),
             }
         })
     }
 }
 
-impl PushedSource for ClaudeCcusageModels {
+impl PushedSource for ClaudeCcusageModelsSource {
     fn pushed_values(
-        inputs: Self::SourceInputs,
-    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
-        let credentials: StoredSecret = inputs;
+        self,
+    ) -> impl FusedStream<Item = Result<ClaudeCcusageModels, Self::SourceError>> + Send + 'static
+    {
+        let credentials = self.stored_secret;
         let subscription_logins = stream::iter(logged_out_kinds(&credentials))
             .chain(stream::iter(credential_paths(&credentials)).flat_map(logins))
             .map(SubscriptionCoverage::from);
@@ -66,7 +70,7 @@ impl PushedSource for ClaudeCcusageModels {
                 )
                 .paced_rereads(
                     TRANSCRIPT_REREAD_MINIMUM_GAP,
-                    move || Self::read(subscription_coverage),
+                    move || ClaudeCcusageModels::read(subscription_coverage),
                     |_| ccusage_cli_reports::next_local_midnight(),
                 )))
                 .try_flatten_stream()

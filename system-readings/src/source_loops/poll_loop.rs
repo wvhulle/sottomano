@@ -8,21 +8,21 @@ use super::gated;
 use crate::{PollAlignment, PolledSource};
 
 pub fn poll_loop<Polled: PolledSource>(
-    inputs: Polled::SourceInputs,
-) -> impl Stream<Item = Result<Polled, Polled::SourceError>> + Send + 'static {
-    gated::<Polled, _>(inputs, move |inputs| {
+    source: Polled,
+) -> impl Stream<Item = Result<Polled::Value, Polled::SourceError>> + Send + 'static {
+    gated(source, move |source| {
         stream::unfold(
-            (inputs, Polled::PollState::default(), Duration::ZERO),
-            move |(inputs, mut poll_state, wait_before_read)| async move {
+            (source, Polled::PollState::default(), Duration::ZERO),
+            move |(source, mut poll_state, wait_before_read)| async move {
                 sleep(wait_before_read).await;
-                let outcome = Polled::poll(&inputs, &mut poll_state).await;
+                let outcome = source.poll(&mut poll_state).await;
                 let next_tick_wait = match Polled::POLL_ALIGNMENT {
                     PollAlignment::FromStart => Polled::POLL_PERIOD,
                     PollAlignment::WallClock => {
                         until_next_boundary(Local::now(), Polled::POLL_PERIOD)
                     }
                 };
-                Some((outcome, (inputs, poll_state, next_tick_wait)))
+                Some((outcome, (source, poll_state, next_tick_wait)))
             },
         )
     })

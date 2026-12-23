@@ -13,7 +13,7 @@ use sottomano_toml_config::Config;
 use tokio::time::sleep;
 
 use crate::{
-    background_runtime::clock::Clock,
+    background_runtime::{background_work::SourceDelivery, clock::Clock},
     hover_cards::{
         hover_card_body::{Section, SectionBody},
         latest_source_value::LatestSourceValue,
@@ -21,20 +21,23 @@ use crate::{
 };
 
 #[derive(Debug)]
-pub enum HoverReadStage<Inputs> {
+pub enum HoverReadStage<Carrier> {
     Idle,
-    Reading { inputs: Inputs, read_handle: Handle },
+    Reading {
+        source: Carrier,
+        read_handle: Handle,
+    },
 }
 
 pub struct HoverSourceValue<S: Source> {
-    latest_by_inputs: HashMap<S::SourceInputs, LatestSourceValue<S>>,
-    pub hover_read: HoverReadStage<S::SourceInputs>,
+    latest_by_source: HashMap<S, LatestSourceValue<S>>,
+    pub hover_read: HoverReadStage<S>,
 }
 
 impl<S: Source> Default for HoverSourceValue<S> {
     fn default() -> Self {
         Self {
-            latest_by_inputs: HashMap::new(),
+            latest_by_source: HashMap::new(),
             hover_read: HoverReadStage::Idle,
         }
     }
@@ -42,21 +45,19 @@ impl<S: Source> Default for HoverSourceValue<S> {
 
 impl<S: PolledSource> HoverSourceValue<S>
 where
-    S::SourceInputs: Eq,
+    S: Eq,
 {
     pub fn start_hover_poll<Message: Send + 'static>(
         &mut self,
-        inputs: S::SourceInputs,
-        received: fn(Result<Arc<S>, S::SourceError>) -> Message,
+        source: S,
+        received: fn(SourceDelivery<S>) -> Message,
         config: &Config,
     ) -> Task<Message> {
-        let read_inputs = inputs.clone();
-        self.start_hover(inputs, received, config, move || {
-            poll_loop::<S>(read_inputs)
-        })
+        let read_source = source.clone();
+        self.start_hover(source, received, config, move || poll_loop(read_source))
     }
 
-    pub fn receive_polled(&mut self, outcome: Result<Arc<S>, S::SourceError>, clock: Clock) {
+    pub fn receive_polled(&mut self, outcome: SourceDelivery<S>, clock: Clock) {
         if let Some(latest) = self.hovered_latest_mut() {
             latest.receive_polled(outcome, clock);
         }
@@ -65,21 +66,21 @@ where
 
 impl<S: ReadOnceSource> HoverSourceValue<S>
 where
-    S::SourceInputs: Eq,
+    S: Eq,
 {
     pub fn start_hover_read_once<Message: Send + 'static>(
         &mut self,
-        inputs: S::SourceInputs,
-        received: fn(Result<Arc<S>, S::SourceError>) -> Message,
+        source: S,
+        received: fn(SourceDelivery<S>) -> Message,
         config: &Config,
     ) -> Task<Message> {
-        let read_inputs = inputs.clone();
-        self.start_hover(inputs, received, config, move || {
-            read_once_loop::<S>(read_inputs)
+        let read_source = source.clone();
+        self.start_hover(source, received, config, move || {
+            read_once_loop(read_source)
         })
     }
 
-    pub fn receive_read_once(&mut self, outcome: Result<Arc<S>, S::SourceError>) {
+    pub fn receive_read_once(&mut self, outcome: SourceDelivery<S>) {
         if let Some(latest) = self.hovered_latest_mut() {
             latest.receive_read_once(outcome);
         }
@@ -88,17 +89,17 @@ where
 
 impl<S: Source> HoverSourceValue<S>
 where
-    S::SourceInputs: Eq,
+    S: Eq,
 {
     fn start_hover<Message: Send + 'static, Values>(
         &mut self,
-        inputs: S::SourceInputs,
-        received: fn(Result<Arc<S>, S::SourceError>) -> Message,
+        source: S,
+        received: fn(SourceDelivery<S>) -> Message,
         config: &Config,
         source_values: impl FnOnce() -> Values + Send + 'static,
     ) -> Task<Message>
     where
-        Values: Stream<Item = Result<S, S::SourceError>> + Send + 'static,
+        Values: Stream<Item = Result<S::Value, S::SourceError>> + Send + 'static,
     {
         let debug_delay = config.hover_cards.loading.debug_delay;
         let delayed_values = stream::once(async move {
@@ -107,9 +108,9 @@ where
         })
         .flatten();
         let (task, reading) = Task::run(delayed_values, received).abortable();
-        self.latest_by_inputs.entry(inputs.clone()).or_default();
+        self.latest_by_source.entry(source.clone()).or_default();
         self.hover_read = HoverReadStage::Reading {
-            inputs,
+            source,
             read_handle: reading.abort_on_drop(),
         };
         task
@@ -120,31 +121,31 @@ where
     }
 
     fn hovered_latest_mut(&mut self) -> Option<&mut LatestSourceValue<S>> {
-        let HoverReadStage::Reading { inputs, .. } = &self.hover_read else {
+        let HoverReadStage::Reading { source, .. } = &self.hover_read else {
             return None;
         };
-        self.latest_by_inputs.get_mut(inputs)
+        self.latest_by_source.get_mut(source)
     }
 
     fn hovered_latest(&self) -> Option<&LatestSourceValue<S>> {
-        let HoverReadStage::Reading { inputs, .. } = &self.hover_read else {
+        let HoverReadStage::Reading { source, .. } = &self.hover_read else {
             return None;
         };
-        self.latest_by_inputs.get(inputs)
+        self.latest_by_source.get(source)
     }
 
-    pub fn sample(&self) -> Option<&S> {
+    pub fn sample(&self) -> Option<&S::Value> {
         self.hovered_latest()?.get()
     }
 
-    pub fn section(&self, describe: impl FnOnce(&S) -> SectionBody) -> Section {
+    pub fn section(&self, describe: impl FnOnce(&S::Value) -> SectionBody) -> Section {
         self.titled_section(S::NAME, describe)
     }
 
     pub fn titled_section(
         &self,
         title: &'static str,
-        describe: impl FnOnce(&S) -> SectionBody,
+        describe: impl FnOnce(&S::Value) -> SectionBody,
     ) -> Section {
         match self.hovered_latest() {
             Some(latest) => latest.titled_section(title, describe),

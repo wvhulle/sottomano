@@ -2,6 +2,7 @@ use sottomano_panel_nodes::group_indicators::node_tree::{CardedNode, GroupState}
 use sottomano_surfaces::hover_cards::hover_card_body::{
     Caption, Section, SectionBody, SectionContent, shown_hover_card::HoverCard,
 };
+use sottomano_system_readings::media_playback_audio::lrclib_synced_lyrics::TrackLyricsSource;
 mod karaoke_lyric_line;
 
 use std::time::{Duration, Instant};
@@ -52,7 +53,7 @@ pub enum TrackLyricsLookup {
     Unqueried,
     Queried {
         query: LyricsQuery,
-        lyrics: LatestSourceValue<TrackLyrics>,
+        lyrics: LatestSourceValue<TrackLyricsSource>,
     },
 }
 
@@ -124,7 +125,7 @@ fn synced_lyrics_table(
 }
 
 pub(super) fn singing_line<'view>(
-    lyrics_snapshot: &'view LatestSourceValue<TrackLyrics>,
+    lyrics_snapshot: &'view LatestSourceValue<TrackLyricsSource>,
     media: &Media,
     sampled_at: Instant,
 ) -> Option<&'view TimedLyricLine> {
@@ -133,7 +134,7 @@ pub(super) fn singing_line<'view>(
 }
 
 fn played_lyrics_section(
-    lyrics_snapshot: &LatestSourceValue<TrackLyrics>,
+    lyrics_snapshot: &LatestSourceValue<TrackLyricsSource>,
     media: &Media,
     clock: Clock,
 ) -> Section {
@@ -263,7 +264,7 @@ impl PanelNode for TrackLyricLine {
 
 impl CardedNode for TrackLyricLine {
     fn name(&self) -> NodeName {
-        NodeName::fixed(TrackLyrics::NAME)
+        NodeName::fixed(TrackLyricsSource::NAME)
     }
 
     fn hover_card<'node>(

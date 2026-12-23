@@ -3,7 +3,8 @@ use sottomano_app_integration::{terminal::WindowProcesses, window_caption::Windo
 use sottomano_compositor_model::compositor_ids::WindowId;
 use sottomano_panel_proxy::browser_page_reports::BROWSER_HOST_BINARY;
 use sottomano_system_readings::desktop_windows_apps::{
-    nix_package_facts::PackageWatch, process_tree_inspection::Watched,
+    nix_package_facts::NixPackageFactsSource,
+    process_tree_inspection::{InspectionSource, ProcessSource, Watched},
     workspace_window_snapshot::WinEntry,
 };
 use sottomano_toml_config::Config;
@@ -51,17 +52,21 @@ impl WindowList {
         self.hovered_window = ProcessHover::Watching(watched.window);
         Task::batch([
             self.process_tree.start_hover_poll(
-                watched.clone(),
+                ProcessSource {
+                    watched: watched.clone(),
+                },
                 WindowListMessage::ProcessTreeScanned,
                 config,
             ),
             self.inspection.start_hover_read_once(
-                watched.clone(),
+                InspectionSource {
+                    watched: watched.clone(),
+                },
                 |received| WindowListMessage::ProcessInspected(Box::new(received)),
                 config,
             ),
             self.package_facts.start_hover_poll(
-                PackageWatch {
+                NixPackageFactsSource {
                     watched,
                     upstream_branch: config.output_windows.nixpkgs_branch.clone(),
                     nixos_flake: config.output_windows.nixos_flake.clone(),

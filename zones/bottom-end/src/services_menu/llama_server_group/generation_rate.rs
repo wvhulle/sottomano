@@ -24,7 +24,9 @@ use sottomano_surfaces::{
     localized_text::localized_quantities::Quantity,
     shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_figures},
 };
-use sottomano_system_readings::ai_usage_spend::llama_server_slots::{DecodeRate, LlamaServer};
+use sottomano_system_readings::ai_usage_spend::llama_server_slots::{
+    DecodeRate, LlamaServer, LlamaServerSource,
+};
 use sottomano_toml_config::Config;
 use uom::si::frequency::hertz;
 
@@ -35,7 +37,7 @@ pub struct GenerationRateRow {
 
 impl PanelNode for GenerationRateRow {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<LlamaServer>;
+    type FromParent<'parent> = &'parent LatestSourceValue<LlamaServerSource>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(

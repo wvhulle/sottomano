@@ -1,7 +1,16 @@
 use std::sync::Arc;
 
 use sottomano_panel_nodes::group_indicators::node_tree::BusLink;
-use sottomano_system_readings::{Source, system_protocol_clients::dbus_desktop_buses::SystemBus};
+use sottomano_system_readings::{
+    Source,
+    login_session_presence::{
+        compositor_idle_inhibition::CompositorIdleInhibitionSource,
+        kernel_sleep_obstacles::SleepObstaclesSource,
+        screensaver_bus_idle_inhibitors::ScreenSaverInhibitorsSource,
+        system_hibernate_delay::HibernateDelaySource,
+    },
+    system_protocol_clients::dbus_desktop_buses::SystemBus,
+};
 mod chain_settings;
 mod external_power_standby;
 mod hibernate_delay;
@@ -43,7 +52,6 @@ use sottomano_system_readings::{
         idle_session_actions::{IdleAction, IdleStages, StagedValue},
         kernel_sleep_obstacles::{SleepObstacles, SleepState},
         screensaver_bus_idle_inhibitors::ScreenSaverInhibitors,
-        system_hibernate_delay::HibernateDelay,
         wayland_idle_notify::IdleEdge,
     },
     systemd_units_journal::unit_active_state::UnitChangeFailure,
@@ -92,10 +100,10 @@ pub struct IdleChainState {
     pub screen_off_override: ScreenOffOverride,
     pub external_power_standby: ExternalPowerStandby,
     pub idle_watch: IdleWatch,
-    pub sleep_obstacles: LatestSourceValue<SleepObstacles>,
-    pub idle_inhibitors: LatestSourceValue<ScreenSaverInhibitors>,
-    pub idle_inhibition: LatestSourceValue<CompositorIdleInhibition>,
-    pub hibernate_delay: LatestSourceValue<HibernateDelay>,
+    pub sleep_obstacles: LatestSourceValue<SleepObstaclesSource>,
+    pub idle_inhibitors: LatestSourceValue<ScreenSaverInhibitorsSource>,
+    pub idle_inhibition: LatestSourceValue<CompositorIdleInhibitionSource>,
+    pub hibernate_delay: LatestSourceValue<HibernateDelaySource>,
     pub hibernate_delay_apply: HibernateDelayApply,
     pub pause_blockers: Vec<PauseBlocker>,
 }
@@ -163,7 +171,7 @@ impl IdleChainState {
 
     pub fn receive_sleep_obstacles(
         &mut self,
-        delivery: Result<Arc<SleepObstacles>, <SleepObstacles as Source>::SourceError>,
+        delivery: Result<Arc<SleepObstacles>, <SleepObstaclesSource as Source>::SourceError>,
     ) -> Task<IdlePauseMessage> {
         self.sleep_obstacles.receive_pushed(delivery);
         let hibernate_availability =
@@ -183,7 +191,7 @@ impl IdleChainState {
         &mut self,
         delivery: Result<
             Arc<ScreenSaverInhibitors>,
-            <ScreenSaverInhibitors as Source>::SourceError,
+            <ScreenSaverInhibitorsSource as Source>::SourceError,
         >,
     ) {
         self.idle_inhibitors.receive_pushed(delivery);
@@ -194,7 +202,7 @@ impl IdleChainState {
         &mut self,
         delivery: Result<
             Arc<CompositorIdleInhibition>,
-            <CompositorIdleInhibition as Source>::SourceError,
+            <CompositorIdleInhibitionSource as Source>::SourceError,
         >,
     ) {
         self.idle_inhibition.receive_pushed(delivery);

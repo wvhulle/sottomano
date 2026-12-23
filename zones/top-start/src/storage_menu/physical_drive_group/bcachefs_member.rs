@@ -29,7 +29,7 @@ use sottomano_surfaces::{
 };
 use sottomano_system_readings::disk_storage::{
     bcachefs_filesystem_space::{AllowedDeviceData, BcachefsDeviceSpace},
-    whole_disk_space_occupancy::DiskSpaceOccupancy,
+    whole_disk_space_occupancy::{DiskSpaceOccupancy, DiskSpaceOccupancySource},
 };
 use sottomano_toml_config::{Config, severity::Severity};
 
@@ -111,7 +111,7 @@ pub struct BcachefsMember {
 impl BcachefsMember {
     fn device<'node>(
         &self,
-        space: &'node LatestSourceValue<DiskSpaceOccupancy>,
+        space: &'node LatestSourceValue<DiskSpaceOccupancySource>,
     ) -> Option<&'node BcachefsDeviceSpace> {
         member_devices(space.get()?).find(|device| device.partition == self.partition)
     }
@@ -123,7 +123,7 @@ impl BcachefsMember {
     fn icon_view<'node>(
         &self,
         config: &Config,
-        space: &LatestSourceValue<DiskSpaceOccupancy>,
+        space: &LatestSourceValue<DiskSpaceOccupancySource>,
     ) -> Element<'node, NodeStateMessage> {
         let look = match self.device(space) {
             Some(device) => StatusLook {
@@ -140,7 +140,7 @@ impl BcachefsMember {
     fn value_view<'node>(
         &'node self,
         config: &'node Config,
-        space: &'node LatestSourceValue<DiskSpaceOccupancy>,
+        space: &'node LatestSourceValue<DiskSpaceOccupancySource>,
     ) -> Element<'node, NodeStateMessage> {
         NodeValue::from(space).view(config, |_occupancy| match self.device(space) {
             Some(device) => panel_text(
@@ -158,7 +158,7 @@ impl BcachefsMember {
 
 impl PanelNode for BcachefsMember {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<DiskSpaceOccupancy>;
+    type FromParent<'parent> = &'parent LatestSourceValue<DiskSpaceOccupancySource>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(

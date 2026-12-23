@@ -30,10 +30,10 @@ use sottomano_surfaces::{
 use sottomano_system_readings::{
     desktop_windows_apps::window_edge_placement::WindowOwner,
     media_playback_audio::{
-        lrclib_synced_lyrics::TrackLyrics,
+        lrclib_synced_lyrics::TrackLyricsSource,
         mpris_players::{Command, CoverArtUrl, Status},
     },
-    system_protocol_clients::dbus_desktop_buses::{OnBus, OwnerProcess},
+    system_protocol_clients::dbus_desktop_buses::OwnerProcess,
 };
 use sottomano_toml_config::{Config, panel_menus::media_menu::media_lyrics::LrclibLookup};
 
@@ -442,10 +442,11 @@ impl PanelNode for PlayerGroup {
             {
                 self.system_bus
                     .subscription(|bus| {
-                        let subscription_key = query.clone();
-                        let query = subscription_key.clone();
-                        read_once_subscription::<TrackLyrics>(OnBus { bus, inputs: query })
-                            .with(subscription_key)
+                        read_once_subscription(TrackLyricsSource {
+                            system_bus: bus,
+                            lyrics_query: query.clone(),
+                        })
+                        .with(query.clone())
                     })
                     .map(|(key, fetch)| PlayerMessage::Lyrics(key, fetch))
             }

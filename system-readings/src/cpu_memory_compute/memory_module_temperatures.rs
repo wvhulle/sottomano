@@ -24,22 +24,25 @@ pub struct MemoryModuleTemperature {
     pub temperature: ThermodynamicTemperature,
 }
 
-impl Source for MemoryModuleTemperatures {
+#[derive(Debug, Clone, Hash)]
+pub struct MemoryModuleTemperaturesSource;
+
+impl Source for MemoryModuleTemperaturesSource {
+    type Value = MemoryModuleTemperatures;
     type SourceError = FileReadError;
-    type SourceInputs = ();
 
     const NAME: &'static str = "Module temperatures";
 }
 
-impl PolledSource for MemoryModuleTemperatures {
+impl PolledSource for MemoryModuleTemperaturesSource {
     const POLL_PERIOD: Duration = MEMORY_MODULE_TEMPERATURES_POLLING;
 
     type PollState = PreparedOnce<Vec<MemoryModuleSensor>>;
 
     async fn poll(
-        (): &Self::SourceInputs,
+        &self,
         sensors: &mut PreparedOnce<Vec<MemoryModuleSensor>>,
-    ) -> Result<Self, Self::SourceError> {
+    ) -> Result<MemoryModuleTemperatures, Self::SourceError> {
         blocking_poll_carrying(sensors, |sensors| {
             Ok(MemoryModuleTemperatures {
                 modules: sensors

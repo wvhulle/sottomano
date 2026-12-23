@@ -55,17 +55,20 @@ impl From<CameraWatchFailure> for SourcePresence {
     }
 }
 
-impl Source for CameraHolders {
+#[derive(Debug, Clone, Hash)]
+pub struct CameraHoldersSource;
+
+impl Source for CameraHoldersSource {
+    type Value = CameraHolders;
     type SourceError = CameraWatchFailure;
-    type SourceInputs = ();
 
     const NAME: &'static str = "Camera devices";
 }
 
-impl PushedSource for CameraHolders {
+impl PushedSource for CameraHoldersSource {
     fn pushed_values(
-        (): Self::SourceInputs,
-    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        self,
+    ) -> impl FusedStream<Item = Result<CameraHolders, Self::SourceError>> + Send + 'static {
         let device_events = match armed_device_events() {
             Ok(device_events) => device_events.boxed(),
             Err(watch_failure) => {

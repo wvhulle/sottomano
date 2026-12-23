@@ -24,7 +24,10 @@ use sottomano_surfaces::{
         themed_text::panel_figures,
     },
 };
-use sottomano_system_readings::{Source, weather::open_meteo_wind::Wind};
+use sottomano_system_readings::{
+    Source,
+    weather::open_meteo_wind::{Wind, WindSource},
+};
 use sottomano_toml_config::{Config, severity::Severity};
 
 #[must_use]
@@ -47,13 +50,13 @@ fn wind_severity(wind: &Wind) -> Severity {
 }
 
 pub struct WindForce {
-    pub wind: LatestSourceValue<Wind>,
+    pub wind: LatestSourceValue<WindSource>,
     pub state: IndicatorState,
 }
 
 #[derive(Debug, Clone)]
 pub enum WindForceMessage {
-    Wind(Result<Arc<Wind>, <Wind as Source>::SourceError>),
+    Wind(Result<Arc<Wind>, <WindSource as Source>::SourceError>),
     State(NodeStateMessage),
 }
 
@@ -146,7 +149,7 @@ impl PanelNode for WindForce {
 
 impl CardedNode for WindForce {
     fn name(&self) -> NodeName {
-        NodeName::fixed(Wind::NAME)
+        NodeName::fixed(WindSource::NAME)
     }
 
     fn hover_card<'node>(

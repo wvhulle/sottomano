@@ -22,7 +22,7 @@ use crate::{
         webcal_feed_expansion::download_feed_events,
     },
     source_loops::FailureReread,
-    system_protocol_clients::dbus_desktop_buses::{OnBus, SystemBus},
+    system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -233,35 +233,39 @@ impl AgendaSnapshotPolling for UpcomingEventPoller {
     }
 }
 
-impl Source for UpcomingEventList {
+#[derive(Debug, Clone, Hash)]
+pub struct UpcomingEventListSource {
+    pub system_bus: SystemBus,
+    pub caldav_account: CaldavAccount,
+}
+
+impl Source for UpcomingEventListSource {
+    type Value = UpcomingEventList;
     type SourceError = Error;
-    type SourceInputs = OnBus<SystemBus, CaldavAccount>;
 
     const NAME: &'static str = "Upcoming events";
 
-    fn gate(
-        account: &Self::SourceInputs,
-    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
-        online_account_gate(account)
+    fn gate(&self) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        online_account_gate(&self.system_bus)
     }
 }
 
-impl PushPolledSource for UpcomingEventList {
+impl PushPolledSource for UpcomingEventListSource {
     type PollState = PreparedOnce<UpcomingEventPoller>;
 
     fn change_triggers(
-        account: &Self::SourceInputs,
+        &self,
     ) -> impl FusedStream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
-        account_change_triggers(&account.inputs).fuse()
+        account_change_triggers(&self.caldav_account).fuse()
     }
 
     async fn poll(
-        account: &Self::SourceInputs,
+        &self,
         poller: &mut PreparedOnce<UpcomingEventPoller>,
-    ) -> Result<Self, Self::SourceError> {
+    ) -> Result<UpcomingEventList, Self::SourceError> {
         poller
             .prepared_with(|| UpcomingEventPoller {
-                calendar_home: CalendarHomePoller::new(account.inputs.clone()),
+                calendar_home: CalendarHomePoller::new(self.caldav_account.clone()),
                 http_client: reqwest::Client::new(),
                 fetched_subscriptions: HashMap::new(),
             })
@@ -269,12 +273,12 @@ impl PushPolledSource for UpcomingEventList {
             .await
     }
 
-    fn poll_period(&self) -> Duration {
-        self.push_recheck
+    fn poll_period(value: &Self::Value) -> Duration {
+        value.push_recheck
     }
 
-    fn failure_reread(account: &Self::SourceInputs) -> FailureReread {
-        FailureReread::AfterPeriod(account.inputs.push_safety_recheck_interval)
+    fn failure_reread(&self) -> FailureReread {
+        FailureReread::AfterPeriod(self.caldav_account.push_safety_recheck_interval)
     }
 }
 

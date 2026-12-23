@@ -1,6 +1,4 @@
-use sottomano_panel_nodes::{
-    gamepad_steer_properties::ConnectedControllers, group_indicators::node_tree::BusLink,
-};
+use sottomano_panel_nodes::group_indicators::node_tree::BusLink;
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     hover_cards::{
@@ -10,7 +8,8 @@ use sottomano_surfaces::{
     indicator_group_identity::{IndicatorGroupFamily, NodeName},
 };
 use sottomano_system_readings::{
-    network_connectivity::icmp_gateway_latency::{GatewayLatencies, RoutedGateways},
+    gamepad_steer_properties::ConnectedControllersSource,
+    network_connectivity::icmp_gateway_latency::{GatewayLatenciesSource, RoutedGatewaysSource},
     system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
 use sottomano_toml_config::{Config, secrets::StoredSecret};
@@ -37,8 +36,8 @@ pub mod wifi_adapters_group;
 
 pub struct NetworkMenu {
     pub system_bus: BusLink<SystemBus>,
-    pub routed_gateways: LatestSourceValue<RoutedGateways>,
-    pub gateway_latencies: LatestSourceValue<GatewayLatencies>,
+    pub routed_gateways: LatestSourceValue<RoutedGatewaysSource>,
+    pub gateway_latencies: LatestSourceValue<GatewayLatenciesSource>,
     pub wifi_adapters: WifiAdapters,
     pub mobile_modems: MobileModems,
     pub ethernet_ports: EthernetPorts,
@@ -81,7 +80,7 @@ impl NetworkMenu {
         key: &IndicatorKey,
         config: &Config,
         clock: Clock,
-        connected_controllers: &LatestSourceValue<ConnectedControllers>,
+        connected_controllers: &LatestSourceValue<ConnectedControllersSource>,
     ) -> Option<HoverCard> {
         let identity = &key.group;
         let row = NodeName::Named(key.name.clone());

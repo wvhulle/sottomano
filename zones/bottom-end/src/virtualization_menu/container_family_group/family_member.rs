@@ -34,15 +34,10 @@ pub struct FamilyMemberRow<Family: ContainerFamily> {
     pub state: IndicatorState,
 }
 
+#[derive(Clone)]
 pub struct FamilyReadings<'parent, Family: ContainerFamily> {
     pub listings: &'parent LatestSourceValue<Family::Listings>,
     pub detail: &'parent LatestSourceValue<Family::Detail>,
-}
-
-impl<Family: ContainerFamily> Clone for FamilyReadings<'_, Family> {
-    fn clone(&self) -> Self {
-        *self
-    }
 }
 
 impl<Family: ContainerFamily> Copy for FamilyReadings<'_, Family> {}

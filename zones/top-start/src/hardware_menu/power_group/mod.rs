@@ -28,7 +28,10 @@ use sottomano_surfaces::{
 };
 use sottomano_system_readings::{
     Source,
-    battery_power_profiles::{battery_time_forecast::ChargeCurve, upower_battery_state::Battery},
+    battery_power_profiles::{
+        battery_time_forecast::ChargeCurve,
+        upower_battery_state::{Battery, BatterySource},
+    },
     system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
 use sottomano_toml_config::Config;
@@ -58,13 +61,13 @@ mod sample_spacing;
 
 #[derive(Clone, Copy)]
 pub struct PowerRowFromParent<'parent> {
-    pub battery: &'parent LatestSourceValue<Battery>,
+    pub battery: &'parent LatestSourceValue<BatterySource>,
     pub charge_curve: &'parent BatteryTimeIndicator,
     pub profile: &'parent PowerProfileControl,
 }
 
 pub struct PowerGroup {
-    pub battery: LatestSourceValue<Battery>,
+    pub battery: LatestSourceValue<BatterySource>,
     pub charge_curve: BatteryTimeIndicator,
     pub power_profile: PowerProfile,
     pub battery_charge: BatteryCharge,
@@ -76,7 +79,7 @@ pub struct PowerGroup {
 
 #[derive(Debug, Clone)]
 pub enum PowerMessage {
-    Battery(Result<Arc<Battery>, <Battery as Source>::SourceError>),
+    Battery(Result<Arc<Battery>, <BatterySource as Source>::SourceError>),
     ChargeCurveLoaded(Box<ChargeCurve>),
     PowerProfile(PowerProfileMessage),
     BatteryCharge(NodeStateMessage),
@@ -432,7 +435,7 @@ impl PanelNode for PowerGroup {
             .any(|liveness| *liveness != Liveness::Closed);
         let battery = if battery_readers_live {
             self.system_bus
-                .subscription(push_polled_subscription::<Battery>)
+                .subscription(|system_bus| push_polled_subscription(BatterySource { system_bus }))
                 .map(PowerMessage::Battery)
         } else {
             Subscription::none()

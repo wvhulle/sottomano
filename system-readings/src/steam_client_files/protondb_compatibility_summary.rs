@@ -72,16 +72,22 @@ async fn fetched_compatibility(
     }
 }
 
-impl Source for ProtonDbCompatibility {
+#[derive(Debug, Clone, Hash)]
+pub struct ProtonDbCompatibilitySource {
+    pub steam_app_id: SteamAppId,
+}
+
+impl Source for ProtonDbCompatibilitySource {
+    type Value = ProtonDbCompatibility;
     type SourceError = http_json_client::Error;
-    type SourceInputs = SteamAppId;
 
     const NAME: &'static str = "On ProtonDB";
 }
 
-impl ReadOnceSource for ProtonDbCompatibility {
-    async fn read_once(inputs: &Self::SourceInputs) -> Result<Self, Self::SourceError> {
-        let app_id: SteamAppId = *inputs;
+impl ReadOnceSource for ProtonDbCompatibilitySource {
+    async fn read_once(&self) -> Result<ProtonDbCompatibility, Self::SourceError> {
+        let steam_app_id = &self.steam_app_id;
+        let app_id: SteamAppId = *steam_app_id;
         (fetched_compatibility(app_id)).await
     }
 }

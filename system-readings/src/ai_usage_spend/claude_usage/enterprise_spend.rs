@@ -19,10 +19,7 @@ use crate::{
         spend_money::{Money, minor_units_money},
         usage_quota::Quota,
     },
-    system_protocol_clients::{
-        dbus_desktop_buses::{OnBus, SystemBus},
-        http_json_client::HttpJsonClient,
-    },
+    system_protocol_clients::{dbus_desktop_buses::SystemBus, http_json_client::HttpJsonClient},
 };
 
 const CLAUDE_ENTERPRISE_POLLING: Duration = Duration::from_mins(5);
@@ -106,34 +103,34 @@ impl From<Organization> for ClaudeOrganization {
     }
 }
 
-impl Source for ClaudeOrganization {
+#[derive(Debug, Clone, Hash)]
+pub struct ClaudeOrganizationSource {
+    pub system_bus: SystemBus,
+    pub key_file: PathBuf,
+}
+
+impl Source for ClaudeOrganizationSource {
+    type Value = ClaudeOrganization;
     type SourceError = Error;
-    type SourceInputs = OnBus<SystemBus, PathBuf>;
 
     const NAME: &'static str = "Claude organization";
 
-    fn gate(
-        account: &Self::SourceInputs,
-    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
-        login_online_gate(account, LoginKind::Enterprise)
+    fn gate(&self) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        login_online_gate(&self.system_bus, &self.key_file, LoginKind::Enterprise)
     }
 }
 
-impl PolledSource for ClaudeOrganization {
+impl PolledSource for ClaudeOrganizationSource {
     const POLL_PERIOD: Duration = CLAUDE_ENTERPRISE_POLLING;
 
     type PollState = HttpJsonClient;
 
     async fn poll(
-        account: &Self::SourceInputs,
+        &self,
         http_client: &mut HttpJsonClient,
-    ) -> Result<Self, Self::SourceError> {
-        Self::poll(http_client.clone(), account.inputs.clone()).await
-    }
-}
-
-impl ClaudeOrganization {
-    async fn poll(http_client: HttpJsonClient, key: PathBuf) -> Result<Self, Error> {
+    ) -> Result<ClaudeOrganization, Self::SourceError> {
+        let http_client = http_client.clone();
+        let key = self.key_file.clone();
         let PlanReply { reply: profile, .. } =
             oauth_usage_api::fetch::<Profile>(&http_client, &key, oauth_usage_api::PROFILE_URL)
                 .await?;
@@ -141,39 +138,41 @@ impl ClaudeOrganization {
     }
 }
 
-impl Source for ClaudeEnterpriseSpend {
+#[derive(Debug, Clone, Hash)]
+pub struct ClaudeEnterpriseSpendSource {
+    pub system_bus: SystemBus,
+    pub key_file: PathBuf,
+}
+
+impl Source for ClaudeEnterpriseSpendSource {
+    type Value = ClaudeEnterpriseSpend;
     type SourceError = Error;
-    type SourceInputs = OnBus<SystemBus, PathBuf>;
 
     const NAME: &'static str = "Enterprise credit spend";
 
-    fn gate(
-        account: &Self::SourceInputs,
-    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
-        login_online_gate(account, LoginKind::Enterprise)
+    fn gate(&self) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        login_online_gate(&self.system_bus, &self.key_file, LoginKind::Enterprise)
     }
 }
 
-impl PolledSource for ClaudeEnterpriseSpend {
+impl PolledSource for ClaudeEnterpriseSpendSource {
     const POLL_PERIOD: Duration = CLAUDE_ENTERPRISE_POLLING;
 
     type PollState = HttpJsonClient;
 
     async fn poll(
-        account: &Self::SourceInputs,
+        &self,
         http_client: &mut HttpJsonClient,
-    ) -> Result<Self, Self::SourceError> {
-        Self::poll(http_client.clone(), account.inputs.clone()).await
-    }
-}
-
-impl ClaudeEnterpriseSpend {
-    async fn poll(http_client: HttpJsonClient, key: PathBuf) -> Result<Self, Error> {
+    ) -> Result<ClaudeEnterpriseSpend, Self::SourceError> {
+        let http_client = http_client.clone();
+        let key = self.key_file.clone();
         let PlanReply { reply: usage, .. } =
             oauth_usage_api::fetch::<Usage>(&http_client, &key, oauth_usage_api::USAGE_URL).await?;
         usage.spend.try_into()
     }
+}
 
+impl ClaudeEnterpriseSpend {
     #[must_use]
     pub fn quotas(&self, now: DateTime<Utc>) -> Vec<Quota> {
         let now = now.with_timezone(&Local);

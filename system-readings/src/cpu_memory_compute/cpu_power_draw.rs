@@ -31,22 +31,22 @@ pub struct PowerZone {
     pub draw: Power,
 }
 
-impl Source for CpuPower {
+#[derive(Debug, Clone, Hash)]
+pub struct CpuPowerSource;
+
+impl Source for CpuPowerSource {
+    type Value = CpuPower;
     type SourceError = FileReadError;
-    type SourceInputs = ();
 
     const NAME: &'static str = "CPU power";
 }
 
-impl PolledSource for CpuPower {
+impl PolledSource for CpuPowerSource {
     const POLL_PERIOD: Duration = CPU_POWER_POLLING;
 
     type PollState = ();
 
-    async fn poll(
-        (): &Self::SourceInputs,
-        _poll_state: &mut (),
-    ) -> Result<Self, Self::SourceError> {
+    async fn poll(&self, _poll_state: &mut ()) -> Result<CpuPower, Self::SourceError> {
         blocking_poll(move || Ok(read_cpu_power())).await
     }
 }

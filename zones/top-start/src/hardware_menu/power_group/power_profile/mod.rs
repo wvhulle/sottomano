@@ -30,9 +30,9 @@ use sottomano_surfaces::{
 use sottomano_system_readings::{
     Source,
     battery_power_profiles::{
-        cpu_tuning_platform_profile::CpuTuning,
-        power_profiles_daemon::{Conditions, Profile, ProfileStatus},
-        upower_battery_state::Battery,
+        cpu_tuning_platform_profile::{CpuTuning, CpuTuningSource},
+        power_profiles_daemon::{ConditionsSource, Profile, ProfileStatusSource},
+        upower_battery_state::BatterySource,
     },
     system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
@@ -51,7 +51,7 @@ pub const POWER_PROFILE_NAME: &str = "Power profile";
 
 pub struct PowerProfile {
     pub profile: PowerProfileControl,
-    pub cpu_tuning: LatestSourceValue<CpuTuning>,
+    pub cpu_tuning: LatestSourceValue<CpuTuningSource>,
     pub state: IndicatorState,
     pub system_bus: BusLink<SystemBus>,
 }
@@ -61,7 +61,7 @@ pub enum PowerProfileMessage {
     Control(ProfileControlMessage),
     Slider(ControlMessage),
     SwitchToProfile(Profile),
-    CpuTuning(Result<Arc<CpuTuning>, <CpuTuning as Source>::SourceError>),
+    CpuTuning(Result<Arc<CpuTuning>, <CpuTuningSource as Source>::SourceError>),
     State(NodeStateMessage),
 }
 
@@ -75,12 +75,12 @@ impl PowerProfile {
     pub fn status_feeds(system_bus: &BusLink<SystemBus>) -> Subscription<PowerProfileMessage> {
         Subscription::batch([
             system_bus
-                .subscription(pushed_subscription::<ProfileStatus>)
+                .subscription(|system_bus| pushed_subscription(ProfileStatusSource { system_bus }))
                 .map(|delivery| {
                     PowerProfileMessage::Control(ProfileControlMessage::Status(delivery))
                 }),
             system_bus
-                .subscription(polled_subscription::<Conditions>)
+                .subscription(|system_bus| polled_subscription(ConditionsSource { system_bus }))
                 .map(|delivery| {
                     PowerProfileMessage::Control(ProfileControlMessage::Conditions(delivery))
                 }),
@@ -123,7 +123,7 @@ impl PowerProfile {
 
 impl PanelNode for PowerProfile {
     type Message = PowerProfileMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<Battery>;
+    type FromParent<'parent> = &'parent LatestSourceValue<BatterySource>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -236,7 +236,7 @@ impl PanelNode for PowerProfile {
             Liveness::Open => Subscription::batch([
                 Self::status_feeds(&self.system_bus),
                 self.system_bus
-                    .subscription(pushed_subscription::<CpuTuning>)
+                    .subscription(|system_bus| pushed_subscription(CpuTuningSource { system_bus }))
                     .map(PowerProfileMessage::CpuTuning),
             ]),
         }

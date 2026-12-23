@@ -27,17 +27,21 @@ use crate::{
     },
 };
 
-impl Source for Vec<CoredumpEntry> {
+#[derive(Debug, Clone, Hash)]
+pub struct CoredumpEntriesSource;
+
+impl Source for CoredumpEntriesSource {
+    type Value = Vec<CoredumpEntry>;
     type SourceError = JournalFollowError;
-    type SourceInputs = ();
 
     const NAME: &'static str = "Coredumps";
 }
 
-impl PushedSource for Vec<CoredumpEntry> {
+impl PushedSource for CoredumpEntriesSource {
     fn pushed_values(
-        _key: (),
-    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        self,
+    ) -> impl FusedStream<Item = Result<Vec<CoredumpEntry>, Self::SourceError>> + Send + 'static
+    {
         journal_windows::<CoredumpEntry>(()).fuse()
     }
 }

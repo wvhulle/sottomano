@@ -14,7 +14,7 @@ pub use cpu_cache_levels::{
     CacheInstances, CacheKind, CacheLevel, CachePosition, UnknownCacheKind,
 };
 pub use cpu_model_identity::{CpuArchitecture, CpuCoreCounts, CpuIdentity, CpuModel, CpuVendor};
-pub use host_hardware_snapshot::{HostHardware, HostHardwareError};
+pub use host_hardware_snapshot::{HostHardware, HostHardwareError, HostHardwareSource};
 pub use memory_slot_modules::{MemoryModule, MemorySlotModule, MemoryTransferRate};
 use udev::Device;
 

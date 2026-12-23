@@ -261,16 +261,21 @@ pub fn read_model_card(model_file: &Path) -> Result<GgufModelCard, GgufHeaderErr
     Ok(model_card_from(&reader.general_metadata()?))
 }
 
-impl Source for GgufModelCard {
+#[derive(Debug, Clone, Hash)]
+pub struct GgufModelCardSource {
+    pub model_file: PathBuf,
+}
+
+impl Source for GgufModelCardSource {
+    type Value = GgufModelCard;
     type SourceError = GgufHeaderError;
-    type SourceInputs = PathBuf;
 
     const NAME: &'static str = "Model card";
 }
 
-impl ReadOnceSource for GgufModelCard {
-    async fn read_once(inputs: &Self::SourceInputs) -> Result<Self, Self::SourceError> {
-        let model_file: PathBuf = inputs.clone();
+impl ReadOnceSource for GgufModelCardSource {
+    async fn read_once(&self) -> Result<GgufModelCard, Self::SourceError> {
+        let model_file = self.model_file.clone();
         async move {
             spawn_blocking(move || read_model_card(&model_file))
                 .await

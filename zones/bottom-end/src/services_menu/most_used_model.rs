@@ -192,32 +192,25 @@ impl<'ranking, const SPANS: usize> From<&ModelSpendRanking<'ranking, SPANS>> for
     }
 }
 
-pub struct RankingRowFromParent<'parent, SourceValue: Source, const SPANS: usize> {
+#[derive(Clone)]
+pub struct RankingRowFromParent<'parent, RankedSource: Source, const SPANS: usize> {
     pub ranking: ModelSpendRanking<'parent, SPANS>,
-    pub source: &'parent LatestSourceValue<SourceValue>,
+    pub source: &'parent LatestSourceValue<RankedSource>,
 }
 
-impl<SourceValue: Source, const SPANS: usize> Clone
-    for RankingRowFromParent<'_, SourceValue, SPANS>
-{
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-impl<SourceValue: Source, const SPANS: usize> Copy
-    for RankingRowFromParent<'_, SourceValue, SPANS>
+impl<RankedSource: Source, const SPANS: usize> Copy
+    for RankingRowFromParent<'_, RankedSource, SPANS>
 {
 }
 
-pub struct MostUsedModel<SourceValue, const SPANS: usize> {
+pub struct MostUsedModel<RankedSource, const SPANS: usize> {
     pub state: IndicatorState,
-    pub ranked_source: PhantomData<SourceValue>,
+    pub ranked_source: PhantomData<RankedSource>,
 }
 
-impl<SourceValue: Source, const SPANS: usize> PanelNode for MostUsedModel<SourceValue, SPANS> {
+impl<RankedSource: Source, const SPANS: usize> PanelNode for MostUsedModel<RankedSource, SPANS> {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = RankingRowFromParent<'parent, SourceValue, SPANS>;
+    type FromParent<'parent> = RankingRowFromParent<'parent, RankedSource, SPANS>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -269,7 +262,7 @@ impl<SourceValue: Source, const SPANS: usize> PanelNode for MostUsedModel<Source
     }
 }
 
-impl<SourceValue: Source, const SPANS: usize> CardedNode for MostUsedModel<SourceValue, SPANS> {
+impl<RankedSource: Source, const SPANS: usize> CardedNode for MostUsedModel<RankedSource, SPANS> {
     fn name(&self) -> NodeName {
         NodeName::fixed(MOST_USED_MODEL_NAME)
     }
@@ -292,14 +285,14 @@ impl<SourceValue: Source, const SPANS: usize> CardedNode for MostUsedModel<Sourc
     }
 }
 
-pub struct MostUsedSpend<SourceValue, const SPANS: usize> {
+pub struct MostUsedSpend<RankedSource, const SPANS: usize> {
     pub state: IndicatorState,
-    pub ranked_source: PhantomData<SourceValue>,
+    pub ranked_source: PhantomData<RankedSource>,
 }
 
-impl<SourceValue: Source, const SPANS: usize> PanelNode for MostUsedSpend<SourceValue, SPANS> {
+impl<RankedSource: Source, const SPANS: usize> PanelNode for MostUsedSpend<RankedSource, SPANS> {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = RankingRowFromParent<'parent, SourceValue, SPANS>;
+    type FromParent<'parent> = RankingRowFromParent<'parent, RankedSource, SPANS>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -351,7 +344,7 @@ impl<SourceValue: Source, const SPANS: usize> PanelNode for MostUsedSpend<Source
     }
 }
 
-impl<SourceValue: Source, const SPANS: usize> CardedNode for MostUsedSpend<SourceValue, SPANS> {
+impl<RankedSource: Source, const SPANS: usize> CardedNode for MostUsedSpend<RankedSource, SPANS> {
     fn name(&self) -> NodeName {
         NodeName::fixed(MOST_USED_SPEND_NAME)
     }

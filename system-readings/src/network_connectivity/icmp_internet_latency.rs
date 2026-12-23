@@ -16,9 +16,14 @@ pub struct InternetLatency {
     pub window: ProbeWindow,
 }
 
-impl Source for InternetLatency {
+#[derive(Debug, Clone, Hash)]
+pub struct InternetLatencySource {
+    pub internet_host: IpAddr,
+}
+
+impl Source for InternetLatencySource {
+    type Value = InternetLatency;
     type SourceError = LatencyProbeError;
-    type SourceInputs = IpAddr;
 
     const NAME: &'static str = "Internet latency";
 }
@@ -29,7 +34,7 @@ pub struct LatencyProbe {
     window: PreparedOnce<ProbeWindow>,
 }
 
-impl PolledSource for InternetLatency {
+impl PolledSource for InternetLatencySource {
     const POLL_PERIOD: Duration = PROBE_POLLING;
 
     type PollState = LatencyProbe;
@@ -38,10 +43,8 @@ impl PolledSource for InternetLatency {
         clippy::disallowed_methods,
         reason = "icmp echo sequence numbers wrap around by design"
     )]
-    async fn poll(
-        internet_host: &Self::SourceInputs,
-        probe: &mut LatencyProbe,
-    ) -> Result<Self, Self::SourceError> {
+    async fn poll(&self, probe: &mut LatencyProbe) -> Result<InternetLatency, Self::SourceError> {
+        let internet_host = &self.internet_host;
         let sequence = probe.echo_sequence;
         probe.echo_sequence = probe.echo_sequence.wrapping_add(1);
         let outcome = echo_round_trip(SocketAddr::new(*internet_host, 0), sequence).await?;

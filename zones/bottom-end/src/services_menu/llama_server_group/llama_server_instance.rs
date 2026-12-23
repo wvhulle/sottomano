@@ -19,8 +19,10 @@ use sottomano_surfaces::{
 };
 use sottomano_system_readings::{
     Source,
-    ai_usage_spend::llama_server_slots::{DecodeRate, LlamaServer, LlamaServerUnit},
-    system_protocol_clients::dbus_desktop_buses::{OnBus, ScopeBus},
+    ai_usage_spend::llama_server_slots::{
+        DecodeRate, LlamaServer, LlamaServerSource, LlamaServerUnit,
+    },
+    system_protocol_clients::dbus_desktop_buses::ScopeBus,
     systemd_units_journal::{SystemdUnitScope, unit_active_state::UnitActivity},
 };
 use sottomano_toml_config::Config;
@@ -37,7 +39,7 @@ use crate::services_menu::row_shown;
 
 pub struct LlamaServerInstance {
     pub discovered: LlamaServerUnit,
-    pub server: LatestSourceValue<LlamaServer>,
+    pub server: LatestSourceValue<LlamaServerSource>,
     pub served_model: ServedModelRow,
     pub generation_rate: GenerationRateRow,
     pub slot_occupancy: SlotOccupancyRow,
@@ -48,7 +50,7 @@ pub struct LlamaServerInstance {
 
 #[derive(Debug, Clone)]
 pub enum LlamaInstanceMessage {
-    Server(Result<Arc<LlamaServer>, <LlamaServer as Source>::SourceError>),
+    Server(Result<Arc<LlamaServer>, <LlamaServerSource as Source>::SourceError>),
     ServedModel(NodeStateMessage),
     GenerationRate(NodeStateMessage),
     SlotOccupancy(NodeStateMessage),
@@ -398,11 +400,12 @@ impl LlamaServerInstance {
                 .map(LlamaInstanceMessage::ServerSwitch),
             self.scope_bus
                 .subscription(|bus| {
-                    let subscription_key = self.discovered.clone();
-                    let inputs = subscription_key.clone();
-                    polled_subscription::<LlamaServer>(OnBus { bus, inputs }).with(subscription_key)
+                    polled_subscription(LlamaServerSource {
+                        scope_bus: bus,
+                        llama_server_unit: self.discovered.clone(),
+                    })
                 })
-                .map(|(_discovered, delivery)| LlamaInstanceMessage::Server(delivery)),
+                .map(LlamaInstanceMessage::Server),
         ])
     }
 }

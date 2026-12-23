@@ -5,7 +5,9 @@ use sottomano_surfaces::{
     background_runtime::background_work::pushed_subscription,
     hover_cards::hover_card_body::shown_hover_card::HoverCard,
 };
-use sottomano_system_readings::Source;
+use sottomano_system_readings::{
+    Source, steam_client_files::steam_content_activity::SteamContentActivitySource,
+};
 mod download_entry;
 mod download_rate;
 mod downloads_rows;
@@ -86,7 +88,7 @@ impl From<NodeStateMessage> for DownloadRowMessage {
 }
 
 pub struct SteamDownloadsGroup {
-    pub content_activity: LatestSourceValue<SteamContentActivity>,
+    pub content_activity: LatestSourceValue<SteamContentActivitySource>,
     pub rate: DownloadRateRow,
     pub entry_rows: Vec<DownloadEntryRow>,
     pub hidden_entries: HiddenEntriesRow,
@@ -97,7 +99,7 @@ pub struct SteamDownloadsGroup {
 #[derive(Debug, Clone)]
 pub enum SteamDownloadsMessage {
     ContentActivity(
-        Result<Arc<SteamContentActivity>, <SteamContentActivity as Source>::SourceError>,
+        Result<Arc<SteamContentActivity>, <SteamContentActivitySource as Source>::SourceError>,
     ),
     Rate(DownloadRowMessage),
     Entry(String, DownloadRowMessage),
@@ -319,7 +321,7 @@ impl PanelNode for SteamDownloadsGroup {
         _config: &Config,
         _parent_state: Self::ParentState<'_>,
     ) -> Subscription<SteamDownloadsMessage> {
-        pushed_subscription::<SteamContentActivity>(()).map(SteamDownloadsMessage::ContentActivity)
+        pushed_subscription(SteamContentActivitySource).map(SteamDownloadsMessage::ContentActivity)
     }
 }
 

@@ -39,10 +39,7 @@ use sottomano_system_readings::{
     },
     secret_file_reads::AuthenticatedFetchError,
     source_loops::nested_gate,
-    system_protocol_clients::{
-        dbus_desktop_buses::{OnBus, SystemBus},
-        shell_command_output,
-    },
+    system_protocol_clients::{dbus_desktop_buses::SystemBus, shell_command_output},
     wallpaper_place_article::{
         self, DisplayedWallpaper,
         unsplash_photo_article::{self, Wallpaper},
@@ -107,16 +104,20 @@ impl From<InternetUnreachable> for Failure {
     }
 }
 
-impl Source for Lookup {
+#[derive(Debug, Clone, Hash)]
+pub struct WallpaperLookupSource {
+    pub system_bus: SystemBus,
+    pub key_file: PathBuf,
+}
+
+impl Source for WallpaperLookupSource {
+    type Value = Lookup;
     type SourceError = Failure;
-    type SourceInputs = OnBus<SystemBus, PathBuf>;
 
     const NAME: &'static str = "Wallpaper lookup";
 
-    fn gate(
-        inputs: &Self::SourceInputs,
-    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
-        let system_bus = inputs.bus.clone();
+    fn gate(&self) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        let system_bus = self.system_bus.clone();
         nested_gate(
             stream::once(wallpaper_place_article::daemon_availability()).map(|availability| {
                 match availability {
@@ -132,11 +133,11 @@ impl Source for Lookup {
     }
 }
 
-impl PushedSource for Lookup {
+impl PushedSource for WallpaperLookupSource {
     fn pushed_values(
-        inputs: Self::SourceInputs,
-    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
-        let unsplash_key = inputs.inputs;
+        self,
+    ) -> impl FusedStream<Item = Result<Lookup, Self::SourceError>> + Send + 'static {
+        let unsplash_key = self.key_file;
         wallpaper_place_article::displayed()
             .distinct_until_changed()
             .flat_map(move |displayed| displayed_lookups(displayed, unsplash_key.clone()))
@@ -187,7 +188,7 @@ pub struct WallpaperLookup {
 
 impl PanelNode for WallpaperLookup {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<Lookup>;
+    type FromParent<'parent> = &'parent LatestSourceValue<WallpaperLookupSource>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -200,7 +201,7 @@ impl PanelNode for WallpaperLookup {
     ) -> Element<'node, NodeStateMessage> {
         fn value_view<'node>(
             config: &'node Config,
-            lookup: &'node LatestSourceValue<Lookup>,
+            lookup: &'node LatestSourceValue<WallpaperLookupSource>,
         ) -> Element<'node, NodeStateMessage> {
             NodeValue::from(lookup).view(config, |_| Space::new().into())
         }

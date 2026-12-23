@@ -303,17 +303,23 @@ impl From<Panicked> for ShutdownReadError {
     }
 }
 
-impl Source for LastShutdown {
+#[derive(Debug, Clone, Hash)]
+pub struct LastShutdownSource {
+    pub slow_stop: Duration,
+}
+
+impl Source for LastShutdownSource {
+    type Value = LastShutdown;
     type SourceError = ShutdownReadError;
-    type SourceInputs = Duration;
 
     const NAME: &'static str = "Last shutdown";
 }
 
-impl PushedSource for LastShutdown {
+impl PushedSource for LastShutdownSource {
     fn pushed_values(
-        slow_stop: Duration,
-    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        self,
+    ) -> impl FusedStream<Item = Result<LastShutdown, Self::SourceError>> + Send + 'static {
+        let slow_stop = self.slow_stop;
         stream::once(blocking_poll(move || read_last_shutdown(slow_stop))).fuse()
     }
 }

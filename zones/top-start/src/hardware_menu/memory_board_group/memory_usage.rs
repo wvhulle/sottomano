@@ -36,7 +36,9 @@ use sottomano_surfaces::{
 };
 use sottomano_system_readings::{
     Source,
-    cpu_memory_compute::memory_usage::{Memory, MemoryProcesses},
+    cpu_memory_compute::memory_usage::{
+        Memory, MemoryProcesses, MemoryProcessesSource, MemorySource,
+    },
 };
 use sottomano_toml_config::{
     Config,
@@ -100,15 +102,15 @@ fn memory_section(memory: &Memory) -> SectionBody {
 }
 
 pub struct MemoryUsage {
-    pub memory: LatestSourceValue<Memory>,
-    pub memory_processes: LatestSourceValue<MemoryProcesses>,
+    pub memory: LatestSourceValue<MemorySource>,
+    pub memory_processes: LatestSourceValue<MemoryProcessesSource>,
     pub state: IndicatorState,
 }
 
 #[derive(Debug, Clone)]
 pub enum MemoryUsageMessage {
-    Memory(Result<Arc<Memory>, <Memory as Source>::SourceError>),
-    MemoryProcesses(Result<Arc<MemoryProcesses>, <MemoryProcesses as Source>::SourceError>),
+    Memory(Result<Arc<Memory>, <MemorySource as Source>::SourceError>),
+    MemoryProcesses(Result<Arc<MemoryProcesses>, <MemoryProcessesSource as Source>::SourceError>),
     State(NodeStateMessage),
 }
 
@@ -214,13 +216,13 @@ impl PanelNode for MemoryUsage {
         _config: &Config,
         parent_state: Self::ParentState<'_>,
     ) -> Subscription<MemoryUsageMessage> {
-        let memory = || polled_subscription::<Memory>(()).map(MemoryUsageMessage::Memory);
+        let memory = || polled_subscription(MemorySource).map(MemoryUsageMessage::Memory);
         match self.state.liveness(parent_state) {
             Liveness::Closed => Subscription::none(),
             Liveness::Shown => memory(),
             Liveness::Open => Subscription::batch([
                 memory(),
-                polled_subscription::<MemoryProcesses>(()).map(MemoryUsageMessage::MemoryProcesses),
+                polled_subscription(MemoryProcessesSource).map(MemoryUsageMessage::MemoryProcesses),
             ]),
         }
     }
@@ -228,7 +230,7 @@ impl PanelNode for MemoryUsage {
 
 impl CardedNode for MemoryUsage {
     fn name(&self) -> NodeName {
-        NodeName::fixed(Memory::NAME)
+        NodeName::fixed(MemorySource::NAME)
     }
 
     fn hover_card<'node>(

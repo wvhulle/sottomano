@@ -14,7 +14,6 @@ use sottomano_surfaces::{
 };
 use sottomano_system_ids::ProcessId;
 use sottomano_system_readings::{
-    container_family_snapshots::FamilyDetails,
     guest_machine_sizing::{GuestCoreCount, GuestMemorySize},
     vmware_machines::{VmwareGuestOs, VmwareMachine, VmwareMachineListing},
 };
@@ -30,8 +29,8 @@ pub fn seed(clock: Clock) -> MenuSeed {
         topic: GroupMenuTopic::Virtualization,
         position: Position::Top,
         families: vec![IndicatorGroupFamily::VmwareMachines],
-        messages: [VmwareMachinesMessage::Detail(Ok(Arc::new(FamilyDetails {
-            details: vec![VmwareMachine {
+        messages: [VmwareMachinesMessage::Detail(Ok(Arc::new(vec![
+            VmwareMachine {
                 listing: VmwareMachineListing {
                     pid: HOVERED_MACHINE_PID,
                     machine_name: "Ubuntu 26.04".to_owned(),
@@ -42,8 +41,8 @@ pub fn seed(clock: Clock) -> MenuSeed {
                 guest_cores: GuestCoreCount::Configured(2),
                 started_at: clock.wall - Duration::from_mins(22),
                 memory_in_use: ByteSize::mib(4_310),
-            }],
-        })))]
+            },
+        ])))]
         .into_iter()
         .map(|message| {
             PanelMenusMessage::BottomEnd(BottomEndMessage::Virtualization(

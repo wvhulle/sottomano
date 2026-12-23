@@ -36,9 +36,9 @@ use sottomano_system_readings::{
     Source,
     disk_storage::{
         block_filesystem_mounts::KernelDevice,
-        disk_io_activity::{DiskActivity, DiskTransferDirection},
-        drive_temperature_health::DriveHealth,
-        whole_disk_space_occupancy::{DiskOccupancyInputs, DiskSpaceOccupancy},
+        disk_io_activity::{DiskActivity, DiskActivitySource, DiskTransferDirection},
+        drive_temperature_health::DriveHealthSource,
+        whole_disk_space_occupancy::{DiskSpaceOccupancy, DiskSpaceOccupancySource},
     },
 };
 use sottomano_toml_config::Config;
@@ -60,9 +60,9 @@ pub struct DiskDriveCard {
     pub disk: KernelDevice,
     pub ordinal: DiskOrdinal,
     pub name: NodeName,
-    pub occupancy_inputs: DiskOccupancyInputs,
-    pub space: LatestSourceValue<DiskSpaceOccupancy>,
-    pub activity: LatestSourceValue<DiskActivity>,
+    pub occupancy_source: DiskSpaceOccupancySource,
+    pub space: LatestSourceValue<DiskSpaceOccupancySource>,
+    pub activity: LatestSourceValue<DiskActivitySource>,
     pub disk_space: DiskSpace,
     pub bcachefs_members: BTreeMap<String, BcachefsMember>,
     pub drive_health: DriveHealthState,
@@ -74,8 +74,8 @@ pub struct DiskDriveCard {
 
 #[derive(Debug, Clone)]
 pub enum DiskDriveMessage {
-    Space(Box<Result<Arc<DiskSpaceOccupancy>, <DiskSpaceOccupancy as Source>::SourceError>>),
-    Activity(Result<Arc<DiskActivity>, <DiskActivity as Source>::SourceError>),
+    Space(Box<Result<Arc<DiskSpaceOccupancy>, <DiskSpaceOccupancySource as Source>::SourceError>>),
+    Activity(Result<Arc<DiskActivity>, <DiskActivitySource as Source>::SourceError>),
     DiskSpace(NodeStateMessage),
     BcachefsMember(String, NodeStateMessage),
     DriveHealth(DriveHealthMessage),
@@ -96,7 +96,7 @@ impl DiskDriveCard {
         disk: KernelDevice,
         identity: IndicatorGroupIdentity,
         name: NodeName,
-        occupancy_inputs: DiskOccupancyInputs,
+        occupancy_source: DiskSpaceOccupancySource,
     ) -> Self {
         let state = GroupState {
             alerting: AlertDeclaration::Declared,
@@ -107,11 +107,11 @@ impl DiskDriveCard {
             disk,
             ordinal: DiskOrdinal::OnlyDisk,
             name,
-            occupancy_inputs,
+            occupancy_source,
             space: LatestSourceValue::default(),
             activity: LatestSourceValue::default(),
             disk_space: DiskSpace {
-                state: row_state(NodeName::fixed(DiskSpaceOccupancy::NAME)),
+                state: row_state(NodeName::fixed(DiskSpaceOccupancySource::NAME)),
             },
             bcachefs_members: BTreeMap::new(),
             drive_health: DriveHealthState {
@@ -119,7 +119,7 @@ impl DiskDriveCard {
                 state: IndicatorState {
                     alerting: AlertDeclaration::Declared,
                     default_watch: AlertWatch::Watched,
-                    ..row_state(NodeName::fixed(DriveHealth::NAME))
+                    ..row_state(NodeName::fixed(DriveHealthSource::NAME))
                 },
             },
             disk_reads: DiskTransferRate {

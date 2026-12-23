@@ -26,7 +26,7 @@ use sottomano_surfaces::{
 };
 use sottomano_system_readings::{
     Source,
-    cpu_memory_compute::cpu_core_loads::{CpuCoreLoads, LoadSplit},
+    cpu_memory_compute::cpu_core_loads::{CpuCoreLoads, CpuCoreLoadsSource, LoadSplit},
 };
 use sottomano_toml_config::Config;
 use uom::si::f64::Ratio;
@@ -225,7 +225,7 @@ impl PanelNode for CpuChipletLoad {
 
 impl CardedNode for CpuChipletLoad {
     fn name(&self) -> NodeName {
-        NodeName::fixed(CpuCoreLoads::NAME)
+        NodeName::fixed(CpuCoreLoadsSource::NAME)
     }
 
     fn hover_card<'node>(

@@ -30,7 +30,8 @@ use sottomano_system_readings::{
     Source,
     backing_service_availability::Availability,
     docker_container_engine::{
-        DockerEngineListing, DockerEngineProbe, DockerEngineReadout, DockerEngineSocket,
+        DockerEngineListing, DockerEngineListingSource, DockerEngineProbe, DockerEngineProbeSource,
+        DockerEngineReadout, DockerEngineReadoutSource, DockerEngineSocket,
         candidate_docker_sockets,
     },
 };
@@ -47,9 +48,9 @@ use crate::virtualization_menu::engine_containers::EngineSourceValue;
 
 pub struct DockerEnginesGroup {
     pub engines: Vec<DockerEngineSocket>,
-    pub probes: BTreeMap<PathBuf, LatestSourceValue<DockerEngineProbe>>,
-    pub listings: BTreeMap<PathBuf, LatestSourceValue<DockerEngineListing>>,
-    pub readouts: BTreeMap<PathBuf, LatestSourceValue<DockerEngineReadout>>,
+    pub probes: BTreeMap<PathBuf, LatestSourceValue<DockerEngineProbeSource>>,
+    pub listings: BTreeMap<PathBuf, LatestSourceValue<DockerEngineListingSource>>,
+    pub readouts: BTreeMap<PathBuf, LatestSourceValue<DockerEngineReadoutSource>>,
     pub containers: BTreeMap<String, EngineContainerRow>,
     pub restored: RestoredStates,
     pub state: GroupState,
@@ -59,15 +60,15 @@ pub struct DockerEnginesGroup {
 pub enum DockerEnginesMessage {
     Probe(
         PathBuf,
-        Result<Arc<DockerEngineProbe>, <DockerEngineProbe as Source>::SourceError>,
+        Result<Arc<DockerEngineProbe>, <DockerEngineProbeSource as Source>::SourceError>,
     ),
     Listing(
         PathBuf,
-        Result<Arc<DockerEngineListing>, <DockerEngineListing as Source>::SourceError>,
+        Result<Arc<DockerEngineListing>, <DockerEngineListingSource as Source>::SourceError>,
     ),
     Readout(
         PathBuf,
-        Result<Arc<DockerEngineReadout>, <DockerEngineReadout as Source>::SourceError>,
+        Result<Arc<DockerEngineReadout>, <DockerEngineReadoutSource as Source>::SourceError>,
     ),
     Container(String, EngineContainerMessage),
     State(NodeStateMessage),
@@ -389,20 +390,26 @@ impl PanelNode for DockerEnginesGroup {
         Subscription::batch(self.engines.iter().flat_map(|engine| {
             let socket_path = engine.socket_path.clone();
             [
-                pushed_subscription::<DockerEngineProbe>(socket_path.clone())
-                    .with(socket_path.clone())
-                    .map(|(key, fetch)| DockerEnginesMessage::Probe(key, fetch)),
+                pushed_subscription(DockerEngineProbeSource {
+                    socket_path: socket_path.clone(),
+                })
+                .with(socket_path.clone())
+                .map(|(key, fetch)| DockerEnginesMessage::Probe(key, fetch)),
                 if listed {
-                    pushed_subscription::<DockerEngineListing>(socket_path.clone())
-                        .with(socket_path.clone())
-                        .map(|(key, fetch)| DockerEnginesMessage::Listing(key, fetch))
+                    pushed_subscription(DockerEngineListingSource {
+                        socket_path: socket_path.clone(),
+                    })
+                    .with(socket_path.clone())
+                    .map(|(key, fetch)| DockerEnginesMessage::Listing(key, fetch))
                 } else {
                     Subscription::none()
                 },
                 if detailed {
-                    push_polled_subscription::<DockerEngineReadout>(socket_path.clone())
-                        .with(socket_path)
-                        .map(|(key, fetch)| DockerEnginesMessage::Readout(key, fetch))
+                    push_polled_subscription(DockerEngineReadoutSource {
+                        socket_path: socket_path.clone(),
+                    })
+                    .with(socket_path)
+                    .map(|(key, fetch)| DockerEnginesMessage::Readout(key, fetch))
                 } else {
                     Subscription::none()
                 },

@@ -33,13 +33,13 @@ use sottomano_system_readings::{
     ai_usage_spend::{
         claude_usage::{
             ClaudeExtraUsage, ClaudeSessionWindow, ClaudeSonnetWindow, ClaudeUsageWindows,
-            ClaudeWeeklyWindow, ExtraAllowance, ExtraSpend, ExtraUsage, ExtraUsageOffer,
-            SonnetWindow, WindowUsage,
+            ClaudeUsageWindowsSource, ClaudeWeeklyWindow, ExtraAllowance, ExtraSpend, ExtraUsage,
+            ExtraUsageOffer, SonnetWindow, WindowUsage,
         },
         subscription_plan::SubscriptionPlan,
         usage_quota::{Pace, Quota},
     },
-    system_protocol_clients::dbus_desktop_buses::{OnBus, SystemBus},
+    system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
 use sottomano_toml_config::{Config, secrets::StoredSecret, severity::Severity};
 
@@ -65,7 +65,10 @@ fn plan_section(windows: &ClaudeUsageWindows) -> SectionBody {
     }
 }
 
-fn window_sections(windows: &LatestSourceValue<ClaudeUsageWindows>, clock: Clock) -> [Section; 5] {
+fn window_sections(
+    windows: &LatestSourceValue<ClaudeUsageWindowsSource>,
+    clock: Clock,
+) -> [Section; 5] {
     let now = clock.utc();
     [
         windows.section(plan_section),
@@ -159,7 +162,7 @@ fn extra_section(extra: &ExtraUsage) -> SectionBody {
 }
 
 pub struct UsageWindowsRow {
-    pub windows: LatestSourceValue<ClaudeUsageWindows>,
+    pub windows: LatestSourceValue<ClaudeUsageWindowsSource>,
     pub credentials: StoredSecret,
     pub state: IndicatorState,
     pub system_bus: BusLink<SystemBus>,
@@ -167,7 +170,9 @@ pub struct UsageWindowsRow {
 
 #[derive(Debug, Clone)]
 pub enum UsageWindowsMessage {
-    Windows(Box<Result<Arc<ClaudeUsageWindows>, <ClaudeUsageWindows as Source>::SourceError>>),
+    Windows(
+        Box<Result<Arc<ClaudeUsageWindows>, <ClaudeUsageWindowsSource as Source>::SourceError>>,
+    ),
     State(NodeStateMessage),
 }
 
@@ -287,19 +292,19 @@ impl PanelNode for UsageWindowsRow {
             Liveness::Open | Liveness::Shown => self
                 .system_bus
                 .subscription(|bus| {
-                    let subscription_key = credentials.clone();
-                    let inputs = subscription_key.clone();
-                    polled_subscription::<ClaudeUsageWindows>(OnBus { bus, inputs })
-                        .with(subscription_key)
+                    polled_subscription(ClaudeUsageWindowsSource {
+                        system_bus: bus,
+                        key_file: credentials.clone(),
+                    })
                 })
-                .map(|(_credentials, delivery)| UsageWindowsMessage::Windows(Box::new(delivery))),
+                .map(|delivery| UsageWindowsMessage::Windows(Box::new(delivery))),
         }
     }
 }
 
 impl CardedNode for UsageWindowsRow {
     fn name(&self) -> NodeName {
-        NodeName::fixed(ClaudeUsageWindows::NAME)
+        NodeName::fixed(ClaudeUsageWindowsSource::NAME)
     }
 
     fn hover_card<'node>(

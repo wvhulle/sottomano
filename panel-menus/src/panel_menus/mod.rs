@@ -4,7 +4,6 @@ pub mod menu_routing;
 pub mod panel_alerts;
 pub mod window_menu_bar;
 
-use situo_location_proxy::LocationUpdate;
 use sottomano_bottom_end_zone::{
     BottomEndZone, services_menu::ServicesMenu, session_menu::SessionMenu,
     virtualization_menu::VirtualizationMenu,
@@ -14,6 +13,7 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock, hover_cards::latest_source_value::LatestSourceValue,
 };
 use sottomano_system_commands::compositor_rule_files::CompositorRulesFile;
+use sottomano_system_readings::weather::situo_location_fix::LocationUpdateSource;
 use sottomano_toml_config::{Config, SecretPaths};
 use sottomano_top_center_zone::{TopCenterZone, agenda_menu::AgendaMenu};
 use sottomano_top_end_zone::{
@@ -25,7 +25,7 @@ use sottomano_top_start_zone::{
 };
 
 pub struct PanelMenus {
-    pub location: LatestSourceValue<LocationUpdate>,
+    pub location: LatestSourceValue<LocationUpdateSource>,
     pub top_start: TopStartZone,
     pub top_center: TopCenterZone,
     pub top_end: TopEndZone,

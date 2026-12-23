@@ -13,7 +13,7 @@ use sottomano_surfaces::{
     indicator_group_identity::NodeName,
 };
 use sottomano_system_readings::steam_client_files::{
-    running_steam_games::RunningSteamGames, steam_library_usage::SteamLibraryUsage,
+    running_steam_games::RunningSteamGamesSource, steam_library_usage::SteamLibraryUsageSource,
     steam_log_lines::SteamAppId,
 };
 use sottomano_toml_config::Config;
@@ -245,8 +245,8 @@ impl PanelNode for SteamGamesGroup {
     ) -> Subscription<SteamGamesMessage> {
         Subscription::batch(
             [
-                pushed_subscription::<RunningSteamGames>(()).map(SteamGamesMessage::RunningGames),
-                pushed_subscription::<SteamLibraryUsage>(()).map(SteamGamesMessage::LibraryUsage),
+                pushed_subscription(RunningSteamGamesSource).map(SteamGamesMessage::RunningGames),
+                pushed_subscription(SteamLibraryUsageSource).map(SteamGamesMessage::LibraryUsage),
             ]
             .into_iter()
             .chain(self.games.iter().map(|(app_id, game)| {

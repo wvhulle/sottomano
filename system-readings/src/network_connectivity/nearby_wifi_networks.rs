@@ -138,16 +138,19 @@ async fn read_nearby_networks(connection: Connection) -> Result<NearbyWifiNetwor
     Ok(NearbyWifiNetworks { adapters })
 }
 
-impl Source for NearbyWifiNetworks {
+#[derive(Debug, Clone, Hash)]
+pub struct NearbyWifiNetworksSource {
+    pub system_bus: SystemBus,
+}
+
+impl Source for NearbyWifiNetworksSource {
+    type Value = NearbyWifiNetworks;
     type SourceError = BusReadError;
-    type SourceInputs = SystemBus;
 
     const NAME: &'static str = "nearby Wi-Fi networks";
 
-    fn gate(
-        inputs: &Self::SourceInputs,
-    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
-        let system_bus: SystemBus = inputs.clone();
+    fn gate(&self) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        let system_bus = self.system_bus.clone();
         let system = system_bus.connection;
         name_owned(system.clone(), network_manager_proxies::SERVICE).map(|availability| {
             match availability {
@@ -158,11 +161,12 @@ impl Source for NearbyWifiNetworks {
     }
 }
 
-impl PushedSource for NearbyWifiNetworks {
+impl PushedSource for NearbyWifiNetworksSource {
     fn pushed_values(
-        inputs: Self::SourceInputs,
-    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
-        let system_bus: SystemBus = inputs;
+        self,
+    ) -> impl FusedStream<Item = Result<NearbyWifiNetworks, Self::SourceError>> + Send + 'static
+    {
+        let system_bus = self.system_bus;
         let system = system_bus.connection;
         nm_samples(
             system.clone(),

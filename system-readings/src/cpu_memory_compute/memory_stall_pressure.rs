@@ -33,22 +33,22 @@ impl From<&PressureRecord> for StallAverages {
     }
 }
 
-impl Source for MemoryStallPressure {
+#[derive(Debug, Clone, Hash)]
+pub struct MemoryStallPressureSource;
+
+impl Source for MemoryStallPressureSource {
+    type Value = MemoryStallPressure;
     type SourceError = FileReadError;
-    type SourceInputs = ();
 
     const NAME: &'static str = "RAM pressure";
 }
 
-impl PolledSource for MemoryStallPressure {
+impl PolledSource for MemoryStallPressureSource {
     const POLL_PERIOD: Duration = MEMORY_STALL_PRESSURE_POLLING;
 
     type PollState = ();
 
-    async fn poll(
-        (): &Self::SourceInputs,
-        _poll_state: &mut (),
-    ) -> Result<Self, Self::SourceError> {
+    async fn poll(&self, _poll_state: &mut ()) -> Result<MemoryStallPressure, Self::SourceError> {
         blocking_poll(read_memory_stall_pressure).await
     }
 }

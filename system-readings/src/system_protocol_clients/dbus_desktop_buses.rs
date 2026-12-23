@@ -142,12 +142,6 @@ impl ScopeBus {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct OnBus<Bus, BusInputs> {
-    pub bus: Bus,
-    pub inputs: BusInputs,
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum OwnerProcess {
     Identified(ProcessId),

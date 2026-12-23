@@ -28,7 +28,7 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::cpu_memory_compute::{
-    cpu_clock_frequency::{ClockLimitKind, CpuClock},
+    cpu_clock_frequency::{ClockLimitKind, CpuClock, CpuClockSource},
     kernel_frequency_limit_causes::FrequencyLimitCause,
 };
 use sottomano_toml_config::{Config, severity::Severity};
@@ -103,7 +103,7 @@ impl CpuClockLimits {
 
 impl PanelNode for CpuClockLimits {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<CpuClock>;
+    type FromParent<'parent> = &'parent LatestSourceValue<CpuClockSource>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -116,7 +116,7 @@ impl PanelNode for CpuClockLimits {
     ) -> Element<'node, NodeStateMessage> {
         fn value_view<'node>(
             config: &'node Config,
-            cpu_clock: &'node LatestSourceValue<CpuClock>,
+            cpu_clock: &'node LatestSourceValue<CpuClockSource>,
         ) -> Element<'node, NodeStateMessage> {
             NodeValue::from(cpu_clock).view(config, |cpu_clock| {
                 let spreads = cause_spreads(cpu_clock);
@@ -136,7 +136,7 @@ impl PanelNode for CpuClockLimits {
 
         fn icon_view<'node>(
             config: &Config,
-            cpu_clock: &LatestSourceValue<CpuClock>,
+            cpu_clock: &LatestSourceValue<CpuClockSource>,
         ) -> Element<'node, NodeStateMessage> {
             let look = match cpu_clock.get() {
                 Some(cpu_clock) if cpu_clock.limited_cores() > 0 => StatusLook {

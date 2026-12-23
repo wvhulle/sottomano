@@ -24,24 +24,26 @@ use sottomano_toml_config::secrets::StoredSecret;
 
 pub use self::{
     ccusage_billing_blocks::{
-        ClaudeCcusageBlock, ClaudeCcusagePeriods, ClaudeLocalLogs, ClaudeSpendThisMonth,
-        ClaudeSpendThisWeek, ClaudeSpendToday,
+        ClaudeCcusageBlock, ClaudeCcusageBlockSource, ClaudeCcusagePeriods,
+        ClaudeCcusagePeriodsSource, ClaudeLocalLogs, ClaudeSpendThisMonth, ClaudeSpendThisWeek,
+        ClaudeSpendToday,
     },
-    ccusage_model_ranking::ClaudeCcusageModels,
-    enterprise_spend::{ClaudeEnterpriseSpend, ClaudeOrganization, SpendLimit},
+    ccusage_model_ranking::{ClaudeCcusageModels, ClaudeCcusageModelsSource},
+    enterprise_spend::{
+        ClaudeEnterpriseSpend, ClaudeEnterpriseSpendSource, ClaudeOrganization,
+        ClaudeOrganizationSource, SpendLimit,
+    },
     usage_windows::{
         ClaudeExtraUsage, ClaudeSessionWindow, ClaudeSonnetWindow, ClaudeUsageWindows,
-        ClaudeWeeklyWindow, ExtraAllowance, ExtraSpend, ExtraStatus, ExtraUsage, ExtraUsageOffer,
-        SonnetWindow, WindowUsage,
+        ClaudeUsageWindowsSource, ClaudeWeeklyWindow, ExtraAllowance, ExtraSpend, ExtraStatus,
+        ExtraUsage, ExtraUsageOffer, SonnetWindow, WindowUsage,
     },
 };
 use crate::{
-    Source,
     ai_usage_spend::{ccusage_cli_reports, subscription_plan::SubscriptionPlan},
     backing_service_availability::{Availability, AvailabilityStreams},
     network_connectivity::internet_connectivity_gate,
     system_protocol_clients::{
-        dbus_desktop_buses::OnBus,
         http_json_client::{self},
         inotify_file_presence::path_present,
     },
@@ -199,12 +201,13 @@ fn logged_out_kinds(credentials: &StoredSecret) -> Vec<LoginKind> {
 }
 
 pub(super) fn login_online_gate(
-    account: &OnBus<SystemBus, PathBuf>,
+    system_bus: &SystemBus,
+    key_file: &Path,
     wanted: LoginKind,
 ) -> impl Stream<Item = Result<(), Error>> + Send + 'static + use<> {
-    let system_bus = account.bus.clone();
+    let system_bus = system_bus.clone();
     nested_gate(
-        logins(account.inputs.clone()).map(move |kind| {
+        logins(key_file.to_path_buf()).map(move |kind| {
             if kind == wanted {
                 Ok(())
             } else {
@@ -218,15 +221,15 @@ pub(super) fn login_online_gate(
     )
 }
 
-fn local_log_samples<S, R>(
+fn local_log_samples<Sample, Failure, R>(
     logs: ClaudeLocalLogs,
     wanted_coverage: SubscriptionCoverage,
     samples: impl Fn(ClaudeLocalLogs) -> R + Send + Clone + 'static,
-) -> impl Stream<Item = Result<S, S::SourceError>> + Send
+) -> impl Stream<Item = Result<Sample, Failure>> + Send
 where
-    S: Source<SourceInputs = ClaudeLocalLogs> + PartialEq,
-    S::SourceError: From<Error>,
-    R: Stream<Item = Result<S, S::SourceError>> + Send,
+    Sample: PartialEq + Send + 'static,
+    Failure: From<Error> + Send + 'static,
+    R: Stream<Item = Result<Sample, Failure>> + Send,
 {
     stream::once(ccusage_cli_reports::ccusage_availability()).while_available(
         move || {

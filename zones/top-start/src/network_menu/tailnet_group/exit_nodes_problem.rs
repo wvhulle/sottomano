@@ -25,7 +25,8 @@ use sottomano_surfaces::{
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
-    Source, network_connectivity::tailscale_exit_nodes::TailscaleExitNodes,
+    Source,
+    network_connectivity::tailscale_exit_nodes::{TailscaleExitNodes, TailscaleExitNodesSource},
 };
 use sottomano_toml_config::Config;
 
@@ -35,7 +36,7 @@ pub struct ExitNodesProblem {
 
 impl PanelNode for ExitNodesProblem {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<TailscaleExitNodes>;
+    type FromParent<'parent> = &'parent LatestSourceValue<TailscaleExitNodesSource>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -48,7 +49,7 @@ impl PanelNode for ExitNodesProblem {
     ) -> Element<'node, NodeStateMessage> {
         fn value_view<'node>(
             config: &'node Config,
-            exit_nodes: &'node LatestSourceValue<TailscaleExitNodes>,
+            exit_nodes: &'node LatestSourceValue<TailscaleExitNodesSource>,
         ) -> Element<'node, NodeStateMessage> {
             match exit_nodes.failure() {
                 Some(_read_failure) => NodeValue::<()>::Missing(MissingCause::Failed)
@@ -90,7 +91,7 @@ impl PanelNode for ExitNodesProblem {
 
 impl CardedNode for ExitNodesProblem {
     fn name(&self) -> NodeName {
-        NodeName::fixed(TailscaleExitNodes::NAME)
+        NodeName::fixed(TailscaleExitNodesSource::NAME)
     }
 
     fn hover_card<'node>(

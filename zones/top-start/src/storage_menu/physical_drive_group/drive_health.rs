@@ -36,7 +36,9 @@ use sottomano_system_readings::{
     Source,
     cpu_memory_compute::temperature_thresholds::celsius_text,
     disk_storage::{
-        drive_temperature_health::{DriveHealth, DriveIoErrors, DriveTemperature, MissingSensor},
+        drive_temperature_health::{
+            DriveHealth, DriveHealthSource, DriveIoErrors, DriveTemperature, MissingSensor,
+        },
         filesystem_device_errors::DeviceErrors,
     },
 };
@@ -131,13 +133,13 @@ fn error_entries(errors: &DeviceErrors) -> Vec<LabeledValue> {
 const DRIVE_HEALTH_GLYPH: Phosphor = Phosphor::Thermometer(Weight::Regular);
 
 pub struct DriveHealthState {
-    pub health: LatestSourceValue<DriveHealth>,
+    pub health: LatestSourceValue<DriveHealthSource>,
     pub state: IndicatorState,
 }
 
 #[derive(Debug, Clone)]
 pub enum DriveHealthMessage {
-    Health(Result<Arc<DriveHealth>, <DriveHealth as Source>::SourceError>),
+    Health(Result<Arc<DriveHealth>, <DriveHealthSource as Source>::SourceError>),
     State(NodeStateMessage),
 }
 
@@ -226,7 +228,7 @@ impl PanelNode for DriveHealthState {
 
 impl CardedNode for DriveHealthState {
     fn name(&self) -> NodeName {
-        NodeName::fixed(DriveHealth::NAME)
+        NodeName::fixed(DriveHealthSource::NAME)
     }
 
     fn hover_card<'node>(

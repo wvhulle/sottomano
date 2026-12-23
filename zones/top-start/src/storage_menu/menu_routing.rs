@@ -10,7 +10,10 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
 };
 use sottomano_surfaces::background_runtime::{background_work::polled_subscription, clock::Clock};
 use sottomano_system_readings::{
-    Source, disk_storage::block_filesystem_mounts::BlockFilesystemDiscovery,
+    Source,
+    disk_storage::block_filesystem_mounts::{
+        BlockFilesystemDiscovery, BlockFilesystemDiscoverySource,
+    },
 };
 use sottomano_toml_config::Config;
 
@@ -24,7 +27,10 @@ use super::{
 #[derive(Debug, Clone)]
 pub enum StorageMenuMessage {
     BlockDiscovery(
-        Result<Arc<BlockFilesystemDiscovery>, <BlockFilesystemDiscovery as Source>::SourceError>,
+        Result<
+            Arc<BlockFilesystemDiscovery>,
+            <BlockFilesystemDiscoverySource as Source>::SourceError,
+        >,
     ),
     StorageSpace(StorageSpaceMessage),
     PhysicalDrive(PhysicalDriveMessage),
@@ -145,7 +151,7 @@ impl PanelNode for StorageMenu {
         _parent_state: Self::ParentState<'_>,
     ) -> Subscription<StorageMenuMessage> {
         Subscription::batch([
-            polled_subscription::<BlockFilesystemDiscovery>(())
+            polled_subscription(BlockFilesystemDiscoverySource)
                 .map(StorageMenuMessage::BlockDiscovery),
             self.storage_space_group
                 .subscription(config, &self.block_discovery)

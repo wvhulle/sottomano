@@ -39,7 +39,7 @@ use sottomano_surfaces::{
 use sottomano_system_readings::{
     Source,
     cpu_memory_compute::memory_growth_trend::{
-        ExhaustionProjection, MemoryGrowth, MemoryUsageTrend,
+        ExhaustionProjection, MemoryGrowth, MemoryGrowthSource, MemoryUsageTrend,
     },
 };
 use sottomano_toml_config::{
@@ -129,13 +129,13 @@ fn memory_growth_section(
 }
 
 pub struct MemoryGrowthTrend {
-    pub growth: LatestSourceValue<MemoryGrowth>,
+    pub growth: LatestSourceValue<MemoryGrowthSource>,
     pub state: IndicatorState,
 }
 
 #[derive(Debug, Clone)]
 pub enum MemoryGrowthMessage {
-    Growth(Result<Arc<MemoryGrowth>, <MemoryGrowth as Source>::SourceError>),
+    Growth(Result<Arc<MemoryGrowth>, <MemoryGrowthSource as Source>::SourceError>),
     State(NodeStateMessage),
 }
 
@@ -225,14 +225,14 @@ impl PanelNode for MemoryGrowthTrend {
     ) -> Subscription<MemoryGrowthMessage> {
         match self.state.liveness(parent_state) {
             Liveness::Closed => Subscription::none(),
-            Liveness::Open | Liveness::Shown => polled_subscription::<MemoryGrowth>(
-                config
+            Liveness::Open | Liveness::Shown => polled_subscription(MemoryGrowthSource {
+                trend_config: config
                     .panel_menus
                     .hardware
                     .memory_board
                     .growth_trend
                     .clone(),
-            )
+            })
             .map(MemoryGrowthMessage::Growth),
         }
     }
@@ -240,7 +240,7 @@ impl PanelNode for MemoryGrowthTrend {
 
 impl CardedNode for MemoryGrowthTrend {
     fn name(&self) -> NodeName {
-        NodeName::fixed(MemoryGrowth::NAME)
+        NodeName::fixed(MemoryGrowthSource::NAME)
     }
 
     fn hover_card<'node>(

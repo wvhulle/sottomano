@@ -33,18 +33,17 @@ use sottomano_surfaces::{
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::menu_row_metrics::menu_metrics,
 };
-use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::OnBus;
 use sottomano_toml_config::{Config, SecretPaths, secrets::StoredSecret};
 
 use self::{
     article::WallpaperArticleLink,
     photo_credit::WallpaperPhoto,
     place::WallpaperPlaceName,
-    wallpaper_lookup::{Lookup, WallpaperLookup},
+    wallpaper_lookup::{Lookup, WallpaperLookup, WallpaperLookupSource},
 };
 
 pub struct WallpaperGroup {
-    pub lookup: LatestSourceValue<Lookup>,
+    pub lookup: LatestSourceValue<WallpaperLookupSource>,
     pub unsplash_key: StoredSecret,
     pub wallpaper_lookup: WallpaperLookup,
     pub wallpaper_place: WallpaperPlaceName,
@@ -56,7 +55,7 @@ pub struct WallpaperGroup {
 
 #[derive(Debug, Clone)]
 pub enum WallpaperMessage {
-    Lookup(Box<Result<Arc<Lookup>, <Lookup as Source>::SourceError>>),
+    Lookup(Box<Result<Arc<Lookup>, <WallpaperLookupSource as Source>::SourceError>>),
     WallpaperLookup(NodeStateMessage),
     WallpaperPlace(NodeStateMessage),
     WallpaperArticle(NodeStateMessage),
@@ -402,15 +401,12 @@ impl PanelNode for WallpaperGroup {
         if readers_live {
             self.system_bus
                 .subscription(|bus| {
-                    let subscription_key = unsplash_key.clone();
-                    let unsplash_key = subscription_key.clone();
-                    pushed_subscription::<Lookup>(OnBus {
-                        bus,
-                        inputs: unsplash_key,
+                    pushed_subscription(WallpaperLookupSource {
+                        system_bus: bus,
+                        key_file: unsplash_key.clone(),
                     })
-                    .with(subscription_key)
                 })
-                .map(|(_unsplash_key, delivery)| WallpaperMessage::Lookup(Box::new(delivery)))
+                .map(|delivery| WallpaperMessage::Lookup(Box::new(delivery)))
         } else {
             Subscription::none()
         }

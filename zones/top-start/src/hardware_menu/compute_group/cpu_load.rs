@@ -25,7 +25,10 @@ use sottomano_surfaces::{
     localized_text::localized_quantities::Quantity,
     shell_theme::{menu_row_metrics::menu_metrics, status_look::StatusLook},
 };
-use sottomano_system_readings::{Source, cpu_memory_compute::cpu_core_loads::CpuUsage};
+use sottomano_system_readings::{
+    Source,
+    cpu_memory_compute::cpu_core_loads::{CpuUsage, CpuUsageSource},
+};
 use sottomano_toml_config::{Config, severity::Severity};
 use uom::si::{f64::Ratio, ratio::percent};
 
@@ -42,13 +45,13 @@ pub(super) fn busy_level(busy: Ratio) -> Severity {
 }
 
 pub struct CpuLoad {
-    pub usage: LatestSourceValue<CpuUsage>,
+    pub usage: LatestSourceValue<CpuUsageSource>,
     pub state: IndicatorState,
 }
 
 #[derive(Debug, Clone)]
 pub enum CpuLoadMessage {
-    Usage(Result<Arc<CpuUsage>, <CpuUsage as Source>::SourceError>),
+    Usage(Result<Arc<CpuUsage>, <CpuUsageSource as Source>::SourceError>),
     State(NodeStateMessage),
 }
 
@@ -148,7 +151,7 @@ impl PanelNode for CpuLoad {
         match self.state.liveness(parent_state) {
             Liveness::Closed => Subscription::none(),
             Liveness::Shown | Liveness::Open => {
-                polled_subscription::<CpuUsage>(()).map(CpuLoadMessage::Usage)
+                polled_subscription(CpuUsageSource).map(CpuLoadMessage::Usage)
             }
         }
     }
@@ -156,7 +159,7 @@ impl PanelNode for CpuLoad {
 
 impl CardedNode for CpuLoad {
     fn name(&self) -> NodeName {
-        NodeName::fixed(CpuUsage::NAME)
+        NodeName::fixed(CpuUsageSource::NAME)
     }
 
     fn hover_card<'node>(

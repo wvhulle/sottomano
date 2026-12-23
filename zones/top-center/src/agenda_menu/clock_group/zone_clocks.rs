@@ -15,7 +15,7 @@ use sottomano_surfaces::{
 };
 use sottomano_toml_config::Config;
 
-use super::zone_clock::{ZoneClock, ZoneClockMessage, ZoneTime, zone_clock_name};
+use super::zone_clock::{ZoneClock, ZoneClockMessage, ZoneTimeSource, zone_clock_name};
 
 pub struct ZoneClocks {
     pub group: IndicatorGroupIdentity,
@@ -207,11 +207,13 @@ impl PanelNode for ZoneClocks {
                 .iter()
                 .filter(|zone_clock| zone_clock.state.liveness(parent_state) != Liveness::Closed)
                 .map(|zone_clock| {
-                    polled_subscription::<ZoneTime>(zone_clock.zone)
-                        .with(zone_clock.zone)
-                        .map(|(zone, delivery)| {
-                            ZoneClocksMessage::Instance(zone, ZoneClockMessage::Time(delivery))
-                        })
+                    polled_subscription(ZoneTimeSource {
+                        zone: zone_clock.zone,
+                    })
+                    .with(zone_clock.zone)
+                    .map(|(zone, delivery)| {
+                        ZoneClocksMessage::Instance(zone, ZoneClockMessage::Time(delivery))
+                    })
                 }),
         )
     }

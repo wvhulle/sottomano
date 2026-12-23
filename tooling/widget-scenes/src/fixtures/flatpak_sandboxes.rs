@@ -14,7 +14,6 @@ use sottomano_surfaces::{
 };
 use sottomano_system_ids::ProcessId;
 use sottomano_system_readings::{
-    container_family_snapshots::FamilyDetails,
     container_runtime_facts::{ContainerMemoryUse, ContainerStartTime},
     flatpak_sandboxes::{FlatpakBranch, FlatpakRuntime, FlatpakSandbox, FlatpakSandboxListing},
 };
@@ -53,28 +52,24 @@ pub fn seed(clock: Clock) -> MenuSeed {
         topic: GroupMenuTopic::Virtualization,
         position: Position::Top,
         families: vec![IndicatorGroupFamily::FlatpakSandboxes],
-        messages: [FlatpakSandboxesMessage::Detail(Ok(Arc::new(
-            FamilyDetails {
-                details: vec![
-                    flatpak_sandbox(
-                        HOVERED_INSTANCE_ID,
-                        "com.spotify.Client",
-                        ProcessId::known(72_310),
-                        ByteSize::mib(712),
-                        Duration::from_hours(3),
-                        clock,
-                    ),
-                    flatpak_sandbox(
-                        "2210043981",
-                        "org.gnome.Calculator",
-                        ProcessId::known(80_455),
-                        ByteSize::mib(96),
-                        Duration::from_mins(12),
-                        clock,
-                    ),
-                ],
-            },
-        )))]
+        messages: [FlatpakSandboxesMessage::Detail(Ok(Arc::new(vec![
+            flatpak_sandbox(
+                HOVERED_INSTANCE_ID,
+                "com.spotify.Client",
+                ProcessId::known(72_310),
+                ByteSize::mib(712),
+                Duration::from_hours(3),
+                clock,
+            ),
+            flatpak_sandbox(
+                "2210043981",
+                "org.gnome.Calculator",
+                ProcessId::known(80_455),
+                ByteSize::mib(96),
+                Duration::from_mins(12),
+                clock,
+            ),
+        ])))]
         .into_iter()
         .map(|message| {
             PanelMenusMessage::BottomEnd(BottomEndMessage::Virtualization(

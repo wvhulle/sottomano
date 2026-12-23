@@ -25,7 +25,9 @@ use sottomano_surfaces::{
 };
 use sottomano_system_readings::{
     Source,
-    media_playback_audio::pipewire_audio::{AudioGraph, DeviceDescription, UnchosenDefaults},
+    media_playback_audio::pipewire_audio::{
+        AudioGraph, AudioGraphSource, DeviceDescription, UnchosenDefaults,
+    },
 };
 use sottomano_toml_config::Config;
 
@@ -34,7 +36,7 @@ use crate::media_menu::audio_group::DefaultChannel;
 const AUDIO_STATE_GLYPH: Phosphor = Phosphor::Waveform(Weight::Regular);
 
 #[must_use]
-pub fn unchosen_defaults(audio: &LatestSourceValue<AudioGraph>) -> UnchosenDefaults {
+pub fn unchosen_defaults(audio: &LatestSourceValue<AudioGraphSource>) -> UnchosenDefaults {
     audio
         .get()
         .map_or(UnchosenDefaults::Neither, AudioGraph::unchosen_defaults)
@@ -55,7 +57,7 @@ pub struct AudioConnection {
 
 impl PanelNode for AudioConnection {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<AudioGraph>;
+    type FromParent<'parent> = &'parent LatestSourceValue<AudioGraphSource>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -68,7 +70,7 @@ impl PanelNode for AudioConnection {
     ) -> Element<'node, NodeStateMessage> {
         fn value_view<'node>(
             config: &'node Config,
-            audio: &'node LatestSourceValue<AudioGraph>,
+            audio: &'node LatestSourceValue<AudioGraphSource>,
         ) -> Element<'node, NodeStateMessage> {
             NodeValue::from(audio).view(config, |graph| match graph.unchosen_defaults() {
                 UnchosenDefaults::Neither => Space::new().into(),
@@ -80,7 +82,7 @@ impl PanelNode for AudioConnection {
 
         fn icon_view<'node>(
             config: &Config,
-            audio: &LatestSourceValue<AudioGraph>,
+            audio: &LatestSourceValue<AudioGraphSource>,
         ) -> Element<'node, NodeStateMessage> {
             let failed = status_glyph(
                 IconGlyph::from(AUDIO_STATE_GLYPH),
@@ -127,7 +129,7 @@ impl PanelNode for AudioConnection {
 
 impl CardedNode for AudioConnection {
     fn name(&self) -> NodeName {
-        NodeName::fixed(AudioGraph::NAME)
+        NodeName::fixed(AudioGraphSource::NAME)
     }
 
     fn hover_card<'node>(

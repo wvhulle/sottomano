@@ -12,7 +12,6 @@ use sottomano_system_ids::ProcessId;
 use crate::{
     PushedSource, Source,
     blocking_background_work::blocking_poll,
-    container_family_snapshots::{FamilyDetails, FamilyListings},
     container_runtime_facts::{ContainerMemoryUse, ContainerStartTime},
     source_loops::{ChangeTriggerStreams, ChangeWatchFailure, ExitWatchedReading},
     system_protocol_clients::{
@@ -33,17 +32,20 @@ pub struct FlatpakProbe {
     pub running_count: usize,
 }
 
-impl Source for FlatpakProbe {
+#[derive(Debug, Clone, Hash)]
+pub struct FlatpakProbeSource;
+
+impl Source for FlatpakProbeSource {
+    type Value = FlatpakProbe;
     type SourceError = FileReadError;
-    type SourceInputs = ();
 
     const NAME: &'static str = "Flatpak instance presence";
 }
 
-impl PushedSource for FlatpakProbe {
+impl PushedSource for FlatpakProbeSource {
     fn pushed_values(
-        (): Self::SourceInputs,
-    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        self,
+    ) -> impl FusedStream<Item = Result<FlatpakProbe, Self::SourceError>> + Send + 'static {
         flatpak_instance_changes()
             .exit_or_triggered_rereads(|| {
                 blocking_poll(|| {
@@ -147,29 +149,31 @@ pub struct FlatpakSandboxListing {
     pub instance_id: String,
 }
 
-impl Source for FamilyListings<FlatpakSandboxListing> {
+#[derive(Debug, Clone, Hash)]
+pub struct FlatpakSandboxListingsSource;
+
+impl Source for FlatpakSandboxListingsSource {
+    type Value = Vec<FlatpakSandboxListing>;
     type SourceError = FileReadError;
-    type SourceInputs = ();
 
     const NAME: &'static str = "Flatpak app ids";
 }
 
-impl PushedSource for FamilyListings<FlatpakSandboxListing> {
+impl PushedSource for FlatpakSandboxListingsSource {
     fn pushed_values(
-        (): Self::SourceInputs,
-    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        self,
+    ) -> impl FusedStream<Item = Result<Vec<FlatpakSandboxListing>, Self::SourceError>> + Send + 'static
+    {
         flatpak_instance_changes()
             .exit_or_triggered_rereads(|| {
                 blocking_poll(|| {
                     let sandboxes = live_sandboxes()?;
                     Ok(ExitWatchedReading {
                         live_processes: sandbox_processes(&sandboxes),
-                        sample: FamilyListings {
-                            listings: sandboxes
-                                .into_iter()
-                                .map(|sandbox| sandbox.listing)
-                                .collect(),
-                        },
+                        sample: sandboxes
+                            .into_iter()
+                            .map(|sandbox| sandbox.listing)
+                            .collect(),
                     })
                 })
             })
@@ -199,26 +203,28 @@ pub enum FlatpakBranch {
     Unstated,
 }
 
-impl Source for FamilyDetails<FlatpakSandbox> {
+#[derive(Debug, Clone, Hash)]
+pub struct FlatpakSandboxesSource;
+
+impl Source for FlatpakSandboxesSource {
+    type Value = Vec<FlatpakSandbox>;
     type SourceError = FileReadError;
-    type SourceInputs = ();
 
     const NAME: &'static str = "Flatpak sandboxes";
 }
 
-impl PushedSource for FamilyDetails<FlatpakSandbox> {
+impl PushedSource for FlatpakSandboxesSource {
     fn pushed_values(
-        (): Self::SourceInputs,
-    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        self,
+    ) -> impl FusedStream<Item = Result<Vec<FlatpakSandbox>, Self::SourceError>> + Send + 'static
+    {
         flatpak_instance_changes()
             .exit_or_triggered_rereads(|| {
                 blocking_poll(|| {
                     let sandboxes = live_sandboxes()?;
                     Ok(ExitWatchedReading {
                         live_processes: sandbox_processes(&sandboxes),
-                        sample: FamilyDetails {
-                            details: sandboxes.into_iter().map(FlatpakSandbox::from).collect(),
-                        },
+                        sample: sandboxes.into_iter().map(FlatpakSandbox::from).collect(),
                     })
                 })
             })

@@ -86,23 +86,25 @@ impl FilesystemUsage {
     }
 }
 
-impl Source for FilesystemUsage {
+#[derive(Debug, Clone, Hash)]
+pub struct FilesystemUsageSource {
+    pub filesystem_mount: FilesystemMount,
+}
+
+impl Source for FilesystemUsageSource {
+    type Value = FilesystemUsage;
     type SourceError = FileReadError;
-    type SourceInputs = FilesystemMount;
 
     const NAME: &'static str = "Disk usage";
 }
 
-impl PolledSource for FilesystemUsage {
+impl PolledSource for FilesystemUsageSource {
     const POLL_PERIOD: Duration = FILESYSTEM_USAGE_POLLING;
 
     type PollState = ();
 
-    async fn poll(
-        inputs: &Self::SourceInputs,
-        _poll_state: &mut (),
-    ) -> Result<Self, Self::SourceError> {
-        let mount: Self::SourceInputs = inputs.clone();
+    async fn poll(&self, _poll_state: &mut ()) -> Result<FilesystemUsage, Self::SourceError> {
+        let mount = self.filesystem_mount.clone();
         blocking_poll(move || read_filesystem_usage(mount.clone())).await
     }
 }

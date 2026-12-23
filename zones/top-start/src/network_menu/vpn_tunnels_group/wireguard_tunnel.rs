@@ -28,9 +28,9 @@ use sottomano_system_readings::{
     Source,
     network_connectivity::{
         network_manager_proxies::NmConnectionSwitch,
-        wireguard_tunnels::{Tunnel, TunnelAddress, Wireguard},
+        wireguard_tunnels::{Tunnel, TunnelAddress, TunnelAddressSource, WireguardSource},
     },
-    system_protocol_clients::dbus_desktop_buses::{OnBus, SystemBus},
+    system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
 use sottomano_toml_config::Config;
 
@@ -41,7 +41,7 @@ use super::tunnel_cards::{
 
 pub struct WireguardTunnel {
     pub tunnel: Tunnel,
-    pub tunnel_address: LatestSourceValue<TunnelAddress>,
+    pub tunnel_address: LatestSourceValue<TunnelAddressSource>,
     pub state: IndicatorState,
     pub system_bus: BusLink<SystemBus>,
 }
@@ -49,7 +49,7 @@ pub struct WireguardTunnel {
 #[derive(Debug, Clone)]
 pub enum WireguardTunnelMessage {
     Switch(NmConnectionSwitch),
-    Address(Result<Arc<TunnelAddress>, <TunnelAddress as Source>::SourceError>),
+    Address(Result<Arc<TunnelAddress>, <TunnelAddressSource as Source>::SourceError>),
     State(NodeStateMessage),
 }
 
@@ -76,7 +76,7 @@ impl WireguardTunnel {
     fn value_view<'node>(
         &'node self,
         config: &'node Config,
-        wireguard: &'node LatestSourceValue<Wireguard>,
+        wireguard: &'node LatestSourceValue<WireguardSource>,
         gestures: &NodeGestures<'node, WireguardTunnelMessage>,
     ) -> Element<'node, WireguardTunnelMessage> {
         NodeValue::from(wireguard).view(config, |_| {
@@ -92,7 +92,7 @@ impl WireguardTunnel {
 
 impl PanelNode for WireguardTunnel {
     type Message = WireguardTunnelMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<Wireguard>;
+    type FromParent<'parent> = &'parent LatestSourceValue<WireguardSource>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn gestures<'node>(
@@ -194,12 +194,12 @@ impl PanelNode for WireguardTunnel {
             Liveness::Open => self
                 .system_bus
                 .subscription(|bus| {
-                    let subscription_key = self.tunnel.interface.clone();
-                    let inputs = subscription_key.clone();
-                    pushed_subscription::<TunnelAddress>(OnBus { bus, inputs })
-                        .with(subscription_key)
+                    pushed_subscription(TunnelAddressSource {
+                        system_bus: bus,
+                        tunnel_name: self.tunnel.interface.clone(),
+                    })
                 })
-                .map(|(_, delivery)| WireguardTunnelMessage::Address(delivery)),
+                .map(WireguardTunnelMessage::Address),
             Liveness::Shown | Liveness::Closed => Subscription::none(),
         }
     }

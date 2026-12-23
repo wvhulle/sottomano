@@ -10,7 +10,7 @@ use sottomano_surfaces::{
     localized_text::localized_quantities::Quantity,
 };
 use sottomano_system_readings::network_connectivity::{
-    icmp_gateway_latency::{GatewayLatencies, RoutedGateways},
+    icmp_gateway_latency::{GatewayLatencies, GatewayLatenciesSource, RoutedGatewaysSource},
     network_manager_proxies::{AddressAssignment, AddressBlock, RouterGateway},
     sysfs_interface_faults::InterfaceFaultCounters,
 };
@@ -21,8 +21,8 @@ use crate::network_menu::echo_probe_window_rows::probe_window_section;
 
 #[derive(Clone, Copy)]
 pub struct GatewayReadings<'parent> {
-    pub routed_gateways: &'parent LatestSourceValue<RoutedGateways>,
-    pub gateway_latencies: &'parent LatestSourceValue<GatewayLatencies>,
+    pub routed_gateways: &'parent LatestSourceValue<RoutedGatewaysSource>,
+    pub gateway_latencies: &'parent LatestSourceValue<GatewayLatenciesSource>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

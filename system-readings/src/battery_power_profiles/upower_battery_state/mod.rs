@@ -125,17 +125,20 @@ pub enum ChargerSupply {
     NoChargerOnline,
 }
 
-impl Source for ChargerSupply {
+#[derive(Debug, Clone, Hash)]
+pub struct ChargerSupplySource;
+
+impl Source for ChargerSupplySource {
+    type Value = ChargerSupply;
     type SourceError = FileReadError;
-    type SourceInputs = ();
 
     const NAME: &'static str = "Charger";
 }
 
-impl PushedSource for ChargerSupply {
+impl PushedSource for ChargerSupplySource {
     fn pushed_values(
-        (): Self::SourceInputs,
-    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        self,
+    ) -> impl FusedStream<Item = Result<ChargerSupply, Self::SourceError>> + Send + 'static {
         device_events(POWER_SUPPLY_SUBSYSTEM)
             .triggered_rereads(|| {
                 blocking_poll(|| {
@@ -214,16 +217,19 @@ impl Battery {
     }
 }
 
-impl Source for Battery {
+#[derive(Debug, Clone, Hash)]
+pub struct BatterySource {
+    pub system_bus: SystemBus,
+}
+
+impl Source for BatterySource {
+    type Value = Battery;
     type SourceError = FileReadError;
-    type SourceInputs = SystemBus;
 
     const NAME: &'static str = "Battery";
 
-    fn gate(
-        inputs: &Self::SourceInputs,
-    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
-        let system_bus: SystemBus = inputs.clone();
+    fn gate(&self) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        let system_bus = self.system_bus.clone();
         let system = system_bus.connection;
         present(system.clone()).map(|availability| match availability {
             Availability::Available => Ok(()),
@@ -232,13 +238,13 @@ impl Source for Battery {
     }
 }
 
-impl PushPolledSource for Battery {
+impl PushPolledSource for BatterySource {
     type PollState = ();
 
     fn change_triggers(
-        inputs: &Self::SourceInputs,
+        &self,
     ) -> impl FusedStream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
-        let system_bus: SystemBus = inputs.clone();
+        let system_bus = self.system_bus.clone();
         let system = system_bus.connection;
         supply_state_changes(system.clone())
             .map_err(ChangeWatchFailure::from)
@@ -246,14 +252,11 @@ impl PushPolledSource for Battery {
             .fuse()
     }
 
-    async fn poll(
-        _inputs: &Self::SourceInputs,
-        _poll_state: &mut (),
-    ) -> Result<Self, Self::SourceError> {
+    async fn poll(&self, _poll_state: &mut ()) -> Result<Battery, Self::SourceError> {
         blocking_poll(read_battery).await
     }
 
-    fn poll_period(&self) -> Duration {
+    fn poll_period(_value: &Self::Value) -> Duration {
         BATTERY_POLLING
     }
 }

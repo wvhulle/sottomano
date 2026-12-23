@@ -8,7 +8,7 @@ use sottomano_surfaces::{
     indicator_group_identity::{IndicatorGroupFamily, NodeName},
 };
 use sottomano_system_readings::{
-    host_machine_identity::udev_hardware_identity::HostHardware,
+    host_machine_identity::udev_hardware_identity::HostHardwareSource,
     system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
 use sottomano_toml_config::Config;
@@ -26,7 +26,7 @@ pub mod power_group;
 
 pub struct HardwareMenu {
     pub system_bus: BusLink<SystemBus>,
-    pub host_hardware: LatestSourceValue<HostHardware>,
+    pub host_hardware: LatestSourceValue<HostHardwareSource>,
     pub power_group: PowerGroup,
     pub compute_group: ComputeGroup,
     pub memory_board_group: MemoryBoardGroup,

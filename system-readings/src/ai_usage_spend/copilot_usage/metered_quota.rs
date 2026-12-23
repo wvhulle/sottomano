@@ -11,10 +11,7 @@ use super::{
 use crate::{
     PolledSource, Source,
     ai_usage_spend::{subscription_plan::SubscriptionPlan, usage_quota::Quota},
-    system_protocol_clients::{
-        dbus_desktop_buses::{OnBus, SystemBus},
-        http_json_client::HttpJsonClient,
-    },
+    system_protocol_clients::{dbus_desktop_buses::SystemBus, http_json_client::HttpJsonClient},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -40,38 +37,34 @@ impl CopilotMetered {
     }
 }
 
-impl Source for CopilotMetered {
+#[derive(Debug, Clone, Hash)]
+pub struct CopilotMeteredSource {
+    pub system_bus: SystemBus,
+    pub key_file: PathBuf,
+}
+
+impl Source for CopilotMeteredSource {
+    type Value = CopilotMetered;
     type SourceError = Error;
-    type SourceInputs = OnBus<SystemBus, PathBuf>;
 
     const NAME: &'static str = "Copilot quota";
 
-    fn gate(
-        account: &Self::SourceInputs,
-    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
-        plan_online_gate(account, CopilotPlan::Metered)
+    fn gate(&self) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        plan_online_gate(&self.system_bus, &self.key_file, CopilotPlan::Metered)
     }
 }
 
-impl PolledSource for CopilotMetered {
+impl PolledSource for CopilotMeteredSource {
     const POLL_PERIOD: Duration = USER_POLLING;
 
     type PollState = HttpJsonClient;
 
     async fn poll(
-        account: &Self::SourceInputs,
+        &self,
         http_client: &mut HttpJsonClient,
-    ) -> Result<Self, Self::SourceError> {
-        Self::poll(http_client.clone(), account.clone()).await
-    }
-}
-
-impl CopilotMetered {
-    async fn poll(
-        http_client: HttpJsonClient,
-        key: OnBus<SystemBus, PathBuf>,
-    ) -> Result<Self, Error> {
-        let info = user_info(&http_client, &key.inputs).await?;
+    ) -> Result<CopilotMetered, Self::SourceError> {
+        let http_client = http_client.clone();
+        let info = user_info(&http_client, &self.key_file).await?;
         let MeteredQuota { snapshot, label } = info.metered_quota().ok_or(Error::NoQuota)?;
         Ok(CopilotMetered {
             plan: info.plan(),

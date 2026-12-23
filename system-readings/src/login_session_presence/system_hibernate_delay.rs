@@ -44,17 +44,20 @@ impl From<io::Error> for HibernateDelayReadError {
     }
 }
 
-impl Source for HibernateDelay {
+#[derive(Debug, Clone, Hash)]
+pub struct HibernateDelaySource;
+
+impl Source for HibernateDelaySource {
+    type Value = HibernateDelay;
     type SourceError = HibernateDelayReadError;
-    type SourceInputs = ();
 
     const NAME: &'static str = "Hibernate delay";
 }
 
-impl PushedSource for HibernateDelay {
+impl PushedSource for HibernateDelaySource {
     fn pushed_values(
-        (): Self::SourceInputs,
-    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        self,
+    ) -> impl FusedStream<Item = Result<HibernateDelay, Self::SourceError>> + Send + 'static {
         changes(
             DROP_IN_DIRECTORIES_BY_PRECEDENCE
                 .into_iter()

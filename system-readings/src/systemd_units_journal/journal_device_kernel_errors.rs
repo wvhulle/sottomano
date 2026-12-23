@@ -72,17 +72,21 @@ pub struct DeviceKernelErrors {
     pub errors: Vec<DeviceKernelError>,
 }
 
-impl Source for DeviceKernelErrors {
+#[derive(Debug, Clone, Hash)]
+pub struct DeviceKernelErrorsSource;
+
+impl Source for DeviceKernelErrorsSource {
+    type Value = DeviceKernelErrors;
     type SourceError = JournalFollowError;
-    type SourceInputs = ();
 
     const NAME: &'static str = "Kernel messages";
 }
 
-impl PushedSource for DeviceKernelErrors {
+impl PushedSource for DeviceKernelErrorsSource {
     fn pushed_values(
-        (): Self::SourceInputs,
-    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        self,
+    ) -> impl FusedStream<Item = Result<DeviceKernelErrors, Self::SourceError>> + Send + 'static
+    {
         journal_windows::<DeviceKernelError>(())
             .map(|window| window.map(|errors| DeviceKernelErrors { errors }))
             .fuse()

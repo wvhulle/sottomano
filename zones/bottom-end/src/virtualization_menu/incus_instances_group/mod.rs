@@ -5,7 +5,12 @@ use sottomano_surfaces::{
     background_runtime::background_work::{polled_subscription, pushed_subscription},
     hover_cards::hover_card_body::shown_hover_card::HoverCard,
 };
-use sottomano_system_readings::Source;
+use sottomano_system_readings::{
+    Source,
+    incus_instances::{
+        DaemonInstanceListingsSource, DaemonInstancesSource, InstanceDaemonProbeSource,
+    },
+};
 
 mod incus_instance_row;
 
@@ -36,7 +41,6 @@ use sottomano_surfaces::{
 };
 use sottomano_system_readings::{
     backing_service_availability::Availability,
-    container_family_snapshots::{FamilyDetails, FamilyListings},
     incus_instances::{DaemonInstance, DaemonInstanceListing, InstanceDaemon, InstanceDaemonProbe},
 };
 use sottomano_toml_config::Config;
@@ -47,10 +51,9 @@ use super::{engine_containers::engine_failure_label, reconciled_rows::reconciled
 const WATCHED_DAEMONS: [InstanceDaemon; 2] = [InstanceDaemon::Incus, InstanceDaemon::Lxd];
 
 pub struct IncusInstancesGroup {
-    pub probes: BTreeMap<InstanceDaemon, LatestSourceValue<InstanceDaemonProbe>>,
-    pub listings:
-        BTreeMap<InstanceDaemon, LatestSourceValue<FamilyListings<DaemonInstanceListing>>>,
-    pub details: BTreeMap<InstanceDaemon, LatestSourceValue<FamilyDetails<DaemonInstance>>>,
+    pub probes: BTreeMap<InstanceDaemon, LatestSourceValue<InstanceDaemonProbeSource>>,
+    pub listings: BTreeMap<InstanceDaemon, LatestSourceValue<DaemonInstanceListingsSource>>,
+    pub details: BTreeMap<InstanceDaemon, LatestSourceValue<DaemonInstancesSource>>,
     pub instances: BTreeMap<String, IncusInstanceRow>,
     pub restored: RestoredStates,
     pub state: GroupState,
@@ -60,21 +63,18 @@ pub struct IncusInstancesGroup {
 pub enum IncusInstancesMessage {
     Probe(
         InstanceDaemon,
-        Result<Arc<InstanceDaemonProbe>, <InstanceDaemonProbe as Source>::SourceError>,
+        Result<Arc<InstanceDaemonProbe>, <InstanceDaemonProbeSource as Source>::SourceError>,
     ),
     Listings(
         InstanceDaemon,
         Result<
-            Arc<FamilyListings<DaemonInstanceListing>>,
-            <FamilyListings<DaemonInstanceListing> as Source>::SourceError,
+            Arc<Vec<DaemonInstanceListing>>,
+            <DaemonInstanceListingsSource as Source>::SourceError,
         >,
     ),
     Details(
         InstanceDaemon,
-        Result<
-            Arc<FamilyDetails<DaemonInstance>>,
-            <FamilyDetails<DaemonInstance> as Source>::SourceError,
-        >,
+        Result<Arc<Vec<DaemonInstance>>, <DaemonInstancesSource as Source>::SourceError>,
     ),
     Instance(String, IncusInstanceMessage),
     State(NodeStateMessage),
@@ -140,7 +140,6 @@ impl IncusInstancesGroup {
             && let Some(instances) = details.get()
         {
             return instances
-                .details
                 .iter()
                 .cloned()
                 .map(|instance| IncusRecord::Detailed {
@@ -166,7 +165,6 @@ impl IncusInstancesGroup {
                 listings @ (LatestSourceValue::Current { value, .. }
                 | LatestSourceValue::Stale { value, .. }),
             ) => value
-                .listings
                 .iter()
                 .cloned()
                 .map(|listing| IncusRecord::Listed {
@@ -380,18 +378,18 @@ impl PanelNode for IncusInstancesGroup {
             || rows_liveness().any(|liveness| liveness == Liveness::Open);
         Subscription::batch(WATCHED_DAEMONS.into_iter().flat_map(|instance_daemon| {
             [
-                pushed_subscription::<InstanceDaemonProbe>(instance_daemon)
+                pushed_subscription(InstanceDaemonProbeSource { instance_daemon })
                     .with(instance_daemon)
                     .map(|(key, fetch)| IncusInstancesMessage::Probe(key, fetch)),
                 if listed {
-                    polled_subscription::<FamilyListings<DaemonInstanceListing>>(instance_daemon)
+                    polled_subscription(DaemonInstanceListingsSource { instance_daemon })
                         .with(instance_daemon)
                         .map(|(key, fetch)| IncusInstancesMessage::Listings(key, fetch))
                 } else {
                     Subscription::none()
                 },
                 if detailed {
-                    polled_subscription::<FamilyDetails<DaemonInstance>>(instance_daemon)
+                    polled_subscription(DaemonInstancesSource { instance_daemon })
                         .with(instance_daemon)
                         .map(|(key, fetch)| IncusInstancesMessage::Details(key, fetch))
                 } else {

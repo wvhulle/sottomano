@@ -29,7 +29,7 @@ use sottomano_surfaces::{
     shell_theme::{menu_row_metrics::menu_metrics, status_look::StatusLook},
 };
 use sottomano_system_readings::ai_usage_spend::llama_server_slots::{
-    LlamaServer, LlamaSlot, SlotAssignment, SlotWork,
+    LlamaServer, LlamaServerSource, LlamaSlot, SlotAssignment, SlotWork,
 };
 use sottomano_toml_config::Config;
 use uom::si::f64::Ratio;
@@ -80,7 +80,7 @@ pub struct ContextFillRow {
 
 impl PanelNode for ContextFillRow {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<LlamaServer>;
+    type FromParent<'parent> = &'parent LatestSourceValue<LlamaServerSource>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(

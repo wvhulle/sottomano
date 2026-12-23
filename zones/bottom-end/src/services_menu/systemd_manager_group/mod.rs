@@ -3,8 +3,11 @@ use std::sync::Arc;
 use corredo::engagement::Engagement;
 use sottomano_panel_nodes::group_indicators::node_tree::{BusLink, CardedNode};
 use sottomano_surfaces::background_runtime::background_work::pushed_subscription;
-use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::{
-    SessionBus, SystemBus,
+use sottomano_system_readings::{
+    system_protocol_clients::dbus_desktop_buses::{SessionBus, SystemBus},
+    systemd_units_journal::{
+        boot_timeline::BootTimelineSource, journal_previous_shutdown::LastShutdownSource,
+    },
 };
 mod boot_rows;
 mod boot_timeline;
@@ -14,7 +17,7 @@ mod group_rows_view;
 mod last_shutdown;
 mod slow_jobs;
 
-use std::{borrow::Cow, time::Duration};
+use std::borrow::Cow;
 
 use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::{
@@ -44,8 +47,7 @@ use sottomano_system_readings::{
     Source,
     systemd_units_journal::{
         SystemdUnitScope,
-        boot_timeline::{BootTimeline, BootTimelineWatch, StartupSlowdownThresholds},
-        journal_previous_shutdown::LastShutdown,
+        boot_timeline::{BootTimeline, StartupSlowdownThresholds},
     },
 };
 use sottomano_toml_config::Config;
@@ -69,14 +71,8 @@ fn unit_toast_key(row_name: Cow<'static, str>, unit_name: String) -> OngoingKey 
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-struct BootWatchSettings {
-    slow_unit: Duration,
-    slowdown_thresholds: StartupSlowdownThresholds,
-}
-
 pub struct SystemdManagerGroup {
-    pub boot: LatestSourceValue<BootTimeline>,
+    pub boot: LatestSourceValue<BootTimelineSource>,
     pub boot_duration: BootDuration,
     pub startup_units: StartupUnits,
     pub slow_system_jobs: SlowJobsRow,
@@ -91,7 +87,7 @@ pub struct SystemdManagerGroup {
 
 #[derive(Debug, Clone)]
 pub enum SystemdManagerMessage {
-    Boot(Result<Arc<BootTimeline>, <BootTimeline as Source>::SourceError>),
+    Boot(Result<Arc<BootTimeline>, <BootTimelineSource as Source>::SourceError>),
     BootDuration(NodeStateMessage),
     StartupUnits(NodeStateMessage),
     SlowSystemJobs(SlowJobsMessage),
@@ -143,7 +139,7 @@ impl Default for SystemdManagerGroup {
             boot_duration: BootDuration {
                 state: IndicatorState {
                     alerting: AlertDeclaration::Declared,
-                    ..row_state(BootTimeline::NAME)
+                    ..row_state(BootTimelineSource::NAME)
                 },
             },
             startup_units: StartupUnits {
@@ -160,7 +156,7 @@ impl Default for SystemdManagerGroup {
                 shutdown: LatestSourceValue::default(),
                 state: IndicatorState {
                     alerting: AlertDeclaration::Declared,
-                    ..row_state(LastShutdown::NAME)
+                    ..row_state(LastShutdownSource::NAME)
                 },
             },
             state,
@@ -397,24 +393,18 @@ impl PanelNode for SystemdManagerGroup {
             self.session_bus
                 .subscription(|session_bus| {
                     self.system_bus.subscription(|system_bus| {
-                        let subscription_key = BootWatchSettings {
+                        pushed_subscription(BootTimelineSource {
+                            session_bus,
+                            system_bus,
                             slow_unit: systemd_manager.slow_boot_unit,
                             slowdown_thresholds: StartupSlowdownThresholds {
                                 warning_percent: systemd_manager.slower_boot_warning_percent,
                                 critical_percent: systemd_manager.slower_boot_critical_percent,
                             },
-                        };
-                        let settings = subscription_key.clone();
-                        pushed_subscription::<BootTimeline>(BootTimelineWatch {
-                            session_bus,
-                            system_bus,
-                            slow_unit: settings.slow_unit,
-                            slowdown_thresholds: settings.slowdown_thresholds,
                         })
-                        .with(subscription_key)
                     })
                 })
-                .map(|(_settings, delivery)| SystemdManagerMessage::Boot(delivery))
+                .map(SystemdManagerMessage::Boot)
         } else {
             Subscription::none()
         };

@@ -43,7 +43,7 @@ use sottomano_system_readings::{
     system_protocol_clients::journal_follow::unexpired_events,
     systemd_units_journal::{
         SystemdUnitScope,
-        journal_coredumps::{CoredumpEntry, CoredumpOwner},
+        journal_coredumps::{CoredumpEntriesSource, CoredumpEntry, CoredumpOwner},
     },
 };
 use sottomano_toml_config::Config;
@@ -124,13 +124,13 @@ pub(super) fn coredump_log_section(entries: &[CoredumpEntry]) -> SectionBody {
 
 pub struct CoredumpLog {
     pub unit_scope: SystemdUnitScope,
-    pub entries: LatestSourceValue<Vec<CoredumpEntry>>,
+    pub entries: LatestSourceValue<CoredumpEntriesSource>,
     pub state: IndicatorState,
 }
 
 #[derive(Debug, Clone)]
 pub enum CoredumpLogMessage {
-    Entries(Result<Arc<Vec<CoredumpEntry>>, <Vec<CoredumpEntry> as Source>::SourceError>),
+    Entries(Result<Arc<Vec<CoredumpEntry>>, <CoredumpEntriesSource as Source>::SourceError>),
     OpenLog(TerminalCommand),
     State(NodeStateMessage),
 }
@@ -282,7 +282,7 @@ impl PanelNode for CoredumpLog {
         match self.state.liveness(parent_state) {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Shown => {
-                pushed_subscription::<Vec<CoredumpEntry>>(()).map(CoredumpLogMessage::Entries)
+                pushed_subscription(CoredumpEntriesSource).map(CoredumpLogMessage::Entries)
             }
         }
     }

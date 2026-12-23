@@ -1,9 +1,14 @@
 use std::sync::Arc;
 
 use corredo::engagement::Engagement;
-use situo_location_proxy::LocationUpdate;
 use sottomano_panel_nodes::group_indicators::node_tree::{BusLink, NodeValue};
-use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SystemBus;
+use sottomano_system_readings::{
+    system_protocol_clients::dbus_desktop_buses::SystemBus,
+    weather::{
+        open_meteo_pollen::PollenForecastSource, open_meteo_temperature::OutdoorTemperatureSource,
+        open_meteo_wind::WindSource, situo_location_fix::LocationUpdateSource,
+    },
+};
 mod allergen_levels;
 mod pollen;
 pub mod rain;
@@ -32,12 +37,7 @@ use sottomano_surfaces::{
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::menu_row_metrics::menu_metrics,
 };
-use sottomano_system_readings::{
-    Source,
-    weather::{
-        open_meteo_pollen::Pollen, open_meteo_temperature::Temperature, open_meteo_wind::Wind,
-    },
-};
+use sottomano_system_readings::{Source, weather::open_meteo_pollen::Pollen};
 use sottomano_toml_config::Config;
 
 use self::{
@@ -50,7 +50,7 @@ use self::{
 };
 
 pub struct WeatherGroup {
-    pub pollen: LatestSourceValue<Pollen>,
+    pub pollen: LatestSourceValue<PollenForecastSource>,
     pub weather_location: WeatherLocation,
     pub outside_temperature: OutsideTemperature,
     pub rain_outlook: RainOutlook,
@@ -64,7 +64,7 @@ pub struct WeatherGroup {
 #[derive(Debug, Clone)]
 pub enum WeatherMessage {
     LocationRenewed,
-    Pollen(Result<Arc<Pollen>, <Pollen as Source>::SourceError>),
+    Pollen(Result<Arc<Pollen>, <PollenForecastSource as Source>::SourceError>),
     WeatherLocation(NodeStateMessage),
     OutsideTemperature(OutsideTemperatureMessage),
     RainOutlook(RainOutlookMessage),
@@ -95,11 +95,11 @@ impl Default for WeatherGroup {
             system_bus: BusLink::Connecting,
             pollen: LatestSourceValue::default(),
             weather_location: WeatherLocation {
-                state: row_state(LocationUpdate::NAME),
+                state: row_state(LocationUpdateSource::NAME),
             },
             outside_temperature: OutsideTemperature {
                 temperature: LatestSourceValue::default(),
-                state: row_state(Temperature::NAME),
+                state: row_state(OutdoorTemperatureSource::NAME),
             },
             rain_outlook: RainOutlook {
                 rain: LatestSourceValue::default(),
@@ -108,11 +108,11 @@ impl Default for WeatherGroup {
             },
             wind_force: WindForce {
                 wind: LatestSourceValue::default(),
-                state: alerting_state(Wind::NAME),
+                state: alerting_state(WindSource::NAME),
             },
             allergen_levels: AllergenLevels::new(state.identity.clone()),
             pollen_source: PollenSource {
-                state: row_state(Pollen::NAME),
+                state: row_state(PollenForecastSource::NAME),
             },
             state,
         }
@@ -196,7 +196,7 @@ impl WeatherGroup {
     #[must_use]
     pub fn presence_of_weather_location(
         &self,
-        location: &LatestSourceValue<LocationUpdate>,
+        location: &LatestSourceValue<LocationUpdateSource>,
     ) -> Presence {
         match NodeValue::from(location) {
             NodeValue::Missing(cause) => cause.presence(),
@@ -208,7 +208,7 @@ impl WeatherGroup {
 impl PanelNode for WeatherGroup {
     type Message = WeatherMessage;
     type FromParent<'parent> = ();
-    type ParentState<'parent> = &'parent LatestSourceValue<LocationUpdate>;
+    type ParentState<'parent> = &'parent LatestSourceValue<LocationUpdateSource>;
 
     fn view<'node>(
         &'node self,

@@ -36,7 +36,7 @@ use sottomano_surfaces::{
 use sottomano_system_readings::{
     Source,
     systemd_units_journal::journal_previous_shutdown::{
-        JobResult, LastShutdown, StopOutcome, UnitStop,
+        JobResult, LastShutdown, LastShutdownSource, StopOutcome, UnitStop,
     },
 };
 use sottomano_toml_config::{Config, severity::Severity};
@@ -97,13 +97,13 @@ fn shutdown_severity(shutdown: &LastShutdown) -> Severity {
 }
 
 pub struct LastShutdownRow {
-    pub shutdown: LatestSourceValue<LastShutdown>,
+    pub shutdown: LatestSourceValue<LastShutdownSource>,
     pub state: IndicatorState,
 }
 
 #[derive(Debug, Clone)]
 pub enum LastShutdownMessage {
-    Shutdown(Result<Arc<LastShutdown>, <LastShutdown as Source>::SourceError>),
+    Shutdown(Result<Arc<LastShutdown>, <LastShutdownSource as Source>::SourceError>),
     OpenLog(TerminalCommand),
     State(NodeStateMessage),
 }
@@ -238,13 +238,13 @@ impl PanelNode for LastShutdownRow {
     ) -> Subscription<LastShutdownMessage> {
         match self.state.liveness(parent_state) {
             Liveness::Closed => Subscription::none(),
-            Liveness::Open | Liveness::Shown => pushed_subscription::<LastShutdown>(
-                config
+            Liveness::Open | Liveness::Shown => pushed_subscription(LastShutdownSource {
+                slow_stop: config
                     .panel_menus
                     .services
                     .systemd_manager
                     .slow_shutdown_stop,
-            )
+            })
             .map(LastShutdownMessage::Shutdown),
         }
     }
@@ -252,7 +252,7 @@ impl PanelNode for LastShutdownRow {
 
 impl CardedNode for LastShutdownRow {
     fn name(&self) -> NodeName {
-        NodeName::fixed(LastShutdown::NAME)
+        NodeName::fixed(LastShutdownSource::NAME)
     }
 
     fn hover_card<'node>(

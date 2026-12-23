@@ -102,17 +102,23 @@ pub struct ThroughputUplink {
     pub metering: Metering,
 }
 
-impl Source for ThroughputUplink {
+#[derive(Debug, Clone, Hash)]
+pub struct ThroughputUplinkSource {
+    pub system_bus: SystemBus,
+}
+
+impl Source for ThroughputUplinkSource {
+    type Value = ThroughputUplink;
     type SourceError = BusReadError;
-    type SourceInputs = SystemBus;
 
     const NAME: &'static str = "Uplink interfaces";
 }
 
-impl PushedSource for ThroughputUplink {
+impl PushedSource for ThroughputUplinkSource {
     fn pushed_values(
-        system_bus: SystemBus,
-    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        self,
+    ) -> impl FusedStream<Item = Result<ThroughputUplink, Self::SourceError>> + Send + 'static {
+        let system_bus = self.system_bus;
         nm_samples(
             system_bus.connection,
             network_manager_proxies::UPLINK_PROPERTIES,
@@ -130,22 +136,28 @@ impl PushedSource for ThroughputUplink {
     }
 }
 
-impl Source for InterfaceThroughput {
+#[derive(Debug, Clone, Hash)]
+pub struct InterfaceThroughputSource {
+    pub uplink: ThroughputUplink,
+}
+
+impl Source for InterfaceThroughputSource {
+    type Value = InterfaceThroughput;
     type SourceError = BusReadError;
-    type SourceInputs = ThroughputUplink;
 
     const NAME: &'static str = "Network throughput";
 }
 
-impl PolledSource for InterfaceThroughput {
+impl PolledSource for InterfaceThroughputSource {
     const POLL_PERIOD: Duration = SAMPLE_POLLING;
 
     type PollState = ThroughputSampler;
 
     fn poll(
-        uplink: &Self::SourceInputs,
+        &self,
         sampler: &mut ThroughputSampler,
-    ) -> impl Future<Output = Result<Self, Self::SourceError>> + Send {
+    ) -> impl Future<Output = Result<InterfaceThroughput, Self::SourceError>> + Send {
+        let uplink = &self.uplink;
         let current = capture(&uplink.interfaces);
         let (rates, peak) = match sampler {
             ThroughputSampler::Unsampled => (Rates::default(), Rates::default()),

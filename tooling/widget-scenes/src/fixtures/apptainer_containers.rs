@@ -14,12 +14,8 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
 };
 use sottomano_system_ids::ProcessId;
-use sottomano_system_readings::{
-    apptainer_containers::{
-        ApptainerContainer, ApptainerContainerListing, ApptainerImage, ContainedCommand,
-        ContainerOwner,
-    },
-    container_family_snapshots::FamilyDetails,
+use sottomano_system_readings::apptainer_containers::{
+    ApptainerContainer, ApptainerContainerListing, ApptainerImage, ContainedCommand, ContainerOwner,
 };
 use sottomano_toml_config::screen_edges::Position;
 
@@ -33,26 +29,24 @@ pub fn seed(clock: Clock) -> MenuSeed {
         topic: GroupMenuTopic::Virtualization,
         position: Position::Top,
         families: vec![IndicatorGroupFamily::ApptainerContainers],
-        messages: [ApptainerContainersMessage::Detail(Ok(Arc::new(
-            FamilyDetails {
-                details: vec![ApptainerContainer {
-                    listing: ApptainerContainerListing {
-                        runtime_pid: HOVERED_RUNTIME_PID,
-                        container_name: "pytorch_24.08".to_owned(),
-                    },
-                    runtime_title: "Apptainer runtime parent".to_owned(),
-                    image_file: ApptainerImage::LoopMounted(PathBuf::from(
-                        "/home/user/images/pytorch_24.08.sif",
-                    )),
-                    running_command: ContainedCommand::Running(
-                        "python3 train.py --epochs 40".to_owned(),
-                    ),
-                    owner: ContainerOwner::Account("user".to_owned()),
-                    started_at: clock.wall - Duration::from_mins(73),
-                    memory_in_use: ByteSize::mib(5_870),
-                }],
+        messages: [ApptainerContainersMessage::Detail(Ok(Arc::new(vec![
+            ApptainerContainer {
+                listing: ApptainerContainerListing {
+                    runtime_pid: HOVERED_RUNTIME_PID,
+                    container_name: "pytorch_24.08".to_owned(),
+                },
+                runtime_title: "Apptainer runtime parent".to_owned(),
+                image_file: ApptainerImage::LoopMounted(PathBuf::from(
+                    "/home/user/images/pytorch_24.08.sif",
+                )),
+                running_command: ContainedCommand::Running(
+                    "python3 train.py --epochs 40".to_owned(),
+                ),
+                owner: ContainerOwner::Account("user".to_owned()),
+                started_at: clock.wall - Duration::from_mins(73),
+                memory_in_use: ByteSize::mib(5_870),
             },
-        )))]
+        ])))]
         .into_iter()
         .map(|message| {
             PanelMenusMessage::BottomEnd(BottomEndMessage::Virtualization(

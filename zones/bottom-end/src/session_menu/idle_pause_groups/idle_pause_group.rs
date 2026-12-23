@@ -20,13 +20,13 @@ use sottomano_system_ids::ProcessId;
 use sottomano_system_readings::{
     Source,
     login_session_presence::{
-        compositor_idle_inhibition::CompositorIdleInhibition,
+        compositor_idle_inhibition::{CompositorIdleInhibition, CompositorIdleInhibitionSource},
         focus_time_ledger::ScreenEdge,
         idle_session_actions::{IdleAction, IdleStages},
-        kernel_sleep_obstacles::SleepObstacles,
-        screensaver_bus_idle_inhibitors::ScreenSaverInhibitors,
+        kernel_sleep_obstacles::{SleepObstacles, SleepObstaclesSource},
+        screensaver_bus_idle_inhibitors::{ScreenSaverInhibitors, ScreenSaverInhibitorsSource},
         session_power_actions::SessionAction,
-        system_hibernate_delay::HibernateDelay,
+        system_hibernate_delay::{HibernateDelay, HibernateDelaySource},
     },
     system_protocol_clients::dbus_desktop_buses::{SessionBus, SystemBus},
     systemd_units_journal::unit_active_state::UnitChangeFailure,
@@ -73,19 +73,24 @@ pub enum IdlePauseMessage {
     ExternalPowerStandbyLoaded(ExternalPowerStandby),
     ScreenPowerChangedByIdleAction(ScreenEdge),
     ScreenOffOverridden(ScreenOffOverride),
-    SleepObstacles(Box<Result<Arc<SleepObstacles>, <SleepObstacles as Source>::SourceError>>),
+    SleepObstacles(Box<Result<Arc<SleepObstacles>, <SleepObstaclesSource as Source>::SourceError>>),
     IdleInhibitors(
-        Box<Result<Arc<ScreenSaverInhibitors>, <ScreenSaverInhibitors as Source>::SourceError>>,
+        Box<
+            Result<
+                Arc<ScreenSaverInhibitors>,
+                <ScreenSaverInhibitorsSource as Source>::SourceError,
+            >,
+        >,
     ),
     IdleInhibition(
         Box<
             Result<
                 Arc<CompositorIdleInhibition>,
-                <CompositorIdleInhibition as Source>::SourceError,
+                <CompositorIdleInhibitionSource as Source>::SourceError,
             >,
         >,
     ),
-    HibernateDelay(Box<Result<Arc<HibernateDelay>, <HibernateDelay as Source>::SourceError>>),
+    HibernateDelay(Box<Result<Arc<HibernateDelay>, <HibernateDelaySource as Source>::SourceError>>),
     HibernateDelayApplied(Result<(), UnitChangeFailure>),
     TimeoutPersisted(IdleAction, ControlMessage),
     Timeline(NodeStateMessage),

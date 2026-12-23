@@ -26,7 +26,7 @@ use sottomano_surfaces::{
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::portable_media_devices::{
-    DeviceStorageAccess, PortableMediaDevice, PortableMediaDevices,
+    DeviceStorageAccess, PortableMediaDevice, PortableMediaDevicesSource,
 };
 use sottomano_toml_config::Config;
 
@@ -125,7 +125,7 @@ impl PortableDeviceCard {
 
     pub fn rows_view<'node>(
         &'node self,
-        devices: &'node LatestSourceValue<PortableMediaDevices>,
+        devices: &'node LatestSourceValue<PortableMediaDevicesSource>,
         config: &'node Config,
         clock: Clock,
         layout: MenuRowLayout,
@@ -142,7 +142,7 @@ impl PortableDeviceCard {
 
     fn placed_rows<'node, Placed>(
         &'node self,
-        devices: &'node LatestSourceValue<PortableMediaDevices>,
+        devices: &'node LatestSourceValue<PortableMediaDevicesSource>,
         config: &'node Config,
         clock: Clock,
         place: DrawPlacement,
@@ -176,7 +176,7 @@ impl PortableDeviceCard {
 
 impl PanelNode for PortableDeviceCard {
     type Message = PortableDeviceMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<PortableMediaDevices>;
+    type FromParent<'parent> = &'parent LatestSourceValue<PortableMediaDevicesSource>;
     type ParentState<'parent> = ();
 
     fn view<'node>(
@@ -271,7 +271,7 @@ impl PortableDeviceCard {
 
     pub fn card(
         &self,
-        devices: &LatestSourceValue<PortableMediaDevices>,
+        devices: &LatestSourceValue<PortableMediaDevicesSource>,
         config: &Config,
         clock: Clock,
         row: &NodeName,

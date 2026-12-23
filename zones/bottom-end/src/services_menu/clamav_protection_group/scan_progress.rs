@@ -22,14 +22,17 @@ use sottomano_surfaces::{
         themed_text::panel_text,
     },
 };
+use sottomano_system_readings::clamav_protection::{
+    lazaret_dbus_manual_scan::ManualScanSource, lazaret_dbus_scheduled_scan::ScheduledScanSource,
+};
 use sottomano_toml_config::{Config, severity::Severity};
 
 pub const SCAN_PROGRESS_NAME: &str = "Scan";
 
 #[derive(Clone, Copy)]
 pub struct ScanReadings<'parent> {
-    pub manual_scan: &'parent LatestSourceValue<ManualScan>,
-    pub scheduled_scan: &'parent LatestSourceValue<ScheduledScan>,
+    pub manual_scan: &'parent LatestSourceValue<ManualScanSource>,
+    pub scheduled_scan: &'parent LatestSourceValue<ScheduledScanSource>,
 }
 
 pub struct ScanProgressIndicator {

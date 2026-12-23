@@ -7,20 +7,14 @@ use sottomano_system_readings::{
 use sottomano_toml_config::secrets::StoredSecret;
 
 use crate::{
-    background_runtime::clock::Clock,
+    background_runtime::{background_work::SourceDelivery, clock::Clock},
     hover_cards::hover_card_body::{Section, SectionBadge, SectionBody},
 };
 
 pub enum CommandOutcome<S: Source> {
-    Applied {
-        expected_value: Arc<S>,
-    },
-    Refused {
-        refusal: S::SourceError,
-    },
-    Reread {
-        reread_outcome: Result<Arc<S>, S::SourceError>,
-    },
+    Applied { expected_value: Arc<S::Value> },
+    Refused { refusal: S::SourceError },
+    Reread { reread_outcome: SourceDelivery<S> },
 }
 
 #[derive(Default, Debug, Clone)]
@@ -32,19 +26,19 @@ pub enum LatestSourceValue<S: Source> {
     Failed(S::SourceError),
     #[non_exhaustive]
     Current {
-        value: Arc<S>,
+        value: Arc<S::Value>,
         badge: SectionBadge,
     },
     #[non_exhaustive]
     Stale {
-        value: Arc<S>,
+        value: Arc<S::Value>,
         badge: SectionBadge,
         error: S::SourceError,
     },
 }
 
 impl<S: PolledSource> LatestSourceValue<S> {
-    pub fn receive_polled(&mut self, outcome: Result<Arc<S>, S::SourceError>, clock: Clock) {
+    pub fn receive_polled(&mut self, outcome: SourceDelivery<S>, clock: Clock) {
         *self = take(self).received(outcome, |_| SectionBadge::Poll {
             period: S::POLL_PERIOD,
             received_at: clock.instant,
@@ -53,15 +47,18 @@ impl<S: PolledSource> LatestSourceValue<S> {
 }
 
 impl<S: PushedSource> LatestSourceValue<S> {
-    pub fn receive_pushed(&mut self, outcome: Result<Arc<S>, S::SourceError>) {
+    pub fn receive_pushed(&mut self, outcome: SourceDelivery<S>) {
         *self = take(self).received(outcome, |_| SectionBadge::Push);
     }
 }
 
-impl<S: PushedSource + Clone + Default> LatestSourceValue<S> {
+impl<S: PushedSource> LatestSourceValue<S>
+where
+    S::Value: Default,
+{
     pub fn receive_pushed_change<Outcome>(
         &mut self,
-        change: impl FnOnce(&mut S) -> Outcome,
+        change: impl FnOnce(&mut S::Value) -> Outcome,
     ) -> Outcome {
         let mut value = match take(self) {
             LatestSourceValue::Current { value, .. } | LatestSourceValue::Stale { value, .. } => {
@@ -82,11 +79,11 @@ impl<S: PushedSource + Clone + Default> LatestSourceValue<S> {
 }
 
 impl<S: PushPolledSource> LatestSourceValue<S> {
-    pub fn receive_push_polled(&mut self, outcome: Result<Arc<S>, S::SourceError>, clock: Clock) {
-        *self = take(self).received(outcome, |value| match value.sampling_need() {
+    pub fn receive_push_polled(&mut self, outcome: SourceDelivery<S>, clock: Clock) {
+        *self = take(self).received(outcome, |value| match S::sampling_need(value) {
             SamplingNeed::Settled => SectionBadge::Push,
             SamplingNeed::KeepSampling => SectionBadge::PushPoll {
-                period: value.poll_period(),
+                period: S::poll_period(value),
                 received_at: clock.instant,
             },
         });
@@ -94,7 +91,7 @@ impl<S: PushPolledSource> LatestSourceValue<S> {
 }
 
 impl<S: ReadOnceSource> LatestSourceValue<S> {
-    pub fn receive_read_once(&mut self, outcome: Result<Arc<S>, S::SourceError>) {
+    pub fn receive_read_once(&mut self, outcome: SourceDelivery<S>) {
         *self = take(self).received(outcome, |_| SectionBadge::ReadOnce);
     }
 }
@@ -128,7 +125,7 @@ impl<S: Source> LatestSourceValue<S> {
         }
     }
 
-    pub fn get(&self) -> Option<&S> {
+    pub fn get(&self) -> Option<&S::Value> {
         match self {
             LatestSourceValue::Current { value, .. } | LatestSourceValue::Stale { value, .. } => {
                 Some(value)
@@ -161,8 +158,8 @@ impl<S: Source> LatestSourceValue<S> {
 
     fn received(
         self,
-        outcome: Result<Arc<S>, S::SourceError>,
-        badge_of: impl FnOnce(&S) -> SectionBadge,
+        outcome: SourceDelivery<S>,
+        badge_of: impl FnOnce(&S::Value) -> SectionBadge,
     ) -> Self {
         let read_failure = match outcome {
             Ok(value) => {
@@ -226,7 +223,7 @@ impl<S: Source> LatestSourceValue<S> {
         };
     }
 
-    fn held(&self, title: &'static str) -> HeldOrMissing<'_, S> {
+    fn held(&self, title: &'static str) -> HeldOrMissing<'_, S::Value> {
         match self {
             LatestSourceValue::Current { value, badge } => HeldOrMissing::Held(HeldValue {
                 value,
@@ -246,14 +243,14 @@ impl<S: Source> LatestSourceValue<S> {
         }
     }
 
-    pub fn section(&self, describe: impl FnOnce(&S) -> SectionBody) -> Section {
+    pub fn section(&self, describe: impl FnOnce(&S::Value) -> SectionBody) -> Section {
         self.titled_section(S::NAME, describe)
     }
 
     pub fn titled_section(
         &self,
         title: &'static str,
-        describe: impl FnOnce(&S) -> SectionBody,
+        describe: impl FnOnce(&S::Value) -> SectionBody,
     ) -> Section {
         match self.held(title) {
             HeldOrMissing::Held(held) => Section::sourced(title, held.badge, describe(held.value)),
@@ -304,7 +301,7 @@ pub fn combined_section<First: Source, Second: Source>(
     title: &'static str,
     first: &LatestSourceValue<First>,
     second: &LatestSourceValue<Second>,
-    describe: impl FnOnce(&First, &Second) -> SectionBody,
+    describe: impl FnOnce(&First::Value, &Second::Value) -> SectionBody,
 ) -> Section {
     let first_held = match first.held(title) {
         HeldOrMissing::Held(held) => held,

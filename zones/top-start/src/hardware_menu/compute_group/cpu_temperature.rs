@@ -39,8 +39,8 @@ use sottomano_system_readings::{
     Source,
     cpu_memory_compute::{
         cpu_temperature::{
-            CoreTemperature, CpuCoreTemperatures, CriticalOnset, Temperature, ThrottleLimit,
-            cpu_thresholds,
+            CoreTemperature, CpuCoreTemperatures, CpuCoreTemperaturesSource, CpuTemperatureSource,
+            CriticalOnset, Temperature, ThrottleLimit, cpu_thresholds,
         },
         intel_thermal_throttle_counters::{ThermalThrottleActivity, ThrottledTime},
         temperature_thresholds::celsius_text,
@@ -195,14 +195,14 @@ impl From<&CpuClock> for ThermalThrottling {
 }
 
 pub struct CpuTemperature {
-    pub core_temperatures: LatestSourceValue<CpuCoreTemperatures>,
+    pub core_temperatures: LatestSourceValue<CpuCoreTemperaturesSource>,
     pub state: IndicatorState,
 }
 
 #[derive(Debug, Clone)]
 pub enum CpuTemperatureMessage {
     CoreTemperatures(
-        Result<Arc<CpuCoreTemperatures>, <CpuCoreTemperatures as Source>::SourceError>,
+        Result<Arc<CpuCoreTemperatures>, <CpuCoreTemperaturesSource as Source>::SourceError>,
     ),
     State(NodeStateMessage),
 }
@@ -289,7 +289,7 @@ impl PanelNode for CpuTemperature {
     ) -> Element<'node, CpuTemperatureMessage> {
         fn value_view<'node>(
             config: &'node Config,
-            temperature: &'node LatestSourceValue<Temperature>,
+            temperature: &'node LatestSourceValue<CpuTemperatureSource>,
         ) -> Element<'node, CpuTemperatureMessage> {
             NodeValue::from(temperature).view(config, |temperature| {
                 panel_figures(&config.theme.font, celsius_text(temperature.hottest())).into()
@@ -298,7 +298,7 @@ impl PanelNode for CpuTemperature {
 
         fn icon_view<'node>(
             config: &Config,
-            temperature: &LatestSourceValue<Temperature>,
+            temperature: &LatestSourceValue<CpuTemperatureSource>,
         ) -> Element<'node, CpuTemperatureMessage> {
             let look = match temperature.get() {
                 Some(temperature) => StatusLook {
@@ -349,14 +349,14 @@ impl PanelNode for CpuTemperature {
         parent_state: Self::ParentState<'_>,
     ) -> Subscription<CpuTemperatureMessage> {
         match self.state.liveness(parent_state) {
-            Liveness::Open => polled_subscription::<CpuCoreTemperatures>(
-                config
+            Liveness::Open => polled_subscription(CpuCoreTemperaturesSource {
+                overrides: config
                     .panel_menus
                     .hardware
                     .compute
                     .temperature_sensors
                     .overrides(),
-            )
+            })
             .map(CpuTemperatureMessage::CoreTemperatures),
             Liveness::Shown | Liveness::Closed => Subscription::none(),
         }
@@ -365,7 +365,7 @@ impl PanelNode for CpuTemperature {
 
 impl CardedNode for CpuTemperature {
     fn name(&self) -> NodeName {
-        NodeName::fixed(Temperature::NAME)
+        NodeName::fixed(CpuTemperatureSource::NAME)
     }
 
     fn hover_card<'node>(

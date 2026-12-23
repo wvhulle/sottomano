@@ -3,7 +3,12 @@ use sottomano_surfaces::{
     background_runtime::background_work::push_polled_subscription,
     hover_cards::hover_card_body::shown_hover_card::HoverCard,
 };
-use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SystemBus;
+use sottomano_system_readings::{
+    caldav_tasks_events::{
+        caldav_open_tasks::OpenTaskListSource, caldav_upcoming_events::UpcomingEventListSource,
+    },
+    system_protocol_clients::dbus_desktop_buses::SystemBus,
+};
 pub mod open_tasks;
 pub mod upcoming_events;
 
@@ -29,11 +34,7 @@ use sottomano_surfaces::{
 };
 use sottomano_system_readings::{
     Source,
-    caldav_tasks_events::{
-        caldav_agenda::CaldavAccount, caldav_open_tasks::OpenTaskList,
-        caldav_server_provider::CaldavProvider, caldav_upcoming_events::UpcomingEventList,
-    },
-    system_protocol_clients::dbus_desktop_buses::OnBus,
+    caldav_tasks_events::{caldav_agenda::CaldavAccount, caldav_server_provider::CaldavProvider},
 };
 use sottomano_toml_config::{
     Config, SecretPaths, panel_menus::agenda_menu::caldav_account::CaldavAccountConfig,
@@ -82,11 +83,11 @@ impl CaldavGroup {
             password: secrets.caldav_password.clone(),
             upcoming_events: UpcomingEvents {
                 events: LatestSourceValue::keyed_by_secret(&secrets.caldav_password),
-                state: row_state(UpcomingEventList::NAME),
+                state: row_state(UpcomingEventListSource::NAME),
             },
             open_tasks: OpenTasks {
                 tasks: LatestSourceValue::keyed_by_secret(&secrets.caldav_password),
-                state: row_state(OpenTaskList::NAME),
+                state: row_state(OpenTaskListSource::NAME),
             },
             state,
         }
@@ -300,15 +301,12 @@ impl PanelNode for CaldavGroup {
             Liveness::Open | Liveness::Shown => self
                 .system_bus
                 .subscription(|bus| {
-                    let subscription_key = account.clone();
-                    let account = subscription_key.clone();
-                    push_polled_subscription::<UpcomingEventList>(OnBus {
-                        bus,
-                        inputs: account,
+                    push_polled_subscription(UpcomingEventListSource {
+                        system_bus: bus,
+                        caldav_account: account.clone(),
                     })
-                    .with(subscription_key)
                 })
-                .map(|(_account, delivery)| {
+                .map(|delivery| {
                     CaldavMessage::UpcomingEvents(UpcomingEventsMessage::Events(Box::new(delivery)))
                 }),
         };
@@ -317,15 +315,12 @@ impl PanelNode for CaldavGroup {
             Liveness::Open | Liveness::Shown => self
                 .system_bus
                 .subscription(|bus| {
-                    let subscription_key = account;
-                    let account = subscription_key.clone();
-                    push_polled_subscription::<OpenTaskList>(OnBus {
-                        bus,
-                        inputs: account,
+                    push_polled_subscription(OpenTaskListSource {
+                        system_bus: bus,
+                        caldav_account: account,
                     })
-                    .with(subscription_key)
                 })
-                .map(|(_account, delivery)| {
+                .map(|delivery| {
                     CaldavMessage::OpenTasks(OpenTasksMessage::Tasks(Box::new(delivery)))
                 }),
         };

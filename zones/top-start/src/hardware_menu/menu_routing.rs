@@ -12,7 +12,8 @@ use sottomano_surfaces::background_runtime::{
     background_work::read_once_subscription, clock::Clock,
 };
 use sottomano_system_readings::{
-    Source, host_machine_identity::udev_hardware_identity::HostHardware,
+    Source,
+    host_machine_identity::udev_hardware_identity::{HostHardware, HostHardwareSource},
 };
 use sottomano_toml_config::Config;
 
@@ -23,7 +24,7 @@ use super::{
 
 #[derive(Debug, Clone)]
 pub enum HardwareMenuMessage {
-    HostHardware(Box<Result<Arc<HostHardware>, <HostHardware as Source>::SourceError>>),
+    HostHardware(Box<Result<Arc<HostHardware>, <HostHardwareSource as Source>::SourceError>>),
     Compute(ComputeMessage),
     MemoryBoard(MemoryBoardMessage),
     Gpu(GpuMessage),
@@ -152,7 +153,9 @@ impl PanelNode for HardwareMenu {
         .any(|liveness| liveness != Liveness::Closed);
         let host_hardware = if host_hardware_live {
             self.system_bus
-                .subscription(read_once_subscription::<HostHardware>)
+                .subscription(|system_bus| {
+                    read_once_subscription(HostHardwareSource { system_bus })
+                })
                 .map(|delivery| HardwareMenuMessage::HostHardware(Box::new(delivery)))
         } else {
             Subscription::none()

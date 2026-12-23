@@ -27,7 +27,7 @@ use sottomano_surfaces::{
     shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_text},
 };
 use sottomano_system_readings::login_session_presence::logind_session_facts::{
-    HardwareSeat, SessionConsole, SessionIdentity, VirtualTerminal,
+    HardwareSeat, SessionConsole, SessionIdentitySource, VirtualTerminal,
 };
 use sottomano_toml_config::Config;
 
@@ -82,7 +82,7 @@ pub struct SeatRow {
 
 impl PanelNode for SeatRow {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<SessionIdentity>;
+    type FromParent<'parent> = &'parent LatestSourceValue<SessionIdentitySource>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -95,7 +95,7 @@ impl PanelNode for SeatRow {
     ) -> Element<'node, NodeStateMessage> {
         fn value_view<'node>(
             config: &'node Config,
-            session_identity: &'node LatestSourceValue<SessionIdentity>,
+            session_identity: &'node LatestSourceValue<SessionIdentitySource>,
         ) -> Element<'node, NodeStateMessage> {
             NodeValue::from(session_identity).view(config, |identity| {
                 let seat_text = match identity.virtual_terminal {

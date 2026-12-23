@@ -17,7 +17,7 @@ use crate::{
         caldav_task_query::{OpenTask, TaskDueStatus, query_open_tasks},
     },
     source_loops::FailureReread,
-    system_protocol_clients::dbus_desktop_buses::{OnBus, SystemBus},
+    system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -72,46 +72,50 @@ impl AgendaSnapshotPolling for OpenTaskPoller {
     }
 }
 
-impl Source for OpenTaskList {
+#[derive(Debug, Clone, Hash)]
+pub struct OpenTaskListSource {
+    pub system_bus: SystemBus,
+    pub caldav_account: CaldavAccount,
+}
+
+impl Source for OpenTaskListSource {
+    type Value = OpenTaskList;
     type SourceError = Error;
-    type SourceInputs = OnBus<SystemBus, CaldavAccount>;
 
     const NAME: &'static str = "Open tasks";
 
-    fn gate(
-        account: &Self::SourceInputs,
-    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
-        online_account_gate(account)
+    fn gate(&self) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        online_account_gate(&self.system_bus)
     }
 }
 
-impl PushPolledSource for OpenTaskList {
+impl PushPolledSource for OpenTaskListSource {
     type PollState = PreparedOnce<OpenTaskPoller>;
 
     fn change_triggers(
-        account: &Self::SourceInputs,
+        &self,
     ) -> impl FusedStream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
-        account_change_triggers(&account.inputs).fuse()
+        account_change_triggers(&self.caldav_account).fuse()
     }
 
     async fn poll(
-        account: &Self::SourceInputs,
+        &self,
         poller: &mut PreparedOnce<OpenTaskPoller>,
-    ) -> Result<Self, Self::SourceError> {
+    ) -> Result<OpenTaskList, Self::SourceError> {
         poller
             .prepared_with(|| OpenTaskPoller {
-                home_poller: CalendarHomePoller::new(account.inputs.clone()),
+                home_poller: CalendarHomePoller::new(self.caldav_account.clone()),
             })
             .polled_snapshot()
             .await
     }
 
-    fn poll_period(&self) -> Duration {
-        self.push_recheck
+    fn poll_period(value: &Self::Value) -> Duration {
+        value.push_recheck
     }
 
-    fn failure_reread(account: &Self::SourceInputs) -> FailureReread {
-        FailureReread::AfterPeriod(account.inputs.push_safety_recheck_interval)
+    fn failure_reread(&self) -> FailureReread {
+        FailureReread::AfterPeriod(self.caldav_account.push_safety_recheck_interval)
     }
 }
 

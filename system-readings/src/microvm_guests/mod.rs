@@ -14,7 +14,6 @@ use procfs::process::all_processes;
 
 use crate::{
     Source,
-    container_family_snapshots::{FamilyDetails, FamilyListings},
     microvm_guests::hypervisor_command_lines::{
         HypervisorApiSocket, HypervisorLaunch, HypervisorMachineName, LaunchConfigFile,
         MicrovmHypervisor, launched_hypervisor, parsed_launch, with_firecracker_config,
@@ -48,22 +47,22 @@ pub struct MicrovmProbe {
     pub running_count: usize,
 }
 
-impl Source for MicrovmProbe {
+#[derive(Debug, Clone, Hash)]
+pub struct MicrovmProbeSource;
+
+impl Source for MicrovmProbeSource {
+    type Value = MicrovmProbe;
     type SourceError = FileReadError;
-    type SourceInputs = ();
 
     const NAME: &'static str = "MicroVM presence";
 }
 
-impl PolledSource for MicrovmProbe {
+impl PolledSource for MicrovmProbeSource {
     const POLL_PERIOD: Duration = MICROVM_PROBE_POLLING;
 
     type PollState = ();
 
-    async fn poll(
-        (): &Self::SourceInputs,
-        _poll_state: &mut (),
-    ) -> Result<Self, Self::SourceError> {
+    async fn poll(&self, _poll_state: &mut ()) -> Result<MicrovmProbe, Self::SourceError> {
         blocking_poll(move || {
             Ok(MicrovmProbe {
                 running_count: counted_hypervisor_processes()?,
@@ -107,22 +106,25 @@ pub struct MicrovmGuestListing {
     pub machine_name: String,
 }
 
-impl Source for FamilyListings<MicrovmGuestListing> {
+#[derive(Debug, Clone, Hash)]
+pub struct MicrovmGuestListingsSource;
+
+impl Source for MicrovmGuestListingsSource {
+    type Value = Vec<MicrovmGuestListing>;
     type SourceError = FileReadError;
-    type SourceInputs = ();
 
     const NAME: &'static str = "MicroVM machine names";
 }
 
-impl PolledSource for FamilyListings<MicrovmGuestListing> {
+impl PolledSource for MicrovmGuestListingsSource {
     const POLL_PERIOD: Duration = MICROVM_UNITS_POLLING;
 
     type PollState = ();
 
     async fn poll(
-        (): &Self::SourceInputs,
+        &self,
         _poll_state: &mut (),
-    ) -> Result<Self, Self::SourceError> {
+    ) -> Result<Vec<MicrovmGuestListing>, Self::SourceError> {
         blocking_poll(listed_machines).await
     }
 }
@@ -138,7 +140,7 @@ fn displayed_machine_name(
     }
 }
 
-fn listed_machines() -> Result<FamilyListings<MicrovmGuestListing>, FileReadError> {
+fn listed_machines() -> Result<Vec<MicrovmGuestListing>, FileReadError> {
     let process_scan =
         scan_processes(|scanned| launched_hypervisor(&scanned.command_line).is_some())?;
     let mut listings: Vec<MicrovmGuestListing> = process_scan
@@ -157,7 +159,7 @@ fn listed_machines() -> Result<FamilyListings<MicrovmGuestListing>, FileReadErro
         })
         .collect();
     listings.sort_by(|first, second| first.machine_name.cmp(&second.machine_name));
-    Ok(FamilyListings { listings })
+    Ok(listings)
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -176,22 +178,22 @@ pub struct MicrovmGuest {
     pub memory_in_use: ByteSize,
 }
 
-impl Source for FamilyDetails<MicrovmGuest> {
+#[derive(Debug, Clone, Hash)]
+pub struct MicrovmGuestsSource;
+
+impl Source for MicrovmGuestsSource {
+    type Value = Vec<MicrovmGuest>;
     type SourceError = FileReadError;
-    type SourceInputs = ();
 
     const NAME: &'static str = "MicroVMs";
 }
 
-impl PolledSource for FamilyDetails<MicrovmGuest> {
+impl PolledSource for MicrovmGuestsSource {
     const POLL_PERIOD: Duration = MICROVM_UNITS_POLLING;
 
     type PollState = ();
 
-    async fn poll(
-        (): &Self::SourceInputs,
-        _poll_state: &mut (),
-    ) -> Result<Self, Self::SourceError> {
+    async fn poll(&self, _poll_state: &mut ()) -> Result<Vec<MicrovmGuest>, Self::SourceError> {
         blocking_poll(scanned_machines).await
     }
 }
@@ -274,7 +276,7 @@ fn read_launch(hypervisor: MicrovmHypervisor, command_line: &[String]) -> Hyperv
     }
 }
 
-fn scanned_machines() -> Result<FamilyDetails<MicrovmGuest>, FileReadError> {
+fn scanned_machines() -> Result<Vec<MicrovmGuest>, FileReadError> {
     let process_scan =
         scan_processes(|scanned| launched_hypervisor(&scanned.command_line).is_some())?;
     let mut details: Vec<MicrovmGuest> = process_scan
@@ -292,7 +294,7 @@ fn scanned_machines() -> Result<FamilyDetails<MicrovmGuest>, FileReadError> {
         .map(|hypervisor_process| shown_machine(hypervisor_process, &process_scan.process_table))
         .collect();
     details.sort_by(|first, second| first.listing.machine_name.cmp(&second.listing.machine_name));
-    Ok(FamilyDetails { details })
+    Ok(details)
 }
 
 #[must_use]
@@ -307,23 +309,25 @@ pub struct MicrovmUnits {
     pub units: Vec<MicrovmUnit>,
 }
 
-impl Source for MicrovmUnits {
+#[derive(Debug, Clone, Hash)]
+pub struct MicrovmUnitsSource {
+    pub system_bus: SystemBus,
+}
+
+impl Source for MicrovmUnitsSource {
+    type Value = MicrovmUnits;
     type SourceError = ChangeWatchFailure;
-    type SourceInputs = SystemBus;
 
     const NAME: &'static str = "MicroVM units";
 }
 
-impl PolledSource for MicrovmUnits {
+impl PolledSource for MicrovmUnitsSource {
     const POLL_PERIOD: Duration = MICROVM_UNITS_POLLING;
 
     type PollState = ();
 
-    async fn poll(
-        inputs: &Self::SourceInputs,
-        _poll_state: &mut (),
-    ) -> Result<Self, Self::SourceError> {
-        let system_bus: SystemBus = inputs.clone();
+    async fn poll(&self, _poll_state: &mut ()) -> Result<MicrovmUnits, Self::SourceError> {
+        let system_bus = self.system_bus.clone();
         let system_bus = system_bus.connection;
         {
             let system_bus = system_bus.clone();

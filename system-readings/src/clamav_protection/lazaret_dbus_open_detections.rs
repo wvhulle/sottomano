@@ -12,17 +12,23 @@ pub struct OpenDetections {
     pub detections: Vec<OpenDetection>,
 }
 
-impl Source for OpenDetections {
+#[derive(Debug, Clone, Hash)]
+pub struct OpenDetectionsSource {
+    pub session_bus: SessionBus,
+}
+
+impl Source for OpenDetectionsSource {
+    type Value = OpenDetections;
     type SourceError = BusReadError;
-    type SourceInputs = SessionBus;
 
     const NAME: &'static str = "Unresolved detections";
 }
 
-impl PushedSource for OpenDetections {
+impl PushedSource for OpenDetectionsSource {
     fn pushed_values(
-        session_bus: SessionBus,
-    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        self,
+    ) -> impl FusedStream<Item = Result<OpenDetections, Self::SourceError>> + Send + 'static {
+        let session_bus = self.session_bus;
         lazaret_followed_deliveries(session_bus, open_detection_changes, |detections| {
             OpenDetections { detections }
         })

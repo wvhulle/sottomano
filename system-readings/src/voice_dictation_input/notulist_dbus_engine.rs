@@ -12,17 +12,23 @@ pub struct NotulistEngine {
     pub engine: EngineState,
 }
 
-impl Source for NotulistEngine {
+#[derive(Debug, Clone, Hash)]
+pub struct NotulistEngineSource {
+    pub session_bus: SessionBus,
+}
+
+impl Source for NotulistEngineSource {
+    type Value = NotulistEngine;
     type SourceError = BusReadError;
-    type SourceInputs = SessionBus;
 
     const NAME: &'static str = "Speech model";
 }
 
-impl PushedSource for NotulistEngine {
+impl PushedSource for NotulistEngineSource {
     fn pushed_values(
-        session_bus: SessionBus,
-    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        self,
+    ) -> impl FusedStream<Item = Result<NotulistEngine, Self::SourceError>> + Send + 'static {
+        let session_bus = self.session_bus;
         notulist_followed_deliveries(
             session_bus,
             |proxy| async move { Ok(followed_engine_state(&proxy).await) },

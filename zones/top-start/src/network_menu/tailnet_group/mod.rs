@@ -24,7 +24,10 @@ use sottomano_surfaces::{
 };
 use sottomano_system_readings::{
     Source,
-    network_connectivity::{tailscale_exit_nodes::TailscaleExitNodes, tailscale_status::Tailscale},
+    network_connectivity::{
+        tailscale_exit_nodes::{TailscaleExitNodes, TailscaleExitNodesSource},
+        tailscale_status::{Tailscale, TailscaleSource},
+    },
 };
 use sottomano_toml_config::Config;
 
@@ -53,8 +56,8 @@ pub mod tailnet_presses;
 mod tailnet_rows;
 
 pub struct TailnetGroup {
-    pub tailscale: LatestSourceValue<Tailscale>,
-    pub exit_nodes: LatestSourceValue<TailscaleExitNodes>,
+    pub tailscale: LatestSourceValue<TailscaleSource>,
+    pub exit_nodes: LatestSourceValue<TailscaleExitNodesSource>,
     pub membership: TailscaleMembership,
     pub own_node: OwnNode,
     pub inbound_access: InboundAccess,
@@ -66,8 +69,8 @@ pub struct TailnetGroup {
 
 #[derive(Debug, Clone)]
 pub enum TailnetMessage {
-    Tailscale(Result<Arc<Tailscale>, <Tailscale as Source>::SourceError>),
-    ExitNodes(Result<Arc<TailscaleExitNodes>, <TailscaleExitNodes as Source>::SourceError>),
+    Tailscale(Result<Arc<Tailscale>, <TailscaleSource as Source>::SourceError>),
+    ExitNodes(Result<Arc<TailscaleExitNodes>, <TailscaleExitNodesSource as Source>::SourceError>),
     Membership(TailnetRowMessage),
     OwnNode(NodeStateMessage),
     InboundAccess(InboundAccessMessage),
@@ -84,7 +87,7 @@ impl From<NodeStateMessage> for TailnetMessage {
 }
 
 #[must_use]
-pub fn running_presence(tailscale: &LatestSourceValue<Tailscale>) -> Presence {
+pub fn running_presence(tailscale: &LatestSourceValue<TailscaleSource>) -> Presence {
     match NodeValue::from(tailscale).unlisted_while_missing() {
         NodeValue::Fresh(Tailscale::Running(_)) | NodeValue::Stale(Tailscale::Running(_)) => {
             Presence::Listed
@@ -98,8 +101,8 @@ pub fn running_presence(tailscale: &LatestSourceValue<Tailscale>) -> Presence {
 
 fn refreshed_feeds() -> Task<TailnetMessage> {
     Task::batch([
-        first_polled_value::<Tailscale>(()).map(TailnetMessage::Tailscale),
-        first_polled_value::<TailscaleExitNodes>(()).map(TailnetMessage::ExitNodes),
+        first_polled_value(TailscaleSource).map(TailnetMessage::Tailscale),
+        first_polled_value(TailscaleExitNodesSource).map(TailnetMessage::ExitNodes),
     ])
 }
 
@@ -327,8 +330,8 @@ impl PanelNode for TailnetGroup {
         .any(|liveness| liveness != Liveness::Closed);
         let shared_readings = if readers_live {
             Subscription::batch([
-                polled_subscription::<Tailscale>(()).map(TailnetMessage::Tailscale),
-                polled_subscription::<TailscaleExitNodes>(()).map(TailnetMessage::ExitNodes),
+                polled_subscription(TailscaleSource).map(TailnetMessage::Tailscale),
+                polled_subscription(TailscaleExitNodesSource).map(TailnetMessage::ExitNodes),
             ])
         } else {
             Subscription::none()

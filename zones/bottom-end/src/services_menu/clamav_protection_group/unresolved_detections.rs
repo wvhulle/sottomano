@@ -28,7 +28,8 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::{
-    Source, clamav_protection::lazaret_dbus_open_detections::OpenDetections,
+    Source,
+    clamav_protection::lazaret_dbus_open_detections::{OpenDetections, OpenDetectionsSource},
 };
 use sottomano_toml_config::{Config, severity::Severity};
 
@@ -43,7 +44,7 @@ fn detections_severity(open_detections: &OpenDetections) -> Severity {
     }
 }
 
-fn detections_look(open_detections: &LatestSourceValue<OpenDetections>) -> StatusLook {
+fn detections_look(open_detections: &LatestSourceValue<OpenDetectionsSource>) -> StatusLook {
     match NodeValue::from(open_detections) {
         NodeValue::Fresh(detections) | NodeValue::Stale(detections) => StatusLook {
             severity: detections_severity(detections),
@@ -81,7 +82,7 @@ fn latest_detection_section(open_detections: &OpenDetections) -> SectionBody {
 
 impl UnresolvedDetectionCount {
     #[must_use]
-    pub fn badge(open_detections: &LatestSourceValue<OpenDetections>) -> ReadoutBadge {
+    pub fn badge(open_detections: &LatestSourceValue<OpenDetectionsSource>) -> ReadoutBadge {
         match open_detections
             .get()
             .map_or(0, |detections| detections.detections.len())
@@ -94,7 +95,7 @@ impl UnresolvedDetectionCount {
 
 impl PanelNode for UnresolvedDetectionCount {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<OpenDetections>;
+    type FromParent<'parent> = &'parent LatestSourceValue<OpenDetectionsSource>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -107,7 +108,7 @@ impl PanelNode for UnresolvedDetectionCount {
     ) -> Element<'node, NodeStateMessage> {
         fn value_view<'node>(
             config: &'node Config,
-            open_detections: &'node LatestSourceValue<OpenDetections>,
+            open_detections: &'node LatestSourceValue<OpenDetectionsSource>,
         ) -> Element<'node, NodeStateMessage> {
             NodeValue::from(open_detections).view(config, |detections| {
                 panel_figures(&config.theme.font, detections.detections.len().to_string())
@@ -156,7 +157,7 @@ impl PanelNode for UnresolvedDetectionCount {
 
 impl CardedNode for UnresolvedDetectionCount {
     fn name(&self) -> NodeName {
-        NodeName::fixed(OpenDetections::NAME)
+        NodeName::fixed(OpenDetectionsSource::NAME)
     }
 
     fn hover_card<'node>(

@@ -31,8 +31,8 @@ use sottomano_system_readings::Source;
 use sottomano_toml_config::Config;
 
 use self::{
-    calendar_date::{CalendarDate, CalendarDateMessage, LocalDate},
-    time_of_day::{LocalTime, TimeOfDay, TimeOfDayMessage, local_time_pinning},
+    calendar_date::{CalendarDate, CalendarDateMessage, LocalDateSource},
+    time_of_day::{LocalTimeSource, TimeOfDay, TimeOfDayMessage, local_time_pinning},
     zone_clocks::{ZoneClocks, ZoneClocksMessage},
 };
 
@@ -68,12 +68,12 @@ impl ClockGroup {
                 time: LatestSourceValue::default(),
                 state: IndicatorState {
                     pinning: local_time_pinning(config),
-                    ..IndicatorState::from(state.row_key(&NodeName::fixed(LocalTime::NAME)))
+                    ..IndicatorState::from(state.row_key(&NodeName::fixed(LocalTimeSource::NAME)))
                 },
             },
             calendar_date: CalendarDate {
                 date: LatestSourceValue::default(),
-                state: IndicatorState::from(state.row_key(&NodeName::fixed(LocalDate::NAME))),
+                state: IndicatorState::from(state.row_key(&NodeName::fixed(LocalDateSource::NAME))),
             },
             zone_clocks: ZoneClocks::new(state.identity.clone(), config),
             state,

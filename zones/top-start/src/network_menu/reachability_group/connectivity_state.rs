@@ -27,7 +27,8 @@ use sottomano_surfaces::{
 use sottomano_system_readings::{
     Source,
     network_connectivity::{
-        network_manager_proxies::Connectivity, nm_uplink_connectivity::UplinkConnectivity,
+        network_manager_proxies::Connectivity,
+        nm_uplink_connectivity::{UplinkConnectivity, UplinkConnectivitySource},
     },
     system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
@@ -46,14 +47,16 @@ fn severity(connectivity: Connectivity) -> Severity {
 }
 
 pub struct UplinkState {
-    pub connectivity: LatestSourceValue<UplinkConnectivity>,
+    pub connectivity: LatestSourceValue<UplinkConnectivitySource>,
     pub state: IndicatorState,
     pub system_bus: BusLink<SystemBus>,
 }
 
 #[derive(Debug, Clone)]
 pub enum UplinkStateMessage {
-    Connectivity(Result<Arc<UplinkConnectivity>, <UplinkConnectivity as Source>::SourceError>),
+    Connectivity(
+        Result<Arc<UplinkConnectivity>, <UplinkConnectivitySource as Source>::SourceError>,
+    ),
     State(NodeStateMessage),
 }
 
@@ -155,7 +158,9 @@ impl PanelNode for UplinkState {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Shown => self
                 .system_bus
-                .subscription(pushed_subscription::<UplinkConnectivity>)
+                .subscription(|system_bus| {
+                    pushed_subscription(UplinkConnectivitySource { system_bus })
+                })
                 .map(UplinkStateMessage::Connectivity),
         }
     }
@@ -163,7 +168,7 @@ impl PanelNode for UplinkState {
 
 impl CardedNode for UplinkState {
     fn name(&self) -> NodeName {
-        NodeName::fixed(UplinkConnectivity::NAME)
+        NodeName::fixed(UplinkConnectivitySource::NAME)
     }
 
     fn hover_card<'node>(

@@ -13,17 +13,24 @@ pub struct NotulistInterfaceMismatch {
     pub offered_versions: Vec<String>,
 }
 
-impl Source for NotulistInterfaceMismatch {
+#[derive(Debug, Clone, Hash)]
+pub struct NotulistInterfaceMismatchSource {
+    pub session_bus: SessionBus,
+}
+
+impl Source for NotulistInterfaceMismatchSource {
+    type Value = NotulistInterfaceMismatch;
     type SourceError = BusReadError;
-    type SourceInputs = SessionBus;
 
     const NAME: &'static str = "Interface mismatch";
 }
 
-impl PushedSource for NotulistInterfaceMismatch {
+impl PushedSource for NotulistInterfaceMismatchSource {
     fn pushed_values(
-        session_bus: SessionBus,
-    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        self,
+    ) -> impl FusedStream<Item = Result<NotulistInterfaceMismatch, Self::SourceError>> + Send + 'static
+    {
+        let session_bus = self.session_bus;
         notulist_interface_offers(session_bus.connection)
             .map(|offer| match offer {
                 NotulistInterfaces::Offered(DictationInterfaceOffer::OtherVersionsOffered {

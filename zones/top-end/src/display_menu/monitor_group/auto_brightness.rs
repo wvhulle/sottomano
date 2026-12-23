@@ -6,7 +6,6 @@ use corredo::{
 };
 use iced::{Alignment, Element, Subscription, widget::row};
 use sottomano_panel_nodes::group_indicators::{
-    external_source_switches::BrightnessCalibrationBuses,
     node_tree::{
         BusLink, CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, Liveness,
         NodeAction, NodeGesture, NodeGestures, NodeStateMessage, NodeValue, PanelItem, PanelNode,
@@ -26,13 +25,15 @@ use sottomano_surfaces::{
 };
 use sottomano_system_readings::{
     Source,
-    screen_brightness_color::clight_auto_brightness::{AutoBrightness, BrightnessCalibration},
+    screen_brightness_color::clight_auto_brightness::{
+        AutoBrightnessSource, BrightnessCalibration,
+    },
     system_protocol_clients::dbus_desktop_buses::{SessionBus, SystemBus},
 };
 use sottomano_toml_config::Config;
 
 pub struct AutoBrightnessSwitch {
-    pub toggle: ToggleControl<AutoBrightness>,
+    pub toggle: ToggleControl<AutoBrightnessSource>,
     pub state: IndicatorState,
     pub session_bus: BusLink<SessionBus>,
     pub system_bus: BusLink<SystemBus>,
@@ -40,7 +41,7 @@ pub struct AutoBrightnessSwitch {
 
 #[derive(Debug, Clone)]
 pub enum AutoBrightnessMessage {
-    Toggle(ToggleMessage<AutoBrightness>),
+    Toggle(ToggleMessage<AutoBrightnessSource>),
     Pressed,
     State(NodeStateMessage),
 }
@@ -121,9 +122,9 @@ impl PanelNode for AutoBrightnessSwitch {
         NodeGestures {
             gestures: vec![NodeGesture {
                 gesture: MouseGesture::LeftClick,
-                does: Cow::Borrowed(brightness.press_action_text()),
+                does: Cow::Borrowed(AutoBrightnessSource::press_action_text(brightness)),
                 response: GestureResponse::Switches {
-                    position: brightness.switch_position(),
+                    position: AutoBrightnessSource::switch_position(brightness),
                     message: AutoBrightnessMessage::Pressed,
                 },
             }],
@@ -151,7 +152,7 @@ impl PanelNode for AutoBrightnessSwitch {
                     return NodeAction::None;
                 };
                 self.toggle
-                    .press(BrightnessCalibrationBuses {
+                    .press(&AutoBrightnessSource {
                         session_bus: session_bus.clone(),
                         system_bus: system_bus.clone(),
                     })
@@ -175,7 +176,14 @@ impl PanelNode for AutoBrightnessSwitch {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Shown => self
                 .session_bus
-                .subscription(pushed_subscription::<AutoBrightness>)
+                .subscription(|session_bus| {
+                    self.system_bus.subscription(|system_bus| {
+                        pushed_subscription(AutoBrightnessSource {
+                            session_bus,
+                            system_bus,
+                        })
+                    })
+                })
                 .map(|delivery| AutoBrightnessMessage::Toggle(ToggleMessage::Sample(delivery))),
         }
     }
@@ -183,7 +191,7 @@ impl PanelNode for AutoBrightnessSwitch {
 
 impl CardedNode for AutoBrightnessSwitch {
     fn name(&self) -> NodeName {
-        NodeName::fixed(AutoBrightness::NAME)
+        NodeName::fixed(AutoBrightnessSource::NAME)
     }
 
     fn hover_card<'node>(

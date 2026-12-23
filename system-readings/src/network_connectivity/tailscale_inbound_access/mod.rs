@@ -290,15 +290,16 @@ impl DestinationClassifier<'_> {
     }
 }
 
-impl Source for TailscaleInboundAccess {
+#[derive(Debug, Clone, Hash)]
+pub struct TailscaleInboundAccessSource;
+
+impl Source for TailscaleInboundAccessSource {
+    type Value = TailscaleInboundAccess;
     type SourceError = Error;
-    type SourceInputs = ();
 
     const NAME: &'static str = "Tailscale packet filter";
 
-    fn gate(
-        (): &Self::SourceInputs,
-    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+    fn gate(&self) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
         stream::once(shell_command_output::program_availability("tailscale")).map(|availability| {
             match availability {
                 Availability::Available => Ok(()),
@@ -307,32 +308,28 @@ impl Source for TailscaleInboundAccess {
                         program: "tailscale".to_owned(),
                     }))
                 }
-                .map(|_: Self| ()),
+                .map(|_: TailscaleInboundAccess| ()),
             }
         })
     }
 }
 
-impl PolledSource for TailscaleInboundAccess {
+impl PolledSource for TailscaleInboundAccessSource {
     const POLL_PERIOD: Duration = TAILSCALE_INBOUND_ACCESS_POLLING;
 
     type PollState = ();
 
     async fn poll(
-        (): &Self::SourceInputs,
+        &self,
         _poll_state: &mut (),
-    ) -> Result<Self, Self::SourceError> {
-        Self::poll(()).await
+    ) -> Result<TailscaleInboundAccess, Self::SourceError> {
+        let status_json = shell_command_output::output("tailscale", &["status", "--json"]).await?;
+        let netmap_json = shell_command_output::output("tailscale", &["debug", "netmap"]).await?;
+        TailscaleInboundAccess::parsed_status_netmap(&status_json, &netmap_json)
     }
 }
 
 impl TailscaleInboundAccess {
-    async fn poll(_key: ()) -> Result<Self, Error> {
-        let status_json = shell_command_output::output("tailscale", &["status", "--json"]).await?;
-        let netmap_json = shell_command_output::output("tailscale", &["debug", "netmap"]).await?;
-        Self::parsed_status_netmap(&status_json, &netmap_json)
-    }
-
     fn parsed_status_netmap(status_json: &str, netmap_json: &str) -> Result<Self, Error> {
         let status: TailscaleStatusJson =
             serde_json::from_str(status_json).map_err(|_| Error::Malformed)?;

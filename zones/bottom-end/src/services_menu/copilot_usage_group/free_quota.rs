@@ -29,10 +29,10 @@ use sottomano_surfaces::{
 use sottomano_system_readings::{
     Source,
     ai_usage_spend::{
-        copilot_usage::{CopilotFree, QuotaReset, USER_ENDPOINT},
+        copilot_usage::{CopilotFree, CopilotFreeSource, QuotaReset, USER_ENDPOINT},
         subscription_plan::SubscriptionPlan,
     },
-    system_protocol_clients::dbus_desktop_buses::{OnBus, SystemBus},
+    system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
 use sottomano_toml_config::{Config, secrets::StoredSecret, severity::Severity};
 
@@ -78,7 +78,7 @@ fn free_severity(free: &CopilotFree) -> Severity {
 }
 
 pub struct CopilotFreeQuota {
-    pub free: LatestSourceValue<CopilotFree>,
+    pub free: LatestSourceValue<CopilotFreeSource>,
     pub gh_auth_token: StoredSecret,
     pub state: IndicatorState,
     pub system_bus: BusLink<SystemBus>,
@@ -86,7 +86,7 @@ pub struct CopilotFreeQuota {
 
 #[derive(Debug, Clone)]
 pub enum CopilotFreeMessage {
-    Free(Result<Arc<CopilotFree>, <CopilotFree as Source>::SourceError>),
+    Free(Result<Arc<CopilotFree>, <CopilotFreeSource as Source>::SourceError>),
     State(NodeStateMessage),
 }
 
@@ -202,18 +202,19 @@ impl PanelNode for CopilotFreeQuota {
             Liveness::Open | Liveness::Shown => self
                 .system_bus
                 .subscription(|bus| {
-                    let subscription_key = gh_auth_token.clone();
-                    let inputs = subscription_key.clone();
-                    polled_subscription::<CopilotFree>(OnBus { bus, inputs }).with(subscription_key)
+                    polled_subscription(CopilotFreeSource {
+                        system_bus: bus,
+                        key_file: gh_auth_token.clone(),
+                    })
                 })
-                .map(|(_gh_auth_token, delivery)| CopilotFreeMessage::Free(delivery)),
+                .map(CopilotFreeMessage::Free),
         }
     }
 }
 
 impl CardedNode for CopilotFreeQuota {
     fn name(&self) -> NodeName {
-        NodeName::fixed(CopilotFree::NAME)
+        NodeName::fixed(CopilotFreeSource::NAME)
     }
 
     fn hover_card<'node>(

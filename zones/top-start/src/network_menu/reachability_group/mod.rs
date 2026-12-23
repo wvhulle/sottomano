@@ -32,9 +32,12 @@ use sottomano_surfaces::{
 use sottomano_system_readings::{
     Source,
     network_connectivity::{
-        icmp_internet_latency::InternetLatency,
-        interface_throughput::{InterfaceThroughput, NetworkTrafficDirection, ThroughputUplink},
-        nm_uplink_connectivity::UplinkConnectivity,
+        icmp_internet_latency::InternetLatencySource,
+        interface_throughput::{
+            InterfaceThroughput, InterfaceThroughputSource, NetworkTrafficDirection,
+            ThroughputUplink, ThroughputUplinkSource,
+        },
+        nm_uplink_connectivity::UplinkConnectivitySource,
     },
     system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
@@ -55,8 +58,8 @@ mod network_throughput;
 mod sqlite_daily_metered_traffic;
 
 pub struct ReachabilityGroup {
-    pub throughput: LatestSourceValue<InterfaceThroughput>,
-    pub uplink: LatestSourceValue<ThroughputUplink>,
+    pub throughput: LatestSourceValue<InterfaceThroughputSource>,
+    pub uplink: LatestSourceValue<ThroughputUplinkSource>,
     pub metered_volume: MeteredVolumeTally,
     pub uplink_state: UplinkState,
     pub download: DirectionThroughput,
@@ -68,8 +71,10 @@ pub struct ReachabilityGroup {
 
 #[derive(Debug, Clone)]
 pub enum ReachabilityMessage {
-    Uplink(Result<Arc<ThroughputUplink>, <ThroughputUplink as Source>::SourceError>),
-    Throughput(Result<Arc<InterfaceThroughput>, <InterfaceThroughput as Source>::SourceError>),
+    Uplink(Result<Arc<ThroughputUplink>, <ThroughputUplinkSource as Source>::SourceError>),
+    Throughput(
+        Result<Arc<InterfaceThroughput>, <InterfaceThroughputSource as Source>::SourceError>,
+    ),
     MeteredTotalsLoaded(MeteredVolumeTotals),
     UplinkState(UplinkStateMessage),
     Download(NodeStateMessage),
@@ -104,7 +109,7 @@ impl Default for ReachabilityGroup {
                 state: IndicatorState {
                     alerting: AlertDeclaration::Declared,
                     default_watch: AlertWatch::Watched,
-                    ..row_state(UplinkConnectivity::NAME)
+                    ..row_state(UplinkConnectivitySource::NAME)
                 },
             },
             download: DirectionThroughput {
@@ -119,7 +124,7 @@ impl Default for ReachabilityGroup {
                 latency: LatestSourceValue::default(),
                 state: IndicatorState {
                     alerting: AlertDeclaration::Declared,
-                    ..row_state(InternetLatency::NAME)
+                    ..row_state(InternetLatencySource::NAME)
                 },
             },
             state,
@@ -395,12 +400,16 @@ impl PanelNode for ReachabilityGroup {
     ) -> Subscription<ReachabilityMessage> {
         Subscription::batch([
             self.system_bus
-                .subscription(pushed_subscription::<ThroughputUplink>)
+                .subscription(|system_bus| {
+                    pushed_subscription(ThroughputUplinkSource { system_bus })
+                })
                 .map(ReachabilityMessage::Uplink),
             self.uplink
                 .get()
                 .map_or_else(Subscription::none, |uplink| {
-                    polled_subscription::<InterfaceThroughput>(uplink.clone())
+                    polled_subscription(InterfaceThroughputSource {
+                        uplink: uplink.clone(),
+                    })
                 })
                 .map(ReachabilityMessage::Throughput),
             self.uplink_state

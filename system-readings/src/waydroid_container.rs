@@ -72,17 +72,20 @@ pub struct WaydroidProbe {
     pub container_availability: Availability,
 }
 
-impl Source for WaydroidProbe {
+#[derive(Debug, Clone, Hash)]
+pub struct WaydroidProbeSource;
+
+impl Source for WaydroidProbeSource {
+    type Value = WaydroidProbe;
     type SourceError = Infallible;
-    type SourceInputs = ();
 
     const NAME: &'static str = "Waydroid presence";
 }
 
-impl PushedSource for WaydroidProbe {
+impl PushedSource for WaydroidProbeSource {
     fn pushed_values(
-        (): Self::SourceInputs,
-    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        self,
+    ) -> impl FusedStream<Item = Result<WaydroidProbe, Self::SourceError>> + Send + 'static {
         let Some(payload_cgroup) = waydroid_payload_cgroup() else {
             return stream::once(ready(Ok(WaydroidProbe {
                 container_availability: Availability::Unavailable,
@@ -110,23 +113,25 @@ pub struct WaydroidListing {
     pub state: WaydroidState,
 }
 
-impl Source for WaydroidListing {
+#[derive(Debug, Clone, Hash)]
+pub struct WaydroidListingSource {
+    pub system_bus: SystemBus,
+}
+
+impl Source for WaydroidListingSource {
+    type Value = WaydroidListing;
     type SourceError = Infallible;
-    type SourceInputs = SystemBus;
 
     const NAME: &'static str = "Waydroid state";
 }
 
-impl PolledSource for WaydroidListing {
+impl PolledSource for WaydroidListingSource {
     const POLL_PERIOD: Duration = WAYDROID_LISTING_POLLING;
 
     type PollState = ();
 
-    async fn poll(
-        inputs: &Self::SourceInputs,
-        _poll_state: &mut (),
-    ) -> Result<Self, Self::SourceError> {
-        let system_bus: SystemBus = inputs.clone();
+    async fn poll(&self, _poll_state: &mut ()) -> Result<WaydroidListing, Self::SourceError> {
+        let system_bus = self.system_bus.clone();
         {
             let system_bus = system_bus.connection.clone();
             async move { Ok(read_waydroid_listing(&system_bus).await) }
@@ -221,23 +226,25 @@ async fn read_waydroid(system_bus: &zbus::Connection) -> WaydroidReadout {
     }
 }
 
-impl Source for WaydroidReadout {
+#[derive(Debug, Clone, Hash)]
+pub struct WaydroidReadoutSource {
+    pub system_bus: SystemBus,
+}
+
+impl Source for WaydroidReadoutSource {
+    type Value = WaydroidReadout;
     type SourceError = Infallible;
-    type SourceInputs = SystemBus;
 
     const NAME: &'static str = "Waydroid";
 }
 
-impl PolledSource for WaydroidReadout {
+impl PolledSource for WaydroidReadoutSource {
     const POLL_PERIOD: Duration = WAYDROID_LISTING_POLLING;
 
     type PollState = ();
 
-    async fn poll(
-        inputs: &Self::SourceInputs,
-        _poll_state: &mut (),
-    ) -> Result<Self, Self::SourceError> {
-        let system_bus: SystemBus = inputs.clone();
+    async fn poll(&self, _poll_state: &mut ()) -> Result<WaydroidReadout, Self::SourceError> {
+        let system_bus = self.system_bus.clone();
         {
             let system_bus = system_bus.connection.clone();
             async move { Ok(read_waydroid(&system_bus).await) }

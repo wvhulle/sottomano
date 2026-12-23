@@ -31,7 +31,7 @@ use sottomano_system_readings::{
     ai_usage_spend::{
         calendar_spend_forecast::SpendBudget,
         ccusage_cli_reports::active_block_report::BlockProjection,
-        claude_usage::{ClaudeCcusageBlock, ClaudeLocalLogs},
+        claude_usage::{ClaudeCcusageBlock, ClaudeCcusageBlockSource, ClaudeLocalLogs},
     },
 };
 use sottomano_toml_config::{Config, secrets::StoredSecret, severity::Severity};
@@ -103,14 +103,14 @@ pub fn claude_ccusage_block_section(block: &ClaudeCcusageBlock, clock: Clock) ->
 }
 
 pub struct CcusageBlockRow {
-    pub block: LatestSourceValue<ClaudeCcusageBlock>,
+    pub block: LatestSourceValue<ClaudeCcusageBlockSource>,
     pub credentials: StoredSecret,
     pub state: IndicatorState,
 }
 
 #[derive(Debug, Clone)]
 pub enum CcusageBlockMessage {
-    Delivered(Result<Arc<ClaudeCcusageBlock>, <ClaudeCcusageBlock as Source>::SourceError>),
+    Delivered(Result<Arc<ClaudeCcusageBlock>, <ClaudeCcusageBlockSource as Source>::SourceError>),
     State(NodeStateMessage),
 }
 
@@ -222,9 +222,9 @@ impl PanelNode for CcusageBlockRow {
     ) -> Subscription<CcusageBlockMessage> {
         match self.state.liveness(parent_state) {
             Liveness::Closed => Subscription::none(),
-            Liveness::Open | Liveness::Shown => pushed_subscription::<ClaudeCcusageBlock>(
-                claude_local_logs(config, &self.credentials),
-            )
+            Liveness::Open | Liveness::Shown => pushed_subscription(ClaudeCcusageBlockSource {
+                logs: claude_local_logs(config, &self.credentials),
+            })
             .map(CcusageBlockMessage::Delivered),
         }
     }
@@ -232,7 +232,7 @@ impl PanelNode for CcusageBlockRow {
 
 impl CardedNode for CcusageBlockRow {
     fn name(&self) -> NodeName {
-        NodeName::fixed(ClaudeCcusageBlock::NAME)
+        NodeName::fixed(ClaudeCcusageBlockSource::NAME)
     }
 
     fn hover_card<'node>(

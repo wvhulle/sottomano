@@ -34,8 +34,9 @@ use sottomano_system_readings::{
     network_connectivity::{
         tailscale_inbound_access::{
             InboundAccessRule, InboundDestination, InboundPorts, TailscaleInboundAccess,
+            TailscaleInboundAccessSource,
         },
-        tailscale_status::Tailscale,
+        tailscale_status::TailscaleSource,
     },
 };
 use sottomano_toml_config::Config;
@@ -231,7 +232,7 @@ fn exit_node_section(rules: &[InboundAccessRule]) -> SectionBody {
 }
 
 fn inbound_access_sections(
-    inbound_access: &LatestSourceValue<TailscaleInboundAccess>,
+    inbound_access: &LatestSourceValue<TailscaleInboundAccessSource>,
 ) -> [Section; 4] {
     [
         inbound_access.titled_section("This machine", |inbound_access_value| {
@@ -268,13 +269,15 @@ fn inbound_access_sections(
 }
 
 pub struct InboundAccess {
-    pub inbound_access: LatestSourceValue<TailscaleInboundAccess>,
+    pub inbound_access: LatestSourceValue<TailscaleInboundAccessSource>,
     pub state: IndicatorState,
 }
 
 #[derive(Debug, Clone)]
 pub enum InboundAccessMessage {
-    Fetched(Result<Arc<TailscaleInboundAccess>, <TailscaleInboundAccess as Source>::SourceError>),
+    Fetched(
+        Result<Arc<TailscaleInboundAccess>, <TailscaleInboundAccessSource as Source>::SourceError>,
+    ),
     State(NodeStateMessage),
 }
 
@@ -288,14 +291,14 @@ impl InboundAccess {
     pub const NAME: &str = "Reachable from";
 
     #[must_use]
-    pub fn presence(&self, tailscale: &LatestSourceValue<Tailscale>) -> Presence {
+    pub fn presence(&self, tailscale: &LatestSourceValue<TailscaleSource>) -> Presence {
         running_presence(tailscale)
     }
 }
 
 impl PanelNode for InboundAccess {
     type Message = InboundAccessMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<Tailscale>;
+    type FromParent<'parent> = &'parent LatestSourceValue<TailscaleSource>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -348,7 +351,7 @@ impl PanelNode for InboundAccess {
     ) -> Subscription<InboundAccessMessage> {
         match self.state.liveness(parent_state) {
             Liveness::Open => {
-                polled_subscription::<TailscaleInboundAccess>(()).map(InboundAccessMessage::Fetched)
+                polled_subscription(TailscaleInboundAccessSource).map(InboundAccessMessage::Fetched)
             }
             Liveness::Shown | Liveness::Closed => Subscription::none(),
         }

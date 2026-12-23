@@ -24,6 +24,7 @@ use sottomano_surfaces::{
     localized_text::localized_quantities::{DisplayUnit, Quantity},
     shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_text},
 };
+use sottomano_system_readings::weather::situo_location_fix::LocationUpdateSource;
 use sottomano_toml_config::Config;
 use uom::si::length::kilometer;
 
@@ -132,7 +133,7 @@ pub struct PlaceFix {
 
 impl PanelNode for PlaceFix {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<LocationUpdate>;
+    type FromParent<'parent> = &'parent LatestSourceValue<LocationUpdateSource>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -145,7 +146,7 @@ impl PanelNode for PlaceFix {
     ) -> Element<'node, NodeStateMessage> {
         fn value_view<'node>(
             config: &'node Config,
-            location: &'node LatestSourceValue<LocationUpdate>,
+            location: &'node LatestSourceValue<LocationUpdateSource>,
         ) -> Element<'node, NodeStateMessage> {
             NodeValue::from(location)
                 .unlisted_while_missing()
@@ -159,7 +160,7 @@ impl PanelNode for PlaceFix {
 
         fn icon_view<'node>(
             config: &Config,
-            location: &LatestSourceValue<LocationUpdate>,
+            location: &LatestSourceValue<LocationUpdateSource>,
         ) -> Element<'node, NodeStateMessage> {
             let glyph = match location.get().map(|fix| &fix.fix.origin) {
                 Some(FixOrigin::Manual) => Phosphor::MapPinLine(Weight::Regular),

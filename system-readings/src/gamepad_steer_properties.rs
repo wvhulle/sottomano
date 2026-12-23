@@ -56,17 +56,24 @@ where
     )
 }
 
-impl Source for ConnectedControllers {
+#[derive(Debug, Clone, Hash)]
+pub struct ConnectedControllersSource {
+    pub session_bus: SessionBus,
+}
+
+impl Source for ConnectedControllersSource {
+    type Value = ConnectedControllers;
     type SourceError = BusReadError;
-    type SourceInputs = SessionBus;
 
     const NAME: &'static str = "Gamepads";
 }
 
-impl PushedSource for ConnectedControllers {
+impl PushedSource for ConnectedControllersSource {
     fn pushed_values(
-        session_bus: SessionBus,
-    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        self,
+    ) -> impl FusedStream<Item = Result<ConnectedControllers, Self::SourceError>> + Send + 'static
+    {
+        let session_bus = self.session_bus;
         steer_property_values(session_bus, |proxy| async move {
             followed_controllers(&proxy).await
         })
@@ -74,17 +81,24 @@ impl PushedSource for ConnectedControllers {
     }
 }
 
-impl Source for GamepadBindingsConfig {
+#[derive(Debug, Clone, Hash)]
+pub struct GamepadBindingsConfigSource {
+    pub session_bus: SessionBus,
+}
+
+impl Source for GamepadBindingsConfigSource {
+    type Value = GamepadBindingsConfig;
     type SourceError = BusReadError;
-    type SourceInputs = SessionBus;
 
     const NAME: &'static str = "Gamepad bindings";
 }
 
-impl PushedSource for GamepadBindingsConfig {
+impl PushedSource for GamepadBindingsConfigSource {
     fn pushed_values(
-        session_bus: SessionBus,
-    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        self,
+    ) -> impl FusedStream<Item = Result<GamepadBindingsConfig, Self::SourceError>> + Send + 'static
+    {
+        let session_bus = self.session_bus;
         steer_property_values(session_bus, |proxy| async move {
             followed_bindings(&proxy).await
         })
@@ -92,17 +106,24 @@ impl PushedSource for GamepadBindingsConfig {
     }
 }
 
-impl Source for CompositorControllers {
+#[derive(Debug, Clone, Hash)]
+pub struct CompositorControllersSource {
+    pub session_bus: SessionBus,
+}
+
+impl Source for CompositorControllersSource {
+    type Value = CompositorControllers;
     type SourceError = BusReadError;
-    type SourceInputs = SessionBus;
 
     const NAME: &'static str = "Compositor controllers";
 }
 
-impl PushedSource for CompositorControllers {
+impl PushedSource for CompositorControllersSource {
     fn pushed_values(
-        session_bus: SessionBus,
-    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        self,
+    ) -> impl FusedStream<Item = Result<CompositorControllers, Self::SourceError>> + Send + 'static
+    {
+        let session_bus = self.session_bus;
         steer_property_values(session_bus, |proxy| async move {
             followed_compositor_controllers(&proxy).await
         })
@@ -110,17 +131,23 @@ impl PushedSource for CompositorControllers {
     }
 }
 
-impl Source for DeviceDiscovery {
+#[derive(Debug, Clone, Hash)]
+pub struct DeviceDiscoverySource {
+    pub session_bus: SessionBus,
+}
+
+impl Source for DeviceDiscoverySource {
+    type Value = DeviceDiscovery;
     type SourceError = BusReadError;
-    type SourceInputs = SessionBus;
 
     const NAME: &'static str = "Gamepad discovery";
 }
 
-impl PushedSource for DeviceDiscovery {
+impl PushedSource for DeviceDiscoverySource {
     fn pushed_values(
-        session_bus: SessionBus,
-    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        self,
+    ) -> impl FusedStream<Item = Result<DeviceDiscovery, Self::SourceError>> + Send + 'static {
+        let session_bus = self.session_bus;
         steer_property_values(session_bus, |proxy| async move {
             followed_discovery(&proxy).await
         })
@@ -128,17 +155,24 @@ impl PushedSource for DeviceDiscovery {
     }
 }
 
-impl Source for RadioSurroundings {
+#[derive(Debug, Clone, Hash)]
+pub struct RadioSurroundingsSource {
+    pub session_bus: SessionBus,
+}
+
+impl Source for RadioSurroundingsSource {
+    type Value = RadioSurroundings;
     type SourceError = BusReadError;
-    type SourceInputs = SessionBus;
 
     const NAME: &'static str = "Gamepad radio surroundings";
 }
 
-impl PushedSource for RadioSurroundings {
+impl PushedSource for RadioSurroundingsSource {
     fn pushed_values(
-        session_bus: SessionBus,
-    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        self,
+    ) -> impl FusedStream<Item = Result<RadioSurroundings, Self::SourceError>> + Send + 'static
+    {
+        let session_bus = self.session_bus;
         steer_property_values(session_bus, |proxy| async move {
             followed_radio_surroundings(&proxy).await
         })

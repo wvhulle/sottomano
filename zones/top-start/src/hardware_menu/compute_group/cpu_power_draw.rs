@@ -26,7 +26,10 @@ use sottomano_surfaces::{
     localized_text::localized_quantities::Quantity,
     shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_figures},
 };
-use sottomano_system_readings::{Source, cpu_memory_compute::cpu_power_draw::CpuPower};
+use sottomano_system_readings::{
+    Source,
+    cpu_memory_compute::cpu_power_draw::{CpuPower, CpuPowerSource},
+};
 use sottomano_toml_config::Config;
 use uom::{
     fmt::DisplayStyle::Abbreviation,
@@ -45,13 +48,13 @@ fn package_draw(power: &CpuPower) -> Option<Power> {
 }
 
 pub struct CpuPowerDraw {
-    pub power: LatestSourceValue<CpuPower>,
+    pub power: LatestSourceValue<CpuPowerSource>,
     pub state: IndicatorState,
 }
 
 #[derive(Debug, Clone)]
 pub enum CpuPowerDrawMessage {
-    Power(Result<Arc<CpuPower>, <CpuPower as Source>::SourceError>),
+    Power(Result<Arc<CpuPower>, <CpuPowerSource as Source>::SourceError>),
     State(NodeStateMessage),
 }
 
@@ -141,7 +144,7 @@ impl PanelNode for CpuPowerDraw {
         match self.state.liveness(parent_state) {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Shown => {
-                polled_subscription::<CpuPower>(()).map(CpuPowerDrawMessage::Power)
+                polled_subscription(CpuPowerSource).map(CpuPowerDrawMessage::Power)
             }
         }
     }

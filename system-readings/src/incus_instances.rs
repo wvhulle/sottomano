@@ -12,7 +12,6 @@ use serde::Deserialize;
 use crate::{
     PolledSource, PushedSource, Source,
     backing_service_availability::Availability,
-    container_family_snapshots::{FamilyDetails, FamilyListings},
     container_run_state::ContainerRunState,
     container_runtime_facts::ContainerMemoryUse,
     podman_container_engine::libpod_running_containers::{
@@ -34,17 +33,24 @@ pub struct InstanceDaemonProbe {
     pub daemon_availability: Availability,
 }
 
-impl Source for InstanceDaemonProbe {
+#[derive(Debug, Clone, Hash)]
+pub struct InstanceDaemonProbeSource {
+    pub instance_daemon: InstanceDaemon,
+}
+
+impl Source for InstanceDaemonProbeSource {
+    type Value = InstanceDaemonProbe;
     type SourceError = Infallible;
-    type SourceInputs = InstanceDaemon;
 
     const NAME: &'static str = "Incus daemon presence";
 }
 
-impl PushedSource for InstanceDaemonProbe {
+impl PushedSource for InstanceDaemonProbeSource {
     fn pushed_values(
-        instance_daemon: InstanceDaemon,
-    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        self,
+    ) -> impl FusedStream<Item = Result<InstanceDaemonProbe, Self::SourceError>> + Send + 'static
+    {
+        let instance_daemon = self.instance_daemon;
         path_present(instance_daemon.socket_path())
             .map(|presence| {
                 Ok(InstanceDaemonProbe {
@@ -66,7 +72,7 @@ pub struct DaemonInstanceListing {
 
 async fn read_daemon_instance_listings(
     socket_path: &Path,
-) -> Result<FamilyListings<DaemonInstanceListing>, EngineReadError> {
+) -> Result<Vec<DaemonInstanceListing>, EngineReadError> {
     let listing: Result<InstanceListingReply, _> = UnixSocketJsonClient::new(socket_path)
         .get_json(&format!(
             "{INCUS_API_ROOT}/instances?recursion=1&all-projects=true"
@@ -80,22 +86,26 @@ async fn read_daemon_instance_listings(
                 .map(|listed| DaemonInstanceListing::from(&listed))
                 .collect();
             listings.sort_by(|first, second| first.instance_name.cmp(&second.instance_name));
-            Ok(FamilyListings { listings })
+            Ok(listings)
         }
         Err(fetch_failure) => Err(classified_engine_failure(socket_path, fetch_failure).await),
     }
 }
 
-impl Source for FamilyListings<DaemonInstanceListing> {
+#[derive(Debug, Clone, Hash)]
+pub struct DaemonInstanceListingsSource {
+    pub instance_daemon: InstanceDaemon,
+}
+
+impl Source for DaemonInstanceListingsSource {
+    type Value = Vec<DaemonInstanceListing>;
     type SourceError = EngineReadError;
-    type SourceInputs = InstanceDaemon;
 
     const NAME: &'static str = "Incus instance names";
 
-    fn gate(
-        inputs: &Self::SourceInputs,
-    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
-        let instance_daemon: InstanceDaemon = *inputs;
+    fn gate(&self) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        let instance_daemon_value = &self.instance_daemon;
+        let instance_daemon: InstanceDaemon = *instance_daemon_value;
         path_present(instance_daemon.socket_path()).map(|availability| match availability {
             Availability::Available => Ok(()),
             Availability::Unavailable => Err(EngineReadError::SocketMissing),
@@ -103,16 +113,17 @@ impl Source for FamilyListings<DaemonInstanceListing> {
     }
 }
 
-impl PolledSource for FamilyListings<DaemonInstanceListing> {
+impl PolledSource for DaemonInstanceListingsSource {
     const POLL_PERIOD: Duration = INSTANCE_POLL_PERIOD;
 
     type PollState = ();
 
     async fn poll(
-        inputs: &Self::SourceInputs,
+        &self,
         _poll_state: &mut (),
-    ) -> Result<Self, Self::SourceError> {
-        read_daemon_instance_listings(&inputs.socket_path()).await
+    ) -> Result<Vec<DaemonInstanceListing>, Self::SourceError> {
+        let instance_daemon = &self.instance_daemon;
+        read_daemon_instance_listings(&instance_daemon.socket_path()).await
     }
 }
 
@@ -264,9 +275,7 @@ impl From<ListedInstance> for DaemonInstance {
     }
 }
 
-async fn read_daemon_instances(
-    socket_path: &Path,
-) -> Result<FamilyDetails<DaemonInstance>, EngineReadError> {
+async fn read_daemon_instances(socket_path: &Path) -> Result<Vec<DaemonInstance>, EngineReadError> {
     let listing: Result<InstanceListingReply, _> = UnixSocketJsonClient::new(socket_path)
         .get_json(&format!(
             "{INCUS_API_ROOT}/instances?recursion=2&all-projects=true"
@@ -285,22 +294,26 @@ async fn read_daemon_instances(
                     .instance_name
                     .cmp(&second.listing.instance_name)
             });
-            Ok(FamilyDetails { details })
+            Ok(details)
         }
         Err(fetch_failure) => Err(classified_engine_failure(socket_path, fetch_failure).await),
     }
 }
 
-impl Source for FamilyDetails<DaemonInstance> {
+#[derive(Debug, Clone, Hash)]
+pub struct DaemonInstancesSource {
+    pub instance_daemon: InstanceDaemon,
+}
+
+impl Source for DaemonInstancesSource {
+    type Value = Vec<DaemonInstance>;
     type SourceError = EngineReadError;
-    type SourceInputs = InstanceDaemon;
 
     const NAME: &'static str = "Incus instances";
 
-    fn gate(
-        inputs: &Self::SourceInputs,
-    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
-        let instance_daemon: InstanceDaemon = *inputs;
+    fn gate(&self) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        let instance_daemon_value = &self.instance_daemon;
+        let instance_daemon: InstanceDaemon = *instance_daemon_value;
         path_present(instance_daemon.socket_path()).map(|availability| match availability {
             Availability::Available => Ok(()),
             Availability::Unavailable => Err(EngineReadError::SocketMissing),
@@ -308,15 +321,13 @@ impl Source for FamilyDetails<DaemonInstance> {
     }
 }
 
-impl PolledSource for FamilyDetails<DaemonInstance> {
+impl PolledSource for DaemonInstancesSource {
     const POLL_PERIOD: Duration = INSTANCE_POLL_PERIOD;
 
     type PollState = ();
 
-    async fn poll(
-        inputs: &Self::SourceInputs,
-        _poll_state: &mut (),
-    ) -> Result<Self, Self::SourceError> {
-        read_daemon_instances(&inputs.socket_path()).await
+    async fn poll(&self, _poll_state: &mut ()) -> Result<Vec<DaemonInstance>, Self::SourceError> {
+        let instance_daemon = &self.instance_daemon;
+        read_daemon_instances(&instance_daemon.socket_path()).await
     }
 }

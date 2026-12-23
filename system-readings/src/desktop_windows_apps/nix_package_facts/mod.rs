@@ -28,7 +28,7 @@ use nixpkgs_meta_entry::nixpkgs_listing;
 const NIX_PACKAGE_FACTS_POLLING: Duration = Duration::from_secs(600);
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct PackageWatch {
+pub struct NixPackageFactsSource {
     pub watched: Watched,
     pub upstream_branch: String,
     pub nixos_flake: PathBuf,
@@ -153,15 +153,13 @@ struct PathInfo {
     ultimate: bool,
 }
 
-impl Source for NixPackageFacts {
+impl Source for NixPackageFactsSource {
+    type Value = NixPackageFacts;
     type SourceError = Error;
-    type SourceInputs = PackageWatch;
 
     const NAME: &'static str = "Nix";
 
-    fn gate(
-        _package_watch: &Self::SourceInputs,
-    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+    fn gate(&self) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
         stream::once(shell_command_output::program_availability("nix")).map(|availability| {
             match availability {
                 Availability::Available => Ok(()),
@@ -175,24 +173,24 @@ impl Source for NixPackageFacts {
     }
 }
 
-impl PolledSource for NixPackageFacts {
+impl PolledSource for NixPackageFactsSource {
     const POLL_PERIOD: Duration = NIX_PACKAGE_FACTS_POLLING;
 
     type PollState = PreparedOnce<InstalledPackage>;
 
     async fn poll(
-        package_watch: &Self::SourceInputs,
+        &self,
         installed_package: &mut PreparedOnce<InstalledPackage>,
-    ) -> Result<Self, Self::SourceError> {
+    ) -> Result<NixPackageFacts, Self::SourceError> {
         let installed = match installed_package {
             PreparedOnce::Prepared(installed) => installed.clone(),
             PreparedOnce::Unprepared => {
-                let installed = InstalledPackage::read(package_watch.clone()).await?;
+                let installed = InstalledPackage::read(self.clone()).await?;
                 *installed_package = PreparedOnce::Prepared(installed.clone());
                 installed
             }
         };
-        Self::poll_upstream(installed).await
+        NixPackageFacts::poll_upstream(installed).await
     }
 }
 
@@ -208,7 +206,7 @@ pub struct InstalledPackage {
 }
 
 impl InstalledPackage {
-    async fn read(key: PackageWatch) -> Result<Self, Error> {
+    async fn read(key: NixPackageFactsSource) -> Result<Self, Error> {
         let watched = key.watched;
         let package = blocking_poll(move || hovered_package(&watched)).await?;
         let root = package

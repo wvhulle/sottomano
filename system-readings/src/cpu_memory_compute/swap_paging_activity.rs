@@ -40,22 +40,25 @@ pub struct SwappedPageCounters {
     pages_out: u64,
 }
 
-impl Source for SwapActivity {
+#[derive(Debug, Clone, Hash)]
+pub struct SwapActivitySource;
+
+impl Source for SwapActivitySource {
+    type Value = SwapActivity;
     type SourceError = FileReadError;
-    type SourceInputs = ();
 
     const NAME: &'static str = "Swap";
 }
 
-impl PolledSource for SwapActivity {
+impl PolledSource for SwapActivitySource {
     const POLL_PERIOD: Duration = SWAP_ACTIVITY_POLLING;
 
     type PollState = Option<SwappedPageCounters>;
 
     async fn poll(
-        (): &Self::SourceInputs,
+        &self,
         previous_counters: &mut Option<SwappedPageCounters>,
-    ) -> Result<Self, Self::SourceError> {
+    ) -> Result<SwapActivity, Self::SourceError> {
         blocking_poll_carrying(previous_counters, |previous_counters| {
             read_swap_activity(previous_counters, Instant::now())
         })
@@ -147,22 +150,22 @@ pub struct SwappedProcesses {
     pub processes: Vec<SwappedProcess>,
 }
 
-impl Source for SwappedProcesses {
+#[derive(Debug, Clone, Hash)]
+pub struct SwappedProcessesSource;
+
+impl Source for SwappedProcessesSource {
+    type Value = SwappedProcesses;
     type SourceError = FileReadError;
-    type SourceInputs = ();
 
     const NAME: &'static str = "Swapped processes";
 }
 
-impl PolledSource for SwappedProcesses {
+impl PolledSource for SwappedProcessesSource {
     const POLL_PERIOD: Duration = SWAPPED_PROCESSES_POLLING;
 
     type PollState = ();
 
-    async fn poll(
-        (): &Self::SourceInputs,
-        _poll_state: &mut (),
-    ) -> Result<Self, Self::SourceError> {
+    async fn poll(&self, _poll_state: &mut ()) -> Result<SwappedProcesses, Self::SourceError> {
         blocking_poll(read_swapped_processes).await
     }
 }

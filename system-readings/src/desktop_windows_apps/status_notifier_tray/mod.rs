@@ -258,17 +258,23 @@ fn hosted_updates(connected_host: ConnectedTrayHost) -> impl Stream<Item = TrayU
     stream::iter([TrayUpdate::Connected(host), TrayUpdate::Items(listed)]).chain(item_changes)
 }
 
-impl Source for Vec<TrayItem> {
+#[derive(Debug, Clone, Hash)]
+pub struct TrayItemsSource {
+    pub session_bus: SessionBus,
+}
+
+impl Source for TrayItemsSource {
+    type Value = Vec<TrayItem>;
     type SourceError = TrayHostFailure;
-    type SourceInputs = SessionBus;
 
     const NAME: &'static str = "Tray";
 }
 
-impl PushedSource for Vec<TrayItem> {
+impl PushedSource for TrayItemsSource {
     fn pushed_values(
-        session_bus: SessionBus,
-    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        self,
+    ) -> impl FusedStream<Item = Result<Vec<TrayItem>, Self::SourceError>> + Send + 'static {
+        let session_bus = self.session_bus;
         updates(&session_bus)
             .filter_map(|update| {
                 ready(match update {

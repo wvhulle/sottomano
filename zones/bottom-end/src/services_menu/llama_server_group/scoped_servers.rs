@@ -18,8 +18,11 @@ use sottomano_surfaces::{
 use sottomano_system_readings::{
     Source,
     ai_usage_spend::llama_server_slots::LlamaServerUnit,
-    system_protocol_clients::dbus_desktop_buses::{OnBus, ScopeBus},
-    systemd_units_journal::{SystemdUnitScope, service_commands::ServiceCommands},
+    system_protocol_clients::dbus_desktop_buses::ScopeBus,
+    systemd_units_journal::{
+        SystemdUnitScope,
+        service_commands::{ServiceCommands, ServiceCommandsSource},
+    },
 };
 use sottomano_toml_config::Config;
 
@@ -31,7 +34,7 @@ use super::{
 pub struct ScopedLlamaServers {
     pub scope: SystemdUnitScope,
     pub identity: IndicatorGroupIdentity,
-    pub services: LatestSourceValue<ServiceCommands>,
+    pub services: LatestSourceValue<ServiceCommandsSource>,
     pub servers: BTreeMap<String, LlamaServerInstance>,
     pub restored: RestoredStates,
     pub scope_bus: BusLink<ScopeBus>,
@@ -39,7 +42,7 @@ pub struct ScopedLlamaServers {
 
 #[derive(Debug, Clone)]
 pub enum ScopedServersMessage {
-    Services(Result<Arc<ServiceCommands>, <ServiceCommands as Source>::SourceError>),
+    Services(Result<Arc<ServiceCommands>, <ServiceCommandsSource as Source>::SourceError>),
     Instance(String, LlamaInstanceMessage),
     State(NodeStateMessage),
 }
@@ -240,12 +243,12 @@ impl PanelNode for ScopedLlamaServers {
             [self
                 .scope_bus
                 .subscription(|bus| {
-                    let subscription_key = self.scope;
-                    let inputs = subscription_key;
-                    pushed_subscription::<ServiceCommands>(OnBus { bus, inputs })
-                        .with(subscription_key)
+                    pushed_subscription(ServiceCommandsSource {
+                        scope_bus: bus,
+                        systemd_unit_scope: self.scope,
+                    })
                 })
-                .map(|(_scope, delivery)| ScopedServersMessage::Services(delivery))]
+                .map(ScopedServersMessage::Services)]
             .into_iter()
             .chain(self.servers.iter().map(|(unit_name, instance)| {
                 instance

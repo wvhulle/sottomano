@@ -33,16 +33,21 @@ pub fn model_card_url(repository: &str) -> String {
     format!("{HUGGING_FACE_MODELS_API}/{repository}")
 }
 
-impl Source for HuggingFaceModelCard {
+#[derive(Debug, Clone, Hash)]
+pub struct HuggingFaceModelCardSource {
+    pub repository: String,
+}
+
+impl Source for HuggingFaceModelCardSource {
+    type Value = HuggingFaceModelCard;
     type SourceError = http_json_client::Error;
-    type SourceInputs = String;
 
     const NAME: &'static str = "On Hugging Face";
 }
 
-impl ReadOnceSource for HuggingFaceModelCard {
-    async fn read_once(inputs: &Self::SourceInputs) -> Result<Self, Self::SourceError> {
-        let repository: String = inputs.clone();
+impl ReadOnceSource for HuggingFaceModelCardSource {
+    async fn read_once(&self) -> Result<HuggingFaceModelCard, Self::SourceError> {
+        let repository = self.repository.clone();
         (async move {
             HttpJsonClient::default()
                 .get_json(&model_card_url(&repository), &[])

@@ -11,7 +11,7 @@ use crate::{
     PolledSource, Source,
     network_connectivity::internet_connectivity_gate,
     system_protocol_clients::{
-        dbus_desktop_buses::{OnBus, SystemBus},
+        dbus_desktop_buses::SystemBus,
         http_json_client::{self, HttpJsonClient},
     },
 };
@@ -136,35 +136,31 @@ impl From<RadarSlot> for Downpour {
     }
 }
 
-impl Source for Rain {
+#[derive(Debug, Clone, Hash)]
+pub struct RainSource {
+    pub system_bus: SystemBus,
+    pub geo_coordinates: GeoCoordinates,
+}
+
+impl Source for RainSource {
+    type Value = Rain;
     type SourceError = Error;
-    type SourceInputs = OnBus<SystemBus, GeoCoordinates>;
 
     const NAME: &'static str = "Rain";
 
-    fn gate(
-        inputs: &Self::SourceInputs,
-    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
-        internet_connectivity_gate::online_gate(inputs.bus.clone())
+    fn gate(&self) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        internet_connectivity_gate::online_gate(self.system_bus.clone())
             .map(|access| access.map_err(Self::SourceError::from))
     }
 }
 
-impl PolledSource for Rain {
+impl PolledSource for RainSource {
     const POLL_PERIOD: Duration = RAIN_POLLING;
 
     type PollState = HttpJsonClient;
 
-    async fn poll(
-        inputs: &Self::SourceInputs,
-        http_client: &mut HttpJsonClient,
-    ) -> Result<Self, Self::SourceError> {
-        Self::poll(http_client, inputs.inputs).await
-    }
-}
-
-impl Rain {
-    async fn poll(http_client: &HttpJsonClient, here: GeoCoordinates) -> Result<Self, Error> {
+    async fn poll(&self, http_client: &mut HttpJsonClient) -> Result<Rain, Self::SourceError> {
+        let here = self.geo_coordinates;
         let url = format!(
             "https://graphdata.buienradar.nl/2.0/forecast/geo/Rain3Hour?lat={}&lon={}",
             here.latitude_degrees(),
@@ -178,7 +174,7 @@ impl Rain {
                     http_json_client::Error::Status { status: 404, .. } => Error::OutsideRainRadar,
                     other => Error::from(other),
                 })?;
-        Self::try_from(
+        Rain::try_from(
             nowcast
                 .forecasts
                 .into_iter()

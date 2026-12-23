@@ -43,7 +43,9 @@ use sottomano_system_readings::{
     system_protocol_clients::journal_follow::unexpired_events,
     systemd_units_journal::{
         SystemdUnitScope,
-        journal_service_errors::{ServiceErrorEntry, ServiceErrors, UnitErrors},
+        journal_service_errors::{
+            ServiceErrorEntriesSource, ServiceErrorEntry, ServiceErrors, UnitErrors,
+        },
     },
 };
 use sottomano_toml_config::Config;
@@ -138,13 +140,15 @@ pub struct ServiceErrorsFromParent {
 
 pub struct ServiceErrorLog {
     pub unit_scope: SystemdUnitScope,
-    pub entries: LatestSourceValue<Vec<ServiceErrorEntry>>,
+    pub entries: LatestSourceValue<ServiceErrorEntriesSource>,
     pub state: IndicatorState,
 }
 
 #[derive(Debug, Clone)]
 pub enum ServiceErrorLogMessage {
-    Entries(Result<Arc<Vec<ServiceErrorEntry>>, <Vec<ServiceErrorEntry> as Source>::SourceError>),
+    Entries(
+        Result<Arc<Vec<ServiceErrorEntry>>, <ServiceErrorEntriesSource as Source>::SourceError>,
+    ),
     OpenLog(TerminalCommand),
     State(NodeStateMessage),
 }
@@ -304,15 +308,16 @@ impl PanelNode for ServiceErrorLog {
     ) -> Subscription<ServiceErrorLogMessage> {
         match self.state.liveness(parent_state) {
             Liveness::Closed => Subscription::none(),
-            Liveness::Open | Liveness::Shown => pushed_subscription::<Vec<ServiceErrorEntry>>(())
-                .map(ServiceErrorLogMessage::Entries),
+            Liveness::Open | Liveness::Shown => {
+                pushed_subscription(ServiceErrorEntriesSource).map(ServiceErrorLogMessage::Entries)
+            }
         }
     }
 }
 
 impl CardedNode for ServiceErrorLog {
     fn name(&self) -> NodeName {
-        NodeName::fixed(Vec::<ServiceErrorEntry>::NAME)
+        NodeName::fixed(ServiceErrorEntriesSource::NAME)
     }
 
     fn hover_card<'node>(

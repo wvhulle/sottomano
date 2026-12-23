@@ -1,17 +1,16 @@
 use iced::Subscription;
-use situo_location_proxy::LocationUpdate;
 use sottomano_panel_nodes::group_indicators::node_tree::Liveness;
 use sottomano_surfaces::{
     background_runtime::background_work::polled_subscription,
     hover_cards::latest_source_value::LatestSourceValue,
 };
-use sottomano_system_readings::{
-    system_protocol_clients::dbus_desktop_buses::OnBus,
-    weather::{
-        buienradar_rain::Rain, open_meteo_pollen::Pollen,
-        open_meteo_precipitation_model::PrecipitationModel, open_meteo_temperature::Temperature,
-        open_meteo_wind::Wind, situo_location_fix::ForecastGrid,
-    },
+use sottomano_system_readings::weather::{
+    buienradar_rain::RainSource,
+    open_meteo_pollen::PollenForecastSource,
+    open_meteo_precipitation_model::PrecipitationModelSource,
+    open_meteo_temperature::OutdoorTemperatureSource,
+    open_meteo_wind::WindSource,
+    situo_location_fix::{ForecastGrid, LocationUpdateSource},
 };
 
 use super::{
@@ -32,7 +31,7 @@ fn while_live(
 impl WeatherGroup {
     pub(super) fn feeds(
         &self,
-        location: &LatestSourceValue<LocationUpdate>,
+        location: &LatestSourceValue<LocationUpdateSource>,
     ) -> Subscription<WeatherMessage> {
         let Some(here) = location.get() else {
             return Subscription::none();
@@ -54,12 +53,12 @@ impl WeatherGroup {
             while_live(self.outside_temperature.state.liveness(&self.state), || {
                 self.system_bus
                     .subscription(|bus| {
-                        let subscription_key = open_meteo;
-                        let inputs = subscription_key;
-                        polled_subscription::<Temperature>(OnBus { bus, inputs })
-                            .with(subscription_key)
+                        polled_subscription(OutdoorTemperatureSource {
+                            system_bus: bus,
+                            geo_coordinates: open_meteo,
+                        })
                     })
-                    .map(|(_position, delivery)| {
+                    .map(|delivery| {
                         WeatherMessage::OutsideTemperature(OutsideTemperatureMessage::Temperature(
                             delivery,
                         ))
@@ -69,22 +68,22 @@ impl WeatherGroup {
                 Subscription::batch([
                     self.system_bus
                         .subscription(|bus| {
-                            let subscription_key = buienradar;
-                            let inputs = subscription_key;
-                            polled_subscription::<Rain>(OnBus { bus, inputs })
-                                .with(subscription_key)
+                            polled_subscription(RainSource {
+                                system_bus: bus,
+                                geo_coordinates: buienradar,
+                            })
                         })
-                        .map(|(_position, delivery)| {
+                        .map(|delivery| {
                             WeatherMessage::RainOutlook(RainOutlookMessage::Rain(delivery))
                         }),
                     self.system_bus
                         .subscription(|bus| {
-                            let subscription_key = open_meteo;
-                            let inputs = subscription_key;
-                            polled_subscription::<PrecipitationModel>(OnBus { bus, inputs })
-                                .with(subscription_key)
+                            polled_subscription(PrecipitationModelSource {
+                                system_bus: bus,
+                                geo_coordinates: open_meteo,
+                            })
                         })
-                        .map(|(_position, delivery)| {
+                        .map(|delivery| {
                             WeatherMessage::RainOutlook(RainOutlookMessage::PrecipitationModel(
                                 delivery,
                             ))
@@ -94,22 +93,22 @@ impl WeatherGroup {
             while_live(self.wind_force.state.liveness(&self.state), || {
                 self.system_bus
                     .subscription(|bus| {
-                        let subscription_key = open_meteo;
-                        let inputs = subscription_key;
-                        polled_subscription::<Wind>(OnBus { bus, inputs }).with(subscription_key)
+                        polled_subscription(WindSource {
+                            system_bus: bus,
+                            geo_coordinates: open_meteo,
+                        })
                     })
-                    .map(|(_position, delivery)| {
-                        WeatherMessage::WindForce(WindForceMessage::Wind(delivery))
-                    })
+                    .map(|delivery| WeatherMessage::WindForce(WindForceMessage::Wind(delivery)))
             }),
             while_live(pollen_liveness, || {
                 self.system_bus
                     .subscription(|bus| {
-                        let subscription_key = open_meteo;
-                        let inputs = subscription_key;
-                        polled_subscription::<Pollen>(OnBus { bus, inputs }).with(subscription_key)
+                        polled_subscription(PollenForecastSource {
+                            system_bus: bus,
+                            geo_coordinates: open_meteo,
+                        })
                     })
-                    .map(|(_position, delivery)| WeatherMessage::Pollen(delivery))
+                    .map(WeatherMessage::Pollen)
             }),
         ])
     }

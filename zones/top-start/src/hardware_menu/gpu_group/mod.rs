@@ -21,7 +21,8 @@ use sottomano_surfaces::{
 use sottomano_system_readings::{
     Source,
     cpu_memory_compute::pci_gpu_samples::{
-        GpuClocks, GpuDiscovery, GpuProcesses, GpuRuntimePower, GpuSnapshot, PciBusId,
+        GpuClocksSource, GpuDiscovery, GpuDiscoverySource, GpuProcessesSource, GpuRuntimePower,
+        GpuRuntimePowerSource, GpuSnapshotSource, PciBusId,
     },
 };
 use sottomano_toml_config::Config;
@@ -43,14 +44,14 @@ mod gpu_power;
 mod gpu_temperature;
 
 pub struct GpuGroup {
-    pub discovery: LatestSourceValue<GpuDiscovery>,
+    pub discovery: LatestSourceValue<GpuDiscoverySource>,
     pub cards: BTreeMap<PciBusId, GpuCard>,
     pub stored: RestoredStates,
 }
 
 #[derive(Debug, Clone)]
 pub enum GpuMessage {
-    Discovered(Result<Arc<GpuDiscovery>, <GpuDiscovery as Source>::SourceError>),
+    Discovered(Result<Arc<GpuDiscovery>, <GpuDiscoverySource as Source>::SourceError>),
     Instance(PciBusId, GpuCardMessage),
     Shared(NodeStateMessage),
 }
@@ -61,41 +62,49 @@ fn instance_action(bus: &PciBusId, action: NodeAction<GpuCardMessage>) -> NodeAc
 }
 
 fn card_feeds(card: &GpuCard) -> Subscription<GpuMessage> {
-    let runtime_power = polled_subscription::<GpuRuntimePower>(card.bus.clone())
-        .with(card.bus.clone())
-        .map(|(bus, delivery)| GpuMessage::Instance(bus, GpuCardMessage::RuntimePower(delivery)));
+    let runtime_power = polled_subscription(GpuRuntimePowerSource {
+        pci_bus_id: card.bus.clone(),
+    })
+    .with(card.bus.clone())
+    .map(|(bus, delivery)| GpuMessage::Instance(bus, GpuCardMessage::RuntimePower(delivery)));
     let (GpuRuntimePower::Awake, GpuDeviceAccess::Readable { handle, .. }) =
         (card.device.runtime_power, &card.device.access)
     else {
         return runtime_power;
     };
     let snapshot = if card.snapshot_readers_live() {
-        polled_subscription::<GpuSnapshot>(handle.clone())
-            .with(card.bus.clone())
-            .map(|(bus, delivery)| GpuMessage::Instance(bus, GpuCardMessage::Snapshot(delivery)))
+        polled_subscription(GpuSnapshotSource {
+            gpu_handle: handle.clone(),
+        })
+        .with(card.bus.clone())
+        .map(|(bus, delivery)| GpuMessage::Instance(bus, GpuCardMessage::Snapshot(delivery)))
     } else {
         Subscription::none()
     };
     let clocks = match card.gpu_core_clock.state.liveness(&card.state) {
-        Liveness::Open => polled_subscription::<GpuClocks>(handle.clone())
-            .with(card.bus.clone())
-            .map(|(bus, delivery)| {
-                GpuMessage::Instance(
-                    bus,
-                    GpuCardMessage::GpuCoreClock(GpuCoreClockMessage::Clocks(delivery)),
-                )
-            }),
+        Liveness::Open => polled_subscription(GpuClocksSource {
+            gpu_handle: handle.clone(),
+        })
+        .with(card.bus.clone())
+        .map(|(bus, delivery)| {
+            GpuMessage::Instance(
+                bus,
+                GpuCardMessage::GpuCoreClock(GpuCoreClockMessage::Clocks(delivery)),
+            )
+        }),
         Liveness::Shown | Liveness::Closed => Subscription::none(),
     };
     let processes = match card.gpu_memory_use.state.liveness(&card.state) {
-        Liveness::Open => polled_subscription::<GpuProcesses>(handle.clone())
-            .with(card.bus.clone())
-            .map(|(bus, delivery)| {
-                GpuMessage::Instance(
-                    bus,
-                    GpuCardMessage::GpuMemoryUse(GpuMemoryUseMessage::Processes(delivery)),
-                )
-            }),
+        Liveness::Open => polled_subscription(GpuProcessesSource {
+            gpu_handle: handle.clone(),
+        })
+        .with(card.bus.clone())
+        .map(|(bus, delivery)| {
+            GpuMessage::Instance(
+                bus,
+                GpuCardMessage::GpuMemoryUse(GpuMemoryUseMessage::Processes(delivery)),
+            )
+        }),
         Liveness::Shown | Liveness::Closed => Subscription::none(),
     };
     Subscription::batch([runtime_power, snapshot, clocks, processes])
@@ -314,7 +323,7 @@ impl PanelNode for GpuGroup {
         _parent_state: Self::ParentState<'_>,
     ) -> Subscription<GpuMessage> {
         Subscription::batch(
-            once(read_once_subscription::<GpuDiscovery>(()).map(GpuMessage::Discovered))
+            once(read_once_subscription(GpuDiscoverySource).map(GpuMessage::Discovered))
                 .chain(self.cards.values().map(card_feeds)),
         )
     }

@@ -31,7 +31,9 @@ use sottomano_surfaces::{
 };
 use sottomano_system_readings::{
     container_runtime_facts::{ContainerMemoryUse, ContainerStartTime},
-    nspawn_containers::machined_nspawn_containers::{NspawnContainer, NspawnContainersReadout},
+    nspawn_containers::machined_nspawn_containers::{
+        NspawnContainer, NspawnContainersReadoutSource,
+    },
     system_protocol_clients::dbus_desktop_buses::{ScopeBus, SystemBus},
     systemd_units_journal::{ScopedSystemdUnit, SystemdUnitScope, unit_active_state::UnitActivity},
 };
@@ -171,7 +173,7 @@ impl NspawnContainerRow {
     pub fn value_view<'node>(
         &self,
         config: &Config,
-        readout: &LatestSourceValue<NspawnContainersReadout>,
+        readout: &LatestSourceValue<NspawnContainersReadoutSource>,
     ) -> Element<'node, NspawnContainerMessage> {
         let label: Element<'node, NspawnContainerMessage> = match self.label() {
             Some(text) if !text.is_empty() => panel_text(&config.theme.font, text).into(),
@@ -183,7 +185,7 @@ impl NspawnContainerRow {
 
 impl PanelNode for NspawnContainerRow {
     type Message = NspawnContainerMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<NspawnContainersReadout>;
+    type FromParent<'parent> = &'parent LatestSourceValue<NspawnContainersReadoutSource>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(

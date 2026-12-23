@@ -290,16 +290,19 @@ async fn bluez_object_signals(
     object_manager_changes(&connection, SERVICE, ROOT).await
 }
 
-impl Source for Bluetooth {
+#[derive(Debug, Clone, Hash)]
+pub struct BluetoothSource {
+    pub system_bus: SystemBus,
+}
+
+impl Source for BluetoothSource {
+    type Value = Bluetooth;
     type SourceError = BusReadError;
-    type SourceInputs = SystemBus;
 
     const NAME: &'static str = "Bluetooth";
 
-    fn gate(
-        inputs: &Self::SourceInputs,
-    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
-        let system_bus: SystemBus = inputs.clone();
+    fn gate(&self) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        let system_bus = self.system_bus.clone();
         let system = system_bus.connection;
         name_owned(system.clone(), SERVICE).map(|availability| match availability {
             Availability::Available => Ok(()),
@@ -308,13 +311,13 @@ impl Source for Bluetooth {
     }
 }
 
-impl PushPolledSource for Bluetooth {
+impl PushPolledSource for BluetoothSource {
     type PollState = ();
 
     fn change_triggers(
-        inputs: &Self::SourceInputs,
+        &self,
     ) -> impl FusedStream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
-        let system_bus: SystemBus = inputs.clone();
+        let system_bus = self.system_bus.clone();
         let system = system_bus.connection;
         let signal_connection = system.clone();
         async move { bluez_object_signals(signal_connection).await }
@@ -323,11 +326,8 @@ impl PushPolledSource for Bluetooth {
             .fuse()
     }
 
-    async fn poll(
-        inputs: &Self::SourceInputs,
-        _poll_state: &mut (),
-    ) -> Result<Self, Self::SourceError> {
-        let system_bus: SystemBus = inputs.clone();
+    async fn poll(&self, _poll_state: &mut ()) -> Result<Bluetooth, Self::SourceError> {
+        let system_bus = self.system_bus.clone();
         let system = system_bus.connection;
         let read_connection = system.clone();
         {
@@ -337,7 +337,7 @@ impl PushPolledSource for Bluetooth {
         .await
     }
 
-    fn poll_period(&self) -> Duration {
+    fn poll_period(_value: &Self::Value) -> Duration {
         BLUETOOTH_POLLING
     }
 }

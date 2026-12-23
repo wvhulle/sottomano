@@ -28,7 +28,7 @@ use sottomano_surfaces::{
 use sottomano_system_readings::{
     Source,
     weather::open_meteo_temperature::{
-        HourlyForecast, HourlyTemperature, SkyCondition, Temperature,
+        HourlyForecast, HourlyTemperature, OutdoorTemperatureSource, SkyCondition, Temperature,
     },
 };
 use sottomano_toml_config::Config;
@@ -109,13 +109,13 @@ fn weather_temperature(temperature: ThermodynamicTemperature) -> Quantity {
 }
 
 pub struct OutsideTemperature {
-    pub temperature: LatestSourceValue<Temperature>,
+    pub temperature: LatestSourceValue<OutdoorTemperatureSource>,
     pub state: IndicatorState,
 }
 
 #[derive(Debug, Clone)]
 pub enum OutsideTemperatureMessage {
-    Temperature(Result<Arc<Temperature>, <Temperature as Source>::SourceError>),
+    Temperature(Result<Arc<Temperature>, <OutdoorTemperatureSource as Source>::SourceError>),
     State(NodeStateMessage),
 }
 
@@ -196,7 +196,7 @@ impl PanelNode for OutsideTemperature {
 
 impl CardedNode for OutsideTemperature {
     fn name(&self) -> NodeName {
-        NodeName::fixed(Temperature::NAME)
+        NodeName::fixed(OutdoorTemperatureSource::NAME)
     }
 
     fn hover_card<'node>(

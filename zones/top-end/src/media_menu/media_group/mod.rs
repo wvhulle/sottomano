@@ -7,6 +7,7 @@ use sottomano_surfaces::{
 };
 use sottomano_system_readings::{
     Source,
+    media_playback_audio::mpris_players::{MediaSource, PlayerBusOwnersSource},
     system_protocol_clients::dbus_desktop_buses::{SessionBus, SystemBus},
 };
 mod lyrics;
@@ -38,7 +39,6 @@ use sottomano_system_readings::{
     media_playback_audio::mpris_players::{
         Media, PlayerBusOwner, PlayerBusOwners, TrackTitle, mpris_player_name,
     },
-    system_protocol_clients::dbus_desktop_buses::OnBus,
 };
 use sottomano_toml_config::Config;
 
@@ -47,7 +47,7 @@ pub use self::player_group::{PlayerGroup, PlayerMessage};
 
 #[derive(Default)]
 pub struct MediaPlayers {
-    pub player_owners: LatestSourceValue<PlayerBusOwners>,
+    pub player_owners: LatestSourceValue<PlayerBusOwnersSource>,
     pub players: BTreeMap<String, PlayerGroup>,
     pub stored: RestoredStates,
     pub session_bus: BusLink<SessionBus>,
@@ -56,7 +56,7 @@ pub struct MediaPlayers {
 
 #[derive(Debug, Clone)]
 pub enum MediaPlayersMessage {
-    Discovered(Result<Arc<PlayerBusOwners>, <PlayerBusOwners as Source>::SourceError>),
+    Discovered(Result<Arc<PlayerBusOwners>, <PlayerBusOwnersSource as Source>::SourceError>),
     Instance(String, PlayerMessage),
     Shared(NodeStateMessage),
 }
@@ -99,7 +99,7 @@ impl MediaPlayers {
     fn discovered_player(
         &mut self,
         bus: String,
-        delivery: Result<Arc<Media>, <Media as Source>::SourceError>,
+        delivery: Result<Arc<Media>, <MediaSource as Source>::SourceError>,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<MediaPlayersMessage> {
@@ -281,10 +281,11 @@ impl PanelNode for MediaPlayers {
         let player_samples = self.listed_player_owners().map(|owner| {
             self.session_bus
                 .subscription(|bus| {
-                    let subscription_key = owner.clone();
-                    let owner = subscription_key.clone();
-                    pushed_subscription::<Media>(OnBus { bus, inputs: owner })
-                        .with(subscription_key)
+                    pushed_subscription(MediaSource {
+                        session_bus: bus,
+                        player: owner.clone(),
+                    })
+                    .with(owner.clone())
                 })
                 .map(|(owner, delivery)| {
                     MediaPlayersMessage::Instance(owner.bus, PlayerMessage::Sampled(delivery))
@@ -299,7 +300,9 @@ impl PanelNode for MediaPlayers {
         Subscription::batch(
             [self
                 .session_bus
-                .subscription(pushed_subscription::<PlayerBusOwners>)
+                .subscription(|session_bus| {
+                    pushed_subscription(PlayerBusOwnersSource { session_bus })
+                })
                 .map(MediaPlayersMessage::Discovered)]
             .into_iter()
             .chain(player_samples)

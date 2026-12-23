@@ -3,10 +3,10 @@ use sottomano_surfaces::{
     localized_text::localized_quantities::{DisplayUnit, Quantity},
 };
 use sottomano_system_readings::cpu_memory_compute::{
-    amd_l3_pmu_cache_traffic::L3CacheTraffic,
-    cpu_clock_frequency::{CpuClock, PreferredCoreRank},
-    cpu_core_loads::CpuCoreLoads,
-    cpu_temperature::Temperature,
+    amd_l3_pmu_cache_traffic::L3CacheTrafficSource,
+    cpu_clock_frequency::{CpuClock, CpuClockSource, PreferredCoreRank},
+    cpu_core_loads::CpuCoreLoadsSource,
+    cpu_temperature::CpuTemperatureSource,
     cpu_topology::CoreGroup,
 };
 
@@ -14,8 +14,8 @@ const LOOKUPS_PER_MILLION: f64 = 1_000_000.0;
 
 #[derive(Clone, Copy)]
 pub struct ChipletLiveState<'group> {
-    pub clock: &'group LatestSourceValue<CpuClock>,
-    pub cache_traffic: &'group LatestSourceValue<L3CacheTraffic>,
+    pub clock: &'group LatestSourceValue<CpuClockSource>,
+    pub cache_traffic: &'group LatestSourceValue<L3CacheTrafficSource>,
 }
 
 impl ChipletLiveState<'_> {
@@ -90,12 +90,12 @@ enum SchedulerPreference {
 
 #[derive(Clone, Copy)]
 pub struct CoreLoadsFromParent<'group> {
-    pub core_loads: &'group LatestSourceValue<CpuCoreLoads>,
+    pub core_loads: &'group LatestSourceValue<CpuCoreLoadsSource>,
     pub live: ChipletLiveState<'group>,
 }
 
 #[derive(Clone, Copy)]
 pub struct CpuTemperatureFromParent<'group> {
-    pub temperature: &'group LatestSourceValue<Temperature>,
+    pub temperature: &'group LatestSourceValue<CpuTemperatureSource>,
     pub live: ChipletLiveState<'group>,
 }

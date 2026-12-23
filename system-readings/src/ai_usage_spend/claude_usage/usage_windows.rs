@@ -19,7 +19,7 @@ use crate::{
         usage_quota::Quota,
     },
     system_protocol_clients::{
-        dbus_desktop_buses::{OnBus, SystemBus},
+        dbus_desktop_buses::SystemBus,
         http_json_client::{HttpJsonClient, deserialize_percent_ratio},
     },
 };
@@ -197,34 +197,34 @@ impl ClaudeUsageWindows {
     }
 }
 
-impl Source for ClaudeUsageWindows {
+#[derive(Debug, Clone, Hash)]
+pub struct ClaudeUsageWindowsSource {
+    pub system_bus: SystemBus,
+    pub key_file: PathBuf,
+}
+
+impl Source for ClaudeUsageWindowsSource {
+    type Value = ClaudeUsageWindows;
     type SourceError = Error;
-    type SourceInputs = OnBus<SystemBus, PathBuf>;
 
     const NAME: &'static str = "Subscription windows";
 
-    fn gate(
-        account: &Self::SourceInputs,
-    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
-        login_online_gate(account, LoginKind::Subscription)
+    fn gate(&self) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        login_online_gate(&self.system_bus, &self.key_file, LoginKind::Subscription)
     }
 }
 
-impl PolledSource for ClaudeUsageWindows {
+impl PolledSource for ClaudeUsageWindowsSource {
     const POLL_PERIOD: Duration = CLAUDE_USAGE_WINDOWS_POLLING;
 
     type PollState = HttpJsonClient;
 
     async fn poll(
-        account: &Self::SourceInputs,
+        &self,
         http_client: &mut HttpJsonClient,
-    ) -> Result<Self, Self::SourceError> {
-        Self::poll(http_client.clone(), account.inputs.clone()).await
-    }
-}
-
-impl ClaudeUsageWindows {
-    async fn poll(http_client: HttpJsonClient, key: PathBuf) -> Result<Self, Error> {
+    ) -> Result<ClaudeUsageWindows, Self::SourceError> {
+        let http_client = http_client.clone();
+        let key = self.key_file.clone();
         let PlanReply { plan, reply: usage } =
             oauth_usage_api::fetch::<Usage>(&http_client, &key, oauth_usage_api::USAGE_URL).await?;
         Ok(ClaudeUsageWindows {

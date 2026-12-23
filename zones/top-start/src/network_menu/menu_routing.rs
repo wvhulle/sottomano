@@ -5,11 +5,8 @@ use iced::{
     Element, Subscription,
     widget::{Column, Row},
 };
-use sottomano_panel_nodes::{
-    gamepad_steer_properties::ConnectedControllers,
-    group_indicators::node_tree::{
-        CascadeGroup, DrawPlacement, Liveness, NodeAction, NodeStateMessage, PanelNode,
-    },
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    CascadeGroup, DrawPlacement, Liveness, NodeAction, NodeStateMessage, PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{
@@ -20,7 +17,10 @@ use sottomano_surfaces::{
 };
 use sottomano_system_readings::{
     Source,
-    network_connectivity::icmp_gateway_latency::{GatewayLatencies, RoutedGateways},
+    gamepad_steer_properties::ConnectedControllersSource,
+    network_connectivity::icmp_gateway_latency::{
+        GatewayLatencies, GatewayLatenciesSource, RoutedGateways, RoutedGatewaysSource,
+    },
 };
 use sottomano_toml_config::Config;
 
@@ -38,8 +38,10 @@ use super::{
 
 #[derive(Debug, Clone)]
 pub enum NetworkMenuMessage {
-    RoutedGateways(Result<Arc<RoutedGateways>, <RoutedGateways as Source>::SourceError>),
-    GatewayLatencies(Result<Arc<GatewayLatencies>, <GatewayLatencies as Source>::SourceError>),
+    RoutedGateways(Result<Arc<RoutedGateways>, <RoutedGatewaysSource as Source>::SourceError>),
+    GatewayLatencies(
+        Result<Arc<GatewayLatencies>, <GatewayLatenciesSource as Source>::SourceError>,
+    ),
     WifiAdapters(WifiAdaptersMessage),
     MobileModems(MobileModemsMessage),
     EthernetPorts(EthernetPortsMessage),
@@ -52,7 +54,7 @@ pub enum NetworkMenuMessage {
 
 impl PanelNode for NetworkMenu {
     type Message = NetworkMenuMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<ConnectedControllers>;
+    type FromParent<'parent> = &'parent LatestSourceValue<ConnectedControllersSource>;
     type ParentState<'parent> = ();
 
     fn view<'node>(
@@ -246,12 +248,16 @@ impl PanelNode for NetworkMenu {
         let gateways = if adapter_card_open {
             Subscription::batch([
                 self.system_bus
-                    .subscription(pushed_subscription::<RoutedGateways>)
+                    .subscription(|system_bus| {
+                        pushed_subscription(RoutedGatewaysSource { system_bus })
+                    })
                     .map(NetworkMenuMessage::RoutedGateways),
                 self.routed_gateways
                     .get()
                     .map_or_else(Subscription::none, |routed_gateways| {
-                        polled_subscription::<GatewayLatencies>(routed_gateways.clone())
+                        polled_subscription(GatewayLatenciesSource {
+                            routed: routed_gateways.clone(),
+                        })
                     })
                     .map(NetworkMenuMessage::GatewayLatencies),
             ])
@@ -291,7 +297,7 @@ impl NetworkMenu {
         config: &'node Config,
         clock: Clock,
         layout: MenuRowLayout,
-        connected_controllers: &'node LatestSourceValue<ConnectedControllers>,
+        connected_controllers: &'node LatestSourceValue<ConnectedControllersSource>,
     ) -> Vec<CascadeGroup<'node, NetworkMenuMessage>> {
         self.wifi_adapters
             .cascade_groups(self.gateway_readings(), config, clock, layout)

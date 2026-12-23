@@ -1,6 +1,5 @@
 pub mod agenda_menu;
 use iced::{Element, Subscription};
-use situo_location_proxy::LocationUpdate;
 use sottomano_panel_nodes::{
     group_indicators::node_tree::{DrawPlacement, NodeAction, NodeStateMessage, PanelNode},
     group_menus::{group_menu_state::GroupMenuTopic, group_menu_view::MenuHandleLook},
@@ -12,6 +11,7 @@ use sottomano_surfaces::{
     hover_cards::{HoverCardMessage, latest_source_value::LatestSourceValue},
     notification_toasts::toast_preferences::AlertSound,
 };
+use sottomano_system_readings::weather::situo_location_fix::LocationUpdateSource;
 use sottomano_toml_config::Config;
 
 use crate::agenda_menu::{
@@ -41,7 +41,7 @@ pub struct TopCenterFromParent<'parent> {
 impl PanelNode for TopCenterZone {
     type Message = TopCenterMessage;
     type FromParent<'parent> = TopCenterFromParent<'parent>;
-    type ParentState<'parent> = &'parent LatestSourceValue<LocationUpdate>;
+    type ParentState<'parent> = &'parent LatestSourceValue<LocationUpdateSource>;
 
     fn view<'node>(
         &'node self,

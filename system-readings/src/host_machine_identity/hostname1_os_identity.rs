@@ -60,17 +60,24 @@ fn current_distribution_ids() -> Vec<String> {
         .unwrap_or_default()
 }
 
-impl Source for OperatingSystemIdentity {
+#[derive(Debug, Clone, Hash)]
+pub struct OperatingSystemIdentitySource {
+    pub system_bus: SystemBus,
+}
+
+impl Source for OperatingSystemIdentitySource {
+    type Value = OperatingSystemIdentity;
     type SourceError = BusReadError;
-    type SourceInputs = SystemBus;
 
     const NAME: &'static str = "Operating system";
 }
 
-impl PushedSource for OperatingSystemIdentity {
+impl PushedSource for OperatingSystemIdentitySource {
     fn pushed_values(
-        system_bus: SystemBus,
-    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        self,
+    ) -> impl FusedStream<Item = Result<OperatingSystemIdentity, Self::SourceError>> + Send + 'static
+    {
+        let system_bus = self.system_bus;
         identity_changes(system_bus).try_flatten_stream().fuse()
     }
 }

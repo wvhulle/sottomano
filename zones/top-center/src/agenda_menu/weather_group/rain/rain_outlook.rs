@@ -19,7 +19,10 @@ use sottomano_surfaces::{
 };
 use sottomano_system_readings::{
     Source,
-    weather::{buienradar_rain::Rain, open_meteo_precipitation_model::PrecipitationModel},
+    weather::{
+        buienradar_rain::{Rain, RainSource},
+        open_meteo_precipitation_model::{PrecipitationModel, PrecipitationModelSource},
+    },
 };
 use sottomano_toml_config::Config;
 
@@ -30,16 +33,16 @@ use super::{
 use crate::agenda_menu::weather_group::rain::Section;
 
 pub struct RainOutlook {
-    pub rain: LatestSourceValue<Rain>,
-    pub precipitation_model: LatestSourceValue<PrecipitationModel>,
+    pub rain: LatestSourceValue<RainSource>,
+    pub precipitation_model: LatestSourceValue<PrecipitationModelSource>,
     pub state: IndicatorState,
 }
 
 #[derive(Debug, Clone)]
 pub enum RainOutlookMessage {
-    Rain(Result<Arc<Rain>, <Rain as Source>::SourceError>),
+    Rain(Result<Arc<Rain>, <RainSource as Source>::SourceError>),
     PrecipitationModel(
-        Result<Arc<PrecipitationModel>, <PrecipitationModel as Source>::SourceError>,
+        Result<Arc<PrecipitationModel>, <PrecipitationModelSource as Source>::SourceError>,
     ),
     State(NodeStateMessage),
 }

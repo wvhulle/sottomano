@@ -21,7 +21,8 @@ use sottomano_surfaces::{
     indicator_group_identity::{IndicatorGroupIdentity, NodeName},
 };
 use sottomano_system_readings::{
-    Source, network_connectivity::ethernet_connection::Ethernet,
+    Source,
+    network_connectivity::ethernet_connection::{Ethernet, EthernetSource},
     system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
 use sottomano_toml_config::Config;
@@ -46,7 +47,7 @@ pub const PORT_TITLES: AttachmentTitles = AttachmentTitles {
 };
 
 pub struct EthernetPorts {
-    pub discovery: LatestSourceValue<Ethernet>,
+    pub discovery: LatestSourceValue<EthernetSource>,
     pub ports: BTreeMap<String, EthernetPortGroup>,
     pub restored: RestoredStates,
     pub system_bus: BusLink<SystemBus>,
@@ -54,7 +55,7 @@ pub struct EthernetPorts {
 
 #[derive(Debug, Clone)]
 pub enum EthernetPortsMessage {
-    Discovered(Result<Arc<Ethernet>, <Ethernet as Source>::SourceError>),
+    Discovered(Result<Arc<Ethernet>, <EthernetSource as Source>::SourceError>),
     Instance(String, EthernetPortMessage),
     Shared(NodeStateMessage),
 }
@@ -288,7 +289,7 @@ impl PanelNode for EthernetPorts {
         Subscription::batch(
             once(
                 self.system_bus
-                    .subscription(pushed_subscription::<Ethernet>)
+                    .subscription(|system_bus| pushed_subscription(EthernetSource { system_bus }))
                     .map(EthernetPortsMessage::Discovered),
             )
             .chain(self.ports.iter().map(|(port_name, port)| {

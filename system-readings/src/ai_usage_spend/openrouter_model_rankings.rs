@@ -12,10 +12,7 @@ use crate::{
     },
     network_connectivity::internet_connectivity_gate,
     secret_file_reads::{AuthenticatedFetchError, read_secret},
-    system_protocol_clients::{
-        dbus_desktop_buses::{OnBus, SystemBus},
-        http_json_client::HttpJsonClient,
-    },
+    system_protocol_clients::{dbus_desktop_buses::SystemBus, http_json_client::HttpJsonClient},
 };
 
 const OPEN_ROUTER_MODEL_RANKINGS_POLLING: Duration = Duration::from_hours(6);
@@ -24,11 +21,6 @@ const OPENROUTER_MODELS_URL: &str = "https://openrouter.ai/api/v1/models";
 const OPENROUTER_BENCHMARKS_URL: &str = "https://openrouter.ai/api/v1/benchmarks?source=artificial-analysis&task_type=intelligence&max_results=100";
 const OPENROUTER_SITE_URL: &str = "https://openrouter.ai";
 const TOOL_CALLING_PARAMETER: &str = "tools";
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct ModelRankingInputs {
-    pub management_key: PathBuf,
-    pub price_caps: PriceCaps,
-}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct PriceCaps {
@@ -142,9 +134,37 @@ impl OpenRouterModelRankings {
             best_first,
         }
     }
+}
 
-    async fn poll(inputs: ModelRankingInputs) -> Result<Self, AuthenticatedFetchError> {
-        let management_key = read_secret(&inputs.management_key)?;
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct OpenRouterModelRankingsSource {
+    pub system_bus: SystemBus,
+    pub management_key: PathBuf,
+    pub price_caps: PriceCaps,
+}
+
+impl Source for OpenRouterModelRankingsSource {
+    type Value = OpenRouterModelRankings;
+    type SourceError = AuthenticatedFetchError;
+
+    const NAME: &'static str = "Best models within price cap";
+
+    fn gate(&self) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        internet_connectivity_gate::online_gate(self.system_bus.clone())
+            .map(|access| access.map_err(Self::SourceError::from))
+    }
+}
+
+impl PolledSource for OpenRouterModelRankingsSource {
+    const POLL_PERIOD: Duration = OPEN_ROUTER_MODEL_RANKINGS_POLLING;
+
+    type PollState = ();
+
+    async fn poll(
+        &self,
+        _poll_state: &mut (),
+    ) -> Result<OpenRouterModelRankings, Self::SourceError> {
+        let management_key = read_secret(&self.management_key)?;
         let authorization = format!("Bearer {management_key}");
         let benchmark_headers = [("Authorization", authorization.as_str())];
         let http_client = HttpJsonClient::default();
@@ -155,38 +175,11 @@ impl OpenRouterModelRankings {
                 &benchmark_headers,
             ),
         )?;
-        Ok(Self::ranked(
+        Ok(OpenRouterModelRankings::ranked(
             openrouter_listing.data,
             &benchmark_listing.data,
-            inputs.price_caps,
+            self.price_caps,
         ))
-    }
-}
-
-impl Source for OpenRouterModelRankings {
-    type SourceError = AuthenticatedFetchError;
-    type SourceInputs = OnBus<SystemBus, ModelRankingInputs>;
-
-    const NAME: &'static str = "Best models within price cap";
-
-    fn gate(
-        inputs: &Self::SourceInputs,
-    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
-        internet_connectivity_gate::online_gate(inputs.bus.clone())
-            .map(|access| access.map_err(Self::SourceError::from))
-    }
-}
-
-impl PolledSource for OpenRouterModelRankings {
-    const POLL_PERIOD: Duration = OPEN_ROUTER_MODEL_RANKINGS_POLLING;
-
-    type PollState = ();
-
-    async fn poll(
-        inputs: &Self::SourceInputs,
-        _poll_state: &mut (),
-    ) -> Result<Self, Self::SourceError> {
-        Self::poll(inputs.inputs.clone()).await
     }
 }
 

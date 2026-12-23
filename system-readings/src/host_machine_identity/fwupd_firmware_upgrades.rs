@@ -124,17 +124,24 @@ impl FirmwareUpgrade {
     }
 }
 
-impl Source for Vec<FirmwareUpgrade> {
+#[derive(Debug, Clone, Hash)]
+pub struct FirmwareUpgradesSource {
+    pub system_bus: SystemBus,
+}
+
+impl Source for FirmwareUpgradesSource {
+    type Value = Vec<FirmwareUpgrade>;
     type SourceError = BusReadError;
-    type SourceInputs = SystemBus;
 
     const NAME: &'static str = "Firmware upgrades";
 }
 
-impl PushedSource for Vec<FirmwareUpgrade> {
+impl PushedSource for FirmwareUpgradesSource {
     fn pushed_values(
-        system_bus: SystemBus,
-    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        self,
+    ) -> impl FusedStream<Item = Result<Vec<FirmwareUpgrade>, Self::SourceError>> + Send + 'static
+    {
+        let system_bus = self.system_bus;
         signalled_upgrades(system_bus.connection).fuse()
     }
 }

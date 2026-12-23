@@ -26,7 +26,9 @@ use sottomano_surfaces::{
         engaged_looks::glyph_looks, menu_row_metrics::menu_metrics, status_look::StatusLook,
     },
 };
-use sottomano_system_readings::home_assistant_entities::{AreaPlacement, HomeEntity, LabelledHome};
+use sottomano_system_readings::home_assistant_entities::{
+    AreaPlacement, HomeEntity, LabelledHomeSource,
+};
 use sottomano_toml_config::Config;
 
 use super::entity_row::{EntityRow, EntityRowMessage};
@@ -102,7 +104,7 @@ impl AreaGroup {
         config: &'node Config,
         clock: Clock,
         layout: MenuRowLayout,
-        home: &'node LatestSourceValue<LabelledHome>,
+        home: &'node LatestSourceValue<LabelledHomeSource>,
     ) -> Vec<MenuItem<'node, AreaMessage>> {
         self.entity_rows
             .iter()
@@ -129,7 +131,7 @@ impl AreaGroup {
         config: &Config,
         clock: Clock,
         row: &NodeName,
-        home: &LatestSourceValue<LabelledHome>,
+        home: &LatestSourceValue<LabelledHomeSource>,
     ) -> Option<HoverCard> {
         self.entity_rows
             .get(&row.to_string())
@@ -163,7 +165,7 @@ impl AreaGroup {
 
 impl PanelNode for AreaGroup {
     type Message = AreaMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<LabelledHome>;
+    type FromParent<'parent> = &'parent LatestSourceValue<LabelledHomeSource>;
     type ParentState<'parent> = ();
 
     fn view<'node>(

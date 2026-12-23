@@ -61,35 +61,6 @@ pub struct CarriedRead<State, Fetch> {
     pub read_outcome: Fetch,
 }
 
-pin_project! {
-    struct UncarriedRead<ReadFuture> {
-        #[pin]
-        read_future: ReadFuture,
-    }
-}
-
-impl<ReadFuture: Future> Future for UncarriedRead<ReadFuture> {
-    type Output = CarriedRead<(), ReadFuture::Output>;
-
-    fn poll(self: Pin<&mut Self>, context: &mut Context<'_>) -> Poll<Self::Output> {
-        self.project()
-            .read_future
-            .poll(context)
-            .map(|read_outcome| CarriedRead {
-                carried_state: (),
-                read_outcome,
-            })
-    }
-}
-
-fn uncarried_reads<ReadFuture>(
-    mut read: impl FnMut() -> ReadFuture,
-) -> impl FnMut(()) -> UncarriedRead<ReadFuture> {
-    move |()| UncarriedRead {
-        read_future: read(),
-    }
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RereadSchedule {
     WaitForTrigger,
@@ -144,7 +115,7 @@ pub trait ChangeTriggerStreams<TriggerFailure>:
     fn paced_rereads<Sample, Failure, ReadFuture>(
         self,
         minimum_trigger_gap: Duration,
-        read: impl FnMut() -> ReadFuture + Send + 'static,
+        mut read: impl FnMut() -> ReadFuture + Send + 'static,
         recheck_after: impl FnMut(&Result<Sample, Failure>) -> RereadSchedule + Send + 'static,
     ) -> impl Stream<Item = Result<Sample, Failure>> + Send
     where
@@ -156,7 +127,12 @@ pub trait ChangeTriggerStreams<TriggerFailure>:
         self.paced_rereads_carrying(
             minimum_trigger_gap,
             (),
-            uncarried_reads(read),
+            move |()| {
+                read().map(|read_outcome| CarriedRead {
+                    carried_state: (),
+                    read_outcome,
+                })
+            },
             recheck_after,
         )
     }
@@ -312,19 +288,19 @@ pub enum SamplingNeed {
 }
 
 fn gated<Gated, Inner>(
-    inputs: Gated::SourceInputs,
-    mut start: impl FnMut(Gated::SourceInputs) -> Inner + Send + 'static,
-) -> impl Stream<Item = Result<Gated, Gated::SourceError>> + Send + 'static
+    source: Gated,
+    mut start: impl FnMut(Gated) -> Inner + Send + 'static,
+) -> impl Stream<Item = Result<Gated::Value, Gated::SourceError>> + Send + 'static
 where
     Gated: Source,
-    Inner: Stream<Item = Result<Gated, Gated::SourceError>> + Send + 'static,
+    Inner: Stream<Item = Result<Gated::Value, Gated::SourceError>> + Send + 'static,
 {
-    Gated::gate(&inputs).enumerate().switch_map(move |(earlier_gate_states, gate_state)| match gate_state {
+    source.gate().enumerate().switch_map(move |(earlier_gate_states, gate_state)| match gate_state {
         Ok(()) => {
             if earlier_gate_states > 0 {
                 tracing::debug!(source = Gated::NAME, "gate opened");
             }
-            Either::Left(start(inputs.clone()).inspect(|read_outcome| {
+            Either::Left(start(source.clone()).inspect(|read_outcome| {
                 if let Err(read_failure) = read_outcome
                     && SourcePresence::Present == read_failure.clone().into()
                 {
@@ -387,16 +363,16 @@ pub fn debounced<TriggerFailure: Send + 'static>(
 }
 
 pub fn push_loop<Pushed: PushedSource>(
-    inputs: Pushed::SourceInputs,
-) -> impl Stream<Item = Result<Pushed, Pushed::SourceError>> + Send + 'static {
-    gated::<Pushed, _>(inputs, Pushed::pushed_values)
+    source: Pushed,
+) -> impl Stream<Item = Result<Pushed::Value, Pushed::SourceError>> + Send + 'static {
+    gated(source, Pushed::pushed_values)
 }
 
 pub fn read_once_loop<ReadOnce: ReadOnceSource>(
-    inputs: ReadOnce::SourceInputs,
-) -> impl Stream<Item = Result<ReadOnce, ReadOnce::SourceError>> + Send + 'static {
-    gated::<ReadOnce, _>(inputs, |inputs| {
-        stream::once(async move { ReadOnce::read_once(&inputs).await })
+    source: ReadOnce,
+) -> impl Stream<Item = Result<ReadOnce::Value, ReadOnce::SourceError>> + Send + 'static {
+    gated(source, |source| {
+        stream::once(async move { source.read_once().await })
     })
 }
 

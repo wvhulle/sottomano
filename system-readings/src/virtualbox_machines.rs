@@ -10,7 +10,6 @@ use sottomano_system_ids::ProcessId;
 use crate::{
     PolledSource, Source,
     blocking_background_work::blocking_poll,
-    container_family_snapshots::FamilyDetails,
     guest_machine_sizing::{GuestCoreCount, GuestMemorySize},
     system_protocol_clients::{
         procfs_process_scan::{ScannedProcess, program_stem, readable_text, scan_processes},
@@ -34,22 +33,25 @@ pub struct VirtualBoxMachineProbe {
     pub running_count: usize,
 }
 
-impl Source for VirtualBoxMachineProbe {
+#[derive(Debug, Clone, Hash)]
+pub struct VirtualBoxMachineProbeSource;
+
+impl Source for VirtualBoxMachineProbeSource {
+    type Value = VirtualBoxMachineProbe;
     type SourceError = FileReadError;
-    type SourceInputs = ();
 
     const NAME: &'static str = "VirtualBox presence";
 }
 
-impl PolledSource for VirtualBoxMachineProbe {
+impl PolledSource for VirtualBoxMachineProbeSource {
     const POLL_PERIOD: Duration = VIRTUAL_BOX_MACHINE_PROBE_POLLING;
 
     type PollState = ();
 
     async fn poll(
-        (): &Self::SourceInputs,
+        &self,
         _poll_state: &mut (),
-    ) -> Result<Self, Self::SourceError> {
+    ) -> Result<VirtualBoxMachineProbe, Self::SourceError> {
         blocking_poll(probed_machines).await
     }
 }
@@ -83,22 +85,25 @@ pub struct VirtualBoxMachineListings {
     pub stopped_machines: Vec<RegisteredVirtualBoxMachine>,
 }
 
-impl Source for VirtualBoxMachineListings {
+#[derive(Debug, Clone, Hash)]
+pub struct VirtualBoxMachineListingsSource;
+
+impl Source for VirtualBoxMachineListingsSource {
+    type Value = VirtualBoxMachineListings;
     type SourceError = FileReadError;
-    type SourceInputs = ();
 
     const NAME: &'static str = "VirtualBox machine names";
 }
 
-impl PolledSource for VirtualBoxMachineListings {
+impl PolledSource for VirtualBoxMachineListingsSource {
     const POLL_PERIOD: Duration = VIRTUAL_BOX_MACHINE_LISTINGS_POLLING;
 
     type PollState = ();
 
     async fn poll(
-        (): &Self::SourceInputs,
+        &self,
         _poll_state: &mut (),
-    ) -> Result<Self, Self::SourceError> {
+    ) -> Result<VirtualBoxMachineListings, Self::SourceError> {
         blocking_poll(named_machines).await
     }
 }
@@ -195,22 +200,25 @@ pub struct VirtualBoxMachine {
     pub memory_in_use: ByteSize,
 }
 
-impl Source for FamilyDetails<VirtualBoxMachine> {
+#[derive(Debug, Clone, Hash)]
+pub struct VirtualBoxMachinesSource;
+
+impl Source for VirtualBoxMachinesSource {
+    type Value = Vec<VirtualBoxMachine>;
     type SourceError = FileReadError;
-    type SourceInputs = ();
 
     const NAME: &'static str = "VirtualBox machines";
 }
 
-impl PolledSource for FamilyDetails<VirtualBoxMachine> {
+impl PolledSource for VirtualBoxMachinesSource {
     const POLL_PERIOD: Duration = VIRTUAL_BOX_MACHINE_LISTINGS_POLLING;
 
     type PollState = ();
 
     async fn poll(
-        (): &Self::SourceInputs,
+        &self,
         _poll_state: &mut (),
-    ) -> Result<Self, Self::SourceError> {
+    ) -> Result<Vec<VirtualBoxMachine>, Self::SourceError> {
         blocking_poll(scanned_machines).await
     }
 }
@@ -290,7 +298,7 @@ fn default_settings_file(machine_name: &str) -> Option<PathBuf> {
     )
 }
 
-fn scanned_machines() -> Result<FamilyDetails<VirtualBoxMachine>, FileReadError> {
+fn scanned_machines() -> Result<Vec<VirtualBoxMachine>, FileReadError> {
     let process_scan = scan_processes(|scanned| {
         program_stem(&scanned.command_line)
             .is_some_and(|program| VIRTUALBOX_VM_PROGRAMS.contains(&program))
@@ -329,7 +337,7 @@ fn scanned_machines() -> Result<FamilyDetails<VirtualBoxMachine>, FileReadError>
         })
         .collect();
     details.sort_by(|first, second| first.listing.machine_name.cmp(&second.listing.machine_name));
-    Ok(FamilyDetails { details })
+    Ok(details)
 }
 
 #[must_use]

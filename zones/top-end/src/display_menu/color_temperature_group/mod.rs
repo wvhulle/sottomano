@@ -2,7 +2,10 @@ use std::sync::Arc;
 
 use sottomano_panel_nodes::group_indicators::node_tree::BusLink;
 use sottomano_surfaces::background_runtime::background_work::pushed_subscription;
-use sottomano_system_readings::{Source, system_protocol_clients::dbus_desktop_buses::SessionBus};
+use sottomano_system_readings::{
+    Source, screen_brightness_color::gammarelay_color_temperature::ColorTemperatureSource,
+    system_protocol_clients::dbus_desktop_buses::SessionBus,
+};
 mod color_temperature_card;
 mod color_temperature_rows;
 mod gamma_slider;
@@ -54,7 +57,7 @@ const WARMTH_RANGE: RangeInclusive<f32> = 3000.0..=6500.0;
 const WARMTH_STEP: f32 = 100.0;
 
 pub struct ColorTemperatureGroup {
-    pub gamma: LatestSourceValue<ColorTemperature>,
+    pub gamma: LatestSourceValue<ColorTemperatureSource>,
     pub warmth: GammaSlider,
     pub dimming: GammaSlider,
     pub sun_follow: SunFollow,
@@ -64,7 +67,7 @@ pub struct ColorTemperatureGroup {
 
 #[derive(Debug, Clone)]
 pub enum ColorTemperatureMessage {
-    Gamma(Result<Arc<ColorTemperature>, <ColorTemperature as Source>::SourceError>),
+    Gamma(Result<Arc<ColorTemperature>, <ColorTemperatureSource as Source>::SourceError>),
     Warmth(GammaSliderMessage),
     Dimming(GammaSliderMessage),
     SunFollow(SunFollowMessage),
@@ -363,7 +366,9 @@ impl PanelNode for ColorTemperatureGroup {
         .any(|liveness| *liveness != Liveness::Closed);
         let gamma_feed = if readers_live {
             self.session_bus
-                .subscription(pushed_subscription::<ColorTemperature>)
+                .subscription(|session_bus| {
+                    pushed_subscription(ColorTemperatureSource { session_bus })
+                })
                 .map(ColorTemperatureMessage::Gamma)
         } else {
             Subscription::none()

@@ -32,7 +32,7 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::disk_storage::mounted_filesystem_usage::{
-    Filesystem, FilesystemUsage,
+    Filesystem, FilesystemUsage, FilesystemUsageSource,
 };
 use sottomano_toml_config::{Config, severity::Severity};
 
@@ -280,7 +280,7 @@ pub struct MountedProperty {
 }
 
 impl MountedProperty {
-    pub fn presence(&self, usage: &LatestSourceValue<FilesystemUsage>) -> Presence {
+    pub fn presence(&self, usage: &LatestSourceValue<FilesystemUsageSource>) -> Presence {
         match usage.get().and_then(|usage| self.property.row(usage)) {
             Some(_) => Presence::Listed,
             None => Presence::Unlisted,
@@ -300,7 +300,7 @@ impl MountedProperty {
     fn icon_view<'node>(
         &self,
         config: &Config,
-        usage: &LatestSourceValue<FilesystemUsage>,
+        usage: &LatestSourceValue<FilesystemUsageSource>,
     ) -> Element<'node, NodeStateMessage> {
         match usage.get().and_then(|usage| self.property.row(usage)) {
             Some(property_row) => IconGlyph::from(property_row.glyph()).view(
@@ -314,7 +314,7 @@ impl MountedProperty {
     fn value_view<'node>(
         &self,
         config: &'node Config,
-        usage: &'node LatestSourceValue<FilesystemUsage>,
+        usage: &'node LatestSourceValue<FilesystemUsageSource>,
     ) -> Element<'node, NodeStateMessage> {
         NodeValue::from(usage)
             .unlisted_while_missing()
@@ -327,7 +327,7 @@ impl MountedProperty {
 
 impl PanelNode for MountedProperty {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<FilesystemUsage>;
+    type FromParent<'parent> = &'parent LatestSourceValue<FilesystemUsageSource>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(

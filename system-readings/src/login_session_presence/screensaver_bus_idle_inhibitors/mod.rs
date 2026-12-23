@@ -36,17 +36,24 @@ pub struct ScreenSaverInhibitors {
     pub inhibitors: Vec<IdleInhibitor>,
 }
 
-impl Source for ScreenSaverInhibitors {
+#[derive(Debug, Clone, Hash)]
+pub struct ScreenSaverInhibitorsSource {
+    pub session_bus: SessionBus,
+}
+
+impl Source for ScreenSaverInhibitorsSource {
+    type Value = ScreenSaverInhibitors;
     type SourceError = BusReadError;
-    type SourceInputs = SessionBus;
 
     const NAME: &'static str = "Idle inhibitors";
 }
 
-impl PushedSource for ScreenSaverInhibitors {
+impl PushedSource for ScreenSaverInhibitorsSource {
     fn pushed_values(
-        session_bus: SessionBus,
-    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        self,
+    ) -> impl FusedStream<Item = Result<ScreenSaverInhibitors, Self::SourceError>> + Send + 'static
+    {
+        let session_bus = self.session_bus;
         inhibitor_changes(session_bus).try_flatten_stream().fuse()
     }
 }

@@ -151,16 +151,19 @@ async fn read_details(connection: Connection) -> Result<EthernetDetails, BusRead
     Ok(EthernetDetails { ports })
 }
 
-impl Source for Ethernet {
+#[derive(Debug, Clone, Hash)]
+pub struct EthernetSource {
+    pub system_bus: SystemBus,
+}
+
+impl Source for EthernetSource {
+    type Value = Ethernet;
     type SourceError = BusReadError;
-    type SourceInputs = SystemBus;
 
     const NAME: &'static str = "Ethernet";
 
-    fn gate(
-        inputs: &Self::SourceInputs,
-    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
-        let system_bus: SystemBus = inputs.clone();
+    fn gate(&self) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        let system_bus = self.system_bus.clone();
         let system = system_bus.connection;
         name_owned(system.clone(), network_manager_proxies::SERVICE).map(|availability| {
             match availability {
@@ -171,11 +174,11 @@ impl Source for Ethernet {
     }
 }
 
-impl PushedSource for Ethernet {
+impl PushedSource for EthernetSource {
     fn pushed_values(
-        inputs: Self::SourceInputs,
-    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
-        let system_bus: SystemBus = inputs;
+        self,
+    ) -> impl FusedStream<Item = Result<Ethernet, Self::SourceError>> + Send + 'static {
+        let system_bus = self.system_bus;
         let system = system_bus.connection;
         nm_samples(
             system.clone(),
@@ -186,16 +189,19 @@ impl PushedSource for Ethernet {
     }
 }
 
-impl Source for EthernetDetails {
+#[derive(Debug, Clone, Hash)]
+pub struct EthernetDetailsSource {
+    pub system_bus: SystemBus,
+}
+
+impl Source for EthernetDetailsSource {
+    type Value = EthernetDetails;
     type SourceError = BusReadError;
-    type SourceInputs = SystemBus;
 
     const NAME: &'static str = "Ethernet details";
 
-    fn gate(
-        inputs: &Self::SourceInputs,
-    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
-        let system_bus: SystemBus = inputs.clone();
+    fn gate(&self) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        let system_bus = self.system_bus.clone();
         let system = system_bus.connection;
         name_owned(system.clone(), network_manager_proxies::SERVICE).map(|availability| {
             match availability {
@@ -206,11 +212,11 @@ impl Source for EthernetDetails {
     }
 }
 
-impl PushedSource for EthernetDetails {
+impl PushedSource for EthernetDetailsSource {
     fn pushed_values(
-        inputs: Self::SourceInputs,
-    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
-        let system_bus: SystemBus = inputs;
+        self,
+    ) -> impl FusedStream<Item = Result<EthernetDetails, Self::SourceError>> + Send + 'static {
+        let system_bus = self.system_bus;
         let system = system_bus.connection;
         nm_samples(
             system.clone(),

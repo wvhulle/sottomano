@@ -27,7 +27,10 @@ use sottomano_surfaces::{
 };
 use sottomano_system_readings::{
     Source,
-    cpu_memory_compute::pci_gpu_samples::{GpuDiscovery, GpuRuntimePower, GpuSnapshot, PciBusId},
+    cpu_memory_compute::pci_gpu_samples::{
+        GpuDiscoverySource, GpuRuntimePower, GpuRuntimePowerSource, GpuSnapshot, GpuSnapshotSource,
+        PciBusId,
+    },
 };
 use sottomano_toml_config::Config;
 
@@ -54,8 +57,8 @@ pub struct GpuCard {
 
 #[derive(Debug, Clone)]
 pub enum GpuCardMessage {
-    RuntimePower(Result<Arc<GpuRuntimePower>, <GpuRuntimePower as Source>::SourceError>),
-    Snapshot(Result<Arc<GpuSnapshot>, <GpuSnapshot as Source>::SourceError>),
+    RuntimePower(Result<Arc<GpuRuntimePower>, <GpuRuntimePowerSource as Source>::SourceError>),
+    Snapshot(Result<Arc<GpuSnapshot>, <GpuSnapshotSource as Source>::SourceError>),
     GpuLoad(NodeStateMessage),
     GpuCoreClock(GpuCoreClockMessage),
     GpuMemoryUse(GpuMemoryUseMessage),
@@ -83,7 +86,7 @@ impl GpuCard {
             name: NodeName::Named(device.model.names.preferred_name().to_owned().into()),
             device,
             gpu_load: GpuLoad {
-                state: row_state(GpuSnapshot::NAME),
+                state: row_state(GpuSnapshotSource::NAME),
             },
             gpu_core_clock: GpuCoreClock {
                 clocks: LatestSourceValue::default(),
@@ -121,7 +124,7 @@ impl GpuCard {
 
     pub fn rows_view<'node>(
         &'node self,
-        discovery: &'node LatestSourceValue<GpuDiscovery>,
+        discovery: &'node LatestSourceValue<GpuDiscoverySource>,
         config: &'node Config,
         clock: Clock,
         layout: MenuRowLayout,
@@ -138,7 +141,7 @@ impl GpuCard {
 
     fn placed_rows<'node, Placed>(
         &'node self,
-        discovery: &'node LatestSourceValue<GpuDiscovery>,
+        discovery: &'node LatestSourceValue<GpuDiscoverySource>,
         config: &'node Config,
         clock: Clock,
         place: DrawPlacement,
@@ -268,7 +271,7 @@ impl GpuCard {
 
 impl PanelNode for GpuCard {
     type Message = GpuCardMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<GpuDiscovery>;
+    type FromParent<'parent> = &'parent LatestSourceValue<GpuDiscoverySource>;
     type ParentState<'parent> = ();
 
     fn view<'node>(

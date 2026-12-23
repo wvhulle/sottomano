@@ -68,17 +68,24 @@ async fn followed_dictation(
     )
 }
 
-impl Source for NotulistDictation {
+#[derive(Debug, Clone, Hash)]
+pub struct NotulistDictationSource {
+    pub session_bus: SessionBus,
+}
+
+impl Source for NotulistDictationSource {
+    type Value = NotulistDictation;
     type SourceError = BusReadError;
-    type SourceInputs = SessionBus;
 
     const NAME: &'static str = "Dictation";
 }
 
-impl PushedSource for NotulistDictation {
+impl PushedSource for NotulistDictationSource {
     fn pushed_values(
-        session_bus: SessionBus,
-    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        self,
+    ) -> impl FusedStream<Item = Result<NotulistDictation, Self::SourceError>> + Send + 'static
+    {
+        let session_bus = self.session_bus;
         notulist_followed_deliveries(session_bus, followed_dictation, identity).fuse()
     }
 }

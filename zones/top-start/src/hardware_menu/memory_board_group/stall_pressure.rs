@@ -28,7 +28,9 @@ use sottomano_surfaces::{
 };
 use sottomano_system_readings::{
     Source,
-    cpu_memory_compute::memory_stall_pressure::{MemoryStallPressure, StallAverages},
+    cpu_memory_compute::memory_stall_pressure::{
+        MemoryStallPressure, MemoryStallPressureSource, StallAverages,
+    },
 };
 use sottomano_toml_config::{Config, severity::Severity};
 use uom::si::ratio::percent;
@@ -85,13 +87,13 @@ fn stall_level(pressure: &MemoryStallPressure) -> Severity {
 }
 
 pub struct StallPressure {
-    pub pressure: LatestSourceValue<MemoryStallPressure>,
+    pub pressure: LatestSourceValue<MemoryStallPressureSource>,
     pub state: IndicatorState,
 }
 
 #[derive(Debug, Clone)]
 pub enum StallPressureMessage {
-    Pressure(Result<Arc<MemoryStallPressure>, <MemoryStallPressure as Source>::SourceError>),
+    Pressure(Result<Arc<MemoryStallPressure>, <MemoryStallPressureSource as Source>::SourceError>),
     State(NodeStateMessage),
 }
 
@@ -190,7 +192,7 @@ impl PanelNode for StallPressure {
         match self.state.liveness(parent_state) {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Shown => {
-                polled_subscription::<MemoryStallPressure>(()).map(StallPressureMessage::Pressure)
+                polled_subscription(MemoryStallPressureSource).map(StallPressureMessage::Pressure)
             }
         }
     }
@@ -198,7 +200,7 @@ impl PanelNode for StallPressure {
 
 impl CardedNode for StallPressure {
     fn name(&self) -> NodeName {
-        NodeName::fixed(MemoryStallPressure::NAME)
+        NodeName::fixed(MemoryStallPressureSource::NAME)
     }
 
     fn hover_card<'node>(

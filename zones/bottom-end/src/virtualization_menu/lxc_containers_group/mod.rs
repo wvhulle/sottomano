@@ -24,10 +24,12 @@ use sottomano_system_commands::{
 };
 use sottomano_system_readings::{
     Source,
-    container_family_snapshots::{FamilyDetails, FamilyListings},
     container_run_state::{ContainerRunState, RunChange},
     container_runtime_facts::ContainerMemoryUse,
-    lxc_containers::{LxcConfigFile, LxcContainer, LxcContainerListing, LxcProbe},
+    lxc_containers::{
+        LxcConfigFile, LxcContainer, LxcContainerListing, LxcContainerListingsSource,
+        LxcContainersSource, LxcProbe, LxcProbeSource,
+    },
 };
 
 use crate::virtualization_menu::{
@@ -95,9 +97,9 @@ fn detailed_sections<Detail: Source>(
 }
 
 impl ContainerFamily for LxcFamily {
-    type Probe = LxcProbe;
-    type Listings = FamilyListings<LxcContainerListing>;
-    type Detail = FamilyDetails<LxcContainer>;
+    type Probe = LxcProbeSource;
+    type Listings = LxcContainerListingsSource;
+    type Detail = LxcContainersSource;
     type Member = LxcMember;
     type PowerRequest = String;
 
@@ -112,20 +114,20 @@ impl ContainerFamily for LxcFamily {
     }
 
     fn probe_subscription() -> Subscription<ContainerFamilyMessage<Self>> {
-        pushed_subscription::<Self::Probe>(()).map(ContainerFamilyMessage::Probe)
+        pushed_subscription(LxcProbeSource).map(ContainerFamilyMessage::Probe)
     }
 
     fn listings_subscription() -> Subscription<ContainerFamilyMessage<Self>> {
-        polled_subscription::<Self::Listings>(()).map(ContainerFamilyMessage::Listings)
+        polled_subscription(LxcContainerListingsSource).map(ContainerFamilyMessage::Listings)
     }
 
     fn detail_subscription() -> Subscription<ContainerFamilyMessage<Self>> {
-        polled_subscription::<Self::Detail>(()).map(ContainerFamilyMessage::Detail)
+        polled_subscription(LxcContainersSource).map(ContainerFamilyMessage::Detail)
     }
 
     fn receive_probe(
         probe: &mut LatestSourceValue<Self::Probe>,
-        outcome: Result<Arc<Self::Probe>, <Self::Probe as Source>::SourceError>,
+        outcome: Result<Arc<<Self::Probe as Source>::Value>, <Self::Probe as Source>::SourceError>,
         _clock: Clock,
     ) {
         probe.receive_pushed(outcome);
@@ -133,7 +135,10 @@ impl ContainerFamily for LxcFamily {
 
     fn receive_listings(
         listings: &mut LatestSourceValue<Self::Listings>,
-        outcome: Result<Arc<Self::Listings>, <Self::Listings as Source>::SourceError>,
+        outcome: Result<
+            Arc<<Self::Listings as Source>::Value>,
+            <Self::Listings as Source>::SourceError,
+        >,
         clock: Clock,
     ) {
         listings.receive_polled(outcome, clock);
@@ -141,7 +146,10 @@ impl ContainerFamily for LxcFamily {
 
     fn receive_detail(
         detail: &mut LatestSourceValue<Self::Detail>,
-        outcome: Result<Arc<Self::Detail>, <Self::Detail as Source>::SourceError>,
+        outcome: Result<
+            Arc<<Self::Detail as Source>::Value>,
+            <Self::Detail as Source>::SourceError,
+        >,
         clock: Clock,
     ) {
         detail.receive_polled(outcome, clock);
@@ -152,22 +160,14 @@ impl ContainerFamily for LxcFamily {
     }
 
     fn members(
-        listings: &FamilyListings<LxcContainerListing>,
-        detail: &LatestSourceValue<FamilyDetails<LxcContainer>>,
+        listings: &Vec<LxcContainerListing>,
+        detail: &LatestSourceValue<LxcContainersSource>,
     ) -> Vec<LxcMember> {
         match detail.get() {
-            Some(detail) if !detail.details.is_empty() => detail
-                .details
-                .iter()
-                .cloned()
-                .map(LxcMember::Detailed)
-                .collect(),
-            Some(_) | None => listings
-                .listings
-                .iter()
-                .cloned()
-                .map(LxcMember::Listed)
-                .collect(),
+            Some(detail) if !detail.is_empty() => {
+                detail.iter().cloned().map(LxcMember::Detailed).collect()
+            }
+            Some(_) | None => listings.iter().cloned().map(LxcMember::Listed).collect(),
         }
     }
 

@@ -30,8 +30,8 @@ use sottomano_surfaces::{
 use sottomano_system_readings::{
     Source,
     network_connectivity::{
-        network_manager_vpn_connections::NetworkManagerVpns,
-        wireguard_tunnels::{Tunnel, TunnelAddress, Wireguard},
+        network_manager_vpn_connections::{NetworkManagerVpns, NetworkManagerVpnsSource},
+        wireguard_tunnels::{Tunnel, TunnelAddress, Wireguard, WireguardSource},
     },
     system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
@@ -47,8 +47,8 @@ pub mod vpn_connection;
 pub mod wireguard_tunnel;
 
 pub struct VpnTunnelsGroup {
-    pub wireguard: LatestSourceValue<Wireguard>,
-    pub network_manager_vpns: LatestSourceValue<NetworkManagerVpns>,
+    pub wireguard: LatestSourceValue<WireguardSource>,
+    pub network_manager_vpns: LatestSourceValue<NetworkManagerVpnsSource>,
     pub tunnels: BTreeMap<String, WireguardTunnel>,
     pub connections: BTreeMap<String, VpnConnectionRow>,
     pub restored: RestoredStates,
@@ -58,9 +58,9 @@ pub struct VpnTunnelsGroup {
 
 #[derive(Debug, Clone)]
 pub enum VpnTunnelsMessage {
-    Wireguard(Result<Arc<Wireguard>, <Wireguard as Source>::SourceError>),
+    Wireguard(Result<Arc<Wireguard>, <WireguardSource as Source>::SourceError>),
     NetworkManagerVpns(
-        Result<Arc<NetworkManagerVpns>, <NetworkManagerVpns as Source>::SourceError>,
+        Result<Arc<NetworkManagerVpns>, <NetworkManagerVpnsSource as Source>::SourceError>,
     ),
     Tunnel(String, WireguardTunnelMessage),
     Connection(String, VpnConnectionMessage),
@@ -379,10 +379,14 @@ impl PanelNode for VpnTunnelsGroup {
         Subscription::batch(
             [
                 self.system_bus
-                    .subscription(push_polled_subscription::<Wireguard>)
+                    .subscription(|system_bus| {
+                        push_polled_subscription(WireguardSource { system_bus })
+                    })
                     .map(VpnTunnelsMessage::Wireguard),
                 self.system_bus
-                    .subscription(pushed_subscription::<NetworkManagerVpns>)
+                    .subscription(|system_bus| {
+                        pushed_subscription(NetworkManagerVpnsSource { system_bus })
+                    })
                     .map(VpnTunnelsMessage::NetworkManagerVpns),
             ]
             .into_iter()

@@ -48,17 +48,22 @@ impl Display for HostHardwareError {
     }
 }
 
-impl Source for HostHardware {
+#[derive(Debug, Clone, Hash)]
+pub struct HostHardwareSource {
+    pub system_bus: SystemBus,
+}
+
+impl Source for HostHardwareSource {
+    type Value = HostHardware;
     type SourceError = HostHardwareError;
-    type SourceInputs = SystemBus;
 
     const NAME: &'static str = "Host hardware";
 }
 
-impl ReadOnceSource for HostHardware {
-    async fn read_once(inputs: &Self::SourceInputs) -> Result<Self, Self::SourceError> {
-        let system_bus: SystemBus = inputs.clone();
-        (Self::read(system_bus)).await
+impl ReadOnceSource for HostHardwareSource {
+    async fn read_once(&self) -> Result<HostHardware, Self::SourceError> {
+        let system_bus = self.system_bus.clone();
+        (HostHardware::read(system_bus)).await
     }
 }
 

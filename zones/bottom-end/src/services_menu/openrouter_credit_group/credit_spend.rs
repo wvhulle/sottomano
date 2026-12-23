@@ -31,8 +31,8 @@ use sottomano_system_readings::{
     Source,
     ai_usage_spend::{
         openrouter_credits::{
-            OpenRouterSpend, OpenRouterSpendThisMonth, OpenRouterSpendThisWeek,
-            OpenRouterSpendToday, SpanSpend,
+            OpenRouterSpend, OpenRouterSpendSource, OpenRouterSpendThisMonth,
+            OpenRouterSpendThisWeek, OpenRouterSpendToday, SpanSpend,
         },
         usage_quota::Quota,
     },
@@ -80,7 +80,10 @@ fn span_section(
     ))
 }
 
-pub fn spend_sections(spend: &LatestSourceValue<OpenRouterSpend>, clock: Clock) -> [Section; 3] {
+pub fn spend_sections(
+    spend: &LatestSourceValue<OpenRouterSpendSource>,
+    clock: Clock,
+) -> [Section; 3] {
     let now = clock.local();
     [
         spend.titled_section("Spend today", |spend_value| {
@@ -141,14 +144,14 @@ pub struct CreditSpend {
 }
 
 impl CreditSpend {
-    pub fn presence(spend: &LatestSourceValue<OpenRouterSpend>) -> Presence {
+    pub fn presence(spend: &LatestSourceValue<OpenRouterSpendSource>) -> Presence {
         snapshot_presence(spend, |_spend| Presence::Listed)
     }
 }
 
 impl PanelNode for CreditSpend {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<OpenRouterSpend>;
+    type FromParent<'parent> = &'parent LatestSourceValue<OpenRouterSpendSource>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -161,7 +164,7 @@ impl PanelNode for CreditSpend {
     ) -> Element<'node, NodeStateMessage> {
         fn value_view<'node>(
             config: &'node Config,
-            spend: &'node LatestSourceValue<OpenRouterSpend>,
+            spend: &'node LatestSourceValue<OpenRouterSpendSource>,
             look: StatusLook,
         ) -> Element<'node, NodeStateMessage> {
             NodeValue::from(spend).view(config, |spend| {
@@ -218,7 +221,7 @@ impl PanelNode for CreditSpend {
 
 impl CardedNode for CreditSpend {
     fn name(&self) -> NodeName {
-        NodeName::fixed(OpenRouterSpend::NAME)
+        NodeName::fixed(OpenRouterSpendSource::NAME)
     }
 
     fn hover_card<'node>(

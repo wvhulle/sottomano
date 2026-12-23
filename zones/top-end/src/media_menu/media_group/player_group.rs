@@ -33,8 +33,8 @@ use sottomano_system_readings::{
     Source,
     desktop_windows_apps::desktop_entries::DesktopEntries,
     media_playback_audio::{
-        lrclib_synced_lyrics::{LyricsQuery, TrackLyrics},
-        mpris_players::{Media, TrackTitle, mpris_player_name},
+        lrclib_synced_lyrics::{LyricsQuery, TrackLyrics, TrackLyricsSource},
+        mpris_players::{Media, MediaSource, TrackTitle, mpris_player_name},
     },
     system_protocol_clients::dbus_desktop_buses::{SessionBus, SystemBus},
 };
@@ -65,7 +65,7 @@ pub enum SessionCoverArt {
 
 #[derive(Clone, Copy)]
 pub struct PlayerRowFromParent<'parent> {
-    pub media: &'parent LatestSourceValue<Media>,
+    pub media: &'parent LatestSourceValue<MediaSource>,
     pub lyrics: &'parent TrackLyricsLookup,
     pub cover_art: &'parent SessionCoverArt,
     pub seek_bar: &'parent SeekBar,
@@ -80,7 +80,7 @@ pub struct PlayerHeaderFromParent<'parent> {
 pub struct PlayerGroup {
     pub bus: String,
     pub name: NodeName,
-    pub media: LatestSourceValue<Media>,
+    pub media: LatestSourceValue<MediaSource>,
     pub lyrics: TrackLyricsLookup,
     pub cover_art: SessionCoverArt,
     pub seek_bar: SeekBar,
@@ -97,12 +97,12 @@ pub struct PlayerGroup {
 
 #[derive(Debug, Clone)]
 pub enum PlayerMessage {
-    Sampled(Result<Arc<Media>, <Media as Source>::SourceError>),
+    Sampled(Result<Arc<Media>, <MediaSource as Source>::SourceError>),
     Lyrics(
         LyricsQuery,
-        Result<Arc<TrackLyrics>, <TrackLyrics as Source>::SourceError>,
+        Result<Arc<TrackLyrics>, <TrackLyricsSource as Source>::SourceError>,
     ),
-    CommandRefused(<Media as Source>::SourceError),
+    CommandRefused(<MediaSource as Source>::SourceError),
     ArtLoaded {
         url: String,
         handle: IconHandle,
@@ -170,7 +170,7 @@ impl PlayerGroup {
                 state: unpinnable_state(TRACK_NAME),
             },
             lyrics_line: TrackLyricLine {
-                state: row_state(TrackLyrics::NAME),
+                state: row_state(TrackLyricsSource::NAME),
             },
             seek_position: SeekPosition {
                 state: unpinnable_state(SEEK_POSITION_NAME),

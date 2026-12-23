@@ -28,7 +28,7 @@ use sottomano_system_readings::{
     network_connectivity::{
         network_manager_proxies::{AddressAssignment, NmConnectionSwitch},
         network_manager_vpn_connections::{
-            NetworkManagerVpns, ServerBanner, VpnActivity, VpnConnection, VpnRemoteGateway,
+            NetworkManagerVpnsSource, ServerBanner, VpnActivity, VpnConnection, VpnRemoteGateway,
             VpnState,
         },
     },
@@ -146,7 +146,7 @@ impl VpnConnectionRow {
 
 impl PanelNode for VpnConnectionRow {
     type Message = VpnConnectionMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<NetworkManagerVpns>;
+    type FromParent<'parent> = &'parent LatestSourceValue<NetworkManagerVpnsSource>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn gestures<'node>(
@@ -187,7 +187,7 @@ impl PanelNode for VpnConnectionRow {
     ) -> Element<'node, VpnConnectionMessage> {
         fn value_view<'node>(
             config: &'node Config,
-            network_manager_vpns: &'node LatestSourceValue<NetworkManagerVpns>,
+            network_manager_vpns: &'node LatestSourceValue<NetworkManagerVpnsSource>,
             gestures: &NodeGestures<'node, VpnConnectionMessage>,
         ) -> Element<'node, VpnConnectionMessage> {
             NodeValue::from(network_manager_vpns)

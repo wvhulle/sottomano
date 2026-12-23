@@ -43,17 +43,24 @@ impl From<IdleInhibitionError> for SourcePresence {
     }
 }
 
-impl Source for CompositorIdleInhibition {
+#[derive(Debug, Clone, Hash)]
+pub struct CompositorIdleInhibitionSource {
+    pub observed_after: Duration,
+}
+
+impl Source for CompositorIdleInhibitionSource {
+    type Value = CompositorIdleInhibition;
     type SourceError = IdleInhibitionError;
-    type SourceInputs = Duration;
 
     const NAME: &'static str = "Idle inhibition";
 }
 
-impl PushedSource for CompositorIdleInhibition {
+impl PushedSource for CompositorIdleInhibitionSource {
     fn pushed_values(
-        observed_after: Duration,
-    ) -> impl FusedStream<Item = Result<Self, Self::SourceError>> + Send + 'static {
+        self,
+    ) -> impl FusedStream<Item = Result<CompositorIdleInhibition, Self::SourceError>> + Send + 'static
+    {
+        let observed_after = self.observed_after;
         inhibition_changes(observed_after)
             .try_flatten_stream()
             .fuse()

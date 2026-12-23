@@ -27,7 +27,8 @@ use sottomano_surfaces::{
     shell_theme::{menu_row_metrics::menu_metrics, status_look::StatusLook},
 };
 use sottomano_system_readings::{
-    Source, network_connectivity::icmp_internet_latency::InternetLatency,
+    Source,
+    network_connectivity::icmp_internet_latency::{InternetLatency, InternetLatencySource},
 };
 use sottomano_toml_config::Config;
 use uom::si::{f64::Ratio, ratio::ratio};
@@ -44,13 +45,13 @@ fn fraction_of_scale(round_trip: Duration) -> f64 {
 }
 
 pub struct InternetRoundTrip {
-    pub latency: LatestSourceValue<InternetLatency>,
+    pub latency: LatestSourceValue<InternetLatencySource>,
     pub state: IndicatorState,
 }
 
 #[derive(Debug, Clone)]
 pub enum InternetRoundTripMessage {
-    Latency(Result<Arc<InternetLatency>, <InternetLatency as Source>::SourceError>),
+    Latency(Result<Arc<InternetLatency>, <InternetLatencySource as Source>::SourceError>),
     State(NodeStateMessage),
 }
 
@@ -144,9 +145,9 @@ impl PanelNode for InternetRoundTrip {
     ) -> Subscription<InternetRoundTripMessage> {
         match self.state.liveness(parent_state) {
             Liveness::Closed => Subscription::none(),
-            Liveness::Open | Liveness::Shown => polled_subscription::<InternetLatency>(
-                config.panel_menus.network.reachability.latency_target,
-            )
+            Liveness::Open | Liveness::Shown => polled_subscription(InternetLatencySource {
+                internet_host: config.panel_menus.network.reachability.latency_target,
+            })
             .map(InternetRoundTripMessage::Latency),
         }
     }
@@ -154,7 +155,7 @@ impl PanelNode for InternetRoundTrip {
 
 impl CardedNode for InternetRoundTrip {
     fn name(&self) -> NodeName {
-        NodeName::fixed(InternetLatency::NAME)
+        NodeName::fixed(InternetLatencySource::NAME)
     }
 
     fn hover_card<'node>(

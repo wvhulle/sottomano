@@ -245,19 +245,25 @@ async fn read_container_listing(system_bus: &zbus::Connection) -> NspawnContaine
     }
 }
 
-impl Source for NspawnContainersReadout {
+#[derive(Debug, Clone, Hash)]
+pub struct NspawnContainersReadoutSource {
+    pub system_bus: SystemBus,
+}
+
+impl Source for NspawnContainersReadoutSource {
+    type Value = NspawnContainersReadout;
     type SourceError = ChangeWatchFailure;
-    type SourceInputs = SystemBus;
 
     const NAME: &'static str = "Nspawn containers";
 }
 
-impl PushPolledSource for NspawnContainersReadout {
+impl PushPolledSource for NspawnContainersReadoutSource {
     type PollState = ();
 
     fn change_triggers(
-        system_bus: &Self::SourceInputs,
+        &self,
     ) -> impl FusedStream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        let system_bus = &self.system_bus;
         debounced(
             machine_set_changes(system_bus.connection.clone()),
             TRIGGER_BURST_GAP,
@@ -267,13 +273,14 @@ impl PushPolledSource for NspawnContainersReadout {
     }
 
     async fn poll(
-        system_bus: &Self::SourceInputs,
+        &self,
         _poll_state: &mut (),
-    ) -> Result<Self, Self::SourceError> {
+    ) -> Result<NspawnContainersReadout, Self::SourceError> {
+        let system_bus = &self.system_bus;
         Ok(read_container_listing(&system_bus.connection).await)
     }
 
-    fn poll_period(&self) -> Duration {
+    fn poll_period(_value: &Self::Value) -> Duration {
         CONTAINER_POLL_PERIOD
     }
 }

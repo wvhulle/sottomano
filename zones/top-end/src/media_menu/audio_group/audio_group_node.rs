@@ -18,7 +18,7 @@ use sottomano_surfaces::{
     notification_toasts::announced_change::ControlKind,
     shell_theme::menu_row_metrics::menu_metrics,
 };
-use sottomano_system_readings::media_playback_audio::pipewire_audio::AudioGraph;
+use sottomano_system_readings::media_playback_audio::pipewire_audio::AudioGraphSource;
 use sottomano_toml_config::Config;
 
 use super::{
@@ -28,7 +28,7 @@ use crate::media_menu::audio_session::AudioSession;
 
 impl PanelNode for AudioGroup {
     type Message = AudioMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<AudioGraph>;
+    type FromParent<'parent> = &'parent LatestSourceValue<AudioGraphSource>;
     type ParentState<'parent> = &'parent AudioSession;
 
     fn view<'node>(

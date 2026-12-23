@@ -101,19 +101,25 @@ impl From<zbus::Error> for PortableDeviceReadError {
     }
 }
 
-impl Source for PortableMediaDevices {
+#[derive(Debug, Clone, Hash)]
+pub struct PortableMediaDevicesSource {
+    pub session_bus: SessionBus,
+}
+
+impl Source for PortableMediaDevicesSource {
+    type Value = PortableMediaDevices;
     type SourceError = PortableDeviceReadError;
-    type SourceInputs = SessionBus;
 
     const NAME: &'static str = "Portable devices";
 }
 
-impl PushPolledSource for PortableMediaDevices {
+impl PushPolledSource for PortableMediaDevicesSource {
     type PollState = ();
 
     fn change_triggers(
-        session_bus: &Self::SourceInputs,
+        &self,
     ) -> impl FusedStream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        let session_bus = &self.session_bus;
         let session = session_bus.connection.clone();
         name_owned(session.clone(), KIO_DAEMON_SERVICE)
             .distinct_until_changed()
@@ -126,10 +132,8 @@ impl PushPolledSource for PortableMediaDevices {
             .fuse()
     }
 
-    async fn poll(
-        session_bus: &Self::SourceInputs,
-        _poll_state: &mut (),
-    ) -> Result<Self, Self::SourceError> {
+    async fn poll(&self, _poll_state: &mut ()) -> Result<PortableMediaDevices, Self::SourceError> {
+        let session_bus = &self.session_bus;
         let session = session_bus.connection.clone();
         let daemon_presence = Box::pin(name_owned(session.clone(), KIO_DAEMON_SERVICE))
             .next()
@@ -142,8 +146,8 @@ impl PushPolledSource for PortableMediaDevices {
         }
     }
 
-    fn poll_period(&self) -> Duration {
-        self.unlock_recheck
+    fn poll_period(value: &Self::Value) -> Duration {
+        value.unlock_recheck
     }
 }
 

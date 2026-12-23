@@ -98,17 +98,22 @@ fn inspect(watched: &Watched) -> Option<Inspection> {
     })
 }
 
-impl Source for Inspection {
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct InspectionSource {
+    pub watched: Watched,
+}
+
+impl Source for InspectionSource {
+    type Value = Inspection;
     type SourceError = Error;
-    type SourceInputs = Watched;
 
     const NAME: &'static str = "Package";
 }
 
-impl ReadOnceSource for Inspection {
-    async fn read_once(inputs: &Self::SourceInputs) -> Result<Self, Self::SourceError> {
-        let watched: Watched = inputs.clone();
-        (Self::read(watched)).await
+impl ReadOnceSource for InspectionSource {
+    async fn read_once(&self) -> Result<Inspection, Self::SourceError> {
+        let watched = self.watched.clone();
+        (Inspection::read(watched)).await
     }
 }
 

@@ -59,15 +59,19 @@ pub struct Backlight {
 
 const BACKLIGHT_RECHECK: Duration = Duration::from_secs(10);
 
-impl Source for Vec<Backlight> {
+#[derive(Debug, Clone, Hash)]
+pub struct BacklightsSource {
+    pub system_bus: SystemBus,
+}
+
+impl Source for BacklightsSource {
+    type Value = Vec<Backlight>;
     type SourceError = BusReadError;
-    type SourceInputs = SystemBus;
 
     const NAME: &'static str = "Backlight";
 
-    fn gate(
-        system_bus: &Self::SourceInputs,
-    ) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+    fn gate(&self) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        let system_bus = &self.system_bus;
         name_owned(system_bus.connection.clone(), CLIGHTD_SERVICE).map(|availability| {
             match availability {
                 Availability::Available => Ok(()),
@@ -77,12 +81,13 @@ impl Source for Vec<Backlight> {
     }
 }
 
-impl PushPolledSource for Vec<Backlight> {
+impl PushPolledSource for BacklightsSource {
     type PollState = PreparedOnce<ClightdBacklightProxy<'static>>;
 
     fn change_triggers(
-        system_bus: &Self::SourceInputs,
+        &self,
     ) -> impl FusedStream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
+        let system_bus = &self.system_bus;
         stream::once(watched_backlight_changes(system_bus.connection.clone()))
             .try_flatten()
             .map_err(BusReadError::from)
@@ -90,9 +95,10 @@ impl PushPolledSource for Vec<Backlight> {
     }
 
     async fn poll(
-        system_bus: &Self::SourceInputs,
+        &self,
         backlight_proxy: &mut PreparedOnce<ClightdBacklightProxy<'static>>,
-    ) -> Result<Self, Self::SourceError> {
+    ) -> Result<Vec<Backlight>, Self::SourceError> {
+        let system_bus = &self.system_bus;
         let proxy = match backlight_proxy {
             PreparedOnce::Prepared(proxy) => proxy.clone(),
             PreparedOnce::Unprepared => {
@@ -108,7 +114,7 @@ impl PushPolledSource for Vec<Backlight> {
         Ok(proxy.get_all("").await.map(backlights)?)
     }
 
-    fn poll_period(&self) -> Duration {
+    fn poll_period(_value: &Self::Value) -> Duration {
         BACKLIGHT_RECHECK
     }
 }

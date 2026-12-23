@@ -30,6 +30,7 @@ use sottomano_surfaces::{
 use sottomano_system_readings::network_connectivity::{
     tailscale_exit_nodes::{
         ExitNodeChoices, ExitNodeControl, ExitNodeOption, ExitNodeReachability,
+        TailscaleExitNodesSource,
     },
     tailscale_status::ExitNodeUse,
 };
@@ -97,7 +98,7 @@ impl ExitNodeChoice {
     fn value_view<'node>(
         &'node self,
         config: &'node Config,
-        exit_nodes: &'node LatestSourceValue<TailscaleExitNodes>,
+        exit_nodes: &'node LatestSourceValue<TailscaleExitNodesSource>,
         gestures: &NodeGestures<'node, TailnetRowMessage>,
     ) -> Element<'node, TailnetRowMessage> {
         NodeValue::from(exit_nodes).view(config, |_| {
@@ -117,7 +118,7 @@ impl ExitNodeChoice {
 
 impl PanelNode for ExitNodeChoice {
     type Message = TailnetRowMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<TailscaleExitNodes>;
+    type FromParent<'parent> = &'parent LatestSourceValue<TailscaleExitNodesSource>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn gestures<'node>(

@@ -29,7 +29,7 @@ use sottomano_surfaces::{
 };
 use sottomano_system_commands::home_assistant_services::EntityServiceCall;
 use sottomano_system_readings::home_assistant_entities::{
-    HomeEntity, LabelledHome,
+    HomeEntity, LabelledHomeSource,
     entity_controls::{
         EntityControl, EntityPower, LevelPower, ReadingUnit, TriggerKind, entity_domain,
     },
@@ -175,7 +175,7 @@ impl EntityRow {
 
 impl PanelNode for EntityRow {
     type Message = EntityRowMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<LabelledHome>;
+    type FromParent<'parent> = &'parent LatestSourceValue<LabelledHomeSource>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(

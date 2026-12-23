@@ -22,7 +22,7 @@ use sottomano_surfaces::{
     shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_text},
 };
 use sottomano_system_readings::host_machine_identity::udev_hardware_identity::{
-    HardwareText, HostHardware,
+    HardwareText, HostHardwareSource,
 };
 use sottomano_toml_config::Config;
 
@@ -45,7 +45,7 @@ impl From<NodeStateMessage> for CpuIdentityMessage {
 
 impl CpuIdentity {
     #[must_use]
-    pub fn presence(hardware: &LatestSourceValue<HostHardware>) -> Presence {
+    pub fn presence(hardware: &LatestSourceValue<HostHardwareSource>) -> Presence {
         match hardware.get().map(|hardware| &hardware.cpu.identity.name) {
             Some(HardwareText::Reported(_)) => Presence::Listed,
             Some(HardwareText::Unreported) | None => Presence::Unlisted,
@@ -53,7 +53,7 @@ impl CpuIdentity {
     }
 
     fn icon_view<'node>(
-        hardware: &LatestSourceValue<HostHardware>,
+        hardware: &LatestSourceValue<HostHardwareSource>,
         config: &Config,
     ) -> Element<'node, CpuIdentityMessage> {
         let unbranded_glyph = IconGlyph::from(Phosphor::IdentificationCard(Weight::Regular));
@@ -71,7 +71,7 @@ impl CpuIdentity {
     }
 
     fn value_view<'node>(
-        hardware: &'node LatestSourceValue<HostHardware>,
+        hardware: &'node LatestSourceValue<HostHardwareSource>,
         config: &'node Config,
     ) -> Element<'node, CpuIdentityMessage> {
         NodeValue::from(hardware).view(config, |hardware| {
@@ -87,7 +87,7 @@ impl CpuIdentity {
 
 impl PanelNode for CpuIdentity {
     type Message = CpuIdentityMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<HostHardware>;
+    type FromParent<'parent> = &'parent LatestSourceValue<HostHardwareSource>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(

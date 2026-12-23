@@ -29,7 +29,9 @@ use sottomano_surfaces::{
 };
 use sottomano_system_readings::{
     Source,
-    disk_storage::whole_disk_space_occupancy::{DiskSpaceOccupancy, FilesystemShares},
+    disk_storage::whole_disk_space_occupancy::{
+        DiskSpaceOccupancy, DiskSpaceOccupancySource, FilesystemShares,
+    },
 };
 use sottomano_toml_config::Config;
 
@@ -64,7 +66,7 @@ pub struct DiskSpace {
 impl DiskSpace {
     pub fn value_view<'node, Message: 'node>(
         config: &'node Config,
-        space: &'node LatestSourceValue<DiskSpaceOccupancy>,
+        space: &'node LatestSourceValue<DiskSpaceOccupancySource>,
     ) -> Element<'node, Message> {
         NodeValue::from(space).view(config, |occupancy| {
             Gauge::new(
@@ -80,7 +82,7 @@ impl DiskSpace {
 
 impl PanelNode for DiskSpace {
     type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<DiskSpaceOccupancy>;
+    type FromParent<'parent> = &'parent LatestSourceValue<DiskSpaceOccupancySource>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -124,7 +126,7 @@ impl PanelNode for DiskSpace {
 
 impl CardedNode for DiskSpace {
     fn name(&self) -> NodeName {
-        NodeName::fixed(DiskSpaceOccupancy::NAME)
+        NodeName::fixed(DiskSpaceOccupancySource::NAME)
     }
 
     fn hover_card<'node>(
