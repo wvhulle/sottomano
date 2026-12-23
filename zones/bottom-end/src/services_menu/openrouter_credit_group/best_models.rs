@@ -177,13 +177,7 @@ impl From<NodeStateMessage> for BestModelsMessage {
 
 impl BestModels {
     pub fn presence(&self) -> Presence {
-        match NodeValue::from(&self.rankings) {
-            NodeValue::Fresh(rankings) | NodeValue::Stale(rankings) => {
-                best_models_panel_visibility(rankings)
-            }
-            NodeValue::Missing(cause) => cause.presence(),
-            NodeValue::Valueless => Presence::Listed,
-        }
+        NodeValue::from(&self.rankings).presence(best_models_panel_visibility)
     }
 
     fn value_view<'node>(&'node self, config: &'node Config) -> Element<'node, BestModelsMessage> {

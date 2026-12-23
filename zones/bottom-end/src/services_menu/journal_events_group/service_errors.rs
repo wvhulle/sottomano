@@ -50,9 +50,8 @@ use sottomano_system_readings::{
 };
 use sottomano_toml_config::Config;
 
-use crate::services_menu::{
-    journal_events_group::{MESSAGE_CAP, service_errors_in_scope, shown_while_alerting},
-    snapshot_presence,
+use crate::services_menu::journal_events_group::{
+    MESSAGE_CAP, service_errors_in_scope, shown_while_alerting,
 };
 
 pub(super) const SERVICE_ERRORS_GLYPH: Phosphor = Phosphor::WarningCircle(Weight::Regular);
@@ -159,7 +158,7 @@ impl From<NodeStateMessage> for ServiceErrorLogMessage {
 
 impl ServiceErrorLog {
     pub fn presence(&self, now: SystemTime) -> Presence {
-        snapshot_presence(&self.entries, |entries| {
+        NodeValue::from(&self.entries).presence(|entries| {
             service_errors_panel_visibility(&live_service_errors(entries, self.unit_scope, now))
         })
     }

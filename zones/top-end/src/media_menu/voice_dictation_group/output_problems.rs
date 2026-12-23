@@ -106,7 +106,7 @@ impl OutputProblems {
             NodeValue::Fresh(output) | NodeValue::Stale(output) if output.problems.is_empty() => {
                 Presence::Unlisted
             }
-            NodeValue::Fresh(_) | NodeValue::Stale(_) | NodeValue::Valueless => Presence::Listed,
+            NodeValue::Fresh(_) | NodeValue::Stale(_) => Presence::Listed,
             NodeValue::Missing(cause) => cause.presence(),
         }
     }

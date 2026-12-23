@@ -132,13 +132,7 @@ impl From<NodeStateMessage> for StrictBudgetMessage {
 
 impl StrictBudget {
     pub fn presence(&self) -> Presence {
-        match NodeValue::from(&self.budget) {
-            NodeValue::Fresh(budget) | NodeValue::Stale(budget) => {
-                strict_budget_panel_visibility(budget)
-            }
-            NodeValue::Missing(cause) => cause.presence(),
-            NodeValue::Valueless => Presence::Listed,
-        }
+        NodeValue::from(&self.budget).presence(strict_budget_panel_visibility)
     }
 
     fn status_look(&self) -> StatusLook {

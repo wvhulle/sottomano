@@ -149,7 +149,6 @@ impl FailedUnitsRow {
             }
             NodeValue::Fresh(_) | NodeValue::Stale(_) => Presence::Unlisted,
             NodeValue::Missing(cause) => cause.presence(),
-            NodeValue::Valueless => Presence::Listed,
         }
     }
 

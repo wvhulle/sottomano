@@ -51,7 +51,6 @@ fn detections_look(open_detections: &LatestSourceValue<OpenDetectionsSource>) ->
             ..StatusLook::default()
         },
         NodeValue::Missing(cause) => cause.status_look(),
-        NodeValue::Valueless => StatusLook::default(),
     }
 }
 

@@ -185,10 +185,7 @@ impl WeatherGroup {
     #[must_use]
     pub fn presence_of_pollen_source(&self) -> Presence {
         let pollen = &self.pollen;
-        match NodeValue::from(pollen) {
-            NodeValue::Missing(cause) => cause.presence(),
-            NodeValue::Fresh(_) | NodeValue::Stale(_) | NodeValue::Valueless => Presence::Unlisted,
-        }
+        NodeValue::from(pollen).presence(|_| Presence::Unlisted)
     }
 
     #[must_use]
@@ -196,10 +193,7 @@ impl WeatherGroup {
         &self,
         location: &LatestSourceValue<LocationUpdateSource>,
     ) -> Presence {
-        match NodeValue::from(location) {
-            NodeValue::Missing(cause) => cause.presence(),
-            NodeValue::Fresh(_) | NodeValue::Stale(_) | NodeValue::Valueless => Presence::Unlisted,
-        }
+        NodeValue::from(location).presence(|_| Presence::Unlisted)
     }
 }
 

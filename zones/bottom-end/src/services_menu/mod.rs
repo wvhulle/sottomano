@@ -14,11 +14,8 @@ pub mod spend_to_level;
 pub mod systemd_manager_group;
 pub mod token_breakdown_rows;
 
-use sottomano_panel_nodes::group_indicators::node_tree::{
-    DrawPlacement, NodeValue, PinState, Presence,
-};
-use sottomano_surfaces::hover_cards::latest_source_value::LatestSourceValue;
-use sottomano_system_readings::{Source, systemd_units_journal::SystemdUnitScope};
+use sottomano_panel_nodes::group_indicators::node_tree::{DrawPlacement, PinState, Presence};
+use sottomano_system_readings::systemd_units_journal::SystemdUnitScope;
 use sottomano_toml_config::secrets::StoredSecret;
 
 use self::{
@@ -28,17 +25,6 @@ use self::{
     message_buses_group::MessageBusesGroup, openrouter_credit_group::OpenRouterCreditGroup,
     pending_upgrades_group::PendingUpgradesGroup, systemd_manager_group::SystemdManagerGroup,
 };
-
-pub fn snapshot_presence<Snapshot: Source>(
-    snapshot: &LatestSourceValue<Snapshot>,
-    listed: impl FnOnce(&Snapshot::Value) -> Presence,
-) -> Presence {
-    match NodeValue::from(snapshot) {
-        NodeValue::Fresh(value) | NodeValue::Stale(value) => listed(value),
-        NodeValue::Missing(cause) => cause.presence(),
-        NodeValue::Valueless => Presence::Listed,
-    }
-}
 
 #[must_use]
 pub fn row_shown(place: DrawPlacement, presence: Presence, pin: PinState) -> bool {

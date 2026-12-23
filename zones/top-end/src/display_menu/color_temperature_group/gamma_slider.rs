@@ -48,7 +48,7 @@ impl GammaSlider {
     pub fn presence(gamma: &LatestSourceValue<ColorTemperatureSource>) -> Presence {
         match NodeValue::from(gamma) {
             NodeValue::Fresh(_) | NodeValue::Stale(_) => Presence::Listed,
-            NodeValue::Missing(_) | NodeValue::Valueless => Presence::Unlisted,
+            NodeValue::Missing(_) => Presence::Unlisted,
         }
     }
 

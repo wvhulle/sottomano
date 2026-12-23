@@ -284,13 +284,7 @@ impl CopilotUsageGroup {
     #[must_use]
     pub fn presence_of_cli_spend(&self) -> Presence {
         let cli = &self.cli;
-        match NodeValue::from(cli) {
-            NodeValue::Fresh(ccusage) | NodeValue::Stale(ccusage) => {
-                copilot_ccusage_panel_visibility(ccusage)
-            }
-            NodeValue::Missing(cause) => cause.presence(),
-            NodeValue::Valueless => Presence::Listed,
-        }
+        NodeValue::from(cli).presence(copilot_ccusage_panel_visibility)
     }
 }
 

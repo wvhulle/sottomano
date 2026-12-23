@@ -197,7 +197,7 @@ impl PlayerGroup {
                 TrackTitle::Untitled => Presence::Unlisted,
             },
             NodeValue::Missing(_) if self.media.failure().is_some() => Presence::Listed,
-            NodeValue::Missing(_) | NodeValue::Valueless => Presence::Unlisted,
+            NodeValue::Missing(_) => Presence::Unlisted,
         }
     }
 

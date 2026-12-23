@@ -50,10 +50,7 @@ use sottomano_system_readings::{
 };
 use sottomano_toml_config::{Config, severity::Severity};
 
-use crate::services_menu::{
-    journal_events_group::{MESSAGE_CAP, shown_while_alerting},
-    snapshot_presence,
-};
+use crate::services_menu::journal_events_group::{MESSAGE_CAP, shown_while_alerting};
 
 const HOVER_CARD_ROWS: usize = 15;
 
@@ -162,9 +159,8 @@ impl From<NodeStateMessage> for KernelLogMessage {
 
 impl KernelLog {
     pub fn presence(&self, now: SystemTime) -> Presence {
-        snapshot_presence(&self.entries, |entries| {
-            kernel_log_panel_visibility(&live_kernel_occurrences(entries, now))
-        })
+        NodeValue::from(&self.entries)
+            .presence(|entries| kernel_log_panel_visibility(&live_kernel_occurrences(entries, now)))
     }
 
     pub fn section(&self, now: SystemTime) -> Section {

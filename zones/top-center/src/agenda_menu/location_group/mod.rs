@@ -219,14 +219,12 @@ impl LocationGroup {
         &self,
         location: &LatestSourceValue<LocationUpdateSource>,
     ) -> Presence {
-        match NodeValue::from(location).unlisted_while_missing() {
-            NodeValue::Fresh(fix) | NodeValue::Stale(fix) => match fix.fix.origin {
+        NodeValue::from(location)
+            .unlisted_while_missing()
+            .presence(|fix| match fix.fix.origin {
                 FixOrigin::Estimated(_) => Presence::Listed,
                 FixOrigin::Manual | FixOrigin::Pinned => Presence::Unlisted,
-            },
-            NodeValue::Missing(cause) => cause.presence(),
-            NodeValue::Valueless => Presence::Listed,
-        }
+            })
     }
 
     #[must_use]
@@ -234,10 +232,7 @@ impl LocationGroup {
         &self,
         location: &LatestSourceValue<LocationUpdateSource>,
     ) -> Presence {
-        match NodeValue::from(location) {
-            NodeValue::Missing(cause) => cause.presence(),
-            NodeValue::Fresh(_) | NodeValue::Stale(_) | NodeValue::Valueless => Presence::Unlisted,
-        }
+        NodeValue::from(location).presence(|_| Presence::Unlisted)
     }
 
     #[must_use]
@@ -245,14 +240,12 @@ impl LocationGroup {
         &self,
         location: &LatestSourceValue<LocationUpdateSource>,
     ) -> Presence {
-        match NodeValue::from(location).unlisted_while_missing() {
-            NodeValue::Fresh(fix) | NodeValue::Stale(fix) => match fix.fix.origin {
+        NodeValue::from(location)
+            .unlisted_while_missing()
+            .presence(|fix| match fix.fix.origin {
                 FixOrigin::Estimated(_) => Presence::Listed,
                 FixOrigin::Manual | FixOrigin::Pinned => Presence::Unlisted,
-            },
-            NodeValue::Missing(cause) => cause.presence(),
-            NodeValue::Valueless => Presence::Listed,
-        }
+            })
     }
 
     #[must_use]
@@ -260,10 +253,9 @@ impl LocationGroup {
         &self,
         location: &LatestSourceValue<LocationUpdateSource>,
     ) -> Presence {
-        match NodeValue::from(location).unlisted_while_missing() {
-            NodeValue::Missing(cause) => cause.presence(),
-            NodeValue::Fresh(_) | NodeValue::Stale(_) | NodeValue::Valueless => Presence::Listed,
-        }
+        NodeValue::from(location)
+            .unlisted_while_missing()
+            .presence(|_| Presence::Listed)
     }
 
     #[must_use]
@@ -271,10 +263,9 @@ impl LocationGroup {
         &self,
         location: &LatestSourceValue<LocationUpdateSource>,
     ) -> Presence {
-        match NodeValue::from(location).unlisted_while_missing() {
-            NodeValue::Missing(cause) => cause.presence(),
-            NodeValue::Fresh(_) | NodeValue::Stale(_) | NodeValue::Valueless => Presence::Listed,
-        }
+        NodeValue::from(location)
+            .unlisted_while_missing()
+            .presence(|_| Presence::Listed)
     }
 }
 

@@ -38,7 +38,7 @@ use sottomano_system_readings::{
 };
 use sottomano_toml_config::{Config, secrets::StoredSecret, severity::Severity};
 
-use crate::services_menu::{snapshot_presence, spend_to_level::level_from_used};
+use crate::services_menu::spend_to_level::level_from_used;
 
 fn metered_severity(metered: &CopilotMetered, clock: Clock) -> Severity {
     Quota::worst_severity(&metered.quotas(clock.utc()))
@@ -106,7 +106,7 @@ impl From<NodeStateMessage> for CopilotMeteredMessage {
 
 impl CopilotMeteredQuota {
     pub fn presence(&self) -> Presence {
-        snapshot_presence(&self.metered, |_metered| Presence::Listed)
+        NodeValue::from(&self.metered).presence(|_metered| Presence::Listed)
     }
 
     fn status_look(&self, clock: Clock) -> StatusLook {

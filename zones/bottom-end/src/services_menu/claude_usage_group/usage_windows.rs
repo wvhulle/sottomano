@@ -44,8 +44,7 @@ use sottomano_system_readings::{
 use sottomano_toml_config::{Config, secrets::StoredSecret, severity::Severity};
 
 use crate::services_menu::{
-    claude_usage_group::enterprise_spend::extra_status_rows, snapshot_presence,
-    spend_to_level::level_from_used,
+    claude_usage_group::enterprise_spend::extra_status_rows, spend_to_level::level_from_used,
 };
 
 fn usage_windows_severity(windows: &ClaudeUsageWindows, clock: Clock) -> Severity {
@@ -192,7 +191,7 @@ impl UsageWindowsRow {
 
     #[must_use]
     pub fn presence(&self) -> Presence {
-        snapshot_presence(&self.windows, |_windows| Presence::Listed)
+        NodeValue::from(&self.windows).presence(|_windows| Presence::Listed)
     }
 
     fn value_view<'node>(

@@ -41,8 +41,6 @@ use sottomano_system_readings::{
 };
 use sottomano_toml_config::{Config, severity::Severity};
 
-use crate::services_menu::snapshot_presence;
-
 const LAST_SHUTDOWN_GLYPH: Phosphor = Phosphor::Power(Weight::Regular);
 
 fn unit_stop_table_row(unit_stop: &UnitStop) -> TableRecord<2> {
@@ -126,7 +124,7 @@ impl LastShutdownRow {
     }
 
     pub fn presence(&self) -> Presence {
-        snapshot_presence(&self.shutdown, |_shutdown| Presence::Listed)
+        NodeValue::from(&self.shutdown).presence(|_shutdown| Presence::Listed)
     }
 
     fn value_view<'node>(

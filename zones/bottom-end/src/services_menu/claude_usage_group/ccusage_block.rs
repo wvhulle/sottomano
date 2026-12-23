@@ -123,11 +123,7 @@ impl From<NodeStateMessage> for CcusageBlockMessage {
 impl CcusageBlockRow {
     #[must_use]
     pub fn presence(&self) -> Presence {
-        match NodeValue::from(&self.block) {
-            NodeValue::Fresh(reading) | NodeValue::Stale(reading) => block_presence(reading),
-            NodeValue::Missing(cause) => cause.presence(),
-            NodeValue::Valueless => Presence::Listed,
-        }
+        NodeValue::from(&self.block).presence(block_presence)
     }
 
     fn status_look(&self, _clock: Clock) -> StatusLook {

@@ -81,10 +81,7 @@ impl From<NodeStateMessage> for InterfaceMismatchMessage {
 
 impl InterfaceMismatch {
     pub fn presence(&self) -> Presence {
-        match NodeValue::from(&self.mismatch) {
-            NodeValue::Missing(cause) => cause.presence(),
-            NodeValue::Fresh(_) | NodeValue::Stale(_) | NodeValue::Valueless => Presence::Listed,
-        }
+        NodeValue::from(&self.mismatch).presence(|_| Presence::Listed)
     }
 
     fn value_view<'node>(

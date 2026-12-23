@@ -145,10 +145,7 @@ impl DirectionThroughput {
     }
 
     pub fn presence(&self, throughput: &LatestSourceValue<InterfaceThroughputSource>) -> Presence {
-        match self.value(throughput) {
-            NodeValue::Missing(cause) => cause.presence(),
-            NodeValue::Fresh(_) | NodeValue::Stale(_) | NodeValue::Valueless => Presence::Listed,
-        }
+        self.value(throughput).presence(|_| Presence::Listed)
     }
 
     fn icon_view<'node>(

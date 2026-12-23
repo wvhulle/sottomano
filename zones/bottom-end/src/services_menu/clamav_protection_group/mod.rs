@@ -20,7 +20,7 @@ use sottomano_panel_nodes::group_indicators::{
     indicator_drawing::badged,
     node_tree::{
         BusLink, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
-        PanelItem, PanelNode, PinState, Presence,
+        NodeValue, PanelItem, PanelNode, PinState, Presence,
     },
 };
 use sottomano_surfaces::{
@@ -57,7 +57,7 @@ use self::{
     },
     unresolved_detections::UnresolvedDetectionCount,
 };
-use crate::services_menu::{row_shown, snapshot_presence};
+use crate::services_menu::row_shown;
 
 pub struct ClamavProtectionGroup {
     pub detections: LatestSourceValue<OpenDetectionsSource>,
@@ -150,7 +150,7 @@ impl ClamavProtectionGroup {
 
     #[must_use]
     pub fn presence(&self) -> Presence {
-        snapshot_presence(&self.detections, |_detections| Presence::Listed)
+        NodeValue::from(&self.detections).presence(|_detections| Presence::Listed)
     }
 
     fn icon_view<'node>(config: &Config) -> Element<'node, ClamavProtectionMessage> {

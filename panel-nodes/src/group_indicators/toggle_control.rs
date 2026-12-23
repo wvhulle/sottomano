@@ -220,10 +220,6 @@ impl<S: ToggleableSource> ToggleControl<S> {
             Err(refusal) => ToggleMessage::Refused(refusal),
         })
     }
-
-    pub fn apply_command(&mut self, command_outcome: CommandOutcome<S>) {
-        self.sample.apply_command(command_outcome);
-    }
 }
 
 impl<S: ToggleableSource> From<&ToggleControl<S>> for Section {

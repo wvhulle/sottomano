@@ -209,9 +209,7 @@ impl OpenTasks {
             {
                 Presence::Unlisted
             }
-            (NodeValue::Fresh(_) | NodeValue::Stale(_) | NodeValue::Valueless, _) => {
-                Presence::Listed
-            }
+            (NodeValue::Fresh(_) | NodeValue::Stale(_), _) => Presence::Listed,
         }
     }
 

@@ -94,8 +94,7 @@ pub fn running_presence(tailscale: &LatestSourceValue<TailscaleSource>) -> Prese
         }
         NodeValue::Missing(cause) => cause.presence(),
         NodeValue::Fresh(Tailscale::Stopped | Tailscale::Starting)
-        | NodeValue::Stale(Tailscale::Stopped | Tailscale::Starting)
-        | NodeValue::Valueless => Presence::Unlisted,
+        | NodeValue::Stale(Tailscale::Stopped | Tailscale::Starting) => Presence::Unlisted,
     }
 }
 

@@ -58,6 +58,7 @@ impl DarkModeGroup {
     pub(super) fn apply_color_mode(&mut self, mode: ColorMode) -> Task<DarkModeMessage> {
         self.color_mode
             .mode_toggle
+            .sample
             .apply_command(CommandOutcome::Applied {
                 expected_value: DarkMode { color_mode: mode },
             });

@@ -39,9 +39,8 @@ use sottomano_system_readings::{
 };
 use sottomano_toml_config::{Config, severity::Severity};
 
-use crate::services_menu::{
-    snapshot_presence,
-    spend_forecast_basis::{MONTH_HEADING_FORMAT, WEEK_HEADING_FORMAT, monthly_budget_entry},
+use crate::services_menu::spend_forecast_basis::{
+    MONTH_HEADING_FORMAT, WEEK_HEADING_FORMAT, monthly_budget_entry,
 };
 
 pub fn spend_panel_visibility(spend: &OpenRouterSpend) -> Presence {
@@ -145,7 +144,7 @@ pub struct CreditSpend {
 
 impl CreditSpend {
     pub fn presence(spend: &LatestSourceValue<OpenRouterSpendSource>) -> Presence {
-        snapshot_presence(spend, |_spend| Presence::Listed)
+        NodeValue::from(spend).presence(|_spend| Presence::Listed)
     }
 }
 

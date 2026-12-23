@@ -108,7 +108,6 @@ fn freshness_look(readings: FreshnessReadings) -> StatusLook {
             ..StatusLook::default()
         },
         NodeValue::Missing(cause) => cause.status_look(),
-        NodeValue::Valueless => StatusLook::default(),
     }
 }
 

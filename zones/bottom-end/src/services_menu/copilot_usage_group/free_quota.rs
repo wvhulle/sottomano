@@ -34,8 +34,6 @@ use sottomano_system_readings::{
 };
 use sottomano_toml_config::{Config, secrets::StoredSecret, severity::Severity};
 
-use crate::services_menu::snapshot_presence;
-
 pub fn copilot_free_section(free: &CopilotFree) -> SectionBody {
     let plan_row = match &free.plan {
         SubscriptionPlan::Named(plan) => Some(LabeledValue::new("Plan", plan.as_str())),
@@ -96,7 +94,7 @@ impl From<NodeStateMessage> for CopilotFreeMessage {
 
 impl CopilotFreeQuota {
     pub fn presence(&self) -> Presence {
-        snapshot_presence(&self.free, |_free| Presence::Listed)
+        NodeValue::from(&self.free).presence(|_free| Presence::Listed)
     }
 
     fn status_look(&self) -> StatusLook {

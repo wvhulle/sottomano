@@ -89,10 +89,7 @@ impl RainOutlook {
 
     #[must_use]
     pub fn presence(&self) -> Presence {
-        match self.value() {
-            NodeValue::Missing(cause) => cause.presence(),
-            NodeValue::Fresh(_) | NodeValue::Stale(_) | NodeValue::Valueless => Presence::Listed,
-        }
+        self.value().presence(|_| Presence::Listed)
     }
 
     fn icon_view<'node>(

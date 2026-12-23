@@ -48,10 +48,7 @@ use sottomano_system_readings::{
 };
 use sottomano_toml_config::Config;
 
-use crate::services_menu::{
-    journal_events_group::{oom_kills_in_scope, shown_while_alerting},
-    snapshot_presence,
-};
+use crate::services_menu::journal_events_group::{oom_kills_in_scope, shown_while_alerting};
 
 fn oom_kill_entry_table_row(oom_kill_entry: &OomKillEntry) -> TableRecord<2> {
     let killer = match oom_kill_entry.killer {
@@ -137,7 +134,7 @@ impl From<NodeStateMessage> for OomKillLogMessage {
 
 impl OomKillLog {
     pub fn presence(&self, now: SystemTime) -> Presence {
-        snapshot_presence(&self.entries, |entries| {
+        NodeValue::from(&self.entries).presence(|entries| {
             oom_kill_log_panel_visibility(&live_oom_kills(entries, self.unit_scope, now))
         })
     }

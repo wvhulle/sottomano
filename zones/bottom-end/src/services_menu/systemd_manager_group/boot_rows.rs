@@ -39,7 +39,6 @@ use super::boot_timeline::{
     StartupUnitsTimeline, boot_timeline_section, login_startup_section, slow_system_units_section,
     slow_user_units_section,
 };
-use crate::services_menu::snapshot_presence;
 
 pub const STARTUP_UNITS_NAME: &str = "Startup units";
 
@@ -66,7 +65,7 @@ pub struct BootDuration {
 
 impl BootDuration {
     pub fn presence(boot: &LatestSourceValue<BootTimelineSource>) -> Presence {
-        snapshot_presence(boot, |_timeline| Presence::Listed)
+        NodeValue::from(boot).presence(|_timeline| Presence::Listed)
     }
 }
 
@@ -176,10 +175,9 @@ pub struct StartupUnits {
 
 impl StartupUnits {
     pub fn presence(boot: &LatestSourceValue<BootTimelineSource>) -> Presence {
-        match NodeValue::from(boot).unlisted_while_missing() {
-            NodeValue::Missing(cause) => cause.presence(),
-            NodeValue::Fresh(_) | NodeValue::Stale(_) | NodeValue::Valueless => Presence::Listed,
-        }
+        NodeValue::from(boot)
+            .unlisted_while_missing()
+            .presence(|_| Presence::Listed)
     }
 
     fn badge(boot: &LatestSourceValue<BootTimelineSource>) -> ReadoutBadge {

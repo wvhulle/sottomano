@@ -42,7 +42,6 @@ use sottomano_toml_config::{Config, secrets::StoredSecret, severity::Severity};
 
 use super::ccusage_block::claude_local_logs;
 use crate::services_menu::{
-    snapshot_presence,
     spend_forecast_basis::{MONTH_HEADING_FORMAT, WEEK_HEADING_FORMAT, monthly_budget_entry},
     spend_to_level::level_from_cost,
     token_breakdown_rows::token_breakdown_rows,
@@ -158,7 +157,7 @@ impl CcusagePeriodsRow {
 
     #[must_use]
     pub fn presence(&self) -> Presence {
-        snapshot_presence(&self.periods, |_periods| Presence::Listed)
+        NodeValue::from(&self.periods).presence(|_periods| Presence::Listed)
     }
 
     fn value_view<'node>(

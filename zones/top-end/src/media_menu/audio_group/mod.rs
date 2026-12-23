@@ -344,16 +344,12 @@ impl AudioGroup {
 
 #[must_use]
 pub fn presence_of_audio_connection(audio: &LatestSourceValue<AudioGraphSource>) -> Presence {
-    match NodeValue::from(audio) {
-        NodeValue::Missing(cause) => cause.presence(),
-        NodeValue::Fresh(graph) | NodeValue::Stale(graph) => match graph.unchosen_defaults() {
-            UnchosenDefaults::Neither => Presence::Unlisted,
-            UnchosenDefaults::Output | UnchosenDefaults::Input | UnchosenDefaults::Both => {
-                Presence::Listed
-            }
-        },
-        NodeValue::Valueless => Presence::Unlisted,
-    }
+    NodeValue::from(audio).presence(|graph| match graph.unchosen_defaults() {
+        UnchosenDefaults::Neither => Presence::Unlisted,
+        UnchosenDefaults::Output | UnchosenDefaults::Input | UnchosenDefaults::Both => {
+            Presence::Listed
+        }
+    })
 }
 
 impl AudioGroup {

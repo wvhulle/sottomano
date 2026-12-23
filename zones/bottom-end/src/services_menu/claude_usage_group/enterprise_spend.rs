@@ -114,11 +114,7 @@ impl From<NodeStateMessage> for EnterpriseSpendMessage {
 
 impl EnterpriseSpendRow {
     pub fn presence(&self) -> Presence {
-        match NodeValue::from(&self.spend) {
-            NodeValue::Fresh(spend) | NodeValue::Stale(spend) => enterprise_presence(spend),
-            NodeValue::Missing(cause) => cause.presence(),
-            NodeValue::Valueless => Presence::Listed,
-        }
+        NodeValue::from(&self.spend).presence(enterprise_presence)
     }
 
     fn status_look(&self, clock: Clock) -> StatusLook {

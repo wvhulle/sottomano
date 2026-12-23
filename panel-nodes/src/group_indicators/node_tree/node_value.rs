@@ -55,7 +55,6 @@ pub enum NodeValue<'node, Value> {
     Fresh(&'node Value),
     Stale(&'node Value),
     Missing(MissingCause),
-    Valueless,
 }
 
 impl<'node, S: Source> From<&'node LatestSourceValue<S>> for NodeValue<'node, S::Value> {
@@ -93,17 +92,24 @@ impl<'node, Value> NodeValue<'node, Value> {
             NodeValue::Missing(cause @ MissingCause::Failed) => {
                 failure_marker(config, cause.status_look())
             }
-            NodeValue::Missing(MissingCause::Absent) | NodeValue::Valueless => Space::new().into(),
+            NodeValue::Missing(MissingCause::Absent) => Space::new().into(),
         }
     }
 }
 
-impl<Value> NodeValue<'_, Value> {
+impl<'node, Value> NodeValue<'node, Value> {
+    pub fn presence(self, listed: impl FnOnce(&'node Value) -> Presence) -> Presence {
+        match self {
+            NodeValue::Fresh(value) | NodeValue::Stale(value) => listed(value),
+            NodeValue::Missing(cause) => cause.presence(),
+        }
+    }
+
     #[must_use]
     pub fn unlisted_while_missing(self) -> Self {
         match self {
             NodeValue::Missing(_) => NodeValue::Missing(MissingCause::Absent),
-            value @ (NodeValue::Fresh(_) | NodeValue::Stale(_) | NodeValue::Valueless) => value,
+            value @ (NodeValue::Fresh(_) | NodeValue::Stale(_)) => value,
         }
     }
 }

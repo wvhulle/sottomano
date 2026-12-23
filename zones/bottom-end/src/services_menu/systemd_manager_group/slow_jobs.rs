@@ -172,7 +172,7 @@ impl SlowJobsRow {
             NodeValue::Fresh(jobs) | NodeValue::Stale(jobs) if jobs.jobs.is_empty() => {
                 Presence::Unlisted
             }
-            NodeValue::Fresh(_) | NodeValue::Stale(_) | NodeValue::Valueless => Presence::Listed,
+            NodeValue::Fresh(_) | NodeValue::Stale(_) => Presence::Listed,
             NodeValue::Missing(cause) => cause.presence(),
         }
     }

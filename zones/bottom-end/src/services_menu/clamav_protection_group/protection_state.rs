@@ -112,7 +112,6 @@ fn protection_look(readings: ProtectionReadings) -> StatusLook {
             ..StatusLook::default()
         },
         NodeValue::Missing(cause) => cause.status_look(),
-        NodeValue::Valueless => StatusLook::default(),
     }
 }
 

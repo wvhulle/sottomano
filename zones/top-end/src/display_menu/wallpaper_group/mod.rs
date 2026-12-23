@@ -177,45 +177,37 @@ impl WallpaperGroup {
     #[must_use]
     pub fn presence_of_wallpaper_photo(&self) -> Presence {
         let lookup = &self.lookup;
-        match NodeValue::from(lookup).unlisted_while_missing() {
-            NodeValue::Missing(cause) => cause.presence(),
-            NodeValue::Fresh(_) | NodeValue::Stale(_) | NodeValue::Valueless => Presence::Listed,
-        }
+        NodeValue::from(lookup)
+            .unlisted_while_missing()
+            .presence(|_| Presence::Listed)
     }
 
     #[must_use]
     pub fn presence_of_wallpaper_lookup(&self) -> Presence {
         let lookup = &self.lookup;
-        match NodeValue::from(lookup) {
-            NodeValue::Missing(cause) => cause.presence(),
-            NodeValue::Fresh(_) | NodeValue::Stale(_) | NodeValue::Valueless => Presence::Listed,
-        }
+        NodeValue::from(lookup).presence(|_| Presence::Listed)
     }
 
     #[must_use]
     pub fn presence_of_wallpaper_place(&self) -> Presence {
         let lookup = &self.lookup;
-        match NodeValue::from(lookup).unlisted_while_missing() {
-            NodeValue::Fresh(found) | NodeValue::Stale(found) => match found.place {
+        NodeValue::from(lookup)
+            .unlisted_while_missing()
+            .presence(|found| match found.place {
                 WallpaperPlace::Named(_) => Presence::Listed,
                 WallpaperPlace::Unnamed => Presence::Unlisted,
-            },
-            NodeValue::Missing(cause) => cause.presence(),
-            NodeValue::Valueless => Presence::Listed,
-        }
+            })
     }
 
     #[must_use]
     pub fn presence_of_wallpaper_article(&self) -> Presence {
         let lookup = &self.lookup;
-        match NodeValue::from(lookup).unlisted_while_missing() {
-            NodeValue::Fresh(found) | NodeValue::Stale(found) => match found.article {
+        NodeValue::from(lookup)
+            .unlisted_while_missing()
+            .presence(|found| match found.article {
                 WallpaperArticle::Found(_) => Presence::Listed,
                 WallpaperArticle::Unmatched => Presence::Unlisted,
-            },
-            NodeValue::Missing(cause) => cause.presence(),
-            NodeValue::Valueless => Presence::Listed,
-        }
+            })
     }
 }
 

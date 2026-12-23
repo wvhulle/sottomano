@@ -327,16 +327,12 @@ impl VoiceDictationGroup {
     #[must_use]
     pub fn presence_of_speech_model(&self) -> Presence {
         let row_input = self.row_input();
-        match NodeValue::from(row_input.engine) {
-            NodeValue::Fresh(speech) | NodeValue::Stale(speech) => match speech.engine {
-                EngineState::LoadingSpeechModel => Presence::Unlisted,
-                EngineState::SpeechModelReady(_) | EngineState::SpeechModelUnavailable(_) => {
-                    Presence::Listed
-                }
-            },
-            NodeValue::Missing(cause) => cause.presence(),
-            NodeValue::Valueless => Presence::Listed,
-        }
+        NodeValue::from(row_input.engine).presence(|speech| match speech.engine {
+            EngineState::LoadingSpeechModel => Presence::Unlisted,
+            EngineState::SpeechModelReady(_) | EngineState::SpeechModelUnavailable(_) => {
+                Presence::Listed
+            }
+        })
     }
 
     #[must_use]

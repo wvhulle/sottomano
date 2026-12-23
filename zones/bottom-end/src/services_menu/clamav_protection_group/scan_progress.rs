@@ -69,7 +69,6 @@ fn scan_look(readings: ScanReadings) -> StatusLook {
             },
         },
         NodeValue::Missing(cause) => cause.status_look(),
-        NodeValue::Valueless => StatusLook::default(),
     }
 }
 

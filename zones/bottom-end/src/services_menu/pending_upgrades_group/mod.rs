@@ -186,7 +186,7 @@ impl PendingUpgradesGroup {
             NodeValue::Fresh(upgrades) | NodeValue::Stale(upgrades) if upgrades.is_empty() => {
                 Presence::Unlisted
             }
-            NodeValue::Fresh(_) | NodeValue::Stale(_) | NodeValue::Valueless => Presence::Listed,
+            NodeValue::Fresh(_) | NodeValue::Stale(_) => Presence::Listed,
             NodeValue::Missing(cause) => cause.presence(),
         }
     }
