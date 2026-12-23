@@ -1,6 +1,6 @@
-use std::{collections::HashMap, time::Duration};
+use std::collections::HashMap;
 
-use futures::{Stream, StreamExt, TryFutureExt, stream::FusedStream};
+use futures::{Stream, StreamExt, TryFutureExt, stream};
 use udev::Device;
 use zbus::{
     Connection, OwnedObjectPath,
@@ -11,28 +11,27 @@ use zbus::{
 
 pub use crate::network_connectivity::hid_sysfs_bluetooth_peripherals::DeviceBattery;
 use crate::{
-    PushPolledSource, ReadCadence, Source,
+    ReadCadence, Source,
     backing_service_availability::Availability,
     battery_power_profiles::upower_battery_state::ChargeStatus,
     network_connectivity::{
         hid_sysfs_bluetooth_peripherals::hid_peripherals_with_address, interface,
     },
-    source_loops::{push_poll_cadence, push_poll_loop},
+    source_loops::ChangeTriggerStreams,
     system_protocol_clients::{
         dbus_change_signals::object_manager_changes,
         dbus_desktop_buses::{BusReadError, Properties, SystemBus, name_owned, prop},
         udev_device_attributes::DeviceAttributes,
+        udev_device_events::device_events,
     },
 };
-
-const BLUETOOTH_POLLING: Duration = PERIPHERAL_BATTERY_RECHECK;
 
 const SERVICE: &str = "org.bluez";
 const ROOT: &str = "/";
 const ADAPTER: &str = "org.bluez.Adapter1";
 const DEVICE: &str = "org.bluez.Device1";
 const BATTERY: &str = "org.bluez.Battery1";
-const PERIPHERAL_BATTERY_RECHECK: Duration = Duration::from_secs(60);
+const POWER_SUPPLY_SUBSYSTEM: &str = "power_supply";
 
 #[proxy(interface = "org.bluez.Adapter1", default_service = "org.bluez")]
 pub trait BluezAdapter {
@@ -314,41 +313,20 @@ impl Source for BluetoothSource {
     fn read_values(
         self,
     ) -> impl Stream<Item = Result<Self::Value, Self::SourceError>> + Send + 'static {
-        push_poll_loop(self)
-    }
-
-    fn read_cadence(value: &Self::Value) -> ReadCadence {
-        push_poll_cadence::<Self>(value)
-    }
-}
-
-impl PushPolledSource for BluetoothSource {
-    type PollState = ();
-
-    fn change_triggers(
-        &self,
-    ) -> impl FusedStream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
-        let system_bus = self.system_bus.clone();
-        let system = system_bus.connection;
+        let system = self.system_bus.connection;
         let signal_connection = system.clone();
-        async move { bluez_object_signals(signal_connection).await }
+        let bluez_changes = async move { bluez_object_signals(signal_connection).await }
             .try_flatten_stream()
-            .map(|trigger| trigger.map_err(Self::SourceError::from))
-            .fuse()
-    }
-
-    async fn poll(&self, _poll_state: &mut ()) -> Result<Bluetooth, Self::SourceError> {
-        let system_bus = self.system_bus.clone();
-        let system = system_bus.connection;
-        let read_connection = system.clone();
-        {
-            let read_connection = read_connection.clone();
+            .map(|trigger| trigger.map_err(BusReadError::from));
+        let peripheral_battery_changes = device_events(POWER_SUPPLY_SUBSYSTEM)
+            .map(|trigger| trigger.map_err(BusReadError::from));
+        stream::select(bluez_changes, peripheral_battery_changes).triggered_rereads(move || {
+            let read_connection = system.clone();
             async move { Ok(read_bluetooth(read_connection).await?) }
-        }
-        .await
+        })
     }
 
-    fn poll_period(_value: &Self::Value) -> Duration {
-        BLUETOOTH_POLLING
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Pushed
     }
 }

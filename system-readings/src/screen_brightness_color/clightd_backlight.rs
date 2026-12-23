@@ -9,7 +9,7 @@ use crate::{
     PushPolledSource, ReadCadence, Source,
     backing_service_availability::Availability,
     blocking_background_work::PreparedOnce,
-    source_loops::{push_poll_cadence, push_poll_loop},
+    source_loops::{SamplingNeed, push_poll_cadence, push_poll_loop},
     system_protocol_clients::{
         dbus_desktop_buses::{BusReadError, SystemBus, name_owned},
         udev_device_attributes::DeviceAttributes,
@@ -58,7 +58,7 @@ pub struct Backlight {
     pub percent: i64,
 }
 
-const BACKLIGHT_RECHECK: Duration = Duration::from_secs(10);
+const EXTERNAL_BACKLIGHT_RECHECK: Duration = Duration::from_secs(10);
 
 #[derive(Debug, Clone, Hash)]
 pub struct BacklightsSource {
@@ -126,7 +126,18 @@ impl PushPolledSource for BacklightsSource {
     }
 
     fn poll_period(_value: &Self::Value) -> Duration {
-        BACKLIGHT_RECHECK
+        EXTERNAL_BACKLIGHT_RECHECK
+    }
+
+    fn sampling_need(value: &Self::Value) -> SamplingNeed {
+        if value
+            .iter()
+            .any(|backlight| backlight.kind == BacklightKind::External)
+        {
+            SamplingNeed::KeepSampling
+        } else {
+            SamplingNeed::Settled
+        }
     }
 }
 

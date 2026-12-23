@@ -11,7 +11,9 @@ use sottomano_system_ids::ProcessId;
 use crate::{
     PushPolledSource, ReadCadence, Source,
     container_runtime_facts::{ContainerMemoryUse, ContainerStartTime},
-    source_loops::{ChangeWatchFailure, debounced, push_poll_cadence, push_poll_loop},
+    source_loops::{
+        ChangeWatchFailure, SamplingNeed, debounced, push_poll_cadence, push_poll_loop,
+    },
     system_protocol_clients::{
         dbus_desktop_buses::SystemBus, sysfs_cgroup_memory::unit_memory_of_process,
     },
@@ -292,5 +294,19 @@ impl PushPolledSource for NspawnContainersReadoutSource {
 
     fn poll_period(_value: &Self::Value) -> Duration {
         CONTAINER_POLL_PERIOD
+    }
+
+    fn sampling_need(value: &Self::Value) -> SamplingNeed {
+        if value.containers.iter().any(|container| {
+            matches!(container.registration, ContainerRegistration::Registered(_))
+                || matches!(
+                    container.activity,
+                    UnitActivity::Starting | UnitActivity::Stopping
+                )
+        }) {
+            SamplingNeed::KeepSampling
+        } else {
+            SamplingNeed::Settled
+        }
     }
 }
