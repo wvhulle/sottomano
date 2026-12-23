@@ -2,11 +2,12 @@ use corredo::{
     orientation::Axis,
     selection_scroll::ScrollEdgeFade,
     theming::{OutlineTracing, OutlinedSides},
+    width_layout::center_pinned_row,
 };
 use iced::{
     Alignment, Element, Length,
     alignment::Vertical,
-    widget::{Row, column, container, mouse_area, row},
+    widget::{Row, column, container, mouse_area},
 };
 use sottomano_bottom_end_zone::BottomEndFromParent;
 use sottomano_bottom_start_zone::BottomStartFromParent;
@@ -79,14 +80,14 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                     .collect(),
             )
         };
-        let panel_zone_rows = row![
-            zone_indicator(PanelZone::Start),
-            container(zone_indicator(PanelZone::Center)).center_x(Length::Fill),
-            zone_indicator(PanelZone::End),
-        ]
-        .spacing(self.config.theme.spacing.group_gap)
-        .height(Length::Fill)
-        .align_y(Alignment::Center)
+        let panel_zone_rows = container(
+            center_pinned_row(
+                zone_indicator(PanelZone::Start),
+                zone_indicator(PanelZone::Center),
+                zone_indicator(PanelZone::End),
+            )
+            .spacing(self.config.theme.spacing.group_gap),
+        )
         .padding([0.0, self.config.theme.spacing.item_gap]);
         self.panel_band(position, panel_zone_rows)
     }
