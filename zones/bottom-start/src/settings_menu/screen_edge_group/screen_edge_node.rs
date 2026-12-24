@@ -51,6 +51,14 @@ impl ScreenEdgeGroup {
                     .map(ScreenEdgeMessage::EdgeShadowReach)
             },
         ))
+        .chain(self.edge_layer_rows.iter().flat_map(|rows| {
+            let position = rows.position;
+            rows.pinned_rows_view(*self.edge_layers.edge(position), config, clock, &self.state)
+                .into_iter()
+                .map(move |row| {
+                    row.map(move |message| ScreenEdgeMessage::EdgeLayer { position, message })
+                })
+        }))
         .collect()
     }
 }
@@ -162,6 +170,13 @@ impl PanelNode for ScreenEdgeGroup {
                 self.theme = theme;
                 self.theme_shadow = theme_shadow;
                 self.resample_sliders();
+                NodeAction::None
+            }
+            ScreenEdgeMessage::EdgeLayer { position, message } => {
+                self.update_edge_layer(position, message, config, clock)
+            }
+            ScreenEdgeMessage::EdgeLayersLoaded(edge_layers) => {
+                self.edge_layers = edge_layers;
                 NodeAction::None
             }
             ScreenEdgeMessage::OverridesAdopted(overrides) => {

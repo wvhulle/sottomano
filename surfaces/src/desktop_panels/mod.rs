@@ -1,3 +1,4 @@
+pub mod edge_slide;
 pub mod panel_frame;
 pub mod panel_screen_edge;
 pub mod panel_slot;

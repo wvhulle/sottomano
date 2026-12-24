@@ -4,16 +4,23 @@ use iced::{
     window::Id,
 };
 use sottomano_compositor_model::compositor_backend::CompositorBackend;
+use sottomano_panel_nodes::edge_layer_behaviour::EdgeRestingForm;
 use sottomano_surfaces::{
     desktop_panels::{
         panel_frame::{inward_outlined_sides, panel_frame},
         region_reporter::{PointerInput, RegionRoles, region_reporter},
     },
-    workspace_switcher::{sidebar_column, switcher_state::WorkspacesPlacement},
+    workspace_switcher::{
+        sidebar_column::{self, SidebarForm},
+        switcher_state::WorkspacesPlacement,
+    },
 };
 use sottomano_toml_config::screen_edges::Position;
 
-use crate::{desktop_shell::DesktopShell, shell_message::ShellInteraction};
+use crate::{
+    desktop_shell::DesktopShell, screen_outputs::edge_reveal::EdgeShowing,
+    shell_message::ShellInteraction,
+};
 
 impl<Backend: CompositorBackend> DesktopShell<Backend> {
     pub(crate) fn workspace_sidebar<'view>(
@@ -38,6 +45,16 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                 .panels_group
                 .float_offset_px(),
         );
+        let resting_form = self
+            .edge_layer_behaviours()
+            .edge(Position::Left)
+            .resting_form;
+        let showing = self.edge_showing(window, Position::Left);
+        let sidebar_form = match (resting_form, showing) {
+            (EdgeRestingForm::Compact, EdgeShowing::Resting) => SidebarForm::Compact,
+            (EdgeRestingForm::Shown | EdgeRestingForm::Hidden, _)
+            | (EdgeRestingForm::Compact, EdgeShowing::Full) => SidebarForm::Named,
+        };
         let framed_workspaces = (self.workspace_switcher.placement == WorkspacesPlacement::Sidebar)
             .then_some(&self.window_snapshot)
             .and_then(|snapshot| {
@@ -48,6 +65,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                     &self.workspace_switcher.empty_workspace_folding,
                     frame_style.drawn_corners(outlined_sides),
                     self.panel_slot_context(Position::Left),
+                    sidebar_form,
                 )
             })
             .map(|workspaces| {
@@ -60,14 +78,23 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                 .backdrop_blur(sidebar.backdrop_blur)
                 .into()
             });
-        region_reporter(
+        let reporter = region_reporter(
             Column::with_children(framed_workspaces),
             RegionRoles {
                 pointer_input: PointerInput::Accepted,
                 ..RegionRoles::default()
             },
-        )
-        .on_width_change(move |width| ShellInteraction::SidebarWidthChanged { window, width })
-        .into()
+        );
+        match (resting_form, showing) {
+            (EdgeRestingForm::Shown, _) | (_, EdgeShowing::Resting) => reporter
+                .on_width_change(move |width| ShellInteraction::SidebarWidthChanged {
+                    window,
+                    width,
+                })
+                .into(),
+            (EdgeRestingForm::Compact | EdgeRestingForm::Hidden, EdgeShowing::Full) => {
+                reporter.into()
+            }
+        }
     }
 }

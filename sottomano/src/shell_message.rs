@@ -1,6 +1,6 @@
 use std::{collections::HashMap, sync::Arc};
 
-use iced::{Vector, window::Id};
+use iced::{Vector, time::Instant, window::Id};
 use iced_exwlshell::{actions::RegionActionCB, to_layer_message};
 use sottomano_app_integration::{
     browser::firefox::favicons::RawFavicon,
@@ -47,6 +47,8 @@ use sottomano_system_readings::{
 };
 use sottomano_toml_config::{Config, LoadError, screen_edges::Position};
 
+use crate::screen_outputs::edge_reveal::EdgeCrossing;
+
 #[derive(Debug, Clone)]
 pub enum OutputChange {
     Connected(String),
@@ -78,6 +80,11 @@ pub enum Message {
     MenuHintModifiers(HintModifiers),
     HintLetterPressed(HintLetterPress),
     HoverCardHideElapsed(PopupKind),
+    EdgeHideElapsed {
+        window: Id,
+        position: Position,
+        left_at: Instant,
+    },
     HoverCardFadeElapsed,
     TypingUnderCards(TypingSignal),
     Notification(NotificationMessage),
@@ -180,6 +187,11 @@ pub enum ShellInteraction {
     SidebarWidthChanged {
         window: Id,
         width: f32,
+    },
+    EdgePointer {
+        window: Id,
+        position: Position,
+        crossing: EdgeCrossing,
     },
     Workspaces(WorkspacesMessage),
     SurfaceRequest(SurfaceRequest),

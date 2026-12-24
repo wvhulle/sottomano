@@ -47,12 +47,14 @@ This recording is drawn over a photo by Anastase Maragos on Unsplash; the showca
 
 ## Screen edge
 
-The shadow along the top and bottom screen edges, behind the panels.
+The shadow along the top and bottom screen edges, behind the panels, and how the top bar, bottom bar and sidebar rest on their edges. A layer that is not shown slides in while the pointer or a finger is on it, and slides back once the pointer leaves and nothing opened from it is showing. Switching themes leaves these rows alone.
 
 | Indicator | Press | Popup |
 |---|---|---|
 | Screen edge shadow | switch; right-click resets to the theme value | |
 | Edge shadow opacity, Edge shadow reach | slider; right-click resets to the theme value | |
+| Top bar shown, Top bar compact, Top bar hidden, and the same for Bottom bar and Sidebar | radio choice | |
+| Top bar reserves space, Bottom bar reserves space, Sidebar reserves space | switch | |
 
 ## Windows
 

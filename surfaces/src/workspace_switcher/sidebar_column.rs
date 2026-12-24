@@ -19,6 +19,12 @@ use crate::{
     workspace_switcher::switcher_state::ConfiguredWorkspaceOrder,
 };
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SidebarForm {
+    Named,
+    Compact,
+}
+
 pub fn vertical_view<'view>(
     compositor: &workspace_window_snapshot::Snapshot,
     output: &str,
@@ -26,6 +32,7 @@ pub fn vertical_view<'view>(
     empty_workspace_folding: &EmptyWorkspaceFolding,
     frame_corners: Radius,
     slot_context: PanelSlotContext<'_>,
+    sidebar_form: SidebarForm,
 ) -> Option<Element<'view, WorkspacesMessage>> {
     let slot_context = PanelSlotContext {
         edge: Position::Left,
@@ -51,7 +58,7 @@ pub fn vertical_view<'view>(
                 WorkspaceSlot::new(workspace, compositor, position_in_panel, slot_context);
             (
                 workspace_slot.key(),
-                workspace_slot.sidebar_view(end_corners.radius_at(position_in_panel)),
+                workspace_slot.sidebar_view(end_corners.radius_at(position_in_panel), sidebar_form),
             )
         });
     let pager = reorderable_list(rows, Position::Left, config)

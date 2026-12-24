@@ -8,11 +8,12 @@ use iced_exwlshell::reexport::{Anchor, Layer, LayerSize, NewLayerShellSettings};
 use sottomano_compositor_model::{
     compositor_backend::CompositorBackend, compositor_styling_model::StyledSurface,
 };
+use sottomano_panel_nodes::edge_layer_behaviour::{EdgeRestingForm, WindowOverlap};
 use sottomano_surfaces::{
     background_runtime::layer_surfaces::{base_settings, input_regions},
     hover_cards::hover_card_surfaces::HoverCardPresence,
 };
-use sottomano_toml_config::screen_edges::Position;
+use sottomano_toml_config::screen_edges::{PerEdge, Position};
 
 use crate::{
     desktop_shell::DesktopShell,
@@ -179,6 +180,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
         self.surfaces.remove(&window);
         self.backdrops.remove(&window);
         self.sidebar_widths.remove(&window);
+        self.edge_pointers.remove(&window);
         Task::none()
     }
 
@@ -216,9 +218,22 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
 
     #[allow(clippy::cast_possible_truncation)]
     fn reserved_zone(&self, output: &str, position: Position) -> i32 {
-        let thickness = match position {
-            Position::Top | Position::Bottom => self.config.desktop_panels.height,
-            Position::Left => self
+        let behaviour = *self.edge_layer_behaviours().edge(position);
+        let thickness = match (behaviour.window_overlap, behaviour.resting_form, position) {
+            (WindowOverlap::Overlapped, _, _) | (_, EdgeRestingForm::Hidden, _) => 0.0,
+            (WindowOverlap::Reserved, EdgeRestingForm::Shown, Position::Top | Position::Bottom) => {
+                self.config.desktop_panels.height
+            }
+            (
+                WindowOverlap::Reserved,
+                EdgeRestingForm::Compact,
+                Position::Top | Position::Bottom,
+            ) => self.config.desktop_panels.edge_reveal.sliver,
+            (
+                WindowOverlap::Reserved,
+                EdgeRestingForm::Shown | EdgeRestingForm::Compact,
+                Position::Left,
+            ) => self
                 .panels()
                 .find(|panel| panel.output == output)
                 .and_then(|panel| self.sidebar_widths.get(&panel.surface).copied())
@@ -271,6 +286,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
 
     fn open_panel_and_reservations(&mut self, output: &str) -> Task<Message> {
         let panel = self.track_new_surface(output, SurfaceRole::Panel);
+        self.edge_pointers.insert(panel.id, PerEdge::default());
         let panel_opens = [
             Task::done(Message::NewLayerShell {
                 settings: panel_settings(output, panel.layer),

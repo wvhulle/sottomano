@@ -1,7 +1,9 @@
 use sottomano_panel_nodes::group_indicators::node_tree::CardedNode;
 use sottomano_surfaces::hover_cards::hover_card_body::shown_hover_card::HoverCard;
 
+mod edge_layer_rows;
 mod screen_edge_node;
+mod sqlite_edge_layers;
 
 use corredo::popovers::{MenuItem, MenuRowLayout};
 use iced::Task;
@@ -9,6 +11,7 @@ use sottomano_compositor_model::compositor_styling_model::{
     EdgeShadowLook, EdgeShadowShape, EdgeShadowTint, EdgeShadowVisibility,
 };
 use sottomano_panel_nodes::{
+    edge_layer_behaviour::EdgeLayerBehaviours,
     group_indicators::{
         node_tree::{
             DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, PanelNode,
@@ -33,7 +36,13 @@ use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
 };
-use sottomano_toml_config::{Config, theme::palette::Palette};
+use sottomano_toml_config::{
+    Config,
+    screen_edges::{PerEdge, Position},
+    theme::palette::Palette,
+};
+
+use self::edge_layer_rows::{EdgeLayerMessage, EdgeLayerRows};
 
 const PERCENT_PER_UNIT: f32 = 100.0;
 const EDGE_SHADOW_NAME: &str = "Screen edge shadow";
@@ -48,6 +57,11 @@ pub enum ScreenEdgeMessage {
         theme_shadow: ScreenEdgeShadow,
     },
     OverridesAdopted(EdgeShadowOverrides),
+    EdgeLayer {
+        position: Position,
+        message: EdgeLayerMessage,
+    },
+    EdgeLayersLoaded(EdgeLayerBehaviours),
     State(NodeStateMessage),
 }
 
@@ -64,6 +78,8 @@ pub struct ScreenEdgeGroup {
     pub edge_shadow: SettingSwitchRow<EdgeShadowVisibility>,
     pub edge_shadow_opacity: SettingSliderRow,
     pub edge_shadow_reach: SettingSliderRow,
+    pub edge_layers: EdgeLayerBehaviours,
+    pub edge_layer_rows: PerEdge<EdgeLayerRows>,
     pub state: GroupState,
 }
 
@@ -109,6 +125,10 @@ impl Default for ScreenEdgeGroup {
                 .icon_only()
                 .readout(|value, _| format!("{} px", value.round())),
             ),
+            edge_layers: EdgeLayerBehaviours::default(),
+            edge_layer_rows: PerEdge::built_per_edge(|position| {
+                EdgeLayerRows::new(position, &state)
+            }),
             state,
         };
         screen_edge_group.resample_sliders();
@@ -117,6 +137,13 @@ impl Default for ScreenEdgeGroup {
 }
 
 impl ScreenEdgeGroup {
+    pub fn load() -> Task<ScreenEdgeMessage> {
+        Task::perform(
+            sqlite_edge_layers::load(),
+            ScreenEdgeMessage::EdgeLayersLoaded,
+        )
+    }
+
     #[must_use]
     pub fn edge_shadow_shape(&self) -> EdgeShadowShape {
         EdgeShadowShape {
@@ -240,7 +267,16 @@ impl ScreenEdgeGroup {
         layout: MenuRowLayout,
     ) -> Vec<MenuItem<'node, ScreenEdgeMessage>> {
         let place = DrawPlacement::MenuRow(layout);
-        vec![
+        let edge_layer_items = self.edge_layer_rows.iter().flat_map(|rows| {
+            rows.rows_view(
+                *self.edge_layers.edge(rows.position),
+                config,
+                clock,
+                layout,
+                &self.state,
+            )
+        });
+        [
             self.edge_shadow.state.menu_item(
                 self.edge_shadow
                     .view(config, clock, place, self.edge_shadow_input(), &self.state)
@@ -260,6 +296,9 @@ impl ScreenEdgeGroup {
                 &self.state,
             ),
         ]
+        .into_iter()
+        .chain(edge_layer_items)
+        .collect()
     }
 
     fn forward_to_rows(
@@ -268,32 +307,41 @@ impl ScreenEdgeGroup {
         config: &Config,
         clock: Clock,
     ) -> NodeAction<ScreenEdgeMessage> {
-        NodeAction::Batch(vec![
-            self.edge_shadow
-                .update(
-                    SwitchRowMessage::State(message.clone()),
-                    config,
-                    clock,
-                    &self.state,
-                )
-                .map(ScreenEdgeMessage::EdgeShadow),
-            self.edge_shadow_opacity
-                .update(
-                    SliderRowMessage::State(message.clone()),
-                    config,
-                    clock,
-                    &self.state,
-                )
-                .map(ScreenEdgeMessage::EdgeShadowOpacity),
-            self.edge_shadow_reach
-                .update(
-                    SliderRowMessage::State(message.clone()),
-                    config,
-                    clock,
-                    &self.state,
-                )
-                .map(ScreenEdgeMessage::EdgeShadowReach),
-        ])
+        NodeAction::Batch(
+            [
+                self.edge_shadow
+                    .update(
+                        SwitchRowMessage::State(message.clone()),
+                        config,
+                        clock,
+                        &self.state,
+                    )
+                    .map(ScreenEdgeMessage::EdgeShadow),
+                self.edge_shadow_opacity
+                    .update(
+                        SliderRowMessage::State(message.clone()),
+                        config,
+                        clock,
+                        &self.state,
+                    )
+                    .map(ScreenEdgeMessage::EdgeShadowOpacity),
+                self.edge_shadow_reach
+                    .update(
+                        SliderRowMessage::State(message.clone()),
+                        config,
+                        clock,
+                        &self.state,
+                    )
+                    .map(ScreenEdgeMessage::EdgeShadowReach),
+            ]
+            .into_iter()
+            .chain(self.edge_layer_rows.iter_mut().map(|rows| {
+                let position = rows.position;
+                rows.forward_state(message, config, clock, &self.state)
+                    .map(move |message| ScreenEdgeMessage::EdgeLayer { position, message })
+            }))
+            .collect(),
+        )
     }
 }
 
@@ -324,7 +372,15 @@ impl ScreenEdgeGroup {
                 self.edge_shadow_reach
                     .hover_card(config, clock, self.reach_origin(), &self.state),
             ),
-            _ => None,
+            _ => self.edge_layer_rows.iter().find_map(|rows| {
+                rows.card(
+                    *self.edge_layers.edge(rows.position),
+                    config,
+                    clock,
+                    row,
+                    &self.state,
+                )
+            }),
         }
     }
 }

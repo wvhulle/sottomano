@@ -10,6 +10,7 @@ use sottomano_surfaces::hover_cards::{
 
 use crate::group_indicators::node_tree::{GestureResponse, NodeGesture, PinState};
 
+pub mod setting_radio_row;
 pub mod setting_slider_row;
 pub mod setting_switch_row;
 

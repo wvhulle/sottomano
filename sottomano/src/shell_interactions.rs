@@ -46,6 +46,11 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             ShellInteraction::SidebarWidthChanged { window, width } => {
                 self.update_sidebar_width(window, width)
             }
+            ShellInteraction::EdgePointer {
+                window,
+                position,
+                crossing,
+            } => self.cross_edge(window, position, crossing),
             ShellInteraction::Workspaces(workspaces_message) => {
                 self.update_workspaces(workspaces_message)
             }

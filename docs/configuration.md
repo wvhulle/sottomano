@@ -56,6 +56,10 @@ ghost_scale = 1.08
 spring_load_delay = "600ms"
 focus_indicator_duration = "160ms"
 
+[desktop_panels.edge_reveal]
+sliver = "8px"
+hide_delay = "300ms"
+
 [group_menus]
 scroll_fade_rows = 1.5
 hint_trigger = "hold"

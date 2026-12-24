@@ -17,7 +17,7 @@ use super::{
     notification_popups_group::{NotificationPopupsFromParent, NotificationPopupsMessage},
     notification_sounds_group::NotificationSoundsMessage,
     panels_group::{PanelsGroup, PanelsMessage},
-    screen_edge_group::ScreenEdgeMessage,
+    screen_edge_group::{ScreenEdgeGroup, ScreenEdgeMessage},
     sidebar_settings_group::SidebarSettingsMessage,
     theme_group::{ThemeGroup, ThemeGroupMessage},
     tooltips_group::TooltipsMessage,
@@ -210,6 +210,7 @@ impl SettingsMenu {
     pub fn load(&self) -> Task<SettingsMenuMessage> {
         Task::batch([
             ThemeGroup::load().map(SettingsMenuMessage::Theme),
+            ScreenEdgeGroup::load().map(SettingsMenuMessage::ScreenEdge),
             PanelsGroup::load().map(SettingsMenuMessage::Panels),
             self.windows_group.load().map(SettingsMenuMessage::Windows),
         ])

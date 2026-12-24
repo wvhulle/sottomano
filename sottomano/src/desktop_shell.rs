@@ -54,7 +54,10 @@ use sottomano_system_readings::{
     },
     system_protocol_clients::dbus_desktop_buses::{SessionBus, SystemBus},
 };
-use sottomano_toml_config::{Config, ConfigFile, LoadError, SecretPaths, screen_edges::Position};
+use sottomano_toml_config::{
+    Config, ConfigFile, LoadError, SecretPaths,
+    screen_edges::{PerEdge, Position},
+};
 
 use crate::{
     appearance_control_link::AppearanceStatusLink,
@@ -68,6 +71,7 @@ use crate::{
     quiet_control_link::QuietStatusLink,
     screen_outputs::{
         edge_backdrops::backdrop_view,
+        edge_reveal::EdgePointer,
         monitor_surfaces::{Surface, SurfaceRole, query_outputs},
     },
     shell_message::{Message, ShellInteraction},
@@ -107,6 +111,7 @@ pub struct DesktopShell<Backend> {
     pub backdrops: BTreeMap<Id, Position>,
     pub edge_shadow_rendering: EdgeShadowRendering,
     pub sidebar_widths: HashMap<Id, f32>,
+    pub edge_pointers: BTreeMap<Id, PerEdge<EdgePointer>>,
     pub hover_card: HoverCardHost,
     pub notifications: NotificationLayer<ShellInteraction>,
     pub desktop_entries: Arc<DesktopEntries>,
@@ -155,6 +160,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             backdrops: BTreeMap::new(),
             edge_shadow_rendering: compositor_backend.edge_shadow_rendering(),
             sidebar_widths: HashMap::new(),
+            edge_pointers: BTreeMap::new(),
             hover_card: HoverCardHost::default(),
             notifications: NotificationLayer::default(),
             desktop_entries: Arc::new(DesktopEntries::default()),
@@ -210,7 +216,13 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
         let heat_effect = switch_heat_effect(&message);
         let alert_rescan = alert_rescan_need(&message);
         let edge_shadow_shape_before = self.edge_shadow_look().shape;
+        let edge_layers_before = self.edge_layer_behaviours();
         let dispatched = self.dispatch_message(message);
+        let edges_reserved = if self.edge_layer_behaviours() == edge_layers_before {
+            Task::none()
+        } else {
+            self.reserve()
+        };
         let backdrops_resized = if self.edge_shadow_look().shape == edge_shadow_shape_before {
             Task::none()
         } else {
@@ -271,6 +283,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             dispatched,
             reheated,
             backdrops_resized,
+            edges_reserved,
             hover_indicators,
             widget_toasts,
             overlay_surfaces,

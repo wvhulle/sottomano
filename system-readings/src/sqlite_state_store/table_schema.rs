@@ -62,6 +62,14 @@ diesel::table! {
 }
 
 diesel::table! {
+    edge_layers (edge) {
+        edge -> Text,
+        resting_form -> Text,
+        window_overlap -> Text,
+    }
+}
+
+diesel::table! {
     idle_action_delays (idle_action) {
         idle_action -> Text,
         delay_seconds -> Integer,

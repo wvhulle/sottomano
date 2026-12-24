@@ -1,12 +1,13 @@
 use corredo::{
     drag_reorder::{HoverReorder, draggable_slot},
-    gauges::{ColorSegmentTrack, SegmentMarker, activity_line},
+    gauges::activity_line,
     orientation::Axis,
     popovers::NestedMenuOpenTrigger,
     theming::{
         background_strong_color, danger_color, pill_corners, primary_color, primary_weak_color,
         secondary_text_color, text_color,
     },
+    transitions::{ExpansionState, expand_transition, reveal},
 };
 use iced::{
     Alignment, Border, Color, Element, Length, Theme,
@@ -14,12 +15,16 @@ use iced::{
     widget::{Space, Text, column, container, progress_bar, row, text},
 };
 use sottomano_compositor_model::compositor_window_facts::{
-    Urgency, WindowFocus, WorkspaceActivity, WorkspaceName,
+    Urgency, WorkspaceActivity, WorkspaceName,
 };
 use sottomano_system_readings::desktop_windows_apps::workspace_window_snapshot;
 use sottomano_toml_config::screen_edges::Position;
 
-use super::{WorkspacesMessage, dragged};
+use super::{WorkspacesMessage, dragged, sidebar_column::SidebarForm};
+mod window_markers;
+
+use window_markers::window_marker_track;
+
 use crate::{
     desktop_panels::{
         panel_screen_edge::panel_edge,
@@ -32,8 +37,6 @@ use crate::{
     hover_cards::{HoverTarget, hoverable},
     shell_theme::themed_text::panel_text,
 };
-
-const WINDOW_MARKER_SCALE: f32 = 0.01;
 
 #[derive(Debug, Clone, Copy)]
 enum SlotTone {
@@ -54,21 +57,6 @@ fn tinted_text(color: impl Fn(&Theme) -> Color + Copy + 'static) -> impl Fn(&The
     move |theme| text::Style {
         color: Some(color(theme)),
     }
-}
-
-fn window_marker_color(
-    window_entry: &workspace_window_snapshot::WinEntry,
-    unfocused: fn(&Theme) -> Color,
-) -> fn(&Theme) -> Color {
-    match (window_entry.urgency, window_entry.focus) {
-        (Urgency::Urgent, _) => danger_color,
-        (Urgency::NotUrgent, WindowFocus::Focused) => primary_color,
-        (Urgency::NotUrgent, WindowFocus::Unfocused) => unfocused,
-    }
-}
-
-fn window_marker_length(window_entry: &workspace_window_snapshot::WinEntry) -> f32 {
-    window_entry.layout.tile_size.0 as f32 * WINDOW_MARKER_SCALE
 }
 
 pub(super) fn workspace_slot_key(
@@ -156,14 +144,6 @@ impl<'snapshot> WorkspaceSlot<'snapshot> {
             .map_or_else(|| self.workspace.idx.to_string(), str::to_string)
     }
 
-    fn superscript_label(&self) -> SuperscriptLabel {
-        if self.given_name().is_some() && self.workspace.idx <= 9 {
-            SuperscriptLabel::Shown
-        } else {
-            SuperscriptLabel::Omitted
-        }
-    }
-
     fn superscript<'view>(&self) -> Text<'view> {
         let font = &self.slot_context.config.theme.font;
         panel_text(font, self.workspace.idx.to_string())
@@ -174,12 +154,73 @@ impl<'snapshot> WorkspaceSlot<'snapshot> {
     pub(super) fn label<'view>(&self) -> Element<'view, WorkspacesMessage> {
         let name = panel_text(&self.slot_context.config.theme.font, self.display_name())
             .style(tinted_text(self.tone.tint(text_color)));
-        if self.superscript_label() == SuperscriptLabel::Omitted {
+        if self.given_name().is_none() {
             return name.into();
         }
         row![self.superscript(), name]
             .align_y(Alignment::Start)
             .into()
+    }
+
+    fn revealing_label_over_markers<'view>(
+        &self,
+        sidebar_form: SidebarForm,
+    ) -> Element<'view, WorkspacesMessage> {
+        let config = self.slot_context.config;
+        let font = config.theme.font.clone();
+        let marker_spans = self.window_marker_spans();
+        let marker_thickness = config.theme.line_widths.sliders_progress_and_markers;
+        let tone = self.tone;
+        let index = self.workspace.idx.to_string();
+        let given_name = self.given_name().map(str::to_owned);
+        let expansion = match sidebar_form {
+            SidebarForm::Named => ExpansionState::Expanded,
+            SidebarForm::Compact => ExpansionState::Collapsed,
+        };
+        expand_transition(
+            expansion,
+            config.overlay_surfaces.surface_morph_duration,
+            move |fraction| {
+                let markers = window_marker_track(
+                    &marker_spans,
+                    marker_thickness,
+                    fraction,
+                    Axis::Horizontal,
+                )
+                .view();
+                let label_over_markers = |label: Element<'view, WorkspacesMessage>| {
+                    column![label, markers]
+                        .width(Length::Shrink)
+                        .align_x(Alignment::End)
+                        .into()
+                };
+                let index_text = panel_text(&font, index.clone());
+                let Some(name) = &given_name else {
+                    return label_over_markers(
+                        index_text.style(tinted_text(tone.tint(text_color))).into(),
+                    );
+                };
+                let index_tone = if fraction > 0.0 {
+                    secondary_text_color
+                } else {
+                    text_color
+                };
+                let index_part = index_text
+                    .size(
+                        font.text_size_px
+                            + (font.small_text_size_px - font.text_size_px) * fraction,
+                    )
+                    .style(tinted_text(tone.tint(index_tone)));
+                let name_text =
+                    panel_text(&font, name.clone()).style(tinted_text(tone.tint(text_color)));
+                label_over_markers(
+                    row![index_part]
+                        .push(reveal(name_text, fraction, Axis::Horizontal))
+                        .align_y(Alignment::Start)
+                        .into(),
+                )
+            },
+        )
     }
 
     fn drop_tint(&self, highlight_radius: Radius) -> impl Fn(&Theme) -> container::Style + 'static {
@@ -241,44 +282,6 @@ impl<'snapshot> WorkspaceSlot<'snapshot> {
         )
     }
 
-    fn window_markers(&self, marker_edge: Position) -> ColorSegmentTrack {
-        let incoming = match window_arrival_on(&self.slot_context.drag, self.workspace.id) {
-            WindowArrival::Awaited { window } => self
-                .compositor
-                .all_windows()
-                .find(|window_entry| window_entry.id == window)
-                .map(|window_entry| SegmentMarker {
-                    color: primary_color,
-                    length: window_marker_length(window_entry),
-                }),
-            WindowArrival::NotAwaited => None,
-        };
-        let tone = self.tone;
-        let markers = self
-            .compositor
-            .windows_on_workspace(self.workspace.id)
-            .iter()
-            .map(|window_entry| SegmentMarker {
-                color: tone.tint(window_marker_color(window_entry, secondary_text_color)),
-                length: window_marker_length(window_entry),
-            })
-            .chain(incoming)
-            .collect();
-        ColorSegmentTrack::new(
-            markers,
-            self.slot_context
-                .config
-                .theme
-                .line_widths
-                .sliders_progress_and_markers,
-            if marker_edge == Position::Left {
-                Axis::Vertical
-            } else {
-                Axis::Horizontal
-            },
-        )
-    }
-
     fn hit_area<'view>(
         &self,
         content: Element<'view, WorkspacesMessage>,
@@ -327,12 +330,10 @@ impl<'snapshot> WorkspaceSlot<'snapshot> {
     pub(super) fn sidebar_view<'view>(
         &self,
         highlight_radius: Radius,
+        sidebar_form: SidebarForm,
     ) -> Element<'view, WorkspacesMessage> {
         let config = self.slot_context.config;
-        let label_over_markers =
-            column![self.label(), self.window_markers(Position::Bottom).view()]
-                .width(Length::Shrink)
-                .align_x(Alignment::End);
+        let label_over_markers = self.revealing_label_over_markers(sidebar_form);
         let label_with_edge = row![
             Space::new().width(config.theme.line_widths.sliders_progress_and_markers),
             label_over_markers,
@@ -362,10 +363,4 @@ impl<'snapshot> WorkspaceSlot<'snapshot> {
             WorkspacesMessage::HoverCard,
         )
     }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum SuperscriptLabel {
-    Shown,
-    Omitted,
 }

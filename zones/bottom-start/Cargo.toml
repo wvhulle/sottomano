@@ -20,3 +20,6 @@ sottomano-system-commands = { path = "../../system-commands" }
 diesel.workspace = true
 iced.workspace = true
 tracing.workspace = true
+
+[dev-dependencies]
+sottomano-system-readings = { path = "../../system-readings", features = ["test-support"] }

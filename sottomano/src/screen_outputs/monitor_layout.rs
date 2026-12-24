@@ -9,9 +9,15 @@ use sottomano_panel_menus::{
     indicator_group_interaction::IndicatorGroupInteraction,
     panel_menus::menu_routing::PanelMenusMessage,
 };
-use sottomano_panel_nodes::{group_indicators::node_tree::NodeAction, menu_update::ShellRequest};
+use sottomano_panel_nodes::{
+    edge_layer_behaviour::EdgeRestingForm, group_indicators::node_tree::NodeAction,
+    menu_update::ShellRequest,
+};
 use sottomano_surfaces::{
-    desktop_panels::pointer_drag::{DragActivity, DraggedPanelSlot},
+    desktop_panels::{
+        edge_slide::{SlidRest, edge_slide},
+        pointer_drag::{DragActivity, DraggedPanelSlot},
+    },
     hover_cards::{AnchorEvent, HoverCardMessage, PopupMessage, WidgetAnchor},
     window_list::OutputWindowsInteraction,
     workspace_switcher,
@@ -21,6 +27,7 @@ use sottomano_toml_config::screen_edges::Position;
 use crate::{
     desktop_panels::{bottom_panel::BOTTOM_PANEL, top_panel::TOP_PANEL},
     desktop_shell::DesktopShell,
+    screen_outputs::edge_reveal::{EdgeCrossing, EdgeShowing},
     shell_message::{PanelSurfaceOrigin, ShellInteraction},
 };
 
@@ -102,14 +109,19 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             .float_offset_px();
         let origin = Vector::new(-float, -float);
         let on_edge = |position, content| {
-            anchor_hover_cards_on_surface(
-                PanelSurfaceOrigin {
-                    surface: window,
-                    position,
-                    origin_in_overlay: origin,
-                    band_height: self.config.desktop_panels.height,
-                },
-                content,
+            self.slid_onto_edge(
+                window,
+                position,
+                float,
+                anchor_hover_cards_on_surface(
+                    PanelSurfaceOrigin {
+                        surface: window,
+                        position,
+                        origin_in_overlay: origin,
+                        band_height: self.config.desktop_panels.height,
+                    },
+                    content,
+                ),
             )
         };
         let workspace_sidebar = container(on_edge(
@@ -128,6 +140,46 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             self.hover_card_layer(output),
         ]
         .extend(self.drag_ghost_layer(window, output))
+        .into()
+    }
+
+    fn slid_onto_edge<'view>(
+        &self,
+        window: Id,
+        position: Position,
+        float: f32,
+        content: Element<'view, ShellInteraction>,
+    ) -> Element<'view, ShellInteraction> {
+        let resting_form = self.edge_layer_behaviours().edge(position).resting_form;
+        let edge_strip = SlidRest::Visible {
+            thickness_px: self.config.theme.line_widths.outlines_and_dividers,
+        };
+        let rest = match (resting_form, self.edge_showing(window, position), position) {
+            (EdgeRestingForm::Shown, _, _) => return content,
+            (_, EdgeShowing::Full, _) | (EdgeRestingForm::Compact, _, Position::Left) => {
+                SlidRest::Full
+            }
+            (EdgeRestingForm::Compact, EdgeShowing::Resting, Position::Top | Position::Bottom) => {
+                SlidRest::Visible {
+                    thickness_px: self.config.desktop_panels.edge_reveal.sliver,
+                }
+            }
+            (EdgeRestingForm::Hidden, EdgeShowing::Resting, _) => edge_strip,
+        };
+        let crossed = |crossing| ShellInteraction::EdgePointer {
+            window,
+            position,
+            crossing,
+        };
+        edge_slide(
+            content,
+            position,
+            rest,
+            crossed(EdgeCrossing::Entered),
+            crossed(EdgeCrossing::Exited),
+        )
+        .edge_gap(float)
+        .duration(self.config.overlay_surfaces.surface_morph_duration)
         .into()
     }
 

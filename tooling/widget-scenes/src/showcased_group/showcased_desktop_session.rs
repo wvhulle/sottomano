@@ -105,6 +105,7 @@ impl ShowcasedDesktopSession {
                 inward_outlined_sides(Position::Left).all_when_floating(SHOWCASE_FLOAT_OFFSET_PX),
             ),
             undragged_slot_context(config, Position::Left, clock),
+            sidebar_column::SidebarForm::Named,
         )
         .map(|workspaces| workspaces.map(ShowcaseInteraction::from))
         .into_iter()

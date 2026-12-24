@@ -105,6 +105,11 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             }
             Message::WindowPreference(preference) => self.update_window_preference(preference),
             Message::HoverCardHideElapsed(kind) => self.leave_popup_after_grace(kind),
+            Message::EdgeHideElapsed {
+                window,
+                position,
+                left_at,
+            } => self.elapse_edge_hide(window, position, left_at),
             Message::TypingUnderCards(signal) => {
                 self.typing_under_cards.update(
                     signal,
