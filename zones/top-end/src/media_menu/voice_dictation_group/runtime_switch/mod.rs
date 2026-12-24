@@ -9,11 +9,11 @@ use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{
-        DrawPlacement, GestureResponse, IndicatorState, Liveness, NodeAction, NodeGesture,
-        NodeGestures, NodeStateMessage, PanelItem, PanelNode, Presence,
+        DrawPlacement, IndicatorState, Liveness, NodeAction, NodeGesture, NodeGestures,
+        NodeStateMessage, PanelItem, PanelNode, Presence,
     },
     toggle_control::SwitchPosition,
-    unit_switch::{ServiceReadiness, UnitSwitch, UnitSwitchMessage},
+    unit_switch::{ServiceReadiness, UnitSwitch, UnitSwitchMessage, unit_switch_response},
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -138,10 +138,7 @@ impl PanelNode for SpeechRuntime {
                     SwitchPosition::On => presses.turning_off,
                     SwitchPosition::Off => presses.turning_on,
                 }),
-                response: GestureResponse::Switches {
-                    position,
-                    message: SpeechRuntimeMessage::Pressed,
-                },
+                response: unit_switch_response(activity, SpeechRuntimeMessage::Pressed),
             }],
         }
     }

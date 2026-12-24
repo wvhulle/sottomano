@@ -239,9 +239,10 @@ impl<Message: Clone> Widget<Message, Theme, iced::Renderer> for PanelButton<'_, 
             renderer,
         );
         match (&self.press, hover_over_bounds(cursor, layout.bounds())) {
-            (ButtonPress::Publishes(_), PointerHover::Over) => {
-                look_interaction.max(Interaction::Pointer)
-            }
+            (ButtonPress::Publishes(_), PointerHover::Over) => match look_interaction {
+                Interaction::None => Interaction::Pointer,
+                child_interaction => child_interaction,
+            },
             (ButtonPress::Inert | ButtonPress::Publishes(_), PointerHover::Outside)
             | (ButtonPress::Inert, PointerHover::Over) => look_interaction,
         }

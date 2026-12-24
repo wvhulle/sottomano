@@ -7,11 +7,13 @@ use corredo::{
 use iced::{Alignment, Element, Subscription, widget::row};
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{
-        CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, Liveness,
-        NodeAction, NodeGesture, NodeGestures, NodeStateMessage, PanelItem, PanelNode, Presence,
+        CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction, NodeGesture,
+        NodeGestures, NodeStateMessage, PanelItem, PanelNode, Presence,
     },
     toggle_control::{IconToggle, SwitchPresses},
-    unit_switch::{ServiceReadiness, UnitSwitch, UnitSwitchFace, UnitSwitchMessage},
+    unit_switch::{
+        ServiceReadiness, UnitSwitch, UnitSwitchFace, UnitSwitchMessage, unit_switch_response,
+    },
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -130,10 +132,7 @@ impl PanelNode for SunFollow {
             gestures: vec![NodeGesture {
                 gesture: MouseGesture::LeftClick,
                 does: Cow::Borrowed(toggle.press_does()),
-                response: GestureResponse::Switches {
-                    position: toggle.switch_position,
-                    message: SunFollowMessage::Pressed,
-                },
+                response: unit_switch_response(activity, SunFollowMessage::Pressed),
             }],
         }
     }

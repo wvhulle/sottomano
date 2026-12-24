@@ -5,7 +5,7 @@ use iced::{Alignment, Element, Task, widget::row};
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{GestureResponse, NodeGesture, NodeGestures, PowerGlyph},
     toggle_control::SwitchPosition,
-    unit_switch::UnitSwitch,
+    unit_switch::{UnitSwitch, unit_switch_response},
 };
 use sottomano_system_commands::sink_write_errors::GuestPowerError;
 use sottomano_toml_config::Config;
@@ -99,10 +99,7 @@ pub fn unit_switch_gestures<'node, Message: 'node>(
                 SwitchPosition::On => presses.turning_off,
                 SwitchPosition::Off => presses.turning_on,
             }),
-            response: GestureResponse::Switches {
-                position,
-                message: switch_message,
-            },
+            response: unit_switch_response(activity, switch_message),
         }],
     }
 }

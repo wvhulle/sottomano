@@ -7,11 +7,11 @@ use corredo::{
 use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{
-        CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction,
-        NodeGesture, NodeGestures, NodeStateMessage, PanelItem, PanelNode, Presence,
+        CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeGesture,
+        NodeGestures, NodeStateMessage, PanelItem, PanelNode, Presence,
     },
     toggle_control::SwitchPosition,
-    unit_switch::{ServiceReadiness, UnitSwitch, UnitSwitchMessage},
+    unit_switch::{ServiceReadiness, UnitSwitch, UnitSwitchMessage, unit_switch_response},
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -132,10 +132,7 @@ impl PanelNode for ServerSwitchRow {
                     SwitchPosition::On => presses.turning_off,
                     SwitchPosition::Off => presses.turning_on,
                 }),
-                response: GestureResponse::Switches {
-                    position,
-                    message: ServerSwitchMessage::Pressed,
-                },
+                response: unit_switch_response(activity, ServerSwitchMessage::Pressed),
             }],
         }
     }

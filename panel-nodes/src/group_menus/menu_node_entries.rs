@@ -6,7 +6,7 @@ use corredo::{
     },
     value_controls::{SwitchResponse, TogglePosition, radio_mark, toggle_switch},
 };
-use iced::Element;
+use iced::{Element, mouse::Interaction};
 use sottomano_surfaces::{
     icon_catalog::{
         crisp_icon_size::crisp_icon_side_px,
@@ -134,7 +134,9 @@ pub fn menu_node_entries<Message: Clone + 'static>(
                 )
                 .into(),
                 MenuItemSensitivity::Disabled => MenuItem::new(
-                    MenuRow::new(content).view(row_layout, metrics),
+                    MenuRow::new(content)
+                        .cursor(Interaction::NotAllowed)
+                        .view(row_layout, metrics),
                     MenuRowEmphasis::Unavailable,
                 )
                 .into(),

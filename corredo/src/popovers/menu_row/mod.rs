@@ -32,6 +32,13 @@ pub struct MenuRow<'view, Message> {
     right_pressed: RowGesture<Message>,
     middle_pressed: RowGesture<Message>,
     scrolled: RowGesture<ScrollAdjustment<'view, Message>>,
+    cursor: RowCursor,
+}
+
+#[derive(Debug, Clone, Copy)]
+enum RowCursor {
+    FollowsPresses,
+    Shows(Interaction),
 }
 
 impl<'view, Message: Clone + 'view> MenuRow<'view, Message> {
@@ -44,6 +51,15 @@ impl<'view, Message: Clone + 'view> MenuRow<'view, Message> {
             right_pressed: RowGesture::Inert,
             middle_pressed: RowGesture::Inert,
             scrolled: RowGesture::Inert,
+            cursor: RowCursor::FollowsPresses,
+        }
+    }
+
+    #[must_use]
+    pub fn cursor(self, interaction: Interaction) -> Self {
+        Self {
+            cursor: RowCursor::Shows(interaction),
+            ..self
         }
     }
 
@@ -108,9 +124,20 @@ impl<'view, Message: Clone + 'view> MenuRow<'view, Message> {
             right_pressed,
             middle_pressed,
             scrolled,
+            cursor,
         } = self;
+        let shown_cursor = match cursor {
+            RowCursor::Shows(interaction) => interaction,
+            RowCursor::FollowsPresses => match &press {
+                RowGesture::Publishes(_) => Interaction::Pointer,
+                RowGesture::Inert => match &right_pressed {
+                    RowGesture::Publishes(_) => Interaction::ContextMenu,
+                    RowGesture::Inert => Interaction::None,
+                },
+            },
+        };
         let drawn = drawn_menu_row(metrics, content, layout, press);
-        let gestured = mouse_area(drawn);
+        let gestured = mouse_area(drawn).interaction(shown_cursor);
         let gestured = match entered {
             RowGesture::Publishes(message) => gestured.on_enter(message),
             RowGesture::Inert => gestured,
@@ -316,7 +343,6 @@ fn drawn_menu_row<'view, Message: Clone + 'view>(
         RowGesture::Publishes(press_message) => {
             mouse_area(container(line).width(Length::Fill).height(Length::Fill))
                 .on_press(press_message)
-                .interaction(Interaction::Pointer)
                 .into()
         }
     }

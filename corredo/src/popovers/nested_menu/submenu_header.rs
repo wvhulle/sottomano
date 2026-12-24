@@ -1,5 +1,5 @@
 use iced::{
-    Color, Element, Theme,
+    Color, Element, Theme, mouse,
     widget::{mouse_area, text, text::Shaping},
 };
 
@@ -106,11 +106,19 @@ where
             }
         };
         let (body, hover_reaction) = match (submenu_contents, layout) {
-            (SubmenuContents::Nothing, _) => (header, RowHoverReaction::Highlights),
+            (SubmenuContents::Nothing, _) => (
+                mouse_area(header)
+                    .interaction(mouse::Interaction::NotAllowed)
+                    .into(),
+                RowHoverReaction::Highlights,
+            ),
             (SubmenuContents::Entries, NestedMenuLayout::Cascading) => {
                 let reveal = (self.on_action)(NestedMenuAction::Opened(path.to_vec()));
                 (
-                    mouse_area(header).on_press(reveal.clone()).into(),
+                    mouse_area(header)
+                        .on_press(reveal.clone())
+                        .interaction(mouse::Interaction::Pointer)
+                        .into(),
                     RowHoverReaction::Reveals {
                         reveal,
                         satellite_reach,
@@ -124,6 +132,7 @@ where
                         self.state
                             .toggling(path, self.presentation.open_group_limit()),
                     ))
+                    .interaction(mouse::Interaction::Pointer)
                     .into(),
                 RowHoverReaction::Highlights,
             ),

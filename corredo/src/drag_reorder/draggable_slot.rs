@@ -47,7 +47,7 @@ pub fn draggable_slot<
     ))
     .interaction(match drag.drag {
         DragActivity::Dragging(_) => mouse::Interaction::Grabbing,
-        DragActivity::Idle => mouse::Interaction::Pointer,
+        DragActivity::Idle => mouse::Interaction::Grab,
     })
     .on_press(on_drag(DragEvent::Pressed(press)))
 }

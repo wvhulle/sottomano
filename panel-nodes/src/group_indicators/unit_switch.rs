@@ -24,7 +24,7 @@ use sottomano_system_readings::{
 };
 
 use crate::group_indicators::{
-    node_tree::{BusLink, NodeStateMessage},
+    node_tree::{BusLink, GestureResponse, NodeStateMessage},
     toggle_control::{SwitchPosition, SwitchPresses},
 };
 
@@ -56,6 +56,22 @@ impl From<UnitActivity> for SwitchPosition {
         match activity.press_change() {
             RunChange::Start => SwitchPosition::Off,
             RunChange::Stop => SwitchPosition::On,
+        }
+    }
+}
+
+#[must_use]
+pub fn unit_switch_response<'node, Message>(
+    activity: UnitActivity,
+    message: Message,
+) -> GestureResponse<'node, Message> {
+    let position = SwitchPosition::from(activity);
+    match activity {
+        UnitActivity::Starting | UnitActivity::Stopping => {
+            GestureResponse::Settling { position, message }
+        }
+        UnitActivity::Running | UnitActivity::Stopped => {
+            GestureResponse::Switches { position, message }
         }
     }
 }

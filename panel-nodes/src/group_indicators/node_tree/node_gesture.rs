@@ -8,7 +8,7 @@ use corredo::{
 };
 use iced::{
     Element,
-    mouse::ScrollDelta,
+    mouse::{Interaction, ScrollDelta},
     widget::{Space, mouse_area},
 };
 use sottomano_surfaces::{
@@ -28,6 +28,10 @@ use crate::group_indicators::{
 pub enum GestureResponse<'node, Message> {
     Sends(Message),
     Switches {
+        position: SwitchPosition,
+        message: Message,
+    },
+    Settling {
         position: SwitchPosition,
         message: Message,
     },
@@ -80,6 +84,7 @@ impl<'node, Message: Clone + 'node> NodeGestures<'node, Message> {
             .filter_map(|node_gesture| match &node_gesture.response {
                 GestureResponse::Sends(message)
                 | GestureResponse::Switches { message, .. }
+                | GestureResponse::Settling { message, .. }
                 | GestureResponse::Stops(message) => Some(Gesture::new(
                     node_gesture.gesture,
                     node_gesture.does.clone(),
@@ -112,9 +117,11 @@ impl<'node, Message: Clone + 'node> NodeGestures<'node, Message> {
             .iter()
             .find_map(
                 |node_gesture| match (&node_gesture.gesture, &node_gesture.response) {
-                    (MouseGesture::LeftClick, GestureResponse::Switches { position, .. }) => {
-                        Some(PowerGlyph::Switch(*position))
-                    }
+                    (
+                        MouseGesture::LeftClick,
+                        GestureResponse::Switches { position, .. }
+                        | GestureResponse::Settling { position, .. },
+                    ) => Some(PowerGlyph::Switch(*position)),
                     (MouseGesture::LeftClick, GestureResponse::Stops(_)) => Some(PowerGlyph::Stop),
                     _ => None,
                 },
@@ -130,13 +137,40 @@ impl<'node, Message: Clone + 'node> NodeGestures<'node, Message> {
                 GestureResponse::Scrolls(on_scroll) => Some(Rc::clone(on_scroll)),
                 GestureResponse::Sends(_)
                 | GestureResponse::Switches { .. }
+                | GestureResponse::Settling { .. }
                 | GestureResponse::Stops(_) => None,
             })
     }
 
     #[must_use]
+    pub fn cursor(&self) -> Interaction {
+        let left_click = self
+            .gestures
+            .iter()
+            .find(|node_gesture| node_gesture.gesture == MouseGesture::LeftClick);
+        if let Some(node_gesture) = left_click {
+            return match node_gesture.response {
+                GestureResponse::Settling { .. } => Interaction::Progress,
+                GestureResponse::Sends(_)
+                | GestureResponse::Switches { .. }
+                | GestureResponse::Stops(_)
+                | GestureResponse::Scrolls(_) => Interaction::Pointer,
+            };
+        }
+        if self
+            .gestures
+            .iter()
+            .any(|node_gesture| node_gesture.gesture == MouseGesture::RightClick)
+        {
+            Interaction::ContextMenu
+        } else {
+            Interaction::None
+        }
+    }
+
+    #[must_use]
     pub fn menu_row(&self, row: MenuRow<'node, Message>) -> MenuRow<'node, Message> {
-        let pressed = row.pressed_by(&self.presses());
+        let pressed = row.pressed_by(&self.presses()).cursor(self.cursor());
         match self.scroll_response() {
             Some(on_scroll) => pressed.on_scroll(move |delta| on_scroll(delta)),
             None => pressed,
@@ -145,7 +179,7 @@ impl<'node, Message: Clone + 'node> NodeGestures<'node, Message> {
 
     #[must_use]
     pub fn panel_item(&self, element: Element<'node, Message>) -> Element<'node, Message> {
-        let pressed = panel_element_pressed_by(element, &self.presses());
+        let pressed = panel_element_pressed_by(element, &self.presses(), self.cursor());
         match self.scroll_response() {
             Some(on_scroll) => mouse_area(pressed)
                 .on_scroll(move |delta| on_scroll(delta))

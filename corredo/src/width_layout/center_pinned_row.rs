@@ -177,8 +177,13 @@ impl<Message> Widget<Message, iced::Theme, iced::Renderer> for CenterPinnedRow<'
             .zip(&tree.children)
             .zip(layout.children())
             .map(|((zone, zone_tree), zone_layout)| {
-                zone.as_widget()
-                    .mouse_interaction(zone_tree, zone_layout, cursor, viewport, renderer)
+                zone.as_widget().mouse_interaction(
+                    zone_tree,
+                    zone_layout,
+                    cursor,
+                    viewport,
+                    renderer,
+                )
             })
             .max()
             .unwrap_or_default()

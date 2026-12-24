@@ -167,7 +167,10 @@ impl<M> Widget<M, iced::Theme, iced::Renderer> for HoverArea<'_, M> {
             renderer,
         );
         if self.opening == NestedMenuOpenTrigger::Press && cursor.is_over(layout.bounds()) {
-            content_interaction.max(mouse::Interaction::Pointer)
+            match content_interaction {
+                mouse::Interaction::None => mouse::Interaction::Pointer,
+                child_interaction => child_interaction,
+            }
         } else {
             content_interaction
         }
