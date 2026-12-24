@@ -6,15 +6,15 @@ use sottomano_panel_nodes::{
         slider_control::{Action as SliderAction, ControlMessage},
     },
     menu_update::ShellRequest,
-    panel_layout::PanelLayout,
     setting_rows::{
-        pinned_view,
-        setting_slider_row::SliderRowMessage,
-        setting_switch_row::{SwitchRowFromParent, SwitchRowMessage},
+        pinned_view, setting_slider_row::SliderRowMessage, setting_switch_row::SwitchRowMessage,
     },
 };
+use sottomano_shell_themes::{theme_overrides::ThemeSetting, theme_store};
 use sottomano_surfaces::{
-    background_runtime::{background_work::logged_failure_task, clock::Clock},
+    background_runtime::{
+        background_work::logged_failure_task, clock::Clock, sqlite_singleton_flag,
+    },
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -22,42 +22,44 @@ use sottomano_surfaces::{
 };
 use sottomano_toml_config::Config;
 
-use super::{PanelSettingsGroup, PanelSettingsMessage, sqlite_panel_layout};
+use super::{PanelsGroup, PanelsMessage};
 use crate::settings_menu::settings_group_header::{settings_group_header, settings_panel_strip};
 
-impl PanelSettingsGroup {
-    fn saved_layout(&self) -> NodeAction<PanelSettingsMessage> {
-        NodeAction::Run(logged_failure_task(
-            "panel layout: save".to_owned(),
-            sqlite_panel_layout::save(self.panel_layout()),
-        ))
+impl PanelsGroup {
+    fn saved_framing_overrides(&self) -> Task<PanelsMessage> {
+        logged_failure_task(
+            "panel framing overrides: save".to_owned(),
+            theme_store::save_panel_framing_overrides(self.framing_overrides),
+        )
     }
 
-    fn reflowed(task: Task<PanelSettingsMessage>) -> NodeAction<PanelSettingsMessage> {
+    fn reflowed(task: Task<PanelsMessage>) -> NodeAction<PanelsMessage> {
         NodeAction::Batch(vec![
             NodeAction::Run(task),
             NodeAction::Shell(ShellRequest::ReservePanelSpace),
         ])
     }
 
-    fn update_float_offset(&mut self, control: ControlMessage) -> NodeAction<PanelSettingsMessage> {
-        let layout_before = self.panel_layout();
+    fn update_float_offset(&mut self, control: ControlMessage) -> NodeAction<PanelsMessage> {
+        let framing_before = self.framing();
         let persisting = match self.float_offset.slider.update(control) {
-            SliderAction::Commit(value) => Task::future(sqlite_panel_layout::save(PanelLayout {
-                float_offset_px: value,
-                ..self.panel_layout()
-            }))
-            .map(move |store_outcome| {
-                PanelSettingsMessage::FloatOffset(SliderRowMessage::Control(
-                    ControlMessage::persisted(value, store_outcome),
+            SliderAction::Commit(value) => {
+                self.framing_overrides.float_offset_px = ThemeSetting::Overridden(value);
+                Task::future(theme_store::save_panel_framing_overrides(
+                    self.framing_overrides,
                 ))
-            }),
+                .map(move |store_outcome| {
+                    PanelsMessage::FloatOffset(SliderRowMessage::Control(
+                        ControlMessage::persisted(value, store_outcome),
+                    ))
+                })
+            }
             SliderAction::None
             | SliderAction::Opened
             | SliderAction::Adjust(_)
             | SliderAction::Right => Task::none(),
         };
-        if self.panel_layout() == layout_before {
+        if self.framing() == framing_before {
             NodeAction::Run(persisting)
         } else {
             Self::reflowed(persisting)
@@ -65,23 +67,29 @@ impl PanelSettingsGroup {
     }
 }
 
-impl PanelSettingsGroup {
+impl PanelsGroup {
     fn pinned_rows_view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-    ) -> Vec<Element<'node, PanelSettingsMessage>> {
+    ) -> Vec<Element<'node, PanelsMessage>> {
         let place = DrawPlacement::PanelItem;
         self.layer
             .pinned_views(config, clock, &self.state)
             .into_iter()
-            .map(|row| row.map(PanelSettingsMessage::Appearance))
+            .map(|row| row.map(PanelsMessage::Appearance))
             .chain(pinned_view(
                 self.float_offset.state.effective_pin(&self.state),
                 || {
                     self.float_offset
-                        .view(config, clock, place, (), &self.state)
-                        .map(PanelSettingsMessage::FloatOffset)
+                        .view(
+                            config,
+                            clock,
+                            place,
+                            self.float_offset_origin(),
+                            &self.state,
+                        )
+                        .map(PanelsMessage::FloatOffset)
                 },
             ))
             .chain(pinned_view(
@@ -92,12 +100,10 @@ impl PanelSettingsGroup {
                             config,
                             clock,
                             place,
-                            SwitchRowFromParent {
-                                setting: self.group_framing,
-                            },
+                            self.disconnected_groups_input(),
                             &self.state,
                         )
-                        .map(PanelSettingsMessage::DisconnectedGroups)
+                        .map(PanelsMessage::DisconnectedGroups)
                 },
             ))
             .chain(pinned_view(
@@ -108,20 +114,18 @@ impl PanelSettingsGroup {
                             config,
                             clock,
                             place,
-                            SwitchRowFromParent {
-                                setting: self.group_collapsing,
-                            },
+                            self.stay_expanded_input(),
                             &self.state,
                         )
-                        .map(PanelSettingsMessage::StayExpanded)
+                        .map(PanelsMessage::StayExpanded)
                 },
             ))
             .collect()
     }
 }
 
-impl PanelNode for PanelSettingsGroup {
-    type Message = PanelSettingsMessage;
+impl PanelNode for PanelsGroup {
+    type Message = PanelsMessage;
     type FromParent<'parent> = ();
     type ParentState<'parent> = ();
 
@@ -132,7 +136,7 @@ impl PanelNode for PanelSettingsGroup {
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, PanelSettingsMessage> {
+    ) -> Element<'node, PanelsMessage> {
         match placement {
             DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => {
                 settings_group_header(
@@ -156,47 +160,67 @@ impl PanelNode for PanelSettingsGroup {
 
     fn update(
         &mut self,
-        message: PanelSettingsMessage,
+        message: PanelsMessage,
         config: &Config,
         clock: Clock,
         _parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<PanelSettingsMessage> {
+    ) -> NodeAction<PanelsMessage> {
         match message {
-            PanelSettingsMessage::DisconnectedGroups(SwitchRowMessage::Pressed) => {
-                self.group_framing = self.group_framing.toggled();
-                self.saved_layout()
+            PanelsMessage::DisconnectedGroups(SwitchRowMessage::Pressed) => {
+                self.framing_overrides.group_framing =
+                    ThemeSetting::Overridden(self.group_framing().toggled());
+                NodeAction::Run(self.saved_framing_overrides())
             }
-            PanelSettingsMessage::StayExpanded(SwitchRowMessage::Pressed) => {
+            PanelsMessage::DisconnectedGroups(SwitchRowMessage::ResetToTheme) => {
+                self.framing_overrides.group_framing = ThemeSetting::FromTheme;
+                NodeAction::Run(self.saved_framing_overrides())
+            }
+            PanelsMessage::StayExpanded(SwitchRowMessage::Pressed) => {
                 self.group_collapsing = self.group_collapsing.toggled();
-                self.saved_layout()
-            }
-            PanelSettingsMessage::DisconnectedGroups(message) => self
-                .disconnected_groups
-                .update(message, config, clock, &self.state)
-                .map(PanelSettingsMessage::DisconnectedGroups),
-            PanelSettingsMessage::StayExpanded(message) => self
-                .stay_expanded
-                .update(message, config, clock, &self.state)
-                .map(PanelSettingsMessage::StayExpanded),
-            PanelSettingsMessage::FloatOffset(SliderRowMessage::Control(control)) => {
-                self.update_float_offset(control)
-            }
-            PanelSettingsMessage::FloatOffset(message) => self
-                .float_offset
-                .update(message, config, clock, &self.state)
-                .map(PanelSettingsMessage::FloatOffset),
-            PanelSettingsMessage::Appearance(appearance) => self
-                .layer
-                .update(appearance, config, clock, &self.state)
-                .map(PanelSettingsMessage::Appearance),
-            PanelSettingsMessage::LayoutAdopted(panel_layout) => {
-                self.adopt_layout(panel_layout);
-                Self::reflowed(logged_failure_task(
-                    "panel layout: save".to_owned(),
-                    sqlite_panel_layout::save(panel_layout),
+                NodeAction::Run(logged_failure_task(
+                    "panel group collapsing: save".to_owned(),
+                    sqlite_singleton_flag::save(self.group_collapsing),
                 ))
             }
-            PanelSettingsMessage::State(
+            PanelsMessage::FloatOffset(SliderRowMessage::ResetToTheme) => {
+                self.framing_overrides.float_offset_px = ThemeSetting::FromTheme;
+                self.resample_float_offset();
+                Self::reflowed(self.saved_framing_overrides())
+            }
+            PanelsMessage::CollapsingLoaded(group_collapsing) => {
+                self.group_collapsing = group_collapsing;
+                NodeAction::None
+            }
+            PanelsMessage::ThemeFramingChanged(theme_framing) => {
+                self.theme_framing = theme_framing;
+                self.resample_float_offset();
+                NodeAction::Shell(ShellRequest::ReservePanelSpace)
+            }
+            PanelsMessage::FramingOverridesAdopted(framing_overrides) => {
+                self.framing_overrides = framing_overrides;
+                self.resample_float_offset();
+                NodeAction::Shell(ShellRequest::ReservePanelSpace)
+            }
+            PanelsMessage::DisconnectedGroups(message) => self
+                .disconnected_groups
+                .update(message, config, clock, &self.state)
+                .map(PanelsMessage::DisconnectedGroups),
+            PanelsMessage::StayExpanded(message) => self
+                .stay_expanded
+                .update(message, config, clock, &self.state)
+                .map(PanelsMessage::StayExpanded),
+            PanelsMessage::FloatOffset(SliderRowMessage::Control(control)) => {
+                self.update_float_offset(control)
+            }
+            PanelsMessage::FloatOffset(message) => self
+                .float_offset
+                .update(message, config, clock, &self.state)
+                .map(PanelsMessage::FloatOffset),
+            PanelsMessage::Appearance(appearance) => self
+                .layer
+                .update(appearance, config, clock, &self.state)
+                .map(PanelsMessage::Appearance),
+            PanelsMessage::State(
                 message
                 @ (NodeStateMessage::Restore(_) | NodeStateMessage::BusConnectionChanged(_)),
             ) => {
@@ -206,7 +230,7 @@ impl PanelNode for PanelSettingsGroup {
                     self.forward_to_rows(&message, config, clock),
                 ])
             }
-            PanelSettingsMessage::State(message) => {
+            PanelsMessage::State(message) => {
                 let changed = self.state.update(message);
                 if self.state.opening() == NodeOpening::Closed {
                     self.float_offset.slider.close();

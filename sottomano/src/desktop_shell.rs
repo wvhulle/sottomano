@@ -34,6 +34,7 @@ use sottomano_panel_nodes::{
     group_indicators::node_tree::{BusLink, NodeStateMessage},
     group_menus::group_menu_state::{GroupMenuMessage, GroupMenuOpening, OpenGroupMenu},
 };
+use sottomano_shell_themes::palette_theme::palette_theme;
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     hover_cards::HoverCardHost,
@@ -42,9 +43,7 @@ use sottomano_surfaces::{
         NotificationLayer, NotificationSettings, ToastSurfaceStyle,
         typing_under_cards::{CardBackgroundFade, TypingUnderCards},
     },
-    shell_theme::{
-        configured_theme::configured_theme, themed_text::point_generic_font_families_at,
-    },
+    shell_theme::themed_text::point_generic_font_families_at,
     workspace_switcher::switcher_state::WorkspaceSwitcher,
 };
 use sottomano_system_commands::compositor_rule_files::CompositorRulesFile;
@@ -335,14 +334,14 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                     output,
                     &self.icon_catalog,
                     &self.config,
-                    *configured_theme(&self.config.theme.palette).extended_palette(),
+                    *palette_theme(&self.config.theme.palette).extended_palette(),
                     ToastSurfaceStyle {
                         notification_appearance: self
                             .panel_contents
                             .panel_menus
                             .bottom_start
                             .settings
-                            .notification_settings_group
+                            .notification_popups_group
                             .layer
                             .appearance(),
                         panel_appearance: self
@@ -350,7 +349,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                             .panel_menus
                             .bottom_start
                             .settings
-                            .panel_settings_group
+                            .panels_group
                             .layer
                             .appearance(),
                         panel_clearance: self.panel_clearance(output),
@@ -366,7 +365,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
 
     #[must_use]
     pub fn theme(&self, _window: Id) -> iced::Theme {
-        configured_theme(&self.config.theme.palette)
+        palette_theme(&self.config.theme.palette)
     }
 
     #[must_use]

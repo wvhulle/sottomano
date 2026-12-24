@@ -19,9 +19,9 @@ use sottomano_panel_menus::{
 use sottomano_panel_nodes::{
     group_indicators::node_tree::{DrawPlacement, PanelNode},
     group_menus::{group_menu_state::GroupMenuTopic, group_menu_view::TopicMenuNode},
-    panel_layout::PanelGroupFraming,
     panel_zones::ZoneHandles,
 };
+use sottomano_shell_themes::shell_appearance::PanelGroupFraming;
 use sottomano_surfaces::{
     desktop_panels::{
         panel_frame::{PanelGroupFrame, PanelGroupFrames, inward_outlined_sides, panel_frame},
@@ -288,7 +288,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             .panel_menus
             .bottom_start
             .settings
-            .panel_settings_group
+            .panels_group
             .layer
             .appearance();
         let band = mouse_area(
@@ -303,8 +303,8 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             .panel_menus
             .bottom_start
             .settings
-            .panel_settings_group
-            .group_framing;
+            .panels_group
+            .group_framing();
         if group_framing == PanelGroupFraming::Disconnected {
             let roles = RegionRoles {
                 pointer_input: PointerInput::Accepted,
@@ -322,7 +322,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                 .panel_menus
                 .bottom_start
                 .settings
-                .panel_settings_group
+                .panels_group
                 .float_offset_px(),
         );
         let strip = panel_frame(
@@ -345,8 +345,8 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             .panel_menus
             .bottom_start
             .settings
-            .panel_settings_group;
-        match panel_settings.group_framing {
+            .panels_group;
+        match panel_settings.group_framing() {
             PanelGroupFraming::Joined => PanelGroupFrames::SharedStrip,
             PanelGroupFraming::Disconnected => {
                 let panels = panel_settings.layer.appearance();

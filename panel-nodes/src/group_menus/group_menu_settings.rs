@@ -165,11 +165,11 @@ impl<'model> GroupMenuSettingsPanel<'model> {
                 ),
             });
         let look_group = CascadeGroup {
-            identity: IndicatorGroupIdentity::sole(IndicatorGroupFamily::GroupMenuSettings),
+            identity: IndicatorGroupIdentity::sole(IndicatorGroupFamily::Menus),
             header: settings_group_header(
                 config,
                 layout,
-                IndicatorGroupFamily::GroupMenuSettings,
+                IndicatorGroupFamily::Menus,
                 Phosphor::ListDashes(Weight::Regular),
                 node_states.settings_state.toggles(config),
             )

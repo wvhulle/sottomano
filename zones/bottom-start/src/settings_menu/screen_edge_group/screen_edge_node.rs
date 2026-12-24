@@ -6,11 +6,10 @@ use sottomano_panel_nodes::{
         slider_control::Action as SliderAction,
     },
     setting_rows::{
-        pinned_view,
-        setting_slider_row::SliderRowMessage,
-        setting_switch_row::{SwitchRowFromParent, SwitchRowMessage},
+        pinned_view, setting_slider_row::SliderRowMessage, setting_switch_row::SwitchRowMessage,
     },
 };
+use sottomano_shell_themes::theme_overrides::ThemeSetting;
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::{
@@ -20,7 +19,7 @@ use sottomano_surfaces::{
 };
 use sottomano_toml_config::Config;
 
-use super::{ScreenEdgeGroup, ScreenEdgeMessage};
+use super::{PERCENT_PER_UNIT, ScreenEdgeGroup, ScreenEdgeMessage};
 use crate::settings_menu::settings_group_header::{settings_group_header, settings_panel_strip};
 
 impl ScreenEdgeGroup {
@@ -32,15 +31,7 @@ impl ScreenEdgeGroup {
         let place = DrawPlacement::PanelItem;
         pinned_view(self.edge_shadow.state.effective_pin(&self.state), || {
             self.edge_shadow
-                .view(
-                    config,
-                    clock,
-                    place,
-                    SwitchRowFromParent {
-                        setting: self.visibility,
-                    },
-                    &self.state,
-                )
+                .view(config, clock, place, self.edge_shadow_input(), &self.state)
                 .map(ScreenEdgeMessage::EdgeShadow)
         })
         .into_iter()
@@ -48,7 +39,7 @@ impl ScreenEdgeGroup {
             self.edge_shadow_opacity.state.effective_pin(&self.state),
             || {
                 self.edge_shadow_opacity
-                    .view(config, clock, place, (), &self.state)
+                    .view(config, clock, place, self.opacity_origin(), &self.state)
                     .map(ScreenEdgeMessage::EdgeShadowOpacity)
             },
         ))
@@ -56,7 +47,7 @@ impl ScreenEdgeGroup {
             self.edge_shadow_reach.state.effective_pin(&self.state),
             || {
                 self.edge_shadow_reach
-                    .view(config, clock, place, (), &self.state)
+                    .view(config, clock, place, self.reach_origin(), &self.state)
                     .map(ScreenEdgeMessage::EdgeShadowReach)
             },
         ))
@@ -109,8 +100,20 @@ impl PanelNode for ScreenEdgeGroup {
     ) -> NodeAction<ScreenEdgeMessage> {
         match message {
             ScreenEdgeMessage::EdgeShadow(SwitchRowMessage::Pressed) => {
-                self.visibility = self.visibility.toggled();
-                self.persisted_stored()
+                self.overrides.visibility = ThemeSetting::Overridden(self.visibility().toggled());
+                self.persisted_overrides()
+            }
+            ScreenEdgeMessage::EdgeShadow(SwitchRowMessage::ResetToTheme) => {
+                self.overrides.visibility = ThemeSetting::FromTheme;
+                self.persisted_overrides()
+            }
+            ScreenEdgeMessage::EdgeShadowOpacity(SliderRowMessage::ResetToTheme) => {
+                self.overrides.opacity = ThemeSetting::FromTheme;
+                self.persisted_overrides()
+            }
+            ScreenEdgeMessage::EdgeShadowReach(SliderRowMessage::ResetToTheme) => {
+                self.overrides.reach_px = ThemeSetting::FromTheme;
+                self.persisted_overrides()
             }
             ScreenEdgeMessage::EdgeShadow(message) => self
                 .edge_shadow
@@ -118,8 +121,14 @@ impl PanelNode for ScreenEdgeGroup {
                 .map(ScreenEdgeMessage::EdgeShadow),
             ScreenEdgeMessage::EdgeShadowOpacity(SliderRowMessage::Control(control)) => {
                 match self.edge_shadow_opacity.slider.update(control) {
-                    SliderAction::Commit(opacity_percent) => self
-                        .persist_committed(opacity_percent, ScreenEdgeMessage::EdgeShadowOpacity),
+                    SliderAction::Commit(opacity_percent) => {
+                        self.overrides.opacity =
+                            ThemeSetting::Overridden(opacity_percent / PERCENT_PER_UNIT);
+                        self.persist_committed(
+                            opacity_percent,
+                            ScreenEdgeMessage::EdgeShadowOpacity,
+                        )
+                    }
                     SliderAction::None
                     | SliderAction::Opened
                     | SliderAction::Adjust(_)
@@ -133,6 +142,7 @@ impl PanelNode for ScreenEdgeGroup {
             ScreenEdgeMessage::EdgeShadowReach(SliderRowMessage::Control(control)) => {
                 match self.edge_shadow_reach.slider.update(control) {
                     SliderAction::Commit(reach_px) => {
+                        self.overrides.reach_px = ThemeSetting::Overridden(reach_px);
                         self.persist_committed(reach_px, ScreenEdgeMessage::EdgeShadowReach)
                     }
                     SliderAction::None
@@ -145,9 +155,19 @@ impl PanelNode for ScreenEdgeGroup {
                 .edge_shadow_reach
                 .update(message, config, clock, &self.state)
                 .map(ScreenEdgeMessage::EdgeShadowReach),
-            ScreenEdgeMessage::Adopted(stored) => {
-                self.adopt_stored(stored);
-                self.persisted_stored()
+            ScreenEdgeMessage::ThemeShadowChanged {
+                theme,
+                theme_shadow,
+            } => {
+                self.theme = theme;
+                self.theme_shadow = theme_shadow;
+                self.resample_sliders();
+                NodeAction::None
+            }
+            ScreenEdgeMessage::OverridesAdopted(overrides) => {
+                self.overrides = overrides;
+                self.resample_sliders();
+                NodeAction::None
             }
             ScreenEdgeMessage::State(
                 message

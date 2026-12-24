@@ -2,9 +2,8 @@ use sottomano_panel_nodes::group_menus::group_menu_state::GroupMenuTopic;
 
 use crate::{
     fixtures::{
-        app_launcher, appearance_presets, audio, caldav, capture, clamav_protection, claude_usage,
-        gamepad, idle_lock, location, login_session, tailnet, unchanging, voice_dictation,
-        wallpaper,
+        app_launcher, audio, caldav, capture, clamav_protection, claude_usage, gamepad, idle_lock,
+        location, login_session, tailnet, theme_group, unchanging, voice_dictation, wallpaper,
     },
     scenes::{GroupShown, Scene, SceneBackdrop},
 };
@@ -83,7 +82,7 @@ pub static IDLE_SCREEN_OFF: Scene = Scene {
 
 pub static APPEARANCE_LOOKS: Scene = Scene {
     name: "appearance_looks",
-    group: appearance_presets::group,
+    group: theme_group::group,
     live: |_| unchanging(),
     backdrop: SceneBackdrop::FrostablePhoto,
     shown: GroupShown::InMenu(GroupMenuTopic::Settings),

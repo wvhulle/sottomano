@@ -15,6 +15,7 @@ sottomano-bottom-end-zone = { path = "../zones/bottom-end" }
 sottomano-top-center-zone = { path = "../zones/top-center" }
 sottomano-top-end-zone = { path = "../zones/top-end" }
 sottomano-top-start-zone = { path = "../zones/top-start" }
+sottomano-shell-themes = { path = "../shell-themes" }
 sottomano-surfaces = { path = "../surfaces" }
 corredo = { path = "../corredo", features = ["chrono", "karaoke", "markup"] }
 sottomano-toml-config = { path = "../toml-config" }

@@ -1,5 +1,4 @@
-mod panel_settings_update;
-mod sqlite_panel_layout;
+mod panels_update;
 
 use corredo::popovers::{MenuItem, MenuRowLayout};
 use iced::Task;
@@ -13,18 +12,23 @@ use sottomano_panel_nodes::{
         toggle_control::SwitchPresses,
     },
     layer_appearance_controls::{AppearanceMessage, LayerAppearanceControls},
-    panel_layout::{GroupCollapsing, PanelGroupFraming, PanelLayout},
+    panel_layout::GroupCollapsing,
     setting_rows::{
+        SettingOrigin,
         setting_slider_row::{SettingSliderRow, SliderRowMessage},
         setting_switch_row::{SettingSwitchRow, SwitchRowFromParent, SwitchRowMessage},
     },
 };
+use sottomano_shell_themes::{
+    layer_appearance::ShellLayer,
+    shell_appearance::{PanelFraming, PanelGroupFraming},
+    theme_overrides::PanelFramingOverrides,
+};
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
+    background_runtime::{clock::Clock, sqlite_singleton_flag},
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::hover_card_body::shown_hover_card::HoverCard,
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
-    shell_theme::shell_layer_appearance::ShellLayer,
 };
 use sottomano_toml_config::Config;
 
@@ -32,23 +36,26 @@ const DISCONNECTED_GROUPS_NAME: &str = "Disconnected groups";
 const STAY_EXPANDED_NAME: &str = "Stay expanded";
 
 #[derive(Debug, Clone)]
-pub enum PanelSettingsMessage {
+pub enum PanelsMessage {
     DisconnectedGroups(SwitchRowMessage),
     StayExpanded(SwitchRowMessage),
     FloatOffset(SliderRowMessage),
     Appearance(AppearanceMessage),
-    LayoutAdopted(PanelLayout),
+    CollapsingLoaded(GroupCollapsing),
+    ThemeFramingChanged(PanelFraming),
+    FramingOverridesAdopted(PanelFramingOverrides),
     State(NodeStateMessage),
 }
 
-impl From<NodeStateMessage> for PanelSettingsMessage {
+impl From<NodeStateMessage> for PanelsMessage {
     fn from(message: NodeStateMessage) -> Self {
-        PanelSettingsMessage::State(message)
+        PanelsMessage::State(message)
     }
 }
 
-pub struct PanelSettingsGroup {
-    pub group_framing: PanelGroupFraming,
+pub struct PanelsGroup {
+    pub theme_framing: PanelFraming,
+    pub framing_overrides: PanelFramingOverrides,
     pub group_collapsing: GroupCollapsing,
     pub float_offset: SettingSliderRow,
     pub disconnected_groups: SettingSwitchRow<PanelGroupFraming>,
@@ -57,12 +64,9 @@ pub struct PanelSettingsGroup {
     pub state: GroupState,
 }
 
-impl Default for PanelSettingsGroup {
+impl Default for PanelsGroup {
     fn default() -> Self {
-        let defaults = PanelLayout::default();
-        let state = GroupState::from(IndicatorGroupIdentity::sole(
-            IndicatorGroupFamily::PanelSettings,
-        ));
+        let state = GroupState::from(IndicatorGroupIdentity::sole(IndicatorGroupFamily::Panels));
         let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
         let float_offset = SliderControl::new(
             "Float offset",
@@ -71,9 +75,14 @@ impl Default for PanelSettingsGroup {
         )
         .icon_only()
         .readout(|value, _| format!("{} px", value.round()));
-        let mut panel_settings_group = Self {
-            group_framing: defaults.group_framing,
-            group_collapsing: defaults.group_collapsing,
+        let layer = LayerAppearanceControls::new(ShellLayer::Panels, &state);
+        let mut panels_group = Self {
+            theme_framing: PanelFraming {
+                group_framing: PanelGroupFraming::Joined,
+                float_offset_px: 0.0,
+            },
+            framing_overrides: PanelFramingOverrides::default(),
+            group_collapsing: GroupCollapsing::OnFocusLoss,
             float_offset: SettingSliderRow {
                 state: IndicatorState::from(
                     state.row_key(&NodeName::Named(float_offset.name.clone())),
@@ -98,28 +107,25 @@ impl Default for PanelSettingsGroup {
                 },
                 state: row_state(STAY_EXPANDED_NAME),
             },
-            layer: LayerAppearanceControls::new(ShellLayer::Panels, &state),
+            layer,
             state,
         };
-        panel_settings_group.adopt_layout(defaults);
-        panel_settings_group
+        panels_group.resample_float_offset();
+        panels_group
     }
 }
 
-impl PanelSettingsGroup {
-    pub fn load() -> Task<PanelSettingsMessage> {
-        Task::batch([
-            Task::perform(
-                sqlite_panel_layout::load(),
-                PanelSettingsMessage::LayoutAdopted,
-            ),
-            LayerAppearanceControls::load(ShellLayer::Panels).map(PanelSettingsMessage::Appearance),
-        ])
+impl PanelsGroup {
+    pub fn load() -> Task<PanelsMessage> {
+        Task::perform(
+            sqlite_singleton_flag::load(GroupCollapsing::OnFocusLoss),
+            PanelsMessage::CollapsingLoaded,
+        )
     }
 
     #[must_use]
     pub fn name(&self) -> NodeName {
-        NodeName::fixed(IndicatorGroupFamily::PanelSettings.title())
+        NodeName::fixed(IndicatorGroupFamily::Panels.title())
     }
 
     #[must_use]
@@ -132,20 +138,52 @@ impl PanelSettingsGroup {
     }
 
     #[must_use]
-    pub fn panel_layout(&self) -> PanelLayout {
-        PanelLayout {
-            group_framing: self.group_framing,
-            group_collapsing: self.group_collapsing,
+    pub fn group_framing(&self) -> PanelGroupFraming {
+        self.framing_overrides
+            .group_framing
+            .resolved(self.theme_framing.group_framing)
+    }
+
+    #[must_use]
+    pub fn framing(&self) -> PanelFraming {
+        PanelFraming {
+            group_framing: self.group_framing(),
             float_offset_px: self.float_offset_px(),
         }
     }
 
-    fn adopt_layout(&mut self, panel_layout: PanelLayout) {
-        self.group_framing = panel_layout.group_framing;
-        self.group_collapsing = panel_layout.group_collapsing;
-        self.float_offset
-            .slider
-            .update(ControlMessage::Sample(panel_layout.float_offset_px));
+    fn resample_float_offset(&mut self) {
+        self.float_offset.slider.update(ControlMessage::Sample(
+            self.framing_overrides
+                .float_offset_px
+                .resolved(self.theme_framing.float_offset_px),
+        ));
+    }
+
+    fn float_offset_origin(&self) -> SettingOrigin<f32> {
+        SettingOrigin::themed(
+            self.layer.theme,
+            self.framing_overrides.float_offset_px,
+            self.theme_framing.float_offset_px,
+        )
+    }
+
+    fn disconnected_groups_input(&self) -> SwitchRowFromParent<PanelGroupFraming> {
+        SwitchRowFromParent {
+            setting: self.group_framing(),
+            origin: SettingOrigin::themed(
+                self.layer.theme,
+                self.framing_overrides.group_framing,
+                self.theme_framing.group_framing,
+            ),
+        }
+    }
+
+    fn stay_expanded_input(&self) -> SwitchRowFromParent<GroupCollapsing> {
+        SwitchRowFromParent {
+            setting: self.group_collapsing,
+            origin: SettingOrigin::Unthemed,
+        }
     }
 
     pub fn rows_view<'node>(
@@ -153,17 +191,23 @@ impl PanelSettingsGroup {
         config: &'node Config,
         clock: Clock,
         layout: MenuRowLayout,
-    ) -> Vec<MenuItem<'node, PanelSettingsMessage>> {
+    ) -> Vec<MenuItem<'node, PanelsMessage>> {
         let place = DrawPlacement::MenuRow(layout);
         self.layer
             .rows_view(config, clock, layout, &self.state)
             .into_iter()
-            .map(|row| row.map(PanelSettingsMessage::Appearance))
+            .map(|row| row.map(PanelsMessage::Appearance))
             .chain([
                 self.float_offset.state.menu_item(
                     self.float_offset
-                        .view(config, clock, place, (), &self.state)
-                        .map(PanelSettingsMessage::FloatOffset),
+                        .view(
+                            config,
+                            clock,
+                            place,
+                            self.float_offset_origin(),
+                            &self.state,
+                        )
+                        .map(PanelsMessage::FloatOffset),
                     &self.state,
                 ),
                 self.disconnected_groups.state.menu_item(
@@ -172,12 +216,10 @@ impl PanelSettingsGroup {
                             config,
                             clock,
                             place,
-                            SwitchRowFromParent {
-                                setting: self.group_framing,
-                            },
+                            self.disconnected_groups_input(),
                             &self.state,
                         )
-                        .map(PanelSettingsMessage::DisconnectedGroups),
+                        .map(PanelsMessage::DisconnectedGroups),
                     &self.state,
                 ),
                 self.stay_expanded.state.menu_item(
@@ -186,12 +228,10 @@ impl PanelSettingsGroup {
                             config,
                             clock,
                             place,
-                            SwitchRowFromParent {
-                                setting: self.group_collapsing,
-                            },
+                            self.stay_expanded_input(),
                             &self.state,
                         )
-                        .map(PanelSettingsMessage::StayExpanded),
+                        .map(PanelsMessage::StayExpanded),
                     &self.state,
                 ),
             ])
@@ -204,25 +244,24 @@ impl PanelSettingsGroup {
             return Some(card);
         }
         match row {
-            name if *name == self.float_offset.name() => {
-                Some(self.float_offset.hover_card(config, clock, (), &self.state))
-            }
+            name if *name == self.float_offset.name() => Some(self.float_offset.hover_card(
+                config,
+                clock,
+                self.float_offset_origin(),
+                &self.state,
+            )),
             name if *name == self.disconnected_groups.name() => {
                 Some(self.disconnected_groups.hover_card(
                     config,
                     clock,
-                    SwitchRowFromParent {
-                        setting: self.group_framing,
-                    },
+                    self.disconnected_groups_input(),
                     &self.state,
                 ))
             }
             name if *name == self.stay_expanded.name() => Some(self.stay_expanded.hover_card(
                 config,
                 clock,
-                SwitchRowFromParent {
-                    setting: self.group_collapsing,
-                },
+                self.stay_expanded_input(),
                 &self.state,
             )),
             _ => None,
@@ -234,12 +273,12 @@ impl PanelSettingsGroup {
         message: &NodeStateMessage,
         config: &Config,
         clock: Clock,
-    ) -> NodeAction<PanelSettingsMessage> {
+    ) -> NodeAction<PanelsMessage> {
         let switch_state = || SwitchRowMessage::State(message.clone());
         NodeAction::Batch(vec![
             self.layer
                 .forward_to_rows(message, config, clock, &self.state)
-                .map(PanelSettingsMessage::Appearance),
+                .map(PanelsMessage::Appearance),
             self.float_offset
                 .update(
                     SliderRowMessage::State(message.clone()),
@@ -247,13 +286,13 @@ impl PanelSettingsGroup {
                     clock,
                     &self.state,
                 )
-                .map(PanelSettingsMessage::FloatOffset),
+                .map(PanelsMessage::FloatOffset),
             self.disconnected_groups
                 .update(switch_state(), config, clock, &self.state)
-                .map(PanelSettingsMessage::DisconnectedGroups),
+                .map(PanelsMessage::DisconnectedGroups),
             self.stay_expanded
                 .update(switch_state(), config, clock, &self.state)
-                .map(PanelSettingsMessage::StayExpanded),
+                .map(PanelsMessage::StayExpanded),
         ])
     }
 }

@@ -13,7 +13,7 @@ use sottomano_panel_nodes::{
     },
     menu_update::ShellRequest,
     setting_rows::{
-        pinned_view,
+        SettingOrigin, pinned_view,
         setting_switch_row::{SettingSwitchRow, SwitchRowFromParent, SwitchRowMessage},
     },
 };
@@ -109,6 +109,7 @@ impl WindowListSettingsGroup {
                         place,
                         SwitchRowFromParent {
                             setting: window_list.row_layout,
+                            origin: SettingOrigin::Unthemed,
                         },
                         &self.state,
                     )
@@ -123,6 +124,7 @@ impl WindowListSettingsGroup {
                         place,
                         SwitchRowFromParent {
                             setting: window_list.title_length,
+                            origin: SettingOrigin::Unthemed,
                         },
                         &self.state,
                     )
@@ -147,6 +149,7 @@ impl WindowListSettingsGroup {
                     clock,
                     SwitchRowFromParent {
                         setting: window_list.row_layout,
+                        origin: SettingOrigin::Unthemed,
                     },
                     &self.state,
                 ))
@@ -157,6 +160,7 @@ impl WindowListSettingsGroup {
                     clock,
                     SwitchRowFromParent {
                         setting: window_list.title_length,
+                        origin: SettingOrigin::Unthemed,
                     },
                     &self.state,
                 ))
@@ -208,6 +212,7 @@ impl WindowListSettingsGroup {
                         place,
                         SwitchRowFromParent {
                             setting: window_list.row_layout,
+                            origin: SettingOrigin::Unthemed,
                         },
                         &self.state,
                     )
@@ -225,6 +230,7 @@ impl WindowListSettingsGroup {
                         place,
                         SwitchRowFromParent {
                             setting: window_list.title_length,
+                            origin: SettingOrigin::Unthemed,
                         },
                         &self.state,
                     )

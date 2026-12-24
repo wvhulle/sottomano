@@ -36,6 +36,7 @@ use sottomano_compositor_model::{
     compositor_ids::WindowId,
     compositor_requests::{CompositorRequest, CompositorRequestFailure},
 };
+use sottomano_shell_themes::layer_appearance::LayerAppearance;
 use sottomano_system_readings::{
     desktop_notifications::{
         freedesktop_notification_server::NotificationSignals,
@@ -68,7 +69,6 @@ use crate::{
         toast_messages::{NotificationMessage, ToastLifecycleMessage},
         typing_under_cards::CardBackgroundFade,
     },
-    shell_theme::shell_layer_appearance::LayerAppearance,
 };
 
 const DEFAULT_ACTION: &str = "default";

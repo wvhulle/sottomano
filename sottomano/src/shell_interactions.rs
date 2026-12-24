@@ -148,7 +148,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             .panel_menus
             .bottom_start
             .settings
-            .panel_settings_group
+            .panels_group
             .group_collapsing
         {
             GroupCollapsing::StayExpanded => Task::none(),

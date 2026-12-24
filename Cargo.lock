@@ -6174,6 +6174,7 @@ dependencies = [
  "sottomano-panel-menus",
  "sottomano-panel-nodes",
  "sottomano-panel-proxy",
+ "sottomano-shell-themes",
  "sottomano-surfaces",
  "sottomano-system-commands",
  "sottomano-system-ids",
@@ -6243,6 +6244,7 @@ dependencies = [
  "iced",
  "sottomano-compositor-model",
  "sottomano-panel-nodes",
+ "sottomano-shell-themes",
  "sottomano-surfaces",
  "sottomano-system-commands",
  "sottomano-system-readings",
@@ -6328,6 +6330,7 @@ dependencies = [
  "sottomano-bottom-end-zone",
  "sottomano-bottom-start-zone",
  "sottomano-panel-nodes",
+ "sottomano-shell-themes",
  "sottomano-surfaces",
  "sottomano-system-commands",
  "sottomano-system-readings",
@@ -6350,6 +6353,7 @@ dependencies = [
  "iced",
  "notulist-dictation-proxy",
  "sottomano-compositor-model",
+ "sottomano-shell-themes",
  "sottomano-surfaces",
  "sottomano-system-commands",
  "sottomano-system-readings",
@@ -6394,6 +6398,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "sottomano-shell-themes"
+version = "0.2.2"
+dependencies = [
+ "corredo",
+ "diesel",
+ "iced",
+ "sottomano-compositor-model",
+ "sottomano-phosphor-icons",
+ "sottomano-system-readings",
+ "sottomano-toml-config",
+]
+
+[[package]]
 name = "sottomano-simple-icons"
 version = "0.2.2"
 dependencies = [
@@ -6426,6 +6443,7 @@ dependencies = [
  "sottomano-compositor-model",
  "sottomano-panel-proxy",
  "sottomano-phosphor-icons",
+ "sottomano-shell-themes",
  "sottomano-simple-icons",
  "sottomano-system-commands",
  "sottomano-system-ids",
@@ -6708,6 +6726,7 @@ dependencies = [
  "sottomano-panel-menus",
  "sottomano-panel-nodes",
  "sottomano-pipewire-session",
+ "sottomano-shell-themes",
  "sottomano-surfaces",
  "sottomano-system-commands",
  "sottomano-system-ids",

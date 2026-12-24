@@ -1,4 +1,5 @@
 use corredo::theming::{pill_corners, thin_outline};
+use sottomano_shell_themes::layer_appearance::LayerAppearance;
 
 mod toast_card_actions;
 pub mod toast_card_icons;
@@ -28,10 +29,7 @@ use crate::{
         toast_messages::{NotificationMessage, ToastActivationMessage, ToastLifecycleMessage},
         typing_under_cards::CardBackgroundFade,
     },
-    shell_theme::{
-        shell_layer_appearance::LayerAppearance,
-        themed_text::{panel_text, resolved_font_faces, resolved_text_face},
-    },
+    shell_theme::themed_text::{panel_text, resolved_font_faces, resolved_text_face},
 };
 
 #[derive(Debug, Clone, Copy)]

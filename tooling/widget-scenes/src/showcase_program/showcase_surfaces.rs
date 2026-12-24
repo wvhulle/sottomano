@@ -21,6 +21,7 @@ use sottomano_panel_nodes::{
         menu_rows::menu_row::{MenuAppearance, configured_nested_menu},
     },
 };
+use sottomano_shell_themes::palette_theme::palette_theme;
 use sottomano_surfaces::{
     background_runtime::{clock::Clock, layer_surfaces::PanelEdge},
     desktop_panels::panel_frame::{inward_outlined_sides, panel_frame},
@@ -39,12 +40,11 @@ use sottomano_surfaces::{
         toast_messages::{NotificationMessage, ToastLifecycleMessage},
         typing_under_cards::CardBackgroundFade,
     },
-    shell_theme::shell_layer_appearance::ShellLayer,
 };
 use sottomano_system_readings::desktop_windows_apps::window_edge_placement::Placement;
 use sottomano_toml_config::{screen_edges::Position, severity::Severity};
 
-use super::{SHOWCASE_FLOAT_OFFSET_PX, ShowcaseState, configured_theme};
+use super::{SHOWCASE_FLOAT_OFFSET_PX, ShowcaseState};
 use crate::{
     fixtures::sample,
     scenes::GroupShown,
@@ -270,10 +270,10 @@ impl ShowcaseState {
             SHOWCASE_OUTPUT,
             &self.icon_catalog,
             &self.config,
-            *configured_theme(&self.config.theme.palette).extended_palette(),
+            *palette_theme(&self.config.theme.palette).extended_palette(),
             ToastSurfaceStyle {
                 notification_appearance: self.appearance.notifications,
-                panel_appearance: self.appearance.panels,
+                panel_appearance: self.appearance.panels.look,
                 panel_clearance: Padding::ZERO,
                 background_fade: CardBackgroundFade::Resting,
             },
@@ -329,7 +329,10 @@ impl ShowcaseState {
         let panel = &self.config.desktop_panels;
         let spacing = &self.config.theme.spacing;
         let position = self.group.position();
-        let layer = self.appearance.layer(ShellLayer::from(position));
+        let layer = match position {
+            Position::Left => self.appearance.sidebar,
+            Position::Top | Position::Bottom => self.appearance.panels.look,
+        };
         let outlined_sides =
             inward_outlined_sides(position).all_when_floating(SHOWCASE_FLOAT_OFFSET_PX);
         let outline_width = self.config.theme.line_widths.outlines_and_dividers;

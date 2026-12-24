@@ -117,8 +117,8 @@ fn lifted_groups<'view, Message: Clone + 'static>(
 pub fn node_action_task(action: NodeAction<PanelMenusMessage>) -> Task<ShowcaseMessage> {
     match action {
         NodeAction::Batch(actions) => Task::batch(actions.into_iter().map(node_action_task)),
-        NodeAction::Shell(ShellRequest::ApplyAppearancePreset(preset)) => {
-            Task::done(ShowcaseMessage::AppearancePresetApplied(preset))
+        NodeAction::Shell(ShellRequest::ChooseShellTheme(theme)) => {
+            Task::done(ShowcaseMessage::ShellThemeChosen(theme))
         }
         NodeAction::Shell(ShellRequest::InspectRow(indicator)) => {
             Task::done(ShowcaseMessage::NodeStates(GroupMenuMessage::InspectRow {
@@ -210,7 +210,8 @@ impl ShowcasedMenus {
         group_menus: &'view NodeStates,
     ) -> SettingsMenuFromParent<'view> {
         SettingsMenuFromParent {
-            shell_appearance: self.menus.shell_appearance(group_menus.layer.appearance()),
+            scheme: self.menus.top_end.display.dark_mode_group.scheme(),
+            menu_overrides: group_menus.layer.overrides,
             workspace_switcher: &self.workspace_switcher,
             window_list: &self.window_list,
             toast_arrangement: ToastArrangement::BesideSender,

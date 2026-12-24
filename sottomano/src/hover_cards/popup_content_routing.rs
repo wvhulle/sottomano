@@ -176,7 +176,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                 .panel_menus
                 .bottom_start
                 .settings
-                .tooltip_settings_group
+                .tooltips_group
                 .layer
                 .appearance(),
             presentation: group_menus.presentation,

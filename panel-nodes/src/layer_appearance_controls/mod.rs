@@ -1,16 +1,18 @@
 mod layer_appearance_update;
 mod layer_appearance_views;
-mod sqlite_layer_styles;
 
 use corredo::theming::{FrameStyle, OutlineTracing, ShadowCasting};
-use iced::Task;
+use sottomano_shell_themes::{
+    layer_appearance::{BackdropBlur, LayerAppearance, ShellLayer},
+    shell_themes::ShellTheme,
+    theme_overrides::LayerOverrides,
+};
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    desktop_panels::region_reporter::BackdropBlur,
     glyph_icons::phosphor::{Phosphor, Weight},
     indicator_group_identity::NodeName,
-    shell_theme::shell_layer_appearance::{LayerAppearance, ShellLayer},
 };
+use sottomano_system_readings::screen_brightness_color::solar_switch_schedule::ColorMode;
 use sottomano_toml_config::Config;
 
 use crate::{
@@ -20,10 +22,13 @@ use crate::{
         toggle_control::{SwitchPosition, SwitchPresses},
     },
     setting_rows::{
+        SettingOrigin,
         setting_slider_row::{SettingSliderRow, SliderRowMessage},
-        setting_switch_row::{SettingSwitchRow, SwitchRowMessage},
+        setting_switch_row::{SettingSwitchRow, SwitchRowFromParent, SwitchRowMessage},
     },
 };
+
+const PERCENT_PER_UNIT: f32 = 100.0;
 
 const BLUR_NAME: &str = "Blur background";
 const SHADOW_NAME: &str = "Drop shadow";
@@ -39,8 +44,11 @@ pub enum AppearanceMessage {
     Blur(SwitchRowMessage),
     Shadow(SwitchRowMessage),
     Outline(SwitchRowMessage),
-    Loaded(LayerAppearance),
-    Adopted(LayerAppearance),
+    ThemeLookChanged {
+        theme: ShellTheme,
+        theme_look: LayerAppearance,
+    },
+    OverridesAdopted(LayerOverrides),
 }
 
 impl From<BackdropBlur> for SwitchPosition {
@@ -72,6 +80,9 @@ impl From<OutlineTracing> for SwitchPosition {
 
 pub struct LayerAppearanceControls {
     pub layer: ShellLayer,
+    pub theme: ShellTheme,
+    pub theme_look: LayerAppearance,
+    pub overrides: LayerOverrides,
     pub opacity: SettingSliderRow,
     pub corner_radius: SettingSliderRow,
     pub shadow_softness: SettingSliderRow,
@@ -80,9 +91,17 @@ pub struct LayerAppearanceControls {
     pub blur: SettingSwitchRow<BackdropBlur>,
     pub shadow: SettingSwitchRow<ShadowCasting>,
     pub outline: SettingSwitchRow<OutlineTracing>,
-    pub backdrop_blur: BackdropBlur,
-    pub shadow_casting: ShadowCasting,
-    pub outline_tracing: OutlineTracing,
+}
+
+pub(super) struct LayerRowInputs {
+    pub opacity: SettingOrigin<f32>,
+    pub corner_radius: SettingOrigin<f32>,
+    pub shadow_softness: SettingOrigin<f32>,
+    pub shadow_opacity: SettingOrigin<f32>,
+    pub outline_opacity: SettingOrigin<f32>,
+    pub blur: SwitchRowFromParent<BackdropBlur>,
+    pub shadow: SwitchRowFromParent<ShadowCasting>,
+    pub outline: SwitchRowFromParent<OutlineTracing>,
 }
 
 fn percent_readout(value: f32, _locale: chrono::Locale) -> String {
@@ -96,7 +115,7 @@ fn pixel_readout(value: f32, _locale: chrono::Locale) -> String {
 impl LayerAppearanceControls {
     #[must_use]
     pub fn new(layer: ShellLayer, group: &GroupState) -> Self {
-        let defaults = layer.default_appearance();
+        let theme = ShellTheme::default();
         let slider_row = |slider: SliderControl| SettingSliderRow {
             state: IndicatorState::from(group.row_key(&NodeName::Named(slider.name.clone()))),
             slider,
@@ -104,9 +123,9 @@ impl LayerAppearanceControls {
         let row_state = |name| IndicatorState::from(group.row_key(&NodeName::fixed(name)));
         let mut appearance_controls = Self {
             layer,
-            backdrop_blur: defaults.backdrop_blur,
-            shadow_casting: defaults.frame.shadow_casting,
-            outline_tracing: defaults.frame.outline_tracing,
+            theme,
+            theme_look: theme.appearance(ColorMode::Dark).layer(layer),
+            overrides: LayerOverrides::default(),
             opacity: slider_row(
                 SliderControl::new(
                     "Opacity",
@@ -180,40 +199,95 @@ impl LayerAppearanceControls {
                 state: row_state(OUTLINE_NAME),
             },
         };
-        appearance_controls.adopt_loaded(defaults);
+        appearance_controls.resample_sliders();
         appearance_controls
     }
 
-    pub fn load(layer: ShellLayer) -> Task<AppearanceMessage> {
-        Task::perform(sqlite_layer_styles::load(layer), AppearanceMessage::Loaded)
+    #[must_use]
+    pub fn resolved_look(&self) -> LayerAppearance {
+        self.overrides.applied_to(self.theme_look)
+    }
+
+    pub(super) fn row_inputs(&self) -> LayerRowInputs {
+        let theme = self.theme;
+        let theme_frame = self.theme_look.frame;
+        let resolved = self.resolved_look();
+        LayerRowInputs {
+            opacity: SettingOrigin::themed(
+                theme,
+                self.overrides.opacity,
+                theme_frame.opacity * PERCENT_PER_UNIT,
+            ),
+            corner_radius: SettingOrigin::themed(
+                theme,
+                self.overrides.corner_radius_px,
+                theme_frame.corner_radius_px,
+            ),
+            shadow_softness: SettingOrigin::themed(
+                theme,
+                self.overrides.shadow_softness_px,
+                theme_frame.shadow_softness_px,
+            ),
+            shadow_opacity: SettingOrigin::themed(
+                theme,
+                self.overrides.shadow_opacity,
+                theme_frame.shadow_opacity * PERCENT_PER_UNIT,
+            ),
+            outline_opacity: SettingOrigin::themed(
+                theme,
+                self.overrides.outline_opacity,
+                theme_frame.outline_opacity * PERCENT_PER_UNIT,
+            ),
+            blur: SwitchRowFromParent {
+                setting: resolved.backdrop_blur,
+                origin: SettingOrigin::themed(
+                    theme,
+                    self.overrides.backdrop_blur,
+                    self.theme_look.backdrop_blur,
+                ),
+            },
+            shadow: SwitchRowFromParent {
+                setting: resolved.frame.shadow_casting,
+                origin: SettingOrigin::themed(
+                    theme,
+                    self.overrides.shadow_casting,
+                    theme_frame.shadow_casting,
+                ),
+            },
+            outline: SwitchRowFromParent {
+                setting: resolved.frame.outline_tracing,
+                origin: SettingOrigin::themed(
+                    theme,
+                    self.overrides.outline_tracing,
+                    theme_frame.outline_tracing,
+                ),
+            },
+        }
     }
 
     #[must_use]
     pub fn appearance(&self) -> LayerAppearance {
         let reported =
             |row: &SettingSliderRow| row.slider.expanding_slider.synced_value.reported_value();
+        let resolved = self.resolved_look();
         LayerAppearance {
             frame: FrameStyle {
-                opacity: reported(&self.opacity) / 100.0,
+                opacity: reported(&self.opacity) / PERCENT_PER_UNIT,
                 corner_radius_px: reported(&self.corner_radius),
-                shadow_casting: self.shadow_casting,
                 shadow_softness_px: reported(&self.shadow_softness),
-                shadow_opacity: reported(&self.shadow_opacity) / 100.0,
-                outline_tracing: self.outline_tracing,
-                outline_opacity: reported(&self.outline_opacity) / 100.0,
-                ..self.layer.default_appearance().frame
+                shadow_opacity: reported(&self.shadow_opacity) / PERCENT_PER_UNIT,
+                outline_opacity: reported(&self.outline_opacity) / PERCENT_PER_UNIT,
+                ..resolved.frame
             },
-            backdrop_blur: self.backdrop_blur,
+            backdrop_blur: resolved.backdrop_blur,
         }
     }
 
-    fn adopt_loaded(&mut self, appearance: LayerAppearance) {
-        self.backdrop_blur = appearance.backdrop_blur;
-        self.shadow_casting = appearance.frame.shadow_casting;
-        self.outline_tracing = appearance.frame.outline_tracing;
-        self.opacity
-            .slider
-            .update(ControlMessage::Sample(appearance.frame.opacity * 100.0));
+    pub(super) fn resample_sliders(&mut self) {
+        let appearance = self.resolved_look();
+        self.opacity.slider.update(ControlMessage::Sample(
+            appearance.frame.opacity * PERCENT_PER_UNIT,
+        ));
         self.corner_radius
             .slider
             .update(ControlMessage::Sample(appearance.frame.corner_radius_px));
@@ -221,10 +295,10 @@ impl LayerAppearanceControls {
             .slider
             .update(ControlMessage::Sample(appearance.frame.shadow_softness_px));
         self.shadow_opacity.slider.update(ControlMessage::Sample(
-            appearance.frame.shadow_opacity * 100.0,
+            appearance.frame.shadow_opacity * PERCENT_PER_UNIT,
         ));
         self.outline_opacity.slider.update(ControlMessage::Sample(
-            appearance.frame.outline_opacity * 100.0,
+            appearance.frame.outline_opacity * PERCENT_PER_UNIT,
         ));
     }
 

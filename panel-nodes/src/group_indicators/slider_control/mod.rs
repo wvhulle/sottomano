@@ -60,7 +60,7 @@ pub struct SliderControl {
     pub expanding_slider: ExpandingSlider,
     slider_activity: SliderActivity,
     live: f32,
-    readout: fn(f32, Locale) -> String,
+    pub readout: fn(f32, Locale) -> String,
     gauge: SliderGauge,
     label_format: SliderLabelFormat,
     icon: IconGlyph,

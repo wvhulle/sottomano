@@ -4,25 +4,18 @@ use diesel::{
     sql_types::Text,
     sqlite::{Sqlite, SqliteValue},
 };
-use thiserror::Error;
+use sottomano_system_readings::sqlite_state_store::UnknownStoredName;
 
 use crate::{
     hover_cards::hover_card_body::shown_hover_card::AlertWatch,
     indicator_group_identity::IndicatorGroupFamily,
 };
 
-#[derive(Debug, Error)]
-#[error("stored {column} {stored:?} names no known variant")]
-pub struct UnknownStoredName {
-    pub column: &'static str,
-    pub stored: String,
-}
-
 impl IndicatorGroupFamily {
     #[must_use]
     pub const fn stored_name(self) -> &'static str {
         match self {
-            IndicatorGroupFamily::AppearancePresets => "appearance_presets",
+            IndicatorGroupFamily::Theme => "appearance_presets",
             IndicatorGroupFamily::ApptainerContainers => "apptainer_containers",
             IndicatorGroupFamily::Audio => "audio",
             IndicatorGroupFamily::Capture => "capture",
@@ -42,7 +35,7 @@ impl IndicatorGroupFamily {
             IndicatorGroupFamily::Gamepad => "gamepad",
             IndicatorGroupFamily::WindowMenuBarSwitch => "global_menu_switch",
             IndicatorGroupFamily::Gpu => "gpu",
-            IndicatorGroupFamily::GroupMenuSettings => "group_menu_settings",
+            IndicatorGroupFamily::Menus => "group_menu_settings",
             IndicatorGroupFamily::GroupMenuBehaviour => "group_menu_behaviour",
             IndicatorGroupFamily::HomeArea => "home_area",
             IndicatorGroupFamily::HomeAssistant => "home_assistant",
@@ -61,16 +54,16 @@ impl IndicatorGroupFamily {
             IndicatorGroupFamily::SteamDownloads => "steam_downloads",
             IndicatorGroupFamily::SteamGame => "steam_game",
             IndicatorGroupFamily::SteamTools => "steam_tools",
-            IndicatorGroupFamily::CompositorStyling => "compositor_styling",
+            IndicatorGroupFamily::Windows => "compositor_styling",
             IndicatorGroupFamily::Notification => "notification",
             IndicatorGroupFamily::NspawnContainers => "nspawn_containers",
             IndicatorGroupFamily::OpenRouterCredit => "open_router_credit",
-            IndicatorGroupFamily::NotificationSettings => "notification_settings",
+            IndicatorGroupFamily::NotificationPopups => "notification_settings",
             IndicatorGroupFamily::UrgencySounds => "urgency_sounds",
             IndicatorGroupFamily::CategorySounds => "category_sounds",
-            IndicatorGroupFamily::PanelSettings => "panel_settings",
+            IndicatorGroupFamily::Panels => "panel_settings",
             IndicatorGroupFamily::ScreenEdge => "screen_edge",
-            IndicatorGroupFamily::TooltipSettings => "tooltip_settings",
+            IndicatorGroupFamily::Tooltips => "tooltip_settings",
             IndicatorGroupFamily::WindowListSettings => "window_list_settings",
             IndicatorGroupFamily::MessageBuses => "message_buses",
             IndicatorGroupFamily::PendingUpgrades => "pending_upgrades",
@@ -115,7 +108,7 @@ impl TryFrom<String> for IndicatorGroupFamily {
 
     fn try_from(stored: String) -> Result<Self, Self::Error> {
         match stored.as_str() {
-            "appearance_presets" => Ok(IndicatorGroupFamily::AppearancePresets),
+            "appearance_presets" => Ok(IndicatorGroupFamily::Theme),
             "apptainer_containers" => Ok(IndicatorGroupFamily::ApptainerContainers),
             "audio" => Ok(IndicatorGroupFamily::Audio),
             "capture" => Ok(IndicatorGroupFamily::Capture),
@@ -135,7 +128,7 @@ impl TryFrom<String> for IndicatorGroupFamily {
             "gamepad" => Ok(IndicatorGroupFamily::Gamepad),
             "global_menu_switch" => Ok(IndicatorGroupFamily::WindowMenuBarSwitch),
             "gpu" => Ok(IndicatorGroupFamily::Gpu),
-            "group_menu_settings" => Ok(IndicatorGroupFamily::GroupMenuSettings),
+            "group_menu_settings" => Ok(IndicatorGroupFamily::Menus),
             "group_menu_behaviour" => Ok(IndicatorGroupFamily::GroupMenuBehaviour),
             "home_area" => Ok(IndicatorGroupFamily::HomeArea),
             "home_assistant" => Ok(IndicatorGroupFamily::HomeAssistant),
@@ -154,16 +147,16 @@ impl TryFrom<String> for IndicatorGroupFamily {
             "steam_downloads" => Ok(IndicatorGroupFamily::SteamDownloads),
             "steam_game" => Ok(IndicatorGroupFamily::SteamGame),
             "steam_tools" => Ok(IndicatorGroupFamily::SteamTools),
-            "compositor_styling" => Ok(IndicatorGroupFamily::CompositorStyling),
+            "compositor_styling" => Ok(IndicatorGroupFamily::Windows),
             "notification" => Ok(IndicatorGroupFamily::Notification),
             "nspawn_containers" => Ok(IndicatorGroupFamily::NspawnContainers),
             "open_router_credit" => Ok(IndicatorGroupFamily::OpenRouterCredit),
-            "notification_settings" => Ok(IndicatorGroupFamily::NotificationSettings),
+            "notification_settings" => Ok(IndicatorGroupFamily::NotificationPopups),
             "urgency_sounds" => Ok(IndicatorGroupFamily::UrgencySounds),
             "category_sounds" => Ok(IndicatorGroupFamily::CategorySounds),
-            "panel_settings" => Ok(IndicatorGroupFamily::PanelSettings),
+            "panel_settings" => Ok(IndicatorGroupFamily::Panels),
             "screen_edge" => Ok(IndicatorGroupFamily::ScreenEdge),
-            "tooltip_settings" => Ok(IndicatorGroupFamily::TooltipSettings),
+            "tooltip_settings" => Ok(IndicatorGroupFamily::Tooltips),
             "window_list_settings" => Ok(IndicatorGroupFamily::WindowListSettings),
             "message_buses" => Ok(IndicatorGroupFamily::MessageBuses),
             "pending_upgrades" => Ok(IndicatorGroupFamily::PendingUpgrades),

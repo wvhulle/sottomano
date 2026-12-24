@@ -14,9 +14,10 @@ use iced::{
     widget::container,
 };
 use iced_exwlshell::BlurRegions;
+use sottomano_shell_themes::layer_appearance::BackdropBlur;
 use sottomano_toml_config::screen_edges::Position;
 
-use crate::desktop_panels::region_reporter::{BackdropBlur, PointerInput, RegionRoles};
+use crate::desktop_panels::region_reporter::{PointerInput, RegionRoles};
 
 #[must_use]
 pub fn inward_outlined_sides(panel_position: Position) -> OutlinedSides {

@@ -10,17 +10,20 @@ use sottomano_compositor_model::{
     compositor_backend::CompositorBackend, compositor_requests::CompositorRequest,
 };
 use sottomano_panel_menus::panel_menus::{
-    appearance_adoption::PresetAdoption, menu_routing::PanelMenusMessage,
+    menu_routing::PanelMenusMessage, theme_adoption::ThemeAdoption,
 };
 use sottomano_panel_nodes::{
-    appearance_presets::AppearancePreset,
     group_indicators::{app_window_focus::AppWindowFocus, node_tree::NodeAction},
     group_menus::group_menu_state::{GroupMenuMessage, family_topic},
-    layer_appearance_controls::AppearanceMessage,
     menu_update::ShellRequest,
 };
+use sottomano_shell_themes::{
+    shell_themes::ShellTheme,
+    theme_overrides::ShellOverrides,
+    theme_store::{self, StoredTheme},
+};
 use sottomano_surfaces::background_runtime::{
-    background_work::{compositor_request, logged_compositor_request},
+    background_work::{compositor_request, logged_compositor_request, logged_failure_task},
     layer_surfaces::{ActivationTokenOutcome, activation_token_request},
 };
 use sottomano_system_commands::desktop_windows_apps::status_notifier_tray_activation::TrayCommand;
@@ -41,22 +44,48 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
         self.apply_node_action(action)
     }
 
-    pub(crate) fn adopt_appearance_preset(&mut self, preset: AppearancePreset) -> Task<Message> {
-        let menu_appearance = self.panel_contents.group_menus.layer.appearance();
-        let PresetAdoption {
+    fn apply_theme_adoption(&mut self, adoption: ThemeAdoption) -> Task<Message> {
+        let ThemeAdoption {
             panel_menus_action,
-            menu_appearance: adopted_menu_appearance,
-        } = self.panel_contents.panel_menus.adopt_appearance_preset(
-            preset,
-            menu_appearance,
+            menu_layer_messages,
+        } = adoption;
+        let panel_menus_adopted = self.apply_node_action(panel_menus_action);
+        let menus_adopted: Vec<_> = menu_layer_messages
+            .into_iter()
+            .map(|layer_message| {
+                self.update_group_menus(GroupMenuMessage::Appearance(layer_message))
+            })
+            .collect();
+        Task::batch([panel_menus_adopted, Task::batch(menus_adopted)])
+    }
+
+    pub(crate) fn adopt_stored_theme(&mut self, stored_theme: StoredTheme) -> Task<Message> {
+        let adoption = self.panel_contents.panel_menus.adopt_stored_theme(
+            stored_theme,
             &self.config,
             self.clock,
         );
+        self.apply_theme_adoption(adoption)
+    }
+
+    pub(crate) fn adopt_theme_look(&mut self) -> Task<Message> {
+        let adoption = self
+            .panel_contents
+            .panel_menus
+            .adopt_theme_look(&self.config, self.clock);
+        self.apply_theme_adoption(adoption)
+    }
+
+    fn choose_shell_theme(&mut self, theme: ShellTheme) -> Task<Message> {
         Task::batch([
-            self.apply_node_action(panel_menus_action),
-            self.update_group_menus(GroupMenuMessage::Appearance(AppearanceMessage::Adopted(
-                adopted_menu_appearance,
-            ))),
+            self.adopt_stored_theme(StoredTheme {
+                theme,
+                overrides: ShellOverrides::default(),
+            }),
+            logged_failure_task(
+                "shell theme: select".to_owned(),
+                theme_store::select_theme(theme),
+            ),
         ])
     }
 
@@ -113,7 +142,8 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             ShellRequest::AppLauncher(launcher_message) => {
                 self.update_app_launcher(launcher_message)
             }
-            ShellRequest::ApplyAppearancePreset(preset) => self.adopt_appearance_preset(preset),
+            ShellRequest::ChooseShellTheme(theme) => self.choose_shell_theme(theme),
+            ShellRequest::AdoptStoredTheme(stored_theme) => self.adopt_stored_theme(stored_theme),
             ShellRequest::ScreenOffOverride(screen_off_override) => {
                 self.update_panel_menus(PanelMenusMessage::BottomEnd(BottomEndMessage::Session(
                     SessionMenuMessage::IdlePause(IdlePauseMessage::ScreenOffOverridden(

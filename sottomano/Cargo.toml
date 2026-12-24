@@ -19,6 +19,7 @@ workspace = true
 
 [dependencies]
 sottomano-app-integration = { path = "../app-integration" }
+sottomano-shell-themes = { path = "../shell-themes" }
 sottomano-surfaces = { path = "../surfaces" }
 sottomano-toml-config = { path = "../toml-config" }
 sottomano-compositor-model = { path = "../compositors/model" }

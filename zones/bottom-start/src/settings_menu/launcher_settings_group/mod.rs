@@ -17,7 +17,7 @@ use sottomano_panel_nodes::{
     },
     menu_update::ShellRequest,
     setting_rows::{
-        pinned_view,
+        SettingOrigin, pinned_view,
         setting_switch_row::{SettingSwitchRow, SwitchRowFromParent, SwitchRowMessage},
     },
 };
@@ -109,6 +109,7 @@ impl LauncherSettingsGroup {
                         place,
                         SwitchRowFromParent {
                             setting: app_launcher_menu.open_app_listing,
+                            origin: SettingOrigin::Unthemed,
                         },
                         &self.state,
                     )
@@ -123,6 +124,7 @@ impl LauncherSettingsGroup {
                         place,
                         SwitchRowFromParent {
                             setting: app_launcher_menu.category_app_order,
+                            origin: SettingOrigin::Unthemed,
                         },
                         &self.state,
                     )
@@ -146,6 +148,7 @@ impl LauncherSettingsGroup {
                 clock,
                 SwitchRowFromParent {
                     setting: app_launcher_menu.open_app_listing,
+                    origin: SettingOrigin::Unthemed,
                 },
                 &self.state,
             )),
@@ -154,6 +157,7 @@ impl LauncherSettingsGroup {
                 clock,
                 SwitchRowFromParent {
                     setting: app_launcher_menu.category_app_order,
+                    origin: SettingOrigin::Unthemed,
                 },
                 &self.state,
             )),
@@ -204,6 +208,7 @@ impl LauncherSettingsGroup {
                     place,
                     SwitchRowFromParent {
                         setting: app_launcher_menu.open_app_listing,
+                        origin: SettingOrigin::Unthemed,
                     },
                     &self.state,
                 )
@@ -220,6 +225,7 @@ impl LauncherSettingsGroup {
                         place,
                         SwitchRowFromParent {
                             setting: app_launcher_menu.category_app_order,
+                            origin: SettingOrigin::Unthemed,
                         },
                         &self.state,
                     )

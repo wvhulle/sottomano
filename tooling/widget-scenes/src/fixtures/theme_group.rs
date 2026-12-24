@@ -11,7 +11,7 @@ pub fn group(config: &Config, clock: Clock) -> ShowcasedGroup {
         MenuSeed {
             topic: GroupMenuTopic::Settings,
             position: Position::Bottom,
-            families: vec![IndicatorGroupFamily::AppearancePresets],
+            families: vec![IndicatorGroupFamily::Theme],
             messages: Vec::new(),
         },
         config,

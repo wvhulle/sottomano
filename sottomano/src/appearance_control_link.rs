@@ -48,7 +48,10 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
 
     pub(crate) fn follow_appearance_status(&mut self, status: AppearanceStatus) -> Task<Message> {
         self.retheme_for_scheme(status.scheme);
-        self.publish_appearance_status(status)
+        Task::batch([
+            self.adopt_theme_look(),
+            self.publish_appearance_status(status),
+        ])
     }
 
     pub(crate) fn retheme_for_scheme(&mut self, scheme: SchemeReading) {

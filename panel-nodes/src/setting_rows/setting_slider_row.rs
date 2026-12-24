@@ -16,6 +16,7 @@ use sottomano_surfaces::{
 };
 use sottomano_toml_config::Config;
 
+use super::SettingOrigin;
 use crate::group_indicators::{
     node_tree::{
         CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction,
@@ -32,6 +33,7 @@ pub struct SettingSliderRow {
 #[derive(Debug, Clone)]
 pub enum SliderRowMessage {
     Control(ControlMessage),
+    ResetToTheme,
     State(NodeStateMessage),
 }
 
@@ -69,7 +71,7 @@ impl SettingSliderRow {
 
 impl PanelNode for SettingSliderRow {
     type Message = SliderRowMessage;
-    type FromParent<'parent> = ();
+    type FromParent<'parent> = SettingOrigin<f32>;
     type ParentState<'parent> = &'parent GroupState;
 
     fn view<'node>(
@@ -77,12 +79,12 @@ impl PanelNode for SettingSliderRow {
         config: &'node Config,
         _clock: Clock,
         placement: DrawPlacement,
-        _from_parent: Self::FromParent<'node>,
+        from_parent: Self::FromParent<'node>,
         parent_state: Self::ParentState<'node>,
     ) -> Element<'node, SliderRowMessage> {
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => self
-                .gestures(config, ())
+                .gestures(config, from_parent)
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
                         .icon(glyph_looks(
@@ -104,16 +106,19 @@ impl PanelNode for SettingSliderRow {
     fn gestures<'node>(
         &'node self,
         _config: &'node Config,
-        _from_parent: Self::FromParent<'node>,
+        from_parent: Self::FromParent<'node>,
     ) -> NodeGestures<'node, SliderRowMessage> {
         NodeGestures {
-            gestures: vec![NodeGesture {
+            gestures: [NodeGesture {
                 gesture: MouseGesture::Scroll,
                 does: Cow::Borrowed("adjust the value"),
                 response: GestureResponse::Scrolls(Rc::new(|delta| {
                     SliderRowMessage::Control(ControlMessage::Scroll(delta))
                 })),
-            }],
+            }]
+            .into_iter()
+            .chain(from_parent.reset_gestures(SliderRowMessage::ResetToTheme))
+            .collect(),
         }
     }
 
@@ -132,6 +137,7 @@ impl PanelNode for SettingSliderRow {
                 | SliderAction::Adjust(_)
                 | SliderAction::Right => NodeAction::None,
             },
+            SliderRowMessage::ResetToTheme => NodeAction::None,
             SliderRowMessage::State(message) => self.state.update(message, parent_state),
         }
     }
@@ -149,7 +155,13 @@ impl CardedNode for SettingSliderRow {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        self.gestures(config, from_parent)
-            .hover_card(self.slider.readout_hover_card(config, clock))
+        self.gestures(config, from_parent).hover_card(
+            self.slider
+                .readout_hover_card(config, clock)
+                .into_iter()
+                .chain(from_parent.sections(|theme_value| {
+                    (self.slider.readout)(theme_value, config.calendar.locale)
+                })),
+        )
     }
 }

@@ -1,0 +1,21 @@
+[package]
+name = "sottomano-shell-themes"
+publish.workspace = true
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+corredo = { path = "../corredo", features = ["chrono", "karaoke", "markup"] }
+sottomano-toml-config = { path = "../toml-config" }
+sottomano-phosphor-icons = { path = "../icons/phosphor" }
+sottomano-compositor-model = { path = "../compositors/model" }
+sottomano-system-readings = { path = "../system-readings" }
+diesel.workspace = true
+iced.workspace = true
+
+[dev-dependencies]
+sottomano-system-readings = { path = "../system-readings", features = ["test-support"] }

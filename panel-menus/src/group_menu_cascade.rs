@@ -12,9 +12,9 @@ use sottomano_panel_nodes::{
         menu_rows::menu_row::{MenuAppearance, configured_nested_menu},
     },
 };
+use sottomano_shell_themes::layer_appearance::LayerAppearance;
 use sottomano_surfaces::{
     indicator_group_identity::IndicatorGroupIdentity, menu_handles::node_key::NodeKey,
-    shell_theme::shell_layer_appearance::LayerAppearance,
 };
 
 use crate::{group_events::GroupEvent, indicator_group_interaction::IndicatorGroupInteraction};

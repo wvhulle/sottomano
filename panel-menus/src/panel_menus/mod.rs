@@ -1,7 +1,7 @@
 pub mod app_launcher_menu_entries;
-pub mod appearance_adoption;
 pub mod menu_routing;
 pub mod panel_alerts;
+pub mod theme_adoption;
 pub mod window_menu_bar;
 
 use sottomano_bottom_end_zone::{

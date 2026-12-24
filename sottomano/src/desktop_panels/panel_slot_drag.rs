@@ -41,7 +41,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             PointerDrag::Dragging(ActiveDrag {
                 item: DraggedPanelSlot::Window { .. },
                 ..
-            }) => settings.notification_settings_group.layer.appearance(),
+            }) => settings.notification_popups_group.layer.appearance(),
             PointerDrag::Dragging(ActiveDrag {
                 item: DraggedPanelSlot::Workspace(_),
                 ..
@@ -51,7 +51,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             PointerDrag::Idle
             | PointerDrag::Pressed(_)
             | PointerDrag::Held { .. }
-            | PointerDrag::Dragging(_) => settings.panel_settings_group.layer.appearance(),
+            | PointerDrag::Dragging(_) => settings.panels_group.layer.appearance(),
         };
         DragView::new(&self.pointer_drag, ghost_layer.frame)
     }
@@ -63,7 +63,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             .panel_menus
             .bottom_start
             .settings
-            .panel_settings_group
+            .panels_group
             .layer
             .appearance();
         PanelSlotContext {
@@ -77,14 +77,14 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                 .panel_menus
                 .bottom_start
                 .settings
-                .panel_settings_group
+                .panels_group
                 .float_offset_px(),
             compositor_window_gaps_px: self
                 .panel_contents
                 .panel_menus
                 .bottom_start
                 .settings
-                .compositor_styling_group
+                .windows_group
                 .app_window_layout()
                 .gaps_px,
             panel_frame_style: panel_appearance.frame,

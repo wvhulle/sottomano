@@ -2,46 +2,59 @@
 
 Bottom panel, left. Settings are saved in the state database, not in the config file.
 
-## Appearance presets
+## Theme
 
 | Indicator | Press | Popup |
 |---|---|---|
-| Frosted dark, Floating glass, Clear dark, Bright office | switch to that look and the matching dark or light mode | description |
+| Clear, Frosted, Floating glass, Office | switch to that theme; discards changed settings | description, changed settings |
 
-<img src="https://sottomano.work/recordings/appearance_looks.webp" srcset="https://sottomano.work/recordings/appearance_looks.webp 2x" alt="Opening the Settings menu over a photo, switching from clear dark to frosted dark and hovering clear dark">
+A theme sets the look of the panels, sidebar, menus, tooltips, notification popups and screen edge shadow, with a dark and a light variant that follow dark mode. A slider or switch changed in those groups applies on top of the theme until a theme is picked. Right-click a changed slider or switch to reset it to the theme value.
+
+<img src="https://sottomano.work/recordings/appearance_looks.webp" srcset="https://sottomano.work/recordings/appearance_looks.webp 2x" alt="Opening the Settings menu over a photo, switching from the Clear theme to Frosted and hovering Clear">
 
 This recording is drawn over a photo by Anastase Maragos on Unsplash; the showcase blurs the photo itself where the compositor would.
 
-## Panel bars
+## Panels
 
 | Indicator | Press | Popup |
 |---|---|---|
-| Disconnected groups, Stay expanded | switch | |
-| Blur background, Drop shadow, Outline | switch | |
-| Opacity, Corner radius, Drop shadow softness, Drop shadow opacity, Outline opacity, Float offset | slider | |
+| Disconnected groups | switch; right-click resets to the theme value | |
+| Stay expanded | switch | |
+| Blur background, Drop shadow, Outline | switch; right-click resets to the theme value | |
+| Opacity, Corner radius, Drop shadow softness, Drop shadow opacity, Outline opacity, Float offset | slider; right-click resets to the theme value | |
 
-## Window list
-
-| Indicator | Press | Popup |
-|---|---|---|
-| Group windows by directory, Cap window titles | switch | |
-
-## Workspace sidebar
+## Sidebar
 
 | Indicator | Press | Popup |
 |---|---|---|
 | Workspaces sidebar | switch: workspaces in a sidebar or in the bottom panel | |
 | Auto-collapse unused workspaces | switch | |
 
-## Notification toasts
+## Tooltips
+
+| Indicator | Press | Popup |
+|---|---|---|
+| Blur background, Drop shadow, Outline | switch; right-click resets to the theme value | |
+| Opacity, Corner radius, Drop shadow softness, Drop shadow opacity, Outline opacity | slider; right-click resets to the theme value | |
+
+## Notification popups
 
 | Indicator | Press | Popup |
 |---|---|---|
 | Toast spatial layout | switch | |
-| Blur background, Drop shadow, Outline | switch | |
-| Opacity, Corner radius, Drop shadow softness, Drop shadow opacity, Outline opacity | slider | |
+| Blur background, Drop shadow, Outline | switch; right-click resets to the theme value | |
+| Opacity, Corner radius, Drop shadow softness, Drop shadow opacity, Outline opacity | slider; right-click resets to the theme value | |
 
-## Window styling
+## Screen edge
+
+The shadow along the top and bottom screen edges, behind the panels.
+
+| Indicator | Press | Popup |
+|---|---|---|
+| Screen edge shadow | switch; right-click resets to the theme value | |
+| Edge shadow opacity, Edge shadow reach | slider; right-click resets to the theme value | |
+
+## Windows
 
 Written as rules for the running compositor; [Compositors](../configuration.md#compositors) shows how to include them.
 
@@ -50,20 +63,23 @@ Written as rules for the running compositor; [Compositors](../configuration.md#c
 | X-ray, Switch heat | switch | |
 | Window corner radius, Window gaps | slider | |
 
-## Screen edge
-
-The shadow along the top and bottom screen edges, behind the panels.
+## Window list
 
 | Indicator | Press | Popup |
 |---|---|---|
-| Screen edge shadow | switch | |
-| Edge shadow opacity, Edge shadow reach | slider | |
+| Group windows by directory, Cap window titles | switch | |
 
-## Panel menus
+## App launcher
 
 | Indicator | Press | Popup |
 |---|---|---|
-| Blur, drop shadow, outline and opacity controls | switch or slider | |
+| Hide apps already open, Sort categories by usage | switch | |
+
+## Menus
+
+| Indicator | Press | Popup |
+|---|---|---|
+| Blur, drop shadow, outline and opacity controls | switch or slider; right-click resets to the theme value | |
 
 ## Menu behaviour
 
@@ -71,21 +87,8 @@ The shadow along the top and bottom screen edges, behind the panels.
 |---|---|---|
 | Accordion menus, Click to open menus, Keep one group open, Submenu connector, Show empty groups | switch | |
 
-## Hover tooltips
-
-| Indicator | Press | Popup |
-|---|---|---|
-| Blur background, Drop shadow, Outline | switch | |
-| Opacity, Corner radius, Drop shadow softness, Drop shadow opacity, Outline opacity | slider | |
-
 ## App menu bar
 
 | Indicator | Press | Popup |
 |---|---|---|
 | App menus in panel, One panel button per menu | switch; see [Menu bar](menu-bar.md) | |
-
-## App launcher
-
-| Indicator | Press | Popup |
-|---|---|---|
-| Hide apps already open, Sort categories by usage | switch | |

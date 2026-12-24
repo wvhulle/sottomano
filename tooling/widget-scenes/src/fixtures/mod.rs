@@ -59,7 +59,6 @@ pub fn unchanging() -> Vec<ShowcaseMessage> {
     Vec::new()
 }
 pub mod app_launcher;
-pub mod appearance_presets;
 pub mod apptainer_containers;
 pub mod audio;
 pub mod bundled_app_icons;
@@ -93,6 +92,7 @@ pub mod shell_settings;
 pub mod steam_client;
 pub mod systemd_service_units;
 pub mod tailnet;
+pub mod theme_group;
 pub mod virtual_machines;
 pub mod virtualbox_machines;
 pub mod vmware_machines;

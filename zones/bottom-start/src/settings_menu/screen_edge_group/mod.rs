@@ -16,11 +16,15 @@ use sottomano_panel_nodes::{
         slider_control::{ControlMessage, SliderControl},
         toggle_control::SwitchPresses,
     },
-    screen_edge_shadow_store::{self, StoredScreenEdgeShadow},
     setting_rows::{
+        SettingOrigin,
         setting_slider_row::{SettingSliderRow, SliderRowMessage},
         setting_switch_row::{SettingSwitchRow, SwitchRowFromParent, SwitchRowMessage},
     },
+};
+use sottomano_shell_themes::{
+    shell_appearance::ScreenEdgeShadow, shell_themes::ShellTheme,
+    theme_overrides::EdgeShadowOverrides, theme_store,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::logged_failure_task, clock::Clock},
@@ -37,7 +41,11 @@ pub enum ScreenEdgeMessage {
     EdgeShadow(SwitchRowMessage),
     EdgeShadowOpacity(SliderRowMessage),
     EdgeShadowReach(SliderRowMessage),
-    Adopted(StoredScreenEdgeShadow),
+    ThemeShadowChanged {
+        theme: ShellTheme,
+        theme_shadow: ScreenEdgeShadow,
+    },
+    OverridesAdopted(EdgeShadowOverrides),
     State(NodeStateMessage),
 }
 
@@ -48,7 +56,9 @@ impl From<NodeStateMessage> for ScreenEdgeMessage {
 }
 
 pub struct ScreenEdgeGroup {
-    pub visibility: EdgeShadowVisibility,
+    pub theme: ShellTheme,
+    pub theme_shadow: ScreenEdgeShadow,
+    pub overrides: EdgeShadowOverrides,
     pub edge_shadow: SettingSwitchRow<EdgeShadowVisibility>,
     pub edge_shadow_opacity: SettingSliderRow,
     pub edge_shadow_reach: SettingSliderRow,
@@ -67,7 +77,9 @@ impl Default for ScreenEdgeGroup {
         let opacity_percent_range = EdgeShadowShape::OPACITY_RANGE.start() * PERCENT_PER_UNIT
             ..=EdgeShadowShape::OPACITY_RANGE.end() * PERCENT_PER_UNIT;
         let mut screen_edge_group = Self {
-            visibility: EdgeShadowVisibility::default(),
+            theme: ShellTheme::default(),
+            theme_shadow: ScreenEdgeShadow::default(),
+            overrides: EdgeShadowOverrides::default(),
             edge_shadow: SettingSwitchRow {
                 name: EDGE_SHADOW_NAME,
                 glyph: |_| Phosphor::SelectionBackground(Weight::Regular),
@@ -97,16 +109,12 @@ impl Default for ScreenEdgeGroup {
             ),
             state,
         };
-        screen_edge_group.adopt_stored(StoredScreenEdgeShadow::default());
+        screen_edge_group.resample_sliders();
         screen_edge_group
     }
 }
 
 impl ScreenEdgeGroup {
-    pub fn load() -> Task<ScreenEdgeMessage> {
-        Task::perform(screen_edge_shadow_store::load(), ScreenEdgeMessage::Adopted)
-    }
-
     #[must_use]
     pub fn edge_shadow_shape(&self) -> EdgeShadowShape {
         EdgeShadowShape {
@@ -130,7 +138,7 @@ impl ScreenEdgeGroup {
     pub fn edge_shadow_look(&self, palette: &Palette) -> EdgeShadowLook {
         let background = palette.background.to_rgba8();
         EdgeShadowLook {
-            visibility: self.visibility,
+            visibility: self.visibility(),
             shape: self.edge_shadow_shape(),
             tint: EdgeShadowTint {
                 red: background.r,
@@ -141,30 +149,65 @@ impl ScreenEdgeGroup {
     }
 
     #[must_use]
-    pub fn stored_shadow(&self) -> StoredScreenEdgeShadow {
-        StoredScreenEdgeShadow {
-            visibility: self.visibility,
+    pub fn visibility(&self) -> EdgeShadowVisibility {
+        self.overrides
+            .visibility
+            .resolved(self.theme_shadow.visibility)
+    }
+
+    #[must_use]
+    pub fn screen_edge_shadow(&self) -> ScreenEdgeShadow {
+        ScreenEdgeShadow {
+            visibility: self.visibility(),
             shape: self.edge_shadow_shape(),
         }
     }
 
-    fn adopt_stored(&mut self, stored: StoredScreenEdgeShadow) {
-        self.visibility = stored.visibility;
+    fn resample_sliders(&mut self) {
+        let resolved = self.overrides.applied_to(self.theme_shadow);
         self.edge_shadow_opacity
             .slider
             .update(ControlMessage::Sample(
-                stored.shape.opacity * PERCENT_PER_UNIT,
+                resolved.shape.opacity * PERCENT_PER_UNIT,
             ));
         self.edge_shadow_reach
             .slider
-            .update(ControlMessage::Sample(stored.shape.reach_px));
+            .update(ControlMessage::Sample(resolved.shape.reach_px));
     }
 
-    fn persisted_stored(&self) -> NodeAction<ScreenEdgeMessage> {
+    fn persisted_overrides(&mut self) -> NodeAction<ScreenEdgeMessage> {
+        self.resample_sliders();
         NodeAction::Run(logged_failure_task(
-            "screen edge shadow: save".to_owned(),
-            screen_edge_shadow_store::save(self.stored_shadow()),
+            "screen edge shadow overrides: save".to_owned(),
+            theme_store::save_edge_shadow_overrides(self.overrides),
         ))
+    }
+
+    fn edge_shadow_input(&self) -> SwitchRowFromParent<EdgeShadowVisibility> {
+        SwitchRowFromParent {
+            setting: self.visibility(),
+            origin: SettingOrigin::themed(
+                self.theme,
+                self.overrides.visibility,
+                self.theme_shadow.visibility,
+            ),
+        }
+    }
+
+    fn opacity_origin(&self) -> SettingOrigin<f32> {
+        SettingOrigin::themed(
+            self.theme,
+            self.overrides.opacity,
+            self.theme_shadow.shape.opacity * PERCENT_PER_UNIT,
+        )
+    }
+
+    fn reach_origin(&self) -> SettingOrigin<f32> {
+        SettingOrigin::themed(
+            self.theme,
+            self.overrides.reach_px,
+            self.theme_shadow.shape.reach_px,
+        )
     }
 
     fn persist_committed(
@@ -173,7 +216,7 @@ impl ScreenEdgeGroup {
         lift: fn(SliderRowMessage) -> ScreenEdgeMessage,
     ) -> NodeAction<ScreenEdgeMessage> {
         NodeAction::Run(
-            Task::future(screen_edge_shadow_store::save(self.stored_shadow())).map(
+            Task::future(theme_store::save_edge_shadow_overrides(self.overrides)).map(
                 move |store_outcome| {
                     lift(SliderRowMessage::Control(ControlMessage::persisted(
                         value,
@@ -194,27 +237,19 @@ impl ScreenEdgeGroup {
         vec![
             self.edge_shadow.state.menu_item(
                 self.edge_shadow
-                    .view(
-                        config,
-                        clock,
-                        place,
-                        SwitchRowFromParent {
-                            setting: self.visibility,
-                        },
-                        &self.state,
-                    )
+                    .view(config, clock, place, self.edge_shadow_input(), &self.state)
                     .map(ScreenEdgeMessage::EdgeShadow),
                 &self.state,
             ),
             self.edge_shadow_opacity.state.menu_item(
                 self.edge_shadow_opacity
-                    .view(config, clock, place, (), &self.state)
+                    .view(config, clock, place, self.opacity_origin(), &self.state)
                     .map(ScreenEdgeMessage::EdgeShadowOpacity),
                 &self.state,
             ),
             self.edge_shadow_reach.state.menu_item(
                 self.edge_shadow_reach
-                    .view(config, clock, place, (), &self.state)
+                    .view(config, clock, place, self.reach_origin(), &self.state)
                     .map(ScreenEdgeMessage::EdgeShadowReach),
                 &self.state,
             ),
@@ -268,18 +303,20 @@ impl ScreenEdgeGroup {
             name if *name == self.edge_shadow.name() => Some(self.edge_shadow.hover_card(
                 config,
                 clock,
-                SwitchRowFromParent {
-                    setting: self.visibility,
-                },
+                self.edge_shadow_input(),
                 &self.state,
             )),
-            name if *name == self.edge_shadow_opacity.name() => Some(
-                self.edge_shadow_opacity
-                    .hover_card(config, clock, (), &self.state),
-            ),
+            name if *name == self.edge_shadow_opacity.name() => {
+                Some(self.edge_shadow_opacity.hover_card(
+                    config,
+                    clock,
+                    self.opacity_origin(),
+                    &self.state,
+                ))
+            }
             name if *name == self.edge_shadow_reach.name() => Some(
                 self.edge_shadow_reach
-                    .hover_card(config, clock, (), &self.state),
+                    .hover_card(config, clock, self.reach_origin(), &self.state),
             ),
             _ => None,
         }

@@ -1,13 +1,16 @@
 use iced::Task;
+use sottomano_bottom_start_zone::settings_menu::{
+    menu_routing::SettingsMenuMessage, theme_group::ThemeGroupMessage,
+};
 use sottomano_panel_menus::{
     indicator_group_interaction::IndicatorGroupInteraction,
     panel_menus::menu_routing::PanelMenusMessage,
 };
 use sottomano_panel_nodes::{
-    appearance_presets::AppearancePreset,
     group_indicators::node_tree::{NodeStateChange, NodeStateMessage, NodeTarget},
     group_menus::group_menu_state::{GroupMenuMessage, GroupMenuPin, PanelPin, PanelPinDuration},
 };
+use sottomano_shell_themes::shell_themes::ShellTheme;
 use sottomano_surfaces::{
     hover_cards::{HoverTarget, PopupMessage},
     menu_handles::node_key::NodeKey,
@@ -36,9 +39,10 @@ impl ShowcaseState {
                     self.group
                         .interact(group_interaction, &self.config, self.clock);
                 if let Some(scheme) = self.group.color_scheme()
-                    && scheme != self.appearance.scheme
+                    && scheme != self.scheme
                 {
-                    self.appearance.scheme = scheme;
+                    self.scheme = scheme;
+                    self.appearance = self.shell_theme.appearance(scheme);
                     self.config.theme.palette = scheme_palette(&self.config, scheme);
                 }
                 interaction_task
@@ -128,12 +132,15 @@ impl ShowcaseState {
 }
 
 impl ShowcaseState {
-    pub(super) fn apply_appearance_preset(
-        &mut self,
-        preset: AppearancePreset,
-    ) -> Task<ShowcaseMessage> {
-        self.appearance = preset.applied_to(self.appearance);
-        self.config.theme.palette = scheme_palette(&self.config, self.appearance.scheme);
-        Task::none()
+    pub(super) fn choose_shell_theme(&mut self, theme: ShellTheme) -> Task<ShowcaseMessage> {
+        self.shell_theme = theme;
+        self.appearance = theme.appearance(self.scheme);
+        self.group.interact(
+            IndicatorGroupInteraction::PanelMenus(PanelMenusMessage::from(
+                SettingsMenuMessage::Theme(ThemeGroupMessage::Selected(theme)),
+            )),
+            &self.config,
+            self.clock,
+        )
     }
 }

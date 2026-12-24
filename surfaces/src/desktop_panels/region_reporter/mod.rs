@@ -16,25 +16,9 @@ use iced::{
     window,
 };
 use iced_exwlshell::{BlurRegions, InputRegionActions, IntoRegionAction, reexport::BlurRegion};
+use sottomano_shell_themes::layer_appearance::BackdropBlur;
 
 use self::rounded_corner_rows::rounded_blur_rows;
-
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub enum BackdropBlur {
-    Blurred,
-    #[default]
-    Clear,
-}
-
-impl BackdropBlur {
-    #[must_use]
-    pub const fn toggled(self) -> Self {
-        match self {
-            BackdropBlur::Blurred => BackdropBlur::Clear,
-            BackdropBlur::Clear => BackdropBlur::Blurred,
-        }
-    }
-}
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum PointerInput {

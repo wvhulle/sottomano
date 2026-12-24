@@ -98,7 +98,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             .panel_menus
             .bottom_start
             .settings
-            .panel_settings_group
+            .panels_group
             .float_offset_px();
         let origin = Vector::new(-float, -float);
         let on_edge = |position, content| {

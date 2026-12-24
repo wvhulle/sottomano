@@ -81,7 +81,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                         .panel_menus
                         .bottom_start
                         .settings
-                        .compositor_styling_group
+                        .windows_group
                         .app_window_layout(),
                     *workspace,
                     &self.workspace_switcher.captured_window_images,

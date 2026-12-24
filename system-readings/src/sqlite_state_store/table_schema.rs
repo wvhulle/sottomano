@@ -13,16 +13,11 @@ diesel::table! {
         window_corner_radius_px -> Float,
         window_gaps_px -> Float,
         shell_blur_depth -> Text,
-        panel_groups_disconnected -> Integer,
         panel_groups_auto_collapse -> Integer,
-        panel_float_offset_px -> Float,
         menu_layout -> Text,
         menu_reveal_trigger -> Text,
         menu_open_limit -> Text,
         submenu_connector -> Text,
-        edge_shadow_shown -> Integer,
-        edge_shadow_opacity -> Float,
-        edge_shadow_reach_px -> Float,
         empty_menu_groups_shown -> Integer,
     }
 }
@@ -74,16 +69,16 @@ diesel::table! {
 }
 
 diesel::table! {
-    layer_styles (layer_name) {
+    layer_overrides (layer_name) {
         layer_name -> Text,
-        opacity -> Float,
-        corner_radius_px -> Float,
-        backdrop_blurred -> Integer,
-        shadow_cast -> Integer,
-        shadow_softness_px -> Float,
-        shadow_opacity -> Float,
-        outline_drawn -> Integer,
-        outline_opacity -> Float,
+        opacity -> Nullable<Float>,
+        corner_radius_px -> Nullable<Float>,
+        backdrop_blur -> Nullable<Text>,
+        shadow_casting -> Nullable<Text>,
+        shadow_softness_px -> Nullable<Float>,
+        shadow_opacity -> Nullable<Float>,
+        outline_tracing -> Nullable<Text>,
+        outline_opacity -> Nullable<Float>,
     }
 }
 
@@ -153,5 +148,17 @@ diesel::table! {
         window_id -> BigInt,
         app_id -> Text,
         project_root -> Binary,
+    }
+}
+
+diesel::table! {
+    theme_selection (id) {
+        id -> Integer,
+        shell_theme -> Text,
+        group_framing -> Nullable<Text>,
+        float_offset_px -> Nullable<Float>,
+        edge_shadow_visibility -> Nullable<Text>,
+        edge_shadow_opacity -> Nullable<Float>,
+        edge_shadow_reach_px -> Nullable<Float>,
     }
 }

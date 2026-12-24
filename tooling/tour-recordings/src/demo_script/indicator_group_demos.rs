@@ -29,16 +29,10 @@ pub(super) const APPEARANCE_LOOKS: Demo = Demo {
     scene: &indicator_group_scenes::APPEARANCE_LOOKS,
     script: &[
         Step::Press(HoverTarget::Node(NodeKey::Menu(GroupMenuTopic::Settings))),
-        Step::PressText("Appearance presets"),
-        Step::Hover(indicator_row(
-            IndicatorGroupFamily::AppearancePresets,
-            "Frosted dark",
-        )),
-        Step::PressText("Frosted dark"),
-        Step::Hover(indicator_row(
-            IndicatorGroupFamily::AppearancePresets,
-            "Clear dark",
-        )),
+        Step::PressText("Theme"),
+        Step::Hover(indicator_row(IndicatorGroupFamily::Theme, "Frosted")),
+        Step::PressText("Frosted"),
+        Step::Hover(indicator_row(IndicatorGroupFamily::Theme, "Clear")),
         Step::RestFor(Duration::from_millis(600)),
     ],
 };

@@ -1,20 +1,9 @@
+use sottomano_shell_themes::shell_appearance::PanelGroupFraming;
+use sottomano_surfaces::background_runtime::sqlite_singleton_flag::{
+    SingletonFlag, SingletonFlagState,
+};
+
 use crate::group_indicators::toggle_control::SwitchPosition;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum PanelGroupFraming {
-    Joined,
-    Disconnected,
-}
-
-impl PanelGroupFraming {
-    #[must_use]
-    pub const fn toggled(self) -> Self {
-        match self {
-            PanelGroupFraming::Joined => PanelGroupFraming::Disconnected,
-            PanelGroupFraming::Disconnected => PanelGroupFraming::Joined,
-        }
-    }
-}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GroupCollapsing {
@@ -32,21 +21,10 @@ impl GroupCollapsing {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct PanelLayout {
-    pub group_framing: PanelGroupFraming,
-    pub group_collapsing: GroupCollapsing,
-    pub float_offset_px: f32,
-}
-
-impl Default for PanelLayout {
-    fn default() -> Self {
-        Self {
-            group_framing: PanelGroupFraming::Joined,
-            group_collapsing: GroupCollapsing::OnFocusLoss,
-            float_offset_px: 0.0,
-        }
-    }
+impl SingletonFlagState for GroupCollapsing {
+    const STORED_FLAG: SingletonFlag = SingletonFlag::PanelGroupsAutoCollapse;
+    const STORED_AS_SET: Self = GroupCollapsing::OnFocusLoss;
+    const STORED_AS_CLEARED: Self = GroupCollapsing::StayExpanded;
 }
 
 impl From<PanelGroupFraming> for SwitchPosition {

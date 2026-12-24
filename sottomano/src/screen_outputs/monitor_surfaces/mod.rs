@@ -232,7 +232,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             .panel_menus
             .bottom_start
             .settings
-            .panel_settings_group
+            .panels_group
             .float_offset_px()
             + thickness)
             .ceil() as i32

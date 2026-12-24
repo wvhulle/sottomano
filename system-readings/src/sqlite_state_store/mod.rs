@@ -17,6 +17,13 @@ use crate::{
 };
 
 #[derive(Debug, thiserror::Error)]
+#[error("stored {column} {stored:?} names no known variant")]
+pub struct UnknownStoredName {
+    pub column: &'static str,
+    pub stored: String,
+}
+
+#[derive(Debug, thiserror::Error)]
 pub enum StoreError {
     #[error("no state directory")]
     MissingStateDirectory,
@@ -38,6 +45,8 @@ pub enum StoreError {
     UnknownProfile(#[from] UnknownProfile),
     #[error("{0}")]
     UnknownIdleAction(#[from] UnknownIdleAction),
+    #[error("{0}")]
+    UnknownStoredName(#[from] UnknownStoredName),
     #[error("state store path {} is not unicode", .0.display())]
     NonUnicodePath(PathBuf),
     #[error("{0}")]

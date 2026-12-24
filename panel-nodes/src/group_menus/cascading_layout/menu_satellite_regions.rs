@@ -1,8 +1,7 @@
 use corredo::popovers::{NotchedPanelRegions, PublishedRegions, SatelliteRole};
 use iced::border::Radius;
-use sottomano_surfaces::desktop_panels::region_reporter::{
-    BackdropBlur, PointerInput, RegionRoles,
-};
+use sottomano_shell_themes::layer_appearance::BackdropBlur;
+use sottomano_surfaces::desktop_panels::region_reporter::{PointerInput, RegionRoles};
 
 #[derive(Debug, Clone, Copy)]
 pub struct SatelliteBlur {

@@ -18,6 +18,7 @@ use sottomano_surfaces::{
 };
 use sottomano_toml_config::Config;
 
+use super::SettingOrigin;
 use crate::group_indicators::{
     indicator_controls::indicator_toggle_switch,
     node_tree::{
@@ -37,11 +38,13 @@ pub struct SettingSwitchRow<Setting> {
 #[derive(Clone, Copy)]
 pub struct SwitchRowFromParent<Setting> {
     pub setting: Setting,
+    pub origin: SettingOrigin<Setting>,
 }
 
 #[derive(Debug, Clone)]
 pub enum SwitchRowMessage {
     Pressed,
+    ResetToTheme,
     State(NodeStateMessage),
 }
 
@@ -123,7 +126,7 @@ impl<Setting: Copy + Into<SwitchPosition>> PanelNode for SettingSwitchRow<Settin
     ) -> NodeGestures<'node, SwitchRowMessage> {
         let position: SwitchPosition = input.setting.into();
         NodeGestures {
-            gestures: vec![NodeGesture {
+            gestures: [NodeGesture {
                 gesture: MouseGesture::LeftClick,
                 does: Cow::Borrowed(match position {
                     SwitchPosition::On => self.presses.turning_off,
@@ -133,7 +136,10 @@ impl<Setting: Copy + Into<SwitchPosition>> PanelNode for SettingSwitchRow<Settin
                     position,
                     message: SwitchRowMessage::Pressed,
                 },
-            }],
+            }]
+            .into_iter()
+            .chain(input.origin.reset_gestures(SwitchRowMessage::ResetToTheme))
+            .collect(),
         }
     }
 
@@ -145,7 +151,7 @@ impl<Setting: Copy + Into<SwitchPosition>> PanelNode for SettingSwitchRow<Settin
         parent_state: &GroupState,
     ) -> NodeAction<SwitchRowMessage> {
         match message {
-            SwitchRowMessage::Pressed => NodeAction::None,
+            SwitchRowMessage::Pressed | SwitchRowMessage::ResetToTheme => NodeAction::None,
             SwitchRowMessage::State(message) => self.state.update(message, parent_state),
         }
     }
@@ -163,6 +169,13 @@ impl<Setting: Copy + Into<SwitchPosition>> CardedNode for SettingSwitchRow<Setti
         input: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        self.gestures(config, input).hover_card(Vec::new())
+        self.gestures(config, input)
+            .hover_card(input.origin.sections(|theme_setting| {
+                let theme_position: SwitchPosition = theme_setting.into();
+                match theme_position {
+                    SwitchPosition::On => "on".to_owned(),
+                    SwitchPosition::Off => "off".to_owned(),
+                }
+            }))
     }
 }

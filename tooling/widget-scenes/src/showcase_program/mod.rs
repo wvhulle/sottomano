@@ -17,9 +17,9 @@ use iced::{
 };
 use iced_exwlshell::SurfaceRegionsCollector;
 use iced_test::program::{Preset, Program};
-use sottomano_panel_nodes::{
-    appearance_presets::ShellAppearance,
-    group_menus::group_menu_state::{GroupMenuMessage, NodeStates},
+use sottomano_panel_nodes::group_menus::group_menu_state::{GroupMenuMessage, NodeStates};
+use sottomano_shell_themes::{
+    palette_theme::palette_theme, shell_appearance::ShellAppearance, shell_themes::ShellTheme,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -31,10 +31,7 @@ use sottomano_surfaces::{
         toast_messages::{NotificationMessage, ToastPreferenceMessage},
         toast_preferences::AlertSound,
     },
-    shell_theme::{
-        configured_theme::configured_theme,
-        themed_text::{point_generic_font_families_at, resolved_font_faces},
-    },
+    shell_theme::themed_text::{point_generic_font_families_at, resolved_font_faces},
 };
 use sottomano_system_readings::{
     desktop_windows_apps::desktop_entries::DesktopEntries,
@@ -131,6 +128,8 @@ pub struct ShowcaseState {
     scene: &'static Scene,
     config: Config,
     appearance: ShellAppearance,
+    scheme: ColorMode,
+    shell_theme: ShellTheme,
     icon_catalog: IconCatalog,
     desktop_entries: DesktopEntries,
     favicons: Favicons,
@@ -161,7 +160,8 @@ impl ShowcaseState {
     ) -> (Self, Task<ShowcaseMessage>) {
         let appearance = recorded_look();
         let mut config = config.clone();
-        config.theme.palette = scheme_palette(&config, appearance.scheme);
+        let scheme = ColorMode::Dark;
+        config.theme.palette = scheme_palette(&config, scheme);
         let config = &config;
         point_generic_font_families_at(&config.theme);
         let hover_card = HoverCardHost::default();
@@ -206,6 +206,8 @@ impl ShowcaseState {
             scene,
             config: config.clone(),
             appearance,
+            scheme,
+            shell_theme: ShellTheme::Clear,
             icon_catalog: IconCatalog::default(),
             desktop_entries: DesktopEntries::default(),
             favicons: Favicons::default(),
@@ -233,9 +235,7 @@ impl ShowcaseState {
                 Task::none()
             }
             ShowcaseMessage::Notification(message) => self.update_notification(message),
-            ShowcaseMessage::AppearancePresetApplied(preset) => {
-                self.apply_appearance_preset(preset)
-            }
+            ShowcaseMessage::ShellThemeChosen(theme) => self.choose_shell_theme(theme),
             delivery => self.group.update(delivery, &self.config, self.clock),
         }
     }
@@ -340,7 +340,7 @@ impl Program for ShowcaseProgram {
     }
 
     fn theme(&self, state: &ShowcaseState, _window: window::Id) -> Option<Theme> {
-        Some(configured_theme(&state.config.theme.palette))
+        Some(palette_theme(&state.config.theme.palette))
     }
 
     fn style(&self, _state: &ShowcaseState, theme: &Theme) -> Style {

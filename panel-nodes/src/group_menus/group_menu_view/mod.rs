@@ -10,6 +10,7 @@ use iced::{
     Alignment, Background, Border, Element, Length,
     widget::{container, row, stack},
 };
+use sottomano_shell_themes::layer_appearance::LayerAppearance;
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::{icon_glyph::IconGlyph, phosphor::Phosphor},
@@ -23,8 +24,7 @@ use sottomano_surfaces::{
     icon_catalog::{icon_handle::IconHandle, window_icons::WindowAssets},
     menu_handles::node_key::NodeKey,
     shell_theme::{
-        engaged_looks::status_glyph, shell_layer_appearance::LayerAppearance,
-        status_look::StatusLook, themed_text::hint_letter_text,
+        engaged_looks::status_glyph, status_look::StatusLook, themed_text::hint_letter_text,
     },
 };
 use sottomano_toml_config::{Config, group_menus::MenuHintTrigger, severity::Severity};

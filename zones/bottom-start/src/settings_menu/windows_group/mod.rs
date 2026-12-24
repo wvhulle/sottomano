@@ -37,7 +37,7 @@ use sottomano_system_commands::compositor_rule_files::{
 use sottomano_system_readings::sqlite_state_store::StoreError;
 use sottomano_toml_config::Config;
 
-use crate::settings_menu::compositor_styling_group::switch_heat_borders::{
+use crate::settings_menu::windows_group::switch_heat_borders::{
     SwitchHeatBorders, SwitchHeatVisibility,
 };
 
@@ -45,7 +45,7 @@ const XRAY_NAME: &str = "X-ray";
 const SWITCH_HEAT_NAME: &str = "Switch heat";
 
 #[derive(Debug, Clone)]
-pub enum CompositorStylingMessage {
+pub enum WindowsMessage {
     CornerRadius(SliderRowMessage),
     Gaps(SliderRowMessage),
     Xray(SwitchRowMessage),
@@ -59,9 +59,9 @@ pub enum CompositorStylingMessage {
     State(NodeStateMessage),
 }
 
-impl From<NodeStateMessage> for CompositorStylingMessage {
+impl From<NodeStateMessage> for WindowsMessage {
     fn from(message: NodeStateMessage) -> Self {
-        CompositorStylingMessage::State(message)
+        WindowsMessage::State(message)
     }
 }
 
@@ -72,20 +72,20 @@ pub(super) enum CommittedSlider {
 }
 
 impl CommittedSlider {
-    fn persisted(self, write_outcome: Result<(), ControlWriteFailure>) -> CompositorStylingMessage {
+    fn persisted(self, write_outcome: Result<(), ControlWriteFailure>) -> WindowsMessage {
         match self {
-            Self::CornerRadius(value) => CompositorStylingMessage::CornerRadius(
-                SliderRowMessage::Control(ControlMessage::Persisted {
+            Self::CornerRadius(value) => {
+                WindowsMessage::CornerRadius(SliderRowMessage::Control(ControlMessage::Persisted {
                     value,
                     write_outcome,
-                }),
-            ),
-            Self::Gaps(value) => CompositorStylingMessage::Gaps(SliderRowMessage::Control(
-                ControlMessage::Persisted {
+                }))
+            }
+            Self::Gaps(value) => {
+                WindowsMessage::Gaps(SliderRowMessage::Control(ControlMessage::Persisted {
                     value,
                     write_outcome,
-                },
-            )),
+                }))
+            }
         }
     }
 }
@@ -106,13 +106,11 @@ fn written_outcome(written: Result<(), StoreError>) -> Result<(), ControlWriteFa
     })
 }
 
-fn followed_rules_save(
-    saved: Result<SaveStep, RulesSaveError>,
-) -> NodeAction<CompositorStylingMessage> {
+fn followed_rules_save(saved: Result<SaveStep, RulesSaveError>) -> NodeAction<WindowsMessage> {
     match saved {
         Ok(SaveStep::StartWrite(rules_write)) => NodeAction::Run(Task::perform(
             rules_write.run(),
-            CompositorStylingMessage::RulesWritten,
+            WindowsMessage::RulesWritten,
         )),
         Ok(SaveStep::Render(rendering)) => {
             NodeAction::Shell(ShellRequest::RenderCompositorRules(rendering))
@@ -125,7 +123,7 @@ fn followed_rules_save(
     }
 }
 
-pub struct CompositorStylingGroup {
+pub struct WindowsGroup {
     pub rules_file: CompositorRulesFile,
     pub blur_depth: ShellBlurDepth,
     pub corner_radius: SettingSliderRow,
@@ -137,19 +135,17 @@ pub struct CompositorStylingGroup {
     pub state: GroupState,
 }
 
-impl CompositorStylingGroup {
+impl WindowsGroup {
     #[must_use]
     pub fn new(rules_file: CompositorRulesFile) -> Self {
         let defaults = CompositorStyling::default();
-        let state = GroupState::from(IndicatorGroupIdentity::sole(
-            IndicatorGroupFamily::CompositorStyling,
-        ));
+        let state = GroupState::from(IndicatorGroupIdentity::sole(IndicatorGroupFamily::Windows));
         let slider_row = |slider: SliderControl| SettingSliderRow {
             state: IndicatorState::from(state.row_key(&NodeName::Named(slider.name.clone()))),
             slider,
         };
         let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
-        let mut compositor_styling_group = Self {
+        let mut windows_group = Self {
             rules_file,
             blur_depth: defaults.blur_depth,
             corner_radius: slider_row(
@@ -193,16 +189,16 @@ impl CompositorStylingGroup {
             window_tagging: CompositorFeatureSupport::Missing,
             state,
         };
-        compositor_styling_group.adopt_styling(defaults);
-        compositor_styling_group
+        windows_group.adopt_styling(defaults);
+        windows_group
     }
 
-    pub fn load(&self) -> Task<CompositorStylingMessage> {
+    pub fn load(&self) -> Task<WindowsMessage> {
         Task::batch([
             SwitchHeatBorders::load(),
             Task::perform(
                 sqlite_compositor_styling::load(),
-                CompositorStylingMessage::StylingLoaded,
+                WindowsMessage::StylingLoaded,
             ),
         ])
     }
@@ -271,7 +267,7 @@ impl CompositorStylingGroup {
         compositor: &CompositorWindowState,
         heat_level_borders: impl FnOnce() -> Vec<HeatLevelBorder>,
         window_heat: impl Fn(WindowId) -> WindowHeat,
-    ) -> NodeAction<CompositorStylingMessage> {
+    ) -> NodeAction<WindowsMessage> {
         let styling = self.requested_styling();
         let trigger_saved = self
             .rules_file
@@ -310,7 +306,7 @@ impl CompositorStylingGroup {
     pub(super) fn adopt_loaded_styling(
         &mut self,
         styling: CompositorStyling,
-    ) -> NodeAction<CompositorStylingMessage> {
+    ) -> NodeAction<WindowsMessage> {
         self.adopt_styling(styling);
         let saved = self.rules_file.styling_loaded(styling);
         followed_rules_save(saved)
@@ -319,14 +315,14 @@ impl CompositorStylingGroup {
     pub(super) fn adopt_modifier_bind_support(
         &mut self,
         modifier_bind_support: ModifierBindSupport,
-    ) -> NodeAction<CompositorStylingMessage> {
+    ) -> NodeAction<WindowsMessage> {
         let saved = self
             .rules_file
             .adopt_modifier_bind_support(self.requested_styling(), modifier_bind_support);
         followed_rules_save(saved)
     }
 
-    pub(super) fn save_rules(&mut self) -> NodeAction<CompositorStylingMessage> {
+    pub(super) fn save_rules(&mut self) -> NodeAction<WindowsMessage> {
         let saved = self.rules_file.save(self.requested_styling());
         followed_rules_save(saved)
     }
@@ -334,7 +330,7 @@ impl CompositorStylingGroup {
     pub(super) fn adopt_rendered_rules(
         &mut self,
         rendered: Result<String, String>,
-    ) -> NodeAction<CompositorStylingMessage> {
+    ) -> NodeAction<WindowsMessage> {
         let saved = self.rules_file.adopt_rendered(rendered);
         followed_rules_save(saved)
     }
@@ -342,7 +338,7 @@ impl CompositorStylingGroup {
     pub(super) fn persist_committed_slider(
         &mut self,
         committed: CommittedSlider,
-    ) -> NodeAction<CompositorStylingMessage> {
+    ) -> NodeAction<WindowsMessage> {
         let layout_saved = Task::perform(
             sqlite_compositor_styling::save_layout(self.requested_layout()),
             move |written| committed.persisted(written_outcome(written)),
@@ -353,7 +349,7 @@ impl CompositorStylingGroup {
     pub(super) fn finish_rules_write(
         &mut self,
         written: Result<(), io::ErrorKind>,
-    ) -> NodeAction<CompositorStylingMessage> {
+    ) -> NodeAction<WindowsMessage> {
         let reloaded = match written {
             Ok(()) => NodeAction::Shell(ShellRequest::CompositorLogged(
                 CompositorRequest::ReloadConfig,

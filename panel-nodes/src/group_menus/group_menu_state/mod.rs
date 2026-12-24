@@ -2,6 +2,7 @@ use std::time::{Duration, Instant};
 
 use corredo::popovers::{NestedMenuAction, NestedMenuPresentation};
 use iced::Task;
+use sottomano_shell_themes::layer_appearance::ShellLayer;
 pub use sottomano_surfaces::menu_handles::{
     group_menu_topic::GroupMenuTopic,
     menu_pins::{GroupMenuPin, PanelPin, PanelPinDuration},
@@ -13,7 +14,6 @@ use sottomano_surfaces::{
     hover_cards::IndicatorKey,
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity},
     menu_handles::node_key::NodeKey,
-    shell_theme::shell_layer_appearance::ShellLayer,
 };
 use sottomano_toml_config::Config;
 
@@ -130,9 +130,8 @@ pub struct NodeStates {
 
 impl Default for NodeStates {
     fn default() -> Self {
-        let settings_state = GroupState::from(IndicatorGroupIdentity::sole(
-            IndicatorGroupFamily::GroupMenuSettings,
-        ));
+        let settings_state =
+            GroupState::from(IndicatorGroupIdentity::sole(IndicatorGroupFamily::Menus));
         Self {
             layer: LayerAppearanceControls::new(ShellLayer::Menus, &settings_state),
             settings_state,
@@ -153,7 +152,6 @@ impl Default for NodeStates {
 impl NodeStates {
     pub fn load() -> Task<GroupMenuMessage> {
         Task::batch([
-            LayerAppearanceControls::load(ShellLayer::Menus).map(GroupMenuMessage::Appearance),
             Task::perform(
                 sqlite_group_menu_presentation::load(),
                 GroupMenuMessage::PresentationLoaded,

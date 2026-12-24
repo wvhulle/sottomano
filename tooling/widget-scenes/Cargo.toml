@@ -13,6 +13,7 @@ gamepad-steer-proxy.workspace = true
 gamepad-steer-playstation.workspace = true
 thiserror.workspace = true
 sottomano-app-integration = { path = "../../app-integration" }
+sottomano-shell-themes = { path = "../../shell-themes" }
 sottomano-surfaces = { path = "../../surfaces" }
 sottomano-system-ids = { path = "../../system-ids" }
 sottomano-toml-config = { path = "../../toml-config" }

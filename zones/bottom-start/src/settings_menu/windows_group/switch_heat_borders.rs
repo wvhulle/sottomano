@@ -22,7 +22,7 @@ use sottomano_system_commands::compositor_rule_files::{
 };
 use sottomano_toml_config::theme::palette::Palette;
 
-use crate::settings_menu::compositor_styling_group::CompositorStylingMessage;
+use crate::settings_menu::windows_group::WindowsMessage;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum SwitchHeatVisibility {
@@ -61,10 +61,10 @@ pub struct SwitchHeatBorders {
 }
 
 impl SwitchHeatBorders {
-    pub(super) fn load() -> Task<CompositorStylingMessage> {
+    pub(super) fn load() -> Task<WindowsMessage> {
         Task::perform(
             sqlite_singleton_flag::load(SwitchHeatVisibility::default()),
-            CompositorStylingMessage::SwitchHeatLoaded,
+            WindowsMessage::SwitchHeatLoaded,
         )
     }
 

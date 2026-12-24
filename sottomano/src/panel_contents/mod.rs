@@ -68,7 +68,7 @@ impl PanelContents {
         self.panel_menus
             .bottom_start
             .settings
-            .compositor_styling_group
+            .windows_group
             .reheat(
                 config,
                 self.panel_menus
@@ -80,7 +80,7 @@ impl PanelContents {
                 || session_focus_group.heat_level_borders(config),
                 |window| session_focus_group.window_heat(window, config, clock),
             )
-            .map(SettingsMenuMessage::CompositorStyling)
+            .map(SettingsMenuMessage::Windows)
             .map(PanelMenusMessage::from)
     }
 
@@ -89,7 +89,7 @@ impl PanelContents {
             .panel_menus
             .bottom_start
             .settings
-            .panel_settings_group
+            .panels_group
             .group_collapsing
             == GroupCollapsing::StayExpanded
         {
@@ -110,7 +110,7 @@ impl PanelContents {
             .filter(|group| {
                 group_menus.expansions.group_expansion(group) == ExpansionState::Collapsed
             })
-            .filter(|group| group.family == IndicatorGroupFamily::GroupMenuSettings)
+            .filter(|group| group.family == IndicatorGroupFamily::Menus)
             .for_each(|_group| group_menus.layer.close());
     }
 }

@@ -6,9 +6,8 @@ use sottomano_panel_menus::{
     group_events::GroupEvent, indicator_group_interaction::IndicatorGroupInteraction,
     panel_menus::menu_routing::PanelMenusMessage,
 };
-use sottomano_panel_nodes::{
-    appearance_presets::AppearancePreset, group_menus::group_menu_state::GroupMenuMessage,
-};
+use sottomano_panel_nodes::group_menus::group_menu_state::GroupMenuMessage;
+use sottomano_shell_themes::shell_themes::ShellTheme;
 use sottomano_surfaces::{
     background_runtime::{clock::Clock, layer_surfaces::SurfaceRequest},
     hover_cards::{HoverCardMessage, PopupKind, PopupMessage},
@@ -21,7 +20,7 @@ use sottomano_surfaces::{
 pub enum ShowcaseMessage {
     Frame(Clock),
     PanelMenus(PanelMenusMessage),
-    AppearancePresetApplied(AppearancePreset),
+    ShellThemeChosen(ShellTheme),
     OutputWindows(OutputWindowsMessage),
     NodeStates(GroupMenuMessage),
     HoverCardHideElapsed(PopupKind),

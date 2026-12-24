@@ -17,6 +17,7 @@ use iced::{
     time::{Duration, Instant},
     window,
 };
+use sottomano_shell_themes::layer_appearance::LayerAppearance;
 use sottomano_toml_config::Config;
 
 use self::card_slot_tracking::{ChildOrder, Drifts};
@@ -33,7 +34,6 @@ use crate::{
         toast_messages::{NotificationMessage, ToastLifecycleMessage},
         typing_under_cards::CardBackgroundFade,
     },
-    shell_theme::shell_layer_appearance::LayerAppearance,
 };
 
 impl<'view> WindowAnchoredToasts<'view> {

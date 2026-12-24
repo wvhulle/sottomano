@@ -161,10 +161,7 @@ impl BacklightSlider {
         }
     }
 
-    fn slider_view<'node>(
-        &'node self,
-        config: &'node Config,
-    ) -> Element<'node, BacklightMessage> {
+    fn slider_view<'node>(&'node self, config: &'node Config) -> Element<'node, BacklightMessage> {
         self.slider
             .view(
                 config,

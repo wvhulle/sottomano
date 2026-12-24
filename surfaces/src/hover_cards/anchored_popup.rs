@@ -5,15 +5,15 @@ use corredo::popovers::{
     PopupRegions, PopupRendering, PublishedRegions,
 };
 use iced::{Element, Point, Rectangle, Size, border::Radius, time::Duration};
+use sottomano_shell_themes::layer_appearance::{BackdropBlur, LayerAppearance};
 use sottomano_toml_config::{Config, screen_edges::Position};
 
 use crate::{
     desktop_panels::{
         panel_screen_edge::panel_edge,
-        region_reporter::{BackdropBlur, PointerInput, RegionRoles, input_across_except},
+        region_reporter::{PointerInput, RegionRoles, input_across_except},
     },
     hover_cards::hover_card_transition::ShownTarget,
-    shell_theme::shell_layer_appearance::LayerAppearance,
 };
 
 #[derive(Debug, Clone, Copy)]

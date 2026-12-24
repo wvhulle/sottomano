@@ -6,6 +6,7 @@ use iced::{
     Element, Rectangle,
     widget::{container, mouse_area, stack},
 };
+use sottomano_shell_themes::layer_appearance::LayerAppearance;
 use sottomano_toml_config::{Config, screen_edges::Position};
 
 use super::{HoverCardHost, PopupSlot};
@@ -19,7 +20,6 @@ use crate::{
         hover_card_transition::{CardRetention, ShownTarget},
     },
     icon_catalog::window_icons::WindowAssets,
-    shell_theme::shell_layer_appearance::LayerAppearance,
 };
 
 pub struct CascadingMenu<'view, Message> {

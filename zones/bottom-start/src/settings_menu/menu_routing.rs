@@ -13,31 +13,29 @@ use sottomano_toml_config::Config;
 
 use super::{
     SettingsMenu, SettingsMenuFromParent,
-    appearance_presets_group::{AppearancePresetsFromParent, AppearancePresetsMessage},
-    compositor_styling_group::CompositorStylingMessage,
     launcher_settings_group::LauncherSettingsMessage,
-    notification_settings_group::{
-        NotificationSettingsFromParent, NotificationSettingsGroup, NotificationSettingsMessage,
-    },
+    notification_popups_group::{NotificationPopupsFromParent, NotificationPopupsMessage},
     notification_sounds_group::NotificationSoundsMessage,
-    panel_settings_group::{PanelSettingsGroup, PanelSettingsMessage},
-    screen_edge_group::{ScreenEdgeGroup, ScreenEdgeMessage},
-    sidebar_settings_group::{SidebarSettingsGroup, SidebarSettingsMessage},
-    tooltip_settings_group::{TooltipSettingsGroup, TooltipSettingsMessage},
+    panels_group::{PanelsGroup, PanelsMessage},
+    screen_edge_group::ScreenEdgeMessage,
+    sidebar_settings_group::SidebarSettingsMessage,
+    theme_group::{ThemeGroup, ThemeGroupMessage},
+    tooltips_group::TooltipsMessage,
     window_list_settings_group::WindowListSettingsMessage,
+    windows_group::WindowsMessage,
 };
 
 #[derive(Debug, Clone)]
 pub enum SettingsMenuMessage {
-    AppearancePresets(AppearancePresetsMessage),
-    PanelSettings(PanelSettingsMessage),
+    Theme(ThemeGroupMessage),
+    Panels(PanelsMessage),
     WindowListSettings(WindowListSettingsMessage),
     SidebarSettings(SidebarSettingsMessage),
-    NotificationSettings(NotificationSettingsMessage),
+    NotificationPopups(NotificationPopupsMessage),
     UrgencySounds(NotificationSoundsMessage),
     CategorySounds(NotificationSoundsMessage),
-    TooltipSettings(TooltipSettingsMessage),
-    CompositorStyling(CompositorStylingMessage),
+    Tooltips(TooltipsMessage),
+    Windows(WindowsMessage),
     ScreenEdge(ScreenEdgeMessage),
     LauncherSettings(LauncherSettingsMessage),
     Shared(NodeStateMessage),
@@ -85,14 +83,14 @@ impl PanelNode for SettingsMenu {
         _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<SettingsMenuMessage> {
         match message {
-            SettingsMenuMessage::AppearancePresets(message) => self
-                .appearance_presets_group
+            SettingsMenuMessage::Theme(message) => self
+                .theme_group
                 .update(message, config, clock, ())
-                .map(SettingsMenuMessage::AppearancePresets),
-            SettingsMenuMessage::PanelSettings(message) => self
-                .panel_settings_group
+                .map(SettingsMenuMessage::Theme),
+            SettingsMenuMessage::Panels(message) => self
+                .panels_group
                 .update(message, config, clock, ())
-                .map(SettingsMenuMessage::PanelSettings),
+                .map(SettingsMenuMessage::Panels),
             SettingsMenuMessage::WindowListSettings(message) => self
                 .window_list_settings_group
                 .update(message, config, clock, ())
@@ -101,10 +99,10 @@ impl PanelNode for SettingsMenu {
                 .sidebar_settings_group
                 .update(message, config, clock, ())
                 .map(SettingsMenuMessage::SidebarSettings),
-            SettingsMenuMessage::NotificationSettings(message) => self
-                .notification_settings_group
+            SettingsMenuMessage::NotificationPopups(message) => self
+                .notification_popups_group
                 .update(message, config, clock, ())
-                .map(SettingsMenuMessage::NotificationSettings),
+                .map(SettingsMenuMessage::NotificationPopups),
             SettingsMenuMessage::UrgencySounds(message) => self
                 .urgency_sounds_group
                 .update(message, config, clock, ())
@@ -113,14 +111,14 @@ impl PanelNode for SettingsMenu {
                 .category_sounds_group
                 .update(message, config, clock, ())
                 .map(SettingsMenuMessage::CategorySounds),
-            SettingsMenuMessage::TooltipSettings(message) => self
-                .tooltip_settings_group
+            SettingsMenuMessage::Tooltips(message) => self
+                .tooltips_group
                 .update(message, config, clock, ())
-                .map(SettingsMenuMessage::TooltipSettings),
-            SettingsMenuMessage::CompositorStyling(message) => self
-                .compositor_styling_group
+                .map(SettingsMenuMessage::Tooltips),
+            SettingsMenuMessage::Windows(message) => self
+                .windows_group
                 .update(message, config, clock, ())
-                .map(SettingsMenuMessage::CompositorStyling),
+                .map(SettingsMenuMessage::Windows),
             SettingsMenuMessage::ScreenEdge(message) => self
                 .screen_edge_group
                 .update(message, config, clock, ())
@@ -133,31 +131,25 @@ impl PanelNode for SettingsMenu {
                 let restore = || shared.clone();
                 NodeAction::Batch(
                     [
-                        SettingsMenuMessage::AppearancePresets(AppearancePresetsMessage::State(
-                            restore(),
-                        )),
-                        SettingsMenuMessage::PanelSettings(PanelSettingsMessage::State(restore())),
+                        SettingsMenuMessage::Theme(ThemeGroupMessage::State(restore())),
+                        SettingsMenuMessage::Panels(PanelsMessage::State(restore())),
                         SettingsMenuMessage::WindowListSettings(WindowListSettingsMessage::State(
                             restore(),
                         )),
                         SettingsMenuMessage::SidebarSettings(SidebarSettingsMessage::State(
                             restore(),
                         )),
-                        SettingsMenuMessage::NotificationSettings(
-                            NotificationSettingsMessage::State(restore()),
-                        ),
+                        SettingsMenuMessage::NotificationPopups(NotificationPopupsMessage::State(
+                            restore(),
+                        )),
                         SettingsMenuMessage::UrgencySounds(NotificationSoundsMessage::State(
                             restore(),
                         )),
                         SettingsMenuMessage::CategorySounds(NotificationSoundsMessage::State(
                             restore(),
                         )),
-                        SettingsMenuMessage::TooltipSettings(TooltipSettingsMessage::State(
-                            restore(),
-                        )),
-                        SettingsMenuMessage::CompositorStyling(CompositorStylingMessage::State(
-                            restore(),
-                        )),
+                        SettingsMenuMessage::Tooltips(TooltipsMessage::State(restore())),
+                        SettingsMenuMessage::Windows(WindowsMessage::State(restore())),
                         SettingsMenuMessage::ScreenEdge(ScreenEdgeMessage::State(restore())),
                         SettingsMenuMessage::LauncherSettings(LauncherSettingsMessage::State(
                             restore(),
@@ -177,33 +169,33 @@ impl PanelNode for SettingsMenu {
         _parent_state: Self::ParentState<'_>,
     ) -> Subscription<SettingsMenuMessage> {
         Subscription::batch([
-            self.appearance_presets_group
+            self.theme_group
                 .subscription(config, ())
-                .map(SettingsMenuMessage::AppearancePresets),
-            self.panel_settings_group
+                .map(SettingsMenuMessage::Theme),
+            self.panels_group
                 .subscription(config, ())
-                .map(SettingsMenuMessage::PanelSettings),
+                .map(SettingsMenuMessage::Panels),
             self.window_list_settings_group
                 .subscription(config, ())
                 .map(SettingsMenuMessage::WindowListSettings),
             self.sidebar_settings_group
                 .subscription(config, ())
                 .map(SettingsMenuMessage::SidebarSettings),
-            self.notification_settings_group
+            self.notification_popups_group
                 .subscription(config, ())
-                .map(SettingsMenuMessage::NotificationSettings),
+                .map(SettingsMenuMessage::NotificationPopups),
             self.urgency_sounds_group
                 .subscription(config, ())
                 .map(SettingsMenuMessage::UrgencySounds),
             self.category_sounds_group
                 .subscription(config, ())
                 .map(SettingsMenuMessage::CategorySounds),
-            self.tooltip_settings_group
+            self.tooltips_group
                 .subscription(config, ())
-                .map(SettingsMenuMessage::TooltipSettings),
-            self.compositor_styling_group
+                .map(SettingsMenuMessage::Tooltips),
+            self.windows_group
                 .subscription(config, ())
-                .map(SettingsMenuMessage::CompositorStyling),
+                .map(SettingsMenuMessage::Windows),
             self.screen_edge_group
                 .subscription(config, ())
                 .map(SettingsMenuMessage::ScreenEdge),
@@ -217,14 +209,9 @@ impl PanelNode for SettingsMenu {
 impl SettingsMenu {
     pub fn load(&self) -> Task<SettingsMenuMessage> {
         Task::batch([
-            PanelSettingsGroup::load().map(SettingsMenuMessage::PanelSettings),
-            SidebarSettingsGroup::load().map(SettingsMenuMessage::SidebarSettings),
-            NotificationSettingsGroup::load().map(SettingsMenuMessage::NotificationSettings),
-            TooltipSettingsGroup::load().map(SettingsMenuMessage::TooltipSettings),
-            self.compositor_styling_group
-                .load()
-                .map(SettingsMenuMessage::CompositorStyling),
-            ScreenEdgeGroup::load().map(SettingsMenuMessage::ScreenEdge),
+            ThemeGroup::load().map(SettingsMenuMessage::Theme),
+            PanelsGroup::load().map(SettingsMenuMessage::Panels),
+            self.windows_group.load().map(SettingsMenuMessage::Windows),
         ])
     }
 }
@@ -239,57 +226,33 @@ impl SettingsMenu {
     ) -> Vec<CascadeGroup<'node, SettingsMenuMessage>> {
         iter::once(
             CascadeGroup {
-                identity: self.appearance_presets_group.state.identity.clone(),
-                header: self.appearance_presets_group.view(
+                identity: self.theme_group.state.identity.clone(),
+                header: self.theme_group.view(
                     config,
                     clock,
                     DrawPlacement::MenuHeader(layout),
-                    AppearancePresetsFromParent {
-                        current: input.shell_appearance,
-                    },
+                    self.theme_input(&input),
                     (),
                 ),
-                rows: self.appearance_presets_group.rows_view(
-                    config,
-                    clock,
-                    layout,
-                    input.shell_appearance,
-                ),
+                rows: self
+                    .theme_group
+                    .rows_view(config, clock, layout, self.theme_input(&input)),
             }
-            .map(SettingsMenuMessage::AppearancePresets),
+            .map(SettingsMenuMessage::Theme),
         )
         .chain(iter::once(
             CascadeGroup {
-                identity: self.panel_settings_group.state.identity.clone(),
-                header: self.panel_settings_group.view(
+                identity: self.panels_group.state.identity.clone(),
+                header: self.panels_group.view(
                     config,
                     clock,
                     DrawPlacement::MenuHeader(layout),
                     (),
                     (),
                 ),
-                rows: self.panel_settings_group.rows_view(config, clock, layout),
+                rows: self.panels_group.rows_view(config, clock, layout),
             }
-            .map(SettingsMenuMessage::PanelSettings),
-        ))
-        .chain(iter::once(
-            CascadeGroup {
-                identity: self.window_list_settings_group.state.identity.clone(),
-                header: self.window_list_settings_group.view(
-                    config,
-                    clock,
-                    DrawPlacement::MenuHeader(layout),
-                    input.window_list,
-                    (),
-                ),
-                rows: self.window_list_settings_group.rows_view(
-                    config,
-                    clock,
-                    layout,
-                    input.window_list,
-                ),
-            }
-            .map(SettingsMenuMessage::WindowListSettings),
+            .map(SettingsMenuMessage::Panels),
         ))
         .chain(iter::once(
             CascadeGroup {
@@ -312,24 +275,104 @@ impl SettingsMenu {
         ))
         .chain(iter::once(
             CascadeGroup {
-                identity: self.notification_settings_group.state.identity.clone(),
-                header: self.notification_settings_group.view(
+                identity: self.tooltips_group.state.identity.clone(),
+                header: self.tooltips_group.view(
                     config,
                     clock,
                     DrawPlacement::MenuHeader(layout),
-                    NotificationSettingsFromParent {
+                    (),
+                    (),
+                ),
+                rows: self.tooltips_group.rows_view(config, clock, layout),
+            }
+            .map(SettingsMenuMessage::Tooltips),
+        ))
+        .chain(iter::once(
+            CascadeGroup {
+                identity: self.notification_popups_group.state.identity.clone(),
+                header: self.notification_popups_group.view(
+                    config,
+                    clock,
+                    DrawPlacement::MenuHeader(layout),
+                    NotificationPopupsFromParent {
                         toast_arrangement: input.toast_arrangement,
                     },
                     (),
                 ),
-                rows: self.notification_settings_group.rows_view(
+                rows: self.notification_popups_group.rows_view(
                     config,
                     clock,
                     layout,
                     input.toast_arrangement,
                 ),
             }
-            .map(SettingsMenuMessage::NotificationSettings),
+            .map(SettingsMenuMessage::NotificationPopups),
+        ))
+        .chain(iter::once(
+            CascadeGroup {
+                identity: self.screen_edge_group.state.identity.clone(),
+                header: self.screen_edge_group.view(
+                    config,
+                    clock,
+                    DrawPlacement::MenuHeader(layout),
+                    (),
+                    (),
+                ),
+                rows: self.screen_edge_group.rows_view(config, clock, layout),
+            }
+            .map(SettingsMenuMessage::ScreenEdge),
+        ))
+        .chain(iter::once(
+            CascadeGroup {
+                identity: self.windows_group.state.identity.clone(),
+                header: self.windows_group.view(
+                    config,
+                    clock,
+                    DrawPlacement::MenuHeader(layout),
+                    (),
+                    (),
+                ),
+                rows: self.windows_group.rows_view(config, clock, layout),
+            }
+            .map(SettingsMenuMessage::Windows),
+        ))
+        .chain(iter::once(
+            CascadeGroup {
+                identity: self.window_list_settings_group.state.identity.clone(),
+                header: self.window_list_settings_group.view(
+                    config,
+                    clock,
+                    DrawPlacement::MenuHeader(layout),
+                    input.window_list,
+                    (),
+                ),
+                rows: self.window_list_settings_group.rows_view(
+                    config,
+                    clock,
+                    layout,
+                    input.window_list,
+                ),
+            }
+            .map(SettingsMenuMessage::WindowListSettings),
+        ))
+        .chain(iter::once(
+            CascadeGroup {
+                identity: self.launcher_settings_group.state.identity.clone(),
+                header: self.launcher_settings_group.view(
+                    config,
+                    clock,
+                    DrawPlacement::MenuHeader(layout),
+                    input.app_launcher_menu,
+                    (),
+                ),
+                rows: self.launcher_settings_group.rows_view(
+                    config,
+                    clock,
+                    layout,
+                    input.app_launcher_menu,
+                ),
+            }
+            .map(SettingsMenuMessage::LauncherSettings),
         ))
         .chain(iter::once(
             CascadeGroup {
@@ -358,69 +401,6 @@ impl SettingsMenu {
                 rows: self.category_sounds_group.rows_view(config, clock, layout),
             }
             .map(SettingsMenuMessage::CategorySounds),
-        ))
-        .chain(iter::once(
-            CascadeGroup {
-                identity: self.compositor_styling_group.state.identity.clone(),
-                header: self.compositor_styling_group.view(
-                    config,
-                    clock,
-                    DrawPlacement::MenuHeader(layout),
-                    (),
-                    (),
-                ),
-                rows: self
-                    .compositor_styling_group
-                    .rows_view(config, clock, layout),
-            }
-            .map(SettingsMenuMessage::CompositorStyling),
-        ))
-        .chain(iter::once(
-            CascadeGroup {
-                identity: self.screen_edge_group.state.identity.clone(),
-                header: self.screen_edge_group.view(
-                    config,
-                    clock,
-                    DrawPlacement::MenuHeader(layout),
-                    (),
-                    (),
-                ),
-                rows: self.screen_edge_group.rows_view(config, clock, layout),
-            }
-            .map(SettingsMenuMessage::ScreenEdge),
-        ))
-        .chain(iter::once(
-            CascadeGroup {
-                identity: self.tooltip_settings_group.state.identity.clone(),
-                header: self.tooltip_settings_group.view(
-                    config,
-                    clock,
-                    DrawPlacement::MenuHeader(layout),
-                    (),
-                    (),
-                ),
-                rows: self.tooltip_settings_group.rows_view(config, clock, layout),
-            }
-            .map(SettingsMenuMessage::TooltipSettings),
-        ))
-        .chain(iter::once(
-            CascadeGroup {
-                identity: self.launcher_settings_group.state.identity.clone(),
-                header: self.launcher_settings_group.view(
-                    config,
-                    clock,
-                    DrawPlacement::MenuHeader(layout),
-                    input.app_launcher_menu,
-                    (),
-                ),
-                rows: self.launcher_settings_group.rows_view(
-                    config,
-                    clock,
-                    layout,
-                    input.app_launcher_menu,
-                ),
-            }
-            .map(SettingsMenuMessage::LauncherSettings),
         ))
         .collect()
     }

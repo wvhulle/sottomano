@@ -52,17 +52,17 @@ pub const fn family_topic(family: IndicatorGroupFamily) -> GroupMenuTopic {
         IndicatorGroupFamily::IdleTimeouts
         | IndicatorGroupFamily::LoginSession
         | IndicatorGroupFamily::Tray => GroupMenuTopic::Session,
-        IndicatorGroupFamily::AppearancePresets
-        | IndicatorGroupFamily::GroupMenuSettings
+        IndicatorGroupFamily::Theme
+        | IndicatorGroupFamily::Menus
         | IndicatorGroupFamily::GroupMenuBehaviour
         | IndicatorGroupFamily::LauncherSettings
-        | IndicatorGroupFamily::CompositorStyling
-        | IndicatorGroupFamily::NotificationSettings
+        | IndicatorGroupFamily::Windows
+        | IndicatorGroupFamily::NotificationPopups
         | IndicatorGroupFamily::UrgencySounds
         | IndicatorGroupFamily::CategorySounds
-        | IndicatorGroupFamily::PanelSettings
+        | IndicatorGroupFamily::Panels
         | IndicatorGroupFamily::ScreenEdge
-        | IndicatorGroupFamily::TooltipSettings
+        | IndicatorGroupFamily::Tooltips
         | IndicatorGroupFamily::WindowListSettings
         | IndicatorGroupFamily::SidebarSettings => GroupMenuTopic::Settings,
         IndicatorGroupFamily::PhysicalDrive

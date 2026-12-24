@@ -56,7 +56,7 @@ fn configured_in_fixture_order(snapshot: &Snapshot) -> ConfiguredWorkspaces {
 }
 
 fn undragged_slot_context(config: &Config, edge: Position, clock: Clock) -> PanelSlotContext<'_> {
-    let panel_appearance = recorded_look().panels;
+    let panel_appearance = recorded_look().panels.look;
     PanelSlotContext {
         config,
         edge,

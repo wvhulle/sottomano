@@ -8,13 +8,14 @@ use corredo::{
     theming::FrameStyle,
 };
 use iced::{Color, Element, Theme};
+use sottomano_shell_themes::layer_appearance::LayerAppearance;
 use sottomano_surfaces::{
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
     hover_cards::hover_card_surfaces::SWITCH_INTENT,
-    shell_theme::{menu_row_metrics::menu_metrics, shell_layer_appearance::LayerAppearance},
+    shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_toml_config::Config;
 

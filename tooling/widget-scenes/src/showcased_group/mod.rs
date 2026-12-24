@@ -1,4 +1,9 @@
 use sottomano_panel_nodes::group_indicators::node_tree::hovered_card_key;
+use sottomano_shell_themes::{
+    layer_appearance::LayerAppearance,
+    shell_appearance::{PanelsAppearance, ShellAppearance},
+    shell_themes::ShellTheme,
+};
 mod showcased_menus;
 use corredo::theming::{FrameStyle, ShadowCasting};
 use iced::{Element, Task};
@@ -9,7 +14,6 @@ use sottomano_panel_menus::{
 };
 use sottomano_panel_nodes::{
     app_launcher_menu::AppLauncherMenu,
-    appearance_presets::{AppearancePreset, ShellAppearance},
     group_menus::{group_menu_state::NodeStates, group_menu_view::MenuHandleLook},
 };
 use sottomano_surfaces::{
@@ -17,7 +21,6 @@ use sottomano_surfaces::{
     hover_cards::{HoverTarget, hover_card_body::shown_hover_card::ShownHoverCard},
     icon_catalog::drawable_icon_catalog::IconCatalog,
     indicator_group_identity::IndicatorGroupFamily,
-    shell_theme::shell_layer_appearance::LayerAppearance,
     window_list::WindowInspection,
 };
 use sottomano_system_readings::screen_brightness_color::solar_switch_schedule::ColorMode;
@@ -40,13 +43,16 @@ pub const SHOWCASE_OUTPUT: &str = "widget-showcase";
 
 #[must_use]
 pub fn recorded_look() -> ShellAppearance {
-    let clear_dark = AppearancePreset::ClearDark.applied_to(ShellAppearance::default());
+    let clear_dark = ShellTheme::Clear.appearance(ColorMode::Dark);
     ShellAppearance {
-        panels: LayerAppearance {
-            frame: FrameStyle {
-                opacity: 1.0,
-                shadow_casting: ShadowCasting::Cast,
-                ..clear_dark.panels.frame
+        panels: PanelsAppearance {
+            look: LayerAppearance {
+                frame: FrameStyle {
+                    opacity: 1.0,
+                    shadow_casting: ShadowCasting::Cast,
+                    ..clear_dark.panels.look.frame
+                },
+                ..clear_dark.panels.look
             },
             ..clear_dark.panels
         },

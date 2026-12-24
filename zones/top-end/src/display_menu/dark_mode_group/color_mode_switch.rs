@@ -29,6 +29,9 @@ use sottomano_system_readings::{
 };
 use sottomano_toml_config::Config;
 
+const MODE_RESOLUTION_NOTE: &str = "Dark or light mode picks the colour palette from the config \
+                                    file and the dark or light look of the selected theme.";
+
 pub struct ColorModeSwitch {
     pub mode_toggle: ToggleControl<DarkModeSource>,
     pub state: IndicatorState,
@@ -159,7 +162,9 @@ impl CardedNode for ColorModeSwitch {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        self.gestures(config, from_parent)
-            .hover_card([Section::from(&self.mode_toggle)])
+        self.gestures(config, from_parent).hover_card([
+            Section::from(&self.mode_toggle),
+            Section::note("What the mode decides", MODE_RESOLUTION_NOTE),
+        ])
     }
 }

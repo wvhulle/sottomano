@@ -3,6 +3,7 @@ use std::time::Duration;
 use sottomano_compositor_model::{
     compositor_requests::CompositorRequest, compositor_styling_model::CompositorRulesRendering,
 };
+use sottomano_shell_themes::{shell_themes::ShellTheme, theme_store::StoredTheme};
 use sottomano_surfaces::{
     hover_cards::{HoverCardMessage, IndicatorKey},
     notification_toasts::{ongoing_toast::ToastPanelPin, toast_messages::NotificationMessage},
@@ -19,8 +20,7 @@ use sottomano_system_readings::{
 };
 
 use crate::{
-    app_launcher_menu::AppLauncherMessage, appearance_presets::AppearancePreset,
-    group_indicators::app_window_focus::AppWindowFocus,
+    app_launcher_menu::AppLauncherMessage, group_indicators::app_window_focus::AppWindowFocus,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -43,7 +43,8 @@ pub enum ShellRequest<Message> {
     WindowPreference(WindowPreferenceMessage),
     SendTrayCommand(TrayCommand),
     AppLauncher(AppLauncherMessage),
-    ApplyAppearancePreset(AppearancePreset),
+    ChooseShellTheme(ShellTheme),
+    AdoptStoredTheme(StoredTheme),
     ScreenOffOverride(ScreenOffOverride),
     QuietStatus(QuietStatus),
     AppearanceStatus(AppearanceStatus),
@@ -84,8 +85,9 @@ impl<Message> ShellRequest<Message> {
             ShellRequest::AppLauncher(launcher_message) => {
                 ShellRequest::AppLauncher(launcher_message)
             }
-            ShellRequest::ApplyAppearancePreset(preset) => {
-                ShellRequest::ApplyAppearancePreset(preset)
+            ShellRequest::ChooseShellTheme(theme) => ShellRequest::ChooseShellTheme(theme),
+            ShellRequest::AdoptStoredTheme(stored_theme) => {
+                ShellRequest::AdoptStoredTheme(stored_theme)
             }
             ShellRequest::ScreenOffOverride(screen_off) => {
                 ShellRequest::ScreenOffOverride(screen_off)

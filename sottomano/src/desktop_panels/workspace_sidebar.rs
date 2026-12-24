@@ -35,7 +35,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                 .panel_menus
                 .bottom_start
                 .settings
-                .panel_settings_group
+                .panels_group
                 .float_offset_px(),
         );
         let framed_workspaces = (self.workspace_switcher.placement == WorkspacesPlacement::Sidebar)

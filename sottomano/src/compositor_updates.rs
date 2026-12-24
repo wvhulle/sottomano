@@ -15,9 +15,7 @@ use sottomano_bottom_end_zone::{
 };
 use sottomano_bottom_start_zone::{
     BottomStartMessage,
-    settings_menu::{
-        compositor_styling_group::CompositorStylingMessage, menu_routing::SettingsMenuMessage,
-    },
+    settings_menu::{menu_routing::SettingsMenuMessage, windows_group::WindowsMessage},
 };
 use sottomano_compositor_model::{
     compositor_backend::CompositorBackend,
@@ -244,9 +242,7 @@ pub(crate) fn reported_compositor_version(compositor: &impl CompositorBackend) -
 
 pub(crate) fn probed_window_tagging(compositor: &impl CompositorBackend) -> Task<Message> {
     Task::perform(compositor.window_tagging_support(), |window_tagging| {
-        compositor_styling_message(CompositorStylingMessage::WindowTaggingProbed(
-            window_tagging,
-        ))
+        compositor_styling_message(WindowsMessage::WindowTaggingProbed(window_tagging))
     })
 }
 
@@ -254,17 +250,17 @@ pub(crate) fn probed_modifier_bind_support(compositor: &impl CompositorBackend) 
     Task::perform(
         compositor.modifier_bind_support(),
         |modifier_bind_support| {
-            compositor_styling_message(CompositorStylingMessage::ModifierBindSupportProbed(
+            compositor_styling_message(WindowsMessage::ModifierBindSupportProbed(
                 modifier_bind_support,
             ))
         },
     )
 }
 
-fn compositor_styling_message(styling_message: CompositorStylingMessage) -> Message {
-    Message::PanelMenus(PanelMenusMessage::from(
-        SettingsMenuMessage::CompositorStyling(styling_message),
-    ))
+fn compositor_styling_message(styling_message: WindowsMessage) -> Message {
+    Message::PanelMenus(PanelMenusMessage::from(SettingsMenuMessage::Windows(
+        styling_message,
+    )))
 }
 
 impl<Backend: CompositorBackend> DesktopShell<Backend> {
@@ -273,9 +269,9 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
         rendering: &CompositorRulesRendering,
     ) -> Task<Message> {
         let rendered_rules = self.compositor_backend.rendered_rules(rendering);
-        Task::done(compositor_styling_message(
-            CompositorStylingMessage::RulesRendered(rendered_rules),
-        ))
+        Task::done(compositor_styling_message(WindowsMessage::RulesRendered(
+            rendered_rules,
+        )))
     }
 }
 
@@ -287,7 +283,7 @@ pub(crate) fn switch_heat_effect(message: &Message) -> SwitchHeatEffect {
                 AgendaMenuMessage::SessionFocus(_) | AgendaMenuMessage::Clock(_),
             ))
             | PanelMenusMessage::BottomStart(BottomStartMessage::Settings(
-                SettingsMenuMessage::CompositorStyling(_) | SettingsMenuMessage::ScreenEdge(_),
+                SettingsMenuMessage::Windows(_) | SettingsMenuMessage::ScreenEdge(_),
             )),
         )
         | Message::Interaction(
@@ -296,9 +292,9 @@ pub(crate) fn switch_heat_effect(message: &Message) -> SwitchHeatEffect {
                     AgendaMenuMessage::SessionFocus(_) | AgendaMenuMessage::Clock(_),
                 ))
                 | PanelMenusMessage::BottomStart(BottomStartMessage::Settings(
-                    SettingsMenuMessage::CompositorStyling(_)
+                    SettingsMenuMessage::Windows(_)
                     | SettingsMenuMessage::ScreenEdge(_)
-                    | SettingsMenuMessage::AppearancePresets(_),
+                    | SettingsMenuMessage::Theme(_),
                 )),
             ))
             | ShellInteraction::PanelMenusOnSurface {
@@ -307,9 +303,9 @@ pub(crate) fn switch_heat_effect(message: &Message) -> SwitchHeatEffect {
                         AgendaMenuMessage::SessionFocus(_) | AgendaMenuMessage::Clock(_),
                     ))
                     | PanelMenusMessage::BottomStart(BottomStartMessage::Settings(
-                        SettingsMenuMessage::CompositorStyling(_)
+                        SettingsMenuMessage::Windows(_)
                         | SettingsMenuMessage::ScreenEdge(_)
-                        | SettingsMenuMessage::AppearancePresets(_),
+                        | SettingsMenuMessage::Theme(_),
                     )),
                 ..
             },

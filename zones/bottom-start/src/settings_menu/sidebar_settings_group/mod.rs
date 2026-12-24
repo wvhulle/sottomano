@@ -2,7 +2,7 @@ use corredo::{
     popovers::{MenuItem, MenuRowLayout},
     theming::text_color,
 };
-use iced::{Element, Task};
+use iced::Element;
 use sottomano_panel_nodes::{
     group_indicators::{
         node_tree::{
@@ -14,10 +14,11 @@ use sottomano_panel_nodes::{
     layer_appearance_controls::{AppearanceMessage, LayerAppearanceControls},
     menu_update::ShellRequest,
     setting_rows::{
-        pinned_view,
+        SettingOrigin, pinned_view,
         setting_switch_row::{SettingSwitchRow, SwitchRowFromParent, SwitchRowMessage},
     },
 };
+use sottomano_shell_themes::layer_appearance::ShellLayer;
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::{
@@ -26,7 +27,6 @@ use sottomano_surfaces::{
     },
     hover_cards::hover_card_body::shown_hover_card::HoverCard,
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
-    shell_theme::shell_layer_appearance::ShellLayer,
     workspace_switcher::{
         empty_workspace_folding::EmptyWorkspaces,
         switcher_state::{WorkspaceSwitcher, WorkspaceSwitcherMessage, WorkspacesPlacement},
@@ -92,10 +92,6 @@ impl Default for SidebarSettingsGroup {
 }
 
 impl SidebarSettingsGroup {
-    pub fn load() -> Task<SidebarSettingsMessage> {
-        LayerAppearanceControls::load(ShellLayer::Sidebar).map(SidebarSettingsMessage::Appearance)
-    }
-
     #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::SidebarSettings.title())
@@ -123,6 +119,7 @@ impl SidebarSettingsGroup {
                     place,
                     SwitchRowFromParent {
                         setting: workspace_switcher.placement,
+                        origin: SettingOrigin::Unthemed,
                     },
                     &self.state,
                 )
@@ -143,6 +140,7 @@ impl SidebarSettingsGroup {
                     place,
                     SwitchRowFromParent {
                         setting: workspace_switcher.empty_workspace_folding.mode,
+                        origin: SettingOrigin::Unthemed,
                     },
                     &self.state,
                 )
@@ -168,6 +166,7 @@ impl SidebarSettingsGroup {
                     clock,
                     SwitchRowFromParent {
                         setting: workspace_switcher.placement,
+                        origin: SettingOrigin::Unthemed,
                     },
                     &self.state,
                 ))
@@ -177,6 +176,7 @@ impl SidebarSettingsGroup {
                 clock,
                 SwitchRowFromParent {
                     setting: workspace_switcher.empty_workspace_folding.mode,
+                    origin: SettingOrigin::Unthemed,
                 },
                 &self.state,
             )),
@@ -232,6 +232,7 @@ impl SidebarSettingsGroup {
                         place,
                         SwitchRowFromParent {
                             setting: workspace_switcher.placement,
+                            origin: SettingOrigin::Unthemed,
                         },
                         &self.state,
                     )
@@ -257,6 +258,7 @@ impl SidebarSettingsGroup {
                         place,
                         SwitchRowFromParent {
                             setting: workspace_switcher.empty_workspace_folding.mode,
+                            origin: SettingOrigin::Unthemed,
                         },
                         &self.state,
                     )

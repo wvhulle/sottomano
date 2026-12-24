@@ -20,6 +20,7 @@ pub enum SingletonFlag {
     SwitchHeatBorders,
     StandbyOnExternalPower,
     EmptyMenuGroupsShown,
+    PanelGroupsAutoCollapse,
 }
 
 impl SingletonFlag {
@@ -38,6 +39,7 @@ impl SingletonFlag {
             Self::SwitchHeatBorders => "switch_heat_shown",
             Self::StandbyOnExternalPower => "standby_on_external_power",
             Self::EmptyMenuGroupsShown => "empty_menu_groups_shown",
+            Self::PanelGroupsAutoCollapse => "panel_groups_auto_collapse",
         }
     }
 
@@ -82,6 +84,9 @@ impl SingletonFlag {
             Self::EmptyMenuGroupsShown => appearance_settings::table
                 .select(appearance_settings::empty_menu_groups_shown)
                 .first(connection),
+            Self::PanelGroupsAutoCollapse => appearance_settings::table
+                .select(appearance_settings::panel_groups_auto_collapse)
+                .first(connection),
         }
     }
 
@@ -125,6 +130,9 @@ impl SingletonFlag {
                 .execute(connection),
             Self::EmptyMenuGroupsShown => diesel::update(appearance_settings::table)
                 .set(appearance_settings::empty_menu_groups_shown.eq(stored_value))
+                .execute(connection),
+            Self::PanelGroupsAutoCollapse => diesel::update(appearance_settings::table)
+                .set(appearance_settings::panel_groups_auto_collapse.eq(stored_value))
                 .execute(connection),
         }
     }

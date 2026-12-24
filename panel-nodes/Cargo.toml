@@ -11,6 +11,7 @@ workspace = true
 [dependencies]
 gamepad-steer-proxy.workspace = true
 thiserror.workspace = true
+sottomano-shell-themes = { path = "../shell-themes" }
 sottomano-surfaces = { path = "../surfaces" }
 corredo = { path = "../corredo", features = ["chrono", "karaoke", "markup"] }
 sottomano-toml-config = { path = "../toml-config" }

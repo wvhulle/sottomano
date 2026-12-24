@@ -2,13 +2,14 @@ use corredo::{
     popovers::{MenuItem, MenuRowLayout},
     theming::text_color,
 };
-use iced::{Element, Task};
+use iced::Element;
 use sottomano_panel_nodes::{
     group_indicators::node_tree::{
         DrawPlacement, GroupState, NodeAction, NodeOpening, NodeStateMessage, PanelNode,
     },
     layer_appearance_controls::{AppearanceMessage, LayerAppearanceControls},
 };
+use sottomano_shell_themes::layer_appearance::ShellLayer;
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::{
@@ -17,34 +18,31 @@ use sottomano_surfaces::{
     },
     hover_cards::hover_card_body::shown_hover_card::HoverCard,
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
-    shell_theme::shell_layer_appearance::ShellLayer,
 };
 use sottomano_toml_config::Config;
 
 use crate::settings_menu::settings_group_header::{settings_group_header, settings_panel_strip};
 
 #[derive(Debug, Clone)]
-pub enum TooltipSettingsMessage {
+pub enum TooltipsMessage {
     Appearance(AppearanceMessage),
     State(NodeStateMessage),
 }
 
-impl From<NodeStateMessage> for TooltipSettingsMessage {
+impl From<NodeStateMessage> for TooltipsMessage {
     fn from(message: NodeStateMessage) -> Self {
-        TooltipSettingsMessage::State(message)
+        TooltipsMessage::State(message)
     }
 }
 
-pub struct TooltipSettingsGroup {
+pub struct TooltipsGroup {
     pub layer: LayerAppearanceControls,
     pub state: GroupState,
 }
 
-impl Default for TooltipSettingsGroup {
+impl Default for TooltipsGroup {
     fn default() -> Self {
-        let state = GroupState::from(IndicatorGroupIdentity::sole(
-            IndicatorGroupFamily::TooltipSettings,
-        ));
+        let state = GroupState::from(IndicatorGroupIdentity::sole(IndicatorGroupFamily::Tooltips));
         Self {
             layer: LayerAppearanceControls::new(ShellLayer::Tooltips, &state),
             state,
@@ -52,42 +50,38 @@ impl Default for TooltipSettingsGroup {
     }
 }
 
-impl TooltipSettingsGroup {
-    pub fn load() -> Task<TooltipSettingsMessage> {
-        LayerAppearanceControls::load(ShellLayer::Tooltips).map(TooltipSettingsMessage::Appearance)
-    }
-
+impl TooltipsGroup {
     #[must_use]
     pub fn rows_view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
         layout: MenuRowLayout,
-    ) -> Vec<MenuItem<'node, TooltipSettingsMessage>> {
+    ) -> Vec<MenuItem<'node, TooltipsMessage>> {
         self.layer
             .rows_view(config, clock, layout, &self.state)
             .into_iter()
-            .map(|row| row.map(TooltipSettingsMessage::Appearance))
+            .map(|row| row.map(TooltipsMessage::Appearance))
             .collect()
     }
 }
 
-impl TooltipSettingsGroup {
+impl TooltipsGroup {
     fn pinned_rows_view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-    ) -> Vec<Element<'node, TooltipSettingsMessage>> {
+    ) -> Vec<Element<'node, TooltipsMessage>> {
         self.layer
             .pinned_views(config, clock, &self.state)
             .into_iter()
-            .map(|row| row.map(TooltipSettingsMessage::Appearance))
+            .map(|row| row.map(TooltipsMessage::Appearance))
             .collect()
     }
 }
 
-impl PanelNode for TooltipSettingsGroup {
-    type Message = TooltipSettingsMessage;
+impl PanelNode for TooltipsGroup {
+    type Message = TooltipsMessage;
     type FromParent<'parent> = ();
     type ParentState<'parent> = ();
 
@@ -98,7 +92,7 @@ impl PanelNode for TooltipSettingsGroup {
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, TooltipSettingsMessage> {
+    ) -> Element<'node, TooltipsMessage> {
         match placement {
             DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => {
                 settings_group_header(
@@ -124,17 +118,17 @@ impl PanelNode for TooltipSettingsGroup {
 
     fn update(
         &mut self,
-        message: TooltipSettingsMessage,
+        message: TooltipsMessage,
         config: &Config,
         clock: Clock,
         _parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<TooltipSettingsMessage> {
+    ) -> NodeAction<TooltipsMessage> {
         match message {
-            TooltipSettingsMessage::Appearance(appearance) => self
+            TooltipsMessage::Appearance(appearance) => self
                 .layer
                 .update(appearance, config, clock, &self.state)
-                .map(TooltipSettingsMessage::Appearance),
-            TooltipSettingsMessage::State(
+                .map(TooltipsMessage::Appearance),
+            TooltipsMessage::State(
                 message
                 @ (NodeStateMessage::Restore(_) | NodeStateMessage::BusConnectionChanged(_)),
             ) => {
@@ -143,10 +137,10 @@ impl PanelNode for TooltipSettingsGroup {
                     restored,
                     self.layer
                         .forward_to_rows(&message, config, clock, &self.state)
-                        .map(TooltipSettingsMessage::Appearance),
+                        .map(TooltipsMessage::Appearance),
                 ])
             }
-            TooltipSettingsMessage::State(message) => {
+            TooltipsMessage::State(message) => {
                 let changed = self.state.update(message);
                 if self.state.opening() == NodeOpening::Closed {
                     self.layer.close();
@@ -160,17 +154,17 @@ impl PanelNode for TooltipSettingsGroup {
                             clock,
                             &self.state,
                         )
-                        .map(TooltipSettingsMessage::Appearance),
+                        .map(TooltipsMessage::Appearance),
                 ])
             }
         }
     }
 }
 
-impl TooltipSettingsGroup {
+impl TooltipsGroup {
     #[must_use]
     pub fn name(&self) -> NodeName {
-        NodeName::fixed(IndicatorGroupFamily::TooltipSettings.title())
+        NodeName::fixed(IndicatorGroupFamily::Tooltips.title())
     }
 
     #[must_use]

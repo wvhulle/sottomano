@@ -173,6 +173,15 @@ impl Section {
     }
 
     #[must_use]
+    pub fn shell_table(title: &'static str, table: SectionTable) -> Self {
+        Section {
+            title,
+            badge: SectionBadge::Shell,
+            body: SectionBody::from(table),
+        }
+    }
+
+    #[must_use]
     pub fn note(title: &'static str, text: &'static str) -> Self {
         Section {
             title,

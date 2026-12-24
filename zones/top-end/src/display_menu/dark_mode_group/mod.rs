@@ -80,7 +80,6 @@ pub enum DarkModeMessage {
     ScheduleLoaded(DarkModeSchedule),
     LocationFix(Result<LocationUpdate, <LocationUpdateSource as Source>::SourceError>),
     SwitchDue,
-    SwitchScheme(ColorMode),
     Requested(AppearanceRequest),
     ColorMode(ColorModeSwitchMessage),
     AutoSwitch(AutoSwitchMessage),
@@ -223,7 +222,6 @@ impl DarkModeGroup {
                     SwitchDecision::Hold => NodeAction::None,
                 }
             }
-            DarkModeMessage::SwitchScheme(mode) => self.apply_color_mode(mode).into(),
             DarkModeMessage::Requested(request) => self.follow_appearance_request(request, clock),
             DarkModeMessage::ColorMode(message) => self
                 .color_mode
