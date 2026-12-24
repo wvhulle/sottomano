@@ -29,10 +29,19 @@ impl ShellLayer {
     #[must_use]
     pub fn default_appearance(self) -> LayerAppearance {
         match self {
-            Self::Panels => LayerAppearance::default(),
+            Self::Panels => LayerAppearance {
+                frame: FrameStyle {
+                    shadow_opacity: 0.2,
+                    outline_opacity: 0.7,
+                    ..FrameStyle::default()
+                },
+                ..LayerAppearance::default()
+            },
             Self::Sidebar => LayerAppearance {
                 frame: FrameStyle {
                     opacity: 0.9,
+                    shadow_opacity: 0.2,
+                    outline_opacity: 0.7,
                     ..FrameStyle::default()
                 },
                 ..LayerAppearance::default()
