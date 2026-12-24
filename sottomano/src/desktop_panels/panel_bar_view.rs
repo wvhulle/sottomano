@@ -1,13 +1,13 @@
 use corredo::{
     orientation::Axis,
     selection_scroll::ScrollEdgeFade,
-    theming::{OutlineTracing, OutlinedSides},
+    theming::{OutlineTracing, OutlinedSides, text_color},
     width_layout::center_pinned_row,
 };
 use iced::{
     Alignment, Element, Length,
     alignment::Vertical,
-    widget::{Row, column, container, mouse_area},
+    widget::{Row, column, container, mouse_area, themer},
 };
 use sottomano_bottom_end_zone::BottomEndFromParent;
 use sottomano_bottom_start_zone::BottomStartFromParent;
@@ -21,7 +21,10 @@ use sottomano_panel_nodes::{
     group_menus::{group_menu_state::GroupMenuTopic, group_menu_view::TopicMenuNode},
     panel_zones::ZoneHandles,
 };
-use sottomano_shell_themes::shell_appearance::PanelGroupFraming;
+use sottomano_shell_themes::{
+    palette_theme::inverted_palette_theme,
+    shell_appearance::{PanelContrast, PanelGroupFraming},
+};
 use sottomano_surfaces::{
     desktop_panels::{
         panel_frame::{PanelGroupFrame, PanelGroupFrames, inward_outlined_sides, panel_frame},
@@ -283,6 +286,22 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
         position: Position,
         content: impl Into<Element<'view, ShellInteraction>>,
     ) -> Element<'view, ShellInteraction> {
+        let content: Element<'view, ShellInteraction> = match self
+            .panel_contents
+            .panel_menus
+            .bottom_start
+            .settings
+            .panels_group
+            .theme_contrast
+        {
+            PanelContrast::Regular => content.into(),
+            PanelContrast::Inverted => themer(
+                Some(inverted_palette_theme(&self.config.theme.palette)),
+                content,
+            )
+            .text_color(text_color)
+            .into(),
+        };
         let panels = self
             .panel_contents
             .panel_menus

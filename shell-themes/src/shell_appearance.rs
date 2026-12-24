@@ -24,10 +24,18 @@ pub struct PanelFraming {
     pub float_offset_px: f32,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum PanelContrast {
+    #[default]
+    Regular,
+    Inverted,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct PanelsAppearance {
     pub look: LayerAppearance,
     pub framing: PanelFraming,
+    pub contrast: PanelContrast,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Default)]

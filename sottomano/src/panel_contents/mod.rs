@@ -75,7 +75,14 @@ impl PanelContents {
                     .bottom_start
                     .settings
                     .screen_edge_group
-                    .edge_shadow_look(&config.theme.palette),
+                    .edge_shadow_look(
+                        &config.theme.palette,
+                        self.panel_menus
+                            .bottom_start
+                            .settings
+                            .panels_group
+                            .theme_contrast,
+                    ),
                 compositor,
                 || session_focus_group.heat_level_borders(config),
                 |window| session_focus_group.window_heat(window, config, clock),

@@ -39,6 +39,7 @@ impl PanelMenus {
             panels: PanelsAppearance {
                 look: settings.panels_group.layer.appearance(),
                 framing: settings.panels_group.framing(),
+                contrast: settings.panels_group.theme_contrast,
             },
             sidebar: settings.sidebar_settings_group.layer.appearance(),
             notifications: settings.notification_popups_group.layer.appearance(),
@@ -56,9 +57,10 @@ impl PanelMenus {
             SettingsMenuMessage::Panels(PanelsMessage::Appearance(layer_look(
                 theme_appearance.panels.look,
             ))),
-            SettingsMenuMessage::Panels(PanelsMessage::ThemeFramingChanged(
-                theme_appearance.panels.framing,
-            )),
+            SettingsMenuMessage::Panels(PanelsMessage::ThemeFramingChanged {
+                theme_framing: theme_appearance.panels.framing,
+                theme_contrast: theme_appearance.panels.contrast,
+            }),
             SettingsMenuMessage::ScreenEdge(ScreenEdgeMessage::ThemeShadowChanged {
                 theme,
                 theme_shadow: theme_appearance.screen_edge_shadow,

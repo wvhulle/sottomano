@@ -3,6 +3,7 @@ use std::borrow::Cow;
 use corredo::{
     popovers::{MenuRow, MenuRowContent},
     press_actions::MouseGesture,
+    value_controls::{TogglePosition, radio_mark},
 };
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::node_tree::{
@@ -115,9 +116,20 @@ impl PanelNode for ShellThemeIndicator {
                     MenuRowContent::new(self.label(from_parent))
                         .icon(glyph_looks(
                             self.theme.icon().into(),
-                            look,
+                            StatusLook::default(),
                             config.theme.font.icon_size_px,
                         ))
+                        .value(
+                            radio_mark(
+                                if self.theme == from_parent.selected {
+                                    TogglePosition::On
+                                } else {
+                                    TogglePosition::Off
+                                },
+                                config.theme.line_widths.outlines_and_dividers,
+                            )
+                            .size(config.theme.font.icon_size_px),
+                        )
                         .toggles(self.state.toggles(config, parent_state)),
                 ))
                 .view(layout, menu_metrics(config)),

@@ -37,13 +37,22 @@ pub fn palette_theme(palette: &Palette) -> Theme {
     )
 }
 
+#[must_use]
+pub fn inverted_palette_theme(palette: &Palette) -> Theme {
+    palette_theme(&Palette {
+        background: palette.text,
+        text: palette.background,
+        ..palette.clone()
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use std::path::PathBuf;
 
     use sottomano_toml_config::theme::{base16_scheme::Base16Schemes, palette::Palette};
 
-    use super::palette_theme;
+    use super::{inverted_palette_theme, palette_theme};
 
     const FIXTURE_SCHEMES: [&str; 4] = [
         "chinoiserie-night",
@@ -56,6 +65,21 @@ mod tests {
         PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("src/palette_fixtures")
             .join(format!("{scheme_name}.yaml"))
+    }
+
+    #[test]
+    fn the_inverted_theme_swaps_text_and_background_of_the_same_palette() {
+        let palette = Base16Schemes::Paired {
+            dark: fixture_scheme("flexoki-light"),
+            light: fixture_scheme("flexoki-light"),
+        }
+        .light_palette(&Palette::default())
+        .unwrap();
+        let regular = palette_theme(&palette).palette();
+        let inverted = inverted_palette_theme(&palette).palette();
+        assert_eq!(inverted.text, regular.background);
+        assert_eq!(inverted.background, regular.text);
+        assert_eq!(inverted.primary, regular.primary);
     }
 
     #[test]

@@ -232,6 +232,7 @@ impl ShellOverrides {
                 framing: self
                     .panel_framing
                     .applied_to(theme_appearance.panels.framing),
+                contrast: theme_appearance.panels.contrast,
             },
             sidebar: self.sidebar.applied_to(theme_appearance.sidebar),
             notifications: self
@@ -334,7 +335,10 @@ mod tests {
     use sottomano_system_readings::screen_brightness_color::solar_switch_schedule::ColorMode;
 
     use super::*;
-    use crate::shell_themes::{SHELL_THEMES, ShellTheme};
+    use crate::{
+        shell_appearance::PanelContrast,
+        shell_themes::{SHELL_THEMES, ShellTheme},
+    };
 
     #[test]
     fn no_overrides_leave_every_theme_look_unchanged() {
@@ -352,6 +356,21 @@ mod tests {
                             .changed_settings(theme_appearance)
                             .is_empty()
                     );
+                });
+        });
+    }
+
+    #[test]
+    fn only_the_light_look_of_clear_inverts_the_panels() {
+        SHELL_THEMES.into_iter().for_each(|theme| {
+            [ColorMode::Dark, ColorMode::Light]
+                .into_iter()
+                .for_each(|scheme| {
+                    let expected_contrast = match (theme, scheme) {
+                        (ShellTheme::Clear, ColorMode::Light) => PanelContrast::Inverted,
+                        _ => PanelContrast::Regular,
+                    };
+                    assert_eq!(theme.appearance(scheme).panels.contrast, expected_contrast);
                 });
         });
     }

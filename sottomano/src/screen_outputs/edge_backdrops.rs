@@ -142,12 +142,11 @@ fn self_drawn_shadow_view<'view, Interaction: 'view>(
 
 impl<Backend: CompositorBackend> DesktopShell<Backend> {
     pub(crate) fn edge_shadow_look(&self) -> EdgeShadowLook {
-        self.panel_contents
-            .panel_menus
-            .bottom_start
-            .settings
-            .screen_edge_group
-            .edge_shadow_look(&self.config.theme.palette)
+        let settings = &self.panel_contents.panel_menus.bottom_start.settings;
+        settings.screen_edge_group.edge_shadow_look(
+            &self.config.theme.palette,
+            settings.panels_group.theme_contrast,
+        )
     }
 
     pub(crate) fn open_backdrop(&mut self, output: &str, position: Position) -> Task<Message> {

@@ -21,7 +21,7 @@ use sottomano_panel_nodes::{
 };
 use sottomano_shell_themes::{
     layer_appearance::ShellLayer,
-    shell_appearance::{PanelFraming, PanelGroupFraming},
+    shell_appearance::{PanelContrast, PanelFraming, PanelGroupFraming},
     theme_overrides::PanelFramingOverrides,
 };
 use sottomano_surfaces::{
@@ -42,7 +42,10 @@ pub enum PanelsMessage {
     FloatOffset(SliderRowMessage),
     Appearance(AppearanceMessage),
     CollapsingLoaded(GroupCollapsing),
-    ThemeFramingChanged(PanelFraming),
+    ThemeFramingChanged {
+        theme_framing: PanelFraming,
+        theme_contrast: PanelContrast,
+    },
     FramingOverridesAdopted(PanelFramingOverrides),
     State(NodeStateMessage),
 }
@@ -55,6 +58,7 @@ impl From<NodeStateMessage> for PanelsMessage {
 
 pub struct PanelsGroup {
     pub theme_framing: PanelFraming,
+    pub theme_contrast: PanelContrast,
     pub framing_overrides: PanelFramingOverrides,
     pub group_collapsing: GroupCollapsing,
     pub float_offset: SettingSliderRow,
@@ -81,6 +85,7 @@ impl Default for PanelsGroup {
                 group_framing: PanelGroupFraming::Joined,
                 float_offset_px: 0.0,
             },
+            theme_contrast: PanelContrast::Regular,
             framing_overrides: PanelFramingOverrides::default(),
             group_collapsing: GroupCollapsing::OnFocusLoss,
             float_offset: SettingSliderRow {

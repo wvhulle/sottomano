@@ -23,8 +23,10 @@ use sottomano_panel_nodes::{
     },
 };
 use sottomano_shell_themes::{
-    shell_appearance::ScreenEdgeShadow, shell_themes::ShellTheme,
-    theme_overrides::EdgeShadowOverrides, theme_store,
+    shell_appearance::{PanelContrast, ScreenEdgeShadow},
+    shell_themes::ShellTheme,
+    theme_overrides::EdgeShadowOverrides,
+    theme_store,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::logged_failure_task, clock::Clock},
@@ -135,15 +137,19 @@ impl ScreenEdgeGroup {
     }
 
     #[must_use]
-    pub fn edge_shadow_look(&self, palette: &Palette) -> EdgeShadowLook {
-        let background = palette.background.to_rgba8();
+    pub fn edge_shadow_look(&self, palette: &Palette, contrast: PanelContrast) -> EdgeShadowLook {
+        let shadow_color = match contrast {
+            PanelContrast::Regular => palette.background,
+            PanelContrast::Inverted => palette.text,
+        }
+        .to_rgba8();
         EdgeShadowLook {
             visibility: self.visibility(),
             shape: self.edge_shadow_shape(),
             tint: EdgeShadowTint {
-                red: background.r,
-                green: background.g,
-                blue: background.b,
+                red: shadow_color.r,
+                green: shadow_color.g,
+                blue: shadow_color.b,
             },
         }
     }

@@ -16,7 +16,8 @@ use sottomano_system_readings::{
 use crate::{
     layer_appearance::{BackdropBlur, LayerAppearance},
     shell_appearance::{
-        PanelFraming, PanelGroupFraming, PanelsAppearance, ScreenEdgeShadow, ShellAppearance,
+        PanelContrast, PanelFraming, PanelGroupFraming, PanelsAppearance, ScreenEdgeShadow,
+        ShellAppearance,
     },
 };
 
@@ -172,6 +173,7 @@ fn base_appearance() -> ShellAppearance {
                 group_framing: PanelGroupFraming::Joined,
                 float_offset_px: 0.0,
             },
+            contrast: PanelContrast::Regular,
         },
         sidebar: LayerAppearance {
             frame: FrameStyle {
@@ -227,7 +229,14 @@ fn clear_looks() -> SchemeLooks {
             .outline_tracing(OutlineTracing::Omitted),
         ..base
     };
-    SchemeLooks { dark, light: dark }
+    let light = ShellAppearance {
+        panels: PanelsAppearance {
+            contrast: PanelContrast::Inverted,
+            ..dark.panels
+        },
+        ..dark
+    };
+    SchemeLooks { dark, light }
 }
 
 fn office_looks() -> SchemeLooks {
@@ -316,6 +325,7 @@ fn floating_glass_looks() -> SchemeLooks {
                 group_framing: PanelGroupFraming::Disconnected,
                 float_offset_px: 12.0,
             },
+            contrast: base.panels.contrast,
         },
         sidebar: base
             .sidebar

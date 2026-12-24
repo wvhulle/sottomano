@@ -191,8 +191,12 @@ impl PanelNode for PanelsGroup {
                 self.group_collapsing = group_collapsing;
                 NodeAction::None
             }
-            PanelsMessage::ThemeFramingChanged(theme_framing) => {
+            PanelsMessage::ThemeFramingChanged {
+                theme_framing,
+                theme_contrast,
+            } => {
                 self.theme_framing = theme_framing;
+                self.theme_contrast = theme_contrast;
                 self.resample_float_offset();
                 NodeAction::Shell(ShellRequest::ReservePanelSpace)
             }
