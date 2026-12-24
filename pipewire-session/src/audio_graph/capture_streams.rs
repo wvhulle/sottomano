@@ -6,7 +6,7 @@ use std::{
 
 use super::{AppStream, AudioGraph, ProcessStream, StreamActivity, StreamFlow};
 use crate::{
-    DeviceDescription, Direction,
+    DeviceDescription, DeviceFlow,
     object_props::{ApplicationName, GlobalId, ObjectSerial, ProcessId},
 };
 
@@ -88,7 +88,7 @@ impl AudioGraph {
             StreamFlow::Playback => None,
             StreamFlow::AudioRecording => {
                 let source_node = self.nodes.get(&producer)?;
-                (source_node.direction == Direction::Input).then(|| AppCapture {
+                (source_node.direction == DeviceFlow::Input).then(|| AppCapture {
                     medium: CapturedMedium::Microphone,
                     source: source_node.description.clone(),
                     since,
@@ -172,7 +172,7 @@ impl AudioGraph {
             })
             .filter_map(|process_stream| {
                 let source_node = self.nodes.get(&self.linked_producer(process_stream.id)?)?;
-                (source_node.direction == Direction::Input).then_some(MicrophoneRecording {
+                (source_node.direction == DeviceFlow::Input).then_some(MicrophoneRecording {
                     stream_node: process_stream.id,
                     process: process_stream.process,
                     source_serial: source_node.serial,

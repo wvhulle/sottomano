@@ -1,7 +1,7 @@
 use std::time::SystemTime;
 
 use crate::{
-    Direction, OutputKind,
+    DeviceFlow, OutputKind,
     audio_graph::{
         AppStream, AudioNode, Change, DefaultNodeChange, GraphChange, KindHint, Levels, LinkEnds,
         NodeDevice, NodePlacement, StreamActivity, StreamFlow, StreamOwner, VideoProducer,
@@ -19,11 +19,11 @@ pub enum FixtureChannel {
     Microphone,
 }
 
-impl From<FixtureChannel> for Direction {
+impl From<FixtureChannel> for DeviceFlow {
     fn from(fixture_channel: FixtureChannel) -> Self {
         match fixture_channel {
-            FixtureChannel::Speaker => Direction::Output,
-            FixtureChannel::Microphone => Direction::Input,
+            FixtureChannel::Speaker => DeviceFlow::Output,
+            FixtureChannel::Microphone => DeviceFlow::Input,
         }
     }
 }
@@ -39,7 +39,7 @@ pub struct FixtureDevice<'fixture> {
 
 #[must_use]
 pub fn default_device(fixture_device: &FixtureDevice<'_>) -> Vec<GraphChange> {
-    let direction = Direction::from(fixture_device.channel);
+    let direction = DeviceFlow::from(fixture_device.channel);
     let name = format!("fixture.{}", direction.label());
     let node = AudioNode {
         direction,
@@ -75,11 +75,11 @@ pub fn daemon_known(daemon: ProcessId) -> GraphChange {
 pub fn measured_peaks(output_level: f32, input_level: f32) -> Vec<GraphChange> {
     vec![
         GraphChange::from(Change::PeakMeasured(PeakLevel {
-            direction: Direction::Output,
+            direction: DeviceFlow::Output,
             level: output_level,
         })),
         GraphChange::from(Change::PeakMeasured(PeakLevel {
-            direction: Direction::Input,
+            direction: DeviceFlow::Input,
             level: input_level,
         })),
     ]

@@ -47,8 +47,8 @@ use self::{
 };
 pub use self::{
     audio_graph::{
-        AppCapture, AppliedChange, AudioGraph, CapturedMedium, DaemonProcess, GraphChange,
-        WindowCapture,
+        AppCapture, AppliedChange, AudioGraph, AudioNodeName, CapturedMedium, DaemonProcess,
+        DefaultCandidate, DefaultStanding, GraphChange, WindowCapture,
     },
     channel_values::{
         ChannelLevels, DefaultChannel, DeviceDescription, MuteState, UnchosenDefaults, WindowAudio,
@@ -62,17 +62,17 @@ pub use self::{
 const DEFAULT_REMOTE: &str = "pipewire-0";
 const APPLICATION_ID: &str = "sottomano";
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-enum Direction {
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum DeviceFlow {
     Output,
     Input,
 }
 
-impl Direction {
+impl DeviceFlow {
     fn label(self) -> &'static str {
         match self {
-            Direction::Output => "sink",
-            Direction::Input => "source",
+            DeviceFlow::Output => "sink",
+            DeviceFlow::Input => "source",
         }
     }
 }
@@ -94,8 +94,14 @@ pub enum LevelRequest {
 
 enum Command {
     WriteLevels(ResolvedLevelChange),
+    ChooseDefault(DefaultChoice),
     TapSpectra(SpectrumTargets),
     Stop,
+}
+
+struct DefaultChoice {
+    flow: DeviceFlow,
+    node_name: AudioNodeName,
 }
 
 type SessionEvents = UnboundedSender<GraphChange>;
@@ -147,6 +153,14 @@ impl Commands {
         let percent = resolved_change.percent;
         self.send(Command::WriteLevels(resolved_change))?;
         Ok(percent)
+    }
+
+    pub fn choose_default(
+        &self,
+        flow: DeviceFlow,
+        node_name: AudioNodeName,
+    ) -> Result<(), PipewireLoopGone> {
+        self.send(Command::ChooseDefault(DefaultChoice { flow, node_name }))
     }
 
     pub fn follow_spectra(&self, graph: &AudioGraph) -> Result<(), PipewireLoopGone> {

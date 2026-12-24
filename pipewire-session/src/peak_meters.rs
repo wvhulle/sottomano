@@ -23,7 +23,7 @@ use pipewire::{
     stream::{Stream, StreamFlags, StreamListener, StreamRc, StreamState},
 };
 
-use crate::{Direction, SessionEvents, audio_graph::Change, publish_change};
+use crate::{DeviceFlow, SessionEvents, audio_graph::Change, publish_change};
 
 const PUBLISH_INTERVAL: Duration = Duration::from_millis(66);
 const RELEASE: Duration = Duration::from_millis(300);
@@ -37,40 +37,40 @@ pub struct Peaks {
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct PeakLevel {
-    pub(crate) direction: Direction,
+    pub(crate) direction: DeviceFlow,
     pub(crate) level: f32,
 }
 
 impl Peaks {
     pub(crate) fn apply(&mut self, peak_level: PeakLevel) {
         match peak_level.direction {
-            Direction::Output => self.output = peak_level.level,
-            Direction::Input => self.input = peak_level.level,
+            DeviceFlow::Output => self.output = peak_level.level,
+            DeviceFlow::Input => self.input = peak_level.level,
         }
     }
 }
 
-fn stream_name(direction: Direction) -> &'static str {
+fn stream_name(direction: DeviceFlow) -> &'static str {
     match direction {
-        Direction::Output => "sottomano-output-meter",
-        Direction::Input => "sottomano-input-meter",
+        DeviceFlow::Output => "sottomano-output-meter",
+        DeviceFlow::Input => "sottomano-input-meter",
     }
 }
 
-fn stream_description(direction: Direction) -> &'static str {
+fn stream_description(direction: DeviceFlow) -> &'static str {
     match direction {
-        Direction::Output => "Sottomano output level meter",
-        Direction::Input => "Sottomano input level meter",
+        DeviceFlow::Output => "Sottomano output level meter",
+        DeviceFlow::Input => "Sottomano input level meter",
     }
 }
 
-fn remedy(direction: Direction) -> &'static str {
+fn remedy(direction: DeviceFlow) -> &'static str {
     match direction {
-        Direction::Output => {
+        DeviceFlow::Output => {
             " — the default sink exposes no monitor ports; check the WirePlumber setting \
              node.features.audio.monitor-ports"
         }
-        Direction::Input => "",
+        DeviceFlow::Input => "",
     }
 }
 
@@ -90,7 +90,7 @@ pub(crate) struct Meter {
 }
 
 pub(crate) fn attach(core: &CoreRc, events: &SessionEvents) -> Vec<Meter> {
-    [Direction::Output, Direction::Input]
+    [DeviceFlow::Output, DeviceFlow::Input]
         .into_iter()
         .filter_map(|direction| {
             capture(core, direction, events)
@@ -109,7 +109,7 @@ enum StreamErrorReport {
 }
 
 struct Capture {
-    direction: Direction,
+    direction: DeviceFlow,
     envelope: Envelope,
     published_at: Instant,
     error_report: StreamErrorReport,
@@ -118,7 +118,7 @@ struct Capture {
 }
 
 impl Capture {
-    fn new(direction: Direction, events: SessionEvents, created_at: Instant) -> Self {
+    fn new(direction: DeviceFlow, events: SessionEvents, created_at: Instant) -> Self {
         Self {
             direction,
             envelope: Envelope::silent(created_at),
@@ -175,7 +175,7 @@ impl Capture {
 
 fn capture(
     core: &CoreRc,
-    direction: Direction,
+    direction: DeviceFlow,
     events: &SessionEvents,
 ) -> Result<Meter, MeterError> {
     let mut props = properties! {
@@ -185,7 +185,7 @@ fn capture(
         *keys::NODE_NAME => stream_name(direction),
         *keys::NODE_DESCRIPTION => stream_description(direction),
     };
-    if direction == Direction::Output {
+    if direction == DeviceFlow::Output {
         props.insert(*keys::STREAM_CAPTURE_SINK, "true");
     }
 

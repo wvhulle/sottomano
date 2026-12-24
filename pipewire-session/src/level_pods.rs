@@ -6,15 +6,17 @@ use pipewire::spa::{
         serialize::PodSerializer,
     },
     sys::{
-        SPA_PARAM_Props, SPA_PARAM_ROUTE_device, SPA_PARAM_ROUTE_index, SPA_PARAM_ROUTE_info,
-        SPA_PARAM_ROUTE_props, SPA_PARAM_ROUTE_save, SPA_PARAM_Route, SPA_PROP_channelVolumes,
-        SPA_PROP_mute, SPA_TYPE_OBJECT_ParamRoute, SPA_TYPE_OBJECT_Props,
+        SPA_PARAM_AVAILABILITY_no, SPA_PARAM_Props, SPA_PARAM_ROUTE_available,
+        SPA_PARAM_ROUTE_device, SPA_PARAM_ROUTE_devices, SPA_PARAM_ROUTE_index,
+        SPA_PARAM_ROUTE_info, SPA_PARAM_ROUTE_props, SPA_PARAM_ROUTE_save, SPA_PARAM_Route,
+        SPA_PROP_channelVolumes, SPA_PROP_mute, SPA_TYPE_OBJECT_ParamRoute, SPA_TYPE_OBJECT_Props,
     },
+    utils::Id,
 };
 
 use super::{
     MuteState, OutputKind,
-    audio_graph::{KindHint, LevelsUpdate, RouteLevels},
+    audio_graph::{EnumeratedRoute, KindHint, LevelsUpdate, PortAvailability, RouteLevels},
     level_resolution::LevelChange,
 };
 
@@ -37,6 +39,38 @@ pub(crate) fn parse_route(pod: &Pod) -> Option<RouteLevels> {
             .map(levels_update)
             .unwrap_or_default(),
     })
+}
+
+pub(crate) fn parse_enumerated_route(pod: &Pod) -> Option<EnumeratedRoute> {
+    let object = parse_object(pod, SPA_TYPE_OBJECT_ParamRoute)?;
+    let Value::ValueArray(ValueArray::Int(served_devices)) =
+        property_value(&object, SPA_PARAM_ROUTE_devices)?
+    else {
+        return None;
+    };
+    Some(EnumeratedRoute {
+        index: route_number(&object, SPA_PARAM_ROUTE_index, "index")?,
+        route_devices: served_devices
+            .iter()
+            .filter_map(|served_device| {
+                u32::try_from(*served_device)
+                    .inspect_err(|_| {
+                        tracing::warn!(%served_device, "audio: route serves a negative device");
+                    })
+                    .ok()
+            })
+            .collect(),
+        availability: route_availability(&object),
+    })
+}
+
+fn route_availability(object: &Object) -> PortAvailability {
+    match property_value(object, SPA_PARAM_ROUTE_available) {
+        Some(Value::Id(Id(availability))) if *availability == SPA_PARAM_AVAILABILITY_no => {
+            PortAvailability::Unplugged
+        }
+        _ => PortAvailability::Available,
+    }
 }
 
 fn route_number(object: &Object, key: u32, field_name: &str) -> Option<u32> {

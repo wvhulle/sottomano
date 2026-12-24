@@ -2,6 +2,8 @@ use sottomano_panel_nodes::group_indicators::node_tree::{CardedNode, NodeValue};
 use sottomano_surfaces::hover_cards::hover_card_body::shown_hover_card::HoverCard;
 use sottomano_system_readings::media_playback_audio::pipewire_audio::AudioGraphSource;
 mod audio_connection;
+mod audio_device;
+mod audio_device_listing;
 mod audio_group_node;
 mod channel_level_control;
 mod channel_volume;
@@ -18,7 +20,7 @@ use sottomano_panel_nodes::group_indicators::{
     indicator_drawing::readout_view,
     node_tree::{
         AlertDeclaration, DrawPlacement, GroupState, IndicatorState, MissingCause, NodeAction,
-        NodeStateMessage, PanelNode, Presence,
+        NodeStateMessage, PanelNode, Presence, RestoredStates,
     },
     slider_control::{Action, ControlMessage, SeverityDirection, SliderControl, as_percent},
 };
@@ -36,13 +38,15 @@ use sottomano_surfaces::{
 use sottomano_system_readings::{
     Source,
     media_playback_audio::pipewire_audio::{
-        AppliedChange, ChannelLevels, DefaultChannel, Peaks, UnchosenDefaults,
+        AppliedChange, AudioNodeName, ChannelLevels, DefaultChannel, DeviceFlow, Peaks,
+        UnchosenDefaults,
     },
 };
 use sottomano_toml_config::Config;
 
 pub use self::{
-    audio_connection::{AudioConnection, unchosen_defaults},
+    audio_connection::{AudioConnection, presence_of_audio_connection, unchosen_defaults},
+    audio_device::{AudioDevice, AudioDeviceMessage},
     channel_volume::{ChannelVolume, ChannelVolumeMessage},
 };
 use self::{
@@ -60,6 +64,8 @@ pub struct AudioGroup {
     pub audio_connection: AudioConnection,
     pub speaker: ChannelVolume,
     pub microphone: ChannelVolume,
+    pub devices: Vec<AudioDevice>,
+    pub stored: RestoredStates,
     pub state: GroupState,
 }
 
@@ -68,6 +74,7 @@ pub enum AudioMessage {
     AudioConnection(NodeStateMessage),
     Speaker(ChannelVolumeMessage),
     Microphone(ChannelVolumeMessage),
+    Device(AudioNodeName, AudioDeviceMessage),
     State(NodeStateMessage),
 }
 
@@ -141,6 +148,8 @@ impl Default for AudioGroup {
                     ..row_state(MICROPHONE_VOLUME_NAME)
                 },
             },
+            devices: Vec::new(),
+            stored: RestoredStates::Unrestored,
             state,
         }
     }
@@ -156,6 +165,7 @@ impl AudioGroup {
     ) -> NodeAction<AudioMessage> {
         let Some(graph) = audio.get() else {
             self.meter(Peaks::default());
+            self.devices.clear();
             return NodeAction::None;
         };
         self.meter(graph.peaks);
@@ -165,6 +175,7 @@ impl AudioGroup {
                 feed(&mut self.speaker.slider, &graph.sink());
                 feed(&mut self.microphone.slider, &graph.source());
                 self.speaker.slider.set_icon(audio_output_icon(graph));
+                self.reconcile_devices(graph);
                 self.raised_levels(config, clock)
             }
         }
@@ -245,7 +256,9 @@ impl AudioGroup {
         connection
             .into_iter()
             .chain(speaker)
+            .chain(self.device_items(config, clock, layout, audio, DeviceFlow::Output))
             .chain(microphone)
+            .chain(self.device_items(config, clock, layout, audio, DeviceFlow::Input))
             .collect()
     }
 
@@ -318,7 +331,7 @@ impl AudioGroup {
         config: &Config,
         clock: Clock,
     ) -> NodeAction<AudioMessage> {
-        NodeAction::Batch(vec![
+        let fixed_rows = [
             self.audio_connection
                 .update(message.clone(), config, clock, &self.state)
                 .map(AudioMessage::AudioConnection),
@@ -338,18 +351,14 @@ impl AudioGroup {
                     &self.state,
                 )
                 .map(AudioMessage::Microphone),
-        ])
+        ];
+        NodeAction::Batch(
+            fixed_rows
+                .into_iter()
+                .chain(self.forward_to_devices(message, config, clock))
+                .collect(),
+        )
     }
-}
-
-#[must_use]
-pub fn presence_of_audio_connection(audio: &LatestSourceValue<AudioGraphSource>) -> Presence {
-    NodeValue::from(audio).presence(|graph| match graph.unchosen_defaults() {
-        UnchosenDefaults::Neither => Presence::Unlisted,
-        UnchosenDefaults::Output | UnchosenDefaults::Input | UnchosenDefaults::Both => {
-            Presence::Listed
-        }
-    })
 }
 
 impl AudioGroup {
@@ -380,7 +389,10 @@ impl AudioGroup {
                         .hover_card(config, clock, audio, &self.state),
                 )
             }
-            _ => Some(self.gestures(config, audio).hover_card(Vec::new())),
+            name => match self.devices.iter().find(|device| device.name == *name) {
+                Some(device) => Some(device.hover_card(config, clock, audio, &self.state)),
+                None => Some(self.gestures(config, audio).hover_card(Vec::new())),
+            },
         }
     }
 }

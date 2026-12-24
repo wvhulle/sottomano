@@ -1,7 +1,7 @@
 use std::{fmt, num::ParseIntError, path::PathBuf, str::FromStr};
 
 use pipewire::spa::utils::dict::DictRef;
-use serde::{Deserialize, de::DeserializeOwned};
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_with::{DisplayFromStr, serde_as};
 pub use sottomano_system_ids::ProcessId;
 
@@ -209,7 +209,7 @@ pub(crate) struct MetadataProps {
     pub(crate) metadata_name: MetadataName,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, Serialize)]
 pub(crate) struct DefaultNodeTarget {
     pub(crate) name: String,
 }
@@ -239,9 +239,9 @@ impl NodeProps {
     }
 
     pub(crate) fn description(&self) -> DeviceDescription {
-        self.node_nick
+        self.node_description
             .as_deref()
-            .or(self.node_description.as_deref())
+            .or(self.node_nick.as_deref())
             .filter(|description| !description.is_empty())
             .map_or(DeviceDescription::Undescribed, |description| {
                 DeviceDescription::Described(description.to_owned())

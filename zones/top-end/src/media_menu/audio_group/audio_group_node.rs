@@ -22,7 +22,8 @@ use sottomano_system_readings::media_playback_audio::pipewire_audio::AudioGraphS
 use sottomano_toml_config::Config;
 
 use super::{
-    AudioGroup, AudioMessage, ChannelVolumeMessage, channel_message, presence_of_audio_connection,
+    AudioDeviceMessage, AudioGroup, AudioMessage, ChannelVolumeMessage,
+    audio_device_listing::device_message, channel_message, presence_of_audio_connection,
 };
 use crate::media_menu::audio_session::AudioSession;
 
@@ -91,7 +92,8 @@ impl PanelNode for AudioGroup {
                         .into_iter()
                         .chain(connection)
                         .chain(speaker)
-                        .chain(microphone),
+                        .chain(microphone)
+                        .chain(self.pinned_device_views(config, clock, audio)),
                 )
                 .align_y(Alignment::Center)
                 .into()
@@ -151,10 +153,34 @@ impl PanelNode for AudioGroup {
                 .microphone
                 .update(message, config, clock, &self.state)
                 .map(AudioMessage::Microphone),
+            AudioMessage::Device(node_name, AudioDeviceMessage::MakeDefault) => {
+                let Some(device) = self
+                    .devices
+                    .iter()
+                    .find(|device| device.node_name == node_name)
+                else {
+                    return NodeAction::None;
+                };
+                audio_session.choose_default(device.flow, node_name);
+                NodeAction::None
+            }
+            AudioMessage::Device(node_name, message) => {
+                let Some(device) = self
+                    .devices
+                    .iter_mut()
+                    .find(|device| device.node_name == node_name)
+                else {
+                    return NodeAction::None;
+                };
+                device
+                    .update(message, config, clock, &self.state)
+                    .map(device_message(node_name))
+            }
             AudioMessage::State(
                 message
                 @ (NodeStateMessage::Restore(_) | NodeStateMessage::BusConnectionChanged(_)),
             ) => {
+                self.stored.update(&message);
                 let restored = self.state.update(message.clone());
                 NodeAction::Batch(vec![
                     restored,

@@ -30,7 +30,7 @@ pub struct ChannelLevels {
     pub device: DeviceDescription,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub enum DeviceDescription {
     Described(String),
     Undescribed,

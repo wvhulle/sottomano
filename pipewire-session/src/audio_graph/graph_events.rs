@@ -1,10 +1,10 @@
 use super::{
-    AppStream, AudioGraph, AudioNode, DaemonProcess, DefaultNodeChange, GraphListing, KindHint,
-    KnownClient, Levels, LevelsUpdate, LinkEnds, NodePlacement, Route, RouteLevels, RoutePlacement,
-    StreamActivity, VideoSourceNode,
+    AppStream, AudioGraph, AudioNode, DaemonProcess, DefaultNodeChange, EnumeratedRoute,
+    GraphListing, KindHint, KnownClient, Levels, LevelsUpdate, LinkEnds, NodePlacement, Route,
+    RouteLevels, RoutePlacement, StreamActivity, VideoSourceNode,
 };
 use crate::{
-    Direction, OutputKind,
+    DeviceFlow, OutputKind,
     object_props::{GlobalId, ProcessId},
     peak_meters::PeakLevel,
     spectrum_taps::StreamSpectrum,
@@ -38,6 +38,10 @@ pub(crate) enum Change {
     RouteLevelsChanged {
         device: GlobalId,
         route: RouteLevels,
+    },
+    RouteEnumerated {
+        device: GlobalId,
+        route: EnumeratedRoute,
     },
     StreamAdded {
         id: GlobalId,
@@ -112,6 +116,12 @@ impl AudioGraph {
             }
             Change::LevelsChanged { id, update } => self.merge_levels(id, update),
             Change::RouteLevelsChanged { device, route } => self.merge_route_levels(device, route),
+            Change::RouteEnumerated { device, route } => {
+                self.enumerated_routes
+                    .entry(device)
+                    .or_default()
+                    .insert(route.index, route);
+            }
             Change::StreamAdded { id, stream } => {
                 self.streams.entry(id).or_insert(stream);
             }
@@ -188,7 +198,7 @@ impl AudioGraph {
     }
 
     fn remove_object(&mut self, id: GlobalId) {
-        let removed_default: Vec<Direction> = [Direction::Output, Direction::Input]
+        let removed_default: Vec<DeviceFlow> = [DeviceFlow::Output, DeviceFlow::Input]
             .into_iter()
             .filter(|direction| {
                 self.default_node(*direction)
@@ -198,6 +208,7 @@ impl AudioGraph {
         self.nodes.remove(&id);
         self.streams.remove(&id);
         self.routes.remove(&id);
+        self.enumerated_routes.remove(&id);
         self.device_kinds.remove(&id);
         self.clients.remove(&id);
         self.links.remove(&id);
@@ -215,7 +226,7 @@ impl AudioGraph {
     }
 
     fn report_missing_defaults(&self) {
-        [Direction::Output, Direction::Input]
+        [DeviceFlow::Output, DeviceFlow::Input]
             .into_iter()
             .filter(|direction| {
                 self.default_node(*direction).is_none() && self.node_count(*direction) > 0

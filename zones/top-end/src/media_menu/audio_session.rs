@@ -3,8 +3,8 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock, hover_cards::latest_source_value::LatestSourceValue,
 };
 use sottomano_system_readings::media_playback_audio::pipewire_audio::{
-    self, AppliedChange, AudioConnectError, AudioEvent, AudioGraphSource, Commands, GraphChange,
-    LevelChangeFailure, LevelRequest, LevelTarget, ProcessId,
+    self, AppliedChange, AudioConnectError, AudioEvent, AudioGraphSource, AudioNodeName, Commands,
+    DeviceFlow, GraphChange, LevelChangeFailure, LevelRequest, LevelTarget, ProcessId,
 };
 use sottomano_toml_config::{Config, element_visibility::ElementVisibility};
 
@@ -120,6 +120,16 @@ impl AudioSession {
     pub fn toggle_mute(&self, level_target: LevelTarget) {
         if let Err(write_failure) = self.change_level(level_target, LevelRequest::ToggleMute) {
             tracing::warn!(error = %write_failure, "audio: mute not toggled");
+        }
+    }
+
+    pub fn choose_default(&self, flow: DeviceFlow, node_name: AudioNodeName) {
+        let PipewireCommandLink::Connected(commands) = &self.command_link else {
+            tracing::warn!(node = %node_name, "audio: default not chosen while disconnected");
+            return;
+        };
+        if let Err(loop_gone) = commands.choose_default(flow, node_name) {
+            tracing::warn!(error = %loop_gone, "audio: default not chosen");
         }
     }
 

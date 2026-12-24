@@ -14,13 +14,13 @@ use pipewire::{
 };
 
 use super::{
-    Direction,
+    DeviceFlow,
     audio_graph::{
         AppStream, AudioNode, Change, DefaultNodeChange, KindHint, KnownClient, Levels, LinkEnds,
         NodeDevice, NodePlacement, RoutePlacement, StreamActivity, StreamFlow, StreamOwner,
         VideoProducer, VideoSourceNode,
     },
-    level_pods::{parse_props, parse_route},
+    level_pods::{parse_enumerated_route, parse_props, parse_route},
     object_props::{
         ClientProps, DefaultNodeTarget, DeviceApi, DeviceProps, GlobalId, GlobalSerial, MediaClass,
         MetadataName, MetadataProps, NodePassivity, NodeProps, decoded_props,
@@ -40,7 +40,7 @@ pub(crate) struct Proxies {
     pub(crate) devices: HashMap<GlobalId, Bound<Device, DeviceListener>>,
     clients: HashMap<GlobalId, Bound<Client, ClientListener>>,
     links: HashMap<GlobalId, Bound<Link, LinkListener>>,
-    defaults: Vec<Bound<Metadata, MetadataListener>>,
+    pub(crate) defaults: Vec<Bound<Metadata, MetadataListener>>,
 }
 
 impl Proxies {
@@ -96,10 +96,10 @@ impl PipewireDriver {
         };
         match node_props.media_class {
             MediaClass::AudioSink => {
-                self.track_audio_node(global, props, &node_props, Direction::Output);
+                self.track_audio_node(global, props, &node_props, DeviceFlow::Output);
             }
             MediaClass::AudioSource => {
-                self.track_audio_node(global, props, &node_props, Direction::Input);
+                self.track_audio_node(global, props, &node_props, DeviceFlow::Input);
             }
             MediaClass::StreamOutputAudio => self.track_stream(global, props, StreamFlow::Playback),
             MediaClass::StreamInputAudio => {
@@ -130,7 +130,7 @@ impl PipewireDriver {
         global: &GlobalObject<PropertiesBox>,
         props: &DictRef,
         node_props: &NodeProps,
-        direction: Direction,
+        direction: DeviceFlow,
     ) {
         let id = GlobalId::from(global.id);
         let Some(name) = node_props.node_name.clone() else {
@@ -354,16 +354,21 @@ impl PipewireDriver {
             .param({
                 let events = self.events.clone();
                 move |_, param_type, _, _, param| {
-                    if param_type != ParamType::Route {
-                        return;
-                    }
-                    if let Some(route) = param.and_then(parse_route) {
+                    if param_type == ParamType::Route
+                        && let Some(route) = param.and_then(parse_route)
+                    {
                         publish_change(&events, Change::RouteLevelsChanged { device: id, route });
+                    }
+                    if param_type == ParamType::EnumRoute
+                        && let Some(route) = param.and_then(parse_enumerated_route)
+                    {
+                        publish_change(&events, Change::RouteEnumerated { device: id, route });
                     }
                 }
             })
             .register();
         proxy.enum_params(0, Some(ParamType::Route), 0, u32::MAX);
+        proxy.enum_params(0, Some(ParamType::EnumRoute), 0, u32::MAX);
         self.proxies.devices.insert(
             id,
             Bound {
@@ -406,15 +411,15 @@ impl PipewireDriver {
     }
 }
 
-pub(crate) fn default_node_direction(key: &str) -> Option<Direction> {
+pub(crate) fn default_node_direction(key: &str) -> Option<DeviceFlow> {
     match key {
-        "default.audio.sink" => Some(Direction::Output),
-        "default.audio.source" => Some(Direction::Input),
+        "default.audio.sink" => Some(DeviceFlow::Output),
+        "default.audio.source" => Some(DeviceFlow::Input),
         _ => None,
     }
 }
 
-fn default_node_change(direction: Direction, value: &str) -> DefaultNodeChange {
+fn default_node_change(direction: DeviceFlow, value: &str) -> DefaultNodeChange {
     match serde_json::from_str::<DefaultNodeTarget>(value) {
         Ok(DefaultNodeTarget { name }) => DefaultNodeChange::Named { direction, name },
         Err(error) => {

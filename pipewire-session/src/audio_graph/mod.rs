@@ -2,14 +2,16 @@ use std::{collections::HashMap, time::SystemTime};
 
 pub use self::{
     capture_streams::{AppCapture, CapturedMedium, WindowCapture},
+    default_candidates::{AudioNodeName, DefaultCandidate, DefaultStanding},
     graph_events::{AppliedChange, GraphChange},
 };
 pub(crate) use self::{
     capture_streams::{CameraDevice, VideoProducer, VideoSourceNode},
+    default_candidates::{EnumeratedRoute, PortAvailability},
     graph_events::Change,
 };
 use super::{
-    ChannelLevels, DefaultChannel, DeviceDescription, Direction, MuteState, OutputKind,
+    ChannelLevels, DefaultChannel, DeviceDescription, DeviceFlow, MuteState, OutputKind,
     UnchosenDefaults, WindowAudio,
     level_resolution::LevelChange,
     object_props::{ApplicationName, GlobalId, ObjectSerial, ProcessId},
@@ -87,7 +89,7 @@ pub(crate) struct RoutePlacement {
 
 #[derive(Debug, Clone)]
 pub(crate) struct AudioNode {
-    pub(crate) direction: Direction,
+    pub(crate) direction: DeviceFlow,
     pub(crate) name: String,
     pub(crate) description: DeviceDescription,
     pub(crate) device: NodeDevice,
@@ -131,8 +133,9 @@ pub struct AudioGraph {
     pub(crate) nodes: HashMap<GlobalId, AudioNode>,
     pub(crate) streams: HashMap<GlobalId, AppStream>,
     routes: HashMap<GlobalId, HashMap<u32, Route>>,
+    enumerated_routes: HashMap<GlobalId, HashMap<u32, EnumeratedRoute>>,
     device_kinds: HashMap<GlobalId, OutputKind>,
-    default_names: HashMap<Direction, String>,
+    default_names: HashMap<DeviceFlow, String>,
     clients: HashMap<GlobalId, KnownClient>,
     links: HashMap<GlobalId, LinkEnds>,
     video_sources: HashMap<GlobalId, VideoSourceNode>,
@@ -195,18 +198,18 @@ impl AudioGraph {
             })
     }
 
-    pub(crate) fn default_name(&self, direction: Direction) -> Option<&str> {
+    pub(crate) fn default_name(&self, direction: DeviceFlow) -> Option<&str> {
         self.default_names.get(&direction).map(String::as_str)
     }
 
-    pub(crate) fn node_count(&self, direction: Direction) -> usize {
+    pub(crate) fn node_count(&self, direction: DeviceFlow) -> usize {
         self.nodes
             .values()
             .filter(|node| node.direction == direction)
             .count()
     }
 
-    pub(crate) fn default_node(&self, direction: Direction) -> Option<DefaultNode<'_>> {
+    pub(crate) fn default_node(&self, direction: DeviceFlow) -> Option<DefaultNode<'_>> {
         let name = self.default_name(direction)?;
         self.nodes
             .iter()
@@ -232,7 +235,7 @@ impl AudioGraph {
             .map_or(&node.levels, |route| &route.levels)
     }
 
-    fn channel_levels(&self, direction: Direction) -> DefaultChannel {
+    fn channel_levels(&self, direction: DeviceFlow) -> DefaultChannel {
         let Some(DefaultNode { node, .. }) = self.default_node(direction) else {
             return match self.listing {
                 GraphListing::Listing => DefaultChannel::Listing,
@@ -274,12 +277,12 @@ impl AudioGraph {
 
     #[must_use]
     pub fn sink(&self) -> DefaultChannel {
-        self.channel_levels(Direction::Output)
+        self.channel_levels(DeviceFlow::Output)
     }
 
     #[must_use]
     pub fn source(&self) -> DefaultChannel {
-        self.channel_levels(Direction::Input)
+        self.channel_levels(DeviceFlow::Input)
     }
 
     #[must_use]
@@ -294,7 +297,7 @@ impl AudioGraph {
 
     #[must_use]
     pub fn output_kind(&self) -> OutputKind {
-        self.default_node(Direction::Output)
+        self.default_node(DeviceFlow::Output)
             .map(|default_sink| self.resolved_output_kind(default_sink.node))
             .unwrap_or_default()
     }
@@ -329,8 +332,8 @@ impl AudioGraph {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum DefaultNodeChange {
-    Named { direction: Direction, name: String },
-    Cleared { direction: Direction },
+    Named { direction: DeviceFlow, name: String },
+    Cleared { direction: DeviceFlow },
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -357,7 +360,10 @@ pub(crate) struct ProcessStream<'graph> {
 }
 
 mod capture_streams;
+mod default_candidates;
 mod graph_events;
 
 #[cfg(test)]
 mod audio_graph_tests;
+#[cfg(test)]
+mod default_candidates_tests;

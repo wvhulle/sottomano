@@ -18,12 +18,13 @@ One group per MPRIS player. Scrolling on the group seeks.
 
 ## Audio
 
-Scrolling on the group changes the output volume.
+Scrolling on the group changes the output volume. Every output and input device has its own indicator.
 
 | Indicator | Press | Popup |
 |---|---|---|
 | Speaker volume | slider | |
 | Microphone volume | slider | live level meter |
+| Device name | radio: make it the default output or input, unless its port is unplugged | direction, node name and state |
 
 ## Capture
 

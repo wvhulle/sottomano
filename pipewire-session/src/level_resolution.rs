@@ -1,7 +1,7 @@
 use pipewire::spa::{param::ParamType, pod::Pod};
 
 use super::{
-    Direction, LevelRequest, LevelTarget,
+    DeviceFlow, LevelRequest, LevelTarget,
     audio_graph::{AudioGraph, DefaultNode, Levels, NodePlacement, StreamFlow},
     level_pods::{level_property, pod_bytes, props_object, route_object},
     object_listeners::Proxies,
@@ -73,9 +73,11 @@ impl AudioGraph {
         level_request: LevelRequest,
     ) -> Option<ResolvedLevelChange> {
         match level_target {
-            LevelTarget::DefaultSink => self.default_level_change(Direction::Output, level_request),
+            LevelTarget::DefaultSink => {
+                self.default_level_change(DeviceFlow::Output, level_request)
+            }
             LevelTarget::DefaultSource => {
-                self.default_level_change(Direction::Input, level_request)
+                self.default_level_change(DeviceFlow::Input, level_request)
             }
             LevelTarget::AppStreams(process) => {
                 self.stream_level_change(process, StreamFlow::Playback, level_request)
@@ -88,7 +90,7 @@ impl AudioGraph {
 
     fn default_level_change(
         &self,
-        direction: Direction,
+        direction: DeviceFlow,
         level_request: LevelRequest,
     ) -> Option<ResolvedLevelChange> {
         let DefaultNode { id, node } = self.default_node(direction)?;

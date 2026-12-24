@@ -142,11 +142,7 @@ impl<'view, Message: 'view> From<ToggleSwitch> for Element<'view, Message> {
     }
 }
 
-pub(super) fn knob_color(
-    theme: &Theme,
-    toggle_position: TogglePosition,
-    response: SwitchResponse,
-) -> Color {
+fn knob_color(theme: &Theme, toggle_position: TogglePosition, response: SwitchResponse) -> Color {
     match (toggle_position, response) {
         (TogglePosition::On, SwitchResponse::Pressable) => {
             theme.extended_palette().success.base.text
@@ -157,11 +153,7 @@ pub(super) fn knob_color(
     }
 }
 
-pub(super) fn track_color(
-    theme: &Theme,
-    toggle_position: TogglePosition,
-    response: SwitchResponse,
-) -> Color {
+fn track_color(theme: &Theme, toggle_position: TogglePosition, response: SwitchResponse) -> Color {
     match response {
         SwitchResponse::Pressable => match toggle_position {
             TogglePosition::On => success_color(theme),
@@ -174,7 +166,7 @@ pub(super) fn track_color(
     }
 }
 
-pub(super) fn track_outline(
+fn track_outline(
     theme: &Theme,
     toggle_position: TogglePosition,
     outline_width: f32,

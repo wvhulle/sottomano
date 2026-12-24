@@ -2,10 +2,11 @@ mod audio_connect_failures;
 
 use futures::{Stream, StreamExt, future::ready, stream};
 pub use sottomano_pipewire_session::{
-    AppCapture, ApplicationName, AppliedChange, AudioGraph, CapturedMedium, ChannelLevels,
-    Commands, DaemonProcess, DefaultChannel, DeviceDescription, GraphChange, LevelChangeFailure,
-    LevelRequest, LevelTarget, MuteState, OutputKind, Peaks, PipewireLoopGone, ProcessId,
-    SPECTRUM_BANDS, UnchosenDefaults, WindowAudio, WindowCapture, WindowSpectra, WindowSpectrum,
+    AppCapture, ApplicationName, AppliedChange, AudioGraph, AudioNodeName, CapturedMedium,
+    ChannelLevels, Commands, DaemonProcess, DefaultCandidate, DefaultChannel, DefaultStanding,
+    DeviceDescription, DeviceFlow, GraphChange, LevelChangeFailure, LevelRequest, LevelTarget,
+    MuteState, OutputKind, Peaks, PipewireLoopGone, ProcessId, SPECTRUM_BANDS, UnchosenDefaults,
+    WindowAudio, WindowCapture, WindowSpectra, WindowSpectrum,
 };
 use sottomano_pipewire_session::{SessionEvent, session_events};
 

@@ -5,7 +5,7 @@ use corredo::{
 use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
     CardedNode, DrawPlacement, GroupState, IndicatorState, MissingCause, NodeAction,
-    NodeStateMessage, NodeValue, PanelItem, PanelNode,
+    NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -49,6 +49,16 @@ fn unchosen_defaults_label(unchosen: UnchosenDefaults) -> &'static str {
         UnchosenDefaults::Input => "no default input",
         UnchosenDefaults::Both => "no default output or input",
     }
+}
+
+#[must_use]
+pub fn presence_of_audio_connection(audio: &LatestSourceValue<AudioGraphSource>) -> Presence {
+    NodeValue::from(audio).presence(|graph| match graph.unchosen_defaults() {
+        UnchosenDefaults::Neither => Presence::Unlisted,
+        UnchosenDefaults::Output | UnchosenDefaults::Input | UnchosenDefaults::Both => {
+            Presence::Listed
+        }
+    })
 }
 
 pub struct AudioConnection {

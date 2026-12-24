@@ -11,7 +11,7 @@ fn resolved_percent(channel: &DefaultChannel) -> i64 {
     levels.percent
 }
 
-fn node(direction: Direction, name: &str, volumes: &[f32]) -> AudioNode {
+fn node(direction: DeviceFlow, name: &str, volumes: &[f32]) -> AudioNode {
     AudioNode {
         direction,
         name: name.to_owned(),
@@ -34,12 +34,12 @@ fn a_headset_connect_then_disconnect_round_trips() {
         id: GlobalId::from(58),
         node: AudioNode {
             serial: ObjectSerial::known(58),
-            ..node(Direction::Input, "mic1", &[cubic(60)])
+            ..node(DeviceFlow::Input, "mic1", &[cubic(60)])
         },
     }));
     graph.apply(GraphChange::from(Change::DefaultChanged(
         DefaultNodeChange::Named {
-            direction: Direction::Input,
+            direction: DeviceFlow::Input,
             name: "mic1".to_owned(),
         },
     )));
@@ -50,7 +50,7 @@ fn a_headset_connect_then_disconnect_round_trips() {
         id: GlobalId::from(97),
         node: AudioNode {
             serial: ObjectSerial::known(1593),
-            ..node(Direction::Input, "bluez_in", &[])
+            ..node(DeviceFlow::Input, "bluez_in", &[])
         },
     }));
     graph.apply(GraphChange::from(Change::NodePlaced {
@@ -76,7 +76,7 @@ fn a_headset_connect_then_disconnect_round_trips() {
     }));
     graph.apply(GraphChange::from(Change::DefaultChanged(
         DefaultNodeChange::Named {
-            direction: Direction::Input,
+            direction: DeviceFlow::Input,
             name: "bluez_in".to_owned(),
         },
     )));
@@ -91,7 +91,7 @@ fn a_headset_connect_then_disconnect_round_trips() {
 
     graph.apply(GraphChange::from(Change::DefaultChanged(
         DefaultNodeChange::Named {
-            direction: Direction::Input,
+            direction: DeviceFlow::Input,
             name: "mic1".to_owned(),
         },
     )));
@@ -106,12 +106,12 @@ fn a_bluez_profile_switch_recovers_the_sample() {
         id: GlobalId::from(97),
         node: AudioNode {
             serial: ObjectSerial::known(1593),
-            ..node(Direction::Input, "bluez_in", &[cubic(35)])
+            ..node(DeviceFlow::Input, "bluez_in", &[cubic(35)])
         },
     }));
     graph.apply(GraphChange::from(Change::DefaultChanged(
         DefaultNodeChange::Named {
-            direction: Direction::Input,
+            direction: DeviceFlow::Input,
             name: "bluez_in".to_owned(),
         },
     )));
@@ -126,7 +126,7 @@ fn a_bluez_profile_switch_recovers_the_sample() {
         id: GlobalId::from(101),
         node: AudioNode {
             serial: ObjectSerial::known(29349),
-            ..node(Direction::Input, "bluez_in", &[cubic(35)])
+            ..node(DeviceFlow::Input, "bluez_in", &[cubic(35)])
         },
     }));
 
@@ -138,11 +138,11 @@ fn a_metadata_clear_never_forgets_the_default() {
     let mut graph = AudioGraph::default();
     graph.apply(GraphChange::from(Change::NodeAdded {
         id: GlobalId::from(56),
-        node: node(Direction::Output, "speaker", &[cubic(54)]),
+        node: node(DeviceFlow::Output, "speaker", &[cubic(54)]),
     }));
     graph.apply(GraphChange::from(Change::DefaultChanged(
         DefaultNodeChange::Named {
-            direction: Direction::Output,
+            direction: DeviceFlow::Output,
             name: "speaker".to_owned(),
         },
     )));
@@ -159,7 +159,7 @@ fn a_settled_graph_tells_an_unchosen_default_from_a_missing_device() {
     let mut graph = AudioGraph::default();
     graph.apply(GraphChange::from(Change::NodeAdded {
         id: GlobalId::from(56),
-        node: node(Direction::Output, "speaker", &[cubic(54)]),
+        node: node(DeviceFlow::Output, "speaker", &[cubic(54)]),
     }));
 
     assert_eq!(graph.sink(), DefaultChannel::Listing);
@@ -173,7 +173,7 @@ fn a_settled_graph_tells_an_unchosen_default_from_a_missing_device() {
 
     graph.apply(GraphChange::from(Change::DefaultChanged(
         DefaultNodeChange::Named {
-            direction: Direction::Output,
+            direction: DeviceFlow::Output,
             name: "speaker".to_owned(),
         },
     )));
@@ -213,7 +213,7 @@ fn a_running_stream_linked_to_a_source_records_the_microphone() {
     let mut graph = AudioGraph::default();
     graph.apply(GraphChange::from(Change::NodeAdded {
         id: GlobalId::from(49),
-        node: node(Direction::Input, "mic", &[]),
+        node: node(DeviceFlow::Input, "mic", &[]),
     }));
     graph.apply(GraphChange::from(Change::ClientKnown {
         id: GlobalId::from(80),
@@ -265,7 +265,7 @@ fn a_stream_recording_a_sink_monitor_is_no_microphone() {
     let mut graph = AudioGraph::default();
     graph.apply(GraphChange::from(Change::NodeAdded {
         id: GlobalId::from(48),
-        node: node(Direction::Output, "speaker", &[]),
+        node: node(DeviceFlow::Output, "speaker", &[]),
     }));
     graph.apply(GraphChange::from(Change::StreamAdded {
         id: GlobalId::from(149),
