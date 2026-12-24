@@ -1,10 +1,18 @@
 use iced::{
-    Color, Element, Theme,
+    Border, Color, Element, Length, Point, Rectangle, Size, Theme,
+    advanced::{
+        Layout, Renderer as _, Widget,
+        layout::{Limits, Node},
+        renderer::{self, Quad},
+        widget::Tree,
+    },
+    border::Radius,
+    mouse::Cursor,
     widget::{toggler, toggler::Status},
 };
 
 use crate::{
-    quad_shapes::QuadOutline,
+    quad_shapes::{CircleQuad, QuadOutline},
     theming::{
         background_strong_color, background_weak_color, secondary_text_color, success_color,
         text_color, unlit_track_outline,
@@ -62,46 +70,75 @@ impl ToggleSwitch {
     }
 }
 
-impl<'view, Message: 'view> From<ToggleSwitch> for Element<'view, Message> {
-    fn from(switch: ToggleSwitch) -> Self {
-        let ToggleSwitch {
-            toggle_position,
-            response,
-            size_px,
-            opacity,
-            outline_width,
-        } = switch;
-        toggler(toggle_position == TogglePosition::On)
-            .size(size_px)
-            .style(move |theme, _status| {
-                switch_style(theme, toggle_position, response, opacity, outline_width)
-            })
-            .into()
+impl<Message> Widget<Message, Theme, iced::Renderer> for ToggleSwitch {
+    fn size(&self) -> Size<Length> {
+        Size::new(
+            Length::Fixed(2.0 * self.size_px),
+            Length::Fixed(self.size_px),
+        )
+    }
+
+    fn layout(&mut self, _tree: &mut Tree, _renderer: &iced::Renderer, limits: &Limits) -> Node {
+        Node::new(limits.resolve(
+            Length::Fixed(2.0 * self.size_px),
+            Length::Fixed(self.size_px),
+            Size::ZERO,
+        ))
+    }
+
+    fn draw(
+        &self,
+        _tree: &Tree,
+        renderer: &mut iced::Renderer,
+        theme: &Theme,
+        _style: &renderer::Style,
+        layout: Layout<'_>,
+        _cursor: Cursor,
+        _viewport: &Rectangle,
+    ) {
+        let bounds = layout.bounds();
+        let track_outline = track_outline(theme, self.toggle_position, self.outline_width);
+        renderer.fill_quad(
+            Quad {
+                bounds,
+                border: Border {
+                    color: track_outline.color.scale_alpha(self.opacity),
+                    width: track_outline.width,
+                    radius: Radius::new(bounds.height / 2.0),
+                },
+                ..Quad::default()
+            },
+            track_color(theme, self.toggle_position, self.response).scale_alpha(self.opacity),
+        );
+        let knob_inset = (toggler::default(
+            theme,
+            Status::Active {
+                is_toggled: self.toggle_position == TogglePosition::On,
+            },
+        )
+        .padding_ratio
+            * bounds.height)
+            .round();
+        let knob_radius = bounds.height / 2.0 - knob_inset;
+        let knob_centre_x = match self.toggle_position {
+            TogglePosition::On => bounds.x + bounds.width - bounds.height / 2.0,
+            TogglePosition::Off => bounds.x + bounds.height / 2.0,
+        };
+        CircleQuad {
+            centre: Point::new(knob_centre_x, bounds.center_y()),
+            radius: knob_radius,
+        }
+        .draw(
+            renderer,
+            knob_color(theme, self.toggle_position, self.response).scale_alpha(self.opacity),
+            QuadOutline::NONE,
+        );
     }
 }
 
-fn switch_style(
-    theme: &Theme,
-    toggle_position: TogglePosition,
-    response: SwitchResponse,
-    opacity: f32,
-    outline_width: f32,
-) -> toggler::Style {
-    let knob_color = knob_color(theme, toggle_position, response);
-    let track_outline = track_outline(theme, toggle_position, outline_width);
-    toggler::Style {
-        background: track_color(theme, toggle_position, response)
-            .scale_alpha(opacity)
-            .into(),
-        background_border_width: track_outline.width,
-        background_border_color: track_outline.color.scale_alpha(opacity),
-        foreground: knob_color.scale_alpha(opacity).into(),
-        ..toggler::default(
-            theme,
-            Status::Active {
-                is_toggled: toggle_position == TogglePosition::On,
-            },
-        )
+impl<'view, Message: 'view> From<ToggleSwitch> for Element<'view, Message> {
+    fn from(switch: ToggleSwitch) -> Self {
+        Element::new(switch)
     }
 }
 
