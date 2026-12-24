@@ -269,19 +269,11 @@ impl PanelNode for MonitorGroup {
                     .into(),
             ),
             DrawPlacement::PanelItem => row((self.state.pin == PinState::Pinned)
-                .then(|| match self.backlight_sliders.sliders.iter().next() {
-                    Some((serial, first_backlight)) => {
-                        let serial = serial.clone();
-                        PanelItem::new(first_backlight.slider_view(config).map(move |message| {
-                            MonitorMessage::BacklightSliders(BacklightSlidersMessage::Instance(
-                                serial.clone(),
-                                message,
-                            ))
-                        }))
+                .then(|| {
+                    PanelItem::new(icon_view(config))
+                        .value(self.headline_view(config))
                         .pressed_by(self.gestures(config, from_parent))
                         .group_view(&self.state, config)
-                    }
-                    None => PanelItem::new(icon_view(config)).group_view(&self.state, config),
                 })
                 .into_iter()
                 .chain(
