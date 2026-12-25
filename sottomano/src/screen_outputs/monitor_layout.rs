@@ -1,6 +1,6 @@
 use corredo::{
     drag_reorder::{GhostPlacement, drag_ghost},
-    transitions::{eased_animation, transition},
+    transitions::{MotionState, eased_animation, transition},
 };
 use iced::{
     Animation, Element, Length, Rectangle, Vector,
@@ -110,19 +110,21 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             .settings
             .panels_group
             .float_offset_px();
-        let workspace_sidebar =
-            container(self.slid_onto_edge(window, Position::Left, float, move || {
-                self.workspace_sidebar(window, output)
-            }))
-            .align_left(Length::Fill)
-            .center_y(Length::Fill);
+        let workspace_sidebar = container(self.slid_onto_edge(
+            window,
+            Position::Left,
+            float,
+            move |slide_motion| self.workspace_sidebar(window, output, slide_motion),
+        ))
+        .align_left(Length::Fill)
+        .center_y(Length::Fill);
         stack![
             column![
-                self.slid_onto_edge(window, Position::Top, float, move || {
+                self.slid_onto_edge(window, Position::Top, float, move |_| {
                     self.panel_bar_view(&TOP_PANEL, output)
                 }),
                 workspace_sidebar,
-                self.slid_onto_edge(window, Position::Bottom, float, move || {
+                self.slid_onto_edge(window, Position::Bottom, float, move |_| {
                     self.panel_bar_view(&BOTTOM_PANEL, output)
                 }),
             ]
@@ -138,7 +140,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
         window: Id,
         position: Position,
         float: f32,
-        content: impl Fn() -> Element<'view, ShellInteraction> + 'view,
+        content: impl Fn(MotionState) -> Element<'view, ShellInteraction> + 'view,
     ) -> Element<'view, ShellInteraction> {
         let origin = PanelSurfaceOrigin {
             surface: window,
@@ -146,12 +148,14 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             origin_in_overlay: Vector::new(-float, -float),
             band_height: self.config.desktop_panels.height,
         };
-        let anchored_content = move || anchor_hover_cards_on_surface(origin.clone(), content());
+        let anchored_content = move |slide_motion| {
+            anchor_hover_cards_on_surface(origin.clone(), content(slide_motion))
+        };
         let rest = match (
             self.edge_layer_behaviours().edge(position).resting_form,
             position,
         ) {
-            (EdgeRestingForm::Shown, _) => return anchored_content(),
+            (EdgeRestingForm::Shown, _) => return anchored_content(MotionState::Settled),
             (EdgeRestingForm::Compact, Position::Left) => SlidRest::Full,
             (EdgeRestingForm::Compact, Position::Top | Position::Bottom) => SlidRest::Visible {
                 thickness_px: self.config.desktop_panels.edge_reveal.sliver,
@@ -171,8 +175,13 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             revealed,
             move || eased_animation(revealed, morph_duration),
             move |animation: &Animation<bool>, now| -> Element<'view, ShellInteraction> {
+                let slide_motion = if animation.is_animating(now) || animation.value() != revealed {
+                    MotionState::Moving
+                } else {
+                    MotionState::Settled
+                };
                 edge_slide(
-                    anchored_content(),
+                    anchored_content(slide_motion),
                     position,
                     rest,
                     animation.interpolate(0.0, 1.0, now),

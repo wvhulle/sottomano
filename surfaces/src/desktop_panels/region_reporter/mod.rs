@@ -130,6 +130,7 @@ pub struct RegionReporter<'view, Message> {
 
 enum WidthReporting<'view, Message> {
     Silent,
+    AwaitingSettledWidth,
     Reported(Box<dyn Fn(f32) -> Message + 'view>),
 }
 
@@ -137,6 +138,12 @@ impl<'view, Message> RegionReporter<'view, Message> {
     #[must_use]
     pub fn on_width_change(mut self, on_width_change: impl Fn(f32) -> Message + 'view) -> Self {
         self.width_reporting = WidthReporting::Reported(Box::new(on_width_change));
+        self
+    }
+
+    #[must_use]
+    pub fn awaiting_settled_width(mut self) -> Self {
+        self.width_reporting = WidthReporting::AwaitingSettledWidth;
         self
     }
 }
@@ -251,12 +258,17 @@ impl<Message> Widget<Message, iced::Theme, iced::Renderer> for RegionReporter<'_
             shell,
             viewport,
         );
-        let WidthReporting::Reported(on_width_change) = &self.width_reporting else {
-            return;
-        };
         if !matches!(event, Event::Window(window::Event::RedrawRequested(_))) {
             return;
         }
+        let on_width_change = match &self.width_reporting {
+            WidthReporting::Silent => return,
+            WidthReporting::AwaitingSettledWidth => {
+                shell.request_redraw();
+                return;
+            }
+            WidthReporting::Reported(on_width_change) => on_width_change,
+        };
         let width = region_rects(layout)
             .map(|rect| rect.width)
             .fold(0.0, f32::max);

@@ -1,3 +1,4 @@
+use corredo::transitions::MotionState;
 use iced::{
     Element,
     widget::{Column, container},
@@ -27,6 +28,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
         &'view self,
         window: Id,
         output: &str,
+        slide_motion: MotionState,
     ) -> Element<'view, ShellInteraction> {
         let sidebar = self
             .panel_contents
@@ -85,14 +87,21 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                 ..RegionRoles::default()
             },
         );
-        match (resting_form, showing) {
-            (EdgeRestingForm::Shown, _) | (_, EdgeShowing::Resting) => reporter
-                .on_width_change(move |width| ShellInteraction::SidebarWidthChanged {
-                    window,
-                    width,
-                })
-                .into(),
-            (EdgeRestingForm::Compact | EdgeRestingForm::Hidden, EdgeShowing::Full) => {
+        match (resting_form, showing, slide_motion) {
+            (EdgeRestingForm::Shown, _, _) | (_, EdgeShowing::Resting, MotionState::Settled) => {
+                reporter
+                    .on_width_change(move |width| ShellInteraction::SidebarWidthChanged {
+                        window,
+                        width,
+                    })
+                    .into()
+            }
+            (
+                EdgeRestingForm::Compact | EdgeRestingForm::Hidden,
+                EdgeShowing::Resting,
+                MotionState::Moving,
+            ) => reporter.awaiting_settled_width().into(),
+            (EdgeRestingForm::Compact | EdgeRestingForm::Hidden, EdgeShowing::Full, _) => {
                 reporter.into()
             }
         }
