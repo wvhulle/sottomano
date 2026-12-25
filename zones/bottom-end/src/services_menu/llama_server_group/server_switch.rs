@@ -102,7 +102,7 @@ impl PanelNode for ServerSwitchRow {
                     MenuRowContent::new(self.name().to_string())
                         .icon(move |_engagement| self.icon_view(config, from_parent.readiness))
                         .value(self.value_view(config, from_parent))
-                        .toggles(self.state.toggles(config, parent_state)),
+                        .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => {

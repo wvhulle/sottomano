@@ -11,7 +11,7 @@ use sottomano_panel_nodes::group_indicators::{
     node_tree::{
         BusLink, CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, Liveness,
         NodeAction, NodeGesture, NodeGestures, NodeOpening, NodeStateMessage, NodeValue, PanelItem,
-        PanelNode,
+        PanelNode, ToastingState,
     },
     slider_control::{ControlMessage, SliderShownIndicator},
 };
@@ -49,7 +49,7 @@ pub const POWER_PROFILE_NAME: &str = "Power profile";
 pub struct PowerProfile {
     pub profile: PowerProfileControl,
     pub cpu_tuning: LatestSourceValue<CpuTuningSource>,
-    pub state: IndicatorState,
+    pub state: ToastingState,
     pub system_bus: BusLink<SystemBus>,
 }
 
@@ -151,9 +151,11 @@ impl PanelNode for PowerProfile {
                         .toggles(self.state.toggles(config, parent_state)),
                 ))
                 .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => {
-                PanelItem::new(self.panel_view(config)).view(&self.state, parent_state, config)
-            }
+            DrawPlacement::PanelItem => PanelItem::new(self.panel_view(config)).view(
+                &self.state.indicator,
+                parent_state,
+                config,
+            ),
             DrawPlacement::Handle(_) => Space::new().into(),
         }
     }
@@ -213,7 +215,7 @@ impl PanelNode for PowerProfile {
                 NodeAction::None
             }
             PowerProfileMessage::State(message @ NodeStateMessage::GroupChanged) => {
-                if self.state.opening(parent_state) == NodeOpening::Closed {
+                if self.state.indicator.opening(parent_state) == NodeOpening::Closed {
                     self.profile.close();
                 }
                 self.state.update(message, parent_state)

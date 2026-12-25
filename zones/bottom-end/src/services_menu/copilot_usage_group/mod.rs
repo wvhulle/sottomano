@@ -1,9 +1,8 @@
 use std::marker::PhantomData;
 
 use corredo::engagement::Engagement;
-use sottomano_panel_nodes::group_indicators::{
-    indicator_alert::ToastBell,
-    node_tree::{BusLink, CardedNode, NodeValue},
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    BusLink, CardedNode, NodeValue, ToastingState, WatchSetting,
 };
 use sottomano_surfaces::{
     background_runtime::background_work::source_subscription,
@@ -103,11 +102,10 @@ impl CopilotUsageGroup {
                 system_bus: BusLink::Connecting,
                 metered: LatestSourceValue::keyed_by_secret(&gh_auth_token),
                 gh_auth_token: gh_auth_token.clone(),
-                state: IndicatorState {
-                    bell: ToastBell::Present {
-                        default_watch: AlertWatch::Unwatched,
-                    },
-                    ..row_state(CopilotMeteredSource::NAME)
+                state: ToastingState {
+                    indicator: row_state(CopilotMeteredSource::NAME),
+                    watch: WatchSetting::Unset,
+                    default_watch: AlertWatch::Unwatched,
                 },
             },
             free_quota: CopilotFreeQuota {
@@ -117,11 +115,10 @@ impl CopilotUsageGroup {
                 state: row_state(CopilotFreeSource::NAME),
             },
             cli_spend: CopilotCliSpend {
-                state: IndicatorState {
-                    bell: ToastBell::Present {
-                        default_watch: AlertWatch::Unwatched,
-                    },
-                    ..row_state(CopilotCcusageSource::NAME)
+                state: ToastingState {
+                    indicator: row_state(CopilotCcusageSource::NAME),
+                    watch: WatchSetting::Unset,
+                    default_watch: AlertWatch::Unwatched,
                 },
             },
             most_used_model: MostUsedModel {
@@ -207,11 +204,14 @@ impl CopilotUsageGroup {
             row_shown(
                 place,
                 self.metered_quota.presence(),
-                self.metered_quota.state.effective_pin(&self.state),
+                self.metered_quota
+                    .state
+                    .indicator
+                    .effective_pin(&self.state),
             )
             .then(|| {
                 placed(
-                    &self.metered_quota.state,
+                    &self.metered_quota.state.indicator,
                     self.metered_quota
                         .view(config, clock, place, (), &self.state)
                         .map(CopilotUsageMessage::MeteredQuota),
@@ -233,11 +233,11 @@ impl CopilotUsageGroup {
             row_shown(
                 place,
                 self.presence_of_cli_spend(),
-                self.cli_spend.state.effective_pin(&self.state),
+                self.cli_spend.state.indicator.effective_pin(&self.state),
             )
             .then(|| {
                 placed(
-                    &self.cli_spend.state,
+                    &self.cli_spend.state.indicator,
                     self.cli_spend
                         .view(config, clock, place, &self.cli, &self.state)
                         .map(CopilotUsageMessage::CliSpend),
@@ -319,10 +319,10 @@ impl PanelNode for CopilotUsageGroup {
                         clock,
                         DrawPlacement::Handle(Engagement::default()),
                     ))
-                    .toggles(self.state.toggles(
-                        config,
-                        [self.metered_quota.state.bell, self.cli_spend.state.bell],
-                    )),
+                    .toggles(
+                        self.state
+                            .toggles(config, [&self.metered_quota.state, &self.cli_spend.state]),
+                    ),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => Row::with_children(

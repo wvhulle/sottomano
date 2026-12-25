@@ -105,7 +105,7 @@ impl PanelNode for PendingNotifications {
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| Self::icon_view(config, from_parent.status))
                     .value(Self::value_view(config, from_parent.status))
-                    .toggles(self.state.toggles(config, parent_state)),
+                    .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(badged(

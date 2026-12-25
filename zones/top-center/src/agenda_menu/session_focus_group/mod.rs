@@ -16,12 +16,9 @@ use corredo::{
     theming::text_color,
 };
 use iced::{Alignment, Element, Subscription, Task, widget::row};
-use sottomano_panel_nodes::group_indicators::{
-    indicator_alert::ToastBell,
-    node_tree::{
-        DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, PanelItem,
-        PanelNode, PinState,
-    },
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, PanelItem, PanelNode,
+    PinState, ToastingState, WatchSetting,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -111,11 +108,10 @@ impl SessionFocusGroup {
             IndicatorGroupFamily::SessionFocus,
         ));
         let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
-        let toasting_state = |name| IndicatorState {
-            bell: ToastBell::Present {
-                default_watch: AlertWatch::Unwatched,
-            },
-            ..row_state(name)
+        let toasting_state = |name| ToastingState {
+            indicator: row_state(name),
+            watch: WatchSetting::Unset,
+            default_watch: AlertWatch::Unwatched,
         };
         Self {
             focus_state: SessionFocusState {
@@ -147,7 +143,7 @@ impl SessionFocusGroup {
     ) -> Vec<MenuItem<'node, SessionFocusMessage>> {
         let input = &self.focus_state;
         vec![
-            self.focus_timeline.state.menu_item(
+            self.focus_timeline.state.indicator.menu_item(
                 self.focus_timeline
                     .view(
                         config,
@@ -159,7 +155,7 @@ impl SessionFocusGroup {
                     .map(SessionFocusMessage::FocusTimeline),
                 &self.state,
             ),
-            self.daily_totals.state.menu_item(
+            self.daily_totals.state.indicator.menu_item(
                 self.daily_totals
                     .view(
                         config,
@@ -241,9 +237,9 @@ impl PanelNode for SessionFocusGroup {
                     .toggles(self.state.toggles(
                         config,
                         [
-                            self.focus_session_run.state.bell,
-                            self.focus_timeline.state.bell,
-                            self.daily_totals.state.bell,
+                            &self.focus_session_run.state,
+                            &self.focus_timeline.state,
+                            &self.daily_totals.state,
                         ],
                     )),
             )
@@ -264,7 +260,11 @@ impl PanelNode for SessionFocusGroup {
                 .into_iter()
                 .chain(
                     [
-                        (self.focus_session_run.state.effective_pin(&self.state)
+                        (self
+                            .focus_session_run
+                            .state
+                            .indicator
+                            .effective_pin(&self.state)
                             == PinState::Pinned)
                             .then(|| {
                                 self.focus_session_run
@@ -277,7 +277,12 @@ impl PanelNode for SessionFocusGroup {
                                     )
                                     .map(SessionFocusMessage::FocusSessionRun)
                             }),
-                        (self.focus_timeline.state.effective_pin(&self.state) == PinState::Pinned)
+                        (self
+                            .focus_timeline
+                            .state
+                            .indicator
+                            .effective_pin(&self.state)
+                            == PinState::Pinned)
                             .then(|| {
                                 self.focus_timeline
                                     .view(
@@ -289,7 +294,8 @@ impl PanelNode for SessionFocusGroup {
                                     )
                                     .map(SessionFocusMessage::FocusTimeline)
                             }),
-                        (self.daily_totals.state.effective_pin(&self.state) == PinState::Pinned)
+                        (self.daily_totals.state.indicator.effective_pin(&self.state)
+                            == PinState::Pinned)
                             .then(|| {
                                 self.daily_totals
                                     .view(

@@ -262,7 +262,7 @@ impl PanelNode for MonitorGroup {
                                 self.backlight_sliders
                                     .sliders
                                     .values()
-                                    .map(|backlight_slider| backlight_slider.state.bell),
+                                    .map(|backlight_slider| &backlight_slider.state),
                             ),
                         ),
                 ))

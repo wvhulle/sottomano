@@ -130,7 +130,7 @@ impl PanelNode for ShellThemeIndicator {
                             )
                             .size(config.theme.font.icon_size_px),
                         )
-                        .toggles(self.state.toggles(config, parent_state)),
+                        .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(status_glyph(

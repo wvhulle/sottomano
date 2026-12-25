@@ -11,7 +11,7 @@ use sottomano_panel_nodes::group_indicators::{
     indicator_drawing::readout_view,
     node_tree::{
         CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction,
-        NodeGesture, NodeGestures, NodeStateMessage, PanelItem, PanelNode,
+        NodeGesture, NodeGestures, NodeStateMessage, PanelItem, PanelNode, ToastingState,
     },
     slider_control::{ControlMessage, SliderControl, SliderShownIndicator},
 };
@@ -66,7 +66,7 @@ fn backlight_section(
 pub struct BacklightSlider {
     pub serial: String,
     pub slider: SliderControl,
-    pub state: IndicatorState,
+    pub state: ToastingState,
 }
 
 #[derive(Debug, Clone)]
@@ -208,9 +208,11 @@ impl PanelNode for BacklightSlider {
                         .toggles(self.state.toggles(config, parent_state)),
                 ))
                 .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => {
-                PanelItem::new(self.slider_view(config)).view(&self.state, parent_state, config)
-            }
+            DrawPlacement::PanelItem => PanelItem::new(self.slider_view(config)).view(
+                &self.state.indicator,
+                parent_state,
+                config,
+            ),
             DrawPlacement::Handle(_) => Space::new().into(),
         }
     }

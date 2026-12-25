@@ -47,10 +47,10 @@ impl PanelNode for AudioGroup {
                     MenuRowContent::new(self.name().to_string())
                         .icon(move |_engagement| self.icon_view(config, audio))
                         .value(self.headline_view(config, audio))
-                        .toggles(self.state.toggles(
-                            config,
-                            [self.speaker.state.bell, self.microphone.state.bell],
-                        )),
+                        .toggles(
+                            self.state
+                                .toggles(config, [&self.speaker.state, &self.microphone.state]),
+                        ),
                 ))
                 .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => {
@@ -73,7 +73,7 @@ impl PanelNode for AudioGroup {
                         .map(AudioMessage::AudioConnection)
                 });
                 let speaker = pinned_and_listed(
-                    self.speaker.state.effective_pin(&self.state),
+                    self.speaker.state.indicator.effective_pin(&self.state),
                     self.speaker.presence(audio),
                 )
                 .then(|| {
@@ -82,7 +82,7 @@ impl PanelNode for AudioGroup {
                         .map(AudioMessage::Speaker)
                 });
                 let microphone = pinned_and_listed(
-                    self.microphone.state.effective_pin(&self.state),
+                    self.microphone.state.indicator.effective_pin(&self.state),
                     self.microphone.presence(audio),
                 )
                 .then(|| {

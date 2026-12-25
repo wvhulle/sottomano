@@ -26,7 +26,7 @@ pub use self::{
     node_gesture::{GestureResponse, NodeGesture, NodeGestures, PowerGlyph},
     node_state::{
         AddressedChange, GroupState, IndicatorState, MenuFocus, MenuPresence, NodeStateChange,
-        NodeStateMessage, NodeTarget, PinState, WatchSetting,
+        NodeStateMessage, NodeTarget, PinState, ToastingState, WatchSetting,
     },
     node_value::{MissingCause, NodeValue, Presence},
     panel_item::PanelItem,

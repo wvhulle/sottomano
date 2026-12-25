@@ -14,7 +14,7 @@ use sottomano_panel_nodes::group_indicators::{
     node_tree::{
         BusLink, CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, Liveness,
         NodeAction, NodeGesture, NodeGestures, NodeStateMessage, NodeValue, PanelItem, PanelNode,
-        Presence,
+        Presence, ToastingState,
     },
 };
 use sottomano_surfaces::{
@@ -119,7 +119,7 @@ fn failed_unit_info_table_row(failed_unit_info: &FailedUnitInfo) -> TableRecord<
 pub struct FailedUnitsRow {
     pub scope: SystemdUnitScope,
     pub failed: LatestSourceValue<FailedUnitsSource>,
-    pub state: IndicatorState,
+    pub state: ToastingState,
     pub scope_bus: BusLink<ScopeBus>,
 }
 
@@ -202,7 +202,11 @@ impl PanelNode for FailedUnitsRow {
         _from_parent: Self::FromParent<'node>,
         parent_state: Self::ParentState<'node>,
     ) -> Element<'node, FailedUnitsMessage> {
-        let look = self.state.recovery.shown_look(self.status_look(), clock);
+        let look = self
+            .state
+            .indicator
+            .recovery
+            .shown_look(self.status_look(), clock);
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => self
                 .gestures(config, ())
@@ -223,7 +227,7 @@ impl PanelNode for FailedUnitsRow {
                 look,
             ))
             .pressed_by(self.gestures(config, ()))
-            .view(&self.state, parent_state, config),
+            .view(&self.state.indicator, parent_state, config),
             DrawPlacement::Handle(_) => self.value_view(config),
         }
     }

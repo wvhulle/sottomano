@@ -148,7 +148,7 @@ impl PanelNode for UsbCableRow {
                             )
                         })
                         .value(value())
-                        .toggles(self.state.toggles(config, parent_state)),
+                        .toggles(self.state.toggles(config)),
                 );
                 self.gestures(config, from_parent)
                     .menu_row(menu_row)

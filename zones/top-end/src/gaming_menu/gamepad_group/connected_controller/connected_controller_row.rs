@@ -118,7 +118,7 @@ impl<Family: ControllerFamily> PanelNode for ConnectedControllerRow<Family> {
                         )
                     })
                     .value(Self::value_view(config, &connected))
-                    .toggles(self.state.toggles(config, parent_state)),
+                    .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(Self::icon_view(config, &connected, look))

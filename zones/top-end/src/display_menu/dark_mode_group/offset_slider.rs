@@ -91,7 +91,7 @@ impl PanelNode for OffsetSlider {
                                 .menu_view(config)
                                 .map(OffsetSliderMessage::Control),
                         )
-                        .toggles(self.state.toggles(config, parent_state)),
+                        .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(

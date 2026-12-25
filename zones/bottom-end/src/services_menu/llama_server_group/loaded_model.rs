@@ -170,7 +170,7 @@ impl PanelNode for ServedModelRow {
                 MenuRowContent::new(self.title.clone())
                     .icon(move |_engagement| icon_view(config, from_parent.server))
                     .value(value_view(config, from_parent.server))
-                    .toggles(self.state.toggles(config, parent_state)),
+                    .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(icon_view(config, from_parent.server))

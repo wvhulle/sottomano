@@ -1,9 +1,8 @@
 use std::marker::PhantomData;
 
 use corredo::engagement::Engagement;
-use sottomano_panel_nodes::group_indicators::{
-    indicator_alert::ToastBell,
-    node_tree::{BusLink, CardedNode},
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    BusLink, CardedNode, ToastingState, WatchSetting,
 };
 use sottomano_surfaces::{
     background_runtime::background_work::source_subscription,
@@ -99,11 +98,10 @@ impl OpenRouterCreditGroup {
             system_bus: BusLink::Connecting,
             spend: LatestSourceValue::keyed_by_secret(&management_key),
             credit_spend: CreditSpend {
-                state: IndicatorState {
-                    bell: ToastBell::Present {
-                        default_watch: AlertWatch::Unwatched,
-                    },
-                    ..row_state(OpenRouterSpendSource::NAME)
+                state: ToastingState {
+                    indicator: row_state(OpenRouterSpendSource::NAME),
+                    watch: WatchSetting::Unset,
+                    default_watch: AlertWatch::Unwatched,
                 },
             },
             strict_budget: StrictBudget {
@@ -204,7 +202,7 @@ impl PanelNode for OpenRouterCreditGroup {
                         clock,
                         DrawPlacement::Handle(Engagement::default()),
                     ))
-                    .toggles(self.state.toggles(config, [self.credit_spend.state.bell])),
+                    .toggles(self.state.toggles(config, [&self.credit_spend.state])),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => Row::with_children(

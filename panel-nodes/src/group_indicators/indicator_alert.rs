@@ -23,12 +23,6 @@ use sottomano_toml_config::severity::{Crossing, Severity, SeverityLimits};
 
 use super::node_tree::RecoveryHighlight;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ToastBell {
-    Absent,
-    Present { default_watch: AlertWatch },
-}
-
 pub enum ToastSource<Message> {
     State {
         toast: StateToast,

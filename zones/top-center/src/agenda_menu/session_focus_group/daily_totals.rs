@@ -8,7 +8,7 @@ use sottomano_panel_nodes::group_indicators::{
     indicator_alert::NodeAlert,
     node_tree::{
         CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
-        PanelItem, PanelNode,
+        PanelItem, PanelNode, ToastingState,
     },
 };
 use sottomano_surfaces::{
@@ -238,7 +238,7 @@ impl DailyTotalsGauge {
 }
 
 pub struct DailyTotals {
-    pub state: IndicatorState,
+    pub state: ToastingState,
 }
 
 impl DailyTotals {
@@ -298,7 +298,11 @@ impl PanelNode for DailyTotals {
         }
 
         let totals = &from_parent.daily_totals;
-        let look = self.state.recovery.shown_look(totals.look(), clock);
+        let look = self
+            .state
+            .indicator
+            .recovery
+            .shown_look(totals.look(), clock);
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
@@ -309,7 +313,7 @@ impl PanelNode for DailyTotals {
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(icon_view(config, look))
                 .value(value_view(config, totals, look))
-                .view(&self.state, parent_state, config),
+                .view(&self.state.indicator, parent_state, config),
             DrawPlacement::Handle(_) => value_view(config, totals, look),
         }
     }

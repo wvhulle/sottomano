@@ -83,7 +83,7 @@ impl PanelNode for MenuLookupFailureRow {
                 MenuRowContent::new(MENU_LOOKUP_NAME)
                     .icon(move |_engagement| icon_view())
                     .value(value_view())
-                    .toggles(self.state.toggles(config, parent_state)),
+                    .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(icon_view()).value(value_view()).view(

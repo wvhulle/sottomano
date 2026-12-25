@@ -9,7 +9,7 @@ use sottomano_panel_nodes::group_indicators::{
     indicator_alert::NodeAlert,
     node_tree::{
         CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
-        NodeStateMessage, NodeValue, PanelItem, PanelNode,
+        NodeStateMessage, NodeValue, PanelItem, PanelNode, ToastingState,
     },
 };
 use sottomano_surfaces::{
@@ -104,7 +104,7 @@ fn memory_section(memory: &Memory) -> SectionBody {
 pub struct MemoryUsage {
     pub memory: LatestSourceValue<MemorySource>,
     pub memory_processes: LatestSourceValue<MemoryProcessesSource>,
-    pub state: IndicatorState,
+    pub state: ToastingState,
 }
 
 #[derive(Debug, Clone)]
@@ -136,7 +136,7 @@ impl MemoryUsage {
             },
             None => StatusLook::default(),
         };
-        let look = self.state.recovery.shown_look(look, clock);
+        let look = self.state.indicator.recovery.shown_look(look, clock);
 
         IconGlyph::from(Phosphor::Memory(Weight::Regular))
             .view(config.theme.font.icon_size_px, look.glyph_color())
@@ -151,7 +151,7 @@ impl MemoryUsage {
         NodeValue::from(&self.memory).view(config, move |memory| {
             Gauge::new(
                 percent_fill(memory.percent()),
-                self.state.recovery.shown_look(
+                self.state.indicator.recovery.shown_look(
                     StatusLook {
                         severity: Crossing::Above.severity(
                             &percent_fill(memory.percent()),
@@ -192,7 +192,7 @@ impl PanelNode for MemoryUsage {
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config, clock))
                 .value(self.value_view(config, clock))
-                .view(&self.state, parent_state, config),
+                .view(&self.state.indicator, parent_state, config),
             DrawPlacement::Handle(_) => self.value_view(config, clock),
         }
     }

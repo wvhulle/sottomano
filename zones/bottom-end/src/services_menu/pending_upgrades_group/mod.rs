@@ -1,7 +1,6 @@
 use corredo::engagement::Engagement;
-use sottomano_panel_nodes::group_indicators::{
-    indicator_alert::ToastBell,
-    node_tree::{BusLink, CardedNode, NodeValue},
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    BusLink, CardedNode, NodeValue, ToastingState, WatchSetting,
 };
 use sottomano_surfaces::{
     background_runtime::background_work::source_subscription,
@@ -83,11 +82,10 @@ impl Default for PendingUpgradesGroup {
                 state: row_state(available_upgrades::AVAILABLE_UPGRADES_NAME),
             },
             firmware_upgrades: FirmwareUpgrades {
-                state: IndicatorState {
-                    bell: ToastBell::Present {
-                        default_watch: AlertWatch::Unwatched,
-                    },
-                    ..row_state(firmware_upgrades::LABEL)
+                state: ToastingState {
+                    indicator: row_state(firmware_upgrades::LABEL),
+                    watch: WatchSetting::Unset,
+                    default_watch: AlertWatch::Unwatched,
                 },
             },
             state,
@@ -144,11 +142,14 @@ impl PendingUpgradesGroup {
             row_shown(
                 place,
                 self.presence_of_firmware_upgrades(),
-                self.firmware_upgrades.state.effective_pin(&self.state),
+                self.firmware_upgrades
+                    .state
+                    .indicator
+                    .effective_pin(&self.state),
             )
             .then(|| {
                 placed(
-                    &self.firmware_upgrades.state,
+                    &self.firmware_upgrades.state.indicator,
                     self.firmware_upgrades
                         .view(config, clock, place, &self.firmware, &self.state)
                         .map(PendingUpgradesMessage::FirmwareUpgrades),
@@ -221,10 +222,7 @@ impl PanelNode for PendingUpgradesGroup {
                         clock,
                         DrawPlacement::Handle(Engagement::default()),
                     ))
-                    .toggles(
-                        self.state
-                            .toggles(config, [self.firmware_upgrades.state.bell]),
-                    ),
+                    .toggles(self.state.toggles(config, [&self.firmware_upgrades.state])),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => Row::with_children(

@@ -59,7 +59,11 @@ fn a_detection_toasts_until_it_is_resolved() {
     };
     let _healthy_start = deliver(&mut protection_group, Vec::new());
     assert_eq!(
-        protection_group.unresolved_detections.state.recovery,
+        protection_group
+            .unresolved_detections
+            .state
+            .indicator
+            .recovery,
         AlertRecovery::Untroubled
     );
     let detected = deliver(
@@ -71,7 +75,11 @@ fn a_detection_toasts_until_it_is_resolved() {
         }],
     );
     assert_eq!(
-        protection_group.unresolved_detections.state.recovery,
+        protection_group
+            .unresolved_detections
+            .state
+            .indicator
+            .recovery,
         AlertRecovery::Troubled
     );
     let severities: Vec<Severity> = reported_alerts(detected)
@@ -84,7 +92,11 @@ fn a_detection_toasts_until_it_is_resolved() {
     let resolved = deliver(&mut protection_group, Vec::new());
     assert!(reported_alerts(resolved).toasts.ongoing_toasts.is_empty());
     assert_eq!(
-        protection_group.unresolved_detections.state.recovery,
+        protection_group
+            .unresolved_detections
+            .state
+            .indicator
+            .recovery,
         AlertRecovery::Recovered {
             highlighted_until: clock.instant + config.menus.recovery_highlight
         }

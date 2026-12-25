@@ -10,9 +10,9 @@ use sottomano_toml_config::{Config, severity::Severity};
 
 use super::{
     AlertRecovery, GroupState, IndicatorState, NodeAction, NodeAlerts, NodeStateMessage, PinState,
-    WatchSetting,
+    ToastingState, WatchSetting,
 };
-use crate::group_indicators::indicator_alert::{NodeAlert, ToastBell};
+use crate::group_indicators::indicator_alert::NodeAlert;
 
 const ROW_NAME: NodeName = NodeName::fixed("Toasting row");
 
@@ -20,15 +20,16 @@ fn compute_group() -> GroupState {
     GroupState::from(IndicatorGroupIdentity::sole(IndicatorGroupFamily::Compute))
 }
 
-fn row_with_bell(group: &GroupState, bell: ToastBell) -> IndicatorState {
-    IndicatorState {
-        bell,
-        ..IndicatorState::from(group.row_key(&ROW_NAME))
+fn toasting_row(group: &GroupState, default_watch: AlertWatch) -> ToastingState {
+    ToastingState {
+        indicator: IndicatorState::from(group.row_key(&ROW_NAME)),
+        watch: WatchSetting::Unset,
+        default_watch,
     }
 }
 
 fn raised_alerts(
-    row: &mut IndicatorState,
+    row: &mut ToastingState,
     group: &GroupState,
     severity: Severity,
 ) -> NodeAlerts<NodeStateMessage> {
@@ -55,27 +56,15 @@ fn pinning_leaves_the_bell_off() {
         pin: PinState::Pinned,
         ..compute_group()
     };
-    let row = IndicatorState {
-        pin: PinState::Pinned,
-        ..row_with_bell(
-            &group,
-            ToastBell::Present {
-                default_watch: AlertWatch::Unwatched,
-            },
-        )
-    };
+    let mut row = toasting_row(&group, AlertWatch::Unwatched);
+    row.indicator.pin = PinState::Pinned;
     assert_eq!(row.effective_watch(&group), AlertWatch::Unwatched);
 }
 
 #[test]
 fn the_row_setting_outranks_the_group_which_outranks_the_default() {
     let mut group = compute_group();
-    let mut row = row_with_bell(
-        &group,
-        ToastBell::Present {
-            default_watch: AlertWatch::Watched,
-        },
-    );
+    let mut row = toasting_row(&group, AlertWatch::Watched);
     assert_eq!(row.effective_watch(&group), AlertWatch::Watched);
     group.watch = WatchSetting::Set(AlertWatch::Unwatched);
     assert_eq!(row.effective_watch(&group), AlertWatch::Unwatched);
@@ -84,12 +73,9 @@ fn the_row_setting_outranks_the_group_which_outranks_the_default() {
 }
 
 #[test]
-fn a_row_without_a_bell_sends_no_toast() {
-    let group = GroupState {
-        watch: WatchSetting::Set(AlertWatch::Watched),
-        ..compute_group()
-    };
-    let mut row = row_with_bell(&group, ToastBell::Absent);
+fn a_switched_off_bell_sends_no_toast() {
+    let group = compute_group();
+    let mut row = toasting_row(&group, AlertWatch::Unwatched);
     let alerts = raised_alerts(&mut row, &group, Severity::Critical);
     assert!(alerts.toasts.ongoing_toasts.is_empty());
     assert!(alerts.lines.is_empty());
@@ -98,12 +84,7 @@ fn a_row_without_a_bell_sends_no_toast() {
 #[test]
 fn a_switched_on_bell_sends_the_toast() {
     let group = compute_group();
-    let mut row = row_with_bell(
-        &group,
-        ToastBell::Present {
-            default_watch: AlertWatch::Watched,
-        },
-    );
+    let mut row = toasting_row(&group, AlertWatch::Watched);
     let alerts = raised_alerts(&mut row, &group, Severity::Critical);
     assert_eq!(alerts.toasts.ongoing_toasts.len(), 1);
 }
@@ -111,7 +92,7 @@ fn a_switched_on_bell_sends_the_toast() {
 #[test]
 fn a_row_without_a_bell_still_records_its_recovery() {
     let group = compute_group();
-    let mut row = row_with_bell(&group, ToastBell::Absent);
+    let mut row = IndicatorState::from(group.row_key(&ROW_NAME));
     let config = Config::default();
     let clock = Clock::real();
     let _troubled: NodeAction<NodeStateMessage> = row.observed(Severity::Warning, &config, clock);

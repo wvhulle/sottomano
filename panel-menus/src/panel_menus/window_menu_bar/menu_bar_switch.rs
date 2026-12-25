@@ -114,7 +114,7 @@ fn toggle_row_view<'node, Message: Clone + From<NodeStateMessage> + 'static>(
                 MenuRowContent::new(name)
                     .icon(move |_engagement| icon_view())
                     .value(value_view)
-                    .toggles(state.toggles(config, group_state)),
+                    .toggles(state.toggles(config)),
             ))
             .view(layout, menu_metrics(config)),
         DrawPlacement::PanelItem => PanelItem::new(icon_view())

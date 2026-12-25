@@ -75,7 +75,7 @@ fn usage_readers_live(card: &FilesystemCard) -> bool {
         .chain(
             card.properties
                 .iter()
-                .map(|property| property.state.liveness(&card.state)),
+                .map(|property| property.liveness(&card.state)),
         ),
     )
 }

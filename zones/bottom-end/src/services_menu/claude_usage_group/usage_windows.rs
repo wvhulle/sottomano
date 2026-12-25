@@ -8,7 +8,7 @@ use sottomano_panel_nodes::group_indicators::{
     indicator_alert::NodeAlert,
     node_tree::{
         BusLink, CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
-        NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
+        NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence, ToastingState,
     },
 };
 use sottomano_surfaces::{
@@ -172,7 +172,7 @@ fn extra_section(extra: &ExtraUsage) -> SectionBody {
 pub struct UsageWindowsRow {
     pub windows: LatestSourceValue<ClaudeUsageWindowsSource>,
     pub credentials: StoredSecret,
-    pub state: IndicatorState,
+    pub state: ToastingState,
     pub system_bus: BusLink<SystemBus>,
 }
 
@@ -246,6 +246,7 @@ impl PanelNode for UsageWindowsRow {
 
         let look = self
             .state
+            .indicator
             .recovery
             .shown_look(self.status_look(config, clock), clock);
         match placement {
@@ -258,7 +259,7 @@ impl PanelNode for UsageWindowsRow {
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(icon_view(config, look))
                 .value(self.value_view(config, look))
-                .view(&self.state, parent_state, config),
+                .view(&self.state.indicator, parent_state, config),
             DrawPlacement::Handle(_) => self.value_view(config, look),
         }
     }

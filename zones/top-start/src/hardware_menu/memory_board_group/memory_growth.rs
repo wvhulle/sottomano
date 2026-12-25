@@ -7,7 +7,7 @@ use sottomano_panel_nodes::group_indicators::{
     indicator_alert::NodeAlert,
     node_tree::{
         CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
-        NodeStateMessage, NodeValue, PanelItem, PanelNode,
+        NodeStateMessage, NodeValue, PanelItem, PanelNode, ToastingState,
     },
 };
 use sottomano_surfaces::{
@@ -130,7 +130,7 @@ fn memory_growth_section(
 
 pub struct MemoryGrowthTrend {
     pub growth: LatestSourceValue<MemoryGrowthSource>,
-    pub state: IndicatorState,
+    pub state: ToastingState,
 }
 
 #[derive(Debug, Clone)]
@@ -181,7 +181,11 @@ impl PanelNode for MemoryGrowthTrend {
                 .view(config.theme.font.icon_size_px, look.glyph_color())
         }
 
-        let look = self.state.recovery.shown_look(StatusLook::default(), clock);
+        let look = self
+            .state
+            .indicator
+            .recovery
+            .shown_look(StatusLook::default(), clock);
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
@@ -192,7 +196,7 @@ impl PanelNode for MemoryGrowthTrend {
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(icon_view(config, look))
                 .value(self.value_view(config))
-                .view(&self.state, parent_state, config),
+                .view(&self.state.indicator, parent_state, config),
             DrawPlacement::Handle(_) => self.value_view(config),
         }
     }

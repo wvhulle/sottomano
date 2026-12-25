@@ -45,7 +45,7 @@ impl WeatherGroup {
         )]
         .into_iter()
         .chain((self.rain_outlook.presence() == Presence::Listed).then(|| {
-            self.rain_outlook.state.menu_item(
+            self.rain_outlook.state.indicator.menu_item(
                 self.rain_outlook
                     .view(config, clock, place, (), &self.state)
                     .map(WeatherMessage::RainOutlook),

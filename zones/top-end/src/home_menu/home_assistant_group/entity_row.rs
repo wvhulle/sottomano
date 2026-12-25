@@ -200,7 +200,7 @@ impl PanelNode for EntityRow {
                             config.theme.font.icon_size_px,
                         ))
                         .value(self.value_view(config))
-                        .toggles(self.state.toggles(config, parent_state)),
+                        .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => match &self.slider {

@@ -16,6 +16,7 @@ use sottomano_panel_nodes::group_indicators::{
     node_tree::{
         CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction,
         NodeGesture, NodeGestures, NodeStateMessage, NodeValue, PanelItem, PanelNode,
+        ToastingState,
     },
 };
 use sottomano_surfaces::{
@@ -142,7 +143,7 @@ pub fn firmware_upgrades_alert(
 }
 
 pub struct FirmwareUpgrades {
-    pub state: IndicatorState,
+    pub state: ToastingState,
 }
 
 #[derive(Debug, Clone)]
@@ -205,7 +206,7 @@ impl PanelNode for FirmwareUpgrades {
             .map_or_else(StatusLook::default, |upgrades| {
                 firmware_upgrades_state(upgrades)
             });
-        let look = self.state.recovery.shown_look(look, clock);
+        let look = self.state.indicator.recovery.shown_look(look, clock);
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => self
                 .gestures(config, from_parent)
@@ -226,7 +227,7 @@ impl PanelNode for FirmwareUpgrades {
                 look,
             ))
             .pressed_by(self.gestures(config, from_parent))
-            .view(&self.state, parent_state, config),
+            .view(&self.state.indicator, parent_state, config),
             DrawPlacement::Handle(_) => value_view(config, from_parent),
         }
     }

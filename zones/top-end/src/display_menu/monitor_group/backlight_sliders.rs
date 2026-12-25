@@ -7,10 +7,9 @@ use iced::{
     widget::{Column, Space, row},
 };
 use sottomano_panel_nodes::group_indicators::{
-    indicator_alert::ToastBell,
     node_tree::{
         BusLink, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
-        PanelNode, PinState, RestoredStates,
+        PanelNode, PinState, RestoredStates, ToastingState, WatchSetting,
     },
     slider_control::{Action, ControlMessage, SliderControl, as_percent, percent_f},
 };
@@ -100,16 +99,15 @@ impl BacklightSliders {
                             )
                             .readout(|value, _| format!("{}%", as_percent(value)))
                             .announces_level("Brightness");
-                            let mut row_state = IndicatorState {
-                                bell: ToastBell::Present {
-                                    default_watch: AlertWatch::Watched,
-                                },
-                                ..IndicatorState::from(IndicatorKey {
+                            let mut row_state = ToastingState {
+                                indicator: IndicatorState::from(IndicatorKey {
                                     group: group.clone(),
                                     name: (&NodeName::Named(slider.name.clone())).into(),
-                                })
+                                }),
+                                watch: WatchSetting::Unset,
+                                default_watch: AlertWatch::Watched,
                             };
-                            restored.prepare(&mut row_state);
+                            restored.prepare_toasting(&mut row_state);
                             BacklightSlider {
                                 serial: serial.clone(),
                                 slider,

@@ -8,10 +8,9 @@ use iced::{
     widget::{Row, row},
 };
 use sottomano_panel_nodes::group_indicators::{
-    indicator_alert::ToastBell,
     node_tree::{
         CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
-        NodeStateMessage, PanelItem, PanelNode, PinState, Presence,
+        NodeStateMessage, PanelItem, PanelNode, PinState, Presence, ToastingState, WatchSetting,
     },
     toggle_control::ToggleControl,
 };
@@ -96,11 +95,10 @@ impl Default for ComputeGroup {
             },
             cpu_temperature: CpuTemperature {
                 core_temperatures: LatestSourceValue::default(),
-                state: IndicatorState {
-                    bell: ToastBell::Present {
-                        default_watch: AlertWatch::Watched,
-                    },
-                    ..row_state(CpuTemperatureSource::NAME)
+                state: ToastingState {
+                    indicator: row_state(CpuTemperatureSource::NAME),
+                    watch: WatchSetting::Unset,
+                    default_watch: AlertWatch::Watched,
                 },
             },
             cpu_power_draw: CpuPowerDraw {
@@ -265,9 +263,9 @@ impl ComputeGroup {
                         .map(ComputeMessage::CpuClockLimits),
                 )
             }),
-            shown(&self.cpu_temperature.state).then(|| {
+            shown(&self.cpu_temperature.state.indicator).then(|| {
                 placed(
-                    &self.cpu_temperature.state,
+                    &self.cpu_temperature.state.indicator,
                     self.cpu_temperature
                         .view(config, clock, place, self.temperature_input(), &self.state)
                         .map(ComputeMessage::CpuTemperatureRow),
@@ -410,10 +408,7 @@ impl PanelNode for ComputeGroup {
                         clock,
                         DrawPlacement::Handle(Engagement::default()),
                     ))
-                    .toggles(
-                        self.state
-                            .toggles(config, [self.cpu_temperature.state.bell]),
-                    ),
+                    .toggles(self.state.toggles(config, [&self.cpu_temperature.state])),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => Row::with_children(

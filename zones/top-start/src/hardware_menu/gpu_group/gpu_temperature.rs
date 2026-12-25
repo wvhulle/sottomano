@@ -5,7 +5,7 @@ use sottomano_panel_nodes::group_indicators::{
     indicator_alert::NodeAlert,
     node_tree::{
         CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
-        PanelItem, PanelNode,
+        PanelItem, PanelNode, ToastingState,
     },
 };
 use sottomano_surfaces::{
@@ -98,7 +98,7 @@ impl From<&GpuTemperatureLabel> for SectionBody {
 }
 
 pub struct GpuTemperature {
-    pub state: IndicatorState,
+    pub state: ToastingState,
 }
 
 impl PanelNode for GpuTemperature {
@@ -149,15 +149,17 @@ impl PanelNode for GpuTemperature {
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| icon_view(config, from_parent, &self.state, clock))
+                    .icon(move |_engagement| {
+                        icon_view(config, from_parent, &self.state.indicator, clock)
+                    })
                     .value(value_view(config, from_parent))
                     .toggles(self.state.toggles(config, parent_state)),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => {
-                PanelItem::new(icon_view(config, from_parent, &self.state, clock))
+                PanelItem::new(icon_view(config, from_parent, &self.state.indicator, clock))
                     .value(value_view(config, from_parent))
-                    .view(&self.state, parent_state, config)
+                    .view(&self.state.indicator, parent_state, config)
             }
             DrawPlacement::Handle(_) => value_view(config, from_parent),
         }

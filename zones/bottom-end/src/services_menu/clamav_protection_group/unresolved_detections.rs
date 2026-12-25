@@ -9,7 +9,7 @@ use sottomano_panel_nodes::group_indicators::{
     indicator_drawing::{ReadoutBadge, badged},
     node_tree::{
         CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
-        NodeValue, PanelItem, PanelNode,
+        NodeValue, PanelItem, PanelNode, ToastingState,
     },
 };
 use sottomano_surfaces::{
@@ -40,7 +40,7 @@ use sottomano_system_readings::{
 use sottomano_toml_config::{Config, severity::Severity};
 
 pub struct UnresolvedDetectionCount {
-    pub state: IndicatorState,
+    pub state: ToastingState,
 }
 
 fn detections_severity(open_detections: &OpenDetections) -> Severity {
@@ -149,6 +149,7 @@ impl PanelNode for UnresolvedDetectionCount {
 
         let look = self
             .state
+            .indicator
             .recovery
             .shown_look(detections_look(from_parent), clock);
         let icon_view = move || {
@@ -172,7 +173,7 @@ impl PanelNode for UnresolvedDetectionCount {
                 UnresolvedDetectionCount::badge(from_parent),
                 look,
             ))
-            .view(&self.state, parent_state, config),
+            .view(&self.state.indicator, parent_state, config),
             DrawPlacement::Handle(_) => value_view(config, from_parent, look),
         }
     }

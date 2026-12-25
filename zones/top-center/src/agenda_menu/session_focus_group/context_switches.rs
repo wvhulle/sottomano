@@ -196,7 +196,7 @@ impl PanelNode for ContextSwitches {
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(&self.state, config, from_parent, clock))
                     .value(value_view(config, from_parent, clock))
-                    .toggles(self.state.toggles(config, parent_state)),
+                    .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => {

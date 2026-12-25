@@ -121,7 +121,7 @@ impl PanelNode for SteamRadioRow {
                             )
                         })
                         .value(value())
-                        .toggles(self.state.toggles(config, parent_state)),
+                        .toggles(self.state.toggles(config)),
                 );
                 menu_row.view(layout, menu_metrics(config))
             }

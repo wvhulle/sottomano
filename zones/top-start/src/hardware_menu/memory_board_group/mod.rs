@@ -9,12 +9,10 @@ use iced::{
     Alignment, Element, Subscription,
     widget::{Row, row},
 };
-use sottomano_panel_nodes::group_indicators::{
-    indicator_alert::ToastBell,
-    node_tree::{
-        BusLink, CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
-        NodeStateMessage, PanelItem, PanelNode, PinState, Presence, RestoredStates,
-    },
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    BusLink, CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
+    NodeStateMessage, PanelItem, PanelNode, PinState, Presence, RestoredStates, ToastingState,
+    WatchSetting,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -113,20 +111,18 @@ impl Default for MemoryBoardGroup {
             memory_usage: MemoryUsage {
                 memory: LatestSourceValue::default(),
                 memory_processes: LatestSourceValue::default(),
-                state: IndicatorState {
-                    bell: ToastBell::Present {
-                        default_watch: AlertWatch::Watched,
-                    },
-                    ..row_state(MemorySource::NAME)
+                state: ToastingState {
+                    indicator: row_state(MemorySource::NAME),
+                    watch: WatchSetting::Unset,
+                    default_watch: AlertWatch::Watched,
                 },
             },
             memory_growth: MemoryGrowthTrend {
                 growth: LatestSourceValue::default(),
-                state: IndicatorState {
-                    bell: ToastBell::Present {
-                        default_watch: AlertWatch::Unwatched,
-                    },
-                    ..row_state(MemoryGrowthSource::NAME)
+                state: ToastingState {
+                    indicator: row_state(MemoryGrowthSource::NAME),
+                    watch: WatchSetting::Unset,
+                    default_watch: AlertWatch::Unwatched,
                 },
             },
             stall_pressure: StallPressure {
@@ -175,17 +171,17 @@ impl MemoryBoardGroup {
         placed: impl Fn(&IndicatorState, Element<'node, MemoryBoardMessage>) -> Placed,
     ) -> Vec<Placed> {
         let fixed_rows = [
-            shown(&self.memory_usage.state).then(|| {
+            shown(&self.memory_usage.state.indicator).then(|| {
                 placed(
-                    &self.memory_usage.state,
+                    &self.memory_usage.state.indicator,
                     self.memory_usage
                         .view(config, clock, place, (), &self.state)
                         .map(MemoryBoardMessage::MemoryUsage),
                 )
             }),
-            shown(&self.memory_growth.state).then(|| {
+            shown(&self.memory_growth.state.indicator).then(|| {
                 placed(
-                    &self.memory_growth.state,
+                    &self.memory_growth.state.indicator,
                     self.memory_growth
                         .view(config, clock, place, (), &self.state)
                         .map(MemoryBoardMessage::MemoryGrowth),
@@ -331,7 +327,7 @@ impl PanelNode for MemoryBoardGroup {
                     .value(self.memory_usage.value_view(config, clock))
                     .toggles(self.state.toggles(
                         config,
-                        [self.memory_usage.state.bell, self.memory_growth.state.bell],
+                        [&self.memory_usage.state, &self.memory_growth.state],
                     )),
             )
             .view(layout, menu_metrics(config)),

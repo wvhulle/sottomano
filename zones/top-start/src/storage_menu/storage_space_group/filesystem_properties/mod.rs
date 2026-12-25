@@ -5,11 +5,10 @@ use iced::{
 };
 use sottomano_panel_nodes::group_indicators::{
     gauge::Gauge,
-    indicator_alert::ToastBell,
     indicator_drawing::badged,
     node_tree::{
-        CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
-        NodeValue, PanelItem, PanelNode, Presence,
+        CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
+        NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence, ToastingState, WatchSetting,
     },
 };
 use sottomano_surfaces::{
@@ -89,16 +88,24 @@ impl FilesystemProperty {
     }
 
     #[must_use]
-    pub fn toast_bell(self) -> ToastBell {
-        match self {
-            FilesystemProperty::Inodes | FilesystemProperty::MetadataRoom => ToastBell::Present {
-                default_watch: AlertWatch::Watched,
-            },
+    pub fn mounted(self, indicator: IndicatorState) -> MountedProperty {
+        let state = match self {
+            FilesystemProperty::Inodes | FilesystemProperty::MetadataRoom => {
+                MountedPropertyState::Toasting(ToastingState {
+                    indicator,
+                    watch: WatchSetting::Unset,
+                    default_watch: AlertWatch::Watched,
+                })
+            }
             FilesystemProperty::Mount
             | FilesystemProperty::Volume
             | FilesystemProperty::Compression
             | FilesystemProperty::Ext4Errors
-            | FilesystemProperty::Ext4Writes => ToastBell::Absent,
+            | FilesystemProperty::Ext4Writes => MountedPropertyState::Silent(indicator),
+        };
+        MountedProperty {
+            property: self,
+            state,
         }
     }
 
@@ -250,12 +257,41 @@ impl From<&FilesystemPropertyIndicator<'_>> for SectionBody {
     }
 }
 
+pub enum MountedPropertyState {
+    Silent(IndicatorState),
+    Toasting(ToastingState),
+}
+
 pub struct MountedProperty {
     pub property: FilesystemProperty,
-    pub state: IndicatorState,
+    pub state: MountedPropertyState,
 }
 
 impl MountedProperty {
+    #[must_use]
+    pub fn indicator_state(&self) -> &IndicatorState {
+        match &self.state {
+            MountedPropertyState::Silent(indicator) => indicator,
+            MountedPropertyState::Toasting(toasting) => &toasting.indicator,
+        }
+    }
+
+    #[must_use]
+    pub fn toasting_state(&self) -> Option<&ToastingState> {
+        match &self.state {
+            MountedPropertyState::Silent(_) => None,
+            MountedPropertyState::Toasting(toasting) => Some(toasting),
+        }
+    }
+
+    #[must_use]
+    pub fn liveness(&self, group: &GroupState) -> Liveness {
+        match &self.state {
+            MountedPropertyState::Silent(indicator) => indicator.liveness(group),
+            MountedPropertyState::Toasting(toasting) => toasting.liveness(group),
+        }
+    }
+
     pub fn presence(&self, usage: &LatestSourceValue<FilesystemUsageSource>) -> Presence {
         match usage.get().and_then(|usage| self.property.row(usage)) {
             Some(_) => Presence::Listed,
@@ -274,19 +310,24 @@ impl MountedProperty {
         let Some(property_row) = self.property.row(usage) else {
             return NodeAction::None;
         };
-        let alert = match property_row {
-            FilesystemPropertyIndicator::Inodes(row) => row.alert(locale),
-            FilesystemPropertyIndicator::MetadataRoom(row) => row.alert(locale),
-            FilesystemPropertyIndicator::Ext4Errors(row) => {
-                return self.state.observed(row.severity(), config, clock);
-            }
-            FilesystemPropertyIndicator::Mount(_)
-            | FilesystemPropertyIndicator::Volume(_)
-            | FilesystemPropertyIndicator::Compression(_)
-            | FilesystemPropertyIndicator::Ext4Writes(_) => return NodeAction::None,
-        };
         let name = self.name();
-        self.state.raised(&alert, &name, config, clock, group)
+        match &mut self.state {
+            MountedPropertyState::Toasting(toasting) => {
+                let alert = match property_row {
+                    FilesystemPropertyIndicator::Inodes(row) => row.alert(locale),
+                    FilesystemPropertyIndicator::MetadataRoom(row) => row.alert(locale),
+                    FilesystemPropertyIndicator::Ext4Errors(_)
+                    | FilesystemPropertyIndicator::Mount(_)
+                    | FilesystemPropertyIndicator::Volume(_)
+                    | FilesystemPropertyIndicator::Compression(_)
+                    | FilesystemPropertyIndicator::Ext4Writes(_) => return NodeAction::None,
+                };
+                toasting.raised(&alert, &name, config, clock, group)
+            }
+            MountedPropertyState::Silent(indicator) => {
+                indicator.observed(property_row.status_look().severity, config, clock)
+            }
+        }
     }
 
     fn icon_view<'node>(
@@ -298,7 +339,7 @@ impl MountedProperty {
         match usage.get().and_then(|usage| self.property.row(usage)) {
             Some(property_row) => IconGlyph::from(property_row.glyph()).view(
                 config.theme.font.icon_size_px,
-                self.state
+                self.indicator_state()
                     .recovery
                     .shown_look(property_row.status_look(), clock)
                     .glyph_color(),
@@ -339,12 +380,17 @@ impl PanelNode for MountedProperty {
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| self.icon_view(config, from_parent, clock))
                     .value(self.value_view(config, from_parent))
-                    .toggles(self.state.toggles(config, parent_state)),
+                    .toggles(match &self.state {
+                        MountedPropertyState::Silent(indicator) => indicator.toggles(config),
+                        MountedPropertyState::Toasting(toasting) => {
+                            toasting.toggles(config, parent_state)
+                        }
+                    }),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config, from_parent, clock))
                 .value(self.value_view(config, from_parent))
-                .view(&self.state, parent_state, config),
+                .view(self.indicator_state(), parent_state, config),
             DrawPlacement::Handle(_) => self.value_view(config, from_parent),
         }
     }
@@ -356,7 +402,10 @@ impl PanelNode for MountedProperty {
         _clock: Clock,
         parent_state: Self::ParentState<'_>,
     ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message, parent_state)
+        match &mut self.state {
+            MountedPropertyState::Silent(indicator) => indicator.update(message, parent_state),
+            MountedPropertyState::Toasting(toasting) => toasting.update(message, parent_state),
+        }
     }
 }
 

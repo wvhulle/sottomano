@@ -6,6 +6,7 @@ use sottomano_panel_nodes::group_indicators::{
     indicator_alert::{NodeAlert, ToastSource},
     node_tree::{
         CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, PanelItem, PanelNode,
+        ToastingState,
     },
 };
 use sottomano_surfaces::{
@@ -263,7 +264,7 @@ impl SessionFocusState {
 }
 
 pub struct FocusSessionRun {
-    pub state: IndicatorState,
+    pub state: ToastingState,
 }
 
 impl FocusSessionRun {
@@ -275,7 +276,7 @@ impl FocusSessionRun {
     ) -> Element<'node, Message> {
         status_glyph(
             Phosphor::UserFocus(Weight::Regular).into(),
-            self.state.recovery.shown_look(
+            self.state.indicator.recovery.shown_look(
                 StatusLook {
                     severity: focus_state.focus_session(config).severity(clock.utc()),
                     ..StatusLook::default()
@@ -329,7 +330,7 @@ impl PanelNode for FocusSessionRun {
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config, from_parent, clock))
                 .value(Self::value_view(config, from_parent, clock))
-                .view(&self.state, parent_state, config),
+                .view(&self.state.indicator, parent_state, config),
             DrawPlacement::Handle(_) => Self::value_view(config, from_parent, clock),
         }
     }

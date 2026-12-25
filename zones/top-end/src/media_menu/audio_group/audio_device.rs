@@ -143,7 +143,7 @@ impl PanelNode for AudioDevice {
                     MenuRowContent::new(self.name.to_string())
                         .icon(move |_engagement| self.icon_view(config, audio, placement))
                         .value(self.radio_view(config, audio))
-                        .toggles(self.state.toggles(config, parent_state)),
+                        .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config, audio, placement))

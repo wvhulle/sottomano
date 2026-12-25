@@ -69,11 +69,14 @@ impl SystemdManagerGroup {
             row_shown(
                 place,
                 self.slow_system_jobs.presence(),
-                self.slow_system_jobs.state.effective_pin(&self.state),
+                self.slow_system_jobs
+                    .state
+                    .indicator
+                    .effective_pin(&self.state),
             )
             .then(|| {
                 placed(
-                    &self.slow_system_jobs.state,
+                    &self.slow_system_jobs.state.indicator,
                     self.slow_system_jobs
                         .view(config, clock, place, (), &self.state)
                         .map(SystemdManagerMessage::SlowSystemJobs),
@@ -82,11 +85,14 @@ impl SystemdManagerGroup {
             row_shown(
                 place,
                 self.slow_user_jobs.presence(),
-                self.slow_user_jobs.state.effective_pin(&self.state),
+                self.slow_user_jobs
+                    .state
+                    .indicator
+                    .effective_pin(&self.state),
             )
             .then(|| {
                 placed(
-                    &self.slow_user_jobs.state,
+                    &self.slow_user_jobs.state.indicator,
                     self.slow_user_jobs
                         .view(config, clock, place, (), &self.state)
                         .map(SystemdManagerMessage::SlowUserJobs),
@@ -95,11 +101,14 @@ impl SystemdManagerGroup {
             row_shown(
                 place,
                 self.failed_system.presence(),
-                self.failed_system.state.effective_pin(&self.state),
+                self.failed_system
+                    .state
+                    .indicator
+                    .effective_pin(&self.state),
             )
             .then(|| {
                 placed(
-                    &self.failed_system.state,
+                    &self.failed_system.state.indicator,
                     self.failed_system
                         .view(config, clock, place, (), &self.state)
                         .map(SystemdManagerMessage::FailedSystem),
@@ -108,11 +117,11 @@ impl SystemdManagerGroup {
             row_shown(
                 place,
                 self.failed_user.presence(),
-                self.failed_user.state.effective_pin(&self.state),
+                self.failed_user.state.indicator.effective_pin(&self.state),
             )
             .then(|| {
                 placed(
-                    &self.failed_user.state,
+                    &self.failed_user.state.indicator,
                     self.failed_user
                         .view(config, clock, place, (), &self.state)
                         .map(SystemdManagerMessage::FailedUser),

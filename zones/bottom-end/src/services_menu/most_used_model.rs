@@ -241,7 +241,7 @@ impl<RankedSource: Source, const SPANS: usize> PanelNode for MostUsedModel<Ranke
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config))
                     .value(value_view(config, from_parent.ranking))
-                    .toggles(self.state.toggles(config, parent_state)),
+                    .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(icon_view(config))
@@ -323,7 +323,7 @@ impl<RankedSource: Source, const SPANS: usize> PanelNode for MostUsedSpend<Ranke
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config))
                     .value(value_view(config, from_parent.ranking))
-                    .toggles(self.state.toggles(config, parent_state)),
+                    .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(icon_view(config))

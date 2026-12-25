@@ -92,11 +92,14 @@ impl ClaudeUsageGroup {
             row_shown(
                 place,
                 self.usage_windows.presence(),
-                self.usage_windows.state.effective_pin(&self.state),
+                self.usage_windows
+                    .state
+                    .indicator
+                    .effective_pin(&self.state),
             )
             .then(|| {
                 placed(
-                    &self.usage_windows.state,
+                    &self.usage_windows.state.indicator,
                     self.usage_windows
                         .view(config, clock, place, (), &self.state)
                         .map(ClaudeUsageMessage::UsageWindows),
@@ -105,11 +108,14 @@ impl ClaudeUsageGroup {
             row_shown(
                 place,
                 self.enterprise_spend.presence(),
-                self.enterprise_spend.state.effective_pin(&self.state),
+                self.enterprise_spend
+                    .state
+                    .indicator
+                    .effective_pin(&self.state),
             )
             .then(|| {
                 placed(
-                    &self.enterprise_spend.state,
+                    &self.enterprise_spend.state.indicator,
                     self.enterprise_spend
                         .view(config, clock, place, (), &self.state)
                         .map(ClaudeUsageMessage::EnterpriseSpend),
@@ -118,11 +124,14 @@ impl ClaudeUsageGroup {
             row_shown(
                 place,
                 self.ccusage_periods.presence(),
-                self.ccusage_periods.state.effective_pin(&self.state),
+                self.ccusage_periods
+                    .state
+                    .indicator
+                    .effective_pin(&self.state),
             )
             .then(|| {
                 placed(
-                    &self.ccusage_periods.state,
+                    &self.ccusage_periods.state.indicator,
                     self.ccusage_periods
                         .view(config, clock, place, (), &self.state)
                         .map(ClaudeUsageMessage::CcusagePeriods),

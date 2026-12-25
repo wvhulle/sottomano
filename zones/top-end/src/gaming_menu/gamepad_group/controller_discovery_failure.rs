@@ -92,7 +92,7 @@ impl PanelNode for DiscoveryFailureRow {
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |engagement| icon_view(config, FAILED_LOOK.engaged_as(engagement)))
                     .value(failure_marker(config, FAILED_LOOK))
-                    .toggles(self.state.toggles(config, parent_state)),
+                    .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(icon_view(config, FAILED_LOOK))

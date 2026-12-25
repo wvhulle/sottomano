@@ -76,11 +76,11 @@ impl OpenRouterCreditGroup {
             row_shown(
                 place,
                 CreditSpend::presence(&self.spend),
-                self.credit_spend.state.effective_pin(&self.state),
+                self.credit_spend.state.indicator.effective_pin(&self.state),
             )
             .then(|| {
                 placed(
-                    &self.credit_spend.state,
+                    &self.credit_spend.state.indicator,
                     self.headline_view(config, clock, place),
                 )
             }),

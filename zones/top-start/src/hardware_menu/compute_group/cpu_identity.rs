@@ -103,7 +103,7 @@ impl PanelNode for CpuIdentity {
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| Self::icon_view(hardware, config))
                     .value(Self::value_view(hardware, config))
-                    .toggles(self.state.toggles(config, parent_state)),
+                    .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(Self::icon_view(hardware, config))

@@ -189,7 +189,7 @@ impl PanelNode for LocationUpdates {
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config, from_parent, &self.state, clock))
                     .value(value_view(config, from_parent))
-                    .toggles(self.state.toggles(config, parent_state)),
+                    .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => {

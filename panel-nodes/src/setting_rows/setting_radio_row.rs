@@ -106,7 +106,7 @@ impl<Choice: Copy + PartialEq + 'static> PanelNode for SettingRadioRow<Choice> {
                             )
                             .size(icon_size),
                         )
-                        .toggles(self.state.toggles(config, parent_state)),
+                        .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(status_glyph(

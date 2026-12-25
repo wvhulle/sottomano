@@ -129,7 +129,7 @@ impl PanelNode for CapturingApp {
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name.to_string())
                         .icon(move |_engagement| media_glyphs(config, &window_capture))
-                        .toggles(self.state.toggles(config, parent_state)),
+                        .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(media_glyphs(config, &window_capture))

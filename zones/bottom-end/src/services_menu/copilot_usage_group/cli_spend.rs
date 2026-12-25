@@ -5,7 +5,7 @@ use sottomano_panel_nodes::group_indicators::{
     indicator_alert::NodeAlert,
     node_tree::{
         CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
-        NodeValue, PanelItem, PanelNode, Presence,
+        NodeValue, PanelItem, PanelNode, Presence, ToastingState,
     },
 };
 use sottomano_surfaces::{
@@ -88,7 +88,7 @@ pub fn copilot_ccusage_section(ccusage: &CopilotCcusage) -> SectionBody {
 }
 
 pub struct CopilotCliSpend {
-    pub state: IndicatorState,
+    pub state: ToastingState,
 }
 
 impl PanelNode for CopilotCliSpend {
@@ -137,7 +137,7 @@ impl PanelNode for CopilotCliSpend {
                 .map_or(Severity::Normal, |ccusage| ccusage_severity(ccusage, clock)),
             ..StatusLook::default()
         };
-        let look = self.state.recovery.shown_look(look, clock);
+        let look = self.state.indicator.recovery.shown_look(look, clock);
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
@@ -148,7 +148,7 @@ impl PanelNode for CopilotCliSpend {
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(icon_view(config, look))
                 .value(value_view(config, from_parent, look))
-                .view(&self.state, parent_state, config),
+                .view(&self.state.indicator, parent_state, config),
             DrawPlacement::Handle(_) => value_view(config, from_parent, look),
         }
     }

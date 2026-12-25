@@ -4,6 +4,7 @@ use sottomano_panel_nodes::group_indicators::{
     indicator_alert::{NodeAlert, ToastSource},
     node_tree::{
         CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, PanelItem, PanelNode,
+        ToastingState,
     },
 };
 use sottomano_surfaces::{
@@ -31,7 +32,7 @@ use crate::agenda_menu::session_focus_group::{
 pub const FOCUS_TIMELINE_NAME: &str = "Timeline";
 
 pub struct FocusTimelineChart {
-    pub state: IndicatorState,
+    pub state: ToastingState,
 }
 
 impl FocusTimelineChart {
@@ -102,15 +103,17 @@ impl PanelNode for FocusTimelineChart {
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| icon_view(&self.state, config, from_parent, clock))
+                    .icon(move |_engagement| {
+                        icon_view(&self.state.indicator, config, from_parent, clock)
+                    })
                     .value(value_view(config, from_parent, clock))
                     .toggles(self.state.toggles(config, parent_state)),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => {
-                PanelItem::new(icon_view(&self.state, config, from_parent, clock))
+                PanelItem::new(icon_view(&self.state.indicator, config, from_parent, clock))
                     .value(value_view(config, from_parent, clock))
-                    .view(&self.state, parent_state, config)
+                    .view(&self.state.indicator, parent_state, config)
             }
             DrawPlacement::Handle(_) => value_view(config, from_parent, clock),
         }

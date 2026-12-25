@@ -5,7 +5,7 @@ use sottomano_panel_nodes::group_indicators::{
     indicator_alert::NodeAlert,
     node_tree::{
         CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
-        NodeValue, PanelItem, PanelNode,
+        NodeValue, PanelItem, PanelNode, ToastingState,
     },
 };
 use sottomano_surfaces::{
@@ -132,7 +132,7 @@ const DRIVE_HEALTH_GLYPH: Phosphor = Phosphor::Thermometer(Weight::Regular);
 
 pub struct DriveHealthState {
     pub health: LatestSourceValue<DriveHealthSource>,
-    pub state: IndicatorState,
+    pub state: ToastingState,
 }
 
 #[derive(Debug, Clone)]
@@ -160,7 +160,7 @@ impl DriveHealthState {
             },
             None => StatusLook::default(),
         };
-        let look = self.state.recovery.shown_look(look, clock);
+        let look = self.state.indicator.recovery.shown_look(look, clock);
 
         IconGlyph::from(DRIVE_HEALTH_GLYPH).view(config.theme.font.icon_size_px, look.glyph_color())
     }
@@ -198,7 +198,7 @@ impl PanelNode for DriveHealthState {
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config, clock))
                 .value(self.value_view(config))
-                .view(&self.state, parent_state, config),
+                .view(&self.state.indicator, parent_state, config),
             DrawPlacement::Handle(_) => self.value_view(config),
         }
     }

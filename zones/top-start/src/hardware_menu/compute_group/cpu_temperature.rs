@@ -7,7 +7,7 @@ use sottomano_panel_nodes::group_indicators::{
     indicator_alert::NodeAlert,
     node_tree::{
         CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
-        NodeStateMessage, NodeValue, PanelItem, PanelNode,
+        NodeStateMessage, NodeValue, PanelItem, PanelNode, ToastingState,
     },
 };
 use sottomano_surfaces::{
@@ -196,7 +196,7 @@ impl From<&CpuClock> for ThermalThrottling {
 
 pub struct CpuTemperature {
     pub core_temperatures: LatestSourceValue<CpuCoreTemperaturesSource>,
-    pub state: IndicatorState,
+    pub state: ToastingState,
 }
 
 #[derive(Debug, Clone)]
@@ -319,7 +319,12 @@ impl PanelNode for CpuTemperature {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| {
-                        icon_view(config, from_parent.temperature, &self.state, clock)
+                        icon_view(
+                            config,
+                            from_parent.temperature,
+                            &self.state.indicator,
+                            clock,
+                        )
                     })
                     .value(value_view(config, from_parent.temperature))
                     .toggles(self.state.toggles(config, parent_state)),
@@ -328,11 +333,11 @@ impl PanelNode for CpuTemperature {
             DrawPlacement::PanelItem => PanelItem::new(icon_view(
                 config,
                 from_parent.temperature,
-                &self.state,
+                &self.state.indicator,
                 clock,
             ))
             .value(value_view(config, from_parent.temperature))
-            .view(&self.state, parent_state, config),
+            .view(&self.state.indicator, parent_state, config),
             DrawPlacement::Handle(_) => value_view(config, from_parent.temperature),
         }
     }

@@ -1,5 +1,5 @@
 use corredo::engagement::Engagement;
-use sottomano_panel_nodes::group_indicators::{indicator_alert::ToastBell, node_tree::BusLink};
+use sottomano_panel_nodes::group_indicators::node_tree::BusLink;
 use sottomano_surfaces::background_runtime::background_work::source_subscription;
 use sottomano_system_readings::{
     system_protocol_clients::dbus_desktop_buses::{SessionBus, SystemBus},
@@ -24,7 +24,7 @@ use iced::{
 };
 use sottomano_panel_nodes::group_indicators::node_tree::{
     DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction, NodeStateMessage, PanelItem,
-    PanelNode, PinState,
+    PanelNode, PinState, ToastingState, WatchSetting,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -110,22 +110,20 @@ impl Default for SystemdManagerGroup {
             scope_bus: BusLink::Connecting,
             scope,
             failed: LatestSourceValue::default(),
-            state: IndicatorState {
-                bell: ToastBell::Present {
-                    default_watch: AlertWatch::Watched,
-                },
-                ..row_state(name)
+            state: ToastingState {
+                indicator: row_state(name),
+                watch: WatchSetting::Unset,
+                default_watch: AlertWatch::Watched,
             },
         };
         let slow_jobs = |scope, name| SlowJobsRow {
             scope_bus: BusLink::Connecting,
             scope,
             jobs: LatestSourceValue::default(),
-            state: IndicatorState {
-                bell: ToastBell::Present {
-                    default_watch: AlertWatch::Unwatched,
-                },
-                ..row_state(name)
+            state: ToastingState {
+                indicator: row_state(name),
+                watch: WatchSetting::Unset,
+                default_watch: AlertWatch::Unwatched,
             },
         };
         Self {
@@ -245,10 +243,10 @@ impl PanelNode for SystemdManagerGroup {
                     .toggles(self.state.toggles(
                         config,
                         [
-                            self.failed_system.state.bell,
-                            self.failed_user.state.bell,
-                            self.slow_system_jobs.state.bell,
-                            self.slow_user_jobs.state.bell,
+                            &self.failed_system.state,
+                            &self.failed_user.state,
+                            &self.slow_system_jobs.state,
+                            &self.slow_user_jobs.state,
                         ],
                     )),
             )

@@ -105,7 +105,7 @@ impl<Family: ContainerFamily> PanelNode for FamilyMemberRow<Family> {
                             config.theme.font.icon_size_px,
                         ))
                         .value(self.value_view(config, from_parent))
-                        .toggles(self.state.toggles(config, parent_state)),
+                        .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config))

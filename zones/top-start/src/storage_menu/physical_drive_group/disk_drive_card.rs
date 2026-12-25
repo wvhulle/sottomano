@@ -10,11 +10,10 @@ use iced::{
     widget::{Row, row},
 };
 use sottomano_panel_nodes::group_indicators::{
-    indicator_alert::ToastBell,
     indicator_drawing::superscripted,
     node_tree::{
         CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
-        PanelItem, PanelNode, PinState, RestoredStates,
+        PanelItem, PanelNode, PinState, RestoredStates, ToastingState, WatchSetting,
     },
 };
 use sottomano_surfaces::{
@@ -114,11 +113,10 @@ impl DiskDriveCard {
             bcachefs_members: BTreeMap::new(),
             drive_health: DriveHealthState {
                 health: LatestSourceValue::default(),
-                state: IndicatorState {
-                    bell: ToastBell::Present {
-                        default_watch: AlertWatch::Watched,
-                    },
-                    ..row_state(NodeName::fixed(DriveHealthSource::NAME))
+                state: ToastingState {
+                    indicator: row_state(NodeName::fixed(DriveHealthSource::NAME)),
+                    watch: WatchSetting::Unset,
+                    default_watch: AlertWatch::Watched,
                 },
             },
             disk_reads: DiskTransferRate {
@@ -202,9 +200,9 @@ impl DiskDriveCard {
         .chain(member_rows)
         .chain(
             [
-                shown(&self.drive_health.state).then(|| {
+                shown(&self.drive_health.state.indicator).then(|| {
                     placed(
-                        &self.drive_health.state,
+                        &self.drive_health.state.indicator,
                         self.drive_health
                             .view(config, clock, place, (), &self.state)
                             .map(DiskDriveMessage::DriveHealth),
@@ -380,7 +378,7 @@ impl PanelNode for DiskDriveCard {
                 MenuRowContent::new(self.name.to_string())
                     .icon(move |_engagement| self.icon_view(config))
                     .value(DiskSpace::value_view(config, &self.space))
-                    .toggles(self.state.toggles(config, [self.drive_health.state.bell])),
+                    .toggles(self.state.toggles(config, [&self.drive_health.state])),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => Row::with_children(

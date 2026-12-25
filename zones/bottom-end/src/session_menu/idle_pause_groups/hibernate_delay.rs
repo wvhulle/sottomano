@@ -199,7 +199,7 @@ impl PanelNode for SystemHibernateDelayRow {
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |engagement| icon_view(config, look.engaged_as(engagement)))
                     .value(value_view(config, from_parent))
-                    .toggles(self.state.toggles(config, parent_state)),
+                    .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(icon_view(config, look))
@@ -282,7 +282,7 @@ impl PanelNode for HibernateDelayFailureRow {
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |engagement| icon_view(config, FAILED_LOOK.engaged_as(engagement)))
                     .value(value_view(config, from_parent))
-                    .toggles(self.state.toggles(config, parent_state)),
+                    .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(icon_view(config, FAILED_LOOK))

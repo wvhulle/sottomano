@@ -1,4 +1,6 @@
-use sottomano_panel_nodes::group_indicators::node_tree::{CardedNode, NodeValue};
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    CardedNode, NodeValue, ToastingState, WatchSetting,
+};
 use sottomano_surfaces::hover_cards::hover_card_body::shown_hover_card::{AlertWatch, HoverCard};
 use sottomano_system_readings::media_playback_audio::pipewire_audio::AudioGraphSource;
 mod audio_connection;
@@ -17,7 +19,6 @@ use corredo::{
 };
 use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::{
-    indicator_alert::ToastBell,
     indicator_drawing::readout_view,
     node_tree::{
         DrawPlacement, GroupState, IndicatorState, MissingCause, NodeAction, NodeStateMessage,
@@ -118,11 +119,10 @@ impl Default for AudioGroup {
                     config.panel_menus.media.audio.speaker_level
                 })
                 .announces_level("Speaker"),
-                state: IndicatorState {
-                    bell: ToastBell::Present {
-                        default_watch: AlertWatch::Watched,
-                    },
-                    ..row_state(SPEAKER_VOLUME_NAME)
+                state: ToastingState {
+                    indicator: row_state(SPEAKER_VOLUME_NAME),
+                    watch: WatchSetting::Unset,
+                    default_watch: AlertWatch::Watched,
                 },
             },
             microphone: ChannelVolume {
@@ -140,11 +140,10 @@ impl Default for AudioGroup {
                     config.panel_menus.media.audio.microphone_level
                 })
                 .announces_level("Microphone"),
-                state: IndicatorState {
-                    bell: ToastBell::Present {
-                        default_watch: AlertWatch::Watched,
-                    },
-                    ..row_state(MICROPHONE_VOLUME_NAME)
+                state: ToastingState {
+                    indicator: row_state(MICROPHONE_VOLUME_NAME),
+                    watch: WatchSetting::Unset,
+                    default_watch: AlertWatch::Watched,
                 },
             },
             devices: Vec::new(),
@@ -235,7 +234,7 @@ impl AudioGroup {
             )
         });
         let speaker = (self.speaker.presence(audio) == Presence::Listed).then(|| {
-            self.speaker.state.menu_item(
+            self.speaker.state.indicator.menu_item(
                 self.speaker
                     .view(config, clock, place, audio, &self.state)
                     .map(AudioMessage::Speaker),
@@ -243,7 +242,7 @@ impl AudioGroup {
             )
         });
         let microphone = (self.microphone.presence(audio) == Presence::Listed).then(|| {
-            self.microphone.state.menu_item(
+            self.microphone.state.indicator.menu_item(
                 self.microphone
                     .view(config, clock, place, audio, &self.state)
                     .map(AudioMessage::Microphone),

@@ -1,7 +1,7 @@
 use std::marker::PhantomData;
 
 use corredo::engagement::Engagement;
-use sottomano_panel_nodes::group_indicators::{indicator_alert::ToastBell, node_tree::BusLink};
+use sottomano_panel_nodes::group_indicators::node_tree::BusLink;
 use sottomano_surfaces::{
     background_runtime::background_work::source_subscription,
     hover_cards::hover_card_body::shown_hover_card::AlertWatch,
@@ -27,7 +27,7 @@ use iced::{
 };
 use sottomano_panel_nodes::group_indicators::node_tree::{
     DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction, NodeStateMessage, PanelItem,
-    PanelNode, PinState,
+    PanelNode, PinState, ToastingState, WatchSetting,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -86,11 +86,10 @@ impl ClaudeUsageGroup {
             IndicatorGroupFamily::ClaudeUsage,
         ));
         let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
-        let alerting_state = |name| IndicatorState {
-            bell: ToastBell::Present {
-                default_watch: AlertWatch::Unwatched,
-            },
-            ..row_state(name)
+        let alerting_state = |name| ToastingState {
+            indicator: row_state(name),
+            watch: WatchSetting::Unset,
+            default_watch: AlertWatch::Unwatched,
         };
         Self {
             models: LatestSourceValue::default(),
@@ -219,9 +218,9 @@ impl PanelNode for ClaudeUsageGroup {
                     .toggles(self.state.toggles(
                         config,
                         [
-                            self.usage_windows.state.bell,
-                            self.enterprise_spend.state.bell,
-                            self.ccusage_periods.state.bell,
+                            &self.usage_windows.state,
+                            &self.enterprise_spend.state,
+                            &self.ccusage_periods.state,
                         ],
                     )),
             )

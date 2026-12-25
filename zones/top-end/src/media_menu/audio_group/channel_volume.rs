@@ -6,7 +6,7 @@ use sottomano_panel_nodes::group_indicators::{
     indicator_alert::{NodeAlert, ToastSource},
     node_tree::{
         CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction,
-        NodeGesture, NodeGestures, NodeStateMessage, PanelItem, PanelNode, Presence,
+        NodeGesture, NodeGestures, NodeStateMessage, PanelItem, PanelNode, Presence, ToastingState,
     },
     slider_control::{ControlMessage, SliderControl, SliderShownIndicator},
 };
@@ -35,7 +35,7 @@ use super::resolved_levels;
 pub struct ChannelVolume {
     pub kind: ControlKind,
     pub slider: SliderControl,
-    pub state: IndicatorState,
+    pub state: ToastingState,
 }
 
 #[derive(Debug, Clone)]
@@ -153,7 +153,7 @@ impl PanelNode for ChannelVolume {
                     )
                     .map(ChannelVolumeMessage::Control),
             )
-            .view(&self.state, parent_state, config),
+            .view(&self.state.indicator, parent_state, config),
             DrawPlacement::Handle(_) => Space::new().into(),
         }
     }

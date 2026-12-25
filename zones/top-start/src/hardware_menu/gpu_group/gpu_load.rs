@@ -105,7 +105,7 @@ impl PanelNode for GpuLoad {
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| gpu_icon_view(device, config))
                     .value(Self::value_view(config, device))
-                    .toggles(self.state.toggles(config, parent_state)),
+                    .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(gpu_icon_view(device, config))

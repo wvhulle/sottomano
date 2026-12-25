@@ -17,11 +17,10 @@ use iced::{
     widget::{Row, row},
 };
 use sottomano_panel_nodes::group_indicators::{
-    indicator_alert::ToastBell,
     indicator_drawing::badged,
     node_tree::{
         BusLink, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
-        NodeValue, PanelItem, PanelNode, PinState, Presence,
+        NodeValue, PanelItem, PanelNode, PinState, Presence, ToastingState, WatchSetting,
     },
 };
 use sottomano_surfaces::{
@@ -112,11 +111,10 @@ impl Default for ClamavProtectionGroup {
             manual_scan: LatestSourceValue::default(),
             scheduled_scan: LatestSourceValue::default(),
             unresolved_detections: UnresolvedDetectionCount {
-                state: IndicatorState {
-                    bell: ToastBell::Present {
-                        default_watch: AlertWatch::Watched,
-                    },
-                    ..row_state(OpenDetectionsSource::NAME)
+                state: ToastingState {
+                    indicator: row_state(OpenDetectionsSource::NAME),
+                    watch: WatchSetting::Unset,
+                    default_watch: AlertWatch::Watched,
                 },
             },
             protection_state: ProtectionStateIndicator {
@@ -204,9 +202,9 @@ impl ClamavProtectionGroup {
             row_shown(place, presence, row_state.effective_pin(&self.state))
         };
         [
-            shown(&self.unresolved_detections.state).then(|| {
+            shown(&self.unresolved_detections.state.indicator).then(|| {
                 placed(
-                    &self.unresolved_detections.state,
+                    &self.unresolved_detections.state.indicator,
                     self.headline_view(config, clock, place),
                 )
             }),
@@ -293,7 +291,7 @@ impl PanelNode for ClamavProtectionGroup {
                     ))
                     .toggles(
                         self.state
-                            .toggles(config, [self.unresolved_detections.state.bell]),
+                            .toggles(config, [&self.unresolved_detections.state]),
                     ),
             )
             .view(layout, menu_metrics(config)),

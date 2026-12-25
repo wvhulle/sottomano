@@ -70,7 +70,7 @@ impl PanelNode for StageTimerRow {
                                 )
                             })
                             .value(control.menu_view(config).map(StageTimerMessage::Control))
-                            .toggles(self.state.toggles(config, parent_state)),
+                            .toggles(self.state.toggles(config)),
                     ))
                     .view(layout, menu_metrics(config))
             }

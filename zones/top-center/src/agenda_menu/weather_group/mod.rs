@@ -1,7 +1,6 @@
 use corredo::engagement::Engagement;
-use sottomano_panel_nodes::group_indicators::{
-    indicator_alert::ToastBell,
-    node_tree::{BusLink, NodeValue},
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    BusLink, NodeValue, ToastingState, WatchSetting,
 };
 use sottomano_system_readings::{
     system_protocol_clients::dbus_desktop_buses::SystemBus,
@@ -100,11 +99,10 @@ impl Default for WeatherGroup {
             rain_outlook: RainOutlook {
                 rain: LatestSourceValue::default(),
                 precipitation_model: LatestSourceValue::default(),
-                state: IndicatorState {
-                    bell: ToastBell::Present {
-                        default_watch: AlertWatch::Unwatched,
-                    },
-                    ..row_state("Rain")
+                state: ToastingState {
+                    indicator: row_state("Rain"),
+                    watch: WatchSetting::Unset,
+                    default_watch: AlertWatch::Unwatched,
                 },
             },
             wind_force: WindForce {
@@ -227,7 +225,7 @@ impl PanelNode for WeatherGroup {
                         clock,
                         DrawPlacement::Handle(Engagement::default()),
                     ))
-                    .toggles(self.state.toggles(config, [self.rain_outlook.state.bell])),
+                    .toggles(self.state.toggles(config, [&self.rain_outlook.state])),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::Handle(_) => row![
@@ -271,7 +269,8 @@ impl PanelNode for WeatherGroup {
                                     .view(config, clock, DrawPlacement::PanelItem, (), &self.state)
                                     .map(WeatherMessage::OutsideTemperature)
                             }),
-                        (self.rain_outlook.state.effective_pin(&self.state) == PinState::Pinned
+                        (self.rain_outlook.state.indicator.effective_pin(&self.state)
+                            == PinState::Pinned
                             && self.rain_outlook.presence() == Presence::Listed)
                             .then(|| {
                                 self.rain_outlook

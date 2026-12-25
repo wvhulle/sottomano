@@ -4,7 +4,7 @@ use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
     CardedNode, DrawPlacement, GroupState, IndicatorState, MissingCause, NodeAction,
-    NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
+    NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence, ToastingState,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -35,7 +35,7 @@ use crate::agenda_menu::weather_group::rain::Section;
 pub struct RainOutlook {
     pub rain: LatestSourceValue<RainSource>,
     pub precipitation_model: LatestSourceValue<PrecipitationModelSource>,
-    pub state: IndicatorState,
+    pub state: ToastingState,
 }
 
 #[derive(Debug, Clone)]
@@ -101,6 +101,7 @@ impl RainOutlook {
             Some(forecast) => status_glyph(
                 forecast.glyph(),
                 self.state
+                    .indicator
                     .recovery
                     .shown_look(forecast.status_look(clock), clock),
                 config.theme.font.icon_size_px,
@@ -171,7 +172,7 @@ impl PanelNode for RainOutlook {
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config, clock))
                 .value(self.value_view(config, clock))
-                .view(&self.state, parent_state, config),
+                .view(&self.state.indicator, parent_state, config),
             DrawPlacement::Handle(_) => self.value_view(config, clock),
         }
     }

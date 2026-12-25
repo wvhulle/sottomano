@@ -7,12 +7,9 @@ use iced::{
     Alignment, Element, Subscription,
     widget::{Row, Space, row},
 };
-use sottomano_panel_nodes::group_indicators::{
-    indicator_alert::ToastBell,
-    node_tree::{
-        BusLink, CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
-        NodeStateMessage, PanelItem, PanelNode, PinState, Presence,
-    },
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    BusLink, CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
+    NodeStateMessage, PanelItem, PanelNode, PinState, Presence, ToastingState, WatchSetting,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -100,11 +97,10 @@ impl Default for PowerGroup {
     fn default() -> Self {
         let state = GroupState::from(IndicatorGroupIdentity::sole(IndicatorGroupFamily::Power));
         let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
-        let watched_state = |name| IndicatorState {
-            bell: ToastBell::Present {
-                default_watch: AlertWatch::Watched,
-            },
-            ..row_state(name)
+        let watched_state = |name| ToastingState {
+            indicator: row_state(name),
+            watch: WatchSetting::Unset,
+            default_watch: AlertWatch::Watched,
         };
         Self {
             system_bus: BusLink::Connecting,
@@ -203,9 +199,9 @@ impl PowerGroup {
         placed: impl Fn(&IndicatorState, Element<'node, PowerMessage>) -> Placed,
     ) -> Vec<Placed> {
         [
-            shown(&self.power_profile.state).then(|| {
+            shown(&self.power_profile.state.indicator).then(|| {
                 placed(
-                    &self.power_profile.state,
+                    &self.power_profile.state.indicator,
                     self.power_profile
                         .view(config, clock, place, &self.battery, &self.state)
                         .map(PowerMessage::PowerProfile),
@@ -233,10 +229,10 @@ impl PowerGroup {
                 &self.charge_curve,
                 &self.power_profile.profile,
             ) == Presence::Listed
-                && shown(&self.battery_time_left.state))
+                && shown(&self.battery_time_left.state.indicator))
             .then(|| {
                 placed(
-                    &self.battery_time_left.state,
+                    &self.battery_time_left.state.indicator,
                     self.battery_time_left
                         .view(config, clock, place, self.row_input(), &self.state)
                         .map(PowerMessage::BatteryTimeLeft),
@@ -314,10 +310,7 @@ impl PanelNode for PowerGroup {
                     .value(self.headline_view(config, clock, placement))
                     .toggles(self.state.toggles(
                         config,
-                        [
-                            self.battery_time_left.state.bell,
-                            self.power_profile.state.bell,
-                        ],
+                        [&self.battery_time_left.state, &self.power_profile.state],
                     )),
             )
             .view(layout, menu_metrics(config)),

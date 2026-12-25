@@ -16,7 +16,7 @@ use sottomano_panel_nodes::group_indicators::{
     node_tree::{
         BusLink, CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, Liveness,
         NodeAction, NodeGesture, NodeGestures, NodeStateMessage, NodeValue, PanelItem, PanelNode,
-        Presence,
+        Presence, ToastingState,
     },
 };
 use sottomano_surfaces::{
@@ -151,7 +151,7 @@ pub(super) fn slow_jobs_section(jobs: &SlowJobs) -> SectionBody {
 pub struct SlowJobsRow {
     pub scope: SystemdUnitScope,
     pub jobs: LatestSourceValue<SlowJobsSource>,
-    pub state: IndicatorState,
+    pub state: ToastingState,
     pub scope_bus: BusLink<ScopeBus>,
 }
 
@@ -218,7 +218,11 @@ impl PanelNode for SlowJobsRow {
             status_glyph(SLOW_JOBS_GLYPH.into(), look, config.theme.font.icon_size_px)
         }
 
-        let look = self.state.recovery.shown_look(self.status_look(), clock);
+        let look = self
+            .state
+            .indicator
+            .recovery
+            .shown_look(self.status_look(), clock);
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => self
                 .gestures(config, ())
@@ -239,7 +243,7 @@ impl PanelNode for SlowJobsRow {
                 look,
             ))
             .pressed_by(self.gestures(config, ()))
-            .view(&self.state, parent_state, config),
+            .view(&self.state.indicator, parent_state, config),
             DrawPlacement::Handle(_) => self.value_view(config),
         }
     }

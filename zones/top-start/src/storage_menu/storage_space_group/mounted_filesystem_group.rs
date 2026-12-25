@@ -12,12 +12,9 @@ use iced::{
     Alignment, Element,
     widget::{Row, row},
 };
-use sottomano_panel_nodes::group_indicators::{
-    indicator_alert::ToastBell,
-    node_tree::{
-        DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, PanelItem,
-        PanelNode, PinState, Presence, RestoredStates,
-    },
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, PanelItem, PanelNode,
+    PinState, Presence, RestoredStates, ToastingState, WatchSetting,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -98,22 +95,15 @@ impl FilesystemCard {
             usage: LatestSourceValue::default(),
             subvolume_usage: LatestSourceValue::default(),
             filesystem_space: FilesystemSpace {
-                state: IndicatorState {
-                    bell: ToastBell::Present {
-                        default_watch: AlertWatch::Watched,
-                    },
-                    ..row_state(FilesystemUsageSource::NAME)
+                state: ToastingState {
+                    indicator: row_state(FilesystemUsageSource::NAME),
+                    watch: WatchSetting::Unset,
+                    default_watch: AlertWatch::Watched,
                 },
             },
             properties: LISTED_PROPERTIES
                 .into_iter()
-                .map(|property| MountedProperty {
-                    property,
-                    state: IndicatorState {
-                        bell: property.toast_bell(),
-                        ..row_state(property.title())
-                    },
-                })
+                .map(|property| property.mounted(row_state(property.title())))
                 .collect(),
             subvolumes: BTreeMap::new(),
             subvolume_failure: SubvolumeUsageFailure {
@@ -156,12 +146,12 @@ impl FilesystemCard {
             .iter()
             .filter(|mounted_property| {
                 mounted_property.presence(&self.usage) == Presence::Listed
-                    && shown(&mounted_property.state)
+                    && shown(mounted_property.indicator_state())
             })
             .map(|mounted_property| {
                 let property = mounted_property.property;
                 placed(
-                    &mounted_property.state,
+                    mounted_property.indicator_state(),
                     mounted_property
                         .view(config, clock, place, &self.usage, &self.state)
                         .map(move |message| FilesystemMessage::Property(property, message)),
@@ -182,9 +172,9 @@ impl FilesystemCard {
                         }),
                 )
             });
-        [shown(&self.filesystem_space.state).then(|| {
+        [shown(&self.filesystem_space.state.indicator).then(|| {
             placed(
-                &self.filesystem_space.state,
+                &self.filesystem_space.state.indicator,
                 self.filesystem_space
                     .view(config, clock, place, &self.usage, &self.state)
                     .map(FilesystemMessage::FilesystemSpace),
@@ -266,8 +256,8 @@ impl PanelNode for FilesystemCard {
                             config,
                             self.properties
                                 .iter()
-                                .map(|mounted_property| mounted_property.state.bell)
-                                .chain([self.filesystem_space.state.bell]),
+                                .filter_map(MountedProperty::toasting_state)
+                                .chain([&self.filesystem_space.state]),
                         ),
                     ),
             )
