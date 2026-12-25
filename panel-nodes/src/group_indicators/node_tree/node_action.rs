@@ -4,7 +4,10 @@ use sottomano_compositor_model::{
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::logged_failure_task, terminal_command::TerminalCommand},
-    hover_cards::{IndicatorKey, hover_card_body::shown_hover_card::AlertLine},
+    hover_cards::{
+        IndicatorKey,
+        hover_card_body::shown_hover_card::{AlertLine, AlertWatch},
+    },
     notification_toasts::{ongoing_toast::ToastPanelPin, toast_requests::ToastRequests},
 };
 use sottomano_system_commands::login_session_presence::logind_session_commands::{
@@ -18,20 +21,9 @@ use crate::{group_indicators::group_notices::ShellNotice, menu_update::ShellRequ
 pub struct NodeAlerts<Message> {
     pub key: IndicatorKey,
     pub panel_pin: ToastPanelPin,
+    pub watch: AlertWatch,
     pub toasts: ToastRequests<Message>,
     pub lines: Vec<AlertLine>,
-}
-
-impl<Message> NodeAlerts<Message> {
-    #[must_use]
-    pub fn cleared(key: IndicatorKey, panel_pin: ToastPanelPin) -> Self {
-        Self {
-            key,
-            panel_pin,
-            toasts: ToastRequests::default(),
-            lines: Vec::new(),
-        }
-    }
 }
 
 #[must_use]
@@ -55,6 +47,7 @@ impl<Message: Send + 'static> NodeAction<Message> {
             NodeAction::Alerts(alerts) => NodeAction::Alerts(NodeAlerts {
                 key: alerts.key,
                 panel_pin: alerts.panel_pin,
+                watch: alerts.watch,
                 toasts: alerts.toasts.map_messages(lift),
                 lines: alerts.lines,
             }),

@@ -5,7 +5,7 @@ use sottomano_compositor_model::{
 };
 use sottomano_shell_themes::{shell_themes::ShellTheme, theme_store::StoredTheme};
 use sottomano_surfaces::{
-    hover_cards::{HoverCardMessage, IndicatorKey},
+    hover_cards::{HoverCardMessage, IndicatorKey, hover_card_body::shown_hover_card::AlertWatch},
     notification_toasts::{ongoing_toast::ToastPanelPin, toast_messages::NotificationMessage},
     window_list::window_preferences::WindowPreferenceMessage,
     workspace_switcher::switcher_state::WorkspaceSwitcherMessage,
@@ -53,6 +53,10 @@ pub enum ShellRequest<Message> {
     PanelPinChanged {
         indicator: IndicatorKey,
         panel_pin: ToastPanelPin,
+    },
+    AlertWatchChanged {
+        indicator: IndicatorKey,
+        watch: AlertWatch,
     },
 }
 
@@ -103,6 +107,9 @@ impl<Message> ShellRequest<Message> {
                 indicator,
                 panel_pin,
             },
+            ShellRequest::AlertWatchChanged { indicator, watch } => {
+                ShellRequest::AlertWatchChanged { indicator, watch }
+            }
         }
     }
 }

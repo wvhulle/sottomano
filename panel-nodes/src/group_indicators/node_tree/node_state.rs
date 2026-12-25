@@ -511,7 +511,7 @@ impl ToastingState {
             }
             NodeStateMessage::Restore(stored) => {
                 self.restore_from(&stored);
-                NodeAction::None
+                self.watch_changed(group)
             }
             NodeStateMessage::GroupChanged => match (&group.addressed, self.watch) {
                 (
@@ -523,18 +523,19 @@ impl ToastingState {
                 ) if *key == self.indicator.key => self.watch_set(*watch),
                 (AddressedChange::GroupWatchSet, WatchSetting::Set(_)) => {
                     self.watch = WatchSetting::Unset;
-                    persisted(NodeStateSave::watch(
-                        &GroupMenuPin::Item(self.indicator.key.clone()),
-                        self.watch,
-                    ))
-                    .into()
+                    NodeAction::Batch(vec![
+                        persisted(NodeStateSave::watch(
+                            &GroupMenuPin::Item(self.indicator.key.clone()),
+                            self.watch,
+                        ))
+                        .into(),
+                        self.watch_changed(group),
+                    ])
                 }
-                (
-                    AddressedChange::Row { .. }
-                    | AddressedChange::GroupWatchSet
-                    | AddressedChange::Nothing,
-                    _,
-                ) => self.indicator.update(NodeStateMessage::GroupChanged, group),
+                (AddressedChange::GroupWatchSet, WatchSetting::Unset) => self.watch_changed(group),
+                (AddressedChange::Row { .. } | AddressedChange::Nothing, _) => {
+                    self.indicator.update(NodeStateMessage::GroupChanged, group)
+                }
             },
             message => self.indicator.update(message, group),
         }
@@ -542,21 +543,24 @@ impl ToastingState {
 
     fn watch_set<Message: Send + 'static>(&mut self, watch: AlertWatch) -> NodeAction<Message> {
         self.watch = WatchSetting::Set(watch);
-        let persist_watch = persisted(NodeStateSave::watch(
-            &GroupMenuPin::Item(self.indicator.key.clone()),
-            self.watch,
-        ))
-        .into();
-        match watch {
-            AlertWatch::Watched => persist_watch,
-            AlertWatch::Unwatched => NodeAction::Batch(vec![
-                persist_watch,
-                NodeAction::Alerts(NodeAlerts::cleared(
-                    self.indicator.key.clone(),
-                    self.indicator.toast_panel_pin(),
-                )),
-            ]),
-        }
+        NodeAction::Batch(vec![
+            persisted(NodeStateSave::watch(
+                &GroupMenuPin::Item(self.indicator.key.clone()),
+                self.watch,
+            ))
+            .into(),
+            NodeAction::Shell(ShellRequest::AlertWatchChanged {
+                indicator: self.indicator.key.clone(),
+                watch,
+            }),
+        ])
+    }
+
+    fn watch_changed<Message>(&self, group: &GroupState) -> NodeAction<Message> {
+        NodeAction::Shell(ShellRequest::AlertWatchChanged {
+            indicator: self.indicator.key.clone(),
+            watch: self.effective_watch(group),
+        })
     }
 
     pub fn restore_from(&mut self, stored: &StoredNodeStates) {
@@ -613,22 +617,19 @@ impl ToastingState {
         };
         let name = Cow::from(name);
         let key = &self.indicator.key;
-        let alerts = match self.effective_watch(group) {
-            AlertWatch::Watched => NodeAlerts {
-                key: key.clone(),
-                panel_pin: self.indicator.toast_panel_pin(),
-                lines: alert.alert_lines(&name, key.clone(), AlertWatch::Watched),
-                toasts: alert.toast_requests(
-                    name,
-                    key.clone(),
-                    Message::from(NodeStateMessage::Inspected(key.clone())),
-                    config.calendar.locale,
-                    clock,
-                ),
-            },
-            AlertWatch::Unwatched => {
-                NodeAlerts::cleared(key.clone(), self.indicator.toast_panel_pin())
-            }
+        let watch = self.effective_watch(group);
+        let alerts = NodeAlerts {
+            key: key.clone(),
+            panel_pin: self.indicator.toast_panel_pin(),
+            watch,
+            lines: alert.alert_lines(&name, key.clone(), watch),
+            toasts: alert.toast_requests(
+                name,
+                key.clone(),
+                Message::from(NodeStateMessage::Inspected(key.clone())),
+                config.calendar.locale,
+                clock,
+            ),
         };
         NodeAction::Batch(vec![NodeAction::Alerts(alerts), recovery_expiry])
     }

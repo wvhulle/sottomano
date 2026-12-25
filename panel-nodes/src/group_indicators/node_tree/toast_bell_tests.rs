@@ -9,10 +9,10 @@ use sottomano_surfaces::{
 use sottomano_toml_config::{Config, severity::Severity};
 
 use super::{
-    AlertRecovery, GroupState, IndicatorState, NodeAction, NodeAlerts, NodeStateMessage, PinState,
-    ToastingState, WatchSetting,
+    AlertRecovery, GroupState, IndicatorState, NodeAction, NodeAlerts, NodeStateChange,
+    NodeStateMessage, PinState, ToastingState, WatchSetting,
 };
-use crate::group_indicators::indicator_alert::NodeAlert;
+use crate::{group_indicators::indicator_alert::NodeAlert, menu_update::ShellRequest};
 
 const ROW_NAME: NodeName = NodeName::fixed("Toasting row");
 
@@ -73,12 +73,32 @@ fn the_row_setting_outranks_the_group_which_outranks_the_default() {
 }
 
 #[test]
-fn a_switched_off_bell_sends_no_toast() {
+fn a_switched_off_bell_still_reports_its_toast_as_unwatched() {
     let group = compute_group();
     let mut row = toasting_row(&group, AlertWatch::Unwatched);
     let alerts = raised_alerts(&mut row, &group, Severity::Critical);
-    assert!(alerts.toasts.ongoing_toasts.is_empty());
-    assert!(alerts.lines.is_empty());
+    assert_eq!(alerts.watch, AlertWatch::Unwatched);
+    assert_eq!(alerts.toasts.ongoing_toasts.len(), 1);
+}
+
+#[test]
+fn switching_the_bell_tells_the_shell_at_once() {
+    let group = compute_group();
+    let mut row = toasting_row(&group, AlertWatch::Unwatched);
+    let switched: NodeAction<NodeStateMessage> = row.update(
+        NodeStateMessage::Change(NodeStateChange::SetWatch(AlertWatch::Watched)),
+        &group,
+    );
+    let NodeAction::Batch(actions) = switched else {
+        panic!("switching the bell batches the save with the shell request");
+    };
+    assert!(actions.iter().any(|action| matches!(
+        action,
+        NodeAction::Shell(ShellRequest::AlertWatchChanged {
+            watch: AlertWatch::Watched,
+            ..
+        })
+    )));
 }
 
 #[test]
@@ -86,6 +106,7 @@ fn a_switched_on_bell_sends_the_toast() {
     let group = compute_group();
     let mut row = toasting_row(&group, AlertWatch::Watched);
     let alerts = raised_alerts(&mut row, &group, Severity::Critical);
+    assert_eq!(alerts.watch, AlertWatch::Watched);
     assert_eq!(alerts.toasts.ongoing_toasts.len(), 1);
 }
 

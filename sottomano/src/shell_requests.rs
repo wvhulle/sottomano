@@ -164,6 +164,10 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                 self.panel_alerts.record_panel_pin(&indicator, panel_pin);
                 Task::none()
             }
+            ShellRequest::AlertWatchChanged { indicator, watch } => {
+                self.panel_alerts.record_watch(&indicator, watch);
+                Task::none()
+            }
         }
     }
 

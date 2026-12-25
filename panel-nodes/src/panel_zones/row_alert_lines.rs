@@ -1,6 +1,9 @@
 use std::collections::HashMap;
 
-use sottomano_surfaces::hover_cards::{IndicatorKey, hover_card_body::shown_hover_card::AlertLine};
+use sottomano_surfaces::hover_cards::{
+    IndicatorKey,
+    hover_card_body::shown_hover_card::{AlertLine, AlertWatch},
+};
 
 use crate::group_menus::group_menu_state::{GroupMenuTopic, family_topic};
 
@@ -15,6 +18,12 @@ impl RowAlertLines {
             self.by_row.remove(&key);
         } else {
             self.by_row.insert(key, lines);
+        }
+    }
+
+    pub fn record_watch(&mut self, key: &IndicatorKey, watch: AlertWatch) {
+        for alert_line in self.by_row.get_mut(key).into_iter().flatten() {
+            alert_line.watch = watch;
         }
     }
 
