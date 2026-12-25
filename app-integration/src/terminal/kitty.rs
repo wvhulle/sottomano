@@ -9,9 +9,12 @@ use procfs::process::Process as Proc;
 use serde::{Deserialize, Serialize};
 use sottomano_system_ids::ProcessId;
 
-use super::{ListedTitle, TerminalWindow, TerminalWindowHandle, TerminalWindowKey, child_pids};
+use super::{
+    ListedTitle, TerminalWindow, TerminalWindowHandle, TerminalWindowKey, WindowOpening, child_pids,
+};
 
 pub(super) const KITTY_APP_ID: &str = "kitty";
+pub const KITTY_PROGRAM: &str = "kitty";
 
 const FRAME_START: &[u8] = b"\x1bP@kitty-cmd";
 const FRAME_END: &[u8] = b"\x1b\\";
@@ -67,7 +70,7 @@ pub(super) fn terminal_windows(kitty_pid: ProcessId) -> io::Result<Vec<TerminalW
         .collect())
 }
 
-pub fn open_window_in_active_directory(kitty_pid: ProcessId) -> io::Result<()> {
+pub fn open_window_in_active_directory(kitty_pid: ProcessId) -> io::Result<WindowOpening> {
     exchange(
         &remote_control_socket(kitty_pid)?,
         "launch",
@@ -75,8 +78,8 @@ pub fn open_window_in_active_directory(kitty_pid: ProcessId) -> io::Result<()> {
             r#type: "os-window",
             cwd: ACTIVE_WINDOW_DIRECTORY,
         },
-    )
-    .map(drop)
+    )?;
+    Ok(WindowOpening::JoinedRunningTerminal)
 }
 
 pub(super) fn focus_window_running(kitty_pid: ProcessId, shell_pid: ProcessId) -> io::Result<()> {

@@ -1,14 +1,11 @@
-use std::{
-    collections::BTreeMap, ffi::OsStr, io, os::unix::ffi::OsStrExt, path::PathBuf, process::Command,
-};
+use std::{collections::BTreeMap, ffi::OsStr, io, path::PathBuf, process::Command};
 
-use procfs::process::Process as Proc;
 use serde::Deserialize;
 use sottomano_system_ids::ProcessId;
 
 use super::{
-    ListedTitle, TerminalWindow, TerminalWindowHandle, TerminalWindowKey, child_pids,
-    shell_sessions,
+    ListedTitle, TerminalWindow, TerminalWindowHandle, TerminalWindowKey,
+    child_environment_variable, cli_output, shell_sessions, terminal_executable,
 };
 
 pub(super) const WEZTERM_APP_ID: &str = "org.wezfurlong.wezterm";
@@ -70,38 +67,15 @@ fn shown_panes(panes: Vec<WeztermPane>) -> Vec<ShownWeztermPane> {
         .collect()
 }
 
-fn wezterm_socket_path(wezterm_pid: ProcessId) -> Option<PathBuf> {
-    child_pids(wezterm_pid).into_iter().find_map(|child| {
-        let environment = Proc::try_from(child)
-            .and_then(|child_process| child_process.environ())
-            .inspect_err(|environ_failure| {
-                tracing::debug!(%wezterm_pid, %child, error = %environ_failure, "wezterm: environment of child");
-            })
-            .ok()?;
-        let socket = environment.get(OsStr::new(SOCKET_VARIABLE))?;
-        Some(PathBuf::from(OsStr::from_bytes(socket.as_bytes())))
-    })
-}
-
 fn wezterm_cli_output(wezterm_pid: ProcessId, cli_arguments: &[&str]) -> io::Result<Vec<u8>> {
-    let gui_binary = Proc::try_from(wezterm_pid)
-        .map_err(io::Error::other)?
-        .exe()
-        .map_err(io::Error::other)?;
-    let cli_binary = gui_binary.with_file_name(CLI_BINARY);
-    let socket = wezterm_socket_path(wezterm_pid)
+    let socket = child_environment_variable(wezterm_pid, OsStr::new(SOCKET_VARIABLE))
         .ok_or_else(|| io::Error::other("wezterm exposes no unix socket to its shells"))?;
-    let finished = Command::new(cli_binary)
-        .env(SOCKET_VARIABLE, socket)
-        .args(["cli", "--no-auto-start"])
-        .args(cli_arguments)
-        .output()?;
-    if !finished.status.success() {
-        return Err(io::Error::other(
-            String::from_utf8(finished.stderr).map_err(io::Error::other)?,
-        ));
-    }
-    Ok(finished.stdout)
+    cli_output(
+        Command::new(terminal_executable(wezterm_pid)?.with_file_name(CLI_BINARY))
+            .env(SOCKET_VARIABLE, socket)
+            .args(["cli", "--no-auto-start"])
+            .args(cli_arguments),
+    )
 }
 
 fn list_panes(wezterm_pid: ProcessId) -> io::Result<Vec<WeztermPane>> {

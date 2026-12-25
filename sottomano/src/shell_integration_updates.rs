@@ -1,9 +1,15 @@
-use std::path::Path;
+use std::{
+    io,
+    path::{Path, PathBuf},
+};
 
 use iced::Task;
 use sottomano_app_integration::{
     shell_integration::shell_reports::{FinishedCommand, ShellIntegrationEvent},
-    terminal::kitty,
+    terminal::{
+        WindowOpening,
+        kitty::{self, KITTY_PROGRAM},
+    },
 };
 use sottomano_compositor_model::{
     compositor_backend::CompositorBackend, compositor_requests::CompositorRequest,
@@ -95,64 +101,87 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
     }
 
     fn open_terminal_beside_focus(&self) -> Task<Message> {
+        let home = &self.shell_reports.home;
         match LastFocusedTerminal::among(
             &self.compositor,
             &self.window_processes,
             &self.config.output_windows.agents,
         ) {
-            LastFocusedTerminal::Kitty(kitty_pid) => self.open_window_of_kitty(kitty_pid),
-            LastFocusedTerminal::PairedShell(shell_pid) => {
-                match shell_working_directory(shell_pid) {
-                    Ok(shell_directory) => self.spawn_terminal_in(&shell_directory),
-                    Err(directory_failure) => {
-                        tracing::warn!(%shell_pid, error = %directory_failure, "shell working directory unreadable");
-                        self.spawn_terminal_in(&self.shell_reports.home)
-                    }
-                }
+            LastFocusedTerminal::Kitty(kitty_pid) => self.open_window_or_start_process(
+                move || kitty::open_window_in_active_directory(kitty_pid),
+                program_start_request(Path::new(KITTY_PROGRAM), home),
+            ),
+            LastFocusedTerminal::Wezterm { shell_pid } => {
+                self.start_configured_terminal(&self.shell_directory_or_home(shell_pid))
             }
-            LastFocusedTerminal::NoTerminal => self.spawn_terminal_in(&self.shell_reports.home),
+            LastFocusedTerminal::PtyShell {
+                app,
+                terminal_pid,
+                shell_pid,
+            } => {
+                let shell_directory = self.shell_directory_or_home(shell_pid);
+                let start_request =
+                    program_start_request(&app.installed_program(terminal_pid), &shell_directory);
+                self.open_window_or_start_process(
+                    move || app.open_window(terminal_pid, &shell_directory),
+                    start_request,
+                )
+            }
+            LastFocusedTerminal::NoTerminal => self.start_configured_terminal(home),
         }
     }
 
-    fn open_window_of_kitty(&self, kitty_pid: ProcessId) -> Task<Message> {
-        let compositor_backend = self.compositor_backend.clone();
-        let home_terminal_request = self.terminal_spawn_request(&self.shell_reports.home);
-        Task::future(async move {
-            spawn_blocking(move || kitty::open_window_in_active_directory(kitty_pid))
-                .await
-                .unwrap()
-        })
-        .then(move |kitty_launch| match kitty_launch {
-            Ok(()) => Task::none(),
-            Err(launch_failure) => {
-                tracing::warn!(error = %launch_failure, "kitty refused to open a window");
-                home_terminal_request
-                    .clone()
-                    .map_or_else(Task::none, |spawn_request| {
-                        compositor_request(&compositor_backend, spawn_request)
-                    })
+    fn shell_directory_or_home(&self, shell_pid: ProcessId) -> PathBuf {
+        match shell_working_directory(shell_pid) {
+            Ok(shell_directory) => shell_directory,
+            Err(directory_failure) => {
+                tracing::warn!(%shell_pid, error = %directory_failure, "shell working directory unreadable");
+                self.shell_reports.home.clone()
             }
-        })
+        }
     }
 
-    fn spawn_terminal_in(&self, working_directory: &Path) -> Task<Message> {
-        self.terminal_spawn_request(working_directory)
-            .map_or_else(Task::none, |spawn_request| {
-                compositor_request(&self.compositor_backend, spawn_request)
-            })
+    fn open_window_or_start_process(
+        &self,
+        open_window: impl FnOnce() -> io::Result<WindowOpening> + Send + 'static,
+        start_request: CompositorRequest,
+    ) -> Task<Message> {
+        let compositor_backend = self.compositor_backend.clone();
+        Task::future(async move { spawn_blocking(open_window).await.unwrap() }).then(
+            move |window_opening| {
+                match window_opening {
+                    Ok(WindowOpening::JoinedRunningTerminal) => return Task::none(),
+                    Ok(WindowOpening::NeedsNewProcess) => {}
+                    Err(opening_failure) => {
+                        tracing::warn!(error = %opening_failure, "terminal refused to open a window");
+                    }
+                }
+                compositor_request(&compositor_backend, start_request.clone())
+            },
+        )
     }
 
-    fn terminal_spawn_request(&self, working_directory: &Path) -> Option<CompositorRequest> {
-        let terminal_program = self
+    fn start_configured_terminal(&self, working_directory: &Path) -> Task<Message> {
+        let Some(terminal_program) = self
             .config
             .launched_programs
             .terminal_command_prefix
-            .first()?;
-        Some(CompositorRequest::Spawn(vec![
-            "env".to_owned(),
-            "-C".to_owned(),
-            working_directory.display().to_string(),
-            terminal_program.clone(),
-        ]))
+            .first()
+        else {
+            return Task::none();
+        };
+        compositor_request(
+            &self.compositor_backend,
+            program_start_request(Path::new(terminal_program), working_directory),
+        )
     }
+}
+
+fn program_start_request(program: &Path, working_directory: &Path) -> CompositorRequest {
+    CompositorRequest::Spawn(vec![
+        "env".to_owned(),
+        "-C".to_owned(),
+        working_directory.display().to_string(),
+        program.display().to_string(),
+    ])
 }

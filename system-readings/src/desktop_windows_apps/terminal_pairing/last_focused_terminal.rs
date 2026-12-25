@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
 use procfs::{ProcResult, process::Process};
-use sottomano_app_integration::terminal::TerminalAgent;
+use sottomano_app_integration::terminal::{PtyShellApp, TerminalAgent};
 use sottomano_compositor_model::{
     compositor_window_facts::{WindowAppId, WindowPid},
     compositor_window_state::{CompositorWindow, CompositorWindowState},
@@ -14,7 +14,14 @@ use super::WindowProcesses;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LastFocusedTerminal {
     Kitty(ProcessId),
-    PairedShell(ProcessId),
+    Wezterm {
+        shell_pid: ProcessId,
+    },
+    PtyShell {
+        app: PtyShellApp,
+        terminal_pid: ProcessId,
+        shell_pid: ProcessId,
+    },
     NoTerminal,
 }
 
@@ -44,14 +51,19 @@ impl LastFocusedTerminal {
         let WindowAppId::Reported(app_id) = &window.app_id else {
             return None;
         };
+        let WindowPid::Reported(terminal_pid) = window.pid else {
+            return None;
+        };
         match TerminalAgent::serving(app_id, agents)? {
-            TerminalAgent::KittyRemoteControl => match window.pid {
-                WindowPid::Reported(kitty_pid) => Some(LastFocusedTerminal::Kitty(kitty_pid)),
-                WindowPid::Unreported => None,
-            },
-            TerminalAgent::WeztermCli | TerminalAgent::PtyShells => window_processes
-                .shown_in(window.id)
-                .map(LastFocusedTerminal::PairedShell),
+            TerminalAgent::KittyRemoteControl => Some(LastFocusedTerminal::Kitty(terminal_pid)),
+            TerminalAgent::WeztermCli => Some(LastFocusedTerminal::Wezterm {
+                shell_pid: window_processes.shown_in(window.id)?,
+            }),
+            TerminalAgent::PtyShells(app) => Some(LastFocusedTerminal::PtyShell {
+                app,
+                terminal_pid,
+                shell_pid: window_processes.shown_in(window.id)?,
+            }),
         }
     }
 }
@@ -64,6 +76,7 @@ pub fn shell_working_directory(shell_pid: ProcessId) -> ProcResult<PathBuf> {
 mod tests {
     use std::time::Duration;
 
+    use sottomano_app_integration::terminal::PtyShellApp;
     use sottomano_compositor_model::{
         compositor_ids::WindowId,
         compositor_test_windows::unplaced_compositor_window,
@@ -124,7 +137,11 @@ mod tests {
                 focused_window(EARLIER_WINDOW, "foot", EARLIER_TERMINAL, 10),
                 focused_window(LATER_WINDOW, "foot", LATER_TERMINAL, 20),
             ]),
-            LastFocusedTerminal::PairedShell(PAIRED_SHELL)
+            LastFocusedTerminal::PtyShell {
+                app: PtyShellApp::Foot,
+                terminal_pid: EARLIER_TERMINAL,
+                shell_pid: PAIRED_SHELL,
+            }
         );
     }
 

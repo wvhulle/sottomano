@@ -402,7 +402,7 @@ sottomanoctl appearance status --json
 
 | Command | Does |
 |---|---|
-| `terminal open` | opens a terminal in the directory of the last focused terminal; exits 1 when the bar is not running, so a binding can fall back with `sottomanoctl terminal open \|\| kitty` |
+| `terminal open` | opens another window of the last focused terminal, in its directory; from wezterm, or without a terminal, it runs the first word of `[launched_programs] terminal_command_prefix`; exits 1 when the bar is not running, so a binding can fall back with `sottomanoctl terminal open \|\| kitty` |
 | `browser open` | runs `[launched_programs] browser_new_window_command`; exits 1 when the bar is not running, so a binding can fall back with `sottomanoctl browser open \|\| firefox --new-window` |
 | `notify` | shows a toast on the window that runs it; `--tag` replaces the earlier toast with that tag, `--choice print` waits for the pressed action |
 | `close` | withdraws a tagged toast |

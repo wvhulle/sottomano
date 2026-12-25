@@ -4,7 +4,13 @@ pub mod ghostty;
 pub mod kitty;
 pub mod wezterm;
 
-use std::{fmt, io, ops::RangeInclusive, path::PathBuf};
+use std::{
+    ffi::{OsStr, OsString},
+    fmt, io,
+    ops::RangeInclusive,
+    path::{Path, PathBuf},
+    process::Command,
+};
 
 use procfs::process::{FDInfo, FDTarget, Process as Proc};
 use rustix::{
@@ -15,9 +21,9 @@ use sottomano_system_ids::{ProcessId, ProcessParent, UserId};
 use sottomano_toml_config::output_windows::{TerminalAgentUse, WindowAgentsConfig};
 
 use self::{
-    alacritty::ALACRITTY_APP_ID,
-    foot::FOOT_APP_ID,
-    ghostty::GHOSTTY_APP_ID,
+    alacritty::{ALACRITTY_APP_ID, ALACRITTY_PROGRAM},
+    foot::{FOOT_APP_ID, FOOT_PROGRAM},
+    ghostty::{GHOSTTY_APP_ID, GHOSTTY_PROGRAM},
     kitty::{KITTY_APP_ID, KittyWindowId},
     wezterm::{WEZTERM_APP_ID, WeztermWindowId},
 };
@@ -53,10 +59,54 @@ pub struct TerminalWindow {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WindowOpening {
+    JoinedRunningTerminal,
+    NeedsNewProcess,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PtyShellApp {
+    Alacritty,
+    Foot,
+    Ghostty,
+}
+
+impl PtyShellApp {
+    #[must_use]
+    pub fn installed_program(self, terminal_pid: ProcessId) -> PathBuf {
+        let program_on_path = PathBuf::from(match self {
+            PtyShellApp::Alacritty => ALACRITTY_PROGRAM,
+            PtyShellApp::Foot => FOOT_PROGRAM,
+            PtyShellApp::Ghostty => GHOSTTY_PROGRAM,
+        });
+        match terminal_executable(terminal_pid) {
+            Ok(running_executable) if running_executable.is_file() => running_executable,
+            Ok(_) => program_on_path,
+            Err(executable_failure) => {
+                tracing::warn!(%terminal_pid, error = %executable_failure, "terminal executable unreadable");
+                program_on_path
+            }
+        }
+    }
+
+    pub fn open_window(
+        self,
+        terminal_pid: ProcessId,
+        working_directory: &Path,
+    ) -> io::Result<WindowOpening> {
+        match self {
+            PtyShellApp::Alacritty => alacritty::open_window(terminal_pid, working_directory),
+            PtyShellApp::Foot => foot::open_window(terminal_pid, working_directory),
+            PtyShellApp::Ghostty => ghostty::open_window(terminal_pid, working_directory),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TerminalAgent {
     KittyRemoteControl,
     WeztermCli,
-    PtyShells,
+    PtyShells(PtyShellApp),
 }
 
 impl TerminalAgent {
@@ -69,10 +119,14 @@ impl TerminalAgent {
             WEZTERM_APP_ID if agents.wezterm == TerminalAgentUse::Enabled => {
                 Some(TerminalAgent::WeztermCli)
             }
-            FOOT_APP_ID | ALACRITTY_APP_ID | GHOSTTY_APP_ID
-                if agents.pty_shells == TerminalAgentUse::Enabled =>
-            {
-                Some(TerminalAgent::PtyShells)
+            ALACRITTY_APP_ID if agents.pty_shells == TerminalAgentUse::Enabled => {
+                Some(TerminalAgent::PtyShells(PtyShellApp::Alacritty))
+            }
+            FOOT_APP_ID if agents.pty_shells == TerminalAgentUse::Enabled => {
+                Some(TerminalAgent::PtyShells(PtyShellApp::Foot))
+            }
+            GHOSTTY_APP_ID if agents.pty_shells == TerminalAgentUse::Enabled => {
+                Some(TerminalAgent::PtyShells(PtyShellApp::Ghostty))
             }
             _ => None,
         }
@@ -86,7 +140,7 @@ impl TerminalAgent {
         match self {
             TerminalAgent::KittyRemoteControl => kitty::terminal_windows(process),
             TerminalAgent::WeztermCli => wezterm::terminal_windows(process),
-            TerminalAgent::PtyShells => Ok(pty_shell_windows(process, compositor_window_count)),
+            TerminalAgent::PtyShells(_) => Ok(pty_shell_windows(process, compositor_window_count)),
         }
     }
 }
@@ -101,6 +155,34 @@ pub fn focus_terminal_pane(
         WEZTERM_APP_ID => wezterm::activate_pane_running(terminal_pid, shell_pid),
         _ => Ok(()),
     }
+}
+
+fn terminal_executable(terminal_pid: ProcessId) -> io::Result<PathBuf> {
+    Proc::try_from(terminal_pid)
+        .and_then(|terminal| terminal.exe())
+        .map_err(io::Error::other)
+}
+
+fn child_environment_variable(terminal_pid: ProcessId, variable: &OsStr) -> Option<OsString> {
+    child_pids(terminal_pid).into_iter().find_map(|child| {
+        Proc::try_from(child)
+            .and_then(|child_process| child_process.environ())
+            .inspect_err(|environ_failure| {
+                tracing::debug!(%terminal_pid, %child, error = %environ_failure, "terminal: environment of child");
+            })
+            .ok()?
+            .remove(variable)
+    })
+}
+
+fn cli_output(command: &mut Command) -> io::Result<Vec<u8>> {
+    let finished = command.output()?;
+    if !finished.status.success() {
+        return Err(io::Error::other(
+            String::from_utf8(finished.stderr).map_err(io::Error::other)?,
+        ));
+    }
+    Ok(finished.stdout)
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
