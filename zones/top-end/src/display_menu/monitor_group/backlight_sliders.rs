@@ -202,7 +202,7 @@ impl BacklightSliders {
         self.sliders
             .iter()
             .map(|(serial, backlight)| {
-                backlight.state.menu_item(
+                backlight.state.indicator.menu_item(
                     backlight
                         .view(
                             config,
@@ -251,7 +251,7 @@ impl PanelNode for BacklightSliders {
                 .sliders
                 .iter()
                 .filter(|(_, backlight)| {
-                    backlight.state.effective_pin(parent_state) == PinState::Pinned
+                    backlight.state.indicator.effective_pin(parent_state) == PinState::Pinned
                 })
                 .map(|(serial, backlight)| {
                     backlight

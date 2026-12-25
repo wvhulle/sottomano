@@ -16,7 +16,7 @@ use sottomano_toml_config::theme::{
     font::{FontRole, ResolvedFont},
 };
 
-use super::status_look::StatusLook;
+use super::alert_recovery::ShownLook;
 
 pub fn column_heading<'view>(
     font: &ResolvedFont,
@@ -71,8 +71,9 @@ pub fn panel_figures<'view>(
 pub fn superscript_figures<'view>(
     font: &ResolvedFont,
     digits: String,
-    look: StatusLook,
+    look: impl Into<ShownLook>,
 ) -> Text<'view, iced::Theme, iced::Renderer> {
+    let look = look.into();
     text(digits)
         .size(font.small_text_size_px)
         .font(resolved_font_faces(font).regular)

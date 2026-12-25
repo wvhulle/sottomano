@@ -18,6 +18,8 @@ pub mod restored_states;
 #[cfg(test)]
 mod toast_bell_tests;
 
+pub use sottomano_surfaces::shell_theme::alert_recovery::{AlertRecovery, RecoveryHighlight};
+
 pub use self::{
     bus_link::{BusConnectionChange, BusLink},
     cascade_entries::CascadeGroup,

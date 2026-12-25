@@ -4,8 +4,8 @@ use rust_decimal::Decimal;
 use sottomano_panel_nodes::group_indicators::{
     indicator_alert::NodeAlert,
     node_tree::{
-        CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
-        NodeValue, PanelItem, PanelNode, Presence, ToastingState,
+        CardedNode, DrawPlacement, GroupState, NodeAction, NodeStateMessage, NodeValue, PanelItem,
+        PanelNode, Presence, ToastingState,
     },
 };
 use sottomano_surfaces::{
@@ -21,8 +21,8 @@ use sottomano_surfaces::{
     indicator_group_identity::NodeName,
     localized_text::{amount_text::spend_text, localized_quantities::Quantity},
     shell_theme::{
-        engaged_looks::status_glyph, menu_row_metrics::menu_metrics, status_look::StatusLook,
-        themed_text::panel_figures,
+        alert_recovery::ShownLook, engaged_looks::status_glyph, menu_row_metrics::menu_metrics,
+        status_look::StatusLook, themed_text::panel_figures,
     },
 };
 use sottomano_system_readings::{
@@ -107,7 +107,7 @@ impl PanelNode for CopilotCliSpend {
         fn value_view<'node>(
             config: &'node Config,
             cli: &'node LatestSourceValue<CopilotCcusageSource>,
-            look: StatusLook,
+            look: ShownLook,
         ) -> Element<'node, NodeStateMessage> {
             NodeValue::from(cli).view(config, |ccusage| {
                 panel_figures(
@@ -123,7 +123,7 @@ impl PanelNode for CopilotCliSpend {
             })
         }
 
-        fn icon_view<'node>(config: &Config, look: StatusLook) -> Element<'node, NodeStateMessage> {
+        fn icon_view<'node>(config: &Config, look: ShownLook) -> Element<'node, NodeStateMessage> {
             status_glyph(
                 Phosphor::TerminalWindow(Weight::Regular).into(),
                 look,

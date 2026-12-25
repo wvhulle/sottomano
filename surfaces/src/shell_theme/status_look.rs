@@ -1,6 +1,6 @@
 use corredo::{
     engagement::Engagement,
-    theming::{danger_color, secondary_text_color, success_color, text_color, warning_color},
+    theming::{danger_color, secondary_text_color, text_color, warning_color},
 };
 use iced::{Color, Theme, widget::text};
 use sottomano_system_readings::{
@@ -65,7 +65,6 @@ impl StatusLook {
         match self.severity {
             Severity::Critical => danger_color,
             Severity::Warning => warning_color,
-            Severity::Good => success_color,
             Severity::Quiet => secondary_text_color,
             Severity::Normal => match self.activity {
                 Activity::Off => secondary_text_color,
@@ -80,7 +79,6 @@ impl StatusLook {
         match self.severity {
             Severity::Critical => text::danger,
             Severity::Warning => text::warning,
-            Severity::Good => text::success,
             Severity::Quiet => text::secondary,
             Severity::Normal => match self.activity {
                 Activity::Off => text::secondary,

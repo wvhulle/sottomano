@@ -70,7 +70,7 @@ pub fn urgency_chime(severity: Severity, actions: ToastActions) -> UrgencyChime 
         (Severity::Critical, _) => UrgencyChime::Critical,
         (Severity::Warning, _) => UrgencyChime::Warning,
         (Severity::Normal, ToastActions::Actionable) => UrgencyChime::Question,
-        (Severity::Normal, ToastActions::Actionless) | (Severity::Good, _) => UrgencyChime::Plain,
+        (Severity::Normal, ToastActions::Actionless) => UrgencyChime::Plain,
         (Severity::Quiet, _) => UrgencyChime::Quiet,
     }
 }

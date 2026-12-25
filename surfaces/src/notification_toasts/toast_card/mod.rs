@@ -48,10 +48,6 @@ fn family_shades(palette: &Extended, severity: Severity) -> FamilyShades {
             base: palette.primary.base,
             strong: palette.primary.strong,
         },
-        Severity::Good => FamilyShades {
-            base: palette.success.base,
-            strong: palette.success.strong,
-        },
         Severity::Warning => FamilyShades {
             base: palette.warning.base,
             strong: palette.warning.strong,

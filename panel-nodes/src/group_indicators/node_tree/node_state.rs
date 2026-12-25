@@ -26,14 +26,12 @@ use sottomano_surfaces::{
         node_key::NodeKey,
     },
     notification_toasts::ongoing_toast::ToastPanelPin,
+    shell_theme::alert_recovery::{RecoveryChange, RecoveryHighlight},
 };
 use sottomano_toml_config::{Config, severity::Severity};
 use tokio::time::sleep;
 
-use super::{
-    AlertRecovery, BusConnectionChange, Liveness, NodeAction, NodeAlerts, NodeOpening,
-    alert_recovery::{RecoveryChange, RecoveryHighlight},
-};
+use super::{AlertRecovery, BusConnectionChange, Liveness, NodeAction, NodeAlerts, NodeOpening};
 use crate::{
     group_indicators::{indicator_alert::NodeAlert, indicator_controls::IndicatorPinning},
     group_menus::group_menu_state::{
@@ -478,7 +476,6 @@ impl IndicatorState {
         )
     }
 
-    #[must_use]
     pub fn observed<Message: From<NodeStateMessage> + Send + 'static>(
         &mut self,
         severity: Severity,

@@ -79,7 +79,7 @@ fn headline_rank(state: StatusLook) -> u8 {
     match state.severity {
         Severity::Critical => 2,
         Severity::Warning => 1,
-        Severity::Quiet | Severity::Normal | Severity::Good => match state.activity {
+        Severity::Quiet | Severity::Normal => match state.activity {
             Activity::Pending => 1,
             Activity::Off | Activity::On | Activity::Engaged => 0,
         },

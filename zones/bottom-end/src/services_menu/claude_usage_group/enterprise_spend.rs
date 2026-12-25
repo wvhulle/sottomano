@@ -6,8 +6,8 @@ use sottomano_panel_nodes::group_indicators::{
     gauge::Gauge,
     indicator_alert::NodeAlert,
     node_tree::{
-        BusLink, CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
-        NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence, ToastingState,
+        BusLink, CardedNode, DrawPlacement, GroupState, Liveness, NodeAction, NodeStateMessage,
+        NodeValue, PanelItem, PanelNode, Presence, ToastingState,
     },
 };
 use sottomano_surfaces::{
@@ -21,8 +21,8 @@ use sottomano_surfaces::{
     indicator_group_identity::NodeName,
     localized_text::{amount_text::spend_text, localized_quantities::Quantity},
     shell_theme::{
-        engaged_looks::status_glyph, menu_row_metrics::menu_metrics, status_look::StatusLook,
-        themed_text::panel_figures,
+        alert_recovery::ShownLook, engaged_looks::status_glyph, menu_row_metrics::menu_metrics,
+        status_look::StatusLook, themed_text::panel_figures,
     },
 };
 use sottomano_system_readings::{
@@ -138,7 +138,7 @@ impl EnterpriseSpendRow {
     fn value_view<'node>(
         &'node self,
         config: &'node Config,
-        look: StatusLook,
+        look: ShownLook,
     ) -> Element<'node, EnterpriseSpendMessage> {
         NodeValue::from(&self.spend).view(config, |spend| match spend.limit {
             SpendLimit::Capped(_) => Gauge::new(
@@ -173,7 +173,7 @@ impl PanelNode for EnterpriseSpendRow {
     ) -> Element<'node, EnterpriseSpendMessage> {
         fn icon_view<'node>(
             config: &Config,
-            look: StatusLook,
+            look: ShownLook,
         ) -> Element<'node, EnterpriseSpendMessage> {
             status_glyph(
                 Phosphor::Buildings(Weight::Regular).into(),

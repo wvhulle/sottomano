@@ -8,8 +8,8 @@ use sottomano_panel_nodes::group_indicators::{
     indicator_alert::NodeAlert,
     indicator_drawing::{ReadoutBadge, badged},
     node_tree::{
-        CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
-        NodeValue, PanelItem, PanelNode, ToastingState,
+        CardedNode, DrawPlacement, GroupState, NodeAction, NodeStateMessage, NodeValue, PanelItem,
+        PanelNode, ToastingState,
     },
 };
 use sottomano_surfaces::{
@@ -29,8 +29,8 @@ use sottomano_surfaces::{
         toast_body::definition_list,
     },
     shell_theme::{
-        engaged_looks::status_glyph, menu_row_metrics::menu_metrics, status_look::StatusLook,
-        themed_text::panel_figures,
+        alert_recovery::ShownLook, engaged_looks::status_glyph, menu_row_metrics::menu_metrics,
+        status_look::StatusLook, themed_text::panel_figures,
     },
 };
 use sottomano_system_readings::{

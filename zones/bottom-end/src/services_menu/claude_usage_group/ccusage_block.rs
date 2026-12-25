@@ -19,8 +19,8 @@ use sottomano_surfaces::{
     indicator_group_identity::NodeName,
     localized_text::{amount_text::spend_text, localized_quantities::Quantity},
     shell_theme::{
-        engaged_looks::status_glyph, menu_row_metrics::menu_metrics, status_look::StatusLook,
-        themed_text::panel_figures,
+        alert_recovery::ShownLook, engaged_looks::status_glyph, menu_row_metrics::menu_metrics,
+        status_look::StatusLook, themed_text::panel_figures,
     },
 };
 use sottomano_system_readings::{
@@ -133,7 +133,7 @@ impl CcusageBlockRow {
     fn value_view<'node>(
         &'node self,
         config: &'node Config,
-        look: StatusLook,
+        look: ShownLook,
     ) -> Element<'node, CcusageBlockMessage> {
         NodeValue::from(&self.block).view(config, |reading| match reading {
             ClaudeCcusageBlock::Active(active) => panel_figures(
@@ -162,7 +162,7 @@ impl PanelNode for CcusageBlockRow {
     ) -> Element<'node, CcusageBlockMessage> {
         fn icon_view<'node>(
             config: &Config,
-            look: StatusLook,
+            look: ShownLook,
         ) -> Element<'node, CcusageBlockMessage> {
             status_glyph(
                 Phosphor::Timer(Weight::Regular).into(),

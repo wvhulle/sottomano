@@ -1,6 +1,6 @@
 use corredo::gauges::FillGauge;
 use iced::Element;
-use sottomano_surfaces::shell_theme::status_look::StatusLook;
+use sottomano_surfaces::shell_theme::alert_recovery::ShownLook;
 use uom::{
     fmt::DisplayStyle::Abbreviation,
     si::{
@@ -22,7 +22,7 @@ pub fn percent_text(fraction: Ratio) -> String {
 
 pub struct Gauge {
     fill: Ratio,
-    look: StatusLook,
+    look: ShownLook,
     height: f32,
     girth: f32,
     live: Ratio,
@@ -30,10 +30,10 @@ pub struct Gauge {
 
 impl Gauge {
     #[must_use]
-    pub fn new(fill: Ratio, look: StatusLook, height: f32, girth: f32) -> Self {
+    pub fn new(fill: Ratio, look: impl Into<ShownLook>, height: f32, girth: f32) -> Self {
         Self {
             fill,
-            look,
+            look: look.into(),
             height,
             girth,
             live: fill,

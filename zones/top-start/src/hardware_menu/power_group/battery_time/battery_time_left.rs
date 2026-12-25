@@ -23,10 +23,11 @@ use sottomano_surfaces::{
         menu_row_metrics::menu_metrics, status_look::StatusLook, themed_text::panel_figures,
     },
 };
-use sottomano_system_readings::battery_power_profiles::{
-    power_profiles_daemon::Profile, upower_battery_state::BatterySource,
+use sottomano_system_readings::{
+    battery_power_profiles::{power_profiles_daemon::Profile, upower_battery_state::BatterySource},
+    desktop_notifications::notification_data::ActionButtonTone,
 };
-use sottomano_toml_config::{Config, severity::Severity};
+use sottomano_toml_config::Config;
 
 use super::{BatteryTime, BatteryTimeIndicator, TIME_LEFT_INDICATOR_NAME};
 use crate::hardware_menu::power_group::{
@@ -85,7 +86,7 @@ impl BatteryTimeLeft {
                 .profiles_saving_more_power()
                 .map(|saving_profile| OngoingToastActionButton {
                     button_label: saving_profile.title().to_owned(),
-                    severity: Severity::Good,
+                    tone: ActionButtonTone::Affirmative,
                     on_button_pressed: BatteryTimeLeftMessage::SwitchToProfile(saving_profile),
                 });
         time.alert(

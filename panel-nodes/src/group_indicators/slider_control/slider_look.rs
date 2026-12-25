@@ -9,7 +9,7 @@ use sottomano_toml_config::{Config, severity::Severity};
 fn accent_for_level(level: Severity, normal: fn(&Theme) -> Color) -> fn(&Theme) -> Color {
     match level {
         Severity::Quiet | Severity::Normal => normal,
-        severity @ (Severity::Good | Severity::Warning | Severity::Critical) => StatusLook {
+        severity @ (Severity::Warning | Severity::Critical) => StatusLook {
             severity,
             ..StatusLook::default()
         }

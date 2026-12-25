@@ -7,7 +7,7 @@ use sottomano_app_integration::{
 use sottomano_system_ids::ProcessId;
 use sottomano_system_readings::desktop_notifications::{
     notification_data::{
-        NotifAction, NotificationBody, NotificationData, SenderWindowHint, action_key_severity,
+        NotifAction, NotificationBody, NotificationData, SenderWindowHint, action_key_tone,
     },
     spec_hints::{IconReference, SpecAppIcon},
 };
@@ -28,7 +28,7 @@ fn window_action(key: &str, label: &str) -> NotifAction {
     NotifAction {
         key: key.to_owned(),
         label: label.to_owned(),
-        severity: action_key_severity(key),
+        tone: action_key_tone(key),
     }
 }
 

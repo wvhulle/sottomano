@@ -6,8 +6,8 @@ use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::{
     indicator_alert::NodeAlert,
     node_tree::{
-        CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
-        NodeStateMessage, NodeValue, PanelItem, PanelNode, ToastingState,
+        CardedNode, DrawPlacement, GroupState, Liveness, NodeAction, NodeStateMessage, NodeValue,
+        PanelItem, PanelNode, ToastingState,
     },
 };
 use sottomano_surfaces::{

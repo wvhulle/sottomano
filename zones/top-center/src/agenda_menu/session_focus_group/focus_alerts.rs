@@ -2,8 +2,11 @@ use sottomano_panel_nodes::group_indicators::node_tree::{CardedNode, NodeAction}
 use sottomano_surfaces::{
     background_runtime::clock::Clock, notification_toasts::ongoing_toast::OngoingToastActionButton,
 };
-use sottomano_system_readings::login_session_presence::session_power_actions::SessionAction;
-use sottomano_toml_config::{Config, severity::Severity};
+use sottomano_system_readings::{
+    desktop_notifications::notification_data::ActionButtonTone,
+    login_session_presence::session_power_actions::SessionAction,
+};
+use sottomano_toml_config::Config;
 
 use super::{
     FocusAlertMessage, SessionFocusGroup, SessionFocusMessage, WarningSnooze,
@@ -14,17 +17,17 @@ pub(super) fn break_action_buttons() -> [OngoingToastActionButton<FocusAlertMess
     [
         OngoingToastActionButton {
             button_label: "Lock screen".to_owned(),
-            severity: Severity::Good,
+            tone: ActionButtonTone::Affirmative,
             on_button_pressed: FocusAlertMessage::BreakStarted(SessionAction::Lock),
         },
         OngoingToastActionButton {
             button_label: "Screen off".to_owned(),
-            severity: Severity::Good,
+            tone: ActionButtonTone::Affirmative,
             on_button_pressed: FocusAlertMessage::BreakStarted(SessionAction::ScreenOff),
         },
         OngoingToastActionButton {
             button_label: "Snooze".to_owned(),
-            severity: Severity::Warning,
+            tone: ActionButtonTone::Cautious,
             on_button_pressed: FocusAlertMessage::WarningSnoozed,
         },
     ]

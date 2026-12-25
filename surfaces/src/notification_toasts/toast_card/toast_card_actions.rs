@@ -3,9 +3,9 @@ use iced::{
     Alignment, Border, Element, Length,
     widget::{Row, button, mouse_area, text_input},
 };
-use sottomano_toml_config::severity::Severity;
+use sottomano_system_readings::desktop_notifications::notification_data::ActionButtonTone;
 
-use super::{ToastCard, family_shades};
+use super::ToastCard;
 use crate::{
     notification_toasts::{
         ongoing_toast::{ToastIndicatorControls, ToastPanelPin},
@@ -39,7 +39,7 @@ impl<Routed> ToastCard<'_, Routed> {
                         id: id.clone(),
                         key: action.key.clone(),
                     }),
-                    action.severity,
+                    action.tone,
                 )
             });
         let file_buttons = self
@@ -51,14 +51,14 @@ impl<Routed> ToastCard<'_, Routed> {
                     self.action_button(
                         "Open".to_owned(),
                         NotificationMessage::Lifecycle(ToastLifecycleMessage::OpenFile(id.clone())),
-                        Severity::Good,
+                        ActionButtonTone::Affirmative,
                     ),
                     self.action_button(
                         "Copy path".to_owned(),
                         NotificationMessage::Lifecycle(ToastLifecycleMessage::CopyFilePath(
                             id.clone(),
                         )),
-                        Severity::Good,
+                        ActionButtonTone::Affirmative,
                     ),
                 ]
             })
@@ -109,7 +109,11 @@ impl<Routed> ToastCard<'_, Routed> {
             .spacing(self.config.theme.spacing.item_gap)
             .align_y(Alignment::Center)
             .push(field)
-            .push(self.action_button(submit, reply(ReplyMessage::Submitted), Severity::Good));
+            .push(self.action_button(
+                submit,
+                reply(ReplyMessage::Submitted),
+                ActionButtonTone::Affirmative,
+            ));
         mouse_area(row)
             .on_enter(reply(ReplyMessage::PointerEntered))
             .on_exit(reply(ReplyMessage::PointerLeft))
@@ -132,7 +136,7 @@ impl<Routed> ToastCard<'_, Routed> {
             self.action_button(
                 label.to_owned(),
                 NotificationMessage::Lifecycle(message),
-                Severity::Normal,
+                ActionButtonTone::Plain,
             )
         };
         let mute_button = control_button(
@@ -156,12 +160,17 @@ impl<Routed> ToastCard<'_, Routed> {
         &self,
         label: String,
         message: NotificationMessage,
-        severity: Severity,
+        tone: ActionButtonTone,
     ) -> Element<'view, NotificationMessage> {
         let font = &self.config.theme.font;
         let frame = self.panel_appearance.frame;
         let outline_width = self.config.theme.line_widths.outlines_and_dividers;
-        let label_color = family_shades(&self.extended_palette, severity).base.color;
+        let label_color = match tone {
+            ActionButtonTone::Plain => self.extended_palette.primary.base.color,
+            ActionButtonTone::Affirmative => self.extended_palette.success.base.color,
+            ActionButtonTone::Cautious => self.extended_palette.warning.base.color,
+            ActionButtonTone::Destructive => self.extended_palette.danger.base.color,
+        };
         button(
             panel_text(font, label)
                 .color(label_color)

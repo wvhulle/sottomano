@@ -297,7 +297,7 @@ impl BatteryTime {
         let label = self.label_text(locale);
         let running_out_sound = match look.severity {
             Severity::Critical => &sounds.critical,
-            Severity::Quiet | Severity::Normal | Severity::Good | Severity::Warning => &sounds.low,
+            Severity::Quiet | Severity::Normal | Severity::Warning => &sounds.low,
         };
         NodeAlert::new(
             look,

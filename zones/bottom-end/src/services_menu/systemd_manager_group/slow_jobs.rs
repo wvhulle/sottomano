@@ -14,9 +14,9 @@ use sottomano_panel_nodes::group_indicators::{
     indicator_alert::{NodeAlert, ToastSource},
     indicator_drawing::{ReadoutBadge, badged},
     node_tree::{
-        BusLink, CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, Liveness,
-        NodeAction, NodeGesture, NodeGestures, NodeStateMessage, NodeValue, PanelItem, PanelNode,
-        Presence, ToastingState,
+        BusLink, CardedNode, DrawPlacement, GestureResponse, GroupState, Liveness, NodeAction,
+        NodeGesture, NodeGestures, NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
+        ToastingState,
     },
 };
 use sottomano_surfaces::{
@@ -39,7 +39,8 @@ use sottomano_surfaces::{
         toast_body::definition_list,
     },
     shell_theme::{
-        engaged_looks::status_glyph, menu_row_metrics::menu_metrics, status_look::StatusLook,
+        alert_recovery::ShownLook, engaged_looks::status_glyph, menu_row_metrics::menu_metrics,
+        status_look::StatusLook,
     },
 };
 use sottomano_system_readings::{
@@ -214,7 +215,7 @@ impl PanelNode for SlowJobsRow {
         _from_parent: Self::FromParent<'node>,
         parent_state: Self::ParentState<'node>,
     ) -> Element<'node, SlowJobsMessage> {
-        fn icon_view<'node>(config: &Config, look: StatusLook) -> Element<'node, SlowJobsMessage> {
+        fn icon_view<'node>(config: &Config, look: ShownLook) -> Element<'node, SlowJobsMessage> {
             status_glyph(SLOW_JOBS_GLYPH.into(), look, config.theme.font.icon_size_px)
         }
 

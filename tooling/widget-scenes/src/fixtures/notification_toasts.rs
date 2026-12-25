@@ -19,7 +19,7 @@ use sottomano_system_ids::ProcessId;
 use sottomano_system_readings::desktop_notifications::{
     notification_data::{
         ExpireTimeout, NotifAction, NotificationBody, NotificationData, NotificationId,
-        NotificationProgress, NotifyingAppName, SenderWindowHint, action_key_severity,
+        NotificationProgress, NotifyingAppName, SenderWindowHint, action_key_tone,
     },
     spec_hints::SoundRequest,
 };
@@ -165,7 +165,7 @@ fn action(key: &str, label: &str) -> NotifAction {
     NotifAction {
         key: key.to_owned(),
         label: label.to_owned(),
-        severity: action_key_severity(key),
+        tone: action_key_tone(key),
     }
 }
 

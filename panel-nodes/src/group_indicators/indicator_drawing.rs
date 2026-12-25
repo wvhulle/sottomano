@@ -11,6 +11,7 @@ use sottomano_surfaces::{
     },
     icon_catalog::icon_handle::IconHandle,
     shell_theme::{
+        alert_recovery::ShownLook,
         engaged_looks::status_glyph,
         status_look::{Activity, StatusLook},
         themed_text::{panel_figures, superscript_figures},
@@ -32,7 +33,7 @@ impl NodeIcon {
     pub fn view<'view, Message: 'view>(
         &self,
         config: &Config,
-        look: StatusLook,
+        look: impl Into<ShownLook>,
     ) -> Option<Element<'view, Message>> {
         match self {
             NodeIcon::Glyph(glyph) => {
@@ -217,10 +218,10 @@ pub fn label_text<'view, Message: 'view>(
 #[must_use]
 pub fn failure_marker<'view, Message: 'view>(
     config: &Config,
-    look: StatusLook,
+    look: impl Into<ShownLook>,
 ) -> Element<'view, Message> {
     IconGlyph::from(Phosphor::Warning(Weight::Thin))
-        .view(config.theme.font.icon_size_px, look.glyph_color())
+        .view(config.theme.font.icon_size_px, look.into().glyph_color())
 }
 
 #[must_use]
@@ -228,7 +229,7 @@ pub fn badged<'view, Message: 'view>(
     config: &Config,
     sample: Element<'view, Message>,
     badge: ReadoutBadge,
-    look: StatusLook,
+    look: impl Into<ShownLook>,
 ) -> Element<'view, Message> {
     match badge {
         ReadoutBadge::Counted(count) => superscripted(config, sample, count.to_string(), look),
@@ -241,7 +242,7 @@ pub fn superscripted<'view, Message: 'view>(
     config: &Config,
     marked: Element<'view, Message>,
     digits: String,
-    look: StatusLook,
+    look: impl Into<ShownLook>,
 ) -> Element<'view, Message> {
     Row::with_children([
         marked,

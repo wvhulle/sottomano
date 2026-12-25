@@ -5,8 +5,7 @@ use maud::Markup;
 use sottomano_panel_nodes::group_indicators::{
     indicator_alert::{NodeAlert, ToastSource},
     node_tree::{
-        CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, PanelItem, PanelNode,
-        ToastingState,
+        CardedNode, DrawPlacement, GroupState, NodeAction, PanelItem, PanelNode, ToastingState,
     },
 };
 use sottomano_surfaces::{

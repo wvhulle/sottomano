@@ -25,8 +25,8 @@ use sottomano_surfaces::{
     indicator_group_identity::NodeName,
     localized_text::localized_durations::duration_text,
     shell_theme::{
-        engaged_looks::status_glyph, menu_row_metrics::menu_metrics, status_look::StatusLook,
-        themed_text::panel_figures,
+        alert_recovery::ShownLook, engaged_looks::status_glyph, menu_row_metrics::menu_metrics,
+        status_look::StatusLook, themed_text::panel_figures,
     },
 };
 use sottomano_system_readings::{
@@ -126,7 +126,7 @@ impl LastShutdownRow {
     fn value_view<'node>(
         &'node self,
         config: &'node Config,
-        look: StatusLook,
+        look: ShownLook,
     ) -> Element<'node, LastShutdownMessage> {
         NodeValue::from(&self.shutdown).view(config, |shutdown| {
             panel_figures(
@@ -154,7 +154,7 @@ impl PanelNode for LastShutdownRow {
     ) -> Element<'node, LastShutdownMessage> {
         fn icon_view<'node>(
             config: &Config,
-            look: StatusLook,
+            look: ShownLook,
         ) -> Element<'node, LastShutdownMessage> {
             status_glyph(
                 LAST_SHUTDOWN_GLYPH.into(),

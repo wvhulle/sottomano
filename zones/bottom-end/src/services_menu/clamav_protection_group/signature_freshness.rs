@@ -19,8 +19,8 @@ use sottomano_surfaces::{
         localized_durations::relative_moment_text, localized_time::LocalizedTimeFormat,
     },
     shell_theme::{
-        engaged_looks::status_glyph, menu_row_metrics::menu_metrics, status_look::StatusLook,
-        themed_text::panel_text,
+        alert_recovery::ShownLook, engaged_looks::status_glyph, menu_row_metrics::menu_metrics,
+        status_look::StatusLook, themed_text::panel_text,
     },
 };
 use sottomano_system_readings::clamav_protection::{

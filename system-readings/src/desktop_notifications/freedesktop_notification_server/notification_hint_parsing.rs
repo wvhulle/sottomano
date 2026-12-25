@@ -11,7 +11,7 @@ use crate::{
     desktop_notifications::{
         notification_data::{
             CompositorWindowText, NotifAction, NotificationProgress, ReplyPrompt, SenderWindowHint,
-            action_key_severity,
+            action_key_tone,
         },
         spec_hints::hint_str,
     },
@@ -26,7 +26,7 @@ pub(super) fn parse_actions(actions: &[String]) -> Vec<NotifAction> {
         .map(|pair| NotifAction {
             key: pair[0].clone(),
             label: pair[1].clone(),
-            severity: action_key_severity(pair[0].as_str()),
+            tone: action_key_tone(pair[0].as_str()),
         })
         .collect()
 }

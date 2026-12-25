@@ -4,8 +4,8 @@ use sottomano_panel_nodes::group_indicators::{
     gauge::Gauge,
     indicator_alert::NodeAlert,
     node_tree::{
-        BusLink, CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
-        NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence, ToastingState,
+        BusLink, CardedNode, DrawPlacement, GroupState, Liveness, NodeAction, NodeStateMessage,
+        NodeValue, PanelItem, PanelNode, Presence, ToastingState,
     },
 };
 use sottomano_surfaces::{
@@ -24,7 +24,8 @@ use sottomano_surfaces::{
         localized_time::LocalizedTimeFormat,
     },
     shell_theme::{
-        engaged_looks::status_glyph, menu_row_metrics::menu_metrics, status_look::StatusLook,
+        alert_recovery::ShownLook, engaged_looks::status_glyph, menu_row_metrics::menu_metrics,
+        status_look::StatusLook,
     },
 };
 use sottomano_system_readings::{
@@ -130,7 +131,7 @@ impl CopilotMeteredQuota {
     fn value_view<'node>(
         &'node self,
         config: &'node Config,
-        look: StatusLook,
+        look: ShownLook,
     ) -> Element<'node, CopilotMeteredMessage> {
         NodeValue::from(&self.metered).view(config, |metered| {
             Gauge::new(
@@ -159,7 +160,7 @@ impl PanelNode for CopilotMeteredQuota {
     ) -> Element<'node, CopilotMeteredMessage> {
         fn icon_view<'node>(
             config: &Config,
-            look: StatusLook,
+            look: ShownLook,
         ) -> Element<'node, CopilotMeteredMessage> {
             status_glyph(
                 Phosphor::Gauge(Weight::Regular).into(),

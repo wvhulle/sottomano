@@ -21,8 +21,8 @@ use sottomano_surfaces::{
     indicator_group_identity::NodeName,
     localized_text::{localized_durations::duration_text, localized_quantities::Quantity},
     shell_theme::{
-        engaged_looks::status_glyph, menu_row_metrics::menu_metrics, status_look::StatusLook,
-        themed_text::panel_text,
+        alert_recovery::ShownLook, engaged_looks::status_glyph, menu_row_metrics::menu_metrics,
+        status_look::StatusLook, themed_text::panel_text,
     },
 };
 use sottomano_system_readings::{
@@ -80,7 +80,7 @@ impl PanelNode for BootDuration {
         fn value_view<'node>(
             config: &'node Config,
             boot: &'node LatestSourceValue<BootTimelineSource>,
-            look: StatusLook,
+            look: ShownLook,
         ) -> Element<'node, NodeStateMessage> {
             let locale = config.calendar.locale;
             NodeValue::from(boot).view(config, |timeline| {
@@ -102,7 +102,7 @@ impl PanelNode for BootDuration {
             })
         }
 
-        fn icon_view<'node>(config: &Config, look: StatusLook) -> Element<'node, NodeStateMessage> {
+        fn icon_view<'node>(config: &Config, look: ShownLook) -> Element<'node, NodeStateMessage> {
             status_glyph(
                 BOOT_TIMELINE_GLYPH.into(),
                 look,
@@ -208,7 +208,7 @@ impl PanelNode for StartupUnits {
                 .view(config, |_timeline| Space::new().into())
         }
 
-        fn icon_view<'node>(config: &Config, look: StatusLook) -> Element<'node, NodeStateMessage> {
+        fn icon_view<'node>(config: &Config, look: ShownLook) -> Element<'node, NodeStateMessage> {
             status_glyph(
                 Phosphor::Stack(Weight::Regular).into(),
                 look,

@@ -7,8 +7,8 @@ use sottomano_panel_nodes::group_indicators::{
     gauge::Gauge,
     indicator_alert::NodeAlert,
     node_tree::{
-        BusLink, CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
-        NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence, ToastingState,
+        BusLink, CardedNode, DrawPlacement, GroupState, Liveness, NodeAction, NodeStateMessage,
+        NodeValue, PanelItem, PanelNode, Presence, ToastingState,
     },
 };
 use sottomano_surfaces::{
@@ -25,7 +25,8 @@ use sottomano_surfaces::{
     indicator_group_identity::NodeName,
     localized_text::localized_quantities::Quantity,
     shell_theme::{
-        engaged_looks::status_glyph, menu_row_metrics::menu_metrics, status_look::StatusLook,
+        alert_recovery::ShownLook, engaged_looks::status_glyph, menu_row_metrics::menu_metrics,
+        status_look::StatusLook,
     },
 };
 use sottomano_system_readings::{
@@ -206,7 +207,7 @@ impl UsageWindowsRow {
     fn value_view<'node>(
         &'node self,
         config: &'node Config,
-        look: StatusLook,
+        look: ShownLook,
     ) -> Element<'node, UsageWindowsMessage> {
         NodeValue::from(&self.windows).view(config, |windows| {
             Gauge::new(
@@ -235,7 +236,7 @@ impl PanelNode for UsageWindowsRow {
     ) -> Element<'node, UsageWindowsMessage> {
         fn icon_view<'node>(
             config: &Config,
-            look: StatusLook,
+            look: ShownLook,
         ) -> Element<'node, UsageWindowsMessage> {
             status_glyph(
                 Phosphor::Gauge(Weight::Regular).into(),

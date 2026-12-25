@@ -112,7 +112,7 @@ impl Listing {
 fn severity_tint(level: Severity, calm: fn(&Theme) -> Color) -> fn(&Theme) -> Color {
     match level {
         Severity::Quiet | Severity::Normal => calm,
-        severity @ (Severity::Good | Severity::Warning | Severity::Critical) => StatusLook {
+        severity @ (Severity::Warning | Severity::Critical) => StatusLook {
             severity,
             ..StatusLook::default()
         }

@@ -44,12 +44,20 @@ impl ExpireTimeout {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ActionButtonTone {
+    Plain,
+    Affirmative,
+    Cautious,
+    Destructive,
+}
+
 #[must_use]
-pub fn action_key_severity(action_key: &str) -> Severity {
+pub fn action_key_tone(action_key: &str) -> ActionButtonTone {
     match action_key {
-        "quit" | "deny" | "end" | "reject" => Severity::Critical,
-        "stop" | "cancel" | "later" | "snooze" => Severity::Warning,
-        _ => Severity::Good,
+        "quit" | "deny" | "end" | "reject" => ActionButtonTone::Destructive,
+        "stop" | "cancel" | "later" | "snooze" => ActionButtonTone::Cautious,
+        _ => ActionButtonTone::Affirmative,
     }
 }
 
@@ -57,7 +65,7 @@ pub fn action_key_severity(action_key: &str) -> Severity {
 pub struct NotifAction {
     pub key: String,
     pub label: String,
-    pub severity: Severity,
+    pub tone: ActionButtonTone,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]

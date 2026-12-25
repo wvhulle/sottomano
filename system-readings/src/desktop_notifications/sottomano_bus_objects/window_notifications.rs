@@ -18,7 +18,7 @@ use crate::{
         notification_data::{
             IssuedNotificationIds, NotifAction, NotificationBody, NotificationData, NotificationId,
             NotificationProgress, NotifyingAppName, ReplyPrompt, SenderBusBinding,
-            SenderWindowHint, ServerEvent, action_key_severity,
+            SenderWindowHint, ServerEvent, action_key_tone,
         },
         spec_hints::{
             IconReference, SoundRequest, SpecAppIcon, hint_str, notification_category,
@@ -146,7 +146,7 @@ impl WindowNotifications {
                 .actions
                 .into_iter()
                 .map(|choice| NotifAction {
-                    severity: action_key_severity(&choice.key),
+                    tone: action_key_tone(&choice.key),
                     key: choice.key,
                     label: choice.label,
                 })

@@ -7,8 +7,8 @@ use sottomano_panel_nodes::group_indicators::{
     gauge::Gauge,
     indicator_alert::NodeAlert,
     node_tree::{
-        CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
-        PanelItem, PanelNode, ToastingState,
+        CardedNode, DrawPlacement, GroupState, NodeAction, NodeStateMessage, PanelItem, PanelNode,
+        ToastingState,
     },
 };
 use sottomano_surfaces::{
@@ -25,8 +25,8 @@ use sottomano_surfaces::{
     indicator_group_identity::NodeName,
     localized_text::localized_durations::duration_text,
     shell_theme::{
-        engaged_looks::status_glyph, menu_row_metrics::menu_metrics, status_look::StatusLook,
-        themed_text::panel_figures,
+        alert_recovery::ShownLook, engaged_looks::status_glyph, menu_row_metrics::menu_metrics,
+        status_look::StatusLook, themed_text::panel_figures,
     },
 };
 use sottomano_system_readings::{

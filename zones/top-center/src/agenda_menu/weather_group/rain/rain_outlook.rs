@@ -3,8 +3,8 @@ use std::iter::once;
 use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardedNode, DrawPlacement, GroupState, IndicatorState, MissingCause, NodeAction,
-    NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence, ToastingState,
+    CardedNode, DrawPlacement, GroupState, MissingCause, NodeAction, NodeStateMessage, NodeValue,
+    PanelItem, PanelNode, Presence, ToastingState,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,

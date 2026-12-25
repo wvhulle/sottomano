@@ -199,15 +199,13 @@ impl HoverCardContent<'_> {
         let item_gap = self.config.theme.spacing.item_gap;
         let severity_glyph = match limit.severity {
             Severity::Critical => Phosphor::WarningOctagon(Weight::Fill),
-            Severity::Quiet | Severity::Normal | Severity::Good | Severity::Warning => {
+            Severity::Quiet | Severity::Normal | Severity::Warning => {
                 Phosphor::Warning(Weight::Fill)
             }
         };
         let limit_color: fn(&Theme) -> Color = match limit.severity {
             Severity::Critical => danger_color,
-            Severity::Quiet | Severity::Normal | Severity::Good | Severity::Warning => {
-                warning_color
-            }
+            Severity::Quiet | Severity::Normal | Severity::Warning => warning_color,
         };
         let limit_sound = unshown_sound_choice(
             &alert.sound_request,

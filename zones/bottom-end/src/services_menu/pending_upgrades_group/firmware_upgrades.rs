@@ -14,9 +14,8 @@ use sottomano_panel_nodes::group_indicators::{
     indicator_alert::{NodeAlert, ToastSource},
     indicator_drawing::{ReadoutBadge, badged},
     node_tree::{
-        CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction,
-        NodeGesture, NodeGestures, NodeStateMessage, NodeValue, PanelItem, PanelNode,
-        ToastingState,
+        CardedNode, DrawPlacement, GestureResponse, GroupState, NodeAction, NodeGesture,
+        NodeGestures, NodeStateMessage, NodeValue, PanelItem, PanelNode, ToastingState,
     },
 };
 use sottomano_surfaces::{
@@ -34,14 +33,18 @@ use sottomano_surfaces::{
     localized_text::localized_time::LocalizedTimeFormat,
     notification_toasts::ongoing_toast::{OngoingToastActionButton, SeverityToast},
     shell_theme::{
-        engaged_looks::status_glyph, menu_row_metrics::menu_metrics, status_look::StatusLook,
+        alert_recovery::ShownLook, engaged_looks::status_glyph, menu_row_metrics::menu_metrics,
+        status_look::StatusLook,
     },
 };
-use sottomano_system_readings::host_machine_identity::{
-    fwupd_firmware_upgrades::{
-        FirmwareReleaseDate, FirmwareUpgrade, FirmwareUpgradesSource, ReleaseSummary, Urgency,
+use sottomano_system_readings::{
+    desktop_notifications::notification_data::ActionButtonTone,
+    host_machine_identity::{
+        fwupd_firmware_upgrades::{
+            FirmwareReleaseDate, FirmwareUpgrade, FirmwareUpgradesSource, ReleaseSummary, Urgency,
+        },
+        udev_hardware_identity::HardwareText,
     },
-    udev_hardware_identity::HardwareText,
 };
 use sottomano_toml_config::{
     Config,
@@ -192,7 +195,7 @@ impl PanelNode for FirmwareUpgrades {
 
         fn icon_view<'node>(
             config: &Config,
-            look: StatusLook,
+            look: ShownLook,
         ) -> Element<'node, FirmwareUpgradesMessage> {
             status_glyph(
                 Phosphor::Circuitry(Weight::Regular).into(),

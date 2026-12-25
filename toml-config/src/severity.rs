@@ -8,7 +8,6 @@ pub enum Severity {
     Quiet,
     #[default]
     Normal,
-    Good,
     Warning,
     Critical,
 }
@@ -70,7 +69,6 @@ impl Display for Severity {
         formatter.write_str(match self {
             Severity::Quiet => "quiet",
             Severity::Normal => "normal",
-            Severity::Good => "good",
             Severity::Warning => "warning",
             Severity::Critical => "critical",
         })

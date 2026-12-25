@@ -1,3 +1,4 @@
+pub mod alert_recovery;
 pub mod configured_scroll;
 pub mod engaged_looks;
 pub mod menu_row_metrics;

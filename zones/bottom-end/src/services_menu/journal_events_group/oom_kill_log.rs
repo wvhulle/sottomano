@@ -34,7 +34,8 @@ use sottomano_surfaces::{
     indicator_group_identity::NodeName,
     localized_text::localized_time::LocalizedTimeFormat,
     shell_theme::{
-        engaged_looks::status_glyph, menu_row_metrics::menu_metrics, status_look::StatusLook,
+        alert_recovery::ShownLook, engaged_looks::status_glyph, menu_row_metrics::menu_metrics,
+        status_look::StatusLook,
     },
 };
 use sottomano_system_readings::{
@@ -180,10 +181,7 @@ impl PanelNode for OomKillLog {
         _from_parent: Self::FromParent<'node>,
         parent_state: Self::ParentState<'node>,
     ) -> Element<'node, OomKillLogMessage> {
-        fn icon_view<'node>(
-            config: &Config,
-            look: StatusLook,
-        ) -> Element<'node, OomKillLogMessage> {
+        fn icon_view<'node>(config: &Config, look: ShownLook) -> Element<'node, OomKillLogMessage> {
             status_glyph(
                 OOM_KILL_LOG_GLYPH.into(),
                 look,

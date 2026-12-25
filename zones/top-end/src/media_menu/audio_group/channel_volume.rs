@@ -5,8 +5,8 @@ use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::{
     indicator_alert::{NodeAlert, ToastSource},
     node_tree::{
-        CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction,
-        NodeGesture, NodeGestures, NodeStateMessage, PanelItem, PanelNode, Presence, ToastingState,
+        CardedNode, DrawPlacement, GestureResponse, GroupState, NodeAction, NodeGesture,
+        NodeGestures, NodeStateMessage, PanelItem, PanelNode, Presence, ToastingState,
     },
     slider_control::{ControlMessage, SliderControl, SliderShownIndicator},
 };

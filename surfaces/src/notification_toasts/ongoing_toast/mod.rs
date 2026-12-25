@@ -7,7 +7,8 @@ use sottomano_system_readings::{
     ai_usage_spend::usage_quota::{Pace, Quota},
     desktop_notifications::{
         notification_data::{
-            ExpireTimeout, NotifAction, NotificationBody, NotificationData, NotifyingAppName,
+            ActionButtonTone, ExpireTimeout, NotifAction, NotificationBody, NotificationData,
+            NotifyingAppName,
         },
         spec_hints::SoundRequest,
     },
@@ -87,7 +88,7 @@ fn quota_pace_body(quotas: &[Quota], now: DateTime<Utc>, locale: Locale) -> Mark
 #[derive(Debug, Clone)]
 pub struct OngoingToastActionButton<Message> {
     pub button_label: String,
-    pub severity: Severity,
+    pub tone: ActionButtonTone,
     pub on_button_pressed: Message,
 }
 
@@ -98,7 +99,7 @@ impl<Message> OngoingToastActionButton<Message> {
     ) -> OngoingToastActionButton<Lifted> {
         OngoingToastActionButton {
             button_label: self.button_label,
-            severity: self.severity,
+            tone: self.tone,
             on_button_pressed: lift(self.on_button_pressed),
         }
     }
@@ -167,11 +168,7 @@ pub fn state_alert_severity(state: StatusLook, state_toast: &StateToast) -> Opti
         {
             Some(alert_severity)
         }
-        Severity::Quiet
-        | Severity::Normal
-        | Severity::Good
-        | Severity::Warning
-        | Severity::Critical => None,
+        Severity::Quiet | Severity::Normal | Severity::Warning | Severity::Critical => None,
     }
 }
 
@@ -286,7 +283,7 @@ impl<Message> OngoingToast<Message> {
                 .map(|(index, button)| NotifAction {
                     key: index.to_string(),
                     label: button.button_label.clone(),
-                    severity: button.severity,
+                    tone: button.tone,
                 })
                 .collect(),
             severity: self.severity,

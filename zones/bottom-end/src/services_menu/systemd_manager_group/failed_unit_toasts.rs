@@ -10,13 +10,16 @@ use sottomano_surfaces::{
         toast_body::definition_list,
     },
 };
-use sottomano_system_readings::systemd_units_journal::{
-    UnitStateChange,
-    failed_units::{
-        FailedUnitInfo, FailedUnitRestart, FailedUnits, ServiceEnding, ServiceOutcome,
-        UNIT_FAILURE_PRIORITY,
+use sottomano_system_readings::{
+    desktop_notifications::notification_data::ActionButtonTone,
+    systemd_units_journal::{
+        UnitStateChange,
+        failed_units::{
+            FailedUnitInfo, FailedUnitRestart, FailedUnits, ServiceEnding, ServiceOutcome,
+            UNIT_FAILURE_PRIORITY,
+        },
+        journal_coredumps::{CoreFileStorage, CoredumpEntry, CoredumpInspection},
     },
-    journal_coredumps::{CoreFileStorage, CoredumpEntry, CoredumpInspection},
 };
 use sottomano_toml_config::{
     Config,
@@ -52,12 +55,12 @@ pub(super) fn failed_units_alert(
             [
                 OngoingToastActionButton {
                     button_label: "Info".to_owned(),
-                    severity: Severity::Normal,
+                    tone: ActionButtonTone::Plain,
                     on_button_pressed: inspect_coredump(crash, CoredumpInspection::Info),
                 },
                 OngoingToastActionButton {
                     button_label: "Debug".to_owned(),
-                    severity: Severity::Normal,
+                    tone: ActionButtonTone::Plain,
                     on_button_pressed: inspect_coredump(crash, CoredumpInspection::Debug),
                 },
             ]
@@ -65,7 +68,7 @@ pub(super) fn failed_units_alert(
             .chain(match &crash.core_file {
                 CoreFileStorage::OnDisk(file) => Some(OngoingToastActionButton {
                     button_label: "Copy path".to_owned(),
-                    severity: Severity::Normal,
+                    tone: ActionButtonTone::Plain,
                     on_button_pressed: FailedUnitsMessage::CopyToClipboard(
                         file.display().to_string(),
                     ),
@@ -88,7 +91,7 @@ pub(super) fn failed_units_alert(
         [
             OngoingToastActionButton {
                 button_label: "Restart".to_owned(),
-                severity: Severity::Good,
+                tone: ActionButtonTone::Affirmative,
                 on_button_pressed: FailedUnitsMessage::RestartFailedUnit(FailedUnitRestart {
                     unit_scope: failed.scope,
                     unit: unit.name.clone(),
@@ -96,12 +99,12 @@ pub(super) fn failed_units_alert(
             },
             OngoingToastActionButton {
                 button_label: "Journal".to_owned(),
-                severity: Severity::Normal,
+                tone: ActionButtonTone::Plain,
                 on_button_pressed: open_unit_log,
             },
             OngoingToastActionButton {
                 button_label: "Copy name".to_owned(),
-                severity: Severity::Normal,
+                tone: ActionButtonTone::Plain,
                 on_button_pressed: FailedUnitsMessage::CopyToClipboard(unit.name.clone()),
             },
         ]

@@ -218,7 +218,7 @@ impl PanelNode for QuitButton {
         _clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, QuitMessage> {
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => self

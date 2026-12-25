@@ -22,8 +22,8 @@ use sottomano_surfaces::{
     indicator_group_identity::NodeName,
     localized_text::{amount_text::spend_text, localized_quantities::Quantity},
     shell_theme::{
-        engaged_looks::status_glyph, menu_row_metrics::menu_metrics, status_look::StatusLook,
-        themed_text::panel_figures,
+        alert_recovery::ShownLook, engaged_looks::status_glyph, menu_row_metrics::menu_metrics,
+        status_look::StatusLook, themed_text::panel_figures,
     },
 };
 use sottomano_system_readings::{
@@ -142,7 +142,7 @@ impl StrictBudget {
     fn value_view<'node>(
         &'node self,
         config: &'node Config,
-        look: StatusLook,
+        look: ShownLook,
     ) -> Element<'node, StrictBudgetMessage> {
         NodeValue::from(&self.budget).view(config, |budget| {
             panel_figures(
@@ -170,7 +170,7 @@ impl PanelNode for StrictBudget {
     ) -> Element<'node, StrictBudgetMessage> {
         fn icon_view<'node>(
             config: &Config,
-            look: StatusLook,
+            look: ShownLook,
         ) -> Element<'node, StrictBudgetMessage> {
             status_glyph(
                 Phosphor::Wallet(Weight::Regular).into(),

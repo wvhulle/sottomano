@@ -9,9 +9,9 @@ use iced::{Element, Subscription, widget::Space};
 use sottomano_panel_nodes::group_indicators::{
     indicator_alert::{NodeAlert, ToastSource},
     node_tree::{
-        BusLink, CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, Liveness,
-        NodeAction, NodeGesture, NodeGestures, NodeOpening, NodeStateMessage, NodeValue, PanelItem,
-        PanelNode, ToastingState,
+        BusLink, CardedNode, DrawPlacement, GestureResponse, GroupState, Liveness, NodeAction,
+        NodeGesture, NodeGestures, NodeOpening, NodeStateMessage, NodeValue, PanelItem, PanelNode,
+        ToastingState,
     },
     slider_control::{ControlMessage, SliderShownIndicator},
 };

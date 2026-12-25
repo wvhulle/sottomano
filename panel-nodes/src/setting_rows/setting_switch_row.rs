@@ -14,6 +14,7 @@ use sottomano_surfaces::{
     shell_theme::{
         engaged_looks::{glyph_looks, status_glyph},
         menu_row_metrics::menu_metrics,
+        status_look::StatusLook,
     },
 };
 use sottomano_toml_config::Config;
@@ -63,7 +64,7 @@ impl<Setting: Copy + Into<SwitchPosition>> SettingSwitchRow<Setting> {
         let position: SwitchPosition = input.setting.into();
         status_glyph(
             (self.glyph)(input.setting).into(),
-            position.into(),
+            StatusLook::from(position),
             config.theme.font.icon_size_px,
         )
     }
@@ -104,7 +105,7 @@ impl<Setting: Copy + Into<SwitchPosition>> PanelNode for SettingSwitchRow<Settin
                     MenuRowContent::new(self.name)
                         .icon(glyph_looks(
                             (self.glyph)(from_parent.setting).into(),
-                            position.into(),
+                            StatusLook::from(position),
                             config.theme.font.icon_size_px,
                         ))
                         .value(self.value_view(config, from_parent))

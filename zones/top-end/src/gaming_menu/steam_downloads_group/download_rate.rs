@@ -156,7 +156,7 @@ impl PanelNode for HiddenEntriesRow {
         _clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
+        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, DownloadRowMessage> {
         fn icon_view<'node>(config: &Config) -> Element<'node, DownloadRowMessage> {
             IconGlyph::from(Phosphor::DotsThree(Weight::Regular))

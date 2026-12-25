@@ -10,8 +10,8 @@ use sottomano_panel_nodes::group_indicators::{
     indicator_alert::{NodeAlert, ToastSource},
     indicator_drawing::readout_view,
     node_tree::{
-        CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction,
-        NodeGesture, NodeGestures, NodeStateMessage, PanelItem, PanelNode, ToastingState,
+        CardedNode, DrawPlacement, GestureResponse, GroupState, NodeAction, NodeGesture,
+        NodeGestures, NodeStateMessage, PanelItem, PanelNode, ToastingState,
     },
     slider_control::{ControlMessage, SliderControl, SliderShownIndicator},
 };

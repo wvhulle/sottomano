@@ -12,9 +12,9 @@ use iced::{
 use sottomano_panel_nodes::group_indicators::{
     indicator_drawing::{ReadoutBadge, badged},
     node_tree::{
-        BusLink, CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, Liveness,
-        NodeAction, NodeGesture, NodeGestures, NodeStateMessage, NodeValue, PanelItem, PanelNode,
-        Presence, ToastingState,
+        BusLink, CardedNode, DrawPlacement, GestureResponse, GroupState, Liveness, NodeAction,
+        NodeGesture, NodeGestures, NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
+        ToastingState,
     },
 };
 use sottomano_surfaces::{
@@ -36,7 +36,8 @@ use sottomano_surfaces::{
     indicator_group_identity::NodeName,
     localized_text::localized_time::LocalizedTimeFormat,
     shell_theme::{
-        engaged_looks::status_glyph, menu_row_metrics::menu_metrics, status_look::StatusLook,
+        alert_recovery::ShownLook, engaged_looks::status_glyph, menu_row_metrics::menu_metrics,
+        status_look::StatusLook,
     },
 };
 use sottomano_system_commands::systemd_units_journal::systemd_unit_restarts::restart_failed_unit;
@@ -162,7 +163,7 @@ impl FailedUnitsRow {
     fn icon_view<'node>(
         &self,
         config: &Config,
-        look: StatusLook,
+        look: ShownLook,
     ) -> Element<'node, FailedUnitsMessage> {
         status_glyph(
             match self.scope {
