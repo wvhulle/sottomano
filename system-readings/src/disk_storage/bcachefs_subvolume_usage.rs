@@ -1,6 +1,7 @@
 use std::{
     collections::BTreeMap,
     path::{Path, PathBuf},
+    process::Command,
     time::Duration,
 };
 
@@ -8,13 +9,12 @@ use bytesize::ByteSize;
 use futures::Stream;
 use rustix::fs::statvfs;
 use serde::Deserialize;
+use sottomano_app_integration::finished_commands::successful_stdout;
 
 use super::{block_filesystem_mounts::FilesystemMount, mounted_filesystem_usage::MountAccess};
 use crate::{
-    PolledSource, ReadCadence, Source,
-    blocking_background_work::blocking_poll,
-    source_loops::poll_loop,
-    system_protocol_clients::{shell_command_output, sysfs_attribute_reads::FileReadError},
+    PolledSource, ReadCadence, Source, blocking_background_work::blocking_poll,
+    source_loops::poll_loop, system_protocol_clients::sysfs_attribute_reads::FileReadError,
 };
 
 const BCACHEFS_SUBVOLUME_USAGE_POLLING: Duration = Duration::from_secs(60);
@@ -128,9 +128,11 @@ impl MountedSnapshotTree {
         let mount_point_text = mount_point
             .to_str()
             .ok_or_else(|| FileReadError::Unparsable(mount_point.display().to_string()))?;
-        let listing = shell_command_output::blocking::output(
+        let listing = successful_stdout(
             BCACHEFS_PROGRAM,
-            &["subvolume", "list-snapshots", "--json", mount_point_text],
+            Command::new(BCACHEFS_PROGRAM)
+                .args(["subvolume", "list-snapshots", "--json", mount_point_text])
+                .output(),
         )?;
         let tree = serde_json::from_str(&listing).map_err(|_| {
             FileReadError::Unparsable(format!("{BCACHEFS_PROGRAM} output for {mount_point_text}"))

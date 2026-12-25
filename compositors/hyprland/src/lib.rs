@@ -120,7 +120,7 @@ end
                     None => None,
                 };
             match HyprlandDispatch::new(&request, |_| listed_workspace.clone()) {
-                HyprlandDispatch::Launch(command) => launch_in_user_service(&command).await,
+                HyprlandDispatch::Launch(launch) => launch_in_user_service(&launch).await,
                 HyprlandDispatch::WorkspaceGone => Err(CompositorRequestFailure::WorkspaceGone {
                     request: format!("{request:?}"),
                 }),

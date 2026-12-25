@@ -20,6 +20,7 @@ use iced::{
     Alignment, Element, Subscription,
     widget::{Row, Space, row},
 };
+use sottomano_compositor_model::program_launches::ProgramLaunch;
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{
         DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction, NodeGesture,
@@ -28,7 +29,7 @@ use sottomano_panel_nodes::group_indicators::{
     row_selection::RowSelection,
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::logged_failure_task, clock::Clock},
+    background_runtime::clock::Clock,
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -37,7 +38,7 @@ use sottomano_surfaces::{
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::menu_row_metrics::menu_metrics,
 };
-use sottomano_system_commands::steam_client_pages::{SteamClientPage, open_steam_client_page};
+use sottomano_system_commands::steam_client_pages::SteamClientPage;
 use sottomano_system_readings::steam_client_files::steam_content_activity::{
     SteamContentActivity, SteamContentEntry,
 };
@@ -177,11 +178,7 @@ fn opens_downloads<'node>() -> NodeGestures<'node, DownloadRowMessage> {
 }
 
 fn opened_downloads() -> NodeAction<SteamDownloadsMessage> {
-    logged_failure_task(
-        "open Steam downloads page".to_owned(),
-        open_steam_client_page(SteamClientPage::Downloads),
-    )
-    .into()
+    ProgramLaunch::from(SteamClientPage::Downloads).into()
 }
 
 impl PanelNode for SteamDownloadsGroup {

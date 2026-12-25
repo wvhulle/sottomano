@@ -64,12 +64,6 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             Message::Compositor(update) => self.apply_compositor_update(update),
             Message::WindowPairingRefreshed(refresh) => self.finish_window_pairing(refresh),
             Message::ShellIntegration(shell_event) => self.integrate_shell_event(shell_event),
-            Message::TerminalProgramMissing(terminal_program) => {
-                let missing_toast = self
-                    .notifications
-                    .missing_terminal_toast(terminal_program, self.clock.wall);
-                self.admit_toast(missing_toast)
-            }
             Message::QuietRequested(quiet_request) => self.follow_quiet_request(quiet_request),
             Message::QuietStatusPublisherReady(publisher) => {
                 self.adopt_quiet_status_publisher(publisher)

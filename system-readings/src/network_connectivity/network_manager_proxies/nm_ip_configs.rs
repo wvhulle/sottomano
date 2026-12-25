@@ -1,5 +1,6 @@
 use std::{
     collections::HashMap,
+    fmt,
     net::{Ipv4Addr, Ipv6Addr},
 };
 
@@ -72,9 +73,27 @@ pub async fn ip(connection: &Connection, device: &DeviceInfo) -> zbus::Result<Ip
     })
 }
 
-struct PrefixedAddress {
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PrefixedAddress {
     address: String,
     prefix: u32,
+}
+
+impl fmt::Display for PrefixedAddress {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{}/{}", self.address, self.prefix)
+    }
+}
+
+pub async fn ip4_address(
+    connection: &Connection,
+    device: &DeviceInfo,
+) -> zbus::Result<Option<PrefixedAddress>> {
+    let Some(config_path) = assigned_object_path(device.proxy.ip4_config().await?) else {
+        return Ok(None);
+    };
+    let config: Ip4ConfigProxy = uncached(connection, config_path).await?;
+    Ok(first_address(&config.address_data().await?))
 }
 
 fn first_address(entries: &[HashMap<String, OwnedVariant>]) -> Option<PrefixedAddress> {

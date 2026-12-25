@@ -2,6 +2,7 @@ use std::future::ready;
 
 use chrono::{DateTime, Local, Utc};
 use futures::{Stream, StreamExt, TryFutureExt, stream};
+use sottomano_app_integration::finished_commands::{self};
 
 use super::Error;
 use crate::{
@@ -13,7 +14,6 @@ use crate::{
     },
     backing_service_availability::Availability,
     source_loops::ChangeTriggerStreams,
-    system_protocol_clients::shell_command_output,
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -45,12 +45,12 @@ impl Source for CopilotCcusageSource {
     const NAME: &'static str = "Copilot CLI spend";
 
     fn gate(&self) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
-        stream::once(ccusage_cli_reports::ccusage_availability()).map(|availability| {
+        stream::once(ready(ccusage_cli_reports::ccusage_availability())).map(|availability| {
             match availability {
                 Availability::Available => Ok(()),
                 Availability::Unavailable => {
                     Err(Error::Ccusage(ccusage_cli_reports::Error::Command(
-                        shell_command_output::Error::NotInstalled {
+                        finished_commands::Error::NotInstalled {
                             program: ccusage_cli_reports::PROGRAM.to_owned(),
                         },
                     )))

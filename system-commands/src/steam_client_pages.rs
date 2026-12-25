@@ -1,8 +1,5 @@
-use sottomano_system_readings::{
-    steam_client_files::steam_log_lines::SteamAppId, system_protocol_clients::shell_command_output,
-};
-
-use crate::finished_commands::run_to_success;
+use sottomano_compositor_model::program_launches::ProgramLaunch;
+use sottomano_system_readings::steam_client_files::steam_log_lines::SteamAppId;
 
 const STEAM_LAUNCHER: &str = "steam";
 
@@ -31,8 +28,8 @@ impl SteamClientPage {
     }
 }
 
-pub async fn open_steam_client_page(
-    page: SteamClientPage,
-) -> Result<(), shell_command_output::Error> {
-    run_to_success(STEAM_LAUNCHER, [page.steam_url()]).await
+impl From<SteamClientPage> for ProgramLaunch {
+    fn from(page: SteamClientPage) -> Self {
+        ProgramLaunch::new(STEAM_LAUNCHER, [page.steam_url()])
+    }
 }

@@ -1,8 +1,10 @@
+use sottomano_app_integration::finished_commands::{self};
+
 use crate::{
     SourcePresence,
     network_connectivity::internet_connectivity_gate::InternetUnreachable,
     source_loops::{ChangeWatchFailure, nested_gate},
-    system_protocol_clients::{dbus_desktop_buses::SystemBus, shell_command_output},
+    system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
 mod ccusage_monthly_usage;
 mod free_quota;
@@ -198,7 +200,7 @@ impl From<Error> for SourcePresence {
             Error::OtherPlan
             | Error::Secret(SecretUnreadable::Missing { .. })
             | Error::Ccusage(ccusage_cli_reports::Error::Command(
-                shell_command_output::Error::NotInstalled { .. },
+                finished_commands::Error::NotInstalled { .. },
             )) => SourcePresence::Absent,
             _ => SourcePresence::Present,
         }

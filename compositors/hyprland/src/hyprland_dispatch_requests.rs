@@ -3,6 +3,7 @@ use std::collections::BTreeSet;
 use sottomano_compositor_model::{
     compositor_ids::{WindowId, WorkspaceId},
     compositor_requests::{CompositorRequest, CompositorRequestFailure, FocusFollow},
+    program_launches::ProgramLaunch,
 };
 
 use crate::{
@@ -17,7 +18,7 @@ pub(crate) enum HyprlandDispatch {
     Dispatcher(LuaCall),
     Evaluation(Vec<LuaCall>),
     Command(&'static str),
-    Launch(Vec<String>),
+    Launch(ProgramLaunch),
     WorkspaceGone,
     Unsupported,
 }
@@ -166,7 +167,7 @@ impl HyprlandDispatch {
             }
             CompositorRequest::Quit => HyprlandDispatch::Dispatcher(dispatcher_call(&["exit"], [])),
             CompositorRequest::ReloadConfig => HyprlandDispatch::Command("reload"),
-            CompositorRequest::Spawn(command) => HyprlandDispatch::Launch(command.clone()),
+            CompositorRequest::Spawn(launch) => HyprlandDispatch::Launch(launch.clone()),
             CompositorRequest::ToggleOverview => HyprlandDispatch::Evaluation(vec![LuaCall::new(
                 ["hl", "plugin", "hyprexpo", "expo"],
                 [LuaValue::from("toggle")],

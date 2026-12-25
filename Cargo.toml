@@ -153,6 +153,7 @@ uom = { version = "0.38.0", default-features = false, features = [
   "std",
 ] }
 virt = "0.4.3"
+wl-clipboard-rs = "0.9.5"
 usvg = "0.48.1"
 zbus_systemd = { version = "0.26201.0", default-features = false, features = [
   "hostname1",

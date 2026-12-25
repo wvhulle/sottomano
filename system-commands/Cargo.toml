@@ -9,6 +9,7 @@ license.workspace = true
 workspace = true
 
 [dependencies]
+sottomano-app-integration = { path = "../app-integration" }
 sottomano-system-readings = { path = "../system-readings" }
 sottomano-compositor-model = { path = "../compositors/model" }
 sottomano-system-ids = { path = "../system-ids" }
@@ -25,6 +26,7 @@ tracing.workspace = true
 virt = { workspace = true, optional = true }
 zbus.workspace = true
 zbus_systemd.workspace = true
+wl-clipboard-rs.workspace = true
 
 [features]
 libvirt-domains = ["dep:virt", "sottomano-system-readings/libvirt-domains"]

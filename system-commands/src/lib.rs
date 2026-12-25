@@ -6,7 +6,6 @@ pub mod container_power;
 pub mod cpu_memory_compute;
 pub mod desktop_notifications;
 pub mod desktop_windows_apps;
-mod finished_commands;
 pub mod flatpak_sandboxes;
 pub mod home_assistant_services;
 pub mod incus_instances;

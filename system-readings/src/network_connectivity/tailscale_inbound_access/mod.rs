@@ -1,6 +1,7 @@
 use std::{
     collections::{BTreeSet, HashMap},
     fmt::{self, Display, Formatter},
+    future::ready,
     net::IpAddr,
     str::FromStr,
     time::Duration,
@@ -9,6 +10,8 @@ use std::{
 use futures::{Stream, StreamExt, stream};
 use ipnet::IpNet;
 use serde::Deserialize;
+use sottomano_app_integration::finished_commands::{self, successful_stdout};
+use tokio::process::Command;
 
 use crate::{
     PolledSource, ReadCadence, Source,
@@ -17,7 +20,7 @@ use crate::{
         Error, TailscaleNodeJson, TailscaleStatusJson, null_as_empty,
     },
     source_loops::poll_loop,
-    system_protocol_clients::shell_command_output,
+    system_protocol_clients::command_availability::program_availability,
 };
 
 const TAILSCALE_INBOUND_ACCESS_POLLING: Duration = Duration::from_mins(1);
@@ -301,17 +304,17 @@ impl Source for TailscaleInboundAccessSource {
     const NAME: &'static str = "Tailscale packet filter";
 
     fn gate(&self) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
-        stream::once(shell_command_output::program_availability("tailscale")).map(|availability| {
-            match availability {
+        stream::once(ready(program_availability("tailscale"))).map(
+            |availability| match availability {
                 Availability::Available => Ok(()),
                 Availability::Unavailable => {
-                    Err(Error::Command(shell_command_output::Error::NotInstalled {
+                    Err(Error::Command(finished_commands::Error::NotInstalled {
                         program: "tailscale".to_owned(),
                     }))
                 }
                 .map(|_: TailscaleInboundAccess| ()),
-            }
-        })
+            },
+        )
     }
 
     fn read_values(
@@ -336,8 +339,20 @@ impl PolledSource for TailscaleInboundAccessSource {
         &self,
         _poll_state: &mut (),
     ) -> Result<TailscaleInboundAccess, Self::SourceError> {
-        let status_json = shell_command_output::output("tailscale", &["status", "--json"]).await?;
-        let netmap_json = shell_command_output::output("tailscale", &["debug", "netmap"]).await?;
+        let status_json = successful_stdout(
+            "tailscale",
+            Command::new("tailscale")
+                .args(["status", "--json"])
+                .output()
+                .await,
+        )?;
+        let netmap_json = successful_stdout(
+            "tailscale",
+            Command::new("tailscale")
+                .args(["debug", "netmap"])
+                .output()
+                .await,
+        )?;
         TailscaleInboundAccess::parsed_status_netmap(&status_json, &netmap_json)
     }
 }

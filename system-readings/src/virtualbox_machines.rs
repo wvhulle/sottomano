@@ -1,11 +1,13 @@
 use std::{
     env,
     path::{Path, PathBuf},
+    process::Command,
     time::{Duration, SystemTime},
 };
 
 use bytesize::ByteSize;
 use futures::Stream;
+use sottomano_app_integration::finished_commands::{self, successful_stdout};
 use sottomano_system_ids::ProcessId;
 
 use crate::{
@@ -15,7 +17,6 @@ use crate::{
     source_loops::poll_loop,
     system_protocol_clients::{
         procfs_process_scan::{ScannedProcess, program_stem, readable_text, scan_processes},
-        shell_command_output::{self, blocking},
         sysfs_attribute_reads::FileReadError,
     },
 };
@@ -165,9 +166,14 @@ fn listed_machine(scanned: &ScannedProcess) -> Option<VirtualBoxMachineListing> 
 }
 
 fn registered_machines() -> Vec<RegisteredVirtualBoxMachine> {
-    match blocking::output(VIRTUALBOX_MANAGER_PROGRAM, &["list", "vms"]) {
+    match successful_stdout(
+        VIRTUALBOX_MANAGER_PROGRAM,
+        Command::new(VIRTUALBOX_MANAGER_PROGRAM)
+            .args(["list", "vms"])
+            .output(),
+    ) {
         Ok(machine_list) => parsed_machine_list(&machine_list),
-        Err(shell_command_output::Error::NotInstalled { .. }) => Vec::new(),
+        Err(finished_commands::Error::NotInstalled { .. }) => Vec::new(),
         Err(list_failure) => {
             tracing::debug!(%list_failure, "registered VirtualBox machines unreadable");
             Vec::new()

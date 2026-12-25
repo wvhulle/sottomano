@@ -110,7 +110,7 @@ impl CompositorBackend for SwayBackend {
                 None => None,
             };
             match SwayCommand::new(&request, |_| workspace_name.clone()) {
-                SwayCommand::Launch(command) => launch_in_user_service(&command).await,
+                SwayCommand::Launch(launch) => launch_in_user_service(&launch).await,
                 SwayCommand::Unsupported => Err(CompositorRequestFailure::Unsupported {
                     request: format!("{request:?}"),
                     compositor: "sway",

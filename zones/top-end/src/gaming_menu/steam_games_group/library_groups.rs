@@ -3,6 +3,7 @@ use iced::{
     Alignment, Element, Subscription,
     widget::{Row, row},
 };
+use sottomano_compositor_model::program_launches::ProgramLaunch;
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{
         DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, PanelItem,
@@ -11,13 +12,13 @@ use sottomano_panel_nodes::group_indicators::{
     row_selection::RowSelection,
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::logged_failure_task, clock::Clock},
+    background_runtime::clock::Clock,
     hover_cards::latest_source_value::LatestSourceValue,
     icon_catalog::drawable_icon_catalog::IconCatalog,
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::menu_row_metrics::menu_metrics,
 };
-use sottomano_system_commands::steam_client_pages::{SteamClientPage, open_steam_client_page};
+use sottomano_system_commands::steam_client_pages::SteamClientPage;
 use sottomano_system_readings::steam_client_files::steam_log_lines::SteamAppId;
 use sottomano_toml_config::Config;
 
@@ -69,11 +70,7 @@ impl From<NodeStateMessage> for SteamGameMessage {
 }
 
 fn opened_page(page: SteamClientPage) -> NodeAction<SteamGameMessage> {
-    logged_failure_task(
-        format!("open Steam page {page:?}"),
-        open_steam_client_page(page),
-    )
-    .into()
+    ProgramLaunch::from(page).into()
 }
 
 impl SteamGame {

@@ -1,6 +1,9 @@
 use std::{collections::BTreeSet, error::Error, fmt};
 
-use crate::compositor_ids::{WindowId, WorkspaceId};
+use crate::{
+    compositor_ids::{WindowId, WorkspaceId},
+    program_launches::ProgramLaunch,
+};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CompositorRequest {
@@ -36,7 +39,7 @@ pub enum CompositorRequest {
     ToggleOverview,
     MaximizeFocused,
     CenterFocused,
-    Spawn(Vec<String>),
+    Spawn(ProgramLaunch),
     PowerOffMonitors,
     Quit,
     ReloadConfig,
@@ -70,6 +73,12 @@ pub enum CompositorRequestFailure {
     WorkspaceGone {
         request: String,
     },
+    ProgramMissing {
+        program: String,
+    },
+    DirectoryMissing {
+        directory: String,
+    },
 }
 
 impl CompositorRequestFailure {
@@ -88,6 +97,10 @@ impl CompositorRequestFailure {
             CompositorRequestFailure::WorkspaceGone { .. } => {
                 "The workspace closed before the request reached the compositor"
             }
+            CompositorRequestFailure::ProgramMissing { .. } => "Could not open a program",
+            CompositorRequestFailure::DirectoryMissing { .. } => {
+                "Could not open a program in its directory"
+            }
         }
     }
 
@@ -98,6 +111,10 @@ impl CompositorRequestFailure {
             | CompositorRequestFailure::Unreachable { reason, .. } => reason,
             CompositorRequestFailure::Unsupported { compositor, .. } => compositor,
             CompositorRequestFailure::WorkspaceGone { .. } => "the compositor no longer lists it",
+            CompositorRequestFailure::ProgramMissing { .. } => {
+                "not installed, or not on the bar's PATH"
+            }
+            CompositorRequestFailure::DirectoryMissing { .. } => "the directory does not exist",
         }
     }
 
@@ -108,6 +125,8 @@ impl CompositorRequestFailure {
             | CompositorRequestFailure::Unreachable { request, .. }
             | CompositorRequestFailure::Unsupported { request, .. }
             | CompositorRequestFailure::WorkspaceGone { request } => request,
+            CompositorRequestFailure::ProgramMissing { program } => program,
+            CompositorRequestFailure::DirectoryMissing { directory } => directory,
         }
     }
 }

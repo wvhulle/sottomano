@@ -11,6 +11,7 @@ use futures::{Stream, StreamExt};
 use rustix::process::Signal;
 use serde::Deserialize;
 use serde_with::{DisplayFromStr, serde_as};
+use sottomano_compositor_model::program_launches::ProgramLaunch;
 use sottomano_system_ids::ProcessId;
 use sottomano_toml_config::severity::Severity;
 use systemd::journal::{Journal, OpenOptions};
@@ -207,16 +208,12 @@ pub enum CoredumpInspection {
 
 impl CoredumpEntry {
     #[must_use]
-    pub fn coredumpctl_args(&self, inspection: CoredumpInspection) -> Vec<String> {
+    pub fn coredumpctl_launch(&self, inspection: CoredumpInspection) -> ProgramLaunch {
         let verb = match inspection {
             CoredumpInspection::Info => "info",
             CoredumpInspection::Debug => "debug",
         };
-        vec![
-            "coredumpctl".to_owned(),
-            verb.to_owned(),
-            self.pid.to_string(),
-        ]
+        ProgramLaunch::new("coredumpctl", [verb.to_owned(), self.pid.to_string()])
     }
 
     #[must_use]

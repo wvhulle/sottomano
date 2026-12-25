@@ -1,6 +1,8 @@
-use std::{env, path::PathBuf};
+use std::{env, future::ready, path::PathBuf};
 
 use futures::{Stream, StreamExt, stream};
+use sottomano_app_integration::finished_commands::{self, successful_stdout};
+use tokio::process::Command;
 
 use crate::{
     ReadCadence, Source,
@@ -8,8 +10,8 @@ use crate::{
     screen_brightness_color::solar_switch_schedule::ColorMode,
     source_loops::ChangeTriggerStreams,
     system_protocol_clients::{
+        command_availability::{WatchedCommandError, program_availability},
         inotify_directory_changes::{WatchTarget, changes},
-        shell_command_output::{self, WatchedCommandError},
     },
 };
 
@@ -28,18 +30,16 @@ impl Source for DarkModeSource {
     const NAME: &'static str = "Color scheme";
 
     fn gate(&self) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
-        stream::once(shell_command_output::program_availability("umbra")).map(|availability| {
-            match availability {
-                Availability::Available => Ok(()),
-                Availability::Unavailable => {
-                    Err(WatchedCommandError::Command(
-                        shell_command_output::Error::NotInstalled {
-                            program: "umbra".to_owned(),
-                        },
-                    ))
-                }
-                .map(|_: DarkMode| ()),
+        stream::once(ready(program_availability("umbra"))).map(|availability| match availability {
+            Availability::Available => Ok(()),
+            Availability::Unavailable => {
+                Err(WatchedCommandError::Command(
+                    finished_commands::Error::NotInstalled {
+                        program: "umbra".to_owned(),
+                    },
+                ))
             }
+            .map(|_: DarkMode| ()),
         })
     }
 
@@ -58,7 +58,7 @@ impl Source for DarkModeSource {
 
 impl DarkMode {
     async fn read() -> Result<Self, WatchedCommandError> {
-        let mode = shell_command_output::output("umbra", &["get"]).await?;
+        let mode = successful_stdout("umbra", Command::new("umbra").args(["get"]).output().await)?;
         Ok(DarkMode {
             color_mode: match mode.trim() {
                 "dark" => ColorMode::Dark,

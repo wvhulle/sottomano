@@ -1,0 +1,10 @@
+id: no-command-wrappers
+valid:
+  - "async fn status() { Command::new(\"tailscale\").arg(\"status\").output().await; }"
+  - "fn listing(mount_point: &Path) { Command::new(BCACHEFS_PROGRAM).arg(mount_point).output(); }"
+  - "async fn change(run_change: RunChange) { let lxc_program = run_change.program(); Command::new(lxc_program).output().await; }"
+  - "fn launch(program: &str) -> ProgramLaunch { ProgramLaunch::new(program, []) }"
+invalid:
+  - "async fn output(program: &str, arguments: &[&str]) { Command::new(program).args(arguments).output().await; }"
+  - "fn run(program: &str) { std::process::Command::new(program).status(); }"
+  - "async fn run(program: &str) { let finished = async { tokio::process::Command::new(program).output().await }; }"

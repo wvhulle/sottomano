@@ -3,7 +3,7 @@ use std::{borrow::Cow, cmp::Reverse, collections::HashMap};
 use freedesktop_desktop_entry::DesktopEntry;
 use sottomano_compositor_model::{
     compositor_ids::WindowId, compositor_window_facts::WindowAppId,
-    compositor_window_state::CompositorWindow,
+    compositor_window_state::CompositorWindow, program_launches::ProgramLaunch,
 };
 
 use super::desktop_entries::DesktopEntries;
@@ -97,7 +97,7 @@ pub struct LaunchableApp {
     pub name: String,
     pub description: AppDescription,
     pub category: AppCategory,
-    pub launch_command: Vec<String>,
+    pub launch: ProgramLaunch,
     pub launch_surface: LaunchSurface,
 }
 
@@ -139,13 +139,19 @@ impl LaunchableApp {
                 .into_iter()
                 .find_map(AppCategory::registered_main_category)
                 .unwrap_or(AppCategory::Other),
-            launch_command: entry
+            launch: entry
                 .parse_exec()
                 .inspect_err(|exec_failure| {
                     tracing::warn!(entry = %entry.id(), error = %exec_failure, "app catalog: invalid Exec");
                 })
                 .ok()
-                .filter(|command| !command.is_empty())?,
+                .and_then(|command_line| {
+                    ProgramLaunch::try_from(command_line)
+                        .inspect_err(|launch_failure| {
+                            tracing::warn!(entry = %entry.id(), error = %launch_failure, "app catalog: empty Exec");
+                        })
+                        .ok()
+                })?,
             launch_surface: if entry.terminal() {
                 LaunchSurface::Terminal
             } else {

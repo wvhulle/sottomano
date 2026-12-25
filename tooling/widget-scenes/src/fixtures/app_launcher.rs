@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use corredo::popovers::NestedMenuAction;
-use sottomano_compositor_model::compositor_ids::WindowId;
+use sottomano_compositor_model::{compositor_ids::WindowId, program_launches::ProgramLaunch};
 use sottomano_panel_menus::indicator_group_interaction::IndicatorGroupInteraction;
 use sottomano_panel_nodes::{
     app_launcher_menu::{
@@ -243,7 +243,7 @@ fn long_utility_app(app_id: &str) -> LaunchableApp {
         name: app_id.to_owned(),
         description: AppDescription::Undescribed,
         category: AppCategory::Utility,
-        launch_command: vec![app_id.to_owned()],
+        launch: ProgramLaunch::new(app_id, []),
         launch_surface: LaunchSurface::Graphical,
     }
 }
@@ -266,7 +266,7 @@ fn launchable_app(app: &CatalogApp) -> LaunchableApp {
         name: app.name.to_owned(),
         description: AppDescription::Described(app.description.to_owned()),
         category: app.category,
-        launch_command: vec![app.app_id.to_owned()],
+        launch: ProgramLaunch::new(app.app_id, []),
         launch_surface: LaunchSurface::Graphical,
     }
 }

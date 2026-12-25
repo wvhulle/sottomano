@@ -1,10 +1,10 @@
-use sottomano_system_readings::system_protocol_clients::shell_command_output;
+use wl_clipboard_rs::copy::{Error, MimeType, Options, Source};
 
-const COPY_PROGRAM: &str = "wl-copy";
-
-pub fn write(text: &str) -> Result<(), shell_command_output::Error> {
+pub fn write(text: &str) -> Result<(), Error> {
     if text.is_empty() {
         return Ok(());
     }
-    shell_command_output::blocking::run(COPY_PROGRAM, &["--trim-newline", "--", text])
+    let mut copy_options = Options::new();
+    copy_options.trim_newline(true);
+    copy_options.copy(Source::Bytes(text.as_bytes().into()), MimeType::Text)
 }

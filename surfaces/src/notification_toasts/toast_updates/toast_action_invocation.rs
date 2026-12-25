@@ -118,7 +118,6 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
                 | ToastId::ChangeAnnouncement(_)
                 | ToastId::CompositorFailure(_)
                 | ToastId::ChangeWatchFailure(_)
-                | ToastId::MissingTerminal(_)
                 | ToastId::ShellNotice(_)
                 | ToastId::FinishedCommand { .. } => Task::none(),
             },

@@ -36,7 +36,7 @@ use sottomano_toml_config::Config;
 pub use self::family_member::{FamilyMemberMessage, FamilyMemberRow, FamilyReadings, MemberLabel};
 use super::{
     reconciled_rows::reconciled_rows,
-    row_power::{PowerHints, RowPower},
+    row_power::{PowerHints, RowPower, power_change_task},
 };
 
 pub trait ContainerFamily: Debug + Clone + Send + Sized + 'static {
@@ -107,13 +107,14 @@ pub trait ContainerFamily: Debug + Clone + Send + Sized + 'static {
         request: Self::PowerRequest,
     ) -> impl Future<Output = Result<(), GuestPowerError>> + Send + 'static;
 
-    fn start(
-        request: Self::PowerRequest,
-    ) -> impl Future<Output = Result<(), GuestPowerError>> + Send + 'static {
-        ready(Err(GuestPowerError::StartUnsupported {
-            group_name: Self::FAMILY.title(),
-            request: format!("{request:?}"),
-        }))
+    fn start(request: Self::PowerRequest) -> NodeAction<FamilyMemberMessage> {
+        NodeAction::Run(power_change_task(
+            ready(Err(GuestPowerError::StartUnsupported {
+                group_name: Self::FAMILY.title(),
+                request: format!("{request:?}"),
+            })),
+            FamilyMemberMessage::PowerRefused,
+        ))
     }
 }
 

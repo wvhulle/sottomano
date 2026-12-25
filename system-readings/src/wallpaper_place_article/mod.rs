@@ -11,9 +11,12 @@ use std::{
 use futures::{Stream, StreamExt, TryFutureExt, future::ready, stream};
 use futures_rx::RxExt;
 use inotify::{Event, EventMask, Inotify, WatchDescriptor, WatchMask, Watches};
+use sottomano_app_integration::finished_commands::{self, successful_stdout};
+use tokio::process::Command;
 
 use crate::{
-    backing_service_availability::Availability, system_protocol_clients::shell_command_output,
+    backing_service_availability::Availability,
+    system_protocol_clients::command_availability::program_availability,
 };
 
 const EVENT_BUFFER_BYTES: usize = 1024;
@@ -35,9 +38,9 @@ pub enum DisplayedWallpaper {
     NoImageFile,
 }
 
-pub fn displayed()
--> impl Stream<Item = Result<DisplayedWallpaper, shell_command_output::Error>> + Send {
-    let watched = watch().map_err(|failure| shell_command_output::Error::Spawn {
+pub fn displayed() -> impl Stream<Item = Result<DisplayedWallpaper, finished_commands::Error>> + Send
+{
+    let watched = watch().map_err(|failure| finished_commands::Error::Spawn {
         program: "wallpaper watch".to_owned(),
         detail: failure.to_string(),
     });
@@ -45,7 +48,7 @@ pub fn displayed()
 }
 
 fn watch()
--> io::Result<impl Stream<Item = Result<DisplayedWallpaper, shell_command_output::Error>> + Send> {
+-> io::Result<impl Stream<Item = Result<DisplayedWallpaper, finished_commands::Error>> + Send> {
     let Some(base) = cache_base() else {
         return Err(io::Error::new(
             io::ErrorKind::NotFound,
@@ -73,7 +76,7 @@ fn watch()
             stream::once(async move {
                 match lookup {
                     Ok(lookup) => wallpaper_path(lookup).await,
-                    Err(watch_failure) => Err(shell_command_output::Error::Spawn {
+                    Err(watch_failure) => Err(finished_commands::Error::Spawn {
                         program: "wallpaper watch".to_owned(),
                         detail: watch_failure.to_string(),
                     }),
@@ -174,7 +177,7 @@ impl CacheLayout {
 
 async fn wallpaper_path(
     lookup: WallpaperLookup,
-) -> Result<DisplayedWallpaper, shell_command_output::Error> {
+) -> Result<DisplayedWallpaper, finished_commands::Error> {
     match lookup {
         WallpaperLookup::Cached(path) => Ok(DisplayedWallpaper::ImageFile(path)),
         WallpaperLookup::QueryDaemon => displayed_wallpaper().await,
@@ -205,10 +208,10 @@ fn version_directories(root: &Path) -> Vec<PathBuf> {
         .collect()
 }
 
-async fn displayed_wallpaper() -> Result<DisplayedWallpaper, shell_command_output::Error> {
+async fn displayed_wallpaper() -> Result<DisplayedWallpaper, finished_commands::Error> {
     let mut failure = None;
     for daemon in WALLPAPER_DAEMONS {
-        match shell_command_output::output(daemon, &["query"]).await {
+        match successful_stdout(daemon, Command::new(daemon).args(["query"]).output().await) {
             Ok(queried) => {
                 return Ok(
                     shown_image(&queried).map_or(DisplayedWallpaper::NoImageFile, |path| {
@@ -216,20 +219,21 @@ async fn displayed_wallpaper() -> Result<DisplayedWallpaper, shell_command_outpu
                     }),
                 );
             }
-            Err(shell_command_output::Error::NotInstalled { .. }) => {}
+            Err(finished_commands::Error::NotInstalled { .. }) => {}
             Err(error) => failure = Some(error),
         }
     }
     Err(
-        failure.unwrap_or_else(|| shell_command_output::Error::NotInstalled {
+        failure.unwrap_or_else(|| finished_commands::Error::NotInstalled {
             program: WALLPAPER_DAEMONS.join(" or "),
         }),
     )
 }
 
-pub async fn daemon_availability() -> Availability {
+#[must_use]
+pub fn daemon_availability() -> Availability {
     for daemon in WALLPAPER_DAEMONS {
-        if shell_command_output::program_availability(daemon).await == Availability::Available {
+        if program_availability(daemon) == Availability::Available {
             return Availability::Available;
         }
     }

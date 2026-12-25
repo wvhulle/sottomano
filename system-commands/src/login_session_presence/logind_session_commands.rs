@@ -1,13 +1,14 @@
 use sottomano_compositor_model::compositor_requests::CompositorRequest;
 use sottomano_system_readings::{
     login_session_presence::{logind_manager, session_power_actions::SessionAction},
-    system_protocol_clients::{dbus_desktop_buses::SystemBus, shell_command_output},
+    system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
-use zbus::proxy::CacheProperties;
-use zbus_systemd::login1::ManagerProxy;
+use zbus::{Connection, proxy::CacheProperties};
+use zbus_systemd::{login1::ManagerProxy, systemd1};
 
 use crate::sink_write_errors::{BusWriteError, SessionActionError};
 
+const SHELL_UNIT: &str = "sottomano.service";
 const BOOT_LOADER_MENU_DEFAULT_TIMEOUT: u64 = 0;
 
 pub enum SessionActionRoute {
@@ -36,7 +37,18 @@ pub fn routed_session_action(session_action: SessionAction) -> SessionActionRout
 }
 
 pub async fn restart_shell() -> Result<(), SessionActionError> {
-    shell_command_output::output("systemctl", &["--user", "restart", "sottomano.service"]).await?;
+    restart_shell_unit().await.map_err(BusWriteError::from)?;
+    Ok(())
+}
+
+async fn restart_shell_unit() -> zbus::Result<()> {
+    let session_bus = Connection::session().await?;
+    systemd1::ManagerProxy::builder(&session_bus)
+        .cache_properties(CacheProperties::No)
+        .build()
+        .await?
+        .restart_unit(SHELL_UNIT.to_owned(), "replace".to_owned())
+        .await?;
     Ok(())
 }
 

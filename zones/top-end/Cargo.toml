@@ -9,6 +9,7 @@ license.workspace = true
 workspace = true
 
 [dependencies]
+sottomano-app-integration = { path = "../../app-integration" }
 gamepad-steer-proxy.workspace = true
 sottomano-panel-nodes = { path = "../../panel-nodes" }
 sottomano-surfaces = { path = "../../surfaces" }

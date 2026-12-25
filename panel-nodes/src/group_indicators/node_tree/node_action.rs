@@ -1,5 +1,7 @@
 use iced::Task;
-use sottomano_compositor_model::compositor_requests::CompositorRequest;
+use sottomano_compositor_model::{
+    compositor_requests::CompositorRequest, program_launches::ProgramLaunch,
+};
 use sottomano_surfaces::{
     background_runtime::{background_work::logged_failure_task, terminal_command::TerminalCommand},
     hover_cards::{IndicatorKey, hover_card_body::shown_hover_card::AlertLine},
@@ -73,9 +75,13 @@ impl<Message: Send + 'static> NodeAction<Message> {
 
 impl<Message> From<TerminalCommand> for NodeAction<Message> {
     fn from(terminal: TerminalCommand) -> Self {
-        NodeAction::Shell(ShellRequest::CompositorLogged(CompositorRequest::from(
-            terminal,
-        )))
+        NodeAction::Shell(ShellRequest::Compositor(CompositorRequest::from(terminal)))
+    }
+}
+
+impl<Message> From<ProgramLaunch> for NodeAction<Message> {
+    fn from(launch: ProgramLaunch) -> Self {
+        NodeAction::Shell(ShellRequest::Compositor(CompositorRequest::Spawn(launch)))
     }
 }
 

@@ -10,6 +10,8 @@ use chrono::{DateTime, Local, NaiveDate, TimeDelta, Utc};
 use futures::Stream;
 use rust_decimal::Decimal;
 use serde::Deserialize;
+use sottomano_app_integration::finished_commands::{self, successful_stdout};
+use tokio::process::Command;
 
 use crate::{
     ai_usage_spend::{
@@ -22,9 +24,9 @@ use crate::{
     backing_service_availability::Availability,
     source_loops::{ChangeWatchFailure, RereadSchedule},
     system_protocol_clients::{
+        command_availability::program_availability,
         inotify_directory_changes::{WatchTarget, changes},
         json_decode_failures::JsonDecodeFailure,
-        shell_command_output::{self, program_availability},
     },
 };
 
@@ -73,7 +75,7 @@ pub fn monotonic_instant(moment: DateTime<Utc>) -> Instant {
 #[derive(Debug, Clone, thiserror::Error)]
 pub enum Error {
     #[error("{0}")]
-    Command(#[from] shell_command_output::Error),
+    Command(#[from] finished_commands::Error),
     #[error("unexpected output: {0}")]
     Decode(JsonDecodeFailure),
 }
@@ -225,8 +227,9 @@ impl DailyReport {
     }
 }
 
-pub async fn ccusage_availability() -> Availability {
-    program_availability(PROGRAM).await
+#[must_use]
+pub fn ccusage_availability() -> Availability {
+    program_availability(PROGRAM)
 }
 
 pub async fn recent(agent: Agent) -> Result<RecentUsage, Error> {
@@ -239,10 +242,27 @@ pub async fn recent(agent: Agent) -> Result<RecentUsage, Error> {
     Ok(report.recent(today))
 }
 
+const BACKGROUND_SCOPE_ARGUMENTS: [&str; 6] = [
+    "--user",
+    "--scope",
+    "--quiet",
+    "--collect",
+    "--slice=background.slice",
+    "--",
+];
+
 async fn report(agent: Agent, period: &'static str, since: &str) -> Result<String, Error> {
     let mut args = agent.report_args(period);
     args.extend(["--since", since, "--json"]);
-    Ok(shell_command_output::background_output(PROGRAM, &args).await?)
+    Ok(successful_stdout(
+        PROGRAM,
+        Command::new("systemd-run")
+            .args(BACKGROUND_SCOPE_ARGUMENTS)
+            .arg(PROGRAM)
+            .args(args)
+            .output()
+            .await,
+    )?)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

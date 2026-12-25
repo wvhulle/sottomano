@@ -1,8 +1,9 @@
 use std::{io, path::PathBuf};
 
 use rustix::io::Errno;
+use sottomano_app_integration::finished_commands::{self};
 use sottomano_system_ids::ProcessId;
-use sottomano_system_readings::system_protocol_clients::{http_json_client, shell_command_output};
+use sottomano_system_readings::system_protocol_clients::http_json_client;
 use tokio::task::JoinError;
 #[cfg(feature = "libvirt-domains")]
 use virt::error::Error as VirtError;
@@ -20,7 +21,7 @@ pub enum BusWriteError {
 #[derive(Debug, Clone, thiserror::Error)]
 pub enum GuestPowerError {
     #[error(transparent)]
-    Command(#[from] shell_command_output::Error),
+    Command(#[from] finished_commands::Error),
     #[error("{target}: {source}")]
     Http {
         target: String,
@@ -80,8 +81,6 @@ impl From<JoinError> for WorkerEnding {
 
 #[derive(Debug, Clone, thiserror::Error)]
 pub enum SessionActionError {
-    #[error(transparent)]
-    Command(#[from] shell_command_output::Error),
-    #[error("logind: {0}")]
-    Logind(#[from] BusWriteError),
+    #[error("systemd: {0}")]
+    ServiceManager(#[from] BusWriteError),
 }

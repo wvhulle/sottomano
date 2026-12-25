@@ -21,7 +21,7 @@ use sottomano_system_readings::{
         umbra_dark_mode::{DarkMode, DarkModeSource},
     },
     system_protocol_clients::{
-        dbus_desktop_buses::BusReadError, shell_command_output::WatchedCommandError,
+        command_availability::WatchedCommandError, dbus_desktop_buses::BusReadError,
         sysfs_attribute_reads::FileReadError,
     },
     voice_dictation_input::notulist_dbus_dictation::NotulistDictation,

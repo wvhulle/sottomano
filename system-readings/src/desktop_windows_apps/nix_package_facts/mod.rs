@@ -1,6 +1,7 @@
 use std::{
     collections::HashMap,
     fmt::{Display, Formatter, Result as FmtResult},
+    future::ready,
     path::PathBuf,
     time::{Duration, SystemTime},
 };
@@ -8,6 +9,8 @@ use std::{
 use bytesize::ByteSize;
 use futures::{Stream, StreamExt, stream};
 use serde::Deserialize;
+use sottomano_app_integration::finished_commands::{self, successful_stdout};
+use tokio::process::Command;
 
 use crate::{
     PolledSource, Source, SourcePresence,
@@ -18,7 +21,7 @@ use crate::{
         nix_store_packages::{LaunchPackaging, PackageVersion, StorePackage, launch_packaging},
         process_tree_inspection::{LaunchBinary, Watched, launch},
     },
-    system_protocol_clients::shell_command_output,
+    system_protocol_clients::command_availability::program_availability,
 };
 
 mod nixpkgs_meta_entry;
@@ -39,7 +42,7 @@ pub struct NixPackageFactsSource {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Error {
     OutsideStore,
-    Command(shell_command_output::Error),
+    Command(finished_commands::Error),
     Malformed,
     Interrupted,
 }
@@ -55,8 +58,8 @@ impl Display for Error {
     }
 }
 
-impl From<shell_command_output::Error> for Error {
-    fn from(error: shell_command_output::Error) -> Self {
+impl From<finished_commands::Error> for Error {
+    fn from(error: finished_commands::Error) -> Self {
         Error::Command(error)
     }
 }
@@ -162,14 +165,12 @@ impl Source for NixPackageFactsSource {
     const NAME: &'static str = "Nix";
 
     fn gate(&self) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
-        stream::once(shell_command_output::program_availability("nix")).map(|availability| {
-            match availability {
-                Availability::Available => Ok(()),
-                Availability::Unavailable => {
-                    Err(Error::Command(shell_command_output::Error::NotInstalled {
-                        program: "nix".to_owned(),
-                    }))
-                }
+        stream::once(ready(program_availability("nix"))).map(|availability| match availability {
+            Availability::Available => Ok(()),
+            Availability::Unavailable => {
+                Err(Error::Command(finished_commands::Error::NotInstalled {
+                    program: "nix".to_owned(),
+                }))
             }
         })
     }
@@ -229,10 +230,15 @@ impl InstalledPackage {
             .expect("nix store path names are ascii")
             .to_owned();
         let info = path_info(&root).await?;
-        let path_count = shell_command_output::output("nix", &["path-info", "-r", &root])
-            .await?
-            .lines()
-            .count();
+        let path_count = successful_stdout(
+            "nix",
+            Command::new("nix")
+                .args(["path-info", "-r", &root])
+                .output()
+                .await,
+        )?
+        .lines()
+        .count();
         let nixpkgs = nixpkgs_listing(&package, &root, &key.nixos_flake).await;
         Ok(Self {
             closure: ClosureFacts {
@@ -284,11 +290,13 @@ fn hovered_package(watched: &Watched) -> Result<StorePackage, Error> {
 }
 
 async fn path_info(root: &str) -> Result<PathInfo, Error> {
-    let raw = shell_command_output::output(
+    let raw = successful_stdout(
         "nix",
-        &["path-info", "--json", "--json-format", "1", "-S", root],
-    )
-    .await?;
+        Command::new("nix")
+            .args(["path-info", "--json", "--json-format", "1", "-S", root])
+            .output()
+            .await,
+    )?;
     let mut infos: HashMap<String, PathInfo> =
         serde_json::from_str(&raw).map_err(|_| Error::Malformed)?;
     infos.remove(root).ok_or(Error::Malformed)
@@ -330,8 +338,7 @@ async fn upstream_state(package: &StorePackage, root: &str, branch: &str) -> Ups
 impl From<Error> for SourcePresence {
     fn from(failure: Error) -> Self {
         match failure {
-            Error::OutsideStore
-            | Error::Command(shell_command_output::Error::NotInstalled { .. }) => {
+            Error::OutsideStore | Error::Command(finished_commands::Error::NotInstalled { .. }) => {
                 SourcePresence::Absent
             }
             _ => SourcePresence::Present,

@@ -5,8 +5,9 @@ use sottomano_system_ids::ProcessId;
 
 use super::{
     ListedTitle, TerminalWindow, TerminalWindowHandle, TerminalWindowKey,
-    child_environment_variable, cli_output, shell_sessions, terminal_executable,
+    child_environment_variable, shell_sessions, terminal_executable,
 };
+use crate::finished_commands::successful_stdout;
 
 pub(super) const WEZTERM_APP_ID: &str = "org.wezfurlong.wezterm";
 
@@ -67,20 +68,23 @@ fn shown_panes(panes: Vec<WeztermPane>) -> Vec<ShownWeztermPane> {
         .collect()
 }
 
-fn wezterm_cli_output(wezterm_pid: ProcessId, cli_arguments: &[&str]) -> io::Result<Vec<u8>> {
+fn wezterm_cli_output(wezterm_pid: ProcessId, cli_arguments: &[&str]) -> io::Result<String> {
     let socket = child_environment_variable(wezterm_pid, OsStr::new(SOCKET_VARIABLE))
         .ok_or_else(|| io::Error::other("wezterm exposes no unix socket to its shells"))?;
-    cli_output(
+    successful_stdout(
+        CLI_BINARY,
         Command::new(terminal_executable(wezterm_pid)?.with_file_name(CLI_BINARY))
             .env(SOCKET_VARIABLE, socket)
             .args(["cli", "--no-auto-start"])
-            .args(cli_arguments),
+            .args(cli_arguments)
+            .output(),
     )
+    .map_err(io::Error::other)
 }
 
 fn list_panes(wezterm_pid: ProcessId) -> io::Result<Vec<WeztermPane>> {
     let listing = wezterm_cli_output(wezterm_pid, &["list", "--format", "json"])?;
-    Ok(serde_json::from_slice(&listing)?)
+    Ok(serde_json::from_str(&listing)?)
 }
 
 pub(super) fn activate_pane_running(

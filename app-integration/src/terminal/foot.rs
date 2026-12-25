@@ -3,7 +3,8 @@ use std::{io, path::Path, process::Command};
 use procfs::process::Process;
 use sottomano_system_ids::ProcessId;
 
-use super::{WindowOpening, cli_output, terminal_executable};
+use super::{WindowOpening, terminal_executable};
+use crate::finished_commands::successful_stdout;
 
 pub(super) const FOOT_APP_ID: &str = "foot";
 pub(super) const FOOT_PROGRAM: &str = "foot";
@@ -53,11 +54,14 @@ pub(super) fn open_window(
             client.arg(format!("--server-socket={socket}"));
         }
     }
-    cli_output(
+    successful_stdout(
+        CLIENT_BINARY,
         client
             .args(["--no-wait", "--working-directory"])
-            .arg(working_directory),
-    )?;
+            .arg(working_directory)
+            .output(),
+    )
+    .map_err(io::Error::other)?;
     Ok(WindowOpening::JoinedRunningTerminal)
 }
 

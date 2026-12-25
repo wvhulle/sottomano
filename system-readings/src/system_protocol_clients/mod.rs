@@ -1,4 +1,5 @@
 pub mod bus_connection_lifecycle;
+pub mod command_availability;
 pub mod dbus_change_signals;
 pub mod dbus_desktop_buses;
 pub mod http_json_client;
@@ -10,7 +11,6 @@ pub mod pidfd_process_exits;
 pub mod procfs_process_ancestry;
 pub mod procfs_process_scan;
 pub mod procfs_process_tree;
-pub mod shell_command_output;
 pub mod sysfs_attribute_reads;
 pub mod sysfs_cgroup_memory;
 pub mod text_field_records;

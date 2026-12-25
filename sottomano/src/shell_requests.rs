@@ -8,6 +8,7 @@ use sottomano_bottom_end_zone::{
 };
 use sottomano_compositor_model::{
     compositor_backend::CompositorBackend, compositor_requests::CompositorRequest,
+    program_launches::ProgramLaunch,
 };
 use sottomano_panel_menus::panel_menus::{
     menu_routing::PanelMenusMessage, theme_adoption::ThemeAdoption,
@@ -27,10 +28,6 @@ use sottomano_surfaces::background_runtime::{
     layer_surfaces::{ActivationTokenOutcome, activation_token_request},
 };
 use sottomano_system_commands::desktop_windows_apps::status_notifier_tray_activation::TrayCommand;
-use sottomano_system_readings::{
-    blocking_background_work::blocking,
-    system_protocol_clients::shell_command_output::blocking::run,
-};
 
 use crate::{desktop_shell::DesktopShell, shell_message::Message};
 
@@ -173,12 +170,10 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
     pub(crate) fn open_url(&mut self, url: String) -> Task<Message> {
         Task::batch([
             self.dismiss_popups(),
-            Task::future(blocking("open url", move || {
-                if let Err(open_failure) = run("xdg-open", &[&url]) {
-                    tracing::warn!(%url, error = %open_failure, "cannot open url");
-                }
-            }))
-            .discard(),
+            compositor_request(
+                &self.compositor_backend,
+                CompositorRequest::Spawn(ProgramLaunch::new("xdg-open", [url])),
+            ),
         ])
     }
 

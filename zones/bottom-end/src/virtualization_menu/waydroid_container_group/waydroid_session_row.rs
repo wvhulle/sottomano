@@ -33,7 +33,7 @@ use sottomano_surfaces::{
 };
 use sottomano_system_commands::{
     sink_write_errors::GuestPowerError,
-    waydroid_container::{start_waydroid_session, stop_waydroid_session},
+    waydroid_container::{stop_waydroid_session, waydroid_session_launch},
 };
 use sottomano_system_readings::waydroid_container::{
     SessionLcdDensity, SessionUserName, WaydroidState,
@@ -182,16 +182,13 @@ impl PanelNode for WaydroidSessionRow {
         parent_state: Self::ParentState<'_>,
     ) -> NodeAction<WaydroidSessionMessage> {
         match message {
-            WaydroidSessionMessage::Pressed(position) => NodeAction::Run(match position {
-                SwitchPosition::On => power_change_task(
+            WaydroidSessionMessage::Pressed(position) => match position {
+                SwitchPosition::On => NodeAction::Run(power_change_task(
                     stop_waydroid_session(),
                     WaydroidSessionMessage::SessionRefused,
-                ),
-                SwitchPosition::Off => power_change_task(
-                    start_waydroid_session(),
-                    WaydroidSessionMessage::SessionRefused,
-                ),
-            }),
+                )),
+                SwitchPosition::Off => waydroid_session_launch().into(),
+            },
             WaydroidSessionMessage::SessionRefused(refusal) => {
                 tracing::warn!(error = %refusal, "waydroid session change refused");
                 NodeAction::None

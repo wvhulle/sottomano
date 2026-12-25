@@ -1,0 +1,26 @@
+id: no-command-wrappers
+language: rust
+severity: error
+message: "`Command::new($PROGRAM)` runs whatever program its caller names, which makes this function another way to spawn."
+labels:
+  PROGRAM:
+    style: primary
+    message: this parameter chooses the program
+note: Build the Command where the program is known and check its result with successful_stdout from finished_commands. A program that stays open for the user is a CompositorRequest::Spawn(ProgramLaunch).
+rule:
+  pattern: $COMMAND::new($PROGRAM)
+  inside:
+    kind: function_item
+    stopBy: end
+    has:
+      field: parameters
+      has:
+        kind: parameter
+        has:
+          field: pattern
+          pattern: $PROGRAM
+constraints:
+  PROGRAM:
+    kind: identifier
+  COMMAND:
+    regex: "(^|::)Command$"

@@ -1,6 +1,7 @@
 use sottomano_compositor_model::{
     compositor_ids::WorkspaceId,
     compositor_requests::{CompositorRequest, FocusFollow},
+    program_launches::ProgramLaunch,
 };
 use swayipc_types::{CommandType, Fallible, Workspace};
 
@@ -8,7 +9,7 @@ use crate::{sway_ipc_connection::SwayIpcConnection, sway_ipc_events::SwayNodeId}
 
 pub(crate) enum SwayCommand {
     Text(String),
-    Launch(Vec<String>),
+    Launch(ProgramLaunch),
     Unsupported,
 }
 
@@ -61,7 +62,7 @@ impl SwayCommand {
             CompositorRequest::PowerOffMonitors => text("output * power off".to_owned()),
             CompositorRequest::Quit => text("exit".to_owned()),
             CompositorRequest::ReloadConfig => text("reload".to_owned()),
-            CompositorRequest::Spawn(command) => SwayCommand::Launch(command.clone()),
+            CompositorRequest::Spawn(launch) => SwayCommand::Launch(launch.clone()),
             CompositorRequest::MoveWorkspaceToIndex { .. }
             | CompositorRequest::MoveNamedWorkspaceToIndex { .. }
             | CompositorRequest::MoveFocusedColumnToIndex(_)

@@ -27,6 +27,17 @@ One diagram per flow. Building and testing is in [Development](development.md).
 
 Only the shell crate depends on a compositor backend.
 
+## Starting programs
+
+| The program | How to start it |
+|---|---|
+| finishes and gives a result | a plain `Command`, checked with `successful_stdout` |
+| stays open for the user | `CompositorRequest::Spawn(ProgramLaunch)` |
+
+Everything the shell starts itself runs in the control group of
+`sottomano.service` and is stopped with it. A program that stays open has to be
+started by the compositor or by the user's service manager instead.
+
 ## Startup
 
 A data source becomes a subscription that yields messages while a reading it

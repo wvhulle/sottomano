@@ -1,6 +1,7 @@
 use iced::Subscription;
-use sottomano_panel_nodes::group_indicators::process_usage_cells::{
-    approximate_memory_text, uptime_entry,
+use sottomano_panel_nodes::group_indicators::{
+    node_tree::NodeAction,
+    process_usage_cells::{approximate_memory_text, uptime_entry},
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -15,7 +16,7 @@ use sottomano_surfaces::{
 };
 use sottomano_system_commands::{
     sink_write_errors::GuestPowerError,
-    virtualbox_machines::{press_virtualbox_power_button, start_virtualbox_machine},
+    virtualbox_machines::{press_virtualbox_power_button, virtualbox_machine_launch},
 };
 use sottomano_system_readings::{
     Source,
@@ -31,7 +32,8 @@ use sottomano_system_readings::{
 
 use crate::virtualization_menu::{
     container_family_group::{
-        ContainerFamily, ContainerFamilyGroup, ContainerFamilyMessage, MemberLabel,
+        ContainerFamily, ContainerFamilyGroup, ContainerFamilyMessage, FamilyMemberMessage,
+        MemberLabel,
     },
     row_power::{PowerHints, RowPower},
 };
@@ -256,7 +258,7 @@ impl ContainerFamily for VirtualBoxFamily {
         press_virtualbox_power_button(&machine_reference).await
     }
 
-    async fn start(machine_uuid: String) -> Result<(), GuestPowerError> {
-        start_virtualbox_machine(&machine_uuid).await
+    fn start(machine_uuid: String) -> NodeAction<FamilyMemberMessage> {
+        virtualbox_machine_launch(machine_uuid).into()
     }
 }

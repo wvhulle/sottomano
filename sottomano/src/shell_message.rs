@@ -1,4 +1,4 @@
-use std::{collections::HashMap, path::PathBuf, sync::Arc};
+use std::{collections::HashMap, sync::Arc};
 
 use iced::{Vector, time::Instant, window::Id};
 use iced_exwlshell::{actions::RegionActionCB, to_layer_message};
@@ -76,7 +76,6 @@ pub enum Message {
     Compositor(CompositorUpdate),
     WindowPairingRefreshed(PairingRefresh),
     ShellIntegration(ShellIntegrationEvent),
-    TerminalProgramMissing(PathBuf),
     Redraw,
     WindowClosed(Id),
     SurfacePressed(Id),

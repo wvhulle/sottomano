@@ -5,6 +5,7 @@ use corredo::{
     press_actions::MouseGesture,
 };
 use iced::Element;
+use sottomano_compositor_model::program_launches::ProgramLaunch;
 use sottomano_panel_nodes::group_indicators::node_tree::{
     CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction,
     NodeGesture, NodeGestures, NodeStateMessage, PanelItem, PanelNode,
@@ -212,11 +213,10 @@ impl PanelNode for LimitedCgroupRow {
         match message {
             LimitedCgroupMessage::Pressed => TerminalCommand::running(
                 config,
-                [
-                    "systemd-cgtop".to_owned(),
-                    "--order=memory".to_owned(),
-                    self.cgroup.cgroup_path.clone(),
-                ],
+                ProgramLaunch::new(
+                    "systemd-cgtop",
+                    ["--order=memory".to_owned(), self.cgroup.cgroup_path.clone()],
+                ),
             )
             .into(),
             LimitedCgroupMessage::State(message) => self.state.update(message, parent_state),

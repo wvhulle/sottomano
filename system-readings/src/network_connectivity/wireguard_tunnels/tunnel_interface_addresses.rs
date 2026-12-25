@@ -1,15 +1,11 @@
 use futures::{Stream, StreamExt, TryFutureExt, TryStreamExt};
-use serde_json::Value as Json;
 
 use super::TunnelAddress;
 use crate::{
     ReadCadence, Source,
     network_connectivity::network_manager_proxies,
     source_loops::{ChangeTriggerStreams, ChangeWatchFailure},
-    system_protocol_clients::{
-        dbus_desktop_buses::SystemBus,
-        shell_command_output::{self, WatchedCommandError},
-    },
+    system_protocol_clients::dbus_desktop_buses::{BusReadError, SystemBus},
 };
 
 #[derive(Debug, Clone, Hash)]
@@ -20,7 +16,7 @@ pub struct TunnelAddressSource {
 
 impl Source for TunnelAddressSource {
     type Value = TunnelAddress;
-    type SourceError = WatchedCommandError;
+    type SourceError = BusReadError;
 
     const NAME: &'static str = "Tunnel address";
 
@@ -38,18 +34,18 @@ impl Source for TunnelAddressSource {
 
 async fn address_changes(
     watched: TunnelAddressSource,
-) -> Result<
-    impl Stream<Item = Result<TunnelAddress, WatchedCommandError>> + Send,
-    WatchedCommandError,
-> {
+) -> Result<impl Stream<Item = Result<TunnelAddress, BusReadError>> + Send, BusReadError> {
     let addressing =
         network_manager_proxies::changes(&watched.system_bus.connection, ADDRESSING_PROPERTIES)
             .await
             .map_err(ChangeWatchFailure::from)?
             .map_err(ChangeWatchFailure::from);
     Ok(addressing.triggered_rereads(move || {
-        let tunnel = watched.tunnel_name.clone();
-        async move { Ok(interface_ip(&tunnel).await) }
+        let TunnelAddressSource {
+            system_bus,
+            tunnel_name,
+        } = watched.clone();
+        async move { interface_address(&system_bus, &tunnel_name).await }
     }))
 }
 
@@ -58,27 +54,22 @@ const ADDRESSING_PROPERTIES: &[&str] = &[
     network_manager_proxies::IP4_CONFIG_PROPERTIES,
 ];
 
-async fn interface_ip(iface: &str) -> TunnelAddress {
-    let Ok(address_listing) =
-        shell_command_output::output("ip", &["-j", "-4", "addr", "show", iface])
-            .await
-            .inspect_err(|listing_error| {
-                tracing::debug!(%iface, error = %listing_error, "wireguard: cannot list addresses");
-            })
-    else {
-        return TunnelAddress::Unassigned;
+async fn interface_address(
+    system_bus: &SystemBus,
+    tunnel_name: &str,
+) -> Result<TunnelAddress, BusReadError> {
+    let tunnel_device = network_manager_proxies::devices(&system_bus.connection)
+        .await?
+        .into_iter()
+        .find(|device| device.interface == tunnel_name);
+    let Some(tunnel_device) = tunnel_device else {
+        return Ok(TunnelAddress::Unassigned);
     };
-    serde_json::from_str::<Json>(&address_listing)
-        .inspect_err(|parse_failure| {
-            tracing::warn!(%iface, error = %parse_failure, "wireguard: invalid address listing");
-        })
-        .ok()
-        .and_then(|json| {
-            let entry = json.as_array()?.first()?;
-            let addr = entry.get("addr_info")?.as_array()?.first()?;
-            let local = addr.get("local")?.as_str()?;
-            let prefix = addr.get("prefixlen").and_then(Json::as_u64).unwrap_or(32);
-            Some(format!("{local}/{prefix}"))
-        })
-        .map_or(TunnelAddress::Unassigned, TunnelAddress::Assigned)
+    let address =
+        network_manager_proxies::ip4_address(&system_bus.connection, &tunnel_device).await?;
+    Ok(
+        address.map_or(TunnelAddress::Unassigned, |prefixed_address| {
+            TunnelAddress::Assigned(prefixed_address.to_string())
+        }),
+    )
 }

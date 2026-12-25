@@ -137,10 +137,7 @@ impl<Family: ContainerFamily> PanelNode for FamilyMemberRow<Family> {
                 RowPower::SwitchedOn(request) | RowPower::Stoppable(request) => NodeAction::Run(
                     power_change_task(Family::stop(request), FamilyMemberMessage::PowerRefused),
                 ),
-                RowPower::SwitchedOff(request) => NodeAction::Run(power_change_task(
-                    Family::start(request),
-                    FamilyMemberMessage::PowerRefused,
-                )),
+                RowPower::SwitchedOff(request) => Family::start(request),
                 RowPower::Unpowered => NodeAction::None,
             },
             FamilyMemberMessage::PowerRefused(refusal) => {

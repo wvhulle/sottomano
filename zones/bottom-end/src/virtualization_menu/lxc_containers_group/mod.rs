@@ -1,5 +1,7 @@
 use iced::Subscription;
-use sottomano_panel_nodes::group_indicators::process_usage_cells::approximate_memory_text;
+use sottomano_panel_nodes::group_indicators::{
+    node_tree::NodeAction, process_usage_cells::approximate_memory_text,
+};
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
     glyph_icons::{
@@ -29,9 +31,10 @@ use sottomano_system_readings::{
 
 use crate::virtualization_menu::{
     container_family_group::{
-        ContainerFamily, ContainerFamilyGroup, ContainerFamilyMessage, MemberLabel,
+        ContainerFamily, ContainerFamilyGroup, ContainerFamilyMessage, FamilyMemberMessage,
+        MemberLabel,
     },
-    row_power::{PowerHints, RowPower},
+    row_power::{PowerHints, RowPower, power_change_task},
 };
 
 #[derive(Debug, Clone)]
@@ -214,7 +217,10 @@ impl ContainerFamily for LxcFamily {
         change_lxc_container(&container_name, RunChange::Stop).await
     }
 
-    async fn start(container_name: String) -> Result<(), GuestPowerError> {
-        change_lxc_container(&container_name, RunChange::Start).await
+    fn start(container_name: String) -> NodeAction<FamilyMemberMessage> {
+        NodeAction::Run(power_change_task(
+            async move { change_lxc_container(&container_name, RunChange::Start).await },
+            FamilyMemberMessage::PowerRefused,
+        ))
     }
 }

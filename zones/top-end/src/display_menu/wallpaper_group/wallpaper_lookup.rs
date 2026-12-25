@@ -1,5 +1,6 @@
 use std::{
     fmt::{Display, Formatter, Result as FmtResult},
+    future::ready,
     path::PathBuf,
 };
 
@@ -13,6 +14,7 @@ use iced::{
     futures::{Stream, StreamExt, stream},
     widget::Space,
 };
+use sottomano_app_integration::finished_commands::{self};
 use sottomano_panel_nodes::group_indicators::node_tree::{
     CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, NodeValue,
     PanelItem, PanelNode,
@@ -39,7 +41,7 @@ use sottomano_system_readings::{
     },
     secret_file_reads::AuthenticatedFetchError,
     source_loops::nested_gate,
-    system_protocol_clients::{dbus_desktop_buses::SystemBus, shell_command_output},
+    system_protocol_clients::dbus_desktop_buses::SystemBus,
     wallpaper_place_article::{
         self, DisplayedWallpaper,
         unsplash_photo_article::{self, Wallpaper},
@@ -75,7 +77,7 @@ pub enum Failure {
     DaemonAbsent,
     NoImageFile,
     NotUnsplashPhoto,
-    Query(shell_command_output::Error),
+    Query(finished_commands::Error),
     Resolve(AuthenticatedFetchError),
     Offline(InternetUnreachable),
 }
@@ -119,12 +121,12 @@ impl Source for WallpaperLookupSource {
     fn gate(&self) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
         let system_bus = self.system_bus.clone();
         nested_gate(
-            stream::once(wallpaper_place_article::daemon_availability()).map(|availability| {
-                match availability {
+            stream::once(ready(wallpaper_place_article::daemon_availability())).map(
+                |availability| match availability {
                     Availability::Available => Ok(()),
                     Availability::Unavailable => Err(Failure::DaemonAbsent),
-                }
-            }),
+                },
+            ),
             move || {
                 internet_connectivity_gate::online_gate(system_bus.clone())
                     .map(|access| access.map_err(Failure::from))
@@ -146,7 +148,7 @@ impl Source for WallpaperLookupSource {
 }
 
 fn displayed_lookups(
-    displayed: Result<DisplayedWallpaper, shell_command_output::Error>,
+    displayed: Result<DisplayedWallpaper, finished_commands::Error>,
     unsplash_key: PathBuf,
 ) -> impl Stream<Item = Result<Lookup, Failure>> + Send {
     let credited_photo = match displayed {

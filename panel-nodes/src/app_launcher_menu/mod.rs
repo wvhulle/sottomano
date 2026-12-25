@@ -106,10 +106,10 @@ impl Default for AppLauncherMenu {
 }
 
 fn launch_request(app: &LaunchableApp, config: &Config) -> CompositorRequest {
-    let launch_command = app.launch_command.clone();
+    let launch = app.launch.clone();
     match app.launch_surface {
-        LaunchSurface::Terminal => TerminalCommand::running(config, launch_command).into(),
-        LaunchSurface::Graphical => CompositorRequest::Spawn(launch_command),
+        LaunchSurface::Terminal => TerminalCommand::running(config, launch).into(),
+        LaunchSurface::Graphical => CompositorRequest::Spawn(launch),
     }
 }
 

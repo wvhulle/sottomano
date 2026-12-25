@@ -1,8 +1,8 @@
 use std::path::Path;
 
-use crate::runtime_tools::{
-    CommandPresence, DistroPackage, RuntimeTool, RuntimeTools, command_presence,
-};
+use sottomano_compositor_model::program_launches::{CommandPresence, command_presence};
+
+use crate::runtime_tools::{DistroPackage, RuntimeTool, RuntimeTools};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ToolListing {

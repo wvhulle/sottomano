@@ -9,6 +9,7 @@ use iced::{
     alignment::Horizontal,
     widget::{Space, row},
 };
+use sottomano_compositor_model::program_launches::ProgramLaunch;
 use sottomano_panel_nodes::group_indicators::{
     indicator_alert::NodeAlert,
     indicator_drawing::{ReadoutBadge, badged},
@@ -114,7 +115,10 @@ fn firmware_upgrade_table_row(firmware_upgrade: &FirmwareUpgrade) -> TableRecord
 }
 
 pub fn install_command(config: &Config) -> TerminalCommand {
-    TerminalCommand::running(config, ["fwupdmgr", "update"].map(String::from))
+    TerminalCommand::running(
+        config,
+        ProgramLaunch::new("fwupdmgr", ["update".to_owned()]),
+    )
 }
 
 pub fn firmware_upgrades_alert(

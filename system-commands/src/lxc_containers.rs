@@ -1,6 +1,8 @@
+use sottomano_app_integration::finished_commands::successful_stdout;
 use sottomano_system_readings::{container_run_state::RunChange, lxc_containers::DEFAULT_LXC_PATH};
+use tokio::process::Command;
 
-use crate::{finished_commands::run_to_success, sink_write_errors::GuestPowerError};
+use crate::sink_write_errors::GuestPowerError;
 
 pub async fn change_lxc_container(
     container_name: &str,
@@ -10,5 +12,12 @@ pub async fn change_lxc_container(
         RunChange::Start => "lxc-start",
         RunChange::Stop => "lxc-stop",
     };
-    Ok(run_to_success(lxc_program, ["-P", DEFAULT_LXC_PATH, "-n", container_name]).await?)
+    successful_stdout(
+        lxc_program,
+        Command::new(lxc_program)
+            .args(["-P", DEFAULT_LXC_PATH, "-n", container_name])
+            .output()
+            .await,
+    )?;
+    Ok(())
 }

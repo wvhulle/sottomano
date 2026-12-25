@@ -1,5 +1,6 @@
 pub mod browser;
 pub mod editor;
+pub mod finished_commands;
 pub mod mail;
 pub mod program_icons;
 pub mod project_directory;

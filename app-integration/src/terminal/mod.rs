@@ -9,7 +9,6 @@ use std::{
     fmt, io,
     ops::RangeInclusive,
     path::{Path, PathBuf},
-    process::Command,
 };
 
 use procfs::process::{FDInfo, FDTarget, Process as Proc};
@@ -173,16 +172,6 @@ fn child_environment_variable(terminal_pid: ProcessId, variable: &OsStr) -> Opti
             .ok()?
             .remove(variable)
     })
-}
-
-fn cli_output(command: &mut Command) -> io::Result<Vec<u8>> {
-    let finished = command.output()?;
-    if !finished.status.success() {
-        return Err(io::Error::other(
-            String::from_utf8(finished.stderr).map_err(io::Error::other)?,
-        ));
-    }
-    Ok(finished.stdout)
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

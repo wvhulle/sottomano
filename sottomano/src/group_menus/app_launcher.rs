@@ -3,7 +3,7 @@ use std::sync::Arc;
 use iced::Task;
 use sottomano_compositor_model::compositor_backend::CompositorBackend;
 use sottomano_panel_nodes::{app_launcher_menu, app_launcher_menu::AppLauncherMessage};
-use sottomano_surfaces::background_runtime::background_work::logged_compositor_request;
+use sottomano_surfaces::background_runtime::background_work::compositor_request;
 use sottomano_system_readings::desktop_windows_apps::{
     app_launch_history::Launch, desktop_entries::DesktopEntries,
 };
@@ -52,7 +52,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             app_launcher_menu::Action::Run(task) => task.map(Message::AppLauncher),
             app_launcher_menu::Action::SendAndDismissMenu(request) => Task::batch([
                 self.dismiss_menu(),
-                logged_compositor_request(&self.compositor_backend, request),
+                compositor_request(&self.compositor_backend, request),
             ]),
         }
     }

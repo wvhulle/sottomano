@@ -8,4 +8,5 @@ pub mod compositor_test_windows;
 pub mod compositor_window_facts;
 pub mod compositor_window_state;
 pub mod monotonic_clock;
+pub mod program_launches;
 pub mod systemd_run_launches;

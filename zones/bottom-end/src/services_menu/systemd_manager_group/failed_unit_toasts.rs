@@ -43,7 +43,7 @@ pub(super) fn failed_units_alert(
         let inspect_coredump = |crash: &CoredumpEntry, inspection| {
             FailedUnitsMessage::InspectCoredump(TerminalCommand::running(
                 config,
-                crash.coredumpctl_args(inspection),
+                crash.coredumpctl_launch(inspection),
             ))
         };
         let crash = match &unit.ending {

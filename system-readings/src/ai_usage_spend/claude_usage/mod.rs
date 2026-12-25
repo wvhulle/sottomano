@@ -1,8 +1,12 @@
+use std::future::ready;
+
+use sottomano_app_integration::finished_commands::{self};
+
 use crate::{
     SourcePresence,
     network_connectivity::internet_connectivity_gate::InternetUnreachable,
     source_loops::{ChangeWatchFailure, nested_gate},
-    system_protocol_clients::{dbus_desktop_buses::SystemBus, shell_command_output},
+    system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
 mod ccusage_billing_blocks;
 mod ccusage_model_ranking;
@@ -231,7 +235,7 @@ where
     Failure: From<Error> + Send + 'static,
     R: Stream<Item = Result<Sample, Failure>> + Send,
 {
-    stream::once(ccusage_cli_reports::ccusage_availability()).while_available(
+    stream::once(ready(ccusage_cli_reports::ccusage_availability())).while_available(
         move || {
             let coverage_availability = move |kind: LoginKind| {
                 if SubscriptionCoverage::from(kind) == wanted_coverage {
@@ -252,7 +256,7 @@ where
         },
         || {
             Err(Error::Ccusage(ccusage_cli_reports::Error::Command(
-                shell_command_output::Error::NotInstalled {
+                finished_commands::Error::NotInstalled {
                     program: ccusage_cli_reports::PROGRAM.to_owned(),
                 },
             ))
@@ -302,7 +306,7 @@ impl From<Error> for SourcePresence {
         match failure {
             Error::NoMatchingLogin
             | Error::Ccusage(ccusage_cli_reports::Error::Command(
-                shell_command_output::Error::NotInstalled { .. },
+                finished_commands::Error::NotInstalled { .. },
             )) => SourcePresence::Absent,
             _ => SourcePresence::Present,
         }

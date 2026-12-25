@@ -1,14 +1,13 @@
 use chrono::{DateTime, Utc};
 use rust_decimal::Decimal;
 use serde::Deserialize;
+use sottomano_app_integration::finished_commands::successful_stdout;
+use tokio::process::Command;
 
-use crate::{
-    ai_usage_spend::{
-        ccusage_cli_reports::{Agent, Error, PROGRAM},
-        spend_money::{Money, usd},
-        token_quantities::{TokenCount, TokenRate, token_breakdown::TokenBreakdown},
-    },
-    system_protocol_clients::shell_command_output,
+use crate::ai_usage_spend::{
+    ccusage_cli_reports::{Agent, BACKGROUND_SCOPE_ARGUMENTS, Error, PROGRAM},
+    spend_money::{Money, usd},
+    token_quantities::{TokenCount, TokenRate, token_breakdown::TokenBreakdown},
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -86,7 +85,15 @@ impl From<Block> for BillingBlock {
 pub async fn active_blocks(agent: Agent) -> Result<Vec<BillingBlock>, Error> {
     let mut args = agent.report_args("blocks");
     args.extend(["--active", "--json"]);
-    decoded_blocks(&shell_command_output::background_output(PROGRAM, &args).await?)
+    decoded_blocks(&successful_stdout(
+        PROGRAM,
+        Command::new("systemd-run")
+            .args(BACKGROUND_SCOPE_ARGUMENTS)
+            .arg(PROGRAM)
+            .args(args)
+            .output()
+            .await,
+    )?)
 }
 
 fn decoded_blocks(report_json: &str) -> Result<Vec<BillingBlock>, Error> {

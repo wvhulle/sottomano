@@ -1,16 +1,15 @@
 use std::path::Path;
 
 use serde::Deserialize;
+use sottomano_app_integration::finished_commands::successful_stdout;
+use tokio::process::Command;
 
-use crate::{
-    desktop_windows_apps::{
-        nix_flake_pin::flake_pin,
-        nix_package_facts::{
-            Definition, Generation, NixpkgsEntry, NixpkgsListing, PackageHomepage, PackageLicense,
-        },
-        nix_store_packages::{StorePackage, below_derivation},
+use crate::desktop_windows_apps::{
+    nix_flake_pin::flake_pin,
+    nix_package_facts::{
+        Definition, Generation, NixpkgsEntry, NixpkgsListing, PackageHomepage, PackageLicense,
     },
-    system_protocol_clients::shell_command_output,
+    nix_store_packages::{StorePackage, below_derivation},
 };
 
 const NIXPKGS_META: &str = "p: {
@@ -52,12 +51,17 @@ async fn nixpkgs_entry(
     root: &str,
     nixos_flake: &Path,
 ) -> Option<NixpkgsEntry> {
-    let raw = shell_command_output::output("nixos-version", &["--json"])
-        .await
-        .inspect_err(|command_failure| {
-            tracing::warn!(error = %command_failure, "nix facts: nixos-version");
-        })
-        .ok()?;
+    let raw = successful_stdout(
+        "nixos-version",
+        Command::new("nixos-version")
+            .args(["--json"])
+            .output()
+            .await,
+    )
+    .inspect_err(|command_failure| {
+        tracing::warn!(error = %command_failure, "nix facts: nixos-version");
+    })
+    .ok()?;
     let system: NixosVersion = serde_json::from_str(&raw)
         .inspect_err(|parse_failure| {
             tracing::warn!(error = %parse_failure, "nix facts: nixos-version output");
@@ -65,11 +69,13 @@ async fn nixpkgs_entry(
         .ok()?;
     let revision = system.nixpkgs_revision;
     let installable = format!("github:NixOS/nixpkgs/{revision}#{}", package.name);
-    let raw = shell_command_output::output(
+    let raw = successful_stdout(
         "nix",
-        &["eval", "--json", &installable, "--apply", NIXPKGS_META],
+        Command::new("nix")
+            .args(["eval", "--json", &installable, "--apply", NIXPKGS_META])
+            .output()
+            .await,
     )
-    .await
     .inspect_err(|command_failure| {
         tracing::warn!(%installable, error = %command_failure, "nix facts: eval");
     })

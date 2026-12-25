@@ -1,10 +1,15 @@
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::{
+    io,
+    time::{Duration, SystemTime, UNIX_EPOCH},
+};
 
 use bytesize::ByteSize;
-use serde_json::Value as Json;
+use sottomano_app_integration::finished_commands::{self, successful_stdout};
+use tokio::process::Command;
+use udev::Enumerator;
 
 use super::{Peer, PeerEndpoint, PeerStatistics, PeerTraffic, StatisticsAccess};
-use crate::system_protocol_clients::shell_command_output;
+use crate::blocking_background_work::blocking;
 
 const PERMISSION_DENIED_MESSAGE: &str = "Operation not permitted";
 
@@ -21,34 +26,36 @@ pub(super) enum KernelTunnelStatus {
 }
 
 pub(super) async fn kernel_wireguard_interfaces() -> Vec<String> {
-    match shell_command_output::output("ip", &["-j", "link", "show", "type", "wireguard"]).await {
-        Ok(listing) => wireguard_interface_names(&listing),
-        Err(listing_error) => {
-            tracing::debug!(error = %listing_error, "wireguard: cannot list kernel interfaces");
-            Vec::new()
+    blocking("wireguard interfaces", || {
+        match wireguard_network_devices() {
+            Ok(interfaces) => interfaces,
+            Err(enumeration_failure) => {
+                tracing::warn!(error = %enumeration_failure, "wireguard: cannot enumerate interfaces");
+                Vec::new()
+            }
         }
-    }
+    })
+    .await
 }
 
-pub(super) fn wireguard_interface_names(listing: &str) -> Vec<String> {
-    serde_json::from_str::<Json>(listing)
-        .inspect_err(|parse_failure| {
-            tracing::warn!(error = %parse_failure, "wireguard: invalid kernel interface listing");
-        })
-        .ok()
-        .and_then(|json| {
-            json.as_array().map(|links| {
-                links
-                    .iter()
-                    .filter_map(|link| link.get("ifname")?.as_str().map(ToOwned::to_owned))
-                    .collect()
-            })
-        })
-        .unwrap_or_default()
+fn wireguard_network_devices() -> io::Result<Vec<String>> {
+    let mut enumerator = Enumerator::new()?;
+    enumerator.match_subsystem("net")?;
+    enumerator.match_property("DEVTYPE", "wireguard")?;
+    Ok(enumerator
+        .scan_devices()?
+        .map(|device| device.sysname().display().to_string())
+        .collect())
 }
 
 pub(super) async fn read_kernel_tunnel(interface: &str) -> KernelTunnelStatus {
-    match shell_command_output::output("wg", &["show", interface, "dump"]).await {
+    match successful_stdout(
+        "wg",
+        Command::new("wg")
+            .args(["show", interface, "dump"])
+            .output()
+            .await,
+    ) {
         Ok(dump) => {
             let now = SystemTime::now()
                 .duration_since(UNIX_EPOCH)
@@ -62,7 +69,7 @@ pub(super) async fn read_kernel_tunnel(interface: &str) -> KernelTunnelStatus {
                 KernelTunnelStatus::Dumped,
             )
         }
-        Err(shell_command_output::Error::Failed { stderr, .. })
+        Err(finished_commands::Error::Failed { stderr, .. })
             if stderr.contains(PERMISSION_DENIED_MESSAGE) =>
         {
             KernelTunnelStatus::Unreadable(StatisticsAccess::NeedsNetAdmin)

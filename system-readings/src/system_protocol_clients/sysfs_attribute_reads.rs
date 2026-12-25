@@ -7,12 +7,10 @@ use std::{
 };
 
 use procfs::ProcError;
+use sottomano_app_integration::finished_commands::{self};
 use uom::si::{f64::Frequency, frequency::kilohertz};
 
-use crate::{
-    SourcePresence, blocking_background_work::Panicked, source_loops::ChangeWatchFailure,
-    system_protocol_clients::shell_command_output,
-};
+use crate::{SourcePresence, blocking_background_work::Panicked, source_loops::ChangeWatchFailure};
 
 #[derive(Debug, Clone, thiserror::Error)]
 pub enum FileReadError {
@@ -34,7 +32,7 @@ pub enum FileReadError {
         device: String,
     },
     #[error("{0}")]
-    Command(#[from] shell_command_output::Error),
+    Command(#[from] finished_commands::Error),
     #[error("procfs: {0}")]
     Procfs(ProcfsFailure),
     #[error("kernel report: {0}")]

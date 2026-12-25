@@ -1,5 +1,6 @@
 use std::{
     collections::{BTreeMap, HashMap},
+    future::ready,
     net::IpAddr,
     time::Duration,
 };
@@ -8,10 +9,12 @@ use chrono::{DateTime, Datelike, Utc};
 use futures::{Stream, StreamExt, stream};
 use serde::{Deserialize, Deserializer};
 use serde_json::Value;
+use sottomano_app_integration::finished_commands::{self, successful_stdout};
+use tokio::process::Command;
 
 use crate::{
     PolledSource, ReadCadence, Source, SourcePresence, backing_service_availability::Availability,
-    source_loops::poll_loop, system_protocol_clients::shell_command_output,
+    source_loops::poll_loop, system_protocol_clients::command_availability::program_availability,
 };
 
 const TAILSCALE_POLLING: Duration = Duration::from_secs(10);
@@ -26,7 +29,7 @@ pub const ADMIN_CONSOLE_URL: &str = "https://login.tailscale.com/admin/machines"
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum Error {
     #[error("{0}")]
-    Command(#[from] shell_command_output::Error),
+    Command(#[from] finished_commands::Error),
     #[error("unexpected status JSON")]
     Malformed,
 }
@@ -315,17 +318,17 @@ impl Source for TailscaleSource {
     const NAME: &'static str = "Tailnet connection";
 
     fn gate(&self) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
-        stream::once(shell_command_output::program_availability("tailscale")).map(|availability| {
-            match availability {
+        stream::once(ready(program_availability("tailscale"))).map(
+            |availability| match availability {
                 Availability::Available => Ok(()),
                 Availability::Unavailable => {
-                    Err(Error::Command(shell_command_output::Error::NotInstalled {
+                    Err(Error::Command(finished_commands::Error::NotInstalled {
                         program: "tailscale".to_owned(),
                     }))
                 }
                 .map(|_: Tailscale| ()),
-            }
-        })
+            },
+        )
     }
 
     fn read_values(
@@ -347,14 +350,25 @@ impl PolledSource for TailscaleSource {
     type PollState = ();
 
     async fn poll(&self, _poll_state: &mut ()) -> Result<Tailscale, Self::SourceError> {
-        let status_json = shell_command_output::output("tailscale", &["status", "--json"]).await?;
+        let status_json = successful_stdout(
+            "tailscale",
+            Command::new("tailscale")
+                .args(["status", "--json"])
+                .output()
+                .await,
+        )?;
         let status: TailscaleStatusJson =
             serde_json::from_str(&status_json).map_err(|_| Error::Malformed)?;
         match status.backend_state.as_str() {
             STARTING_BACKEND_STATE => Ok(Tailscale::Starting),
             RUNNING_BACKEND_STATE => {
-                let prefs_json =
-                    shell_command_output::output("tailscale", &["debug", "prefs"]).await?;
+                let prefs_json = successful_stdout(
+                    "tailscale",
+                    Command::new("tailscale")
+                        .args(["debug", "prefs"])
+                        .output()
+                        .await,
+                )?;
                 let prefs: TailscalePrefsJson =
                     serde_json::from_str(&prefs_json).map_err(|_| Error::Malformed)?;
                 Tailscale::running_from_status(status, &prefs)
@@ -423,9 +437,7 @@ impl Tailscale {
 impl From<Error> for SourcePresence {
     fn from(failure: Error) -> Self {
         match failure {
-            Error::Command(shell_command_output::Error::NotInstalled { .. }) => {
-                SourcePresence::Absent
-            }
+            Error::Command(finished_commands::Error::NotInstalled { .. }) => SourcePresence::Absent,
             _ => SourcePresence::Present,
         }
     }

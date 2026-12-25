@@ -1,15 +1,13 @@
-use std::collections::HashMap;
+use std::{collections::HashMap, process::Command};
 
 use procfs::{CpuInfo, Current};
 use serde_json::Value;
+use sottomano_app_integration::finished_commands::successful_stdout;
 
-use crate::{
-    host_machine_identity::udev_hardware_identity::{
-        HardwareText,
-        cpu_cache_levels::{CacheLevel, cache_levels},
-        reported,
-    },
-    system_protocol_clients::shell_command_output,
+use crate::host_machine_identity::udev_hardware_identity::{
+    HardwareText,
+    cpu_cache_levels::{CacheLevel, cache_levels},
+    reported,
 };
 
 const INXI_PROGRAM: &str = "inxi";
@@ -151,7 +149,7 @@ pub struct CpuArchitecture {
 
 impl CpuArchitecture {
     fn current() -> Self {
-        shell_command_output::blocking::output(INXI_PROGRAM, &INXI_CPU_REPORT_ARGS)
+        successful_stdout(INXI_PROGRAM, Command::new(INXI_PROGRAM).args(INXI_CPU_REPORT_ARGS).output())
             .inspect_err(|command_failure| {
                 tracing::debug!(%INXI_PROGRAM, error = %command_failure, "cpu architecture: cannot run");
             })

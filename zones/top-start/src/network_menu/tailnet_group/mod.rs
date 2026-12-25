@@ -267,7 +267,7 @@ impl PanelNode for TailnetGroup {
             | TailnetMessage::ExitNodeRows(
                 ExitNodeRowsMessage::Choice(_, TailnetRowMessage::Press(press))
                 | ExitNodeRowsMessage::LanAccess(TailnetRowMessage::Press(press)),
-            ) => pressed_then_refreshed(press, refreshed_feeds).into(),
+            ) => pressed_then_refreshed(press, refreshed_feeds),
             TailnetMessage::Membership(message) => self
                 .membership
                 .update(message, config, clock, &self.state)

@@ -87,8 +87,6 @@ fn default_render_jobs() -> NonZeroUsize {
 enum RecorderFailure {
     #[error("no demo is named {0}")]
     UnknownDemo(String),
-    #[error("finding this executable: {0}")]
-    OwnExecutable(#[source] io::Error),
     #[error("demos failed to render: {}", .0.join(", "))]
     DemosFailed(Vec<&'static str>),
     #[error("resolving the output directory: {0}")]
@@ -122,12 +120,8 @@ fn render_single_demo(demo: &'static Demo, output: &Path) {
     animation_recording::record(demo, booting_clock(), output);
 }
 
-fn render_in_child_process(
-    executable: &Path,
-    demo: &Demo,
-    output: &Path,
-) -> Result<(), ChildRenderFailure> {
-    let child_output = Command::new(executable)
+fn render_in_child_process(demo: &Demo, output: &Path) -> Result<(), ChildRenderFailure> {
+    let child_output = Command::new(env::current_exe()?)
         .arg(RENDER_IN_THIS_PROCESS_COMMAND)
         .arg(demo.name)
         .arg("--output")
@@ -155,7 +149,6 @@ fn render_demos(
     jobs: NonZeroUsize,
     output: &Path,
 ) -> Result<(), RecorderFailure> {
-    let executable = env::current_exe().map_err(RecorderFailure::OwnExecutable)?;
     let next_demo_position = AtomicUsize::new(0);
     let finished_demo_count = AtomicUsize::new(0);
     let run_started = Instant::now();
@@ -163,7 +156,7 @@ fn render_demos(
         iter::from_fn(|| demos.get(next_demo_position.fetch_add(1, Ordering::Relaxed)))
             .filter_map(|demo| {
                 let demo_started = Instant::now();
-                let render_outcome = render_in_child_process(&executable, demo, output);
+                let render_outcome = render_in_child_process(demo, output);
                 let finished = finished_demo_count.fetch_add(1, Ordering::Relaxed) + 1;
                 match render_outcome {
                     Ok(()) => {

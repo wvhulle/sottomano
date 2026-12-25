@@ -2,6 +2,7 @@ use std::future::ready;
 
 use futures::{Stream, StreamExt, TryFutureExt, stream};
 use futures_rx::RxExt;
+use sottomano_app_integration::finished_commands::{self};
 use sottomano_toml_config::secrets::StoredSecret;
 
 use super::{Error, credential_paths, logged_out_kinds, logins};
@@ -14,7 +15,6 @@ use crate::{
     },
     backing_service_availability::Availability,
     source_loops::ChangeTriggerStreams,
-    system_protocol_clients::shell_command_output,
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -37,12 +37,12 @@ impl Source for ClaudeCcusageModelsSource {
     const NAME: &'static str = "Claude Code models";
 
     fn gate(&self) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
-        stream::once(ccusage_cli_reports::ccusage_availability()).map(|availability| {
+        stream::once(ready(ccusage_cli_reports::ccusage_availability())).map(|availability| {
             match availability {
                 Availability::Available => Ok(()),
                 Availability::Unavailable => {
                     Err(Error::Ccusage(ccusage_cli_reports::Error::Command(
-                        shell_command_output::Error::NotInstalled {
+                        finished_commands::Error::NotInstalled {
                             program: ccusage_cli_reports::PROGRAM.to_owned(),
                         },
                     )))

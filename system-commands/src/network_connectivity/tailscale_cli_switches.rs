@@ -1,34 +1,42 @@
-use sottomano_system_readings::{
-    network_connectivity::{
-        tailscale_exit_nodes::ExitRoutingSwitch,
-        tailscale_status::{ADMIN_CONSOLE_URL, ExitOfferSwitch, TailscaleSwitch},
-    },
-    system_protocol_clients::shell_command_output,
+use sottomano_app_integration::finished_commands::{self, successful_stdout};
+use sottomano_compositor_model::program_launches::ProgramLaunch;
+use sottomano_system_readings::network_connectivity::{
+    tailscale_exit_nodes::ExitRoutingSwitch,
+    tailscale_status::{ADMIN_CONSOLE_URL, ExitOfferSwitch, TailscaleSwitch},
 };
+use tokio::process::Command;
 
 pub async fn switch_tailscale(
     tailscale_switch: TailscaleSwitch,
-) -> Result<(), shell_command_output::Error> {
+) -> Result<(), finished_commands::Error> {
     let subcommand = match tailscale_switch {
         TailscaleSwitch::Up => "up",
         TailscaleSwitch::Down => "down",
     };
-    shell_command_output::output("tailscale", &[subcommand])
-        .await
-        .map(drop)
+    successful_stdout(
+        "tailscale",
+        Command::new("tailscale").args([subcommand]).output().await,
+    )
+    .map(drop)
 }
 
 pub async fn switch_exit_offer(
     exit_offer_switch: ExitOfferSwitch,
-) -> Result<(), shell_command_output::Error> {
+) -> Result<(), finished_commands::Error> {
     let set_argument = exit_offer_argument(exit_offer_switch);
-    shell_command_output::output("tailscale", &["set", set_argument])
-        .await
-        .map(drop)
+    successful_stdout(
+        "tailscale",
+        Command::new("tailscale")
+            .args(["set", set_argument])
+            .output()
+            .await,
+    )
+    .map(drop)
 }
 
-pub fn open_admin() -> Result<(), shell_command_output::Error> {
-    shell_command_output::blocking::run("xdg-open", &[ADMIN_CONSOLE_URL])
+#[must_use]
+pub fn admin_console_launch() -> ProgramLaunch {
+    ProgramLaunch::new("xdg-open", [ADMIN_CONSOLE_URL.to_owned()])
 }
 
 fn exit_offer_argument(exit_offer_switch: ExitOfferSwitch) -> &'static str {
@@ -40,11 +48,16 @@ fn exit_offer_argument(exit_offer_switch: ExitOfferSwitch) -> &'static str {
 
 pub async fn switch_exit_routing(
     exit_routing_switch: ExitRoutingSwitch,
-) -> Result<(), shell_command_output::Error> {
+) -> Result<(), finished_commands::Error> {
     let set_argument = exit_routing_argument(&exit_routing_switch);
-    shell_command_output::output("tailscale", &["set", &set_argument])
-        .await
-        .map(drop)
+    successful_stdout(
+        "tailscale",
+        Command::new("tailscale")
+            .args(["set", &set_argument])
+            .output()
+            .await,
+    )
+    .map(drop)
 }
 
 fn exit_routing_argument(exit_routing_switch: &ExitRoutingSwitch) -> String {

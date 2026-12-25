@@ -1,7 +1,9 @@
-use std::time::Duration;
+use std::{future::ready, time::Duration};
 
 use chrono::{DateTime, Utc};
 use futures::{Stream, StreamExt, stream};
+use sottomano_app_integration::finished_commands::{self, successful_stdout};
+use tokio::process::Command;
 
 use crate::{
     PolledSource, ReadCadence, Source,
@@ -11,7 +13,7 @@ use crate::{
         TailscaleStatusJson,
     },
     source_loops::poll_loop,
-    system_protocol_clients::shell_command_output,
+    system_protocol_clients::command_availability::program_availability,
 };
 
 const TAILSCALE_EXIT_NODES_POLLING: Duration = Duration::from_secs(10);
@@ -126,17 +128,17 @@ impl Source for TailscaleExitNodesSource {
     const NAME: &'static str = "Tailscale exit nodes";
 
     fn gate(&self) -> impl Stream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
-        stream::once(shell_command_output::program_availability("tailscale")).map(|availability| {
-            match availability {
+        stream::once(ready(program_availability("tailscale"))).map(
+            |availability| match availability {
                 Availability::Available => Ok(()),
                 Availability::Unavailable => {
-                    Err(Error::Command(shell_command_output::Error::NotInstalled {
+                    Err(Error::Command(finished_commands::Error::NotInstalled {
                         program: "tailscale".to_owned(),
                     }))
                 }
                 .map(|_: TailscaleExitNodes| ()),
-            }
-        })
+            },
+        )
     }
 
     fn read_values(
@@ -158,13 +160,25 @@ impl PolledSource for TailscaleExitNodesSource {
     type PollState = ();
 
     async fn poll(&self, _poll_state: &mut ()) -> Result<TailscaleExitNodes, Self::SourceError> {
-        let status_json = shell_command_output::output("tailscale", &["status", "--json"]).await?;
+        let status_json = successful_stdout(
+            "tailscale",
+            Command::new("tailscale")
+                .args(["status", "--json"])
+                .output()
+                .await,
+        )?;
         let status: TailscaleStatusJson =
             serde_json::from_str(&status_json).map_err(|_| Error::Malformed)?;
         if status.backend_state != RUNNING_BACKEND_STATE {
             return Ok(TailscaleExitNodes::NotRunning);
         }
-        let prefs_json = shell_command_output::output("tailscale", &["debug", "prefs"]).await?;
+        let prefs_json = successful_stdout(
+            "tailscale",
+            Command::new("tailscale")
+                .args(["debug", "prefs"])
+                .output()
+                .await,
+        )?;
         TailscaleExitNodes::parsed_running_nodes(&status, &prefs_json)
     }
 }

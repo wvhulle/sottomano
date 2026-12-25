@@ -11,7 +11,9 @@ pub use nm_device_listing::{
     DeviceInfo, DeviceKind, LinkPhase, active_connection, devices, devices_of_kind, hw_address,
     modem_device_at, mtu, wired_speed,
 };
-pub use nm_ip_configs::{AddressAssignment, AddressBlock, FamilyConfig, IpInfo, RouterGateway, ip};
+pub use nm_ip_configs::{
+    AddressAssignment, AddressBlock, FamilyConfig, IpInfo, RouterGateway, ip, ip4_address,
+};
 pub use nm_uplink_state::{
     ActiveConnectionUplink, ConnectedScope, Connectivity, DeviceGateway, ManagerState, Metering,
     RadioPower, Uplink, UplinkIdentity, activating_uplink, checked_connectivity, connection_id,

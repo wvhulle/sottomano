@@ -1,9 +1,8 @@
 use std::{collections::HashMap, path::Path};
 
 use serde::Deserialize;
-use tokio::fs::read_to_string;
-
-use crate::system_protocol_clients::shell_command_output;
+use sottomano_app_integration::finished_commands::successful_stdout;
+use tokio::{fs::read_to_string, process::Command};
 
 const EVALUATED_VERSION: &str = "p: { storePath = p.outPath; inherit (p) version; }";
 
@@ -36,11 +35,13 @@ struct FlakeLockNode {
 }
 
 pub async fn evaluate_version(installable: &str) -> Option<EvaluatedVersion> {
-    let raw = shell_command_output::output(
+    let raw = successful_stdout(
         "nix",
-        &["eval", "--json", installable, "--apply", EVALUATED_VERSION],
+        Command::new("nix")
+            .args(["eval", "--json", installable, "--apply", EVALUATED_VERSION])
+            .output()
+            .await,
     )
-    .await
     .inspect_err(|command_failure| {
         tracing::warn!(%installable, error = %command_failure, "nix facts: eval");
     })

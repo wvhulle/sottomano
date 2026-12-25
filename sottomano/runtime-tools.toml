@@ -6,13 +6,6 @@ apt = "fontconfig"
 dnf = "fontconfig"
 
 [[tool]]
-commands = ["ip"]
-used_for = "network addresses and routes"
-nix = "iproute2"
-apt = "iproute2"
-dnf = "iproute"
-
-[[tool]]
 commands = ["nmcli"]
 used_for = "Wi-Fi and ethernet connections"
 nix = { service = "networking.networkmanager.enable" }
@@ -76,15 +69,8 @@ apt = "xdg-utils"
 dnf = "xdg-utils"
 
 [[tool]]
-commands = ["wl-copy"]
-used_for = "copying values to the clipboard"
-nix = "wl-clipboard"
-apt = "wl-clipboard"
-dnf = "wl-clipboard"
-
-[[tool]]
-commands = ["systemctl", "journalctl"]
-used_for = "units, timers and their logs"
+commands = ["systemd-run", "journalctl"]
+used_for = "starting programs outside the bar's own service, and logs"
 nix = "systemd"
 apt = "systemd"
 dnf = "systemd"
