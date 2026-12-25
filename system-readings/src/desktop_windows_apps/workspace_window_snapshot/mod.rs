@@ -14,12 +14,13 @@ mod snapshot_pairing_tests;
 mod window_entry_layout;
 
 use sottomano_app_integration::{
-    browser::firefox::firefox_tabs::FirefoxTabs,
-    terminal::{TerminalPairing, WindowProcesses, shell_label::ShellReports},
+    browser::firefox::firefox_tabs::FirefoxTabs, shell_integration::shell_label::ShellReports,
 };
 use sottomano_toml_config::output_windows::WindowAgentsConfig;
 use window_entry_layout::win_entry;
 pub use window_entry_layout::{WinEntry, WinLayout, WorkspacePlacement};
+
+use crate::desktop_windows_apps::terminal_pairing::{TerminalPairing, WindowProcesses};
 
 #[derive(Debug, Clone)]
 pub struct WorkspaceIndicator {

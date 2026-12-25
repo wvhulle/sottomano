@@ -1,10 +1,9 @@
 use std::{iter, mem};
 
 use iced::Task;
-use sottomano_app_integration::terminal::WindowProcesses;
 use sottomano_system_readings::{
     desktop_notifications::notification_data::{CloseReason, NotificationBody},
-    desktop_windows_apps::window_edge_placement::Placement,
+    desktop_windows_apps::{terminal_pairing::WindowProcesses, window_edge_placement::Placement},
 };
 use sottomano_toml_config::Config;
 

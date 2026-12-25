@@ -1,4 +1,4 @@
-use sottomano_app_integration::terminal::shell_reports::ShellIntegrationEvent;
+use sottomano_app_integration::shell_integration::shell_reports::ShellIntegrationEvent;
 use sottomano_panel_proxy::bus_contract::ControlCallRefusal;
 use tokio::sync::mpsc;
 

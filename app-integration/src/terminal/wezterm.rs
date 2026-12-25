@@ -7,12 +7,18 @@ use serde::Deserialize;
 use sottomano_system_ids::ProcessId;
 
 use super::{
-    ListedTitle, TerminalWindow, TerminalWindowHandle, TerminalWindowKey, WeztermWindowId,
-    pty_shells::{child_pids, shell_sessions},
+    ListedTitle, TerminalWindow, TerminalWindowHandle, TerminalWindowKey, child_pids,
+    shell_sessions,
 };
+
+pub(super) const WEZTERM_APP_ID: &str = "org.wezfurlong.wezterm";
 
 const SOCKET_VARIABLE: &str = "WEZTERM_UNIX_SOCKET";
 const CLI_BINARY: &str = "wezterm";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Deserialize)]
+#[serde(transparent)]
+pub struct WeztermWindowId(u64);
 
 #[derive(Debug, Deserialize)]
 struct WeztermPane {
@@ -103,7 +109,10 @@ fn list_panes(wezterm_pid: ProcessId) -> io::Result<Vec<WeztermPane>> {
     Ok(serde_json::from_slice(&listing)?)
 }
 
-pub fn activate_pane_running(wezterm_pid: ProcessId, shell_pid: ProcessId) -> io::Result<()> {
+pub(super) fn activate_pane_running(
+    wezterm_pid: ProcessId,
+    shell_pid: ProcessId,
+) -> io::Result<()> {
     let shell_pty = shell_sessions(wezterm_pid)
         .into_iter()
         .find(|session| session.shell_pid == shell_pid)
@@ -122,7 +131,7 @@ pub fn activate_pane_running(wezterm_pid: ProcessId, shell_pid: ProcessId) -> io
     .map(drop)
 }
 
-pub fn terminal_windows(wezterm_pid: ProcessId) -> io::Result<Vec<TerminalWindow>> {
+pub(super) fn terminal_windows(wezterm_pid: ProcessId) -> io::Result<Vec<TerminalWindow>> {
     let panes = list_panes(wezterm_pid)?;
     let sessions = shell_sessions(wezterm_pid);
     Ok(shown_panes(panes)

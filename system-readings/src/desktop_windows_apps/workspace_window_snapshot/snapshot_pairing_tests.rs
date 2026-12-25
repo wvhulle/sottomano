@@ -1,6 +1,5 @@
 use sottomano_app_integration::{
-    browser::firefox::firefox_tabs::FirefoxTabs,
-    terminal::{WindowProcesses, shell_label::ShellReports},
+    browser::firefox::firefox_tabs::FirefoxTabs, shell_integration::shell_label::ShellReports,
 };
 use sottomano_compositor_model::{
     compositor_ids::{WindowId, WorkspaceId},
@@ -12,6 +11,7 @@ use sottomano_system_ids::ProcessId;
 use sottomano_toml_config::output_windows::{TerminalAgentUse, WindowAgentsConfig};
 
 use super::Snapshot;
+use crate::desktop_windows_apps::terminal_pairing::WindowProcesses;
 
 const KITTY_WINDOW: WindowId = WindowId::known(1);
 const FIREFOX_WINDOW: WindowId = WindowId::known(2);

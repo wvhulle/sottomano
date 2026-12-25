@@ -4,7 +4,6 @@ use iced::{
     alignment::Vertical,
     widget::{Column, Row, container},
 };
-use sottomano_app_integration::terminal::WindowProcesses;
 use sottomano_compositor_model::compositor_window_state::CompositorWindowState;
 use sottomano_panel_menus::{
     group_events::GroupEvent,
@@ -41,7 +40,9 @@ use sottomano_surfaces::{
         typing_under_cards::CardBackgroundFade,
     },
 };
-use sottomano_system_readings::desktop_windows_apps::window_edge_placement::Placement;
+use sottomano_system_readings::desktop_windows_apps::{
+    terminal_pairing::WindowProcesses, window_edge_placement::Placement,
+};
 use sottomano_toml_config::{screen_edges::Position, severity::Severity};
 
 use super::{SHOWCASE_FLOAT_OFFSET_PX, ShowcaseState};

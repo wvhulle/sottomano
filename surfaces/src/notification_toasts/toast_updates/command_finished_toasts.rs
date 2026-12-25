@@ -2,7 +2,7 @@ use std::time::SystemTime;
 
 use maud::html;
 use sottomano_app_integration::{
-    program_icons::theme_icon_name, terminal::shell_reports::FinishedCommand,
+    program_icons::theme_icon_name, shell_integration::shell_reports::FinishedCommand,
 };
 use sottomano_system_ids::ProcessId;
 use sottomano_system_readings::desktop_notifications::{

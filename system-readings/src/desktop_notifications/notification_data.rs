@@ -3,7 +3,7 @@ use std::{
     time::Duration,
 };
 
-use sottomano_app_integration::terminal::shell_reports::ShellIntegrationEvent;
+use sottomano_app_integration::shell_integration::shell_reports::ShellIntegrationEvent;
 use sottomano_compositor_model::compositor_ids::WindowId;
 pub use sottomano_panel_proxy::{
     notification_ids::{CloseReason, NotANotificationId, NotificationId},

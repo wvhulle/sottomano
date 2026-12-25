@@ -8,8 +8,8 @@ use crate::{
     },
     program_icons::theme_icon_name,
     recognised_apps::{RecognisedApp, RecognisedAppKind},
+    shell_integration::shell_label::{TerminalShellLabel, WorkingLocation},
     split_app_title::{SplitAppTitle, title_without_brand},
-    terminal::shell_label::{TerminalShellLabel, WorkingLocation},
 };
 
 const SSH_COMMAND: &str = "ssh";
@@ -213,7 +213,7 @@ impl WindowCaption {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::terminal::shell_label::ForegroundActivity;
+    use crate::shell_integration::shell_label::ForegroundActivity;
 
     fn firefox_tab_on(app_id: &str, host: &str) -> WindowCaption {
         WindowCaption::FirefoxTab {

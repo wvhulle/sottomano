@@ -1,5 +1,9 @@
 use std::{collections::HashSet, io};
 
+use sottomano_app_integration::terminal::{
+    ListedTitle, TerminalAgent, TerminalWindow, TerminalWindowHandle, TerminalWindowKey,
+    kitty::KittyWindowId,
+};
 use sottomano_compositor_model::{
     compositor_ids::WindowId,
     compositor_test_windows::unplaced_compositor_window,
@@ -9,10 +13,7 @@ use sottomano_compositor_model::{
 use sottomano_system_ids::ProcessId;
 use sottomano_toml_config::output_windows::WindowAgentsConfig;
 
-use super::{
-    KittyWindowId, ListedTitle, TerminalAgent, TerminalAgentAccess, TerminalPairing,
-    TerminalWindow, TerminalWindowHandle, TerminalWindowKey, window_pairing::Pairing,
-};
+use super::{TerminalAgentAccess, TerminalPairing, window_pairing::Pairing};
 
 const GHOSTTY: ProcessId = ProcessId::known(700);
 
@@ -22,15 +23,15 @@ struct ListedShell {
 }
 
 const LISTED_3: ListedShell = ListedShell {
-    kitty_window: KittyWindowId(3),
+    kitty_window: KittyWindowId::known(3),
     shell: ProcessId::known(1003),
 };
 const LISTED_4: ListedShell = ListedShell {
-    kitty_window: KittyWindowId(4),
+    kitty_window: KittyWindowId::known(4),
     shell: ProcessId::known(1004),
 };
 const LISTED_5: ListedShell = ListedShell {
-    kitty_window: KittyWindowId(5),
+    kitty_window: KittyWindowId::known(5),
     shell: ProcessId::known(1005),
 };
 

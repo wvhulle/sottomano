@@ -1,10 +1,6 @@
 use std::collections::{BTreeSet, HashMap};
 
 use iced::Task;
-use sottomano_app_integration::terminal::{
-    PairingRefresh, WindowProcesses,
-    pairing_worker_runs::{FinishedPairing, PairedProcesses, PairingRun, WindowPairing},
-};
 use sottomano_bottom_end_zone::{
     BottomEndMessage,
     session_menu::{
@@ -37,7 +33,12 @@ use sottomano_system_ids::ProcessId;
 use sottomano_system_readings::{
     desktop_windows_apps::{
         configured_workspace_order::ConfiguredWorkspaces,
-        focused_window_menu_bar::FocusedWindowIdentity, window_edge_placement::Placement,
+        focused_window_menu_bar::FocusedWindowIdentity,
+        terminal_pairing::{
+            PairingRefresh, WindowProcesses,
+            pairing_worker_runs::{FinishedPairing, PairedProcesses, PairingRun, WindowPairing},
+        },
+        window_edge_placement::Placement,
         workspace_window_snapshot,
     },
     theme_icons::icon_requests::{app_icon_request, window_icon_requests},

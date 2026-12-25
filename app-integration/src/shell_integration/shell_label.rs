@@ -5,7 +5,7 @@ use sottomano_system_ids::ProcessId;
 
 use crate::{
     project_directory::project_relative_directory,
-    terminal::shell_reports::{ShellActivity, ShellReport},
+    shell_integration::shell_reports::{ShellActivity, ShellReport},
 };
 
 const SSH_VALUE_FLAGS: [&str; 20] = [
@@ -31,16 +31,10 @@ pub enum ForegroundActivity {
     ShellCommand { command_line: String },
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ReportedShell {
-    pub cwd: PathBuf,
-    pub label: TerminalShellLabel,
-}
-
 #[derive(Debug, Clone, Default)]
 pub struct ShellReports {
     pub home: PathBuf,
-    pub by_shell: HashMap<ProcessId, ReportedShell>,
+    pub by_shell: HashMap<ProcessId, TerminalShellLabel>,
 }
 
 impl WorkingLocation {
@@ -88,18 +82,10 @@ impl ShellReports {
 
     #[must_use]
     pub fn terminal_label(&self, shell_pid: ProcessId) -> Option<TerminalShellLabel> {
-        Some(self.by_shell.get(&shell_pid)?.label.clone())
+        self.by_shell.get(&shell_pid).cloned()
     }
 
     pub fn record(&mut self, shell_pid: ProcessId, report: ShellReport) {
-        let foreground_activity = match &report.activity {
-            ShellActivity::AtPrompt => ForegroundActivity::ShellPrompt {
-                shell_name: report.shell.clone(),
-            },
-            ShellActivity::Running { command_line } => ForegroundActivity::ShellCommand {
-                command_line: command_line.clone(),
-            },
-        };
         let remote_host = match &report.activity {
             ShellActivity::Running { command_line } => ssh_destination_host(command_line),
             ShellActivity::AtPrompt => None,
@@ -110,14 +96,19 @@ impl ShellReports {
                 WorkingLocation::LocalDirectory(project_relative_directory(&report.cwd, &self.home))
             }
         };
+        let foreground_activity = match report.activity {
+            ShellActivity::AtPrompt => ForegroundActivity::ShellPrompt {
+                shell_name: report.shell,
+            },
+            ShellActivity::Running { command_line } => {
+                ForegroundActivity::ShellCommand { command_line }
+            }
+        };
         self.by_shell.insert(
             shell_pid,
-            ReportedShell {
-                cwd: report.cwd,
-                label: TerminalShellLabel {
-                    working_location,
-                    foreground_activity,
-                },
+            TerminalShellLabel {
+                working_location,
+                foreground_activity,
             },
         );
     }
@@ -152,7 +143,7 @@ mod tests {
     use sottomano_system_ids::ProcessId;
 
     use super::{ForegroundActivity, ShellReports, WorkingLocation};
-    use crate::terminal::shell_reports::{ShellActivity, ShellReport};
+    use crate::shell_integration::shell_reports::{ShellActivity, ShellReport};
 
     const SHELL: ProcessId = ProcessId::known(4100);
 

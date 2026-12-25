@@ -1,5 +1,5 @@
 use iced::{Task, time::Instant, window::Id};
-use sottomano_app_integration::terminal::{ShellHosting, WindowProcesses, focus_terminal_pane};
+use sottomano_app_integration::terminal::focus_terminal_pane;
 use sottomano_compositor_model::{
     compositor_ids::WindowId,
     compositor_requests::{CompositorRequest, FocusFollow},
@@ -7,7 +7,10 @@ use sottomano_compositor_model::{
 use sottomano_system_readings::{
     blocking_background_work::blocking,
     desktop_notifications::notification_data::{CloseReason, Outbound, Residency},
-    desktop_windows_apps::window_edge_placement::Placement,
+    desktop_windows_apps::{
+        terminal_pairing::{ShellHosting, WindowProcesses},
+        window_edge_placement::Placement,
+    },
 };
 use sottomano_toml_config::Config;
 

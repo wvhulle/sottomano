@@ -6208,7 +6208,6 @@ dependencies = [
  "sottomano-system-ids",
  "sottomano-toml-config",
  "thiserror 2.0.21",
- "tokio",
  "tracing",
  "url",
 ]

@@ -3,8 +3,7 @@ use std::{collections::HashMap, sync::Arc};
 use iced::{Vector, time::Instant, window::Id};
 use iced_exwlshell::{actions::RegionActionCB, to_layer_message};
 use sottomano_app_integration::{
-    browser::firefox::favicons::RawFavicon,
-    terminal::{PairingRefresh, shell_reports::ShellIntegrationEvent},
+    browser::firefox::favicons::RawFavicon, shell_integration::shell_reports::ShellIntegrationEvent,
 };
 use sottomano_compositor_model::{
     compositor_output_facts,
@@ -37,7 +36,10 @@ use sottomano_system_readings::{
         appearance_requests::{AppearanceRequest, AppearanceStatusPublisher},
         quiet_requests::{QuietRequest, QuietStatusPublisher},
     },
-    desktop_windows_apps::{app_launch_history::Launch, desktop_entries::DesktopEntries},
+    desktop_windows_apps::{
+        app_launch_history::Launch, desktop_entries::DesktopEntries,
+        terminal_pairing::PairingRefresh,
+    },
     source_loops::ChangeWatchFailure,
     system_protocol_clients::{
         bus_connection_lifecycle::{BusEvent, MessageBus},

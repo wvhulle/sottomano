@@ -1,170 +1,67 @@
-mod kitty;
-#[cfg(test)]
-mod pairing_tests;
-pub mod pairing_worker_runs;
-mod pty_shells;
-pub mod shell_label;
-pub mod shell_reports;
-mod wezterm;
-mod window_pairing;
+pub mod alacritty;
+pub mod foot;
+pub mod ghostty;
+pub mod kitty;
+pub mod wezterm;
 
-use std::{
-    collections::{HashMap, HashSet},
-    io,
-    path::Path,
-};
+use std::{fmt, io, ops::RangeInclusive, path::PathBuf};
 
-use serde::Deserialize;
-use sottomano_compositor_model::{
-    compositor_ids::WindowId,
-    compositor_window_facts::WindowAppId,
-    compositor_window_state::{CompositorWindow, CompositorWindowState},
+use procfs::process::{FDInfo, FDTarget, Process as Proc};
+use rustix::{
+    fs::{makedev, stat as file_status},
+    process::getuid,
 };
-use sottomano_system_ids::ProcessId;
+use sottomano_system_ids::{ProcessId, ProcessParent, UserId};
 use sottomano_toml_config::output_windows::{TerminalAgentUse, WindowAgentsConfig};
-use tokio::task::spawn_blocking;
-use window_pairing::Pairing;
 
-use self::pty_shells::PseudoTerminalNumber;
+use self::{
+    alacritty::ALACRITTY_APP_ID,
+    foot::FOOT_APP_ID,
+    ghostty::GHOSTTY_APP_ID,
+    kitty::{KITTY_APP_ID, KittyWindowId},
+    wezterm::{WEZTERM_APP_ID, WeztermWindowId},
+};
 
-pub const KITTY_APP_ID: &str = "kitty";
-
-const WEZTERM_APP_ID: &str = "org.wezfurlong.wezterm";
-
-const PTY_SHELL_APP_IDS: [&str; 3] = ["foot", "Alacritty", "com.mitchellh.ghostty"];
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-struct PairedWindow {
-    shown: ProcessId,
-    pids: Vec<ProcessId>,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ShellHosting {
-    HostedIn(WindowId),
-    Unhosted,
-    AmbiguouslyHosted,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum TerminalPairing {
-    Settled,
-    Awaiting,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct WindowProcesses {
-    by_window: HashMap<WindowId, PairedWindow>,
-    unpairable_windows: HashSet<WindowId>,
-}
-
-impl WindowProcesses {
-    #[must_use]
-    pub fn with_terminal_shells(mut self, window: WindowId, shell_pids: Vec<ProcessId>) -> Self {
-        let Some(&shown) = shell_pids.first() else {
-            return self;
-        };
-        self.by_window.insert(
-            window,
-            PairedWindow {
-                shown,
-                pids: shell_pids,
-            },
-        );
-        self
-    }
-
-    #[must_use]
-    pub fn shell_hosting(&self, shell_pid: ProcessId) -> ShellHosting {
-        let hosting_windows: Vec<WindowId> = self
-            .by_window
-            .iter()
-            .filter(|(_, paired)| paired.pids.contains(&shell_pid))
-            .map(|(&window, _)| window)
-            .collect();
-        match hosting_windows.as_slice() {
-            [] => ShellHosting::Unhosted,
-            [window] => ShellHosting::HostedIn(*window),
-            _ => ShellHosting::AmbiguouslyHosted,
-        }
-    }
-
-    #[must_use]
-    pub fn window_terminal_pids(&self, window: WindowId) -> Option<&[ProcessId]> {
-        self.by_window
-            .get(&window)
-            .map(|paired| paired.pids.as_slice())
-    }
-
-    #[must_use]
-    pub fn shown_in(&self, window: WindowId) -> Option<ProcessId> {
-        self.by_window.get(&window).map(|paired| paired.shown)
-    }
-
-    #[must_use]
-    pub fn terminal_pairing(
-        &self,
-        window: &CompositorWindow,
-        agents: &WindowAgentsConfig,
-    ) -> TerminalPairing {
-        let WindowAppId::Reported(app_id) = &window.app_id else {
-            return TerminalPairing::Settled;
-        };
-        if TerminalAgent::serving(app_id, agents).is_none()
-            || self.by_window.contains_key(&window.id)
-            || self.unpairable_windows.contains(&window.id)
-        {
-            TerminalPairing::Settled
-        } else {
-            TerminalPairing::Awaiting
-        }
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Deserialize)]
-#[serde(transparent)]
-struct KittyWindowId(u64);
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Deserialize)]
-#[serde(transparent)]
-struct WeztermWindowId(u64);
+const PTY_MAJOR_NUMBERS: RangeInclusive<i32> = 136..=143;
+const PTY_MINOR_COUNT: i32 = 256;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-enum TerminalWindowHandle {
+pub enum TerminalWindowHandle {
     Kitty(KittyWindowId),
     Wezterm(WeztermWindowId),
     PseudoTerminal(PseudoTerminalNumber),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-struct TerminalWindowKey {
-    process: ProcessId,
-    terminal_window: TerminalWindowHandle,
+pub struct TerminalWindowKey {
+    pub process: ProcessId,
+    pub terminal_window: TerminalWindowHandle,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-enum ListedTitle {
+pub enum ListedTitle {
     Known(String),
     Unknown,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-struct TerminalWindow {
-    key: TerminalWindowKey,
-    listed_title: ListedTitle,
-    shown_pid: ProcessId,
-    pids: Vec<ProcessId>,
+pub struct TerminalWindow {
+    pub key: TerminalWindowKey,
+    pub listed_title: ListedTitle,
+    pub shown_pid: ProcessId,
+    pub pids: Vec<ProcessId>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum TerminalAgent {
+pub enum TerminalAgent {
     KittyRemoteControl,
     WeztermCli,
     PtyShells,
 }
 
 impl TerminalAgent {
-    fn serving(app_id: &str, agents: &WindowAgentsConfig) -> Option<Self> {
+    #[must_use]
+    pub fn serving(app_id: &str, agents: &WindowAgentsConfig) -> Option<Self> {
         match app_id {
             KITTY_APP_ID if agents.kitty == TerminalAgentUse::Enabled => {
                 Some(TerminalAgent::KittyRemoteControl)
@@ -172,20 +69,26 @@ impl TerminalAgent {
             WEZTERM_APP_ID if agents.wezterm == TerminalAgentUse::Enabled => {
                 Some(TerminalAgent::WeztermCli)
             }
-            _ if agents.pty_shells == TerminalAgentUse::Enabled
-                && PTY_SHELL_APP_IDS.contains(&app_id) =>
+            FOOT_APP_ID | ALACRITTY_APP_ID | GHOSTTY_APP_ID
+                if agents.pty_shells == TerminalAgentUse::Enabled =>
             {
                 Some(TerminalAgent::PtyShells)
             }
             _ => None,
         }
     }
-}
 
-pub fn open_kitty_window(kitty_pid: ProcessId, cwd: &Path) -> io::Result<()> {
-    let socket = kitty::kitty_socket_path(kitty_pid)
-        .ok_or_else(|| io::Error::other("kitty exposes no remote control socket"))?;
-    kitty::launch_os_window(&socket, cwd)
+    pub fn windows_of_process(
+        self,
+        process: ProcessId,
+        compositor_window_count: usize,
+    ) -> io::Result<Vec<TerminalWindow>> {
+        match self {
+            TerminalAgent::KittyRemoteControl => kitty::terminal_windows(process),
+            TerminalAgent::WeztermCli => wezterm::terminal_windows(process),
+            TerminalAgent::PtyShells => Ok(pty_shell_windows(process, compositor_window_count)),
+        }
+    }
 }
 
 pub fn focus_terminal_pane(
@@ -194,87 +97,145 @@ pub fn focus_terminal_pane(
     shell_pid: ProcessId,
 ) -> io::Result<()> {
     match app_id {
-        KITTY_APP_ID => {
-            let socket = kitty::kitty_socket_path(terminal_pid)
-                .ok_or_else(|| io::Error::other("kitty exposes no remote control socket"))?;
-            kitty::focus_window_running(&socket, shell_pid)
-        }
+        KITTY_APP_ID => kitty::focus_window_running(terminal_pid, shell_pid),
         WEZTERM_APP_ID => wezterm::activate_pane_running(terminal_pid, shell_pid),
         _ => Ok(()),
     }
 }
 
-trait TerminalAgentAccess {
-    fn list_terminal_windows(
-        &mut self,
-        agent: TerminalAgent,
-        process: ProcessId,
-        compositor_window_count: usize,
-    ) -> io::Result<Vec<TerminalWindow>>;
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct ShellSession {
+    shell_pid: ProcessId,
+    pty_path: PathBuf,
+    pty_number: PseudoTerminalNumber,
 }
 
-#[derive(Debug)]
-struct LiveTerminalAgents;
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct PseudoTerminalNumber(u32);
 
-impl TerminalAgentAccess for LiveTerminalAgents {
-    fn list_terminal_windows(
-        &mut self,
-        agent: TerminalAgent,
-        process: ProcessId,
-        compositor_window_count: usize,
-    ) -> io::Result<Vec<TerminalWindow>> {
-        match agent {
-            TerminalAgent::KittyRemoteControl => {
-                let socket = kitty::kitty_socket_path(process)
-                    .ok_or_else(|| io::Error::other("kitty exposes no remote control socket"))?;
-                kitty::list(&socket, process)
-            }
-            TerminalAgent::WeztermCli => wezterm::terminal_windows(process),
-            TerminalAgent::PtyShells => Ok(pty_shells::terminal_windows(
-                process,
-                compositor_window_count,
-            )),
+impl fmt::Display for PseudoTerminalNumber {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{}", self.0)
+    }
+}
+
+fn pseudo_terminal_number(tty_major: i32, tty_minor: i32) -> Option<PseudoTerminalNumber> {
+    if !PTY_MAJOR_NUMBERS.contains(&tty_major) {
+        return None;
+    }
+    Some(PseudoTerminalNumber(
+        u32::try_from((tty_major - PTY_MAJOR_NUMBERS.start()) * PTY_MINOR_COUNT + tty_minor)
+            .expect("pty major is in range and tty minor is non-negative"),
+    ))
+}
+
+fn child_pids(process: ProcessId) -> Vec<ProcessId> {
+    let tasks = match Proc::try_from(process).and_then(|parent| parent.tasks()) {
+        Ok(tasks) => tasks,
+        Err(tasks_failure) => {
+            tracing::debug!(%process, error = %tasks_failure, "terminal: cannot list threads");
+            return Vec::new();
         }
+    };
+    tasks
+        .filter_map(|task_entry| {
+            task_entry
+                .inspect_err(|task_failure| {
+                    tracing::debug!(%process, error = %task_failure, "terminal: thread vanished");
+                })
+                .ok()
+        })
+        .filter_map(|task| {
+            task.children()
+                .inspect_err(|children_failure| {
+                    tracing::debug!(%process, tid = %task.tid, error = %children_failure, "terminal: children of thread");
+                })
+                .ok()
+        })
+        .flatten()
+        .map(|child| ProcessId::try_from(child).expect("the kernel lists positive child ids"))
+        .collect()
+}
+
+fn shell_sessions(terminal_pid: ProcessId) -> Vec<ShellSession> {
+    let our_uid = UserId::from(getuid());
+    child_pids(terminal_pid)
+        .into_iter()
+        .filter_map(|child| read_shell_session(child, terminal_pid, our_uid))
+        .collect()
+}
+
+fn read_shell_session(
+    pid: ProcessId,
+    terminal_pid: ProcessId,
+    our_uid: UserId,
+) -> Option<ShellSession> {
+    let process = Proc::try_from(pid)
+        .inspect_err(|open_failure| tracing::debug!(%pid, error = %open_failure, "shell session"))
+        .ok()?;
+    let stat = process
+        .stat()
+        .inspect_err(
+            |stat_failure| tracing::debug!(%pid, error = %stat_failure, "shell session: stat"),
+        )
+        .ok()?;
+    if ProcessParent::from(&stat) != ProcessParent::Spawned(terminal_pid)
+        || ProcessId::try_from(stat.session) != Ok(pid)
+    {
+        return None;
     }
-}
-
-#[derive(Debug)]
-pub struct PairingWorker {
-    pairing: Pairing,
-    access: LiveTerminalAgents,
-}
-
-#[derive(Debug)]
-pub enum PairingRefresh {
-    Refreshed {
-        processes: WindowProcesses,
-        worker: PairingWorker,
-    },
-    WorkerLost,
-}
-
-impl From<WindowAgentsConfig> for PairingWorker {
-    fn from(agents: WindowAgentsConfig) -> Self {
-        Self {
-            pairing: Pairing::new(agents),
-            access: LiveTerminalAgents,
+    let (tty_major, tty_minor) = stat.tty_nr();
+    let pty_number = pseudo_terminal_number(tty_major, tty_minor)?;
+    let pty_path = match process.fd_from_fd(0) {
+        Ok(FDInfo {
+            target: FDTarget::Path(standard_input),
+            ..
+        }) => standard_input,
+        Ok(_) => return None,
+        Err(descriptor_failure) => {
+            tracing::debug!(%pid, error = %descriptor_failure, "shell session: standard input unreadable");
+            return None;
         }
+    };
+    let pty_status = file_status(&pty_path)
+        .inspect_err(|status_failure| {
+            tracing::debug!(%pid, pty_path = %pty_path.display(), error = %status_failure, "shell session");
+        })
+        .ok()?;
+    let session_terminal = makedev(
+        u32::try_from(tty_major).expect("pty majors are positive"),
+        u32::try_from(tty_minor).expect("tty minors are non-negative"),
+    );
+    if pty_status.st_rdev != session_terminal || UserId::try_from(pty_status.st_uid) != Ok(our_uid)
+    {
+        return None;
     }
+    Some(ShellSession {
+        shell_pid: pid,
+        pty_path,
+        pty_number,
+    })
 }
 
-impl PairingWorker {
-    pub async fn refreshed(mut self, compositor: CompositorWindowState) -> PairingRefresh {
-        spawn_blocking(move || {
-            let processes = self.pairing.refresh(&compositor, &mut self.access);
-            PairingRefresh::Refreshed {
-                processes,
-                worker: self,
-            }
-        })
-        .await
-        .unwrap_or_else(|join_failure| {
-            tracing::warn!(error = %join_failure, "window pairing refresh task failed");
-            PairingRefresh::WorkerLost
-        })
+fn pty_shell_windows(
+    terminal_pid: ProcessId,
+    compositor_window_count: usize,
+) -> Vec<TerminalWindow> {
+    let sessions = shell_sessions(terminal_pid);
+    if sessions.len() != compositor_window_count {
+        tracing::debug!(%terminal_pid, shells = sessions.len(), %compositor_window_count, "terminal runs more shells than windows, so tabs hide some");
+        return Vec::new();
     }
+    sessions
+        .into_iter()
+        .map(|session| TerminalWindow {
+            key: TerminalWindowKey {
+                process: terminal_pid,
+                terminal_window: TerminalWindowHandle::PseudoTerminal(session.pty_number),
+            },
+            listed_title: ListedTitle::Unknown,
+            shown_pid: session.shell_pid,
+            pids: vec![session.shell_pid],
+        })
+        .collect()
 }

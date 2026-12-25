@@ -1,12 +1,7 @@
-use std::path::PathBuf;
-
 use sottomano_app_integration::{
     browser::firefox::firefox_tabs::FirefoxTabs,
-    terminal::{
-        WindowProcesses,
-        shell_label::{
-            ForegroundActivity, ReportedShell, ShellReports, TerminalShellLabel, WorkingLocation,
-        },
+    shell_integration::shell_label::{
+        ForegroundActivity, ShellReports, TerminalShellLabel, WorkingLocation,
     },
 };
 use sottomano_compositor_model::{
@@ -27,7 +22,8 @@ use sottomano_surfaces::{
 };
 use sottomano_system_ids::ProcessId;
 use sottomano_system_readings::desktop_windows_apps::{
-    desktop_entries::DesktopEntries, workspace_window_snapshot::Snapshot,
+    desktop_entries::DesktopEntries, terminal_pairing::WindowProcesses,
+    workspace_window_snapshot::Snapshot,
 };
 use sottomano_toml_config::output_windows::{TerminalAgentUse, WindowAgentsConfig};
 
@@ -363,13 +359,9 @@ fn kitty_terminal_reports() -> ShellReports {
     kitty_terminal_shells().into_iter().fold(
         ShellReports::default(),
         |mut shell_reports, terminal| {
-            shell_reports.by_shell.insert(
-                terminal.shell,
-                ReportedShell {
-                    cwd: PathBuf::from(PROJECT_DIRECTORY),
-                    label: terminal.label,
-                },
-            );
+            shell_reports
+                .by_shell
+                .insert(terminal.shell, terminal.label);
             shell_reports
         },
     )

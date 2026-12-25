@@ -1,6 +1,5 @@
 use corredo::transitions::MotionState;
 use iced::{Element, Rectangle};
-use sottomano_app_integration::terminal::{ShellHosting, WindowProcesses};
 use sottomano_compositor_model::{
     compositor_ids::WindowId, compositor_window_facts::WorkspaceOutput,
 };
@@ -9,8 +8,9 @@ use sottomano_system_readings::{
     desktop_notifications::notification_data::{
         DesktopEntryHint, NotificationData, SenderWindowHint,
     },
-    desktop_windows_apps::window_edge_placement::{
-        FocusedWindow, Placement, ProcessWindows, WindowOwner,
+    desktop_windows_apps::{
+        terminal_pairing::{ShellHosting, WindowProcesses},
+        window_edge_placement::{FocusedWindow, Placement, ProcessWindows, WindowOwner},
     },
 };
 use sottomano_toml_config::{

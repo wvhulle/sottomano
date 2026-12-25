@@ -1,30 +1,27 @@
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use iced::Task;
-use sottomano_app_integration::terminal::{
-    KITTY_APP_ID, ShellHosting, open_kitty_window,
-    shell_reports::{FinishedCommand, ShellIntegrationEvent},
+use sottomano_app_integration::{
+    shell_integration::shell_reports::{FinishedCommand, ShellIntegrationEvent},
+    terminal::kitty,
 };
 use sottomano_compositor_model::{
-    compositor_backend::CompositorBackend,
-    compositor_requests::CompositorRequest,
-    compositor_window_facts::{WindowAppId, WindowPid},
-    compositor_window_state::CompositorWindow,
+    compositor_backend::CompositorBackend, compositor_requests::CompositorRequest,
 };
 use sottomano_surfaces::background_runtime::background_work::compositor_request;
 use sottomano_system_ids::ProcessId;
-use sottomano_system_readings::desktop_windows_apps::window_edge_placement::FocusedWindow;
-use sottomano_toml_config::output_windows::TerminalAgentUse;
+use sottomano_system_readings::desktop_windows_apps::{
+    terminal_pairing::{
+        ShellHosting,
+        last_focused_terminal::{LastFocusedTerminal, shell_working_directory},
+    },
+    window_edge_placement::FocusedWindow,
+};
 use tokio::task::spawn_blocking;
 
 use crate::{desktop_shell::DesktopShell, shell_message::Message};
 
 const INTERRUPTED_EXIT_CODES: [i32; 2] = [130, 143];
-
-struct ReportedTerminal<'compositor> {
-    window: &'compositor CompositorWindow,
-    cwd: PathBuf,
-}
 
 impl<Backend: CompositorBackend> DesktopShell<Backend> {
     pub(crate) fn integrate_shell_event(&mut self, event: ShellIntegrationEvent) -> Task<Message> {
@@ -97,66 +94,65 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
         self.admit_toast(toast)
     }
 
-    fn last_focused_terminal(&self) -> Option<ReportedTerminal<'_>> {
-        self.compositor
-            .windows
-            .values()
-            .filter_map(|window| {
-                let shell_pid = self.window_processes.shown_in(window.id)?;
-                let reported = self.shell_reports.by_shell.get(&shell_pid)?;
-                Some(ReportedTerminal {
-                    window,
-                    cwd: reported.cwd.clone(),
-                })
-            })
-            .max_by_key(|terminal| terminal.window.focused_at_monotonic)
+    fn open_terminal_beside_focus(&self) -> Task<Message> {
+        match LastFocusedTerminal::among(
+            &self.compositor,
+            &self.window_processes,
+            &self.config.output_windows.agents,
+        ) {
+            LastFocusedTerminal::Kitty(kitty_pid) => self.open_window_of_kitty(kitty_pid),
+            LastFocusedTerminal::PairedShell(shell_pid) => {
+                match shell_working_directory(shell_pid) {
+                    Ok(shell_directory) => self.spawn_terminal_in(&shell_directory),
+                    Err(directory_failure) => {
+                        tracing::warn!(%shell_pid, error = %directory_failure, "shell working directory unreadable");
+                        self.spawn_terminal_in(&self.shell_reports.home)
+                    }
+                }
+            }
+            LastFocusedTerminal::NoTerminal => self.spawn_terminal_in(&self.shell_reports.home),
+        }
     }
 
-    fn open_terminal_beside_focus(&self) -> Task<Message> {
-        let Some(terminal) = self.last_focused_terminal() else {
-            return self.spawn_terminal_in(&self.shell_reports.home);
-        };
-        if self.config.output_windows.agents.kitty == TerminalAgentUse::Disabled {
-            return self.spawn_terminal_in(&terminal.cwd);
-        }
-        let WindowAppId::Reported(app_id) = &terminal.window.app_id else {
-            return self.spawn_terminal_in(&terminal.cwd);
-        };
-        let WindowPid::Reported(kitty_pid) = terminal.window.pid else {
-            return self.spawn_terminal_in(&terminal.cwd);
-        };
-        if app_id != KITTY_APP_ID {
-            return self.spawn_terminal_in(&terminal.cwd);
-        }
-        let cwd = terminal.cwd;
+    fn open_window_of_kitty(&self, kitty_pid: ProcessId) -> Task<Message> {
+        let compositor_backend = self.compositor_backend.clone();
+        let home_terminal_request = self.terminal_spawn_request(&self.shell_reports.home);
         Task::future(async move {
-            spawn_blocking(move || open_kitty_window(kitty_pid, &cwd))
+            spawn_blocking(move || kitty::open_window_in_active_directory(kitty_pid))
                 .await
                 .unwrap()
-                .inspect_err(|launch_failure| {
-                    tracing::warn!(error = %launch_failure, "kitty refused to open a window");
-                })
         })
-        .discard()
+        .then(move |kitty_launch| match kitty_launch {
+            Ok(()) => Task::none(),
+            Err(launch_failure) => {
+                tracing::warn!(error = %launch_failure, "kitty refused to open a window");
+                home_terminal_request
+                    .clone()
+                    .map_or_else(Task::none, |spawn_request| {
+                        compositor_request(&compositor_backend, spawn_request)
+                    })
+            }
+        })
     }
 
-    fn spawn_terminal_in(&self, cwd: &Path) -> Task<Message> {
-        let Some(terminal_program) = self
+    fn spawn_terminal_in(&self, working_directory: &Path) -> Task<Message> {
+        self.terminal_spawn_request(working_directory)
+            .map_or_else(Task::none, |spawn_request| {
+                compositor_request(&self.compositor_backend, spawn_request)
+            })
+    }
+
+    fn terminal_spawn_request(&self, working_directory: &Path) -> Option<CompositorRequest> {
+        let terminal_program = self
             .config
             .launched_programs
             .terminal_command_prefix
-            .first()
-        else {
-            return Task::none();
-        };
-        compositor_request(
-            &self.compositor_backend,
-            CompositorRequest::Spawn(vec![
-                "env".to_owned(),
-                "-C".to_owned(),
-                cwd.display().to_string(),
-                terminal_program.clone(),
-            ]),
-        )
+            .first()?;
+        Some(CompositorRequest::Spawn(vec![
+            "env".to_owned(),
+            "-C".to_owned(),
+            working_directory.display().to_string(),
+            terminal_program.clone(),
+        ]))
     }
 }

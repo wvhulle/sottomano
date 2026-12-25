@@ -1,7 +1,8 @@
 use std::sync::Arc;
 
 use sottomano_app_integration::{
-    browser::firefox::firefox_tabs::FirefoxTab, terminal::shell_reports::ShellIntegrationEvent,
+    browser::firefox::firefox_tabs::FirefoxTab,
+    shell_integration::shell_reports::ShellIntegrationEvent,
 };
 use sottomano_panel_proxy::{
     browser_page_reports::{BrowserTabId, TabCommand},

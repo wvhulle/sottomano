@@ -15,6 +15,7 @@ pub mod nix_store_packages;
 pub mod process_tree_inspection;
 pub mod status_notifier_tray;
 pub mod tab_favicon_fetch;
+pub mod terminal_pairing;
 pub mod unity_launcher_badges;
 pub mod window_edge_placement;
 pub mod window_thumbnail_capture;

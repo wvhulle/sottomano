@@ -9,10 +9,9 @@ use procfs::process::Process as Proc;
 use serde::{Deserialize, Serialize};
 use sottomano_system_ids::ProcessId;
 
-use super::{
-    KittyWindowId, ListedTitle, TerminalWindow, TerminalWindowHandle, TerminalWindowKey,
-    pty_shells::child_pids,
-};
+use super::{ListedTitle, TerminalWindow, TerminalWindowHandle, TerminalWindowKey, child_pids};
+
+pub(super) const KITTY_APP_ID: &str = "kitty";
 
 const FRAME_START: &[u8] = b"\x1bP@kitty-cmd";
 const FRAME_END: &[u8] = b"\x1b\\";
@@ -20,8 +19,20 @@ const PROTOCOL_VERSION: [u32; 3] = [0, 48, 2];
 const LISTEN_ON_VARIABLE: &str = "KITTY_LISTEN_ON";
 const KITTY_PID_VARIABLE: &str = "KITTY_PID";
 const UNIX_SCHEME: &[u8] = b"unix:";
+const ACTIVE_WINDOW_DIRECTORY: &str = "current";
 
-pub fn kitty_socket_path(kitty_pid: ProcessId) -> Option<PathBuf> {
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Deserialize)]
+#[serde(transparent)]
+pub struct KittyWindowId(u64);
+
+impl KittyWindowId {
+    #[must_use]
+    pub const fn known(kitty_window: u64) -> Self {
+        Self(kitty_window)
+    }
+}
+
+fn remote_control_socket(kitty_pid: ProcessId) -> io::Result<PathBuf> {
     child_pids(kitty_pid)
         .into_iter()
         .filter_map(|child| {
@@ -41,10 +52,11 @@ pub fn kitty_socket_path(kitty_pid: ProcessId) -> Option<PathBuf> {
             let path = listen_on.as_bytes().strip_prefix(UNIX_SCHEME)?;
             Some(PathBuf::from(OsStr::from_bytes(path)))
         })
+        .ok_or_else(|| io::Error::other("kitty exposes no remote control socket"))
 }
 
-pub fn list(socket: &Path, kitty_pid: ProcessId) -> io::Result<Vec<TerminalWindow>> {
-    let reply = exchange(socket, "ls", NoPayload {})?;
+pub(super) fn terminal_windows(kitty_pid: ProcessId) -> io::Result<Vec<TerminalWindow>> {
+    let reply = exchange(&remote_control_socket(kitty_pid)?, "ls", NoPayload {})?;
     let listing = reply
         .data
         .ok_or_else(|| io::Error::other("kitty ls replied without data"))?;
@@ -55,21 +67,21 @@ pub fn list(socket: &Path, kitty_pid: ProcessId) -> io::Result<Vec<TerminalWindo
         .collect())
 }
 
-pub fn launch_os_window(socket: &Path, cwd: &Path) -> io::Result<()> {
+pub fn open_window_in_active_directory(kitty_pid: ProcessId) -> io::Result<()> {
     exchange(
-        socket,
+        &remote_control_socket(kitty_pid)?,
         "launch",
         LaunchPayload {
             r#type: "os-window",
-            cwd,
+            cwd: ACTIVE_WINDOW_DIRECTORY,
         },
     )
     .map(drop)
 }
 
-pub fn focus_window_running(socket: &Path, shell_pid: ProcessId) -> io::Result<()> {
+pub(super) fn focus_window_running(kitty_pid: ProcessId, shell_pid: ProcessId) -> io::Result<()> {
     exchange(
-        socket,
+        &remote_control_socket(kitty_pid)?,
         "focus-window",
         FocusPayload {
             r#match: format!("pid:{shell_pid}"),
@@ -89,7 +101,7 @@ struct NoPayload {}
 #[derive(Serialize)]
 struct LaunchPayload<'launch> {
     r#type: &'launch str,
-    cwd: &'launch Path,
+    cwd: &'launch str,
 }
 
 #[derive(Serialize)]

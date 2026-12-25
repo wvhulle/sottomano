@@ -17,8 +17,7 @@ use iced::{
     window::Id,
 };
 use sottomano_app_integration::{
-    browser::firefox::firefox_tabs::FirefoxTabs,
-    terminal::{WindowProcesses, pairing_worker_runs::WindowPairing, shell_label::ShellReports},
+    browser::firefox::firefox_tabs::FirefoxTabs, shell_integration::shell_label::ShellReports,
 };
 use sottomano_compositor_model::{
     compositor_backend::CompositorBackend,
@@ -49,7 +48,10 @@ use sottomano_surfaces::{
 use sottomano_system_commands::compositor_rule_files::CompositorRulesFile;
 use sottomano_system_readings::{
     desktop_windows_apps::{
-        desktop_entries::DesktopEntries, desktop_entry_changes, window_edge_placement::Placement,
+        desktop_entries::DesktopEntries,
+        desktop_entry_changes,
+        terminal_pairing::{WindowProcesses, pairing_worker_runs::WindowPairing},
+        window_edge_placement::Placement,
         workspace_window_snapshot,
     },
     system_protocol_clients::dbus_desktop_buses::{SessionBus, SystemBus},

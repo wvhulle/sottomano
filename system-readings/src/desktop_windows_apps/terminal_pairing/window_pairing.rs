@@ -1,5 +1,8 @@
 use std::collections::HashMap;
 
+use sottomano_app_integration::terminal::{
+    ListedTitle, TerminalAgent, TerminalWindow, TerminalWindowKey,
+};
 use sottomano_compositor_model::{
     compositor_ids::WindowId,
     compositor_window_facts::{WindowAppId, WindowPid, WindowTitle},
@@ -8,10 +11,7 @@ use sottomano_compositor_model::{
 use sottomano_system_ids::ProcessId;
 use sottomano_toml_config::output_windows::WindowAgentsConfig;
 
-use super::{
-    ListedTitle, PairedWindow, TerminalAgent, TerminalAgentAccess, TerminalWindow,
-    TerminalWindowKey, WindowProcesses,
-};
+use super::{PairedWindow, TerminalAgentAccess, WindowProcesses};
 
 struct TerminalProcess {
     agent: TerminalAgent,

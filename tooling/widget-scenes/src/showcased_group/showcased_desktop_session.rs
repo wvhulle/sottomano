@@ -1,5 +1,4 @@
 use iced::Element;
-use sottomano_app_integration::terminal::WindowProcesses;
 use sottomano_compositor_model::{
     compositor_ids::WindowId, compositor_styling_model::AppWindowLayout,
     compositor_window_facts::WorkspaceName, compositor_window_state::CompositorWindowState,
@@ -31,7 +30,7 @@ use sottomano_surfaces::{
 use sottomano_system_readings::{
     desktop_windows_apps::{
         configured_workspace_order::ConfiguredWorkspaces, desktop_entries::DesktopEntries,
-        workspace_window_snapshot::Snapshot,
+        terminal_pairing::WindowProcesses, workspace_window_snapshot::Snapshot,
     },
     media_playback_audio::pipewire_audio::AudioGraphSource,
     v4l2_camera_holders::CameraHoldersSource,

@@ -1,5 +1,5 @@
 use iced::Task;
-use sottomano_app_integration::terminal::shell_reports::MenuHintRequest;
+use sottomano_app_integration::shell_integration::shell_reports::MenuHintRequest;
 use sottomano_compositor_model::{
     compositor_backend::CompositorBackend, compositor_window_facts::WorkspaceOutput,
 };

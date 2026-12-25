@@ -2,7 +2,7 @@ use std::cmp::Ordering;
 
 use sottomano_app_integration::{
     browser::firefox::firefox_tabs::FirefoxTabs,
-    terminal::{WindowProcesses, shell_label::ShellReports},
+    shell_integration::shell_label::ShellReports,
     window_caption::{IconCandidate, WindowCaption, WindowGroupKey},
 };
 use sottomano_compositor_model::{
@@ -13,6 +13,8 @@ use sottomano_compositor_model::{
     },
     compositor_window_state::{CompositorWindow, CompositorWindowLayout},
 };
+
+use crate::desktop_windows_apps::terminal_pairing::WindowProcesses;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub enum WorkspacePlacement {
