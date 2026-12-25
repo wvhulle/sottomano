@@ -23,12 +23,11 @@ use sottomano_system_readings::{
     screen_brightness_color::{clightd_backlight, clightd_backlight::Backlight},
     system_protocol_clients::dbus_desktop_buses::{SessionBus, SystemBus},
 };
-use sottomano_toml_config::Config;
+use sottomano_toml_config::{Config, percentage::Percentage};
 
 use super::backlight::{self, BacklightFromParent, BacklightMessage, BacklightSlider};
 
 const PERCENT: RangeInclusive<f32> = 0.0..=100.0;
-const STEP: f32 = 5.0;
 
 pub struct BacklightSliders {
     pub group: IndicatorGroupIdentity,
@@ -98,7 +97,6 @@ impl BacklightSliders {
                                 PERCENT,
                                 backlight::face(&backlight),
                             )
-                            .scroll_step(STEP)
                             .readout(|value, _| format!("{}%", as_percent(value)))
                             .announces_level("Brightness");
                             let mut row_state = IndicatorState {
@@ -131,6 +129,7 @@ impl BacklightSliders {
         &mut self,
         serial: String,
         control_message: ControlMessage,
+        scroll_step: Percentage,
     ) -> NodeAction<BacklightSlidersMessage> {
         let write_settled = matches!(
             control_message,
@@ -142,6 +141,7 @@ impl BacklightSliders {
         let Some(backlight) = self.sliders.get_mut(&serial) else {
             return NodeAction::None;
         };
+        backlight.slider.scroll_by(scroll_step);
         match backlight.slider.update(control_message) {
             Action::Opened => {
                 self.sliders
@@ -283,7 +283,7 @@ impl PanelNode for BacklightSliders {
                 self.synced(known_backlights, config, clock, parent_state)
             }
             BacklightSlidersMessage::Instance(serial, BacklightMessage::Control(control)) => {
-                self.controlled(serial, control)
+                self.controlled(serial, control, config.sliders.scroll_step)
             }
             BacklightSlidersMessage::Instance(serial, message) => {
                 let Some(backlight) = self.sliders.get_mut(&serial) else {
@@ -298,7 +298,13 @@ impl PanelNode for BacklightSliders {
                 NodeAction::Batch(
                     serials
                         .into_iter()
-                        .map(|serial| self.controlled(serial, ControlMessage::Scroll(delta)))
+                        .map(|serial| {
+                            self.controlled(
+                                serial,
+                                ControlMessage::Scroll(delta),
+                                config.sliders.scroll_step,
+                            )
+                        })
                         .collect(),
                 )
             }

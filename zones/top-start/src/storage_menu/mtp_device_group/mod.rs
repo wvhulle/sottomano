@@ -140,7 +140,7 @@ impl MtpDeviceGroup {
         let Some(portable_devices) = self.portable_devices.get() else {
             return Vec::new();
         };
-        let sounds = &config.panel_menus.storage.mtp_device.sounds;
+        let sounds = &config.panel_menus.storage.portable_device.sounds;
         let changes = membership_changes(baseline, &portable_devices.devices, |device| {
             device.instance_key.clone()
         });

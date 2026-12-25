@@ -4,6 +4,7 @@ use sottomano_panel_nodes::group_indicators::{
 };
 use sottomano_system_commands::screen_brightness_color::gammarelay_color_writes;
 use sottomano_system_readings::container_run_state::RunChange;
+use sottomano_toml_config::percentage::Percentage;
 
 use super::{
     ColorTemperatureGroup, ColorTemperatureMessage, as_kelvin, gamma_slider::GammaSliderMessage,
@@ -14,7 +15,9 @@ impl ColorTemperatureGroup {
     pub(super) fn control_dimming(
         &mut self,
         control_message: ControlMessage,
+        scroll_step: Percentage,
     ) -> NodeAction<ColorTemperatureMessage> {
+        self.dimming.slider.scroll_by(scroll_step);
         match self.dimming.slider.update(control_message) {
             Action::Opened => {
                 self.warmth.slider.close();

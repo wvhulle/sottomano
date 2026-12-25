@@ -112,7 +112,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
         match LastFocusedTerminal::among(
             &self.compositor,
             &self.window_processes,
-            &self.config.output_windows.agents,
+            &self.config.window_list.agents,
         ) {
             LastFocusedTerminal::Kitty(kitty_pid) => self.open_window_or_start_process(
                 move || kitty::open_window_in_active_directory(kitty_pid),

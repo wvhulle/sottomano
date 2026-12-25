@@ -27,7 +27,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
     #[tracing::instrument(level = "trace", skip_all)]
     pub(crate) fn adopt_config(&mut self, config: Config) -> Task<Message> {
         self.typing_under_cards
-            .adopt_config(&config.overlay_surfaces);
+            .adopt_transition_duration(config.theme.transition_duration);
         let previous = mem::replace(&mut self.config, config);
         let current_scheme = self
             .panel_contents
@@ -38,12 +38,11 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             .published_status
             .scheme;
         self.retheme_for_scheme(current_scheme);
-        let pairing_restarted =
-            if previous.output_windows.agents == self.config.output_windows.agents {
-                Task::none()
-            } else {
-                self.restart_window_pairing()
-            };
+        let pairing_restarted = if previous.window_list.agents == self.config.window_list.agents {
+            Task::none()
+        } else {
+            self.restart_window_pairing()
+        };
         let reheat_action =
             self.panel_contents
                 .reheat_switch_heat(&self.config, &self.compositor, self.clock);
@@ -80,9 +79,8 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             && self.config.theme.spacing == previous.theme.spacing
             && (self.config.theme.font.text_size_px - previous.theme.font.text_size_px).abs()
                 < f32::EPSILON
-            && self.config.indicator_group_layout == previous.indicator_group_layout
-            && self.config.group_items == previous.group_items
-            && self.config.group_menus == previous.group_menus;
+            && self.config.sliders == previous.sliders
+            && self.config.menus == previous.menus;
         if unchanged {
             return Task::none();
         }

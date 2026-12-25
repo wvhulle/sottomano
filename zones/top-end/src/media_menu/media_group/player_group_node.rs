@@ -429,7 +429,7 @@ impl PanelNode for PlayerGroup {
         };
         let lyrics_live = self.lyrics_line.state.liveness(&self.state) != Liveness::Closed;
         let lookup_enabled =
-            config.panel_menus.media.media.lyrics.lrclib_lookup == LrclibLookup::Enabled;
+            config.panel_menus.media.player.lyrics.lrclib_lookup == LrclibLookup::Enabled;
         match self.row_input().lyrics {
             TrackLyricsLookup::Queried { query, lyrics }
                 if lyrics.get().is_none()

@@ -73,8 +73,7 @@ pub fn subscription<Backend: CompositorBackend>(
     let hover_card_fade = if state.hover_card.tooltip.transition.hiding_since().is_some()
         || state.hover_card.menu.transition.hiding_since().is_some()
     {
-        every(state.config.overlay_surfaces.surface_morph_duration)
-            .map(|_| Message::HoverCardFadeElapsed)
+        every(state.config.theme.transition_duration).map(|_| Message::HoverCardFadeElapsed)
     } else {
         Subscription::none()
     };
@@ -125,7 +124,7 @@ pub fn subscription<Backend: CompositorBackend>(
                 } else {
                     CardVisibility::Shown
                 },
-                &state.config.overlay_surfaces,
+                &state.config.notification_toasts.while_typing,
             )
             .map(Message::TypingUnderCards),
         animation,

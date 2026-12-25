@@ -25,7 +25,7 @@ use sottomano_system_readings::desktop_windows_apps::{
     desktop_entries::DesktopEntries, terminal_pairing::WindowProcesses,
     workspace_window_snapshot::Snapshot,
 };
-use sottomano_toml_config::output_windows::{TerminalAgentUse, WindowAgentsConfig};
+use sottomano_toml_config::window_list::{TerminalAgentUse, WindowAgentsConfig};
 
 use crate::{
     fixtures::bundled_app_icons::bundled_app_icon,

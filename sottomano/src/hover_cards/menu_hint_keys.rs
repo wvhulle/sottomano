@@ -11,7 +11,7 @@ use sottomano_surfaces::{
     },
     menu_handles::node_key::NodeKey,
 };
-use sottomano_toml_config::group_menus::MenuHintTrigger;
+use sottomano_toml_config::menus::MenuHintTrigger;
 
 use crate::{desktop_shell::DesktopShell, shell_message::Message};
 
@@ -19,7 +19,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
     pub(crate) fn follow_menu_hint_request(&mut self, request: MenuHintRequest) -> Task<Message> {
         self.hover_card.menu_hints = match request {
             MenuHintRequest::Show => {
-                if self.config.group_menus.hint_trigger == MenuHintTrigger::Tap
+                if self.config.menus.hint_trigger == MenuHintTrigger::Tap
                     && self.hover_card.menu_hints != MenuHints::Hidden
                 {
                     self.hover_card.menu_hints = MenuHints::Hidden;
@@ -40,7 +40,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
     }
 
     pub(crate) fn follow_hint_modifiers(&mut self, hint_modifiers: HintModifiers) {
-        if self.config.group_menus.hint_trigger == MenuHintTrigger::Tap {
+        if self.config.menus.hint_trigger == MenuHintTrigger::Tap {
             return;
         }
         self.hover_card.menu_hints =
@@ -67,7 +67,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
     }
 
     pub(crate) fn toggle_hinted_topic(&mut self, letter_press: HintLetterPress) -> Task<Message> {
-        let hint_trigger = self.config.group_menus.hint_trigger;
+        let hint_trigger = self.config.menus.hint_trigger;
         if hint_trigger == MenuHintTrigger::Hold
             && letter_press.modifiers == HintModifiers::Released
         {

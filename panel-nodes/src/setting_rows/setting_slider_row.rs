@@ -48,7 +48,7 @@ impl SettingSliderRow {
     pub fn icon_view<'node>(&self, config: &Config) -> Element<'node, SliderRowMessage> {
         status_glyph(
             self.slider.effective_icon(),
-            self.slider.shown_status_look(),
+            self.slider.shown_status_look(config),
             config.theme.font.icon_size_px,
         )
     }
@@ -61,7 +61,7 @@ impl SettingSliderRow {
             .view(
                 config,
                 SliderShownIndicator {
-                    face: self.slider.indicator_face(),
+                    face: self.slider.indicator_face(config),
                     readout: self.slider.indicator_readout(config.calendar.locale),
                 },
             )
@@ -89,7 +89,7 @@ impl PanelNode for SettingSliderRow {
                     MenuRowContent::new(self.name().to_string())
                         .icon(glyph_looks(
                             self.slider.effective_icon(),
-                            self.slider.shown_status_look(),
+                            self.slider.shown_status_look(config),
                             config.theme.font.icon_size_px,
                         ))
                         .value(self.slider.menu_view(config).map(SliderRowMessage::Control))

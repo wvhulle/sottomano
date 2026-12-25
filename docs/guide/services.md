@@ -51,7 +51,7 @@ Budgets under `[panel_menus.services.openrouter_credit]`.
 
 ## Systemd
 
-Thresholds under `[panel_menus.services.systemd_manager]`.
+Thresholds under `[panel_menus.services.systemd]`.
 
 | Indicator | Press | Popup |
 |---|---|---|

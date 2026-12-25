@@ -57,23 +57,20 @@ impl WindowList {
                     watched: watched.clone(),
                 },
                 WindowListMessage::ProcessTreeScanned,
-                config,
             ),
             self.inspection.start_hover(
                 InspectionSource {
                     watched: watched.clone(),
                 },
                 |received| WindowListMessage::ProcessInspected(Box::new(received)),
-                config,
             ),
             self.package_facts.start_hover(
                 NixPackageFactsSource {
                     watched,
-                    upstream_branch: config.output_windows.nixpkgs_branch.clone(),
-                    nixos_flake: config.output_windows.nixos_flake.clone(),
+                    upstream_branch: config.window_list.nixpkgs_branch.clone(),
+                    nixos_flake: config.window_list.nixos_flake.clone(),
                 },
                 |received| WindowListMessage::PackageFactsRead(Box::new(received)),
-                config,
             ),
         ])
     }

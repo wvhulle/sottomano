@@ -37,7 +37,7 @@ impl AgendaMenu {
             quiet_schedule_group: QuietScheduleGroup::default(),
             notification_group: NotificationGroup::default(),
             session_focus_group: SessionFocusGroup::started_at(
-                &config.panel_menus.agenda.session_focus,
+                &config.panel_menus.agenda.focus_session,
                 clock,
             ),
         }

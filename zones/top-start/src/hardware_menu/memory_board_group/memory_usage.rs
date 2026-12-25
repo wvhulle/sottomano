@@ -5,7 +5,7 @@ use chrono::Locale;
 use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::{
-    gauge::{Gauge, percent_fill},
+    gauge::{Gauge, percent_fill, percent_text},
     indicator_alert::NodeAlert,
     node_tree::{
         CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
@@ -42,16 +42,14 @@ use sottomano_system_readings::{
 };
 use sottomano_toml_config::{
     Config,
+    percentage::Percentage,
     severity::{Crossing, Severity, SeverityLimits},
 };
 
-const LISTED_PROCESSES: NonZeroUsize = NonZeroUsize::new(10).unwrap();
-const FULL_PERCENT_LIMITS: SeverityLimits<i64> = SeverityLimits {
-    warning: 75,
-    critical: 90,
-};
-
-fn memory_processes_section(memory_processes: &MemoryProcesses) -> SectionBody {
+fn memory_processes_section(
+    memory_processes: &MemoryProcesses,
+    maximum_table_rows: NonZeroUsize,
+) -> SectionBody {
     if memory_processes.processes.is_empty() {
         return SectionBody {
             caption: Caption::Uncaptioned,
@@ -62,11 +60,15 @@ fn memory_processes_section(memory_processes: &MemoryProcesses) -> SectionBody {
         dictionary_table(memory_processes.processes.iter().map(|process| {
             LabeledValue::new(process.name.clone(), Quantity::size(process.resident))
         }))
-        .truncated_to(LISTED_PROCESSES),
+        .truncated_to(maximum_table_rows),
     )
 }
 
-fn memory_alert<Message>(memory: &Memory, locale: Locale) -> NodeAlert<Message> {
+fn memory_alert<Message>(
+    memory: &Memory,
+    ram_used: SeverityLimits<Percentage>,
+    locale: Locale,
+) -> NodeAlert<Message> {
     let fill = percent_fill(memory.percent());
     let available_bytes = memory
         .total
@@ -80,12 +82,9 @@ fn memory_alert<Message>(memory: &Memory, locale: Locale) -> NodeAlert<Message> 
             Quantity::size(ByteSize::b(available_bytes)).localized_text(locale),
         ),
     ]);
-    NodeAlert::crossing(
-        Crossing::Above,
-        &memory.percent(),
-        &FULL_PERCENT_LIMITS,
-        |percent| format!("{percent} %"),
-    )
+    NodeAlert::crossing(Crossing::Above, &fill, &ram_used.converted(), |share| {
+        percent_text(*share)
+    })
     .with_state_toast(
         SeverityToast::new(Severity::Critical, "RAM almost full")
             .with_body(toast_body)
@@ -124,7 +123,10 @@ impl MemoryUsage {
     fn icon_view<'node>(&self, config: &Config) -> Element<'node, MemoryUsageMessage> {
         let look = match self.memory.get() {
             Some(memory) => StatusLook {
-                severity: Crossing::Above.severity(&memory.percent(), &FULL_PERCENT_LIMITS),
+                severity: Crossing::Above.severity(
+                    &percent_fill(memory.percent()),
+                    &config.panel_menus.hardware.memory.ram_used.converted(),
+                ),
                 ..StatusLook::default()
             },
             None => StatusLook::default(),
@@ -143,7 +145,10 @@ impl MemoryUsage {
             Gauge::new(
                 percent_fill(memory.percent()),
                 StatusLook {
-                    severity: Crossing::Above.severity(&memory.percent(), &FULL_PERCENT_LIMITS),
+                    severity: Crossing::Above.severity(
+                        &percent_fill(memory.percent()),
+                        &config.panel_menus.hardware.memory.ram_used.converted(),
+                    ),
                     ..StatusLook::default()
                 },
                 config.theme.font.icon_size_px,
@@ -196,7 +201,11 @@ impl PanelNode for MemoryUsage {
                     return NodeAction::None;
                 };
                 self.state.raised(
-                    &memory_alert(memory, config.calendar.locale),
+                    &memory_alert(
+                        memory,
+                        config.panel_menus.hardware.memory.ram_used,
+                        config.calendar.locale,
+                    ),
                     &self.name(),
                     config,
                     clock,
@@ -242,9 +251,12 @@ impl CardedNode for MemoryUsage {
     ) -> HoverCard {
         let sections: Vec<Section> = {
             once(self.memory.section(memory_section))
-                .chain(once(
-                    self.memory_processes.section(memory_processes_section),
-                ))
+                .chain(once(self.memory_processes.section(|memory_processes| {
+                    memory_processes_section(
+                        memory_processes,
+                        config.hover_cards.maximum_table_rows,
+                    )
+                })))
                 .collect()
         };
         self.gestures(config, from_parent).hover_card(sections)

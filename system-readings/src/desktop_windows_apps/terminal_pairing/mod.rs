@@ -16,7 +16,7 @@ use sottomano_compositor_model::{
     compositor_window_state::{CompositorWindow, CompositorWindowState},
 };
 use sottomano_system_ids::ProcessId;
-use sottomano_toml_config::output_windows::WindowAgentsConfig;
+use sottomano_toml_config::window_list::WindowAgentsConfig;
 use tokio::task::spawn_blocking;
 use window_pairing::Pairing;
 

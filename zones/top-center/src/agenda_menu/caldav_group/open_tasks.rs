@@ -44,8 +44,6 @@ use sottomano_toml_config::{Config, severity::Severity};
 
 use super::upcoming_events::{event_date_cell, event_time_cell, linked_title, nextcloud_app_link};
 
-const LISTED_TASKS: NonZeroUsize = NonZeroUsize::new(16).unwrap();
-
 struct TaskRow<'snapshot> {
     task: &'snapshot OpenTask,
     now: DateTime<Local>,
@@ -117,7 +115,11 @@ fn progress_cell(task: &OpenTask) -> ValueCell {
     }
 }
 
-fn open_tasks_section(open_tasks: &OpenTaskList, clock: Clock) -> SectionBody {
+fn open_tasks_section(
+    open_tasks: &OpenTaskList,
+    maximum_table_rows: NonZeroUsize,
+    clock: Clock,
+) -> SectionBody {
     let now = clock.local();
     let provider = &open_tasks.provider;
     let with_deadline: Vec<&OpenTask> = open_tasks
@@ -161,7 +163,7 @@ fn open_tasks_section(open_tasks: &OpenTaskList, clock: Clock) -> SectionBody {
                 ],
                 rows.chunk_by(|earlier, later| earlier.due_on() == later.due_on()),
             )
-            .truncated_to(LISTED_TASKS)
+            .truncated_to(maximum_table_rows)
             .without_blank_columns(ValueCell::is_blank),
         ),
     }
@@ -322,8 +324,9 @@ impl CardedNode for OpenTasks {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         self.gestures(config, from_parent).hover_card([
-            self.tasks
-                .section(|open_tasks| open_tasks_section(open_tasks, clock)),
+            self.tasks.section(|open_tasks| {
+                open_tasks_section(open_tasks, config.hover_cards.maximum_table_rows, clock)
+            }),
             self.tasks.titled_section("Tasks app", |tasks_value| {
                 tasks_app_section(&TasksAppLink::from(tasks_value))
             }),

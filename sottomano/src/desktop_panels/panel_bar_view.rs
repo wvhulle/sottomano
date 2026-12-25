@@ -405,7 +405,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             .spacing(config.theme.spacing.item_gap)
             .align_y(Alignment::Center);
         let fade_extent_px = config
-            .output_windows
+            .window_list
             .maximum_window_title_width
             .resolve(config.theme.font.text_size_px);
         let scrolled_pills = configured_scroll(pills, Axis::Horizontal, config)

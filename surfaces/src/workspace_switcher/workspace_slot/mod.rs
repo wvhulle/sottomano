@@ -179,7 +179,7 @@ impl<'snapshot> WorkspaceSlot<'snapshot> {
         };
         expand_transition(
             expansion,
-            config.overlay_surfaces.surface_morph_duration,
+            config.theme.transition_duration,
             move |fraction| {
                 let markers = window_marker_track(
                     &marker_spans,

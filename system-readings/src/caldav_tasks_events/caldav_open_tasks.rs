@@ -64,7 +64,7 @@ impl AgendaSnapshotPolling for OpenTaskPoller {
         let mut tasks: Vec<OpenTask> = self.home_poller.fetched_entries().cloned().collect();
         tasks.sort_by(OpenTask::earliest_due_first);
         Ok(OpenTaskList {
-            push_recheck: self.home_poller.account.push_safety_recheck_interval,
+            push_recheck: self.home_poller.account.recheck_interval,
             tasks,
             task_list_count: self.home_poller.fetched_calendars.len(),
             provider: polled_home.provider,
@@ -125,7 +125,7 @@ impl PushPolledSource for OpenTaskListSource {
     }
 
     fn failure_reread(&self) -> FailureReread {
-        FailureReread::AfterPeriod(self.caldav_account.push_safety_recheck_interval)
+        FailureReread::AfterPeriod(self.caldav_account.recheck_interval)
     }
 }
 

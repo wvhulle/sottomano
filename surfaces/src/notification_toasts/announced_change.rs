@@ -19,8 +19,6 @@ use crate::{
     notification_toasts::toast_body::ToastBody,
 };
 
-const LEVEL_TOAST_LIFETIME: Duration = Duration::from_millis(1_500);
-
 #[derive(Debug, Clone, PartialEq)]
 pub struct AnnouncedChange {
     pub summary_text: &'static str,
@@ -64,14 +62,14 @@ impl<Message> ChangeToastRequest<Message> {
         }
     }
 
-    pub fn toast_notification_data(&self) -> NotificationData {
+    pub fn toast_notification_data(&self, level_change_timeout: Duration) -> NotificationData {
         NotificationData {
             app_name: NotifyingAppName::Unnamed,
             body: NotificationBody::from(&self.change.body),
             progress: NotificationProgress::Measured(self.change.fill),
             severity: Severity::Quiet,
             sound_request: SoundRequest::Suppressed,
-            expire_timeout: ExpireTimeout::After(LEVEL_TOAST_LIFETIME),
+            expire_timeout: ExpireTimeout::After(level_change_timeout),
             ..NotificationData::shell_notification(self.change.summary_text)
         }
     }

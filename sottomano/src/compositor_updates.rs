@@ -57,7 +57,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             &self.window_processes,
             &self.shell_reports,
             &self.firefox_tabs,
-            &self.config.output_windows.agents,
+            &self.config.window_list.agents,
         );
     }
 
@@ -134,7 +134,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             .observe_active_workspaces(
                 &self.window_snapshot,
                 self.clock,
-                self.config.output_windows.workspace_slide_duration,
+                self.config.window_list.workspace_slide_duration,
             );
         tasks.push(self.refocus_session());
         if focus_changed {
@@ -189,7 +189,10 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             tasks.push(self.hold_sidebars_after_switch(&switched_outputs));
             tasks.push(
                 self.workspace_switcher
-                    .observe_workspace_switch(&self.window_snapshot)
+                    .observe_workspace_switch(
+                        &self.window_snapshot,
+                        self.config.workspace_switcher.stay_open_after_switch,
+                    )
                     .map(Message::WorkspaceSwitcher),
             );
         }
@@ -356,7 +359,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             next_run,
         } = self
             .window_pairing
-            .finish(refresh, &self.config.output_windows.agents);
+            .finish(refresh, &self.config.window_list.agents);
         let next_refresh = pairing_task(next_run);
         match paired_processes {
             PairedProcesses::Refreshed(processes) if processes != self.window_processes => {
@@ -384,7 +387,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
     }
 
     pub(crate) fn restart_window_pairing(&mut self) -> Task<Message> {
-        self.window_pairing = WindowPairing::from(&self.config.output_windows.agents);
+        self.window_pairing = WindowPairing::from(&self.config.window_list.agents);
         self.refresh_window_pairing()
     }
 }

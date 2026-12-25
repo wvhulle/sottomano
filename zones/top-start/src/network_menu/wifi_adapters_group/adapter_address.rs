@@ -113,9 +113,14 @@ impl CardedNode for AdapterAddress {
                 };
                 family_address_section(family, &addressing.ipv4, &addressing.ipv6)
             }),
-            row_input
-                .gateway_latencies
-                .section(|latencies| family_router_section(latencies, device, family)),
+            row_input.gateway_latencies.section(|latencies| {
+                family_router_section(
+                    latencies,
+                    device,
+                    family,
+                    config.panel_menus.network.reachability.latency,
+                )
+            }),
         ];
         self.gestures(config, from_parent).hover_card(sections)
     }

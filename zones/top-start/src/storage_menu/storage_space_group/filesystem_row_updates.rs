@@ -26,7 +26,7 @@ impl FilesystemCard {
             .filesystem_space
             .state
             .raised(
-                &filesystem_usage_alert(usage),
+                &filesystem_usage_alert(usage, config.panel_menus.storage.filesystem.free_space),
                 &self.filesystem_space.name(),
                 config,
                 clock,

@@ -113,9 +113,14 @@ impl CardedNode for PortAddress {
                 };
                 family_address_section(family, &link.ipv4, &link.ipv6)
             }),
-            row_input
-                .gateway_latencies
-                .section(|latencies| family_router_section(latencies, port_name, family)),
+            row_input.gateway_latencies.section(|latencies| {
+                family_router_section(
+                    latencies,
+                    port_name,
+                    family,
+                    config.panel_menus.network.reachability.latency,
+                )
+            }),
         ];
         self.gestures(config, from_parent).hover_card(sections)
     }

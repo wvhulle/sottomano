@@ -226,12 +226,7 @@ impl PanelNode for MemoryGrowthTrend {
         match self.state.liveness(parent_state) {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Shown => source_subscription(MemoryGrowthSource {
-                trend_config: config
-                    .panel_menus
-                    .hardware
-                    .memory_board
-                    .growth_trend
-                    .clone(),
+                trend_config: config.panel_menus.hardware.memory.ram_growth.clone(),
             })
             .map(MemoryGrowthMessage::Growth),
         }
@@ -250,12 +245,7 @@ impl CardedNode for MemoryGrowthTrend {
         from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
-        let trend_window = config
-            .panel_menus
-            .hardware
-            .memory_board
-            .growth_trend
-            .trend_window;
+        let trend_window = config.panel_menus.hardware.memory.ram_growth.trend_window;
         let locale = config.calendar.locale;
         self.gestures(config, from_parent).hover_card([
             self.growth

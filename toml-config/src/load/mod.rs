@@ -1,28 +1,27 @@
 use std::{
-    env, error, fmt, fs, io,
+    env, error, fmt, fs, io, mem,
     path::{Path, PathBuf},
 };
 
 use chrono::Locale;
 use serde::{Deserialize, Serialize};
 use toml::{de, ser};
+use toml_edit::{DocumentMut, Item, Table};
 
-use super::{
+use crate::{
+    app_launcher::AppLauncherConfig,
     calendar::{self, Calendar, CalendarChoice},
     desktop_panels::DesktopPanelsConfig,
     event_sounds::EventSound,
-    group_indicators::GroupIndicatorsConfig,
-    group_menus::GroupMenusConfig,
     hover_cards::HoverCardsConfig,
-    indicator_group_layout::IndicatorGroupLayoutConfig,
     launched_programs::LaunchedPrograms,
+    menus::MenusConfig,
     notification_toasts::NotificationToastsConfig,
-    output_windows::OutputWindowsConfig,
-    overlay_surfaces::OverlaySurfacesConfig,
     panel_menus::PanelMenusConfig,
     scrolling::ScrollingConfig,
     secrets::SecretsConfig,
     shell_integration::ShellIntegrationConfig,
+    sliders::SlidersConfig,
     sound_themes::{SoundThemeError, SoundThemeSearch},
     spacing::Spacing,
     theme::{
@@ -31,6 +30,7 @@ use super::{
         font::{self, FontError, FontRole},
     },
     toast_sound_palette::{ToastSoundPalette, resolve_event_sound},
+    window_list::WindowListConfig,
     workspace_switcher::WorkspaceSwitcherConfig,
 };
 
@@ -38,14 +38,13 @@ use super::{
 pub struct Config {
     pub theme: Theme,
     pub desktop_panels: DesktopPanelsConfig,
-    pub group_menus: GroupMenusConfig,
-    pub indicator_group_layout: IndicatorGroupLayoutConfig,
-    pub group_items: GroupIndicatorsConfig,
+    pub menus: MenusConfig,
+    pub app_launcher: AppLauncherConfig,
+    pub sliders: SlidersConfig,
     pub scrolling: ScrollingConfig,
     pub hover_cards: HoverCardsConfig,
-    pub overlay_surfaces: OverlaySurfacesConfig,
     pub panel_menus: PanelMenusConfig,
-    pub output_windows: OutputWindowsConfig,
+    pub window_list: WindowListConfig,
     pub workspace_switcher: WorkspaceSwitcherConfig,
     pub notification_toasts: NotificationToastsConfig,
     pub toast_sounds: ToastSoundPalette,
@@ -68,14 +67,13 @@ impl Default for Config {
 struct UserConfig {
     theme: ThemeChoice,
     desktop_panels: DesktopPanelsConfig<Spacing>,
-    group_menus: GroupMenusConfig,
-    indicator_group_layout: IndicatorGroupLayoutConfig,
-    group_items: GroupIndicatorsConfig,
+    menus: MenusConfig,
+    app_launcher: AppLauncherConfig,
+    sliders: SlidersConfig,
     scrolling: ScrollingConfig,
     hover_cards: HoverCardsConfig,
-    overlay_surfaces: OverlaySurfacesConfig,
     panel_menus: PanelMenusConfig,
-    output_windows: OutputWindowsConfig,
+    window_list: WindowListConfig,
     workspace_switcher: WorkspaceSwitcherConfig,
     notification_toasts: NotificationToastsConfig,
     calendar: CalendarChoice,
@@ -98,12 +96,12 @@ impl UserConfig {
                 menus.network.bluetooth.sounds.named_sounds().to_vec(),
             ),
             (
-                "panel_menus.storage.physical_drive.sounds",
-                menus.storage.physical_drive.sounds.named_sounds().to_vec(),
+                "panel_menus.storage.drive.sounds",
+                menus.storage.drive.sounds.named_sounds().to_vec(),
             ),
             (
-                "panel_menus.storage.mtp_device.sounds",
-                menus.storage.mtp_device.sounds.named_sounds().to_vec(),
+                "panel_menus.storage.portable_device.sounds",
+                menus.storage.portable_device.sounds.named_sounds().to_vec(),
             ),
             (
                 "panel_menus.hardware.power.sounds",
@@ -164,6 +162,7 @@ impl UserConfig {
         let em_px = font.text_size_px;
         Ok(Config {
             theme: Theme {
+                transition_duration: self.theme.transition_duration,
                 font,
                 monospace_font: font::resolve(&self.theme.font, FontRole::Monospace)
                     .map_err(LoadError::Font)?,
@@ -174,14 +173,13 @@ impl UserConfig {
                 line_widths: self.theme.line_widths.resolve(em_px),
             },
             desktop_panels: self.desktop_panels.resolve(em_px),
-            group_menus: self.group_menus,
-            indicator_group_layout: self.indicator_group_layout,
-            group_items: self.group_items,
+            menus: self.menus,
+            app_launcher: self.app_launcher,
+            sliders: self.sliders,
             scrolling: self.scrolling,
             hover_cards: self.hover_cards,
-            overlay_surfaces: self.overlay_surfaces,
             panel_menus: self.panel_menus,
-            output_windows: self.output_windows,
+            window_list: self.window_list,
             workspace_switcher: self.workspace_switcher,
             notification_toasts: self.notification_toasts,
             toast_sounds,
@@ -248,7 +246,33 @@ impl ConfigFile {
 }
 
 pub fn default_config_toml() -> Result<String, ser::Error> {
-    toml::to_string(&UserConfig::default())
+    config_toml(&UserConfig::default())
+}
+
+fn config_toml(config: &UserConfig) -> Result<String, ser::Error> {
+    toml::to_string(config).map(|expanded_tables| {
+        let mut document: DocumentMut = expanded_tables
+            .parse()
+            .expect("the serializer writes valid TOML");
+        inline_severity_limits(document.as_table_mut());
+        document.to_string()
+    })
+}
+
+fn inline_severity_limits(table: &mut Table) {
+    for (mut key, entry) in table.iter_mut() {
+        let Item::Table(nested) = entry else {
+            continue;
+        };
+        if nested.contains_key("warning") && nested.contains_key("critical") {
+            let mut limits = mem::take(nested).into_inline_table();
+            limits.fmt();
+            key.fmt();
+            *entry = Item::Value(limits.into());
+        } else {
+            inline_severity_limits(nested);
+        }
+    }
 }
 
 pub fn config_home() -> PathBuf {
@@ -264,135 +288,4 @@ pub fn config_home() -> PathBuf {
 }
 
 #[cfg(test)]
-mod tests {
-    use std::{env, fs};
-
-    use sottomano_system_ids::ProcessId;
-
-    use super::{ConfigFile, LoadError, UserConfig, default_config_toml};
-
-    fn file_containing(test: &str, toml: &str) -> ConfigFile {
-        let directory = env::temp_dir().join(format!("sottomano-{test}-{}", ProcessId::current()));
-        fs::create_dir_all(&directory).unwrap();
-        fs::write(directory.join("sottomano.toml"), toml).unwrap();
-        ConfigFile::in_config_home(&directory)
-    }
-
-    #[test]
-    fn keys_from_before_the_rename_are_rejected() {
-        let removed_tables = [
-            ("chrome", "[chrome]\nouter_height_px = 28.0\n"),
-            ("panel_bar", "[panel_bar]\nslider_width = \"60px\"\n"),
-            ("tooltips", "[tooltips]\nvalue_width = \"620px\"\n"),
-            ("layout", "[layout.panel]\nheight = \"24px\"\n"),
-            (
-                "window_list",
-                "[indicator_groups.window_list]\nprogress = true\n",
-            ),
-            (
-                "indicator_groups",
-                "[indicator_groups.compute.temperature_sensors]\n",
-            ),
-            (
-                "content_inset",
-                "[overlay_surfaces]\ncontent_inset = \"10px\"\n",
-            ),
-            ("row_gap", "[overlay_surfaces]\nrow_gap = \"4px\"\n"),
-            ("column_gap", "[overlay_surfaces]\ncolumn_gap = \"14px\"\n"),
-            (
-                "section_gap",
-                "[overlay_surfaces]\nsection_gap = \"16px\"\n",
-            ),
-            (
-                "satellite_gap",
-                "[overlay_surfaces]\nsatellite_gap = \"14px\"\n",
-            ),
-            ("item_gap", "[group_items]\nitem_gap = \"4px\"\n"),
-            ("slider_width", "[group_items]\nslider_width = \"60px\"\n"),
-            (
-                "slider_stroke_width",
-                "[group_items]\nslider_stroke_width = \"2px\"\n",
-            ),
-            (
-                "frame_outline_width",
-                "[desktop_panels]\nframe_outline_width = \"1px\"\n",
-            ),
-            (
-                "group_edge_padding",
-                "[desktop_panels]\ngroup_edge_padding = \"5px\"\n",
-            ),
-            (
-                "joined_group_gap",
-                "[desktop_panels]\njoined_group_gap = \"11px\"\n",
-            ),
-            (
-                "framed_group_gap",
-                "[desktop_panels]\nframed_group_gap = \"4px\"\n",
-            ),
-            (
-                "start_distance",
-                "[desktop_panels.slot_drag]\nstart_distance = \"6px\"\n",
-            ),
-            (
-                "edge_indicator_thickness",
-                "[indicator_group_layout]\nedge_indicator_thickness = \"2.4px\"\n",
-            ),
-            (
-                "value_column_width",
-                "[hover_cards]\nvalue_column_width = \"620px\"\n",
-            ),
-            (
-                "edge_gap",
-                "[notification_toasts.placement]\nedge_gap = \"24px\"\n",
-            ),
-            (
-                "window_right_offset",
-                "[notification_toasts.placement]\nwindow_right_offset = \"12px\"\n",
-            ),
-            (
-                "window_top_offset",
-                "[notification_toasts.placement]\nwindow_top_offset = \"48px\"\n",
-            ),
-            ("width", "[notification_toasts.card]\nwidth = \"440px\"\n"),
-            (
-                "icon_size",
-                "[notification_toasts.card]\nicon_size = \"44px\"\n",
-            ),
-            (
-                "app_badge_size",
-                "[notification_toasts.card]\napp_badge_size = \"20px\"\n",
-            ),
-            (
-                "image_preview_max_height",
-                "[notification_toasts.card]\nimage_preview_max_height = \"180px\"\n",
-            ),
-            (
-                "small_text_size",
-                "[theme.font]\nsmall_text_size = \"12px\"\n",
-            ),
-            ("icon_size", "[theme.font]\nicon_size = \"15.5px\"\n"),
-        ];
-        for (table_name, toml) in removed_tables {
-            let file = file_containing("old-keys", toml);
-            let error = file.load().unwrap_err();
-            fs::remove_dir_all(file.path.parent().unwrap()).unwrap();
-            assert!(matches!(error, LoadError::Invalid(_)));
-            assert!(error.to_string().contains(table_name));
-        }
-    }
-
-    #[test]
-    fn an_unknown_locale_is_rejected_with_its_name() {
-        let file = file_containing("locale", "[calendar]\nlocale = \"xx_nowhere\"\n");
-        let error = file.load().unwrap_err();
-        fs::remove_dir_all(file.path.parent().unwrap()).unwrap();
-        assert!(matches!(error, LoadError::UnknownLocale(ref name) if name == "xx_nowhere"));
-    }
-
-    #[test]
-    fn the_printed_default_config_reads_back_unchanged() {
-        let printed = default_config_toml().unwrap();
-        let read_back: UserConfig = toml::from_str(&printed).unwrap();
-        assert_eq!(toml::to_string(&read_back).unwrap(), printed);
-    }
-}
+mod config_loading_tests;

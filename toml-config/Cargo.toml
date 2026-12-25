@@ -8,6 +8,7 @@ license.workspace = true
 workspace = true
 
 [dependencies]
+bytesize.workspace = true
 chrono.workspace = true
 chrono-tz.workspace = true
 color = { workspace = true, features = ["serde"] }
@@ -15,8 +16,10 @@ jiff.workspace = true
 rust_decimal.workspace = true
 serde.workspace = true
 toml.workspace = true
+toml_edit.workspace = true
 tracing.workspace = true
 ttf-parser = "0.25.1"
+uom.workspace = true
 
 [dev-dependencies]
 sottomano-system-ids = { path = "../system-ids" }

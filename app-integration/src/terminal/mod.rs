@@ -17,7 +17,7 @@ use rustix::{
     process::getuid,
 };
 use sottomano_system_ids::{ProcessId, ProcessParent, UserId};
-use sottomano_toml_config::output_windows::{TerminalAgentUse, WindowAgentsConfig};
+use sottomano_toml_config::window_list::{TerminalAgentUse, WindowAgentsConfig};
 
 use self::{
     alacritty::{ALACRITTY_APP_ID, ALACRITTY_PROGRAM},

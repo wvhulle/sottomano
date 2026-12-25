@@ -6614,6 +6614,7 @@ dependencies = [
 name = "sottomano-toml-config"
 version = "0.2.2"
 dependencies = [
+ "bytesize",
  "chrono",
  "chrono-tz",
  "color",
@@ -6622,8 +6623,10 @@ dependencies = [
  "serde",
  "sottomano-system-ids",
  "toml",
+ "toml_edit",
  "tracing",
  "ttf-parser",
+ "uom",
 ]
 
 [[package]]
@@ -7286,6 +7289,7 @@ dependencies = [
  "indexmap 2.14.2",
  "toml_datetime",
  "toml_parser",
+ "toml_writer",
  "winnow 1.0.4",
 ]
 

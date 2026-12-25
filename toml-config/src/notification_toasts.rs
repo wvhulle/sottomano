@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use crate::{
     event_sounds::EventSound,
     notification_categories::NotificationCategory,
+    percentage::Percentage,
     screen_edges::{HEdge, VEdge},
     severity::Severity,
 };
@@ -15,6 +16,7 @@ pub struct NotificationToastsConfig {
     pub placement: ToastPlacementConfig,
     pub lifetime: ToastLifetimeConfig,
     pub card: ToastCardConfig,
+    pub while_typing: WhileTypingConfig,
     pub sound_theme: String,
     pub category_sounds: BTreeMap<NotificationCategory, EventSound>,
 }
@@ -25,6 +27,7 @@ impl Default for NotificationToastsConfig {
             placement: ToastPlacementConfig::default(),
             lifetime: ToastLifetimeConfig::default(),
             card: ToastCardConfig::default(),
+            while_typing: WhileTypingConfig::default(),
             sound_theme: "ocean".to_owned(),
             category_sounds: BTreeMap::new(),
         }
@@ -40,8 +43,6 @@ pub struct ToastCardConfig {
     pub dismiss_fade: Duration,
     #[serde(with = "crate::friendly_duration")]
     pub expire_fade: Duration,
-    #[serde(with = "crate::friendly_duration")]
-    pub motion: Duration,
 }
 
 impl Default for ToastCardConfig {
@@ -50,7 +51,23 @@ impl Default for ToastCardConfig {
             appear: Duration::from_millis(90),
             dismiss_fade: Duration::from_millis(140),
             expire_fade: Duration::from_millis(220),
-            motion: Duration::from_millis(160),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct WhileTypingConfig {
+    #[serde(with = "crate::friendly_duration")]
+    pub idle_delay: Duration,
+    pub background_opacity: Percentage,
+}
+
+impl Default for WhileTypingConfig {
+    fn default() -> Self {
+        Self {
+            idle_delay: Duration::from_millis(750),
+            background_opacity: Percentage::known(50),
         }
     }
 }
@@ -109,6 +126,8 @@ pub struct ToastLifetimeConfig {
     pub normal_severity_timeout: Duration,
     #[serde(with = "crate::friendly_duration")]
     pub critical_severity_timeout: Duration,
+    #[serde(with = "crate::friendly_duration")]
+    pub level_change_timeout: Duration,
 }
 
 impl Default for ToastLifetimeConfig {
@@ -117,6 +136,7 @@ impl Default for ToastLifetimeConfig {
             quiet_severity_timeout: Duration::from_secs(12),
             normal_severity_timeout: Duration::from_secs(20),
             critical_severity_timeout: Duration::ZERO,
+            level_change_timeout: Duration::from_millis(1500),
         }
     }
 }

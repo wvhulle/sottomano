@@ -3,7 +3,7 @@ use std::{collections::BTreeSet, ops::RangeInclusive};
 use sottomano_panel_proxy::bus_contract::{
     BUS_NAME, PANEL_MENU_HINTS_INTERFACE, PANEL_MENU_HINTS_PATH,
 };
-pub use sottomano_toml_config::{group_menus::MenuHintTrigger, screen_edges::Position};
+pub use sottomano_toml_config::{menus::MenuHintTrigger, screen_edges::Position};
 
 use crate::compositor_backend::{CompositorBackend, CompositorFeatureSupport};
 

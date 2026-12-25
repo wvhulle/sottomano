@@ -273,12 +273,16 @@ impl AppLauncherMenu {
             .map_or(FrequentAppScope::ThisWorkspace, |frequent| frequent.scope)
     }
 
-    pub fn frequent_apps_on(&self, output: &str) -> impl Iterator<Item = &LaunchableApp> {
+    pub fn frequent_apps_on(
+        &self,
+        output: &str,
+        maximum_frequent_apps: usize,
+    ) -> impl Iterator<Item = &LaunchableApp> {
         let frequent_apps = self
             .usage
             .frequent_by_output
             .get(output)
             .map_or(&[][..], |frequent| frequent.apps.as_slice());
-        frequent_apps_shown(frequent_apps, self.open_app_listing)
+        frequent_apps_shown(frequent_apps, self.open_app_listing, maximum_frequent_apps)
     }
 }

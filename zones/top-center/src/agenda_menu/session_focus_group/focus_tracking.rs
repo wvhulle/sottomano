@@ -19,9 +19,12 @@ use super::{
 };
 
 impl SessionFocusGroup {
-    pub fn load(clock: Clock) -> Task<SessionFocusMessage> {
+    pub fn load(config: &Config, clock: Clock) -> Task<SessionFocusMessage> {
         Task::perform(
-            FocusTracker::load(clock.utc()),
+            FocusTracker::load(
+                clock.utc(),
+                config.panel_menus.agenda.focus_session.history_retention,
+            ),
             SessionFocusMessage::Tracker,
         )
     }
@@ -63,7 +66,7 @@ impl SessionFocusGroup {
         self.focus_state
             .tracker
             .ledger
-            .accounted(&config.panel_menus.agenda.session_focus)
+            .accounted(&config.panel_menus.agenda.focus_session)
             .heat_gradient_steps(&config.theme.palette)
             .into_iter()
             .map(|gradient_step| HeatLevelBorder {
@@ -78,7 +81,7 @@ impl SessionFocusGroup {
         self.focus_state
             .tracker
             .ledger
-            .accounted(&config.panel_menus.agenda.session_focus)
+            .accounted(&config.panel_menus.agenda.focus_session)
             .window_heat(window, clock.utc())
     }
 }

@@ -101,7 +101,7 @@ impl PowerProfile {
                 .view(
                     config,
                     SliderShownIndicator {
-                        face: self.profile.control.indicator_face(),
+                        face: self.profile.control.indicator_face(config),
                         readout: self
                             .profile
                             .control
@@ -113,8 +113,8 @@ impl PowerProfile {
     }
 
     fn profile_alert<Message>(&self, config: &Config) -> NodeAlert<Message> {
-        NodeAlert::from(self.profile.control.shown_status_look())
-            .with_change_notice(self.profile.control.change_notice(config.calendar.locale))
+        NodeAlert::from(self.profile.control.shown_status_look(config))
+            .with_change_notice(self.profile.control.change_notice(config))
     }
 }
 

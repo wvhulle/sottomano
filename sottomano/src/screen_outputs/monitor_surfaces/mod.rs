@@ -332,7 +332,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             .reconcile_with_panels(
                 &panel_surfaces,
                 self.clock.instant,
-                self.config.overlay_surfaces.surface_morph_duration,
+                self.config.theme.transition_duration,
             )
             .map(Message::from);
         let toast_surfaces = self.reconcile_notification_toasts_surfaces();

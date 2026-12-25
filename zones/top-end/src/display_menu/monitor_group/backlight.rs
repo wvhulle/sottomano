@@ -141,8 +141,8 @@ impl BacklightSlider {
         parent_state: &GroupState,
     ) -> NodeAction<BacklightMessage> {
         self.state.raised(
-            &NodeAlert::from(self.slider.shown_status_look())
-                .with_change_notice(self.slider.change_notice(config.calendar.locale)),
+            &NodeAlert::from(self.slider.shown_status_look(config))
+                .with_change_notice(self.slider.change_notice(config)),
             &self.name(),
             config,
             clock,
@@ -153,7 +153,7 @@ impl BacklightSlider {
     pub fn readout_view<'node, Message: 'node>(&self, config: &Config) -> Element<'node, Message> {
         match readout_view(
             config,
-            &self.slider.indicator_face(),
+            &self.slider.indicator_face(config),
             &self.slider.indicator_readout(config.calendar.locale),
         ) {
             Some(readout) => readout,
@@ -166,7 +166,7 @@ impl BacklightSlider {
             .view(
                 config,
                 SliderShownIndicator {
-                    face: self.slider.indicator_face(),
+                    face: self.slider.indicator_face(config),
                     readout: self.slider.indicator_readout(config.calendar.locale),
                 },
             )
@@ -176,7 +176,7 @@ impl BacklightSlider {
     fn icon_view<'node>(&self, config: &Config) -> Element<'node, BacklightMessage> {
         status_glyph(
             self.slider.effective_icon(),
-            self.slider.shown_status_look(),
+            self.slider.shown_status_look(config),
             config.theme.font.icon_size_px,
         )
     }

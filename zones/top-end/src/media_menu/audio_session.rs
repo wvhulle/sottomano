@@ -97,7 +97,7 @@ impl AudioSession {
         let Some(graph) = self.graph.get() else {
             return;
         };
-        match config.output_windows.audio_waveform {
+        match config.window_list.activity_indicators {
             ElementVisibility::Shown => commands.follow_spectra(graph),
             ElementVisibility::Hidden => commands.release_spectra(),
         }

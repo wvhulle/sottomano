@@ -166,7 +166,7 @@ impl CardedNode for FocusTimelineChart {
                         accounting: focus_state
                             .tracker
                             .ledger
-                            .accounted(&config.panel_menus.agenda.session_focus),
+                            .accounted(&config.panel_menus.agenda.focus_session),
                     }
                     .focus_settings()
                 },

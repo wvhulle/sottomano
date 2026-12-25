@@ -36,13 +36,22 @@ use sottomano_system_readings::{
     },
     system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
-use sottomano_toml_config::{Config, secrets::StoredSecret, severity::Severity};
+use sottomano_toml_config::{
+    Config,
+    percentage::Percentage,
+    secrets::StoredSecret,
+    severity::{Severity, SeverityLimits},
+};
 
 use crate::services_menu::spend_to_level::level_from_used;
 
-fn metered_severity(metered: &CopilotMetered, clock: Clock) -> Severity {
+fn metered_severity(
+    metered: &CopilotMetered,
+    budget_used: SeverityLimits<Percentage>,
+    clock: Clock,
+) -> Severity {
     Quota::worst_severity(&metered.quotas(clock.utc()))
-        .unwrap_or_else(|| level_from_used(metered.used_share))
+        .unwrap_or_else(|| level_from_used(metered.used_share, budget_used))
 }
 
 pub fn copilot_metered_section(metered: &CopilotMetered) -> SectionBody {
@@ -109,12 +118,11 @@ impl CopilotMeteredQuota {
         NodeValue::from(&self.metered).presence(|_metered| Presence::Listed)
     }
 
-    fn status_look(&self, clock: Clock) -> StatusLook {
+    fn status_look(&self, config: &Config, clock: Clock) -> StatusLook {
         StatusLook {
-            severity: self
-                .metered
-                .get()
-                .map_or(Severity::Normal, |metered| metered_severity(metered, clock)),
+            severity: self.metered.get().map_or(Severity::Normal, |metered| {
+                metered_severity(metered, config.panel_menus.services.budget_used, clock)
+            }),
             ..StatusLook::default()
         }
     }
@@ -160,7 +168,7 @@ impl PanelNode for CopilotMeteredQuota {
             )
         }
 
-        let look = self.status_look(clock);
+        let look = self.status_look(config, clock);
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
@@ -189,8 +197,12 @@ impl PanelNode for CopilotMeteredQuota {
                 let Some(metered) = self.metered.get() else {
                     return NodeAction::None;
                 };
-                let alert = NodeAlert::from(metered_severity(metered, clock))
-                    .with_quota_windows(metered.quotas(clock.utc()));
+                let alert = NodeAlert::from(metered_severity(
+                    metered,
+                    config.panel_menus.services.budget_used,
+                    clock,
+                ))
+                .with_quota_windows(metered.quotas(clock.utc()));
                 self.state
                     .raised(&alert, &self.name(), config, clock, parent_state)
             }

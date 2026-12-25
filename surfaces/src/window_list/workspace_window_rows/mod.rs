@@ -60,7 +60,7 @@ use crate::{
 
 fn maximum_window_title_width_px(config: &Config) -> f32 {
     config
-        .output_windows
+        .window_list
         .maximum_window_title_width
         .resolve(config.theme.font.text_size_px)
 }
@@ -286,7 +286,7 @@ impl WindowList {
         sounds: WindowSounds<'_>,
         config: &Config,
     ) -> Extras {
-        let window_config = &config.output_windows;
+        let window_config = &config.window_list;
         let app_id = match &window_entry.app_id {
             WindowAppId::Reported(app_id) => Some(app_id.as_str()),
             WindowAppId::Unreported => None,
@@ -339,7 +339,7 @@ impl WindowList {
                 WindowPid::Unreported => DeviceCaptures::default(),
             },
         };
-        let recording_spectrum = if window_config.audio_waveform == ElementVisibility::Shown
+        let recording_spectrum = if window_config.activity_indicators == ElementVisibility::Shown
             && captures.microphone == CaptureActivity::Capturing
             && let Some(spectra) = process_spectra
         {
@@ -347,7 +347,7 @@ impl WindowList {
         } else {
             WaveformSpectrum::Uncaptured
         };
-        let audio = match window_config.audio_indicator {
+        let audio = match window_config.activity_indicators {
             ElementVisibility::Hidden => WindowSound::Untracked,
             ElementVisibility::Shown => match &window_entry.caption {
                 WindowCaption::FirefoxTab {
@@ -365,7 +365,7 @@ impl WindowList {
                 | WindowCaption::Untitled => process_audio,
             },
         };
-        let spectrum = match window_config.audio_waveform {
+        let spectrum = match window_config.activity_indicators {
             ElementVisibility::Hidden => WaveformSpectrum::Uncaptured,
             ElementVisibility::Shown => match &window_entry.caption {
                 WindowCaption::FirefoxTab {
@@ -380,7 +380,7 @@ impl WindowList {
                 | WindowCaption::Untitled => process_spectrum,
             },
         };
-        let progress = if window_config.progress == ElementVisibility::Hidden {
+        let progress = if window_config.activity_indicators == ElementVisibility::Hidden {
             LauncherProgress::Hidden
         } else if let WindowCaption::FirefoxTab {
             tab: firefox_tab, ..
@@ -393,7 +393,7 @@ impl WindowList {
         } else {
             launcher.map_or(LauncherProgress::Hidden, |entry| entry.progress)
         };
-        let count = match window_config.count_badge {
+        let count = match window_config.activity_indicators {
             ElementVisibility::Shown => launcher.map_or(LauncherCount::Hidden, |entry| entry.count),
             ElementVisibility::Hidden => LauncherCount::Hidden,
         };

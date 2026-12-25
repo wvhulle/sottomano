@@ -23,7 +23,7 @@ The home-manager module does this when `services.niri.enable` is set.
 
 The same file binds the menu letters. On a niri that accepts modifier-only
 press and release binds (the main branch after 26.04), holding Super+Ctrl shows
-them, or with `group_menus.hint_trigger = "tap"` tapping it does. On niri 26.04
+them, or with `menus.hint_trigger = "tap"` tapping it does. On niri 26.04
 Super+Ctrl+Space shows them.
 
 Switch-heat borders match windows by label. Window labels come from

@@ -15,7 +15,7 @@ use std::{mem::take, path::Path};
 
 use chrono::{DateTime, Utc};
 use sottomano_compositor_model::compositor_ids::WindowId;
-use sottomano_toml_config::panel_menus::agenda_menu::session_focus::SessionFocusConfig;
+use sottomano_toml_config::panel_menus::agenda_menu::focus_session::FocusSessionConfig;
 
 use self::{away_reasons::LatestAwayReasons, window_focus_timeline::OngoingWindowFocus};
 pub use self::{
@@ -52,7 +52,7 @@ pub struct FocusLedger {
 #[derive(Debug, Clone, Copy)]
 pub struct Accounting<'ledger> {
     pub ledger: &'ledger FocusLedger,
-    pub config: &'ledger SessionFocusConfig,
+    pub config: &'ledger FocusSessionConfig,
 }
 
 impl FocusLedger {
@@ -72,7 +72,7 @@ impl FocusLedger {
         }
     }
 
-    pub fn load_history(&mut self, loaded: LoadedSpans, config: &SessionFocusConfig) {
+    pub fn load_history(&mut self, loaded: LoadedSpans, config: &FocusSessionConfig) {
         let tracking_started_at = self.tracking_started_at;
         let shortest_counted_focus = config.shortest_counted_focus;
         let tracked_spans = take(&mut self.finished_window_focus_spans);
@@ -95,7 +95,7 @@ impl FocusLedger {
     #[must_use]
     pub fn accounted<'ledger>(
         &'ledger self,
-        config: &'ledger SessionFocusConfig,
+        config: &'ledger FocusSessionConfig,
     ) -> Accounting<'ledger> {
         Accounting {
             ledger: self,
@@ -107,7 +107,7 @@ impl FocusLedger {
         &mut self,
         signal: FocusSignal,
         now: DateTime<Utc>,
-        config: &SessionFocusConfig,
+        config: &FocusSessionConfig,
     ) -> Vec<SpanWrite> {
         let shortest_counted_focus = config.shortest_counted_focus;
         self.ongoing_presence_span.ended_at = now;

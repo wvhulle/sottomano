@@ -4,7 +4,7 @@ use std::{
     path::PathBuf,
 };
 
-use chrono::{DateTime, SecondsFormat, TimeDelta, Utc};
+use chrono::{DateTime, SecondsFormat, Utc};
 use diesel::{
     ExpressionMethods, Insertable, QueryDsl, Queryable, RunQueryDsl, SqliteConnection,
     declare_sql_function, sql_types::Text, upsert::excluded,
@@ -20,8 +20,6 @@ use sottomano_system_readings::{
         with_state_store,
     },
 };
-
-const RETENTION: TimeDelta = TimeDelta::days(400);
 
 const SORTABLE_INSTANT: SecondsFormat = SecondsFormat::Nanos;
 const UTC_AS_Z: bool = true;
@@ -100,10 +98,10 @@ impl From<&PresenceSpan> for StoredPresenceSpan {
     }
 }
 
-pub async fn load_since(since: DateTime<Utc>, now: DateTime<Utc>) -> LoadedSpans {
+pub async fn load_since(since: DateTime<Utc>, forgotten_before: DateTime<Utc>) -> LoadedSpans {
     with_state_store("focus spans: load failed", move |connection| {
         connection.immediate_transaction(|connection| {
-            forget_before(connection, now - RETENTION)?;
+            forget_before(connection, forgotten_before)?;
             read_spans(connection, since)
         })
     })

@@ -43,8 +43,6 @@ pub struct PanelSlotDragConfig {
     pub ghost_scale: f32,
     #[serde(with = "crate::friendly_duration")]
     pub spring_load_delay: Duration,
-    #[serde(with = "crate::friendly_duration")]
-    pub focus_indicator_duration: Duration,
 }
 
 impl<L: From<f32>> Default for DesktopPanelsConfig<L> {
@@ -62,7 +60,6 @@ impl Default for PanelSlotDragConfig {
         Self {
             ghost_scale: 1.08,
             spring_load_delay: Duration::from_millis(600),
-            focus_indicator_duration: Duration::from_millis(160),
         }
     }
 }

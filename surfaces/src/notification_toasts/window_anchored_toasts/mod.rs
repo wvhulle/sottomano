@@ -46,7 +46,6 @@ impl<'view> WindowAnchoredToasts<'view> {
         background_fade: CardBackgroundFade,
         config: &Config,
     ) -> Self {
-        let card = &config.notification_toasts.card;
         toasts.into_iter().fold(
             Self {
                 output: output.to_owned(),
@@ -61,7 +60,7 @@ impl<'view> WindowAnchoredToasts<'view> {
                 anchors: Vec::new(),
                 cards: Vec::new(),
                 background_fade,
-                motion: card.motion,
+                motion: config.theme.transition_duration,
                 anchor_spacing: ToastAnchorSpacing::from(config),
                 reveal_motion: MotionState::Settled,
             },

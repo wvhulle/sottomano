@@ -48,9 +48,7 @@ use uom::si::{
     ratio::ratio,
 };
 
-const SWAP_WARNING_SHARE: f64 = 0.9;
 const NOTICEABLE_PAGING: ByteSize = ByteSize::mib(1);
-const LISTED_PROCESSES: NonZeroUsize = NonZeroUsize::new(10).unwrap();
 
 fn paging_rate(bytes_per_second: ByteSize) -> Quantity {
     Quantity::transfer_rate(InformationRate::new::<byte_per_second>(
@@ -67,16 +65,22 @@ fn swap_share(activity: &SwapActivity) -> Option<Ratio> {
     }
 }
 
-fn swapped_process_table(swapped: &SwappedProcesses) -> SectionTable {
+fn swapped_process_table(
+    swapped: &SwappedProcesses,
+    maximum_table_rows: NonZeroUsize,
+) -> SectionTable {
     dictionary_table(
         swapped.processes.iter().map(|process| {
             LabeledValue::new(process.name.clone(), Quantity::size(process.swapped))
         }),
     )
-    .truncated_to(LISTED_PROCESSES)
+    .truncated_to(maximum_table_rows)
 }
 
-fn swapped_processes_section(swapped_processes: &SwappedProcesses) -> SectionBody {
+fn swapped_processes_section(
+    swapped_processes: &SwappedProcesses,
+    maximum_table_rows: NonZeroUsize,
+) -> SectionBody {
     if swapped_processes.processes.is_empty() {
         return SectionBody {
             caption: Caption::Uncaptioned,
@@ -89,7 +93,10 @@ fn swapped_processes_section(swapped_processes: &SwappedProcesses) -> SectionBod
              counted."
                 .into(),
         ),
-        content: SectionContent::Table(swapped_process_table(swapped_processes)),
+        content: SectionContent::Table(swapped_process_table(
+            swapped_processes,
+            maximum_table_rows,
+        )),
     }
 }
 
@@ -151,10 +158,14 @@ impl SwapPaging {
 
     fn icon_view<'node>(&self, config: &Config) -> Element<'node, SwapPagingMessage> {
         let look = match self.activity.get().and_then(swap_share) {
-            Some(share) if share.get::<ratio>() > SWAP_WARNING_SHARE => StatusLook {
-                severity: Severity::Warning,
-                ..StatusLook::default()
-            },
+            Some(share)
+                if share > Ratio::from(config.panel_menus.hardware.memory.ram_used.critical) =>
+            {
+                StatusLook {
+                    severity: Severity::Warning,
+                    ..StatusLook::default()
+                }
+            }
             Some(_) | None => StatusLook::default(),
         };
 
@@ -230,7 +241,12 @@ impl PanelNode for SwapPaging {
                 };
                 self.state.raised(
                     &NodeAlert::from(match swap_share(activity) {
-                        Some(share) if share.get::<ratio>() > SWAP_WARNING_SHARE => {
+                        Some(share)
+                            if share
+                                > Ratio::from(
+                                    config.panel_menus.hardware.memory.ram_used.critical,
+                                ) =>
+                        {
                             Severity::Warning
                         }
                         Some(_) | None => Severity::Normal,
@@ -281,9 +297,12 @@ impl CardedNode for SwapPaging {
     ) -> HoverCard {
         let sections: Vec<Section> = {
             once(self.activity.section(swap_activity_section))
-                .chain(once(
-                    self.swapped_processes.section(swapped_processes_section),
-                ))
+                .chain(once(self.swapped_processes.section(|swapped_processes| {
+                    swapped_processes_section(
+                        swapped_processes,
+                        config.hover_cards.maximum_table_rows,
+                    )
+                })))
                 .collect()
         };
         self.gestures(config, from_parent).hover_card(sections)

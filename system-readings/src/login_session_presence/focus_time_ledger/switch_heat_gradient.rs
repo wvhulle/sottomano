@@ -17,7 +17,7 @@ impl Accounting<'_> {
     #[must_use]
     pub fn recent_switches_to(&self, window: WindowId, now: DateTime<Utc>) -> usize {
         let recent = TrailingPeriod {
-            length: self.config.switch_heat_span,
+            length: self.config.switch_heat.span,
         };
         self.switches_to(window, recent.ending_at(now), now)
     }
@@ -44,11 +44,11 @@ impl Accounting<'_> {
     }
 
     fn warning_switches(&self) -> usize {
-        self.config.switch_heat_warning.max(2) as usize
+        self.config.switch_heat.warning.max(2) as usize
     }
 
     fn critical_switches(&self) -> usize {
-        (self.config.switch_heat_critical as usize).max(self.warning_switches() + 1)
+        (self.config.switch_heat.critical as usize).max(self.warning_switches() + 1)
     }
 
     #[allow(clippy::cast_precision_loss)]

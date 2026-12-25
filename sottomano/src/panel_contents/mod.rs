@@ -48,13 +48,15 @@ impl PanelContents {
         }
     }
 
-    pub fn load(&self, clock: Clock) -> Task<Message> {
+    pub fn load(&self, config: &Config, clock: Clock) -> Task<Message> {
         Task::batch([
             NodeStates::load().map(Message::NodeStates),
             AppLauncherMenu::load().map(Message::AppLauncher),
             OutputWindows::load().map(Message::WindowPreference),
             WindowMenuBar::load().map(Message::WindowMenuBar),
-            self.panel_menus.load(clock).map(Message::PanelMenus),
+            self.panel_menus
+                .load(config, clock)
+                .map(Message::PanelMenus),
         ])
     }
 

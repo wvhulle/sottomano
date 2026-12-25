@@ -48,7 +48,12 @@ use sottomano_system_readings::{
     system_protocol_clients::{dbus_desktop_buses::SystemBus, journal_follow::unexpired_events},
     systemd_units_journal::journal_device_kernel_errors::DeviceKernelError,
 };
-use sottomano_toml_config::{Config, severity::Severity};
+use sottomano_toml_config::{
+    Config,
+    percentage::Percentage,
+    severity::{Severity, SeverityLimits},
+};
+use uom::si::f64::Ratio;
 
 use super::{
     bluetooth_adapter::BluetoothAdapterRowFromParent,
@@ -57,8 +62,6 @@ use super::{
 use crate::network_menu::discovery_freshness::DiscoveryFreshness;
 
 const SHORT_LABEL_CHARACTERS: usize = 8;
-const CRITICAL_BATTERY_PERCENT: u8 = 10;
-const LOW_BATTERY_PERCENT: u8 = 20;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum InputReports {
@@ -188,12 +191,12 @@ impl ConnectedPeripheral {
         .collect()
     }
 
-    fn battery_drain_to(&self, threshold_percent: u8) -> BatteryDrain {
+    fn battery_drain_to(&self, threshold: Percentage) -> BatteryDrain {
         match self.device.battery {
             DeviceBattery::Reported {
                 level_percent,
                 charging,
-            } if level_percent <= threshold_percent
+            } if percent_fill(i64::from(level_percent)) <= Ratio::from(threshold)
                 && !matches!(charging, ChargeStatus::Charging | ChargeStatus::Full) =>
             {
                 BatteryDrain::BelowThreshold
@@ -225,11 +228,16 @@ impl ConnectedPeripheral {
         }
     }
 
-    fn status_look(&self, input: PeripheralRowFromParent<'_>, clock: Clock) -> StatusLook {
+    fn status_look(
+        &self,
+        input: PeripheralRowFromParent<'_>,
+        device_battery: SeverityLimits<Percentage>,
+        clock: Clock,
+    ) -> StatusLook {
         let severity =
-            if self.battery_drain_to(CRITICAL_BATTERY_PERCENT) == BatteryDrain::BelowThreshold {
+            if self.battery_drain_to(device_battery.critical) == BatteryDrain::BelowThreshold {
                 Severity::Critical
-            } else if self.battery_drain_to(LOW_BATTERY_PERCENT) == BatteryDrain::BelowThreshold
+            } else if self.battery_drain_to(device_battery.warning) == BatteryDrain::BelowThreshold
                 || self.connection_stability(input, clock) == ConnectionStability::Unstable
             {
                 Severity::Warning
@@ -250,7 +258,11 @@ impl ConnectedPeripheral {
     ) -> Element<'node, ConnectedPeripheralMessage> {
         status_glyph(
             kind_glyph(self.device.kind),
-            self.status_look(input, clock),
+            self.status_look(
+                input,
+                config.panel_menus.network.bluetooth.device_battery,
+                clock,
+            ),
             config.theme.font.icon_size_px,
         )
     }
@@ -261,7 +273,11 @@ impl ConnectedPeripheral {
         input: PeripheralRowFromParent<'node>,
         clock: Clock,
     ) -> Element<'node, ConnectedPeripheralMessage> {
-        let look = self.status_look(input, clock);
+        let look = self.status_look(
+            input,
+            config.panel_menus.network.bluetooth.device_battery,
+            clock,
+        );
         let row_input = input.row_input;
         DiscoveryFreshness::from(row_input.discovery)
             .value(&self.device)

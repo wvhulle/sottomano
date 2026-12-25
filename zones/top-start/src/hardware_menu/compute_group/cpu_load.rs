@@ -27,19 +27,17 @@ use sottomano_system_readings::{
     Source,
     cpu_memory_compute::cpu_core_loads::{CpuUsage, CpuUsageSource},
 };
-use sottomano_toml_config::{Config, severity::Severity};
-use uom::si::{f64::Ratio, ratio::percent};
+use sottomano_toml_config::{
+    Config,
+    percentage::Percentage,
+    severity::{Crossing, Severity, SeverityLimits},
+};
+use uom::si::f64::Ratio;
 
 pub(super) const CPU_LOAD_GLYPH: Phosphor = Phosphor::Cpu(Weight::Regular);
 
-pub(super) fn busy_level(busy: Ratio) -> Severity {
-    if busy > Ratio::new::<percent>(90.0) {
-        Severity::Critical
-    } else if busy > Ratio::new::<percent>(70.0) {
-        Severity::Warning
-    } else {
-        Severity::Normal
-    }
+pub(super) fn busy_level(busy: Ratio, cpu_load: SeverityLimits<Percentage>) -> Severity {
+    Crossing::Above.severity(&busy, &cpu_load.converted())
 }
 
 pub struct CpuLoad {
@@ -63,7 +61,7 @@ impl CpuLoad {
     fn icon_view<'node>(&self, config: &Config) -> Element<'node, CpuLoadMessage> {
         let look = match self.usage.get() {
             Some(usage) => StatusLook {
-                severity: busy_level(usage.busy),
+                severity: busy_level(usage.busy, config.panel_menus.hardware.compute.cpu_load),
                 ..StatusLook::default()
             },
             None => StatusLook::default(),
@@ -77,7 +75,7 @@ impl CpuLoad {
             Gauge::new(
                 usage.busy,
                 StatusLook {
-                    severity: busy_level(usage.busy),
+                    severity: busy_level(usage.busy, config.panel_menus.hardware.compute.cpu_load),
                     ..StatusLook::default()
                 },
                 config.theme.font.icon_size_px,
@@ -130,7 +128,10 @@ impl PanelNode for CpuLoad {
                     return NodeAction::None;
                 };
                 self.state.raised(
-                    &NodeAlert::from(busy_level(usage.busy)),
+                    &NodeAlert::from(busy_level(
+                        usage.busy,
+                        config.panel_menus.hardware.compute.cpu_load,
+                    )),
                     &self.name(),
                     config,
                     clock,
@@ -174,5 +175,28 @@ impl CardedNode for CpuLoad {
             )]))
         });
         self.gestures(config, ()).hover_card(vec![usage_section])
+    }
+}
+
+#[cfg(test)]
+mod busy_level_tests {
+    use sottomano_toml_config::{
+        percentage::Percentage,
+        severity::{Severity, SeverityLimits},
+    };
+    use uom::si::f64::Ratio;
+
+    use super::busy_level;
+
+    #[test]
+    fn configured_limits_decide_the_level() {
+        let limits = SeverityLimits {
+            warning: Percentage::known(20),
+            critical: Percentage::known(40),
+        };
+        let level_at = |busy| busy_level(Ratio::from(Percentage::known(busy)), limits);
+        assert_eq!(level_at(20), Severity::Normal);
+        assert_eq!(level_at(21), Severity::Warning);
+        assert_eq!(level_at(41), Severity::Critical);
     }
 }

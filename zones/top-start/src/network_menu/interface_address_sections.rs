@@ -14,7 +14,10 @@ use sottomano_system_readings::network_connectivity::{
     network_manager_proxies::{AddressAssignment, AddressBlock, RouterGateway},
     sysfs_interface_faults::InterfaceFaultCounters,
 };
-use sottomano_toml_config::severity::Severity;
+use sottomano_toml_config::{
+    configured_quantities::ConfiguredDuration,
+    severity::{Severity, SeverityLimits},
+};
 use uom::si::f64::InformationRate;
 
 use crate::network_menu::echo_probe_window_rows::probe_window_section;
@@ -179,6 +182,7 @@ pub fn family_router_section(
     latencies: &GatewayLatencies,
     interface_name: &str,
     family: AddressFamily,
+    latency: SeverityLimits<ConfiguredDuration>,
 ) -> SectionBody {
     match latencies.gateways.iter().find(|gateway_latency| {
         gateway_latency.interface == interface_name
@@ -191,7 +195,7 @@ pub fn family_router_section(
                  provider."
                     .into(),
             ),
-            ..probe_window_section(&gateway_latency.window)
+            ..probe_window_section(&gateway_latency.window, latency)
         },
         None => SectionBody {
             caption: Caption::Uncaptioned,

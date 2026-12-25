@@ -33,7 +33,7 @@ The recordings use fixtures, so the numbers are made up.
 |---|---|
 | Hold Super+Ctrl | Shows a letter on each menu icon of the focused output. |
 | Super+Ctrl+letter | Opens that menu; pressing it again closes it. |
-| Tap Super+Ctrl, then a letter | The same, with `group_menus.hint_trigger = "tap"`; a second tap or Escape hides the letters. |
+| Tap Super+Ctrl, then a letter | The same, with `menus.hint_trigger = "tap"`; a second tap or Escape hides the letters. |
 | Up, Down | Moves to the previous or next group or indicator. |
 | Arrow toward the submenus | Enters the open group. |
 | Arrow away from them | Returns to the group. |

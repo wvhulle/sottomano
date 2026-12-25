@@ -34,16 +34,17 @@ use sottomano_system_readings::{
         Battery, BatterySource, ChargeStatus, ChargerLimit, ChargerSupply, ChargerSupplySource,
     },
 };
-use sottomano_toml_config::{Config, severity::Severity};
-use uom::si::{f64::Power, power::watt};
+use sottomano_toml_config::{
+    Config,
+    configured_quantities::ConfiguredPower,
+    severity::{Crossing, SeverityLimits},
+};
+use uom::si::f64::Power;
 
 use super::{
     PowerRowFromParent, charger_connection::ChargerConnection,
     power_profile::power_profile_control::PowerProfileControl,
 };
-
-const POWER_WARN_W: f64 = 10.0;
-const POWER_CRITICAL_W: f64 = 20.0;
 
 pub const POWER_FLOW_INDICATOR_NAME: &str = "Power flow";
 
@@ -111,21 +112,13 @@ impl PowerDraw {
         .localized_text(locale)
     }
 
-    pub fn unplugged_state(&self) -> StatusLook {
+    pub fn unplugged_state(&self, battery_draw: SeverityLimits<ConfiguredPower>) -> StatusLook {
         if self.status != ChargeStatus::Discharging {
-            StatusLook::default()
-        } else if self.power > Power::new::<watt>(POWER_CRITICAL_W) {
-            StatusLook {
-                severity: Severity::Critical,
-                ..StatusLook::default()
-            }
-        } else if self.power > Power::new::<watt>(POWER_WARN_W) {
-            StatusLook {
-                severity: Severity::Warning,
-                ..StatusLook::default()
-            }
-        } else {
-            StatusLook::default()
+            return StatusLook::default();
+        }
+        StatusLook {
+            severity: Crossing::Above.severity(&self.power, &battery_draw.converted()),
+            ..StatusLook::default()
         }
     }
 }
@@ -185,8 +178,14 @@ impl From<NodeStateMessage> for PowerFlowMessage {
 }
 
 impl PowerFlow {
-    pub fn flow_alert<Message>(draw: &PowerDraw) -> NodeAlert<Message> {
-        NodeAlert::from(draw.connection().status_look(draw.unplugged_state()))
+    pub fn flow_alert<Message>(
+        draw: &PowerDraw,
+        battery_draw: SeverityLimits<ConfiguredPower>,
+    ) -> NodeAlert<Message> {
+        NodeAlert::from(
+            draw.connection()
+                .status_look(draw.unplugged_state(battery_draw)),
+        )
     }
 }
 
@@ -226,7 +225,9 @@ impl PanelNode for PowerFlow {
             from_parent: PowerRowFromParent<'_>,
         ) -> Element<'node, PowerFlowMessage> {
             let look = match power_draw(from_parent.battery, from_parent.profile) {
-                Some(draw) => draw.connection().status_look(draw.unplugged_state()),
+                Some(draw) => draw.connection().status_look(
+                    draw.unplugged_state(config.panel_menus.hardware.power.battery_draw),
+                ),
                 None => StatusLook::default(),
             };
 

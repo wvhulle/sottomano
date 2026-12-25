@@ -1,34 +1,17 @@
 use std::time::Duration;
 
-use sottomano_toml_config::severity::Severity;
+use sottomano_toml_config::{
+    percentage::Percentage,
+    severity::{Crossing, Severity, SeverityLimits},
+};
 use uom::si::{
     f64::{Ratio, Time},
-    ratio::{percent, ratio},
+    ratio::ratio,
 };
 
 use super::boot_stage_phases::{BootStage, OsStartupPhases};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct StartupSlowdownThresholds {
-    pub warning_percent: u32,
-    pub critical_percent: u32,
-}
-
 const SHORTEST_NOTICEABLE_SLOWDOWN: Duration = Duration::from_secs(1);
-
-impl StartupSlowdownThresholds {
-    fn severity(self, slowdown: Duration, change: Ratio) -> Severity {
-        if slowdown < SHORTEST_NOTICEABLE_SLOWDOWN {
-            Severity::Normal
-        } else if change >= Ratio::new::<percent>(f64::from(self.critical_percent)) {
-            Severity::Critical
-        } else if change >= Ratio::new::<percent>(f64::from(self.warning_percent)) {
-            Severity::Warning
-        } else {
-            Severity::Normal
-        }
-    }
-}
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct DurationComparison {
@@ -41,7 +24,7 @@ impl DurationComparison {
     fn compared_durations(
         current: Duration,
         previous: Duration,
-        thresholds: StartupSlowdownThresholds,
+        slower_boot: SeverityLimits<Percentage>,
     ) -> Option<Self> {
         let previous_time = Time::try_from(previous)
             .inspect_err(|conversion_failure| {
@@ -60,8 +43,9 @@ impl DurationComparison {
             change,
             severity: current
                 .checked_sub(previous)
-                .map_or(Severity::Normal, |slowdown| {
-                    thresholds.severity(slowdown, change)
+                .filter(|slowdown| *slowdown >= SHORTEST_NOTICEABLE_SLOWDOWN)
+                .map_or(Severity::Normal, |_slowdown| {
+                    Crossing::AtOrAbove.severity(&change, &slower_boot.converted())
                 }),
         })
     }
@@ -83,7 +67,7 @@ impl StartupComparison {
     pub(super) fn compared_startups(
         current: OsStartupPhases,
         previous: OsStartupPhases,
-        thresholds: StartupSlowdownThresholds,
+        slower_boot: SeverityLimits<Percentage>,
     ) -> Option<Self> {
         let stages = [BootStage::Kernel, BootStage::Initrd, BootStage::Userspace]
             .into_iter()
@@ -93,7 +77,7 @@ impl StartupComparison {
                     comparison: DurationComparison::compared_durations(
                         current.stage_duration(stage)?,
                         previous.stage_duration(stage)?,
-                        thresholds,
+                        slower_boot,
                     )?,
                 })
             })
@@ -102,7 +86,7 @@ impl StartupComparison {
             os_startup: DurationComparison::compared_durations(
                 current.total(),
                 previous.total(),
-                thresholds,
+                slower_boot,
             )?,
             stages,
         })

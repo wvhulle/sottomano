@@ -71,7 +71,10 @@ impl InternetRoundTrip {
                 Some(round_trip) => Gauge::new(
                     Ratio::new::<ratio>(fraction_of_scale(round_trip)),
                     StatusLook {
-                        severity: probe_window_severity(&latency.window),
+                        severity: probe_window_severity(
+                            &latency.window,
+                            config.panel_menus.network.reachability.latency,
+                        ),
                         ..StatusLook::default()
                     },
                     config.theme.font.icon_size_px,
@@ -130,7 +133,10 @@ impl PanelNode for InternetRoundTrip {
                 let Some(latency) = self.latency.get() else {
                     return NodeAction::None;
                 };
-                let alert = NodeAlert::from(probe_window_severity(&latency.window));
+                let alert = NodeAlert::from(probe_window_severity(
+                    &latency.window,
+                    config.panel_menus.network.reachability.latency,
+                ));
                 self.state
                     .raised(&alert, &self.name(), config, clock, parent_state)
             }
@@ -172,7 +178,10 @@ impl CardedNode for InternetRoundTrip {
                      whichever connection carries the traffic."
                         .into(),
                 ),
-                ..probe_window_section(&latency.window)
+                ..probe_window_section(
+                    &latency.window,
+                    config.panel_menus.network.reachability.latency,
+                )
             })
         };
         self.gestures(config, from_parent).hover_card([sections])

@@ -50,8 +50,6 @@ use sottomano_system_readings::{
 };
 use sottomano_toml_config::{Config, severity::Severity};
 
-const LISTED_EVENTS: NonZeroUsize = NonZeroUsize::new(10).unwrap();
-
 struct EventRow<'snapshot> {
     event: &'snapshot UpcomingEvent,
     provider: &'snapshot CaldavProvider,
@@ -192,7 +190,11 @@ fn upcoming_events_state(upcoming_events: &UpcomingEventList, clock: Clock) -> S
     }
 }
 
-fn upcoming_events_section(upcoming_events: &UpcomingEventList, clock: Clock) -> SectionBody {
+fn upcoming_events_section(
+    upcoming_events: &UpcomingEventList,
+    maximum_table_rows: NonZeroUsize,
+    clock: Clock,
+) -> SectionBody {
     let now = clock.local();
     let rows: Vec<_> = upcoming_events
         .events
@@ -231,7 +233,7 @@ fn upcoming_events_section(upcoming_events: &UpcomingEventList, clock: Clock) ->
                 ],
                 rows.chunk_by(|earlier, later| earlier.starts_on() == later.starts_on()),
             )
-            .truncated_to(LISTED_EVENTS),
+            .truncated_to(maximum_table_rows),
         ),
     }
 }
@@ -379,8 +381,9 @@ impl CardedNode for UpcomingEvents {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         self.gestures(config, from_parent).hover_card([
-            self.events
-                .section(|events| upcoming_events_section(events, clock)),
+            self.events.section(|events| {
+                upcoming_events_section(events, config.hover_cards.maximum_table_rows, clock)
+            }),
             self.events.titled_section("Calendar app", |events_value| {
                 calendar_app_section(&CalendarAppLink::from(events_value))
             }),

@@ -55,7 +55,11 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
             .into_iter()
             .filter(|sample| sample.change_since(&previous_changes) == ChangeSinceScan::Changed)
             .map(|sample| {
-                let announcement = ToastContent::change_announcement(sample, clock.wall);
+                let announcement = ToastContent::change_announcement(
+                    sample,
+                    config.notification_toasts.lifetime.level_change_timeout,
+                    clock.wall,
+                );
                 self.admit(announcement, placement, window_processes, config, clock)
             })
             .collect();

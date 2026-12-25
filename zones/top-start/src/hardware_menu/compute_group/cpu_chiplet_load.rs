@@ -28,7 +28,11 @@ use sottomano_system_readings::{
     Source,
     cpu_memory_compute::cpu_core_loads::{CpuCoreLoads, CpuCoreLoadsSource, LoadSplit},
 };
-use sottomano_toml_config::Config;
+use sottomano_toml_config::{
+    Config,
+    percentage::Percentage,
+    severity::{Severity, SeverityLimits},
+};
 use uom::si::f64::Ratio;
 
 use super::{
@@ -49,6 +53,7 @@ struct CoreLoadSample {
     busy: Ratio,
     split: LoadSplit,
     deep_idle: CoreDeepIdle,
+    level: Severity,
 }
 
 fn mean_share(shares: impl Iterator<Item = Ratio>) -> Option<Ratio> {
@@ -58,7 +63,11 @@ fn mean_share(shares: impl Iterator<Item = Ratio>) -> Option<Ratio> {
 }
 
 impl ChipletLiveState<'_> {
-    pub fn core_load_section(&self, loads: &CpuCoreLoads) -> SectionBody {
+    pub fn core_load_section(
+        &self,
+        loads: &CpuCoreLoads,
+        cpu_load: SeverityLimits<Percentage>,
+    ) -> SectionBody {
         let samples: Vec<CoreLoadSample> = loads
             .cores
             .iter()
@@ -70,6 +79,7 @@ impl ChipletLiveState<'_> {
                     Some(idle) => CoreDeepIdle::Measured(idle.share),
                     None => CoreDeepIdle::Unmeasured,
                 },
+                level: busy_level(load.busy, cpu_load),
             })
             .collect();
         let grid = CoreGridSection {
@@ -90,7 +100,8 @@ impl ChipletLiveState<'_> {
                         mean_share(members.iter().map(|sample| share(sample)))
                     };
                     let load = mean(|sample| sample.busy).map(|busy| {
-                        LabeledValue::new("Load", Quantity::share(busy)).level(busy_level(busy))
+                        LabeledValue::new("Load", Quantity::share(busy))
+                            .level(busy_level(busy, cpu_load))
                     });
                     let user = mean(|sample| sample.split.user)
                         .map(|user| LabeledValue::new("User", Quantity::share(user)));
@@ -122,7 +133,7 @@ impl PerCoreSample for CoreLoadSample {
     fn thread_cell(&self) -> ThreadCell {
         ThreadCell {
             fill: self.busy,
-            level: busy_level(self.busy),
+            level: self.level,
         }
     }
 }
@@ -169,7 +180,7 @@ impl PanelNode for CpuChipletLoad {
             .and_then(Self::busiest_chiplet_load);
         let look = match busiest_load {
             Some(busy) => StatusLook {
-                severity: busy_level(busy),
+                severity: busy_level(busy, config.panel_menus.hardware.compute.cpu_load),
                 ..StatusLook::default()
             },
             None => StatusLook::default(),
@@ -184,7 +195,10 @@ impl PanelNode for CpuChipletLoad {
                     Some(busy) => Gauge::new(
                         busy,
                         StatusLook {
-                            severity: busy_level(busy),
+                            severity: busy_level(
+                                busy,
+                                config.panel_menus.hardware.compute.cpu_load,
+                            ),
                             ..StatusLook::default()
                         },
                         config.theme.font.icon_size_px,
@@ -236,9 +250,9 @@ impl CardedNode for CpuChipletLoad {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let live = from_parent.live;
-        let per_chiplet = from_parent
-            .core_loads
-            .section(|loads| live.core_load_section(loads));
+        let per_chiplet = from_parent.core_loads.section(|loads| {
+            live.core_load_section(loads, config.panel_menus.hardware.compute.cpu_load)
+        });
         self.gestures(config, from_parent)
             .hover_card(vec![per_chiplet])
     }

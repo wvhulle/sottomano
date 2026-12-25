@@ -20,8 +20,7 @@ use sottomano_system_readings::{
     },
 };
 use sottomano_toml_config::{
-    panel_menus::hardware_menu::memory_growth_trend::MemoryGrowthTrendConfig,
-    screen_edges::Position, severity::SeverityLimits,
+    panel_menus::hardware_menu::ram_growth::RamGrowthConfig, screen_edges::Position,
 };
 use sottomano_top_start_zone::{
     TopStartMessage,
@@ -130,7 +129,7 @@ fn steady_memory_growth() -> MemoryGrowth {
             used_rate: mebibytes_per_minute(-12.0),
             exhaustion: ExhaustionProjection::BeyondProjection,
         },
-        filling_limits: SeverityLimits::from(&MemoryGrowthTrendConfig::default()),
+        filling_limits: RamGrowthConfig::default().full_within.converted(),
         changing_processes: vec![
             changing_process(
                 ProcessId::known(2003),
@@ -169,7 +168,7 @@ fn rising_memory_growth(used_mebibytes_per_minute: f64, full_within: Duration) -
             used_rate: mebibytes_per_minute(used_mebibytes_per_minute),
             exhaustion: ExhaustionProjection::FullWithin(full_within),
         },
-        filling_limits: SeverityLimits::from(&MemoryGrowthTrendConfig::default()),
+        filling_limits: RamGrowthConfig::default().full_within.converted(),
         changing_processes: vec![
             changing_process(
                 ProcessId::known(2000),

@@ -92,7 +92,7 @@ impl SessionFocusGroup {
             FocusAlertMessage::BreakStarted(action) => (*action).into(),
             FocusAlertMessage::WarningSnoozed => {
                 self.focus_state.snooze = WarningSnooze::SnoozedUntil(
-                    clock.utc() + config.panel_menus.agenda.session_focus.warning_snooze,
+                    clock.utc() + config.panel_menus.agenda.focus_session.warning_snooze,
                 );
                 self.raised_alerts(config, clock)
             }

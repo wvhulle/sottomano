@@ -39,10 +39,10 @@ impl SliderControl {
                 }),
                 face: Box::new(move || self.state_glyph(config)),
                 readout: Box::new(move || self.readout_view(config)),
-                look: Box::new(move || slider_look(config, self.severity())),
+                look: Box::new(move || slider_look(config, self.severity(config))),
                 decorate: Box::new(|content, _| content),
                 gap_px: config.theme.spacing.item_gap,
-                expansion_duration: config.group_items.slider_expansion_duration,
+                expansion_duration: config.theme.transition_duration,
             },
             ControlMessage::from,
         )
@@ -51,7 +51,7 @@ impl SliderControl {
     #[must_use]
     pub fn menu_view<'view>(&self, config: &Config) -> Element<'view, ControlMessage> {
         let open_row = self.expanding_slider.open_row(
-            slider_look(config, self.severity()),
+            slider_look(config, self.severity(config)),
             self.readout_view(config),
             config.theme.spacing.item_gap,
             ControlMessage::from,
@@ -74,7 +74,7 @@ impl SliderControl {
     }
 
     fn state_glyph<'view>(&self, config: &Config) -> Element<'view, ControlMessage> {
-        let state = self.shown_status_look();
+        let state = self.shown_status_look(config);
         self.effective_icon()
             .with_weight(state.activity.weight())
             .view(config.theme.font.icon_size_px, state.glyph_color())

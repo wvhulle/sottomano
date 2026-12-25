@@ -204,7 +204,7 @@ impl HoverCardHost {
                 Rectangle::default(),
                 Position::Top,
                 PopupMorph {
-                    duration: config.overlay_surfaces.surface_morph_duration,
+                    duration: config.theme.transition_duration,
                     shown: ShownTarget::Nothing,
                 },
                 press_catcher,
@@ -221,7 +221,7 @@ impl HoverCardHost {
             anchor,
             placement.position,
             PopupMorph {
-                duration: config.overlay_surfaces.surface_morph_duration,
+                duration: config.theme.transition_duration,
                 shown: slot.transition.shown_target(),
             },
             press_catcher,

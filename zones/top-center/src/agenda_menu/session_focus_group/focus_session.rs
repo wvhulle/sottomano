@@ -69,10 +69,7 @@ impl FocusSession<'_> {
     }
 
     fn session_limits(&self) -> SeverityLimits<TimeDelta> {
-        SeverityLimits {
-            warning: self.accounting.config.session_warning,
-            critical: self.accounting.config.session_critical,
-        }
+        self.accounting.config.session_length.converted()
     }
 
     pub(super) fn severity(&self, now: DateTime<Utc>) -> Severity {
@@ -255,7 +252,7 @@ impl SessionFocusState {
             accounting: self
                 .tracker
                 .ledger
-                .accounted(&config.panel_menus.agenda.session_focus),
+                .accounted(&config.panel_menus.agenda.focus_session),
             snooze: self.snooze,
         }
     }

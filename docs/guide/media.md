@@ -14,7 +14,7 @@ One group per MPRIS player. Scrolling on the group seeks.
 | Position | jump to that point | |
 | Shuffle, Previous, Play or pause, Next, Stop | the matching control | |
 | Quit | quit the player, after confirming | |
-| Lyrics | | synced lines (`panel_menus.media.media.lyrics`) |
+| Lyrics | | synced lines (`panel_menus.media.player.lyrics`) |
 
 ## Audio
 

@@ -72,7 +72,7 @@ pub(super) fn last_shutdown_section(shutdown: &LastShutdown) -> SectionBody {
     SectionBody {
         caption: Caption::Captioned(
             "From the previous boot's journal: shutdown start to its last entry. Amber stops \
-             crossed slow_shutdown_stop_secs or never finished."
+             crossed slow_unit_after or never finished."
                 .into(),
         ),
         content: SectionContent::Table(headed_table(
@@ -237,11 +237,7 @@ impl PanelNode for LastShutdownRow {
         match self.state.liveness(parent_state) {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Shown => source_subscription(LastShutdownSource {
-                slow_stop: config
-                    .panel_menus
-                    .services
-                    .systemd_manager
-                    .slow_shutdown_stop,
+                slow_stop: config.panel_menus.services.systemd.slow_unit_after,
             })
             .map(LastShutdownMessage::Shutdown),
         }

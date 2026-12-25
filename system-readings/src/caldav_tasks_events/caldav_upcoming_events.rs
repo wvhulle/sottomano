@@ -151,7 +151,7 @@ impl UpcomingEventPoller {
     ) {
         let mut previous_subscriptions = mem::take(&mut self.fetched_subscriptions);
         let http_client = &self.http_client;
-        let refresh_interval = self.calendar_home.account.subscription_download_interval;
+        let refresh_interval = self.calendar_home.account.recheck_interval;
         let subscription_downloads = subscriptions.iter().map(|subscription| {
             let cached = previous_subscriptions.remove(&subscription.href);
             async move {
@@ -223,7 +223,7 @@ impl AgendaSnapshotPolling for UpcomingEventPoller {
             "upcoming events kept"
         );
         Ok(UpcomingEventList {
-            push_recheck: self.calendar_home.account.push_safety_recheck_interval,
+            push_recheck: self.calendar_home.account.recheck_interval,
             events,
             failed_subscription_names,
             calendar_count: self.calendar_home.fetched_calendars.len()
@@ -288,7 +288,7 @@ impl PushPolledSource for UpcomingEventListSource {
     }
 
     fn failure_reread(&self) -> FailureReread {
-        FailureReread::AfterPeriod(self.caldav_account.push_safety_recheck_interval)
+        FailureReread::AfterPeriod(self.caldav_account.recheck_interval)
     }
 }
 

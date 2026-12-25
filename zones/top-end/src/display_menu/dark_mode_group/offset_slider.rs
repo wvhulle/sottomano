@@ -61,7 +61,7 @@ impl OffsetSlider {
     fn icon_view<'node>(&self, config: &Config) -> Element<'node, OffsetSliderMessage> {
         status_glyph(
             self.slider.effective_icon(),
-            self.slider.shown_status_look(),
+            self.slider.shown_status_look(config),
             config.theme.font.icon_size_px,
         )
     }
@@ -99,7 +99,7 @@ impl PanelNode for OffsetSlider {
                     .view(
                         config,
                         SliderShownIndicator {
-                            face: self.slider.indicator_face(),
+                            face: self.slider.indicator_face(config),
                             readout: self.slider.indicator_readout(config.calendar.locale),
                         },
                     )

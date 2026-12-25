@@ -27,7 +27,7 @@ use sottomano_surfaces::{
         engaged_looks::status_glyph, status_look::StatusLook, themed_text::hint_letter_text,
     },
 };
-use sottomano_toml_config::{Config, group_menus::MenuHintTrigger, severity::Severity};
+use sottomano_toml_config::{Config, menus::MenuHintTrigger, severity::Severity};
 
 use crate::group_menus::group_menu_state::{GroupMenuTopic, NodeStates};
 
@@ -181,7 +181,7 @@ impl<'model> TopicMenuNode<'model> {
     pub fn handle_card(&self) -> HoverCard {
         HoverCard {
             keybinds: vec![KeyChordAction {
-                chord: match self.config.group_menus.hint_trigger {
+                chord: match self.config.menus.hint_trigger {
                     MenuHintTrigger::Hold => format!("Super+Ctrl+{}", self.topic.hint_letter()),
                     MenuHintTrigger::Tap => {
                         format!("Super+Ctrl, then {}", self.topic.hint_letter())

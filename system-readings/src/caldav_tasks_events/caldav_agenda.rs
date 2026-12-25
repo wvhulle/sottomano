@@ -113,8 +113,7 @@ pub struct CaldavAccount {
     pub password: PathBuf,
     pub upcoming_days: u32,
     pub change_poll_interval: Duration,
-    pub push_safety_recheck_interval: Duration,
-    pub subscription_download_interval: Duration,
+    pub recheck_interval: Duration,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

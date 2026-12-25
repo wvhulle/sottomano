@@ -1,13 +1,7 @@
 use std::collections::HashMap;
 
-use iced::{
-    Task,
-    futures::{StreamExt, stream},
-    task::Handle,
-};
+use iced::{Task, task::Handle};
 use sottomano_system_readings::{Source, source_loops::gated_values};
-use sottomano_toml_config::Config;
-use tokio::time::sleep;
 
 use crate::{
     background_runtime::{background_work::SourceDelivery, clock::Clock},
@@ -48,16 +42,8 @@ where
         &mut self,
         source: S,
         received: fn(SourceDelivery<S>) -> Message,
-        config: &Config,
     ) -> Task<Message> {
-        let debug_delay = config.hover_cards.loading.debug_delay;
-        let read_source = source.clone();
-        let delayed_values = stream::once(async move {
-            sleep(debug_delay).await;
-            gated_values(read_source)
-        })
-        .flatten();
-        let (task, reading) = Task::run(delayed_values, received).abortable();
+        let (task, reading) = Task::run(gated_values(source.clone()), received).abortable();
         self.latest_by_source.entry(source.clone()).or_default();
         self.hover_read = HoverReadStage::Reading {
             source,

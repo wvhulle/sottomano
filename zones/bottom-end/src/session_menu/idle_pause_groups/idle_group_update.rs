@@ -246,7 +246,7 @@ impl PanelNode for IdlePauseGroups {
                         idle_onset_after: config
                             .panel_menus
                             .agenda
-                            .session_focus
+                            .focus_session
                             .idle_detection_delay,
                         window_pids: self.compositor_window_pids.clone(),
                     })
@@ -260,7 +260,7 @@ impl PanelNode for IdlePauseGroups {
             source_subscription(HibernateDelaySource)
                 .map(|delivery| IdlePauseMessage::HibernateDelay(Box::new(delivery))),
             source_subscription(CompositorIdleInhibitionSource {
-                observed_after: config.panel_menus.agenda.session_focus.idle_detection_delay,
+                observed_after: config.panel_menus.agenda.focus_session.idle_detection_delay,
             })
             .map(|delivery| IdlePauseMessage::IdleInhibition(Box::new(delivery))),
         ])

@@ -155,13 +155,17 @@ impl<'view> FocusTimeline<'view> {
                 [
                     DueMoment {
                         due: SessionDue::Warning,
-                        at: since + config.session_warning,
-                        after_run_start: RunOffset::Counted(config.session_warning),
+                        at: since + TimeDelta::from(config.session_length.warning),
+                        after_run_start: RunOffset::Counted(TimeDelta::from(
+                            config.session_length.warning,
+                        )),
                     },
                     DueMoment {
                         due: SessionDue::Critical,
-                        at: since + config.session_critical,
-                        after_run_start: RunOffset::Counted(config.session_critical),
+                        at: since + TimeDelta::from(config.session_length.critical),
+                        after_run_start: RunOffset::Counted(TimeDelta::from(
+                            config.session_length.critical,
+                        )),
                     },
                 ]
             });
@@ -217,7 +221,7 @@ impl<'view> FocusTimeline<'view> {
                 None => "On break".to_owned(),
             };
         };
-        let break_due_at = since + self.accounting().config.session_warning;
+        let break_due_at = since + TimeDelta::from(self.accounting().config.session_length.warning);
         match self.focus_session.snoozed_until(now) {
             Some(until) => format!("Break reminder in {}", minutes_text(until - now)),
             None if break_due_at > now => {

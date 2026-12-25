@@ -103,8 +103,7 @@ impl CaldavGroup {
             password: password.clone(),
             upcoming_days: config.upcoming_days,
             change_poll_interval: config.change_poll_interval,
-            push_safety_recheck_interval: config.push_safety_recheck_interval,
-            subscription_download_interval: config.subscription_download_interval,
+            recheck_interval: config.recheck_interval,
         })
     }
 

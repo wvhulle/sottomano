@@ -28,6 +28,7 @@ impl ShowcaseState {
                     &self.panel_edge(),
                     widget_anchor,
                     self.clock.instant,
+                    self.config.hover_cards.pointer_delay,
                 );
                 Task::none()
             }
@@ -77,7 +78,11 @@ impl ShowcaseState {
                 Task::none()
             }
             message => {
-                let _hide_due = self.hover_card.update(message, self.clock.instant);
+                let _hide_due = self.hover_card.update(
+                    message,
+                    self.clock.instant,
+                    self.config.hover_cards.pointer_delay,
+                );
                 Task::none()
             }
         }

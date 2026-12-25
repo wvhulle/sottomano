@@ -1,7 +1,7 @@
 use std::mem;
 
 use sottomano_compositor_model::compositor_window_state::CompositorWindowState;
-use sottomano_toml_config::output_windows::{TerminalAgentUse, WindowAgentsConfig};
+use sottomano_toml_config::window_list::{TerminalAgentUse, WindowAgentsConfig};
 
 use super::{PairingRefresh, PairingWorker, WindowProcesses};
 

@@ -1,5 +1,3 @@
-use std::time::Duration;
-
 use sottomano_surfaces::{
     hover_cards::{
         hover_card_body::{SectionBody, dictionary_table},
@@ -10,21 +8,23 @@ use sottomano_surfaces::{
 use sottomano_system_readings::network_connectivity::icmp_echo_probes::{
     ProbeOutcome, ProbeWindow,
 };
-use sottomano_toml_config::severity::Severity;
+use sottomano_toml_config::{
+    configured_quantities::ConfiguredDuration,
+    severity::{Crossing, Severity, SeverityLimits},
+};
 use uom::si::ratio::percent;
 
-const WARNING_ROUND_TRIP: Duration = Duration::from_millis(100);
-const CRITICAL_ROUND_TRIP: Duration = Duration::from_millis(300);
 const WARNING_LOSS_PERCENT: f64 = 5.0;
 const CRITICAL_LOSS_PERCENT: f64 = 20.0;
 
 #[must_use]
-pub fn probe_window_severity(window: &ProbeWindow) -> Severity {
+pub fn probe_window_severity(
+    window: &ProbeWindow,
+    latency: SeverityLimits<ConfiguredDuration>,
+) -> Severity {
     let loss_percent = window.loss_share().get::<percent>();
     let round_trip_level = match window.median_round_trip() {
-        Some(round_trip) if round_trip >= CRITICAL_ROUND_TRIP => Severity::Critical,
-        Some(round_trip) if round_trip >= WARNING_ROUND_TRIP => Severity::Warning,
-        Some(_) => Severity::Normal,
+        Some(round_trip) => Crossing::AtOrAbove.severity(&round_trip, &latency.converted()),
         None if window.outcomes.is_empty() => Severity::Quiet,
         None => Severity::Critical,
     };
@@ -39,7 +39,10 @@ pub fn probe_window_severity(window: &ProbeWindow) -> Severity {
 }
 
 #[must_use]
-pub fn probe_window_section(window: &ProbeWindow) -> SectionBody {
+pub fn probe_window_section(
+    window: &ProbeWindow,
+    latency: SeverityLimits<ConfiguredDuration>,
+) -> SectionBody {
     let latest = match window.latest_outcome() {
         Some(ProbeOutcome::Answered(round_trip)) => Some(LabeledValue::new(
             "Latest",
@@ -60,6 +63,42 @@ pub fn probe_window_section(window: &ProbeWindow) -> SectionBody {
                 format!("Loss of last {}", window.outcomes.len()),
                 Quantity::share(window.loss_share()),
             )
-            .level(probe_window_severity(window))]),
+            .level(probe_window_severity(window, latency))]),
     ))
+}
+
+#[cfg(test)]
+mod latency_limit_tests {
+    use std::{
+        net::{IpAddr, Ipv4Addr},
+        time::Duration,
+    };
+
+    use sottomano_system_readings::network_connectivity::icmp_echo_probes::{
+        ProbeOutcome, ProbeWindow,
+    };
+    use sottomano_toml_config::severity::{Severity, SeverityLimits};
+
+    use super::probe_window_severity;
+
+    #[test]
+    fn configured_limits_decide_the_level() {
+        let answered_in_fifty_milliseconds = ProbeWindow {
+            host: IpAddr::V4(Ipv4Addr::LOCALHOST),
+            outcomes: [ProbeOutcome::Answered(Duration::from_millis(50))].into(),
+        };
+        let level_with = |warning, critical| {
+            probe_window_severity(
+                &answered_in_fifty_milliseconds,
+                SeverityLimits {
+                    warning: Duration::from_millis(warning),
+                    critical: Duration::from_millis(critical),
+                }
+                .converted(),
+            )
+        };
+        assert_eq!(level_with(100, 300), Severity::Normal);
+        assert_eq!(level_with(50, 300), Severity::Warning);
+        assert_eq!(level_with(20, 50), Severity::Critical);
+    }
 }

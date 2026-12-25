@@ -139,12 +139,20 @@ impl PanelNode for AudioGroup {
                 .audio_connection
                 .update(message, config, clock, &self.state)
                 .map(AudioMessage::AudioConnection),
-            AudioMessage::Speaker(ChannelVolumeMessage::Control(control_message)) => {
-                self.channel_control(ControlKind::Sink, control_message, audio_session)
-            }
-            AudioMessage::Microphone(ChannelVolumeMessage::Control(control_message)) => {
-                self.channel_control(ControlKind::Source, control_message, audio_session)
-            }
+            AudioMessage::Speaker(ChannelVolumeMessage::Control(control_message)) => self
+                .channel_control(
+                    ControlKind::Sink,
+                    control_message,
+                    audio_session,
+                    config.sliders.scroll_step,
+                ),
+            AudioMessage::Microphone(ChannelVolumeMessage::Control(control_message)) => self
+                .channel_control(
+                    ControlKind::Source,
+                    control_message,
+                    audio_session,
+                    config.sliders.scroll_step,
+                ),
             AudioMessage::Speaker(message) => self
                 .speaker
                 .update(message, config, clock, &self.state)

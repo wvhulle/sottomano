@@ -12,7 +12,7 @@ use procfs::{
 };
 use sottomano_system_ids::ProcessId;
 use sottomano_toml_config::{
-    panel_menus::hardware_menu::memory_growth_trend::MemoryGrowthTrendConfig,
+    panel_menus::hardware_menu::ram_growth::RamGrowthConfig,
     severity::{Crossing, Severity, SeverityLimits},
 };
 use uom::si::{
@@ -79,7 +79,7 @@ pub struct ChangingMemoryProcess {
 
 #[derive(Debug, Clone, Hash)]
 pub struct MemoryGrowthSource {
-    pub trend_config: MemoryGrowthTrendConfig,
+    pub trend_config: RamGrowthConfig,
 }
 
 impl Source for MemoryGrowthSource {
@@ -120,12 +120,12 @@ impl PolledSource for MemoryGrowthSource {
 
 fn read_memory_growth(
     trend_state: &mut PreparedOnce<SmoothedMemoryTrend>,
-    trend_config: &MemoryGrowthTrendConfig,
+    trend_config: &RamGrowthConfig,
     now: Instant,
 ) -> Result<MemoryGrowth, FileReadError> {
     let usage = read_used_and_headroom()?;
     let residents = resident_by_process()?;
-    let filling_limits = SeverityLimits::from(trend_config);
+    let filling_limits = trend_config.full_within.converted();
     let PreparedOnce::Prepared(smoothed_trend) = trend_state else {
         *trend_state = PreparedOnce::Prepared(SmoothedMemoryTrend::started(
             trend_config.trend_window,

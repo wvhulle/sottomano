@@ -31,31 +31,35 @@ use sottomano_system_readings::{
 };
 use sottomano_toml_config::{
     Config,
+    configured_quantities::ConfiguredByteSize,
     severity::{Crossing, Severity, SeverityLimits},
 };
 
-const FREE_WARN: ByteSize = ByteSize::gb(100);
-const FREE_CRITICAL: ByteSize = ByteSize::gb(2);
 const FREE_WARN_SHARE: f64 = 0.2;
 const FREE_CRITICAL_SHARE: f64 = 0.05;
 
-fn free_space_limits(usage: &FilesystemUsage) -> SeverityLimits<ByteSize> {
-    let capped_by_capacity = |absolute_threshold: ByteSize, capacity_share: f64| {
-        absolute_threshold.min(ByteSize::b(
-            (usage.total.as_u64() as f64 * capacity_share) as u64,
-        ))
+fn free_space_limits(
+    total: ByteSize,
+    configured: SeverityLimits<ConfiguredByteSize>,
+) -> SeverityLimits<ByteSize> {
+    let capped_by_capacity = |absolute_threshold: ConfiguredByteSize, capacity_share: f64| {
+        ByteSize::from(absolute_threshold)
+            .min(ByteSize::b((total.as_u64() as f64 * capacity_share) as u64))
     };
     SeverityLimits {
-        warning: capped_by_capacity(FREE_WARN, FREE_WARN_SHARE),
-        critical: capped_by_capacity(FREE_CRITICAL, FREE_CRITICAL_SHARE),
+        warning: capped_by_capacity(configured.warning, FREE_WARN_SHARE),
+        critical: capped_by_capacity(configured.critical, FREE_CRITICAL_SHARE),
     }
 }
 
-pub fn filesystem_usage_alert<Message>(usage: &FilesystemUsage) -> NodeAlert<Message> {
+pub fn filesystem_usage_alert<Message>(
+    usage: &FilesystemUsage,
+    free_space: SeverityLimits<ConfiguredByteSize>,
+) -> NodeAlert<Message> {
     NodeAlert::crossing(
         Crossing::Below,
         &usage.free,
-        &free_space_limits(usage),
+        &free_space_limits(usage.total, free_space),
         |free| format!("{free} free"),
     )
     .with_state_toast(
@@ -65,11 +69,15 @@ pub fn filesystem_usage_alert<Message>(usage: &FilesystemUsage) -> NodeAlert<Mes
     )
 }
 
-fn filesystem_usage_section(usage: &FilesystemUsage) -> SectionBody {
+fn filesystem_usage_section(
+    usage: &FilesystemUsage,
+    free_space: SeverityLimits<ConfiguredByteSize>,
+) -> SectionBody {
     SectionBody::from(dictionary_table([
         LabeledValue::new("Used", Quantity::share(percent_fill(usage.used_pct()))),
-        LabeledValue::new("Free", Quantity::size(usage.free))
-            .level(Crossing::Below.severity(&usage.free, &free_space_limits(usage))),
+        LabeledValue::new("Free", Quantity::size(usage.free)).level(
+            Crossing::Below.severity(&usage.free, &free_space_limits(usage.total, free_space)),
+        ),
         LabeledValue::new("Total", Quantity::size(usage.total)),
     ]))
 }
@@ -87,7 +95,13 @@ impl FilesystemSpace {
             Gauge::new(
                 percent_fill(usage.used_pct()),
                 StatusLook {
-                    severity: Crossing::Below.severity(&usage.free, &free_space_limits(usage)),
+                    severity: Crossing::Below.severity(
+                        &usage.free,
+                        &free_space_limits(
+                            usage.total,
+                            config.panel_menus.storage.filesystem.free_space,
+                        ),
+                    ),
                     ..StatusLook::default()
                 },
                 config.theme.font.icon_size_px,
@@ -117,7 +131,13 @@ impl PanelNode for FilesystemSpace {
         ) -> Element<'node, NodeStateMessage> {
             let look = match usage.get() {
                 Some(usage) => StatusLook {
-                    severity: Crossing::Below.severity(&usage.free, &free_space_limits(usage)),
+                    severity: Crossing::Below.severity(
+                        &usage.free,
+                        &free_space_limits(
+                            usage.total,
+                            config.panel_menus.storage.filesystem.free_space,
+                        ),
+                    ),
                     ..StatusLook::default()
                 },
                 None => StatusLook::default(),
@@ -166,7 +186,38 @@ impl CardedNode for FilesystemSpace {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let usage = from_parent;
-        let sections = { usage.section(filesystem_usage_section) };
+        let sections = {
+            usage.section(|usage| {
+                filesystem_usage_section(usage, config.panel_menus.storage.filesystem.free_space)
+            })
+        };
         self.gestures(config, from_parent).hover_card([sections])
+    }
+}
+
+#[cfg(test)]
+mod free_space_limit_tests {
+    use bytesize::ByteSize;
+    use sottomano_toml_config::severity::SeverityLimits;
+
+    use super::free_space_limits;
+
+    #[test]
+    fn configured_limits_apply_until_the_disk_is_too_small_for_them() {
+        let configured = SeverityLimits {
+            warning: ByteSize::gb(50),
+            critical: ByteSize::gb(10),
+        };
+        assert_eq!(
+            free_space_limits(ByteSize::tb(1), configured.converted()),
+            configured
+        );
+        assert_eq!(
+            free_space_limits(ByteSize::gb(100), configured.converted()),
+            SeverityLimits {
+                warning: ByteSize::gb(20),
+                critical: ByteSize::gb(5),
+            }
+        );
     }
 }

@@ -11,9 +11,7 @@ pub struct CaldavAccountConfig {
     #[serde(with = "crate::friendly_duration")]
     pub change_poll_interval: Duration,
     #[serde(with = "crate::friendly_duration")]
-    pub push_safety_recheck_interval: Duration,
-    #[serde(with = "crate::friendly_duration")]
-    pub subscription_download_interval: Duration,
+    pub recheck_interval: Duration,
 }
 
 impl Default for CaldavAccountConfig {
@@ -23,8 +21,7 @@ impl Default for CaldavAccountConfig {
             user: String::new(),
             upcoming_days: 7,
             change_poll_interval: Duration::from_mins(1),
-            push_safety_recheck_interval: Duration::from_mins(15),
-            subscription_download_interval: Duration::from_mins(15),
+            recheck_interval: Duration::from_mins(15),
         }
     }
 }

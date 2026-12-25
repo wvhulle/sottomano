@@ -114,7 +114,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                 self.typing_under_cards.update(
                     signal,
                     self.clock.instant,
-                    &self.config.overlay_surfaces,
+                    &self.config.notification_toasts.while_typing,
                 );
                 Task::none()
             }

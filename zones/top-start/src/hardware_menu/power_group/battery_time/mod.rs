@@ -27,7 +27,7 @@ use sottomano_system_readings::battery_power_profiles::{
     upower_battery_state::{Battery, ChargeStatus, IdleReason},
 };
 use sottomano_toml_config::{
-    event_sounds::PowerSounds,
+    panel_menus::hardware_menu::PowerGroupConfig,
     severity::{Crossing, Severity, SeverityLimits},
 };
 use uom::si::{
@@ -42,10 +42,6 @@ use crate::hardware_menu::power_group::{
 };
 
 const MIN_SAMPLE_W: f64 = 0.5;
-const EMPTY_LIMITS: SeverityLimits<Duration> = SeverityLimits {
-    warning: Duration::from_mins(20),
-    critical: Duration::from_mins(10),
-};
 const FULL_CHARGE_PERCENT: f64 = 100.0;
 
 pub const TIME_LEFT_INDICATOR_NAME: &str = "Time left";
@@ -273,10 +269,10 @@ impl BatteryTime {
         }
     }
 
-    fn status_look(self) -> StatusLook {
+    fn status_look(self, time_left: SeverityLimits<Duration>) -> StatusLook {
         let severity = match self {
             BatteryTime::Countdown(Countdown::UntilEmpty(Forecast::Estimated(estimate))) => {
-                Crossing::Below.severity(&estimate.time, &EMPTY_LIMITS)
+                Crossing::Below.severity(&estimate.time, &time_left)
             }
             BatteryTime::Idle(_) | BatteryTime::Countdown(_) => Severity::Normal,
         };
@@ -286,15 +282,22 @@ impl BatteryTime {
         }
     }
 
-    pub fn alert<Message>(self, locale: Locale, sounds: &PowerSounds) -> NodeAlert<Message> {
+    pub fn alert<Message>(
+        self,
+        locale: Locale,
+        power_config: &PowerGroupConfig,
+    ) -> NodeAlert<Message> {
+        let time_left = power_config.time_left.converted();
+        let look = self.status_look(time_left);
+        let sounds = &power_config.sounds;
         let label = self.label_text(locale);
-        let running_out_sound = match self.status_look().severity {
+        let running_out_sound = match look.severity {
             Severity::Critical => &sounds.critical,
             Severity::Quiet | Severity::Normal | Severity::Good | Severity::Warning => &sounds.low,
         };
-        NodeAlert::from(self.status_look())
-            .limited_by(Crossing::Below, &EMPTY_LIMITS, |time_left| {
-                format!("{} left", duration_text(*time_left, locale))
+        NodeAlert::from(look)
+            .limited_by(Crossing::Below, &time_left, |remaining| {
+                format!("{} left", duration_text(*remaining, locale))
             })
             .with_state_toast(
                 SeverityToast::new(Severity::Warning, "Battery running out")

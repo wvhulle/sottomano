@@ -6,8 +6,6 @@ use sottomano_system_readings::desktop_windows_apps::desktop_entry_app_catalog::
 
 use super::launcher_options::{CategoryAppOrder, OpenAppListing};
 
-pub(super) const MAX_FREQUENT_APPS: usize = 8;
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WorkspaceWindowPresence {
     Open,
@@ -76,6 +74,7 @@ pub(super) fn apps_shown_in_category(
 pub(super) fn frequent_apps_shown(
     frequent_apps: &[FrequentApp],
     open_app_listing: OpenAppListing,
+    maximum_frequent_apps: usize,
 ) -> impl Iterator<Item = &LaunchableApp> {
     frequent_apps
         .iter()
@@ -86,5 +85,5 @@ pub(super) fn frequent_apps_shown(
             )
         })
         .map(|frequent| &frequent.app)
-        .take(MAX_FREQUENT_APPS)
+        .take(maximum_frequent_apps)
 }

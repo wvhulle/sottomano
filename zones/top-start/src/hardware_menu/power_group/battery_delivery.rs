@@ -52,7 +52,7 @@ impl PowerGroup {
             .battery_charge
             .state
             .raised(
-                &BatteryCharge::charge_alert(battery),
+                &BatteryCharge::charge_alert(battery, config.panel_menus.hardware.power.charge),
                 &self.battery_charge.name(),
                 config,
                 clock,
@@ -65,7 +65,7 @@ impl PowerGroup {
                 .power_flow
                 .state
                 .raised(
-                    &PowerFlow::flow_alert(&draw),
+                    &PowerFlow::flow_alert(&draw, config.panel_menus.hardware.power.battery_draw),
                     &self.power_flow.name(),
                     config,
                     clock,

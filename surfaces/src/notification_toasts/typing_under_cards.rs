@@ -15,8 +15,9 @@ use sottomano_system_readings::{
     desktop_windows_apps::window_edge_placement::{FocusedWindow, Placement},
     login_session_presence::wayland_idle_notify::{IdleEdge, input_idle_edges},
 };
-use sottomano_toml_config::overlay_surfaces::OverlaySurfacesConfig;
+use sottomano_toml_config::notification_toasts::WhileTypingConfig;
 use tokio::time::sleep_until;
+use uom::si::{f64::Ratio, ratio::ratio};
 
 const POINTER_SETTLE_IDLE_DELAYS: u32 = 2;
 
@@ -119,37 +120,27 @@ fn focused_window_bounds_on(output: &str, placement: &Placement) -> Option<Recta
 
 impl TypingUnderCards {
     #[must_use]
-    pub fn new(now: Instant, overlay_surfaces: &OverlaySurfacesConfig) -> Self {
+    pub fn new(now: Instant, transition_duration: Duration) -> Self {
         Self {
             last_input_edge: IdleEdge::Idled,
             last_shell_pointer_motion: now,
-            background_fading: fading_animation(
-                BackgroundFade::Unfaded,
-                overlay_surfaces.surface_morph_duration,
-            ),
+            background_fading: fading_animation(BackgroundFade::Unfaded, transition_duration),
         }
     }
 
-    pub fn adopt_config(&mut self, overlay_surfaces: &OverlaySurfacesConfig) {
-        self.background_fading = fading_animation(
-            self.background_fading.value(),
-            overlay_surfaces.surface_morph_duration,
-        );
+    pub fn adopt_transition_duration(&mut self, transition_duration: Duration) {
+        self.background_fading =
+            fading_animation(self.background_fading.value(), transition_duration);
     }
 
-    pub fn update(
-        &mut self,
-        signal: TypingSignal,
-        now: Instant,
-        overlay_surfaces: &OverlaySurfacesConfig,
-    ) {
+    pub fn update(&mut self, signal: TypingSignal, now: Instant, while_typing: &WhileTypingConfig) {
         match signal {
             TypingSignal::InputEdge(edge) => self.last_input_edge = edge,
             TypingSignal::ShellPointerMoved => self.last_shell_pointer_motion = now,
             TypingSignal::RecheckDue => {}
         }
         let background_fade = if self.last_input_edge == IdleEdge::Resumed
-            && self.pointer_settled_at(overlay_surfaces.typing_idle_delay) <= now
+            && self.pointer_settled_at(while_typing.idle_delay) <= now
         {
             BackgroundFade::Faded
         } else {
@@ -161,10 +152,9 @@ impl TypingUnderCards {
     pub fn subscription(
         &self,
         card_visibility: CardVisibility,
-        overlay_surfaces: &OverlaySurfacesConfig,
+        while_typing: &WhileTypingConfig,
     ) -> Subscription<TypingSignal> {
-        let input_edges =
-            Subscription::run_with(overlay_surfaces.typing_idle_delay, input_edge_signals);
+        let input_edges = Subscription::run_with(while_typing.idle_delay, input_edge_signals);
         if card_visibility == CardVisibility::Hidden {
             return input_edges;
         }
@@ -174,13 +164,14 @@ impl TypingUnderCards {
             }
             _ => None,
         });
-        let recheck = self
-            .next_recheck(overlay_surfaces.typing_idle_delay)
-            .map_or_else(Subscription::none, |deadline| {
+        let recheck = self.next_recheck(while_typing.idle_delay).map_or_else(
+            Subscription::none,
+            |deadline| {
                 Subscription::run_with(deadline, |&deadline| {
                     stream::once(sleep_until(deadline.into())).map(|()| TypingSignal::RecheckDue)
                 })
-            });
+            },
+        );
         Subscription::batch([input_edges, pointer_motion, recheck])
     }
 
@@ -203,8 +194,9 @@ impl TypingUnderCards {
         }
     }
 
-    fn fade_level(&self, now: Instant, overlay_surfaces: &OverlaySurfacesConfig) -> f32 {
-        let kept_opacity = overlay_surfaces.typing_background_opacity.clamp(0.0, 1.0);
+    fn fade_level(&self, now: Instant, while_typing: &WhileTypingConfig) -> f32 {
+        let kept_opacity =
+            (Ratio::from(while_typing.background_opacity).get::<ratio>() as f32).min(1.0);
         self.background_fading.interpolate_with(
             |background_fade| match background_fade {
                 BackgroundFade::Unfaded => 0.0,
@@ -220,9 +212,9 @@ impl TypingUnderCards {
         output: &str,
         compositor: &CompositorWindowState,
         now: Instant,
-        overlay_surfaces: &OverlaySurfacesConfig,
+        while_typing: &WhileTypingConfig,
     ) -> CardBackgroundFade {
-        let fade_level = self.fade_level(now, overlay_surfaces);
+        let fade_level = self.fade_level(now, while_typing);
         if fade_level <= 0.0 {
             return CardBackgroundFade::Resting;
         }

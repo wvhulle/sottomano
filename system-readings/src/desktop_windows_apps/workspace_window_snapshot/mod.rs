@@ -16,7 +16,7 @@ mod window_entry_layout;
 use sottomano_app_integration::{
     browser::firefox::firefox_tabs::FirefoxTabs, shell_integration::shell_label::ShellReports,
 };
-use sottomano_toml_config::output_windows::WindowAgentsConfig;
+use sottomano_toml_config::window_list::WindowAgentsConfig;
 use window_entry_layout::win_entry;
 pub use window_entry_layout::{WinEntry, WinLayout, WorkspacePlacement};
 

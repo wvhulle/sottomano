@@ -4,10 +4,7 @@ use corredo::drag_reorder::ActiveDrag;
 use iced::{Task, time::Instant, window::Id};
 use sottomano_compositor_model::compositor_backend::CompositorBackend;
 use sottomano_panel_nodes::edge_layer_behaviour::{EdgeLayerBehaviours, EdgeRestingForm};
-use sottomano_surfaces::{
-    desktop_panels::pointer_drag::PointerDrag,
-    workspace_switcher::switcher_state::REVEAL_FOLD_DELAY,
-};
+use sottomano_surfaces::desktop_panels::pointer_drag::PointerDrag;
 use sottomano_toml_config::screen_edges::Position;
 use tokio::time::sleep;
 
@@ -168,6 +165,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             .map(|(window, _)| *window)
             .filter(|window| self.edge_pointers.contains_key(window))
             .collect();
+        let stay_open_after_switch = self.config.workspace_switcher.stay_open_after_switch;
         Task::batch(held_sidebars.into_iter().filter_map(|window| {
             let pointer = self
                 .edge_pointers
@@ -178,7 +176,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                 return None;
             };
             Some(Task::future(async move {
-                sleep(REVEAL_FOLD_DELAY).await;
+                sleep(stay_open_after_switch).await;
                 Message::EdgeHideElapsed {
                     window,
                     position: Position::Left,

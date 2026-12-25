@@ -8,7 +8,7 @@ use iced::{
 use sottomano_toml_config::screen_edges::Position;
 use tokio::time::sleep;
 
-use super::{HIDE_GRACE, HideSchedule, HoverCardPresence, SWITCH_INTENT};
+use super::{HideSchedule, HoverCardPresence};
 use crate::{
     background_runtime::layer_surfaces::PanelEdge,
     hover_cards::{
@@ -59,9 +59,9 @@ impl<Snapshot> PopupSlot<Snapshot> {
         self.transition.cancel_leave();
     }
 
-    pub fn exit_popup(&mut self, now: Instant) -> Instant {
+    pub fn exit_popup(&mut self, now: Instant, pointer_delay: Duration) -> Instant {
         self.popup_pointing = PointerPresence::NotPointedAt;
-        self.leave_after_grace(now)
+        self.leave_after_delay(now, pointer_delay)
     }
 
     pub fn defer_switch(
@@ -69,13 +69,14 @@ impl<Snapshot> PopupSlot<Snapshot> {
         kind: PopupKind,
         parent: &PanelEdge,
         target: &HoverTarget,
+        pointer_delay: Duration,
     ) -> Option<Task<HoverCardMessage>> {
         let current = self.transition.current()?;
         if parent.position != Position::Left || &current.target == target {
             return None;
         }
         self.transition.cancel_leave();
-        let (intent_elapsed, handle) = Task::future(sleep(SWITCH_INTENT))
+        let (intent_elapsed, handle) = Task::future(sleep(pointer_delay))
             .map(move |()| HoverCardMessage::SwitchIntentElapsed(kind))
             .abortable();
         self.deferred_switch = DeferredSwitch::Pending(PendingSwitch {
@@ -113,7 +114,12 @@ impl<Snapshot> PopupSlot<Snapshot> {
         });
     }
 
-    pub fn exit(&mut self, target: &HoverTarget, now: Instant) -> Option<Instant> {
+    pub fn exit(
+        &mut self,
+        target: &HoverTarget,
+        now: Instant,
+        pointer_delay: Duration,
+    ) -> Option<Instant> {
         if self.transition.shown_retention() == CardRetention::UntilDismissed {
             return None;
         }
@@ -121,7 +127,7 @@ impl<Snapshot> PopupSlot<Snapshot> {
             && &pending.target == target
         {
             self.deferred_switch = DeferredSwitch::Absent;
-            return Some(self.leave_after_grace(now));
+            return Some(self.leave_after_delay(now, pointer_delay));
         }
         if self.popup_pointing == PointerPresence::PointedAt
             || !self
@@ -131,12 +137,12 @@ impl<Snapshot> PopupSlot<Snapshot> {
         {
             return None;
         }
-        Some(self.leave_after_grace(now))
+        Some(self.leave_after_delay(now, pointer_delay))
     }
 
-    pub fn leave_after_grace(&mut self, now: Instant) -> Instant {
+    pub fn leave_after_delay(&mut self, now: Instant, pointer_delay: Duration) -> Instant {
         self.transition.request_leave();
-        let due = now + HIDE_GRACE;
+        let due = now + pointer_delay;
         if self.transition.shown_retention() != CardRetention::UntilDismissed {
             self.hide_schedule = HideSchedule::DueAt(due);
         }

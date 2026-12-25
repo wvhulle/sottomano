@@ -286,7 +286,7 @@ impl PanelMenus {
         ])
     }
 
-    pub fn load(&self, clock: Clock) -> Task<PanelMenusMessage> {
+    pub fn load(&self, config: &Config, clock: Clock) -> Task<PanelMenusMessage> {
         Task::batch([
             Task::perform(StoredNodeStates::load(), |stored| {
                 PanelMenusMessage::Shared(NodeStateMessage::Restore(Arc::new(stored)))
@@ -298,7 +298,7 @@ impl PanelMenus {
                 .map(PanelMenusMessage::from),
             self.top_center
                 .agenda
-                .load(clock)
+                .load(config, clock)
                 .map(PanelMenusMessage::from),
             self.bottom_end.session.load().map(PanelMenusMessage::from),
         ])

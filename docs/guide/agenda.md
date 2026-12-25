@@ -63,7 +63,7 @@ Where [situo](https://codeberg.org/wvhulle/situo) places you.
 
 ## Focus session
 
-Thresholds are under `[panel_menus.agenda.session_focus]`.
+Thresholds are under `[panel_menus.agenda.focus_session]`.
 
 | Indicator | Press | Popup |
 |---|---|---|

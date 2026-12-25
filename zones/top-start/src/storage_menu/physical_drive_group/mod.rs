@@ -340,11 +340,7 @@ impl PanelNode for PhysicalDriveGroup {
         config: &Config,
         _discovery: Self::ParentState<'_>,
     ) -> Subscription<PhysicalDriveMessage> {
-        let sensor = &config
-            .panel_menus
-            .storage
-            .physical_drive
-            .temperature_sensors;
+        let sensor = &config.panel_menus.storage.drive.temperature_sensors;
         let card_feeds = self.cards.values().map(|card| {
             let space_live = once(card.disk_space.state.liveness(&card.state))
                 .chain(

@@ -20,7 +20,7 @@ use sottomano_toml_config::Config;
 use crate::{
     glyph_icons::icon_glyph::IconGlyph,
     icon_catalog::{icon_handle::IconHandle, pixmap_handles::PixmapHandles},
-    shell_theme::themed_text::{hover_card_text_effects, resolved_text_face},
+    shell_theme::themed_text::resolved_text_face,
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -103,7 +103,7 @@ impl IconLookup<'_> {
         match self {
             IconLookup::Drawable(drawable_icon) => ShownIcon::Drawable(drawable_icon.clone()),
             IconLookup::Pending => ShownIcon::Pending {
-                effects: hover_card_text_effects(config.hover_cards.loading),
+                effects: TextEffects::default(),
                 face: resolved_text_face(&config.theme.font),
                 highlight: Color::from(config.theme.palette.highlight.components),
             },

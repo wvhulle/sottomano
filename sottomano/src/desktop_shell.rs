@@ -150,7 +150,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             window_snapshot: workspace_window_snapshot::Snapshot::default(),
             window_placement: Placement::derive(&CompositorWindowState::default()),
             window_processes: WindowProcesses::default(),
-            window_pairing: WindowPairing::from(&config.output_windows.agents),
+            window_pairing: WindowPairing::from(&config.window_list.agents),
             shell_reports: ShellReports {
                 home: env::home_dir().unwrap_or_default(),
                 ..ShellReports::default()
@@ -169,7 +169,10 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             icon_catalog: IconCatalog::default(),
             favicons: Favicons::default(),
             pointer_drag: ShellDrag::Idle,
-            typing_under_cards: TypingUnderCards::new(clock.instant, &config.overlay_surfaces),
+            typing_under_cards: TypingUnderCards::new(
+                clock.instant,
+                config.theme.transition_duration,
+            ),
             spring_load: SpringLoad::Idle,
             config_home,
             workspace_switcher: WorkspaceSwitcher::default(),
@@ -187,7 +190,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             Task::done(Message::ConfigLoaded(loaded)),
             Task::perform(desktop_entry_changes::load(), Message::DesktopEntriesLoaded),
             AppLauncherMenu::load_launches(clock.utc()).map(Message::TrackerLoaded),
-            shell.panel_contents.load(clock),
+            shell.panel_contents.load(&shell.config, clock),
             NotificationSettings::load().map(Message::from),
             WorkspaceSwitcher::load().map(Message::WorkspaceSwitcher),
             shell.read_configured_workspace_order(),
@@ -314,7 +317,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             output,
             &self.compositor,
             self.clock.instant,
-            &self.config.overlay_surfaces,
+            &self.config.notification_toasts.while_typing,
         )
     }
 

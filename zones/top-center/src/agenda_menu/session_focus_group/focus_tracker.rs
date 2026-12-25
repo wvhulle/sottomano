@@ -13,7 +13,7 @@ use sottomano_system_readings::{
     },
     system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
-use sottomano_toml_config::panel_menus::agenda_menu::session_focus::SessionFocusConfig;
+use sottomano_toml_config::panel_menus::agenda_menu::focus_session::FocusSessionConfig;
 
 use crate::agenda_menu::session_focus_group::sqlite_focus_spans;
 
@@ -45,8 +45,10 @@ impl FocusTracker {
         }
     }
 
-    pub async fn load(now: DateTime<Utc>) -> TrackerMessage {
-        TrackerMessage::Loaded(sqlite_focus_spans::load_since(now - LOADED_HISTORY, now).await)
+    pub async fn load(now: DateTime<Utc>, history_retention: TimeDelta) -> TrackerMessage {
+        TrackerMessage::Loaded(
+            sqlite_focus_spans::load_since(now - LOADED_HISTORY, now - history_retention).await,
+        )
     }
 
     pub fn idle_messages(
@@ -92,7 +94,7 @@ impl FocusTracker {
     pub fn update(
         &mut self,
         message: TrackerMessage,
-        config: &SessionFocusConfig,
+        config: &FocusSessionConfig,
         now: DateTime<Utc>,
     ) -> impl Future<Output = ()> + Send + use<> {
         let span_writes = match message {

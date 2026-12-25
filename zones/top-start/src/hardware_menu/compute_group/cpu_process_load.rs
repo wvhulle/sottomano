@@ -1,5 +1,3 @@
-use std::num::NonZeroUsize;
-
 use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::{Element, Subscription, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
@@ -36,8 +34,6 @@ use super::cpu_load::busy_level;
 
 const CPU_PROCESS_LOAD_GLYPH: Phosphor = Phosphor::ListBullets(Weight::Regular);
 
-const LISTED_PROCESSES: NonZeroUsize = NonZeroUsize::new(10).unwrap();
-
 pub struct CpuProcessLoad {
     pub busy_processes: LatestSourceValue<CpuBusyProcessesSource>,
     pub state: IndicatorState,
@@ -63,7 +59,10 @@ impl CpuProcessLoad {
             .and_then(|busy_processes| busy_processes.processes.first())
         {
             Some(busiest) => StatusLook {
-                severity: busy_level(busiest.busy_threads),
+                severity: busy_level(
+                    busiest.busy_threads,
+                    config.panel_menus.hardware.compute.cpu_load,
+                ),
                 ..StatusLook::default()
             },
             None => StatusLook::default(),
@@ -194,10 +193,13 @@ impl CardedNode for CpuProcessLoad {
                                     Quantity::share(process.machine_share).into(),
                                 ],
                             )
-                            .level(busy_level(process.busy_threads))
+                            .level(busy_level(
+                                process.busy_threads,
+                                config.panel_menus.hardware.compute.cpu_load,
+                            ))
                         }),
                     )
-                    .truncated_to(LISTED_PROCESSES),
+                    .truncated_to(config.hover_cards.maximum_table_rows),
                 ),
             }
         });

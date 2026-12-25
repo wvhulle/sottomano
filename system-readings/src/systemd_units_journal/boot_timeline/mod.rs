@@ -7,12 +7,11 @@ mod unit_activation_ranking;
 use std::time::Duration;
 
 use futures::{Stream, StreamExt, TryStreamExt, future::ready, stream};
+use sottomano_toml_config::{percentage::Percentage, severity::SeverityLimits};
 
 pub use self::{
     boot_stage_phases::{BootPhase, BootPhases, BootStage, InitrdPhase, OsStartupPhases},
-    startup_comparison::{
-        DurationComparison, StageComparison, StartupComparison, StartupSlowdownThresholds,
-    },
+    startup_comparison::{DurationComparison, StageComparison, StartupComparison},
     unit_activation_ranking::{RankedActivations, UnitActivation},
 };
 use super::ensure_subscribed;
@@ -105,7 +104,7 @@ pub struct BootTimelineSource {
     pub session_bus: SessionBus,
     pub system_bus: SystemBus,
     pub slow_unit: Duration,
-    pub slowdown_thresholds: StartupSlowdownThresholds,
+    pub slower_boot: SeverityLimits<Percentage>,
 }
 
 impl Source for BootTimelineSource {
@@ -121,12 +120,12 @@ impl Source for BootTimelineSource {
             session_bus,
             system_bus,
             slow_unit,
-            slowdown_thresholds,
+            slower_boot,
         } = self;
         stream::once(system_boot(
             system_bus.connection.clone(),
             slow_unit,
-            slowdown_thresholds,
+            slower_boot,
         ))
         .map_ok(move |boot| {
             let with_user_startup =
@@ -164,7 +163,7 @@ impl Source for BootTimelineSource {
 async fn system_boot(
     system: zbus::Connection,
     slow_unit: Duration,
-    slowdown_thresholds: StartupSlowdownThresholds,
+    slower_boot: SeverityLimits<Percentage>,
 ) -> zbus::Result<BootTimeline> {
     let startup = finished_startup(system, slow_unit).await?;
     let phases = BootPhases::phases_until_finish(&startup.timestamps, startup.finish)
@@ -179,11 +178,7 @@ async fn system_boot(
     Ok(BootTimeline {
         startup_comparison: previous_os_startup
             .and_then(|previous| {
-                StartupComparison::compared_startups(
-                    phases.os_startup,
-                    previous,
-                    slowdown_thresholds,
-                )
+                StartupComparison::compared_startups(phases.os_startup, previous, slower_boot)
             })
             .map_or(
                 PreviousBootComparison::NoPreviousBoot,

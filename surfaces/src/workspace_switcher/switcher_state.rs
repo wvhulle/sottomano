@@ -18,8 +18,6 @@ use crate::background_runtime::{
     sqlite_singleton_flag::{SingletonFlag, SingletonFlagState},
 };
 
-pub const REVEAL_FOLD_DELAY: Duration = Duration::from_millis(1500);
-
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum WorkspacesPlacement {
     #[default]
@@ -97,6 +95,7 @@ impl WorkspaceSwitcher {
     pub fn observe_workspace_switch(
         &mut self,
         compositor: &workspace_window_snapshot::Snapshot,
+        stay_open_after_switch: Duration,
     ) -> Task<WorkspaceSwitcherMessage> {
         match self
             .empty_workspace_folding
@@ -108,7 +107,7 @@ impl WorkspaceSwitcher {
                 Task::none()
             }
             RevealFoldTimer::Restart => {
-                let (timer, handle) = Task::future(sleep(REVEAL_FOLD_DELAY))
+                let (timer, handle) = Task::future(sleep(stay_open_after_switch))
                     .map(|()| WorkspaceSwitcherMessage::FoldTemporaryReveal)
                     .abortable();
                 self.reveal_fold_timer = RevealFoldCountdown::Running {

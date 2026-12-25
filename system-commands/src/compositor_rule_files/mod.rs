@@ -8,7 +8,7 @@ use sottomano_compositor_model::compositor_styling_model::{
     CompositorRulesRendering, CompositorStyling, CompositorStylingFacts, EdgeShadowLook,
     ModifierBindSupport, SwitchHeat,
 };
-use sottomano_toml_config::group_menus::MenuHintTrigger;
+use sottomano_toml_config::menus::MenuHintTrigger;
 use tokio::fs;
 
 #[cfg(test)]

@@ -271,7 +271,7 @@ impl WindowsGroup {
         let styling = self.requested_styling();
         let trigger_saved = self
             .rules_file
-            .adopt_hint_trigger(styling, config.group_menus.hint_trigger);
+            .adopt_hint_trigger(styling, config.menus.hint_trigger);
         let saved = self.switch_heat.reheat(
             self.control_support(StylingControl::SwitchHeatBorders),
             &mut self.rules_file,

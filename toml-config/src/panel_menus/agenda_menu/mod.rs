@@ -1,12 +1,12 @@
 pub mod caldav_account;
+pub mod focus_session;
 pub mod rain_alerts;
-pub mod session_focus;
 
 use serde::{Deserialize, Serialize};
 
 use self::{
-    caldav_account::CaldavAccountConfig, rain_alerts::RainAlertsConfig,
-    session_focus::SessionFocusConfig,
+    caldav_account::CaldavAccountConfig, focus_session::FocusSessionConfig,
+    rain_alerts::RainAlertsConfig,
 };
 use crate::panel_pin_setting::PanelPinSetting;
 
@@ -16,7 +16,7 @@ pub struct AgendaMenuConfig {
     pub clock: ClockGroupConfig,
     pub caldav: CaldavAccountConfig,
     pub weather: WeatherGroupConfig,
-    pub session_focus: SessionFocusConfig,
+    pub focus_session: FocusSessionConfig,
 }
 
 #[derive(Debug, Clone, Default, Deserialize, Serialize)]

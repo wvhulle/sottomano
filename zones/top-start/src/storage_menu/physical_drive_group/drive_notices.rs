@@ -24,7 +24,7 @@ impl PhysicalDriveGroup {
         let Some(discovery) = discovery.get() else {
             return Vec::new();
         };
-        let sounds = &config.panel_menus.storage.physical_drive.sounds;
+        let sounds = &config.panel_menus.storage.drive.sounds;
         let current_disks: Vec<KernelDevice> = self.cards.keys().cloned().collect();
         let changes = membership_changes(baseline, &current_disks, |disk| disk.name.clone());
         let disk_notice = |disk: &KernelDevice, summary_text, category| {

@@ -29,30 +29,17 @@ use sottomano_surfaces::{
 use sottomano_system_readings::battery_power_profiles::upower_battery_state::{
     Battery, BatterySource, ChargeStatus,
 };
-use sottomano_toml_config::{Config, severity::Severity};
-use uom::si::{f64::Ratio, ratio::percent};
+use sottomano_toml_config::{
+    Config,
+    percentage::Percentage,
+    severity::{Crossing, SeverityLimits},
+};
 
 use super::{PowerRowFromParent, charger_connection::ChargerConnection};
 
 pub const CHARGE_INDICATOR_NAME: &str = "Charge";
 
 pub(super) const BATTERY_CHARGE_GLYPH: Phosphor = Phosphor::BatteryFull(Weight::Regular);
-
-fn capacity_state(capacity: Ratio) -> StatusLook {
-    if capacity <= Ratio::new::<percent>(15.0) {
-        StatusLook {
-            severity: Severity::Critical,
-            ..StatusLook::default()
-        }
-    } else if capacity <= Ratio::new::<percent>(30.0) {
-        StatusLook {
-            severity: Severity::Warning,
-            ..StatusLook::default()
-        }
-    } else {
-        StatusLook::default()
-    }
-}
 
 pub fn battery_section(battery: &Battery) -> SectionBody {
     SectionBody::from(dictionary_table(
@@ -77,13 +64,19 @@ pub struct BatteryCharge {
     pub state: IndicatorState,
 }
 
-fn battery_look(battery: &Battery) -> StatusLook {
-    ChargerConnection::from(battery).status_look(capacity_state(battery.capacity))
+fn battery_look(battery: &Battery, charge: SeverityLimits<Percentage>) -> StatusLook {
+    ChargerConnection::from(battery).status_look(StatusLook {
+        severity: Crossing::Below.severity(&battery.capacity, &charge.converted()),
+        ..StatusLook::default()
+    })
 }
 
 impl BatteryCharge {
-    pub fn charge_alert<Message>(battery: &Battery) -> NodeAlert<Message> {
-        NodeAlert::from(battery_look(battery))
+    pub fn charge_alert<Message>(
+        battery: &Battery,
+        charge: SeverityLimits<Percentage>,
+    ) -> NodeAlert<Message> {
+        NodeAlert::from(battery_look(battery, charge))
     }
 
     pub fn icon_view<'node, Message: 'node>(
@@ -91,7 +84,7 @@ impl BatteryCharge {
         battery: &LatestSourceValue<BatterySource>,
     ) -> Element<'node, Message> {
         let look = match battery.get() {
-            Some(battery) => battery_look(battery),
+            Some(battery) => battery_look(battery, config.panel_menus.hardware.power.charge),
             None => StatusLook::default(),
         };
 
@@ -109,7 +102,7 @@ impl BatteryCharge {
         NodeValue::from(battery).view(config, |battery| {
             Gauge::new(
                 battery.capacity,
-                battery_look(battery),
+                battery_look(battery, config.panel_menus.hardware.power.charge),
                 config.theme.font.icon_size_px,
                 config.theme.line_widths.fill_gauges,
             )

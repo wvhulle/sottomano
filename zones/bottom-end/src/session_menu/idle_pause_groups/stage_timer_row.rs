@@ -57,7 +57,8 @@ impl PanelNode for StageTimerRow {
         let control = &from_parent.pauses[self.stage].timer.control;
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => {
-                let stage_look = from_parent.stage_look(self.stage, control.shown_status_look());
+                let stage_look =
+                    from_parent.stage_look(self.stage, control.shown_status_look(config));
                 self.gestures(config, from_parent)
                     .menu_row(MenuRow::new(
                         MenuRowContent::new(self.name().to_string())
@@ -78,7 +79,7 @@ impl PanelNode for StageTimerRow {
                     .view(
                         config,
                         SliderShownIndicator {
-                            face: control.indicator_face(),
+                            face: control.indicator_face(config),
                             readout: control.indicator_readout(config.calendar.locale),
                         },
                     )

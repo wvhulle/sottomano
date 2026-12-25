@@ -1,7 +1,5 @@
 use corredo::{
-    changing_text::{
-        IntroEffect, PlaceholderEffect, ReplaceEffect, TextEffects, measured_label_width,
-    },
+    changing_text::measured_label_width,
     theming::{FontFaces, TextFace, primary_weak_text_color},
 };
 use iced::{
@@ -13,12 +11,9 @@ use iced::{
         text::{IntoFragment, Shaping, Wrapping},
     },
 };
-use sottomano_toml_config::{
-    hover_cards as configured_effects,
-    theme::{
-        Theme,
-        font::{FontRole, ResolvedFont},
-    },
+use sottomano_toml_config::theme::{
+    Theme,
+    font::{FontRole, ResolvedFont},
 };
 
 use super::status_look::StatusLook;
@@ -117,55 +112,4 @@ pub fn point_generic_font_families_at(theme: &Theme) {
     let database = fonts.raw().db_mut();
     database.set_sans_serif_family(theme.font.family.clone());
     database.set_monospace_family(theme.monospace_font.family.clone());
-}
-
-#[must_use]
-pub fn hover_card_text_effects(loading: configured_effects::HoverCardLoading) -> TextEffects {
-    TextEffects {
-        placeholder: match loading.placeholder {
-            configured_effects::PlaceholderEffect::Pulse { period } => {
-                PlaceholderEffect::Pulse { period }
-            }
-            configured_effects::PlaceholderEffect::Shimmer { sweep_period } => {
-                PlaceholderEffect::Shimmer { sweep_period }
-            }
-            configured_effects::PlaceholderEffect::Noise { glyph_change } => {
-                PlaceholderEffect::Noise { glyph_change }
-            }
-        },
-        intro: match loading.intro {
-            configured_effects::IntroEffect::Fade { duration } => IntroEffect::Fade { duration },
-            configured_effects::IntroEffect::Decode {
-                duration,
-                glyph_change,
-            } => IntroEffect::Decode {
-                duration,
-                glyph_change,
-            },
-            configured_effects::IntroEffect::Wipe { duration } => IntroEffect::Wipe { duration },
-            configured_effects::IntroEffect::Typewriter { per_char } => {
-                IntroEffect::Typewriter { per_char }
-            }
-            configured_effects::IntroEffect::Immediate => IntroEffect::Immediate,
-        },
-        replace: match loading.replace {
-            configured_effects::ReplaceEffect::Decode {
-                duration,
-                glyph_change,
-            } => ReplaceEffect::Decode {
-                duration,
-                glyph_change,
-            },
-            configured_effects::ReplaceEffect::Crossfade { duration } => {
-                ReplaceEffect::Crossfade { duration }
-            }
-            configured_effects::ReplaceEffect::Roll { duration } => {
-                ReplaceEffect::Roll { duration }
-            }
-            configured_effects::ReplaceEffect::Flash { duration } => {
-                ReplaceEffect::Flash { duration }
-            }
-            configured_effects::ReplaceEffect::Immediate => ReplaceEffect::Immediate,
-        },
-    }
 }

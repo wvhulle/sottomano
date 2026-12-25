@@ -14,11 +14,8 @@ pub enum TerminalAgentUse {
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
-pub struct OutputWindowsConfig {
-    pub audio_indicator: ElementVisibility,
-    pub audio_waveform: ElementVisibility,
-    pub progress: ElementVisibility,
-    pub count_badge: ElementVisibility,
+pub struct WindowListConfig {
+    pub activity_indicators: ElementVisibility,
     pub nixpkgs_branch: String,
     pub nixos_flake: PathBuf,
     pub maximum_window_title_width: Spacing,
@@ -27,13 +24,10 @@ pub struct OutputWindowsConfig {
     pub agents: WindowAgentsConfig,
 }
 
-impl Default for OutputWindowsConfig {
+impl Default for WindowListConfig {
     fn default() -> Self {
         Self {
-            audio_indicator: ElementVisibility::Shown,
-            audio_waveform: ElementVisibility::Shown,
-            progress: ElementVisibility::Shown,
-            count_badge: ElementVisibility::Shown,
+            activity_indicators: ElementVisibility::Shown,
             nixpkgs_branch: "nixpkgs-unstable".to_owned(),
             nixos_flake: PathBuf::from("/etc/nixos"),
             maximum_window_title_width: Spacing::Px(200.0),

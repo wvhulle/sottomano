@@ -1,10 +1,6 @@
 use iced::{Task, window::Id};
 use sottomano_compositor_model::compositor_backend::CompositorBackend;
-use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
-use sottomano_panel_nodes::{
-    group_indicators::node_tree::{MenuFocus, NodeStateMessage},
-    group_menus::group_menu_state::{GroupMenuPin, HoveredNode},
-};
+use sottomano_panel_nodes::group_indicators::node_tree::MenuFocus;
 use sottomano_surfaces::{
     background_runtime::layer_surfaces::PanelEdge,
     desktop_panels::pointer_drag::PointerDrag,
@@ -16,7 +12,6 @@ use sottomano_surfaces::{
         menu_key_hints::MenuHints,
     },
     menu_handles::node_key::NodeKey,
-    window_list::WindowInspection,
     workspace_switcher::captured_window_images::workspace_window_capture,
 };
 use sottomano_toml_config::screen_edges::Position;
@@ -41,6 +36,7 @@ struct PopupPlacement {
 
 impl<Backend: CompositorBackend> DesktopShell<Backend> {
     pub fn update_hover_card(&mut self, msg: HoverCardMessage) -> Task<Message> {
+        let pointer_delay = self.config.hover_cards.pointer_delay;
         match msg {
             HoverCardMessage::OnSurface {
                 surface,
@@ -79,17 +75,12 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                 tracing::trace!(target: HOVER_LOG_TARGET, message = ?unanchored, "dropped: reached the shell without its surface and screen edge");
                 Task::none()
             }
-            pointer_crossing @ (HoverCardMessage::EnterPopup(_)
-            | HoverCardMessage::ExitPopup(_)) => {
-                tracing::trace!(target: HOVER_LOG_TARGET, message = ?pointer_crossing, "pointer crossed a popup edge");
+            other => {
+                tracing::trace!(target: HOVER_LOG_TARGET, message = ?other, "passed to the popup slots");
                 self.hover_card
-                    .update(pointer_crossing, self.clock.instant)
+                    .update(other, self.clock.instant, pointer_delay)
                     .map_or_else(Task::none, hide_popup_at)
             }
-            other => self
-                .hover_card
-                .update(other, self.clock.instant)
-                .map_or_else(Task::none, hide_popup_at),
         }
     }
 
@@ -99,6 +90,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
         position: Position,
         event: AnchorEvent,
     ) -> Task<Message> {
+        let pointer_delay = self.config.hover_cards.pointer_delay;
         match event {
             AnchorEvent::LaidOut(widget_anchor) => {
                 let Some(output) = self.surfaces.get(&surface).map(|host| host.output.clone())
@@ -110,6 +102,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                         &PanelEdge { output, position },
                         widget_anchor,
                         self.clock.instant,
+                        pointer_delay,
                     )
                     .map_or_else(Task::none, hide_popup_at)
             }
@@ -125,7 +118,10 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                 else {
                     return Task::none();
                 };
-                if let Some(intent_elapsed) = self.hover_card.defer_switch(kind, &parent, &target) {
+                if let Some(intent_elapsed) =
+                    self.hover_card
+                        .defer_switch(kind, &parent, &target, pointer_delay)
+                {
                     tracing::trace!(target: HOVER_LOG_TARGET, ?target, ?position, "deferred switch");
                     return intent_elapsed.map(Message::from);
                 }
@@ -182,13 +178,18 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
         target: HoverTarget,
         pointing: PointerPresence,
     ) -> Task<Message> {
+        let pointer_delay = self.config.hover_cards.pointer_delay;
         let Some(output) = self.surfaces.get(&surface).map(|host| host.output.clone()) else {
             return Task::none();
         };
         if pointing == PointerPresence::NotPointedAt {
             return self
                 .hover_card
-                .update(HoverCardMessage::Exit { target }, self.clock.instant)
+                .update(
+                    HoverCardMessage::Exit { target },
+                    self.clock.instant,
+                    pointer_delay,
+                )
                 .map_or_else(Task::none, hide_popup_at);
         }
         let Some(PopupPlacement { parent, .. }) = self.popup_placement(surface, position, &target)
@@ -276,7 +277,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
         tracing::trace!(target: HOVER_LOG_TARGET, "pointer left the surface");
         Task::batch(
             self.hover_card
-                .leave_after_grace(self.clock.instant)
+                .leave_after_delay(self.clock.instant, self.config.hover_cards.pointer_delay)
                 .map(hide_popup_at),
         )
     }
@@ -360,38 +361,5 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             },
             menu_focus => menu_focus,
         }
-    }
-
-    pub fn refresh_hovered_indicator(&mut self) -> Task<Message> {
-        self.update_panel_menus(PanelMenusMessage::Shared(NodeStateMessage::Focus(
-            self.menu_focus(),
-        )))
-    }
-
-    pub fn retarget_hover_indicators(&mut self) -> Task<Message> {
-        let hovered_target = self.hovered_indicator_target();
-        let hovered_node = match &hovered_target {
-            Some(HoverTarget::Node(node @ (NodeKey::Row(_) | NodeKey::Group(_)))) => {
-                HoveredNode::Node(node.clone())
-            }
-            Some(HoverTarget::PinnedOnPanel(panel_pin)) => match &panel_pin.entry {
-                GroupMenuPin::Item(indicator) => HoveredNode::Node(NodeKey::Row(indicator.clone())),
-                GroupMenuPin::Group(group) => HoveredNode::Node(NodeKey::Group(group.clone())),
-            },
-            Some(_) | None => HoveredNode::Nothing,
-        };
-        self.panel_contents.group_menus.track_hovered(hovered_node);
-
-        self.panel_contents
-            .output_windows
-            .follow_window_inspection(
-                &self.compositor,
-                hovered_target
-                    .as_ref()
-                    .map_or(WindowInspection::Idle, WindowInspection::from),
-                &self.config,
-                self.clock,
-            )
-            .map(Message::OutputWindows)
     }
 }

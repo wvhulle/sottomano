@@ -43,10 +43,7 @@ use sottomano_surfaces::{
 };
 use sottomano_system_readings::{
     Source,
-    systemd_units_journal::{
-        SystemdUnitScope,
-        boot_timeline::{BootTimeline, StartupSlowdownThresholds},
-    },
+    systemd_units_journal::{SystemdUnitScope, boot_timeline::BootTimeline},
 };
 use sottomano_toml_config::Config;
 
@@ -386,7 +383,7 @@ impl PanelNode for SystemdManagerGroup {
         ]
         .iter()
         .any(|liveness| *liveness != Liveness::Closed);
-        let systemd_manager = &config.panel_menus.services.systemd_manager;
+        let systemd_config = &config.panel_menus.services.systemd;
         let shared_readings = if readers_live {
             self.session_bus
                 .subscription(|session_bus| {
@@ -394,11 +391,8 @@ impl PanelNode for SystemdManagerGroup {
                         source_subscription(BootTimelineSource {
                             session_bus,
                             system_bus,
-                            slow_unit: systemd_manager.slow_boot_unit,
-                            slowdown_thresholds: StartupSlowdownThresholds {
-                                warning_percent: systemd_manager.slower_boot_warning_percent,
-                                critical_percent: systemd_manager.slower_boot_critical_percent,
-                            },
+                            slow_unit: systemd_config.slow_unit_after,
+                            slower_boot: systemd_config.slower_boot,
                         })
                     })
                 })

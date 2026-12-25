@@ -13,10 +13,21 @@ pub enum Severity {
     Critical,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
 pub struct SeverityLimits<Measure> {
     pub warning: Measure,
     pub critical: Measure,
+}
+
+impl<Measure> SeverityLimits<Measure> {
+    #[must_use]
+    pub fn converted<Target: From<Measure>>(self) -> SeverityLimits<Target> {
+        SeverityLimits {
+            warning: Target::from(self.warning),
+            critical: Target::from(self.critical),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -24,6 +35,7 @@ pub enum Crossing {
     Above,
     AtOrAbove,
     Below,
+    AtOrBelow,
 }
 
 impl Crossing {
@@ -33,6 +45,7 @@ impl Crossing {
             Crossing::Above => measured > limit,
             Crossing::AtOrAbove => measured >= limit,
             Crossing::Below => measured < limit,
+            Crossing::AtOrBelow => measured <= limit,
         }
     }
 
@@ -70,6 +83,7 @@ impl Display for Crossing {
             Crossing::Above => "above",
             Crossing::AtOrAbove => "at or above",
             Crossing::Below => "below",
+            Crossing::AtOrBelow => "at or below",
         })
     }
 }

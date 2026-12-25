@@ -179,7 +179,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             crossed(EdgeCrossing::Exited),
         )
         .edge_gap(float)
-        .duration(self.config.overlay_surfaces.surface_morph_duration)
+        .duration(self.config.theme.transition_duration)
         .into()
     }
 

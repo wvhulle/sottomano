@@ -55,9 +55,9 @@ pub enum AgendaMenuMessage {
 }
 
 impl AgendaMenu {
-    pub fn load(&self, clock: Clock) -> Task<AgendaMenuMessage> {
+    pub fn load(&self, config: &Config, clock: Clock) -> Task<AgendaMenuMessage> {
         Task::batch([
-            SessionFocusGroup::load(clock).map(AgendaMenuMessage::SessionFocus),
+            SessionFocusGroup::load(config, clock).map(AgendaMenuMessage::SessionFocus),
             QuietScheduleGroup::load().map(AgendaMenuMessage::QuietSchedule),
         ])
     }

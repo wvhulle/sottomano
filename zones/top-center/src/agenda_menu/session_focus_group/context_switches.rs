@@ -53,9 +53,9 @@ impl ContextSwitchRate<'_> {
     fn switch_limits(&self) -> SeverityLimits<usize> {
         let config = self.accounting.config;
         SeverityLimits {
-            warning: usize::try_from(config.switches_per_hour_warning)
+            warning: usize::try_from(config.switches_per_hour.warning)
                 .expect("usize holds a u32 on supported targets"),
-            critical: usize::try_from(config.switches_per_hour_critical)
+            critical: usize::try_from(config.switches_per_hour.critical)
                 .expect("usize holds a u32 on supported targets"),
         }
     }
@@ -127,7 +127,7 @@ impl SessionFocusState {
             accounting: self
                 .tracker
                 .ledger
-                .accounted(&config.panel_menus.agenda.session_focus),
+                .accounted(&config.panel_menus.agenda.focus_session),
         }
     }
 }

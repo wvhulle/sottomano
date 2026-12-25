@@ -1,13 +1,49 @@
 use iced::Task;
-use sottomano_panel_nodes::group_indicators::slider_control::{
-    ControlMessage, as_percent, percent_f,
+use sottomano_panel_nodes::group_indicators::{
+    node_tree::NodeAction,
+    slider_control::{Action, ControlMessage, as_percent, percent_f},
 };
 use sottomano_system_readings::media_playback_audio::pipewire_audio::{LevelRequest, LevelTarget};
+use sottomano_toml_config::percentage::Percentage;
 
-use super::{AudioMessage, ControlKind, channel_message};
+use super::{AudioGroup, AudioMessage, ControlKind, channel_message};
 use crate::media_menu::audio_session::AudioSession;
 
-pub(super) fn write_volume(
+impl AudioGroup {
+    pub(super) fn channel_control(
+        &mut self,
+        kind: ControlKind,
+        control_message: ControlMessage,
+        audio_session: &AudioSession,
+        scroll_step: Percentage,
+    ) -> NodeAction<AudioMessage> {
+        let slider = match kind {
+            ControlKind::Sink => &mut self.speaker.slider,
+            ControlKind::Source => &mut self.microphone.slider,
+        };
+        slider.scroll_by(scroll_step);
+        let action = slider.update(control_message);
+        if let Action::Opened = action {
+            match kind {
+                ControlKind::Sink => self.microphone.slider.close(),
+                ControlKind::Source => self.speaker.slider.close(),
+            }
+            return NodeAction::None;
+        }
+        let level_target = kind.target();
+        match action {
+            Action::Commit(value) => write_volume(audio_session, kind, level_target, value).into(),
+            Action::Adjust(delta) => nudge_volume(audio_session, kind, level_target, delta).into(),
+            Action::Right => {
+                audio_session.toggle_mute(level_target);
+                NodeAction::None
+            }
+            Action::Opened | Action::None => NodeAction::None,
+        }
+    }
+}
+
+fn write_volume(
     audio_session: &AudioSession,
     kind: ControlKind,
     level_target: LevelTarget,
@@ -20,7 +56,7 @@ pub(super) fn write_volume(
         .map(move |control_message| channel_message(kind, control_message))
 }
 
-pub(super) fn nudge_volume(
+fn nudge_volume(
     audio_session: &AudioSession,
     kind: ControlKind,
     level_target: LevelTarget,

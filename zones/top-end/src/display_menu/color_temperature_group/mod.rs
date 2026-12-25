@@ -50,7 +50,6 @@ use self::{
 };
 
 const PERCENT: RangeInclusive<f32> = 0.0..=100.0;
-const DIM_STEP: f32 = 5.0;
 const WARMTH_RANGE: RangeInclusive<f32> = 3000.0..=6500.0;
 const WARMTH_STEP: f32 = 100.0;
 
@@ -103,7 +102,6 @@ impl ColorTemperatureGroup {
             PERCENT,
             Phosphor::CircleHalf(Weight::Regular),
         )
-        .scroll_step(DIM_STEP)
         .readout(|value, _| format!("{}%", as_percent(value)));
         let service_unit = user_service(config.launched_programs.color_temperature_service.clone());
         Self {
@@ -311,7 +309,7 @@ impl PanelNode for ColorTemperatureGroup {
                 self.control_warmth(control)
             }
             ColorTemperatureMessage::Dimming(GammaSliderMessage::Control(control)) => {
-                self.control_dimming(control)
+                self.control_dimming(control, config.sliders.scroll_step)
             }
             ColorTemperatureMessage::Warmth(message) => self
                 .warmth

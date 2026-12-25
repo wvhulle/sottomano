@@ -98,15 +98,15 @@ impl ChannelVolume {
 
     #[must_use]
     pub fn alert(&self, config: &Config) -> NodeAlert<ChannelVolumeMessage> {
-        NodeAlert::from(self.slider.shown_status_look())
-            .with_change_notice(self.slider.change_notice(config.calendar.locale))
+        NodeAlert::from(self.slider.shown_status_look(config))
+            .with_change_notice(self.slider.change_notice(config))
     }
 
     #[must_use]
     pub fn icon_view<'node>(&self, config: &Config) -> Element<'node, ChannelVolumeMessage> {
         status_glyph(
             self.slider.effective_icon(),
-            self.slider.shown_status_look(),
+            self.slider.shown_status_look(config),
             config.theme.font.icon_size_px,
         )
     }
@@ -144,7 +144,7 @@ impl PanelNode for ChannelVolume {
                     .view(
                         config,
                         SliderShownIndicator {
-                            face: self.slider.indicator_face(),
+                            face: self.slider.indicator_face(config),
                             readout: self.slider.indicator_readout(config.calendar.locale),
                         },
                     )

@@ -141,7 +141,7 @@ pub fn app_launcher_entries<'view>(
 ) -> Vec<MenuEntry<'view, NodeKey, GroupEvent>> {
     let frequent_layout = MenuRowLayout::in_panel(IconColumn::Reserved);
     let frequent_entries: Vec<_> = launcher_menu
-        .frequent_apps_on(output)
+        .frequent_apps_on(output, config.app_launcher.maximum_frequent_apps)
         .map(|app| {
             app_entry(
                 launcher_menu,

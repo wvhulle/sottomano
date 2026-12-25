@@ -25,9 +25,6 @@ mod popup_slot;
 pub use hover_card_rendering::{CascadingMenu, HoverCardSurfaceStyle};
 pub use popup_slot::{PendingSwitch, PopupSlot};
 
-pub const HIDE_GRACE: Duration = Duration::from_millis(250);
-pub const SWITCH_INTENT: Duration = Duration::from_millis(180);
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum HideSchedule {
     #[default]
@@ -69,9 +66,14 @@ pub struct HoverCardHost {
 }
 
 impl HoverCardHost {
-    pub fn update(&mut self, message: HoverCardMessage, now: Instant) -> Option<HideDue> {
+    pub fn update(
+        &mut self,
+        message: HoverCardMessage,
+        now: Instant,
+        pointer_delay: Duration,
+    ) -> Option<HideDue> {
         match message {
-            HoverCardMessage::Exit { target } => self.exit(&target, now),
+            HoverCardMessage::Exit { target } => self.exit(&target, now, pointer_delay),
             HoverCardMessage::EnterPopup(PopupKind::Tooltip) => {
                 self.tooltip.enter_popup();
                 None
@@ -83,8 +85,8 @@ impl HoverCardHost {
             HoverCardMessage::ExitPopup(kind) => Some(HideDue {
                 kind,
                 due: match kind {
-                    PopupKind::Tooltip => self.tooltip.exit_popup(now),
-                    PopupKind::Menu => self.menu.exit_popup(now),
+                    PopupKind::Tooltip => self.tooltip.exit_popup(now, pointer_delay),
+                    PopupKind::Menu => self.menu.exit_popup(now, pointer_delay),
                 },
             }),
             HoverCardMessage::ToastCardsLaidOut {
@@ -108,10 +110,13 @@ impl HoverCardHost {
         kind: PopupKind,
         parent: &PanelEdge,
         target: &HoverTarget,
+        pointer_delay: Duration,
     ) -> Option<Task<HoverCardMessage>> {
         match kind {
-            PopupKind::Tooltip => self.tooltip.defer_switch(kind, parent, target),
-            PopupKind::Menu => self.menu.defer_switch(kind, parent, target),
+            PopupKind::Tooltip => self
+                .tooltip
+                .defer_switch(kind, parent, target, pointer_delay),
+            PopupKind::Menu => self.menu.defer_switch(kind, parent, target, pointer_delay),
         }
     }
 
@@ -145,6 +150,7 @@ impl HoverCardHost {
         edge: &PanelEdge,
         widget_anchor: WidgetAnchor,
         now: Instant,
+        pointer_delay: Duration,
     ) -> Option<HideDue> {
         let output = edge.output.as_str();
         let hidden = widget_anchor.visibility == AnchorVisibility::Hidden;
@@ -154,12 +160,12 @@ impl HoverCardHost {
         if hid_the_menu {
             return Some(HideDue {
                 kind: PopupKind::Menu,
-                due: self.menu.leave_after_grace(now),
+                due: self.menu.leave_after_delay(now, pointer_delay),
             });
         }
         hid_the_tooltip.then(|| HideDue {
             kind: PopupKind::Tooltip,
-            due: self.tooltip.leave_after_grace(now),
+            due: self.tooltip.leave_after_delay(now, pointer_delay),
         })
     }
 
@@ -210,15 +216,15 @@ impl HoverCardHost {
         }
     }
 
-    pub fn leave_after_grace(&mut self, now: Instant) -> [HideDue; 2] {
+    pub fn leave_after_delay(&mut self, now: Instant, pointer_delay: Duration) -> [HideDue; 2] {
         [
             HideDue {
                 kind: PopupKind::Tooltip,
-                due: self.tooltip.leave_after_grace(now),
+                due: self.tooltip.leave_after_delay(now, pointer_delay),
             },
             HideDue {
                 kind: PopupKind::Menu,
-                due: self.menu.leave_after_grace(now),
+                due: self.menu.leave_after_delay(now, pointer_delay),
             },
         ]
     }
@@ -231,17 +237,24 @@ impl HoverCardHost {
         self.menu.dismiss(departing, now);
     }
 
-    fn exit(&mut self, target: &HoverTarget, now: Instant) -> Option<HideDue> {
-        if let Some(due) = self.menu.exit(target, now) {
+    fn exit(
+        &mut self,
+        target: &HoverTarget,
+        now: Instant,
+        pointer_delay: Duration,
+    ) -> Option<HideDue> {
+        if let Some(due) = self.menu.exit(target, now, pointer_delay) {
             return Some(HideDue {
                 kind: PopupKind::Menu,
                 due,
             });
         }
-        self.tooltip.exit(target, now).map(|due| HideDue {
-            kind: PopupKind::Tooltip,
-            due,
-        })
+        self.tooltip
+            .exit(target, now, pointer_delay)
+            .map(|due| HideDue {
+                kind: PopupKind::Tooltip,
+                due,
+            })
     }
 
     pub fn reconcile_with_panels(

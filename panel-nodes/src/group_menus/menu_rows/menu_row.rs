@@ -14,7 +14,6 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::hover_card_surfaces::SWITCH_INTENT,
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_toml_config::Config;
@@ -38,11 +37,11 @@ pub fn menu_style(
     NestedMenuStyle {
         submenu_frame: frames.submenu_frame,
         side_card_frame: frames.side_card_frame,
-        morph: config.overlay_surfaces.surface_morph_duration,
+        morph: config.theme.transition_duration,
         gap_to_parent_px: config.theme.spacing.item_gap,
         submenu_connector,
-        fade_extent_px: config.group_menus.scroll_fade_rows * menu_metrics(config).row_height_px,
-        reveal_delay: SWITCH_INTENT,
+        fade_extent_px: config.menus.scroll_fade_rows * menu_metrics(config).row_height_px,
+        reveal_delay: config.hover_cards.pointer_delay,
     }
 }
 

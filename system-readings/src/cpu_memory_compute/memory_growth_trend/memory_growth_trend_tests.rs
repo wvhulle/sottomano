@@ -31,7 +31,7 @@ fn resident_sample(pid: ProcessId, started: u64, mebibytes: u64) -> ProcessResid
 }
 
 fn trend_window() -> Duration {
-    MemoryGrowthTrendConfig::default().trend_window
+    RamGrowthConfig::default().trend_window
 }
 
 fn used_rate_after(used_mebibytes: &[u64], poll_period: Duration) -> InformationRate {
@@ -187,7 +187,7 @@ fn the_first_poll_is_still_measuring() {
     let mut trend_state = PreparedOnce::Unprepared;
     let growth = read_memory_growth(
         &mut trend_state,
-        &MemoryGrowthTrendConfig::default(),
+        &RamGrowthConfig::default(),
         Instant::now(),
     )
     .expect("this machine has /proc");

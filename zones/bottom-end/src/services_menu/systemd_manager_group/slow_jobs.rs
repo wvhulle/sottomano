@@ -111,7 +111,7 @@ pub(super) fn slow_jobs_alert(
     NodeAlert::from(Severity::Warning)
         .warning_past(
             Crossing::Above,
-            &config.panel_menus.services.systemd_manager.slow_job,
+            &config.panel_menus.services.systemd.slow_unit_after,
             |slow_after| format!("{} of running", duration_text(*slow_after, locale)),
         )
         .with_ongoing_toasts(slow_job_toasts)
@@ -133,7 +133,7 @@ pub(super) fn slow_jobs_section(jobs: &SlowJobs) -> SectionBody {
     }
     SectionBody {
         caption: Caption::Captioned(
-            "Start or stop jobs still running after slow_job_secs; each also raises a toast."
+            "Start or stop jobs still running after slow_unit_after; each also raises a toast."
                 .into(),
         ),
         content: SectionContent::Table(headed_table(
@@ -305,7 +305,7 @@ impl PanelNode for SlowJobsRow {
                     source_subscription(SlowJobsSource {
                         scope_bus: bus,
                         scope: self.scope,
-                        slow_after: config.panel_menus.services.systemd_manager.slow_job,
+                        slow_after: config.panel_menus.services.systemd.slow_unit_after,
                     })
                 })
                 .map(SlowJobsMessage::Jobs),

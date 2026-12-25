@@ -7,7 +7,7 @@ mod section_badge_rows;
 use std::iter::once;
 
 use corredo::{
-    changing_text::{TextPresence, TransitionStyle, TransitioningText},
+    changing_text::{TextEffects, TextPresence, TransitionStyle, TransitioningText},
     orientation::Axis,
     selection_scroll::{ScrollEdgeFade, WheelAxes},
     theming::{FrameStyle, secondary_text_color},
@@ -36,9 +36,7 @@ use crate::{
     shell_theme::{
         configured_scroll::configured_scroll,
         menu_row_metrics::menu_metrics,
-        themed_text::{
-            hover_card_text_effects, panel_text, resolved_font_faces, resolved_text_face,
-        },
+        themed_text::{panel_text, resolved_font_faces, resolved_text_face},
     },
 };
 
@@ -107,7 +105,7 @@ impl<'card> HoverCardContent<'card> {
 
     fn transition(&self, presence: TextPresence) -> TransitionStyle {
         TransitionStyle {
-            effects: hover_card_text_effects(self.config.hover_cards.loading),
+            effects: TextEffects::default(),
             presence,
             highlight: Color::from(self.config.theme.palette.highlight.components),
         }
@@ -213,7 +211,7 @@ impl<'card> HoverCardContent<'card> {
     }
 
     fn scroll_fade_extent_px(&self) -> f32 {
-        self.config.group_menus.scroll_fade_rows * menu_metrics(self.config).row_height_px
+        self.config.menus.scroll_fade_rows * menu_metrics(self.config).row_height_px
     }
 
     #[must_use]

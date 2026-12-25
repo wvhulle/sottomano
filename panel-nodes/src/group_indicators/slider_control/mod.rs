@@ -2,7 +2,11 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock, hover_cards::hover_card_body::SectionBody,
 };
 use sottomano_system_readings::ShellSource;
-use sottomano_toml_config::Config;
+use sottomano_toml_config::{
+    Config,
+    percentage::Percentage,
+    severity::{Crossing, SeverityLimits},
+};
 pub mod slider_control_indicator;
 mod slider_control_updates;
 mod slider_control_views;
@@ -49,12 +53,6 @@ impl From<SliderActivity> for Weight {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum SeverityDirection {
-    HigherWorse,
-    LowerWorse,
-}
-
 pub struct SliderControl {
     pub name: Cow<'static, str>,
     pub expanding_slider: ExpandingSlider,
@@ -96,18 +94,15 @@ enum SliderGlyphSource {
 
 enum SliderSeverityScale {
     Unrated,
-    Thresholded(SeverityThresholds),
+    Limited {
+        crossing: Crossing,
+        configured_limits: fn(&Config) -> SeverityLimits<Percentage>,
+    },
 }
 
 enum SliderLevelAnnouncing {
     Silent,
     Announcing(LevelChangeCounter),
-}
-
-struct SeverityThresholds {
-    warn: f32,
-    urgent: f32,
-    severity_direction: SeverityDirection,
 }
 
 #[derive(Debug, Clone)]
@@ -224,17 +219,15 @@ impl SliderControl {
     }
 
     #[must_use]
-    pub fn thresholds(
+    pub fn limited_by(
         mut self,
-        warn: f32,
-        urgent: f32,
-        severity_direction: SeverityDirection,
+        crossing: Crossing,
+        configured_limits: fn(&Config) -> SeverityLimits<Percentage>,
     ) -> Self {
-        self.severity_scale = SliderSeverityScale::Thresholded(SeverityThresholds {
-            warn,
-            urgent,
-            severity_direction,
-        });
+        self.severity_scale = SliderSeverityScale::Limited {
+            crossing,
+            configured_limits,
+        };
         self
     }
 
@@ -269,6 +262,11 @@ impl SliderControl {
 
     pub fn close(&mut self) {
         self.expanding_slider.close();
+    }
+
+    #[allow(clippy::cast_possible_truncation)]
+    pub fn scroll_by(&mut self, scroll_step: Percentage) {
+        self.expanding_slider.scroll_step = Ratio::from(scroll_step).get::<ratio::percent>() as f32;
     }
 
     pub fn set_icon(&mut self, icon: impl Into<IconGlyph>) {

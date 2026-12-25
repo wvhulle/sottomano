@@ -6,7 +6,7 @@ use std::{
 };
 
 use chrono::TimeDelta;
-use sottomano_toml_config::panel_menus::agenda_menu::session_focus::SessionFocusConfig;
+use sottomano_toml_config::panel_menus::agenda_menu::focus_session::FocusSessionConfig;
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum FocusUnit {
@@ -36,7 +36,7 @@ impl FocusUnit {
     }
 
     #[must_use]
-    pub fn budget(&self, config: &SessionFocusConfig) -> DailyBudget {
+    pub fn budget(&self, config: &FocusSessionConfig) -> DailyBudget {
         let configured_minutes = match self {
             FocusUnit::App(app_id) => config.app_daily_budget_minutes.get(app_id),
             FocusUnit::Project(root) => root

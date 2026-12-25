@@ -148,10 +148,14 @@ impl<Routed> ToastContent<Routed> {
         }
     }
 
-    pub(super) fn change_announcement(sample: ChangeToastRequest<Routed>, at: SystemTime) -> Self {
+    pub(super) fn change_announcement(
+        sample: ChangeToastRequest<Routed>,
+        level_change_timeout: Duration,
+        at: SystemTime,
+    ) -> Self {
         Self {
             id: ToastId::ChangeAnnouncement(sample.indicator.clone()),
-            data: sample.toast_notification_data(),
+            data: sample.toast_notification_data(level_change_timeout),
             kind: ToastKind::Event {
                 at,
                 source: EventSource::ChangeAnnouncement {

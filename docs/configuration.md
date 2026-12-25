@@ -6,6 +6,16 @@ starting point. The running shell applies every saved change. Unknown keys are
 rejected: an invalid file raises a toast and the previous configuration stays
 in use.
 
+Warning limits are pairs, and a pair needs both values:
+
+```toml
+[panel_menus.storage.filesystem]
+free_space = { warning = "100GB", critical = "2GB" }
+```
+
+Durations, percentages, sizes and power are text with a unit: `"20m"`, `"20%"`,
+`"100GB"`, `"10W"`.
+
 With home-manager, `services.sottomano.settings` takes the same keys as Nix
 attributes, and the module writes them to that file verbatim.
 
@@ -21,6 +31,9 @@ Every key with its default, as `sottomano default-config` prints it.
 
 <!-- default-config:start -->
 ```toml
+[theme]
+transition_duration = "160ms"
+
 [theme.palette]
 background = "#0b0e14"
 text = "#e6e1cf"
@@ -54,56 +67,46 @@ height = "24px"
 [desktop_panels.slot_drag]
 ghost_scale = 1.08
 spring_load_delay = "600ms"
-focus_indicator_duration = "160ms"
 
 [desktop_panels.edge_reveal]
 sliver = "8px"
 hide_delay = "300ms"
 
-[group_menus]
+[menus]
 scroll_fade_rows = 1.5
 hint_trigger = "hold"
 
-[indicator_group_layout]
-expansion_duration = "180ms"
+[app_launcher]
+maximum_frequent_apps = 8
 
-[group_items]
-slider_expansion_duration = "180ms"
+[sliders]
+scroll_step = "5%"
 
 [scrolling]
 wheel_line_px = 60.0
 wheel_easing = "140ms"
 
 [hover_cards]
+pointer_delay = "200ms"
+maximum_table_rows = 10
 copy_flash_duration = "700ms"
 
-[hover_cards.loading]
-debug_delay = "0s"
-
-[hover_cards.loading.placeholder]
-effect = "pulse"
-period = "1s 400ms"
-
-[hover_cards.loading.intro]
-effect = "fade"
-duration = "500ms"
-
-[hover_cards.loading.replace]
-effect = "decode"
-duration = "350ms"
-glyph_change = "55ms"
-
-[overlay_surfaces]
-surface_morph_duration = "160ms"
-typing_idle_delay = "750ms"
-typing_background_opacity = 0.5
+[panel_menus.hardware.compute]
+cpu_load = { warning = "70%", critical = "90%" }
 
 [panel_menus.hardware.compute.temperature_sensors]
 
-[panel_menus.hardware.memory_board.growth_trend]
+[panel_menus.hardware.memory]
+ram_used = { warning = "75%", critical = "90%" }
+
+[panel_menus.hardware.memory.ram_growth]
 trend_window = "2m"
-warning_when_full_within = "5m"
-critical_when_full_within = "1m"
+full_within = { warning = "5m", critical = "1m" }
+
+[panel_menus.hardware.power]
+charge = { warning = "30%", critical = "15%" }
+battery_draw = { warning = "10W", critical = "20W" }
+time_left = { warning = "20m", critical = "10m" }
 
 [panel_menus.hardware.power.sounds.plugged]
 theme = "power-plug"
@@ -117,23 +120,30 @@ theme = "battery-low"
 [panel_menus.hardware.power.sounds.critical]
 theme = "battery-caution"
 
-[panel_menus.storage.physical_drive.temperature_sensors]
+[panel_menus.storage.filesystem]
+free_space = { warning = "100GB", critical = "2GB" }
 
-[panel_menus.storage.physical_drive.sounds.appeared]
+[panel_menus.storage.drive.temperature_sensors]
+
+[panel_menus.storage.drive.sounds.appeared]
 theme = "device-added"
 
-[panel_menus.storage.physical_drive.sounds.disappeared]
+[panel_menus.storage.drive.sounds.disappeared]
 theme = "device-removed"
 
-[panel_menus.storage.mtp_device.sounds.appeared]
+[panel_menus.storage.portable_device.sounds.appeared]
 theme = "device-added"
 
-[panel_menus.storage.mtp_device.sounds.disappeared]
+[panel_menus.storage.portable_device.sounds.disappeared]
 theme = "device-removed"
 
 [panel_menus.network.reachability]
 latency_target = "1.1.1.1"
 metered_cycle_start_day = 1
+latency = { warning = "100ms", critical = "300ms" }
+
+[panel_menus.network.bluetooth]
+device_battery = { warning = "20%", critical = "10%" }
 
 [panel_menus.network.bluetooth.sounds.appeared]
 theme = "device-added"
@@ -149,44 +159,44 @@ server_url = ""
 user = ""
 upcoming_days = 7
 change_poll_interval = "1m"
-push_safety_recheck_interval = "15m"
-subscription_download_interval = "15m"
+recheck_interval = "15m"
 
 [panel_menus.agenda.weather.rain_alerts]
 lead_time = "15m"
 minimum_millimeters_per_hour = 0.5
 heavy_millimeters_per_hour = 4.0
 
-[panel_menus.agenda.session_focus]
+[panel_menus.agenda.focus_session]
 idle_detection_delay = "30s"
 shortest_counted_focus = "1s"
 idle_after = "3m"
-session_warning = "45m"
-session_critical = "1h 30m"
 warning_snooze = "15m"
-switches_per_hour_warning = 100
-switches_per_hour_critical = 300
-switch_heat_span = "30m"
-switch_heat_warning = 20
-switch_heat_critical = 32
+history_retention = "400d"
+session_length = { warning = "45m", critical = "1h 30m" }
+switches_per_hour = { warning = 100, critical = 300 }
+switch_heat = { span = "30m", warning = 20, critical = 32 }
 
-[panel_menus.agenda.session_focus.app_daily_budget_minutes]
+[panel_menus.agenda.focus_session.app_daily_budget_minutes]
 
-[panel_menus.agenda.session_focus.project_daily_budget_minutes]
+[panel_menus.agenda.focus_session.project_daily_budget_minutes]
 
-[panel_menus.media.media.lyrics]
+[panel_menus.media.player.lyrics]
 lrclib_lookup = "enabled"
+
+[panel_menus.media.audio]
+speaker_level = { warning = "80%", critical = "95%" }
+microphone_level = { warning = "50%", critical = "15%" }
 
 [panel_menus.home.home_assistant]
 server_url = ""
 label = "sottomano"
 
-[panel_menus.services.systemd_manager]
-slow_job = "10s"
-slow_boot_unit = "5s"
-slow_shutdown_stop = "5s"
-slower_boot_warning_percent = 25
-slower_boot_critical_percent = 60
+[panel_menus.services]
+budget_used = { warning = "75%", critical = "90%" }
+
+[panel_menus.services.systemd]
+slow_unit_after = "5s"
+slower_boot = { warning = "25%", critical = "60%" }
 
 [panel_menus.services.claude_usage]
 monthly_budget_usd = 200
@@ -221,23 +231,21 @@ middle_click = "secondary_activate_item"
 right_click = "ignore"
 window_app_id = "steam"
 
-[output_windows]
-audio_indicator = "shown"
-audio_waveform = "shown"
-progress = "shown"
-count_badge = "shown"
+[window_list]
+activity_indicators = "shown"
 nixpkgs_branch = "nixpkgs-unstable"
 nixos_flake = "/etc/nixos"
 maximum_window_title_width = "200px"
 workspace_slide_duration = "250ms"
 
-[output_windows.agents]
+[window_list.agents]
 kitty = "enabled"
 wezterm = "enabled"
 pty_shells = "enabled"
 
 [workspace_switcher]
 preview_scale = 0.19
+stay_open_after_switch = "1s 500ms"
 
 [notification_toasts]
 sound_theme = "ocean"
@@ -249,12 +257,16 @@ fallback_corner = "bottom-right"
 quiet_severity_timeout = "12s"
 normal_severity_timeout = "20s"
 critical_severity_timeout = "0s"
+level_change_timeout = "1s 500ms"
 
 [notification_toasts.card]
 appear = "90ms"
 dismiss_fade = "140ms"
 expire_fade = "220ms"
-motion = "160ms"
+
+[notification_toasts.while_typing]
+idle_delay = "750ms"
+background_opacity = "50%"
 
 [notification_toasts.category_sounds]
 

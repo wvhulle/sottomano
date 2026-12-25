@@ -4,49 +4,39 @@ use sottomano_surfaces::{
     notification_toasts::ongoing_toast::ChangeNotice,
     shell_theme::status_look::{Activity, StatusLook},
 };
-use sottomano_toml_config::severity::Severity;
+use sottomano_toml_config::{Config, severity::Severity};
 use uom::si::{f64::Ratio, ratio};
 
 use super::{
-    SeverityDirection, SeverityThresholds, SliderActivity, SliderControl, SliderGauge,
-    SliderGlyphSource, SliderLabelFormat, SliderLevelAnnouncing, SliderSeverityScale,
+    SliderActivity, SliderControl, SliderGauge, SliderGlyphSource, SliderLabelFormat,
+    SliderLevelAnnouncing, SliderSeverityScale,
 };
 use crate::group_indicators::indicator_drawing::{
     IdentityOrdinal, IndicatorFace, IndicatorReadout, NodeIcon, ReadoutBadge, ReadoutGauge,
     ReadoutLabel,
 };
 
-impl SeverityThresholds {
-    fn level(&self, value: f32) -> Severity {
-        let hit = |threshold: f32| match self.severity_direction {
-            SeverityDirection::HigherWorse => value >= threshold,
-            SeverityDirection::LowerWorse => value <= threshold,
-        };
-        if hit(self.urgent) {
-            Severity::Critical
-        } else if hit(self.warn) {
-            Severity::Warning
-        } else {
-            Severity::Normal
-        }
-    }
-}
-
 impl SliderControl {
-    pub(super) fn severity(&self) -> Severity {
+    pub(super) fn severity(&self, config: &Config) -> Severity {
         match &self.severity_scale {
-            SliderSeverityScale::Thresholded(thresholds) => {
-                thresholds.level(self.expanding_slider.synced_value.shown_value())
-            }
+            SliderSeverityScale::Limited {
+                crossing,
+                configured_limits,
+            } => crossing.severity(
+                &Ratio::new::<ratio::percent>(f64::from(
+                    self.expanding_slider.synced_value.shown_value(),
+                )),
+                &configured_limits(config).converted(),
+            ),
             SliderSeverityScale::Unrated => Severity::Normal,
         }
     }
 
     #[must_use]
-    pub fn shown_status_look(&self) -> StatusLook {
+    pub fn shown_status_look(&self, config: &Config) -> StatusLook {
         match self.slider_activity {
             SliderActivity::Active => StatusLook {
-                severity: self.severity(),
+                severity: self.severity(config),
                 ..StatusLook::default()
             },
             SliderActivity::Inactive => StatusLook {
@@ -78,27 +68,30 @@ impl SliderControl {
     }
 
     #[must_use]
-    pub fn change_notice(&self, locale: Locale) -> ChangeNotice {
+    pub fn change_notice(&self, config: &Config) -> ChangeNotice {
         let SliderLevelAnnouncing::Announcing(announcement) = &self.level_announcing else {
             return ChangeNotice::Unannounced;
         };
-        match announcement.level(self.range_fill(), &self.readout_text(locale)) {
+        match announcement.level(
+            self.range_fill(),
+            &self.readout_text(config.calendar.locale),
+        ) {
             Some(change) => ChangeNotice::Announced {
                 change,
                 glyph: self
                     .effective_icon()
-                    .with_weight(self.shown_status_look().activity.weight()),
+                    .with_weight(self.shown_status_look(config).activity.weight()),
             },
             None => ChangeNotice::Unannounced,
         }
     }
 
     #[must_use]
-    pub fn indicator_face(&self) -> IndicatorFace {
+    pub fn indicator_face(&self, config: &Config) -> IndicatorFace {
         IndicatorFace {
             name: self.name.clone(),
             icon: NodeIcon::Glyph(self.effective_icon()),
-            status_look: self.shown_status_look(),
+            status_look: self.shown_status_look(config),
             ordinal: IdentityOrdinal::Unnumbered,
         }
     }

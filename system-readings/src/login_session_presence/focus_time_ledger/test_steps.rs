@@ -1,6 +1,6 @@
 use chrono::{DateTime, TimeDelta, Utc};
 use sottomano_compositor_model::compositor_ids::WindowId;
-use sottomano_toml_config::panel_menus::agenda_menu::session_focus::SessionFocusConfig;
+use sottomano_toml_config::panel_menus::agenda_menu::focus_session::FocusSessionConfig;
 
 use super::{
     FocusLedger, FocusSignal,
@@ -14,10 +14,10 @@ pub(super) fn at(minutes: i64) -> DateTime<Utc> {
     "2026-10-14T10:00:00Z".parse::<DateTime<Utc>>().unwrap() + TimeDelta::minutes(minutes)
 }
 
-pub(super) fn config() -> SessionFocusConfig {
-    SessionFocusConfig {
+pub(super) fn config() -> FocusSessionConfig {
+    FocusSessionConfig {
         idle_after: TimeDelta::minutes(3),
-        ..SessionFocusConfig::default()
+        ..FocusSessionConfig::default()
     }
 }
 

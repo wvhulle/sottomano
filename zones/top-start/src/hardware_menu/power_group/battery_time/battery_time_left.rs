@@ -88,11 +88,8 @@ impl BatteryTimeLeft {
                     severity: Severity::Good,
                     on_button_pressed: BatteryTimeLeftMessage::SwitchToProfile(saving_profile),
                 });
-        time.alert(
-            config.calendar.locale,
-            &config.panel_menus.hardware.power.sounds,
-        )
-        .with_action_buttons(switch_to_saving_profiles)
+        time.alert(config.calendar.locale, &config.panel_menus.hardware.power)
+            .with_action_buttons(switch_to_saving_profiles)
     }
 }
 
@@ -140,7 +137,9 @@ impl PanelNode for BatteryTimeLeft {
                 from_parent.charge_curve,
                 from_parent.profile,
             ) {
-                Some(time) => time.status_look(),
+                Some(time) => {
+                    time.status_look(config.panel_menus.hardware.power.time_left.converted())
+                }
                 None => StatusLook::default(),
             };
 

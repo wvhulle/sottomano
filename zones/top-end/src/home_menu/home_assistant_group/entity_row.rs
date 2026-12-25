@@ -36,7 +36,10 @@ use sottomano_system_readings::home_assistant_entities::{
 };
 use sottomano_toml_config::Config;
 
-use super::{entity_glyphs::entity_glyph, entity_level_slider::EntitySlider};
+use super::{
+    entity_glyphs::entity_glyph,
+    entity_level_slider::{EntitySlider, adopt_percent_scroll_step},
+};
 
 pub struct EntityRow {
     pub entity: HomeEntity,
@@ -163,7 +166,7 @@ impl EntityRow {
                 .view(
                     config,
                     SliderShownIndicator {
-                        face: slider.indicator_face(),
+                        face: slider.indicator_face(config),
                         readout: slider.indicator_readout(config.calendar.locale),
                     },
                 )
@@ -250,7 +253,7 @@ impl PanelNode for EntityRow {
     fn update(
         &mut self,
         message: EntityRowMessage,
-        _config: &Config,
+        config: &Config,
         _clock: Clock,
         parent_state: Self::ParentState<'_>,
     ) -> NodeAction<EntityRowMessage> {
@@ -268,16 +271,15 @@ impl PanelNode for EntityRow {
                 let EntitySlider::Level(slider) = &mut self.slider else {
                     return NodeAction::None;
                 };
+                let EntityControl::Level { setting, .. } = &self.entity.control else {
+                    return NodeAction::None;
+                };
+                adopt_percent_scroll_step(slider, setting.kind, config.sliders.scroll_step);
                 match slider.update(control_message) {
-                    Action::Commit(value) => {
-                        let EntityControl::Level { setting, .. } = &self.entity.control else {
-                            return NodeAction::None;
-                        };
-                        EntityServiceCall::SetLevel {
-                            kind: setting.kind,
-                            value,
-                        }
-                    }
+                    Action::Commit(value) => EntityServiceCall::SetLevel {
+                        kind: setting.kind,
+                        value,
+                    },
                     Action::Right => EntityServiceCall::Toggle,
                     Action::Adjust(_) | Action::Opened | Action::None => return NodeAction::None,
                 }

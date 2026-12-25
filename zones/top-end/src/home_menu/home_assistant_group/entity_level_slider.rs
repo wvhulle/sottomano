@@ -6,8 +6,7 @@ use sottomano_surfaces::glyph_icons::phosphor::Phosphor;
 use sottomano_system_readings::home_assistant_entities::entity_controls::{
     EntityControl, EntityPower, LevelKind, LevelPower, LevelSetting,
 };
-
-const PERCENT_SCROLL_STEP: f32 = 5.0;
+use sottomano_toml_config::percentage::Percentage;
 
 pub enum EntitySlider {
     Level(SliderControl),
@@ -36,13 +35,17 @@ fn power_hint(kind: LevelKind) -> &'static str {
     }
 }
 
-fn scroll_step(setting: &LevelSetting) -> f32 {
-    match setting.kind {
+pub(super) fn adopt_percent_scroll_step(
+    slider: &mut SliderControl,
+    kind: LevelKind,
+    scroll_step: Percentage,
+) {
+    match kind {
         LevelKind::LightBrightness
         | LevelKind::FanSpeed
         | LevelKind::CoverPosition
-        | LevelKind::MediaVolume => PERCENT_SCROLL_STEP,
-        LevelKind::TargetTemperature | LevelKind::NumberValue => setting.step,
+        | LevelKind::MediaVolume => slider.scroll_by(scroll_step),
+        LevelKind::TargetTemperature | LevelKind::NumberValue => {}
     }
 }
 
@@ -79,7 +82,7 @@ impl EntitySlider {
             glyph,
         )
         .slider_step(setting.step)
-        .scroll_step(scroll_step(setting))
+        .scroll_step(setting.step)
         .readout(level_readout(setting.kind));
         let mut slider = match power {
             LevelPower::Toggles(_) => slider.right_click(power_hint(setting.kind)),

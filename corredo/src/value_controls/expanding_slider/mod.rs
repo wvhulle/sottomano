@@ -85,7 +85,7 @@ pub struct ExpandingSlider {
     scroll_accumulated: f32,
     pub synced_value: SyncedValue,
     pub range: RangeInclusive<f32>,
-    scroll_step: f32,
+    pub scroll_step: f32,
     pub slider_step: f32,
     scroll_writes: ScrollWrites,
     secondary_press: SecondaryPress,

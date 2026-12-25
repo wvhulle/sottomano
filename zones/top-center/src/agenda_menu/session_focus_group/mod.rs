@@ -24,7 +24,7 @@ use sottomano_surfaces::{
 };
 pub use sottomano_system_readings::login_session_presence::focus_time_ledger::FocusSignal;
 use sottomano_system_readings::login_session_presence::session_power_actions::SessionAction;
-use sottomano_toml_config::{Config, panel_menus::agenda_menu::session_focus::SessionFocusConfig};
+use sottomano_toml_config::{Config, panel_menus::agenda_menu::focus_session::FocusSessionConfig};
 
 pub use self::focus_tracker::TrackerMessage;
 use self::{
@@ -89,7 +89,7 @@ impl From<NodeStateMessage> for SessionFocusMessage {
 
 impl SessionFocusGroup {
     #[must_use]
-    pub fn started_at(config: &SessionFocusConfig, clock: Clock) -> Self {
+    pub fn started_at(config: &FocusSessionConfig, clock: Clock) -> Self {
         let tracker = FocusTracker::started_at(clock.utc());
         let daily_totals = DailyTotalsGauge::new(&tracker.ledger.accounted(config), clock.utc());
         let state = GroupState {
@@ -308,7 +308,7 @@ impl PanelNode for SessionFocusGroup {
         clock: Clock,
         _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<SessionFocusMessage> {
-        let focus_config = &config.panel_menus.agenda.session_focus;
+        let focus_config = &config.panel_menus.agenda.focus_session;
         match message {
             SessionFocusMessage::Tracker(message) => {
                 let span_writes =
@@ -380,7 +380,7 @@ impl PanelNode for SessionFocusGroup {
         _parent_state: Self::ParentState<'_>,
     ) -> Subscription<SessionFocusMessage> {
         Subscription::run_with(
-            config.panel_menus.agenda.session_focus.idle_detection_delay,
+            config.panel_menus.agenda.focus_session.idle_detection_delay,
             FocusTracker::idle_messages,
         )
         .map(SessionFocusMessage::Tracker)

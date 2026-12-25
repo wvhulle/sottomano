@@ -36,13 +36,22 @@ use sottomano_system_readings::{
     },
     system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
-use sottomano_toml_config::{Config, secrets::StoredSecret, severity::Severity};
+use sottomano_toml_config::{
+    Config,
+    percentage::Percentage,
+    secrets::StoredSecret,
+    severity::{Severity, SeverityLimits},
+};
 
 use crate::services_menu::spend_to_level::level_from_used;
 
-fn enterprise_severity(spend: &ClaudeEnterpriseSpend, clock: Clock) -> Severity {
+fn enterprise_severity(
+    spend: &ClaudeEnterpriseSpend,
+    budget_used: SeverityLimits<Percentage>,
+    clock: Clock,
+) -> Severity {
     Quota::worst_severity(&spend.quotas(clock.utc()))
-        .unwrap_or_else(|| level_from_used(spend.used_share))
+        .unwrap_or_else(|| level_from_used(spend.used_share, budget_used))
 }
 
 fn enterprise_presence(spend: &ClaudeEnterpriseSpend) -> Presence {
@@ -117,10 +126,10 @@ impl EnterpriseSpendRow {
         NodeValue::from(&self.spend).presence(enterprise_presence)
     }
 
-    fn status_look(&self, clock: Clock) -> StatusLook {
+    fn status_look(&self, config: &Config, clock: Clock) -> StatusLook {
         StatusLook {
             severity: self.spend.get().map_or(Severity::Normal, |reading| {
-                enterprise_severity(reading, clock)
+                enterprise_severity(reading, config.panel_menus.services.budget_used, clock)
             }),
             ..StatusLook::default()
         }
@@ -173,7 +182,7 @@ impl PanelNode for EnterpriseSpendRow {
             )
         }
 
-        let look = self.status_look(clock);
+        let look = self.status_look(config, clock);
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
@@ -202,8 +211,12 @@ impl PanelNode for EnterpriseSpendRow {
                 let Some(spend) = self.spend.get() else {
                     return NodeAction::None;
                 };
-                let alert = NodeAlert::from(enterprise_severity(spend, clock))
-                    .with_quota_windows(spend.quotas(clock.utc()));
+                let alert = NodeAlert::from(enterprise_severity(
+                    spend,
+                    config.panel_menus.services.budget_used,
+                    clock,
+                ))
+                .with_quota_windows(spend.quotas(clock.utc()));
                 self.state
                     .raised(&alert, &self.name(), config, clock, parent_state)
             }
