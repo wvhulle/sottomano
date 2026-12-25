@@ -108,8 +108,8 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             Message::EdgeHideElapsed {
                 window,
                 position,
-                left_at,
-            } => self.elapse_edge_hide(window, position, left_at),
+                lingering_since,
+            } => self.elapse_edge_hide(window, position, lingering_since),
             Message::TypingUnderCards(signal) => {
                 self.typing_under_cards.update(
                     signal,

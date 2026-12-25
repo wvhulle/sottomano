@@ -18,7 +18,7 @@ use crate::background_runtime::{
     sqlite_singleton_flag::{SingletonFlag, SingletonFlagState},
 };
 
-const REVEAL_FOLD_DELAY: Duration = Duration::from_millis(1500);
+pub const REVEAL_FOLD_DELAY: Duration = Duration::from_millis(1500);
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum WorkspacesPlacement {

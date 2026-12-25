@@ -1,4 +1,4 @@
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 
 use iced::Task;
 use sottomano_app_integration::terminal::{
@@ -19,6 +19,7 @@ use sottomano_bottom_start_zone::{
 };
 use sottomano_compositor_model::{
     compositor_backend::CompositorBackend,
+    compositor_ids::WorkspaceId,
     compositor_requests::CompositorRequestFailure,
     compositor_styling_model::CompositorRulesRendering,
     compositor_window_facts::WindowPid,
@@ -110,6 +111,11 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             .compositor
             .focused_workspace()
             .map(|workspace| workspace.id);
+        let active_before: HashMap<String, WorkspaceId> = self
+            .window_snapshot
+            .active_workspace_ids_by_output()
+            .map(|active| (active.output.to_owned(), active.workspace_id))
+            .collect();
         self.compositor = update.state;
         self.window_placement = Placement::derive(&self.compositor);
         let mut tasks: Vec<Task<Message>> = vec![
@@ -173,6 +179,13 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             );
         }
         if workspaces_changed {
+            let switched_outputs: BTreeSet<String> = self
+                .window_snapshot
+                .active_workspace_ids_by_output()
+                .filter(|active| active_before.get(active.output) != Some(&active.workspace_id))
+                .map(|active| active.output.to_owned())
+                .collect();
+            tasks.push(self.hold_sidebars_after_switch(&switched_outputs));
             tasks.push(
                 self.workspace_switcher
                     .observe_workspace_switch(&self.window_snapshot)

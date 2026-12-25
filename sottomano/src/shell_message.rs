@@ -83,7 +83,7 @@ pub enum Message {
     EdgeHideElapsed {
         window: Id,
         position: Position,
-        left_at: Instant,
+        lingering_since: Instant,
     },
     HoverCardFadeElapsed,
     TypingUnderCards(TypingSignal),
