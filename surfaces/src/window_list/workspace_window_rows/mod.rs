@@ -15,7 +15,6 @@ mod workspace_slide_tracking;
 
 use std::collections::HashMap;
 
-use corredo::transitions::{DepartingPane, SwapPane, sliding_pane_swap};
 use iced::{Element, Subscription, widget::container};
 use slot_extras::{Extras, WaveformSpectrum, WindowSound, slot_press_actions};
 use sottomano_app_integration::{
@@ -40,9 +39,7 @@ use sottomano_system_readings::{
 };
 use sottomano_toml_config::{Config, element_visibility::ElementVisibility};
 use window_process_hover::ProcessHover;
-use workspace_slide_tracking::{
-    DepartingWorkspace, OutputWorkspaces, panel_slide_band, workspace_index,
-};
+use workspace_slide_tracking::OutputWorkspaces;
 
 use crate::{
     background_runtime::clock::Clock,
@@ -137,6 +134,7 @@ pub enum WindowListInteraction {
     HoverCard(HoverCardMessage),
     ProcessFoldToggled(ProcessId),
     Drag(DragMessage),
+    WorkspaceSlideSettled(String),
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -192,60 +190,11 @@ impl WindowList {
                 Action::None
             }
             WindowListInteraction::Drag(drag) => Action::Drag(*drag),
+            WindowListInteraction::WorkspaceSlideSettled(output) => {
+                self.settle_workspace_slide(output);
+                Action::None
+            }
         }
-    }
-
-    #[must_use]
-    pub fn view<'view>(
-        &'view self,
-        compositor: &workspace_window_snapshot::Snapshot,
-        icons: WindowAssets<'view>,
-        sounds: WindowSounds<'_>,
-        output: &str,
-        slot_context: PanelSlotContext<'_>,
-    ) -> Option<Element<'view, WindowListInteraction>> {
-        let workspace = shown_workspace(compositor, output, &slot_context.drag)?;
-        let arriving = SwapPane {
-            identity: workspace,
-            slide_order: workspace_index(compositor, output, workspace),
-            content: self.workspace_row(compositor, icons, sounds, workspace, slot_context),
-        };
-        let departing =
-            match self.departing_workspace(output, workspace, slot_context.clock.instant) {
-                DepartingWorkspace::SlidingAway {
-                    departed,
-                    slide_progress,
-                } if window_source_workspace(&slot_context.drag).is_none() => {
-                    DepartingPane::Departing {
-                        pane: SwapPane {
-                            identity: departed.workspace_id,
-                            slide_order: departed.workspace_index,
-                            content: self.workspace_row(
-                                compositor,
-                                icons,
-                                sounds,
-                                departed.workspace_id,
-                                slot_context,
-                            ),
-                        },
-                        slide_progress,
-                    }
-                }
-                DepartingWorkspace::SlidingAway { .. } | DepartingWorkspace::Absent => {
-                    DepartingPane::Absent
-                }
-            };
-        if compositor.windows_on_workspace(workspace).is_empty()
-            && matches!(departing, DepartingPane::Absent)
-        {
-            return None;
-        }
-        Some(
-            sliding_pane_swap(arriving, departing)
-                .faded_into(slot_context.panel_frame_style)
-                .sliding_within(panel_slide_band(slot_context))
-                .into(),
-        )
     }
 
     #[must_use]

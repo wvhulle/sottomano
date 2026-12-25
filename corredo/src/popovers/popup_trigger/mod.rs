@@ -9,7 +9,6 @@ use iced::{
         widget::{Operation, Tree},
     },
     mouse::Cursor,
-    time::Duration,
     widget::container,
 };
 
@@ -73,14 +72,6 @@ impl<'view, Message: Clone + 'view> PopupTrigger<'view, Message> {
     pub fn frame(self, frame: FrameStyle, outline_width: f32) -> Self {
         Self {
             popup: self.popup.frame(frame, outline_width),
-            ..self
-        }
-    }
-
-    #[must_use]
-    pub fn morph_duration(self, morph_duration: Duration) -> Self {
-        Self {
-            popup: self.popup.morph_duration(morph_duration),
             ..self
         }
     }

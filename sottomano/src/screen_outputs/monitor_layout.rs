@@ -1,6 +1,9 @@
-use corredo::drag_reorder::{GhostPlacement, drag_ghost};
+use corredo::{
+    drag_reorder::{GhostPlacement, drag_ghost},
+    transitions::{eased_animation, transition},
+};
 use iced::{
-    Element, Length, Rectangle, Vector,
+    Animation, Element, Length, Rectangle, Vector,
     widget::{column, container, stack},
     window::Id,
 };
@@ -107,34 +110,21 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             .settings
             .panels_group
             .float_offset_px();
-        let origin = Vector::new(-float, -float);
-        let on_edge = |position, content| {
-            self.slid_onto_edge(
-                window,
-                position,
-                float,
-                anchor_hover_cards_on_surface(
-                    PanelSurfaceOrigin {
-                        surface: window,
-                        position,
-                        origin_in_overlay: origin,
-                        band_height: self.config.desktop_panels.height,
-                    },
-                    content,
-                ),
-            )
-        };
-        let workspace_sidebar = container(on_edge(
-            Position::Left,
-            self.workspace_sidebar(window, output),
-        ))
-        .align_left(Length::Fill)
-        .center_y(Length::Fill);
+        let workspace_sidebar =
+            container(self.slid_onto_edge(window, Position::Left, float, move || {
+                self.workspace_sidebar(window, output)
+            }))
+            .align_left(Length::Fill)
+            .center_y(Length::Fill);
         stack![
             column![
-                on_edge(Position::Top, self.panel_bar_view(&TOP_PANEL, output)),
+                self.slid_onto_edge(window, Position::Top, float, move || {
+                    self.panel_bar_view(&TOP_PANEL, output)
+                }),
                 workspace_sidebar,
-                on_edge(Position::Bottom, self.panel_bar_view(&BOTTOM_PANEL, output)),
+                self.slid_onto_edge(window, Position::Bottom, float, move || {
+                    self.panel_bar_view(&BOTTOM_PANEL, output)
+                }),
             ]
             .padding(float),
             self.hover_card_layer(output),
@@ -144,42 +134,55 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
     }
 
     fn slid_onto_edge<'view>(
-        &self,
+        &'view self,
         window: Id,
         position: Position,
         float: f32,
-        content: Element<'view, ShellInteraction>,
+        content: impl Fn() -> Element<'view, ShellInteraction> + 'view,
     ) -> Element<'view, ShellInteraction> {
-        let resting_form = self.edge_layer_behaviours().edge(position).resting_form;
-        let edge_strip = SlidRest::Visible {
-            thickness_px: self.config.theme.line_widths.outlines_and_dividers,
+        let origin = PanelSurfaceOrigin {
+            surface: window,
+            position,
+            origin_in_overlay: Vector::new(-float, -float),
+            band_height: self.config.desktop_panels.height,
         };
-        let rest = match (resting_form, self.edge_showing(window, position), position) {
-            (EdgeRestingForm::Shown, _, _) => return content,
-            (_, EdgeShowing::Full, _) | (EdgeRestingForm::Compact, _, Position::Left) => {
-                SlidRest::Full
-            }
-            (EdgeRestingForm::Compact, EdgeShowing::Resting, Position::Top | Position::Bottom) => {
-                SlidRest::Visible {
-                    thickness_px: self.config.desktop_panels.edge_reveal.sliver,
-                }
-            }
-            (EdgeRestingForm::Hidden, EdgeShowing::Resting, _) => edge_strip,
+        let anchored_content = move || anchor_hover_cards_on_surface(origin.clone(), content());
+        let rest = match (
+            self.edge_layer_behaviours().edge(position).resting_form,
+            position,
+        ) {
+            (EdgeRestingForm::Shown, _) => return anchored_content(),
+            (EdgeRestingForm::Compact, Position::Left) => SlidRest::Full,
+            (EdgeRestingForm::Compact, Position::Top | Position::Bottom) => SlidRest::Visible {
+                thickness_px: self.config.desktop_panels.edge_reveal.sliver,
+            },
+            (EdgeRestingForm::Hidden, _) => SlidRest::Visible {
+                thickness_px: self.config.theme.line_widths.outlines_and_dividers,
+            },
         };
-        let crossed = |crossing| ShellInteraction::EdgePointer {
+        let revealed = self.edge_showing(window, position) == EdgeShowing::Full;
+        let morph_duration = self.config.theme.transition_duration;
+        let crossed = move |crossing| ShellInteraction::EdgePointer {
             window,
             position,
             crossing,
         };
-        edge_slide(
-            content,
-            position,
-            rest,
-            crossed(EdgeCrossing::Entered),
-            crossed(EdgeCrossing::Exited),
+        transition(
+            revealed,
+            move || eased_animation(revealed, morph_duration),
+            move |animation: &Animation<bool>, now| -> Element<'view, ShellInteraction> {
+                edge_slide(
+                    anchored_content(),
+                    position,
+                    rest,
+                    animation.interpolate(0.0, 1.0, now),
+                    crossed(EdgeCrossing::Entered),
+                    crossed(EdgeCrossing::Exited),
+                )
+                .edge_gap(float)
+                .into()
+            },
         )
-        .edge_gap(float)
-        .duration(self.config.theme.transition_duration)
         .into()
     }
 

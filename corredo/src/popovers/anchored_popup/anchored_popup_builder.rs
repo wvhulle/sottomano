@@ -1,4 +1,4 @@
-use iced::{Element, Rectangle, time::Duration};
+use iced::{Element, Rectangle};
 
 use super::{AnchoredPopup, OutsidePress, PopupEdgeClearance, PopupRegions, PopupRendering};
 use crate::{
@@ -8,7 +8,6 @@ use crate::{
 };
 
 const DEFAULT_GAP_PX: f32 = 8.0;
-const DEFAULT_MORPH_DURATION: Duration = Duration::from_millis(160);
 
 #[must_use]
 pub fn anchored_popup<'view, Message: Clone + 'view>(
@@ -32,7 +31,7 @@ impl<'view, Message: 'view> AnchoredPopup<'view, Message> {
             gap_px: DEFAULT_GAP_PX,
             edge_clearance: PopupEdgeClearance::FlushAgainstEdge,
             leading_alignment_px: 0.0,
-            morph_duration: DEFAULT_MORPH_DURATION,
+            morph_progress: 1.0,
             shown: (),
             outside_press: OutsidePress::PassesThrough,
             frame_over: Box::new(move |_| frame),
@@ -69,9 +68,9 @@ impl<'view, Message: 'view, ShownIdentity, Publish>
     }
 
     #[must_use]
-    pub fn morph_duration(self, morph_duration: Duration) -> Self {
+    pub fn morph_progress(self, morph_progress: f32) -> Self {
         Self {
-            morph_duration,
+            morph_progress,
             ..self
         }
     }
@@ -140,7 +139,7 @@ impl<'view, Message: 'view, ShownIdentity, Publish>
             gap_px: self.gap_px,
             edge_clearance: self.edge_clearance,
             leading_alignment_px: self.leading_alignment_px,
-            morph_duration: self.morph_duration,
+            morph_progress: self.morph_progress,
             shown,
             outside_press: self.outside_press,
             frame_over: self.frame_over,
@@ -165,7 +164,7 @@ impl<'view, Message: 'view, ShownIdentity, Publish>
             gap_px: self.gap_px,
             edge_clearance: self.edge_clearance,
             leading_alignment_px: self.leading_alignment_px,
-            morph_duration: self.morph_duration,
+            morph_progress: self.morph_progress,
             shown: self.shown,
             outside_press: self.outside_press,
             frame_over: self.frame_over,

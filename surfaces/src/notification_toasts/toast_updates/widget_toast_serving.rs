@@ -91,7 +91,7 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
             })
             .map(|toast| toast.id.clone())
             .collect();
-        let closed = self.close_all(cleared, CloseReason::ClosedByCall, config, clock.instant);
+        let closed = self.close_all(cleared, CloseReason::ClosedByCall, config);
         self.live.iter_mut().for_each(|notif| {
             if let ToastKind::Ongoing {
                 key,

@@ -26,8 +26,6 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
 
     #[tracing::instrument(level = "trace", skip_all)]
     pub(crate) fn adopt_config(&mut self, config: Config) -> Task<Message> {
-        self.typing_under_cards
-            .adopt_transition_duration(config.theme.transition_duration);
         let previous = mem::replace(&mut self.config, config);
         let current_scheme = self
             .panel_contents
@@ -49,7 +47,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
         let reheated = self.apply_node_action(reheat_action);
         Task::batch([
             self.notifications
-                .withdraw_ongoing(&OngoingKey::ConfigFile, &self.config, self.clock.instant)
+                .withdraw_ongoing(&OngoingKey::ConfigFile, &self.config)
                 .map(Message::from),
             self.adopt_fonts(&previous.theme),
             self.adopt_panel_geometry(&previous),

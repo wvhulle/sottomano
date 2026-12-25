@@ -56,22 +56,16 @@ impl<'view> WindowAnchoredToasts<'view> {
                     corner_radius: Radius::from(notifications.frame.corner_radius_px),
                 },
                 ids: Vec::new(),
-                settled_ids: Vec::new(),
                 anchors: Vec::new(),
                 cards: Vec::new(),
                 background_fade,
                 motion: config.theme.transition_duration,
                 anchor_spacing: ToastAnchorSpacing::from(config),
-                reveal_motion: MotionState::Settled,
             },
             |mut toasts, toast| {
-                toasts.ids.push(toast.id.clone());
+                toasts.ids.push(toast.id);
                 toasts.anchors.push(toast.anchor);
                 toasts.cards.push(toast.card);
-                match toast.motion {
-                    MotionState::Moving => toasts.reveal_motion = MotionState::Moving,
-                    MotionState::Settled => toasts.settled_ids.push(toast.id),
-                }
                 toasts
             },
         )
@@ -89,13 +83,11 @@ pub struct WindowAnchoredToasts<'view> {
     panel_clearance: Padding,
     card_roles: RegionRoles,
     ids: Vec<ToastId>,
-    settled_ids: Vec<ToastId>,
     anchors: Vec<ToastAnchor>,
     cards: Vec<Element<'view, NotificationMessage>>,
     background_fade: CardBackgroundFade,
     motion: Duration,
     anchor_spacing: ToastAnchorSpacing,
-    reveal_motion: MotionState,
 }
 
 #[derive(Default)]
@@ -104,7 +96,6 @@ struct FieldState {
     drift: Drifts,
     last_redraw: LastRedraw,
     published_cards: Vec<Rectangle>,
-    reported_settled_ids: Vec<ToastId>,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -311,25 +302,6 @@ impl Widget<NotificationMessage, iced::Theme, iced::Renderer> for WindowAnchored
                 },
             ));
         }
-        state
-            .reported_settled_ids
-            .retain(|toast_id| self.settled_ids.contains(toast_id));
-        let newly_settled_ids: Vec<ToastId> = self
-            .settled_ids
-            .iter()
-            .filter(|toast_id| !state.reported_settled_ids.contains(toast_id))
-            .cloned()
-            .collect();
-        state
-            .reported_settled_ids
-            .extend_from_slice(&newly_settled_ids);
-        if !newly_settled_ids.is_empty() {
-            shell.publish(NotificationMessage::Lifecycle(
-                ToastLifecycleMessage::CardsSettled {
-                    toast_ids: newly_settled_ids,
-                },
-            ));
-        }
         if state.last_redraw == LastRedraw::RedrawnAt(*frame) {
             shell.request_redraw();
             return;
@@ -338,8 +310,6 @@ impl Widget<NotificationMessage, iced::Theme, iced::Renderer> for WindowAnchored
         let drift_motion = state.drift.advance(*frame);
         if drift_motion == MotionState::Moving {
             shell.invalidate_layout();
-        }
-        if drift_motion == MotionState::Moving || self.reveal_motion == MotionState::Moving {
             shell.request_redraw();
         }
     }

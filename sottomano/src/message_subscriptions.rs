@@ -1,12 +1,10 @@
-use corredo::transitions::MotionState;
 use iced::{
     Subscription,
     event::listen_with,
     futures::Stream,
     keyboard::{Event as KeyboardEvent, Key, key::Named},
     mouse::Event,
-    time::every,
-    window::{close_events, frames},
+    window::close_events,
 };
 use iced_wayland_subscriber::output::{self, OutputEvent};
 use sottomano_compositor_model::compositor_backend::CompositorBackend;
@@ -54,30 +52,6 @@ fn outputs(wayland: &WaylandLink) -> Subscription<Message> {
 pub fn subscription<Backend: CompositorBackend>(
     state: &DesktopShell<Backend>,
 ) -> Subscription<Message> {
-    let animation = if state.notifications.motion(state.clock.instant) == MotionState::Moving
-        || state
-            .typing_under_cards
-            .background_motion(state.clock.instant)
-            == MotionState::Moving
-        || state
-            .panel_contents
-            .output_windows
-            .window_list
-            .workspace_slide_motion(state.clock.instant)
-            == MotionState::Moving
-    {
-        frames().map(|_| Message::Redraw)
-    } else {
-        Subscription::none()
-    };
-    let hover_card_fade = if state.hover_card.tooltip.transition.hiding_since().is_some()
-        || state.hover_card.menu.transition.hiding_since().is_some()
-    {
-        every(state.config.theme.transition_duration).map(|_| Message::HoverCardFadeElapsed)
-    } else {
-        Subscription::none()
-    };
-
     Subscription::batch([
         outputs(&state.wayland),
         Subscription::run_with(state.config_file.clone(), |config_file| {
@@ -127,8 +101,6 @@ pub fn subscription<Backend: CompositorBackend>(
                 &state.config.notification_toasts.while_typing,
             )
             .map(Message::TypingUnderCards),
-        animation,
-        hover_card_fade,
         state.pointer_drag_subscription(),
         state
             .notifications

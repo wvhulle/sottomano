@@ -76,6 +76,7 @@ impl<'view, Message> PopupRendering<'view, Message> {
     }
 }
 
+#[derive(Clone)]
 pub enum OutsidePress<Message> {
     PassesThrough,
     Dismisses {

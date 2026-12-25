@@ -50,6 +50,11 @@ pub enum RevealFoldTimer {
     Stop,
 }
 
+pub struct ObservedSwitch {
+    pub fold_timer: RevealFoldTimer,
+    pub stepped_outputs: Vec<String>,
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct EmptyWorkspaceFolding {
     pub mode: EmptyWorkspaces,
@@ -108,10 +113,19 @@ impl EmptyWorkspaceFolding {
     pub fn observe_workspace_switch(
         &mut self,
         compositor: &workspace_window_snapshot::Snapshot,
-    ) -> RevealFoldTimer {
+    ) -> ObservedSwitch {
         let active_workspace_by_output: HashMap<String, WorkspaceId> = compositor
             .active_workspace_ids_by_output()
             .map(|active| (active.output.to_owned(), active.workspace_id))
+            .collect();
+        let stepped_outputs = active_workspace_by_output
+            .iter()
+            .filter(|(output, workspace_id)| {
+                self.active_workspace_by_output
+                    .get(*output)
+                    .is_some_and(|previous_workspace_id| previous_workspace_id != *workspace_id)
+            })
+            .map(|(output, _)| output.clone())
             .collect();
         let workspace_switch = active_workspace_by_output
             .iter()
@@ -143,7 +157,10 @@ impl EmptyWorkspaceFolding {
                 }
             });
         self.active_workspace_by_output = active_workspace_by_output;
-        self.apply_switch(workspace_switch)
+        ObservedSwitch {
+            fold_timer: self.apply_switch(workspace_switch),
+            stepped_outputs,
+        }
     }
 
     fn apply_switch(&mut self, workspace_switch: WorkspaceSwitch) -> RevealFoldTimer {

@@ -1,6 +1,6 @@
 use std::{collections::HashMap, sync::Arc};
 
-use iced::{Vector, time::Instant, window::Id};
+use iced::{Vector, window::Id};
 use iced_exwlshell::{actions::RegionActionCB, to_layer_message};
 use sottomano_app_integration::{
     browser::firefox::favicons::RawFavicon, shell_integration::shell_reports::ShellIntegrationEvent,
@@ -82,12 +82,7 @@ pub enum Message {
     MenuHintModifiers(HintModifiers),
     HintLetterPressed(HintLetterPress),
     HoverCardHideElapsed(PopupKind),
-    EdgeHideElapsed {
-        window: Id,
-        position: Position,
-        lingering_since: Instant,
-    },
-    HoverCardFadeElapsed,
+    EdgeHideElapsed { window: Id, position: Position },
     TypingUnderCards(TypingSignal),
     Notification(NotificationMessage),
     ShellNotices(Vec<ShellNotice>),

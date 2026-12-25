@@ -37,7 +37,6 @@ pub(crate) fn alert_rescan_need(message: &Message) -> AlertRescanNeed {
             | ShellInteraction::PointerLeftSurface,
         )
         | Message::Redraw
-        | Message::HoverCardFadeElapsed
         | Message::HoverCardHideElapsed(_)
         | Message::SurfacePressed(_)
         | Message::TypingUnderCards(_) => AlertRescanNeed::Skips,

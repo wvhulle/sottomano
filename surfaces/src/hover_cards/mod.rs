@@ -47,7 +47,7 @@ pub struct IndicatorKey {
     pub name: Cow<'static, str>,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum HoverTarget {
     Node(NodeKey),
     PinnedOnPanel(Box<PanelPin>),
@@ -197,6 +197,7 @@ pub enum HoverCardMessage {
     ExitPopup(PopupKind),
     DismissHeldOpen,
     SwitchIntentElapsed(PopupKind),
+    MorphSettled(PopupKind),
     ShownWidgetDropped(PopupKind),
     ConfirmShownWidgetDropped(PopupKind),
 }

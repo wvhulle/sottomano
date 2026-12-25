@@ -83,9 +83,8 @@ pub enum ToastLifecycleMessage {
         output: String,
         toast_cards: Vec<Rectangle>,
     },
-    CardsSettled {
-        toast_ids: Vec<ToastId>,
-    },
+    CardAppeared(ToastId),
+    CardCollapsed(ToastId),
 }
 
 impl From<ToastActivationMessage> for NotificationMessage {

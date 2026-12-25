@@ -1,7 +1,7 @@
-use core::{mem::replace, slice};
+use core::slice;
 
 use iced::{
-    Animation, Element, Event, Rectangle, Size, Vector,
+    Element, Event, Rectangle, Size, Vector,
     advanced::{
         Clipboard, Layout, Renderer as _, Shell, Widget,
         layout::{Limits, Node},
@@ -15,10 +15,8 @@ use iced::{
             tree,
         },
     },
-    animation::Easing,
     mouse::Cursor,
-    time::{Duration, Instant},
-    touch, window,
+    touch,
 };
 use sottomano_toml_config::screen_edges::Position;
 
@@ -33,7 +31,7 @@ pub struct EdgeSlide<'view, Message> {
     edge: Position,
     edge_gap_px: f32,
     rest: SlidRest,
-    duration: Duration,
+    reveal_fraction: f32,
     on_enter: Message,
     on_exit: Message,
 }
@@ -42,6 +40,7 @@ pub fn edge_slide<'view, Message: Clone + 'view>(
     content: impl Into<Element<'view, Message>>,
     edge: Position,
     rest: SlidRest,
+    reveal_fraction: f32,
     on_enter: Message,
     on_exit: Message,
 ) -> EdgeSlide<'view, Message> {
@@ -50,7 +49,7 @@ pub fn edge_slide<'view, Message: Clone + 'view>(
         edge,
         edge_gap_px: 0.0,
         rest,
-        duration: Duration::ZERO,
+        reveal_fraction,
         on_enter,
         on_exit,
     }
@@ -65,11 +64,6 @@ impl<Message> EdgeSlide<'_, Message> {
         }
     }
 
-    #[must_use]
-    pub fn duration(self, duration: Duration) -> Self {
-        Self { duration, ..self }
-    }
-
     fn extent(&self, size: Size) -> f32 {
         match self.edge {
             Position::Top | Position::Bottom => size.height,
@@ -77,12 +71,20 @@ impl<Message> EdgeSlide<'_, Message> {
         }
     }
 
-    fn hidden_depth(&self, size: Size) -> f32 {
+    fn slid_depth(&self, size: Size) -> f32 {
         match self.rest {
             SlidRest::Full => 0.0,
             SlidRest::Visible { thickness_px } => {
                 (self.extent(size) + self.edge_gap_px - thickness_px).max(0.0)
+                    * (1.0 - self.reveal_fraction)
             }
+        }
+    }
+
+    fn concealment(&self) -> Concealment {
+        match self.rest {
+            SlidRest::Visible { .. } if self.reveal_fraction < 1.0 => Concealment::Concealed,
+            SlidRest::Full | SlidRest::Visible { .. } => Concealment::Revealed,
         }
     }
 
@@ -126,65 +128,19 @@ enum PointerOver {
     Outside,
 }
 
-enum SlideMotion {
-    Unplaced,
-    Settled {
-        depth: f32,
-    },
-    AwaitingFrame {
-        from_depth: f32,
-        to_depth: f32,
-    },
-    Moving {
-        animation: Animation<bool>,
-        from_depth: f32,
-        to_depth: f32,
-        now: Instant,
-    },
-}
-
-impl SlideMotion {
-    fn current_depth(&self) -> f32 {
-        match self {
-            SlideMotion::Unplaced => 0.0,
-            SlideMotion::Settled { depth } => *depth,
-            SlideMotion::AwaitingFrame { from_depth, .. } => *from_depth,
-            SlideMotion::Moving {
-                animation,
-                from_depth,
-                to_depth,
-                now,
-            } => animation.interpolate(*from_depth, *to_depth, *now),
-        }
-    }
-
-    fn heads_elsewhere(&self, target_depth: f32) -> bool {
-        let current_target = match self {
-            SlideMotion::Unplaced => return true,
-            SlideMotion::Settled { depth } => *depth,
-            SlideMotion::AwaitingFrame { to_depth, .. } | SlideMotion::Moving { to_depth, .. } => {
-                *to_depth
-            }
-        };
-        (current_target - target_depth).abs() > f32::EPSILON
-    }
-}
-
-struct SlideState {
-    motion: SlideMotion,
-    pointer: PointerOver,
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Concealment {
+    Concealed,
+    Revealed,
 }
 
 impl<Message: Clone> Widget<Message, iced::Theme, iced::Renderer> for EdgeSlide<'_, Message> {
     fn tag(&self) -> tree::Tag {
-        tree::Tag::of::<SlideState>()
+        tree::Tag::of::<PointerOver>()
     }
 
     fn state(&self) -> tree::State {
-        tree::State::new(SlideState {
-            motion: SlideMotion::Unplaced,
-            pointer: PointerOver::Outside,
-        })
+        tree::State::new(PointerOver::Outside)
     }
 
     fn children(&self) -> Vec<Tree> {
@@ -205,23 +161,7 @@ impl<Message: Clone> Widget<Message, iced::Theme, iced::Renderer> for EdgeSlide<
             .as_widget_mut()
             .layout(&mut tree.children[0], renderer, limits);
         let size = child.size();
-        let target_depth = self.hidden_depth(size);
-        let state = tree.state.downcast_mut::<SlideState>();
-        if state.motion.heads_elsewhere(target_depth) {
-            let from_depth = state.motion.current_depth();
-            state.motion = match state.motion {
-                SlideMotion::Unplaced => SlideMotion::Settled {
-                    depth: target_depth,
-                },
-                SlideMotion::Settled { .. }
-                | SlideMotion::AwaitingFrame { .. }
-                | SlideMotion::Moving { .. } => SlideMotion::AwaitingFrame {
-                    from_depth,
-                    to_depth: target_depth,
-                },
-            };
-        }
-        let shift = self.toward_edge(state.motion.current_depth());
+        let shift = self.toward_edge(self.slid_depth(size));
         Node::with_children(size, vec![child.translate(shift)])
     }
 
@@ -282,40 +222,7 @@ impl<Message: Clone> Widget<Message, iced::Theme, iced::Renderer> for EdgeSlide<
     ) {
         let child_layout = layout.children().next().unwrap();
         let visible = self.visible_bounds(layout.bounds(), child_layout.bounds());
-        let state = tree.state.downcast_mut::<SlideState>();
-        if let Event::Window(window::Event::RedrawRequested(frame)) = event {
-            state.motion = match replace(&mut state.motion, SlideMotion::Unplaced) {
-                SlideMotion::AwaitingFrame {
-                    from_depth,
-                    to_depth,
-                } => SlideMotion::Moving {
-                    animation: Animation::new(false)
-                        .easing(Easing::EaseOutCubic)
-                        .duration(self.duration)
-                        .go(true, *frame),
-                    from_depth,
-                    to_depth,
-                    now: *frame,
-                },
-                SlideMotion::Moving {
-                    animation,
-                    from_depth,
-                    to_depth,
-                    ..
-                } if animation.is_animating(*frame) => SlideMotion::Moving {
-                    animation,
-                    from_depth,
-                    to_depth,
-                    now: *frame,
-                },
-                SlideMotion::Moving { to_depth, .. } => SlideMotion::Settled { depth: to_depth },
-                settled @ (SlideMotion::Unplaced | SlideMotion::Settled { .. }) => settled,
-            };
-            if let SlideMotion::Moving { .. } = state.motion {
-                shell.request_redraw();
-                shell.invalidate_layout();
-            }
-        }
+        let pointer_before = tree.state.downcast_mut::<PointerOver>();
         let pointer_at = |position| {
             if visible.contains(position) {
                 PointerOver::Inside
@@ -328,15 +235,15 @@ impl<Message: Clone> Widget<Message, iced::Theme, iced::Renderer> for EdgeSlide<
             Event::Touch(touch::Event::FingerPressed { position, .. }) => pointer_at(*position),
             _ => cursor.position().map_or(PointerOver::Outside, pointer_at),
         };
-        if pointer != state.pointer {
-            state.pointer = pointer;
+        if pointer != *pointer_before {
+            *pointer_before = pointer;
             shell.publish(match pointer {
                 PointerOver::Inside => self.on_enter.clone(),
                 PointerOver::Outside => self.on_exit.clone(),
             });
         }
         let pointing_event = matches!(event, Event::Mouse(_) | Event::Touch(_));
-        if let (SlidRest::Visible { .. }, true) = (self.rest, pointing_event) {
+        if let (Concealment::Concealed, true) = (self.concealment(), pointing_event) {
             if pointer == PointerOver::Inside {
                 shell.capture_event();
             }
@@ -362,15 +269,15 @@ impl<Message: Clone> Widget<Message, iced::Theme, iced::Renderer> for EdgeSlide<
         viewport: &Rectangle,
         renderer: &iced::Renderer,
     ) -> mouse::Interaction {
-        match self.rest {
-            SlidRest::Full => self.content.as_widget().mouse_interaction(
+        match self.concealment() {
+            Concealment::Revealed => self.content.as_widget().mouse_interaction(
                 &tree.children[0],
                 layout.children().next().unwrap(),
                 cursor,
                 viewport,
                 renderer,
             ),
-            SlidRest::Visible { .. } => mouse::Interaction::None,
+            Concealment::Concealed => mouse::Interaction::None,
         }
     }
 
@@ -382,15 +289,15 @@ impl<Message: Clone> Widget<Message, iced::Theme, iced::Renderer> for EdgeSlide<
         viewport: &Rectangle,
         translation: Vector,
     ) -> Option<overlay::Element<'tree, Message, iced::Theme, iced::Renderer>> {
-        match self.rest {
-            SlidRest::Full => self.content.as_widget_mut().overlay(
+        match self.concealment() {
+            Concealment::Revealed => self.content.as_widget_mut().overlay(
                 &mut tree.children[0],
                 layout.children().next().unwrap(),
                 renderer,
                 viewport,
                 translation,
             ),
-            SlidRest::Visible { .. } => None,
+            Concealment::Concealed => None,
         }
     }
 }

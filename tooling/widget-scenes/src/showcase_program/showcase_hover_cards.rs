@@ -144,8 +144,7 @@ impl ShowcaseState {
             .hover_card
             .tooltip
             .departure(|target| self.tooltip_content(target));
-        self.hover_card
-            .dismiss_tooltip(departing, self.clock.instant);
+        self.hover_card.dismiss_tooltip(departing);
     }
 
     pub(super) fn dismiss_menu(&mut self) {
@@ -153,7 +152,7 @@ impl ShowcaseState {
             .hover_card
             .menu
             .departure(|target| self.menu_content(target).map(|_| ()));
-        self.hover_card.dismiss_menu(departing, self.clock.instant);
+        self.hover_card.dismiss_menu(departing);
     }
 
     pub(super) fn leave_popup_after_grace(&mut self, kind: PopupKind) {

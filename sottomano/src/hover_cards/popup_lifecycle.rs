@@ -63,6 +63,10 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                     Task::none()
                 }
             }
+            HoverCardMessage::MorphSettled(kind) => {
+                self.hover_card.settle_morph(kind);
+                Task::none()
+            }
             HoverCardMessage::SwitchIntentElapsed(kind) => {
                 let Some(pending) = self.hover_card.take_pending_switch(kind) else {
                     tracing::trace!(target: HOVER_LOG_TARGET, "dropped deferred switch: no pending switch or its widget is gone");
@@ -287,8 +291,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             .hover_card
             .tooltip
             .departure(|target| self.described_hover_card(target));
-        self.hover_card
-            .dismiss_tooltip(departing, self.clock.instant);
+        self.hover_card.dismiss_tooltip(departing);
         Task::none()
     }
 
@@ -298,7 +301,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             .hover_card
             .menu
             .departure(|target| self.menu_content(target).map(|_| ()));
-        self.hover_card.dismiss_menu(departing, self.clock.instant);
+        self.hover_card.dismiss_menu(departing);
         Task::none()
     }
 

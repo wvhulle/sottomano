@@ -7,10 +7,11 @@ use corredo::{
         background_strong_color, danger_color, pill_corners, primary_color, primary_weak_color,
         secondary_text_color, text_color,
     },
-    transitions::{ExpansionState, expand_transition, reveal},
+    transitions::{eased_animation, reveal, transition},
 };
 use iced::{
-    Alignment, Border, Color, Element, Length, Theme,
+    Alignment, Animation, Border, Color, Element, Length, Theme,
+    animation::Easing,
     border::Radius,
     widget::{Space, Text, column, container, progress_bar, row, text},
 };
@@ -173,14 +174,13 @@ impl<'snapshot> WorkspaceSlot<'snapshot> {
         let tone = self.tone;
         let index = self.workspace.idx.to_string();
         let given_name = self.given_name().map(str::to_owned);
-        let expansion = match sidebar_form {
-            SidebarForm::Named => ExpansionState::Expanded,
-            SidebarForm::Compact => ExpansionState::Collapsed,
-        };
-        expand_transition(
-            expansion,
-            config.theme.transition_duration,
-            move |fraction| {
+        let named = sidebar_form == SidebarForm::Named;
+        let morph_duration = config.theme.transition_duration;
+        transition(
+            named,
+            move || eased_animation(named, morph_duration).easing(Easing::EaseInOutCubic),
+            move |animation: &Animation<bool>, now| -> Element<'view, WorkspacesMessage> {
+                let fraction = animation.interpolate(0.0, 1.0, now);
                 let markers = window_marker_track(
                     &marker_spans,
                     marker_thickness,
@@ -221,6 +221,7 @@ impl<'snapshot> WorkspaceSlot<'snapshot> {
                 )
             },
         )
+        .into()
     }
 
     fn drop_tint(&self, highlight_radius: Radius) -> impl Fn(&Theme) -> container::Style + 'static {

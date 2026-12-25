@@ -17,7 +17,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
 
     pub(crate) fn reflow_toasts(&mut self) -> Task<Message> {
         self.notifications
-            .on_compositor_changed(&self.window_placement, &self.config, self.clock.instant)
+            .on_compositor_changed(&self.window_placement, &self.config)
             .map(Message::from)
     }
 }

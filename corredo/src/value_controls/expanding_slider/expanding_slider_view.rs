@@ -1,7 +1,8 @@
 use std::{ops::RangeInclusive, rc::Rc};
 
 use iced::{
-    Alignment, Element, Padding,
+    Alignment, Animation, Element, Padding,
+    animation::Easing,
     widget::{Row, button, container, mouse_area},
 };
 
@@ -10,7 +11,7 @@ use crate::{
     orientation::Axis,
     press_actions::flat_button,
     theming::text_color,
-    transitions::{ExpansionState, expand_transition, reveal},
+    transitions::{ExpansionState, eased_animation, reveal, transition},
     value_controls::{inline_slider, synced_value::SourceLag},
 };
 
@@ -89,50 +90,57 @@ impl ExpandingSlider {
             gap_px,
             expansion_duration,
         } = parts;
-        expand_transition(self.expansion_state, expansion_duration, move |expand| {
-            let toggle = on_message(toggle_gesture.handler);
-            let (content, stage) = if expand > 0.0 {
-                let closing_button = |content| -> Element<'view, Message> {
-                    button(content)
-                        .padding(0)
-                        .style(flat_button(text_color))
-                        .on_press(toggle.clone())
-                        .into()
+        let expanded = self.expansion_state == ExpansionState::Expanded;
+        transition(
+            expanded,
+            move || eased_animation(expanded, expansion_duration).easing(Easing::EaseInOutCubic),
+            move |animation: &Animation<bool>, now| -> Element<'view, Message> {
+                let expand = animation.interpolate(0.0, 1.0, now);
+                let toggle = on_message(toggle_gesture.handler);
+                let (content, stage) = if expand > 0.0 {
+                    let closing_button = |content| -> Element<'view, Message> {
+                        button(content)
+                            .padding(0)
+                            .style(flat_button(text_color))
+                            .on_press(toggle.clone())
+                            .into()
+                    };
+                    let revealed = Row::with_children([
+                        slider_element(range.clone(), position, look(), Rc::clone(&on_message)),
+                        closing_button(readout()),
+                    ])
+                    .spacing(gap_px)
+                    .align_y(Alignment::Center);
+                    let opened = Row::with_children([
+                        closing_button(face()),
+                        reveal(
+                            container(revealed).padding(Padding::ZERO.left(gap_px)),
+                            expand,
+                            Axis::Horizontal,
+                        )
+                        .into(),
+                    ])
+                    .align_y(Alignment::Center);
+                    (opened.into(), ExpansionState::Expanded)
+                } else {
+                    (collapsed(), ExpansionState::Collapsed)
                 };
-                let revealed = Row::with_children([
-                    slider_element(range.clone(), position, look(), Rc::clone(&on_message)),
-                    closing_button(readout()),
-                ])
-                .spacing(gap_px)
-                .align_y(Alignment::Center);
-                let opened = Row::with_children([
-                    closing_button(face()),
-                    reveal(
-                        container(revealed).padding(Padding::ZERO.left(gap_px)),
-                        expand,
-                        Axis::Horizontal,
-                    )
-                    .into(),
-                ])
-                .align_y(Alignment::Center);
-                (opened.into(), ExpansionState::Expanded)
-            } else {
-                (collapsed(), ExpansionState::Collapsed)
-            };
-            let scrolled = Rc::clone(&on_message);
-            let area = mouse_area(decorate(content, stage))
-                .on_scroll(move |delta| scrolled(scroll(delta)));
-            let area = match stage {
-                ExpansionState::Collapsed => area.on_press(toggle),
-                ExpansionState::Expanded => area,
-            };
-            secondary_gestures
-                .iter()
-                .fold(area, |area, gesture| {
-                    area.on_right_press(on_message(gesture.handler))
-                })
-                .into()
-        })
+                let scrolled = Rc::clone(&on_message);
+                let area = mouse_area(decorate(content, stage))
+                    .on_scroll(move |delta| scrolled(scroll(delta)));
+                let area = match stage {
+                    ExpansionState::Collapsed => area.on_press(toggle),
+                    ExpansionState::Expanded => area,
+                };
+                secondary_gestures
+                    .iter()
+                    .fold(area, |area, gesture| {
+                        area.on_right_press(on_message(gesture.handler))
+                    })
+                    .into()
+            },
+        )
+        .into()
     }
 }
 

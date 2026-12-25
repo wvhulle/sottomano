@@ -56,13 +56,13 @@ struct PopupLayer<'view, Message> {
 
 impl HoverCardHost {
     pub fn view<'view, Message: From<PopupMessage> + Clone + 'view>(
-        &self,
+        &'view self,
         output: &str,
         config: &'view Config,
         surface_style: HoverCardSurfaceStyle,
         assets: WindowAssets<'view>,
-        tooltip_of: impl Fn(&HoverTarget) -> Option<ShownHoverCard>,
-        menu_of: impl Fn(&HoverTarget) -> Option<CascadingMenu<'view, Message>>,
+        tooltip_of: impl Fn(&HoverTarget) -> Option<ShownHoverCard> + 'view,
+        menu_of: impl Fn(&HoverTarget) -> Option<CascadingMenu<'view, Message>> + 'view,
         clock: Clock,
     ) -> Element<'view, Message> {
         stack![
@@ -73,12 +73,12 @@ impl HoverCardHost {
     }
 
     fn tooltip_view<'view, Message: From<PopupMessage> + Clone + 'view>(
-        &self,
+        &'view self,
         output: &str,
         config: &'view Config,
         surface_style: HoverCardSurfaceStyle,
         assets: WindowAssets<'view>,
-        tooltip_of: impl Fn(&HoverTarget) -> Option<ShownHoverCard>,
+        tooltip_of: impl Fn(&HoverTarget) -> Option<ShownHoverCard> + 'view,
         clock: Clock,
     ) -> Element<'view, Message> {
         let tooltip_frame = surface_style.tooltip.frame;
@@ -109,7 +109,7 @@ impl HoverCardHost {
             config,
             float_offset_px: surface_style.float_offset_px,
         };
-        self.popup_layer(&self.tooltip, output, layer, || {
+        self.popup_layer(&self.tooltip, output, layer, move || {
             let departed = self.tooltip.transition.previous().map(|previous| {
                 PopupRendering::outgoing(describe(&previous.snapshot, previous.placement.position))
             });
@@ -125,11 +125,11 @@ impl HoverCardHost {
     }
 
     fn menu_view<'view, Message: From<PopupMessage> + Clone + 'view>(
-        &self,
+        &'view self,
         output: &str,
         config: &'view Config,
         surface_style: HoverCardSurfaceStyle,
-        menu_of: impl Fn(&HoverTarget) -> Option<CascadingMenu<'view, Message>>,
+        menu_of: impl Fn(&HoverTarget) -> Option<CascadingMenu<'view, Message>> + 'view,
     ) -> Element<'view, Message> {
         let layer = PopupLayer {
             kind: PopupKind::Menu,
@@ -141,7 +141,7 @@ impl HoverCardHost {
             config,
             float_offset_px: surface_style.float_offset_px,
         };
-        self.popup_layer(&self.menu, output, layer, || {
+        self.popup_layer(&self.menu, output, layer, move || {
             let departed = self
                 .menu
                 .transition
@@ -184,7 +184,7 @@ impl HoverCardHost {
         slot: &PopupSlot<Snapshot>,
         output: &str,
         layer: PopupLayer<'view, Message>,
-        renderings: impl FnOnce() -> Vec<PopupRendering<'view, Message>>,
+        renderings: impl Fn() -> Vec<PopupRendering<'view, Message>> + 'view,
     ) -> Element<'view, Message> {
         let PopupLayer {
             kind,
@@ -193,6 +193,9 @@ impl HoverCardHost {
             config,
             float_offset_px,
         } = layer;
+        let settled = Message::from(PopupMessage::HoverCard(HoverCardMessage::MorphSettled(
+            kind,
+        )));
         let Some((placement, anchor)) = slot
             .transition
             .placement()
@@ -200,12 +203,13 @@ impl HoverCardHost {
             .zip(slot.shown_anchor(&self.laid_out_anchors))
         else {
             return anchored_popup(
-                Vec::new(),
+                Vec::new,
                 Rectangle::default(),
                 Position::Top,
                 PopupMorph {
                     duration: config.theme.transition_duration,
                     shown: ShownTarget::Nothing,
+                    settled,
                 },
                 press_catcher,
                 config,
@@ -217,12 +221,13 @@ impl HoverCardHost {
                 .widget_presence(&current.placement.output, &current.target)
         });
         let card = container(anchored_popup(
-            renderings(),
+            renderings,
             anchor,
             placement.position,
             PopupMorph {
                 duration: config.theme.transition_duration,
                 shown: slot.transition.shown_target(),
+                settled,
             },
             press_catcher,
             config,

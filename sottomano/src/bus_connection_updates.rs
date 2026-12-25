@@ -60,11 +60,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             BusLink::Connecting => Task::none(),
             BusLink::Connected(_) => self
                 .notifications
-                .withdraw_ongoing(
-                    &OngoingKey::BusConnection(bus),
-                    &self.config,
-                    self.clock.instant,
-                )
+                .withdraw_ongoing(&OngoingKey::BusConnection(bus), &self.config)
                 .map(Message::from),
             BusLink::ConnectionLost(loss) => {
                 log_connection_loss(bus, loss);

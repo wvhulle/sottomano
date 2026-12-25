@@ -101,7 +101,8 @@ impl HoverCardHost {
             | HoverCardMessage::DismissHeldOpen
             | HoverCardMessage::ShownWidgetDropped(_)
             | HoverCardMessage::ConfirmShownWidgetDropped(_)
-            | HoverCardMessage::SwitchIntentElapsed(_) => None,
+            | HoverCardMessage::SwitchIntentElapsed(_)
+            | HoverCardMessage::MorphSettled(_) => None,
         }
     }
 
@@ -229,12 +230,12 @@ impl HoverCardHost {
         ]
     }
 
-    pub fn dismiss_tooltip(&mut self, departing: Departure<ShownHoverCard>, now: Instant) {
-        self.tooltip.dismiss(departing, now);
+    pub fn dismiss_tooltip(&mut self, departing: Departure<ShownHoverCard>) {
+        self.tooltip.dismiss(departing);
     }
 
-    pub fn dismiss_menu(&mut self, departing: Departure<()>, now: Instant) {
-        self.menu.dismiss(departing, now);
+    pub fn dismiss_menu(&mut self, departing: Departure<()>) {
+        self.menu.dismiss(departing);
     }
 
     fn exit(
@@ -257,15 +258,19 @@ impl HoverCardHost {
             })
     }
 
+    pub fn settle_morph(&mut self, kind: PopupKind) {
+        match kind {
+            PopupKind::Tooltip => self.tooltip.transition.finish_hiding(),
+            PopupKind::Menu => self.menu.transition.finish_hiding(),
+        }
+    }
+
     pub fn reconcile_with_panels(
         &mut self,
         panel_surfaces: &BTreeMap<String, Id>,
-        now: Instant,
-        fade: Duration,
     ) -> Task<SurfaceRequest> {
-        self.tooltip
-            .reconcile_with_panels(panel_surfaces, now, fade);
-        self.menu.reconcile_with_panels(panel_surfaces, now, fade);
+        self.tooltip.reconcile_with_panels(panel_surfaces);
+        self.menu.reconcile_with_panels(panel_surfaces);
         self.reconcile_keyboard_grab(panel_surfaces)
     }
 

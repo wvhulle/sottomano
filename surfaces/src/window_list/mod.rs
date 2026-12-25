@@ -10,7 +10,7 @@ pub mod window_sounds;
 pub mod window_title;
 pub mod workspace_window_rows;
 
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use iced::{Element, Subscription, Task};
 use sottomano_compositor_model::{
@@ -154,24 +154,19 @@ impl OutputWindows {
     pub fn observe_active_workspaces(
         &mut self,
         compositor: &workspace_window_snapshot::Snapshot,
-        clock: Clock,
         slide_duration: Duration,
     ) {
         self.window_list
-            .observe_active_workspaces(compositor, clock, slide_duration);
-    }
-
-    pub fn settle_workspace_slides(&mut self, now: Instant) {
-        self.window_list.settle_workspace_slides(now);
+            .observe_active_workspaces(compositor, slide_duration);
     }
 
     #[must_use]
     pub fn view<'view, Event: From<HoverCardMessage> + From<OutputWindowsInteraction> + 'view>(
         &'view self,
-        compositor: &workspace_window_snapshot::Snapshot,
+        compositor: &'view workspace_window_snapshot::Snapshot,
         icons: WindowAssets<'view>,
-        sounds: WindowSounds<'_>,
-        output: &str,
+        sounds: WindowSounds<'view>,
+        output: &'view str,
         slot_context: PanelSlotContext<'view>,
     ) -> Option<Element<'view, Event>> {
         self.window_list

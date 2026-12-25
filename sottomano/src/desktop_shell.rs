@@ -39,8 +39,7 @@ use sottomano_surfaces::{
     hover_cards::HoverCardHost,
     icon_catalog::{drawable_icon_catalog::IconCatalog, favicons::Favicons},
     notification_toasts::{
-        NotificationLayer, NotificationSettings, ToastSurfaceStyle,
-        typing_under_cards::{CardBackgroundFade, TypingUnderCards},
+        NotificationLayer, NotificationSettings, typing_under_cards::TypingUnderCards,
     },
     shell_theme::themed_text::point_generic_font_families_at,
     workspace_switcher::switcher_state::WorkspaceSwitcher,
@@ -169,10 +168,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             icon_catalog: IconCatalog::default(),
             favicons: Favicons::default(),
             pointer_drag: ShellDrag::Idle,
-            typing_under_cards: TypingUnderCards::new(
-                clock.instant,
-                config.theme.transition_duration,
-            ),
+            typing_under_cards: TypingUnderCards::new(clock.instant),
             spring_load: SpringLoad::Idle,
             config_home,
             workspace_switcher: WorkspaceSwitcher::default(),
@@ -312,15 +308,6 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             .map(Message::from)
     }
 
-    fn toast_background_fade(&self, output: &str) -> CardBackgroundFade {
-        self.typing_under_cards.background_fade_on(
-            output,
-            &self.compositor,
-            self.clock.instant,
-            &self.config.notification_toasts.while_typing,
-        )
-    }
-
     pub fn view(&self, window: Id) -> Element<'_, Message> {
         self.interaction_view(window).map(Message::from)
     }
@@ -347,36 +334,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                 output,
                 role: SurfaceRole::NotificationToasts,
                 ..
-            }) => Element::from(
-                self.notifications.anchored_toasts(
-                    output,
-                    &self.icon_catalog,
-                    &self.config,
-                    *palette_theme(&self.config.theme.palette).extended_palette(),
-                    ToastSurfaceStyle {
-                        notification_appearance: self
-                            .panel_contents
-                            .panel_menus
-                            .bottom_start
-                            .settings
-                            .notification_popups_group
-                            .layer
-                            .appearance(),
-                        panel_appearance: self
-                            .panel_contents
-                            .panel_menus
-                            .bottom_start
-                            .settings
-                            .panels_group
-                            .layer
-                            .appearance(),
-                        panel_clearance: self.panel_clearance(output),
-                        background_fade: self.toast_background_fade(output),
-                    },
-                    self.clock,
-                ),
-            )
-            .map(ShellInteraction::Notification),
+            }) => self.toast_surface_view(output),
             _ => blank().into(),
         }
     }

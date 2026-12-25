@@ -1,6 +1,6 @@
 use std::{borrow::Cow, path::Path, time::SystemTime};
 
-use iced::{Task, time::Instant};
+use iced::Task;
 use maud::html;
 use sottomano_compositor_model::compositor_requests::CompositorRequestFailure;
 use sottomano_system_readings::{
@@ -147,18 +147,13 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
         )
     }
 
-    pub fn withdraw_ongoing(
-        &mut self,
-        key: &OngoingKey,
-        config: &Config,
-        now: Instant,
-    ) -> Task<Routed> {
+    pub fn withdraw_ongoing(&mut self, key: &OngoingKey, config: &Config) -> Task<Routed> {
         let ongoing = ToastId::Ongoing(key.clone());
         let shown: Vec<ToastId> = self
             .showing()
             .filter(|notif| notif.id == ongoing)
             .map(|toast| toast.id.clone())
             .collect();
-        self.close_all(shown, CloseReason::ClosedByCall, config, now)
+        self.close_all(shown, CloseReason::ClosedByCall, config)
     }
 }

@@ -1,4 +1,4 @@
-use iced::{Task, time::Instant, window::Id};
+use iced::{Task, window::Id};
 use sottomano_app_integration::terminal::focus_terminal_pane;
 use sottomano_compositor_model::{
     compositor_ids::WindowId,
@@ -44,18 +44,13 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
             })
     }
 
-    pub(super) fn open_previewed_file(
-        &mut self,
-        id: ToastId,
-        config: &Config,
-        now: Instant,
-    ) -> Task<Routed> {
+    pub(super) fn open_previewed_file(&mut self, id: ToastId, config: &Config) -> Task<Routed> {
         let Some(file) = self.previewed_file(&id) else {
             return Task::none();
         };
         Task::batch([
             Task::done(Routed::from(PopupMessage::OpenUrl(file))),
-            self.close_all([id], CloseReason::Dismissed, config, now),
+            self.close_all([id], CloseReason::Dismissed, config),
         ])
     }
 
@@ -71,14 +66,13 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
         key: &str,
         desktop_windows: DesktopWindows<'_>,
         config: &Config,
-        now: Instant,
         toast_surface_on: &dyn Fn(&str) -> Option<Id>,
     ) -> Task<Routed> {
         if let Some(routed_message) = self.routed_message_for(&id, key) {
             self.snooze_ongoing_toast(&id);
             return Task::batch([
                 Task::done(routed_message),
-                self.close_all([id], CloseReason::Dismissed, config, now),
+                self.close_all([id], CloseReason::Dismissed, config),
             ]);
         }
         let declares_default_action = self.showing().any(|notif| {
@@ -126,7 +120,7 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
         if survives_action_invocation {
             activation
         } else {
-            activation.chain(self.close_all([id], CloseReason::Dismissed, config, now))
+            activation.chain(self.close_all([id], CloseReason::Dismissed, config))
         }
     }
 
@@ -206,7 +200,6 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
         id: ToastId,
         token: ActivationTokenOutcome,
         config: &Config,
-        now: Instant,
     ) -> Task<Routed> {
         let ToastId::Bus(notification) = id else {
             return Task::none();
@@ -234,7 +227,7 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
         }
 
         outbound.extend(closed_signals(
-            self.withdraw_showing([id], ExitPace::Dismissed, config, now),
+            self.withdraw_showing([id], ExitPace::Dismissed, config),
             CloseReason::Dismissed,
         ));
         self.emit_in_order(outbound)

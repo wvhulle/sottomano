@@ -1,4 +1,3 @@
-use corredo::transitions::MotionState;
 use iced::{
     Animation, Rectangle, Subscription,
     animation::{Easing, Float},
@@ -58,7 +57,7 @@ pub enum CardVisibility {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum BackgroundFade {
+pub enum BackgroundFade {
     Unfaded,
     Faded,
 }
@@ -75,10 +74,14 @@ impl Float for BackgroundFade {
 pub struct TypingUnderCards {
     last_input_edge: IdleEdge,
     last_shell_pointer_motion: Instant,
-    background_fading: Animation<BackgroundFade>,
+    pub background_fade: BackgroundFade,
 }
 
-fn fading_animation(fade: BackgroundFade, fade_duration: Duration) -> Animation<BackgroundFade> {
+#[must_use]
+pub fn fading_animation(
+    fade: BackgroundFade,
+    fade_duration: Duration,
+) -> Animation<BackgroundFade> {
     Animation::new(fade)
         .easing(Easing::EaseOutCubic)
         .duration(fade_duration)
@@ -120,17 +123,12 @@ fn focused_window_bounds_on(output: &str, placement: &Placement) -> Option<Recta
 
 impl TypingUnderCards {
     #[must_use]
-    pub fn new(now: Instant, transition_duration: Duration) -> Self {
+    pub fn new(now: Instant) -> Self {
         Self {
             last_input_edge: IdleEdge::Idled,
             last_shell_pointer_motion: now,
-            background_fading: fading_animation(BackgroundFade::Unfaded, transition_duration),
+            background_fade: BackgroundFade::Unfaded,
         }
-    }
-
-    pub fn adopt_transition_duration(&mut self, transition_duration: Duration) {
-        self.background_fading =
-            fading_animation(self.background_fading.value(), transition_duration);
     }
 
     pub fn update(&mut self, signal: TypingSignal, now: Instant, while_typing: &WhileTypingConfig) {
@@ -139,14 +137,13 @@ impl TypingUnderCards {
             TypingSignal::ShellPointerMoved => self.last_shell_pointer_motion = now,
             TypingSignal::RecheckDue => {}
         }
-        let background_fade = if self.last_input_edge == IdleEdge::Resumed
+        self.background_fade = if self.last_input_edge == IdleEdge::Resumed
             && self.pointer_settled_at(while_typing.idle_delay) <= now
         {
             BackgroundFade::Faded
         } else {
             BackgroundFade::Unfaded
         };
-        self.background_fading.go_mut(background_fade, now);
     }
 
     pub fn subscription(
@@ -181,49 +178,36 @@ impl TypingUnderCards {
 
     fn next_recheck(&self, idle_delay: Duration) -> Option<Instant> {
         (self.last_input_edge == IdleEdge::Resumed
-            && self.background_fading.value() == BackgroundFade::Unfaded)
+            && self.background_fade == BackgroundFade::Unfaded)
             .then(|| self.pointer_settled_at(idle_delay))
     }
+}
 
-    #[must_use]
-    pub fn background_motion(&self, now: Instant) -> MotionState {
-        if self.background_fading.is_animating(now) {
-            MotionState::Moving
-        } else {
-            MotionState::Settled
-        }
+#[must_use]
+pub fn background_fade_on(
+    output: &str,
+    compositor: &CompositorWindowState,
+    fading: &Animation<BackgroundFade>,
+    now: Instant,
+    while_typing: &WhileTypingConfig,
+) -> CardBackgroundFade {
+    let kept_opacity =
+        (Ratio::from(while_typing.background_opacity).get::<ratio>() as f32).min(1.0);
+    let fade_level = fading.interpolate_with(
+        |background_fade| match background_fade {
+            BackgroundFade::Unfaded => 0.0,
+            BackgroundFade::Faded => 1.0 - kept_opacity,
+        },
+        now,
+    );
+    if fade_level <= 0.0 {
+        return CardBackgroundFade::Resting;
     }
-
-    fn fade_level(&self, now: Instant, while_typing: &WhileTypingConfig) -> f32 {
-        let kept_opacity =
-            (Ratio::from(while_typing.background_opacity).get::<ratio>() as f32).min(1.0);
-        self.background_fading.interpolate_with(
-            |background_fade| match background_fade {
-                BackgroundFade::Unfaded => 0.0,
-                BackgroundFade::Faded => 1.0 - kept_opacity,
-            },
-            now,
-        )
-    }
-
-    #[must_use]
-    pub fn background_fade_on(
-        &self,
-        output: &str,
-        compositor: &CompositorWindowState,
-        now: Instant,
-        while_typing: &WhileTypingConfig,
-    ) -> CardBackgroundFade {
-        let fade_level = self.fade_level(now, while_typing);
-        if fade_level <= 0.0 {
-            return CardBackgroundFade::Resting;
-        }
-        focused_window_bounds_on(output, &Placement::derive(compositor)).map_or(
-            CardBackgroundFade::Resting,
-            |focused_window| CardBackgroundFade::Fading {
-                focused_window,
-                fade_level,
-            },
-        )
-    }
+    focused_window_bounds_on(output, &Placement::derive(compositor)).map_or(
+        CardBackgroundFade::Resting,
+        |focused_window| CardBackgroundFade::Fading {
+            focused_window,
+            fade_level,
+        },
+    )
 }

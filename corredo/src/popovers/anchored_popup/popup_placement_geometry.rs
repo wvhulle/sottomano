@@ -195,12 +195,20 @@ impl<'view, Message, ShownIdentity: 'static, Publish>
         }
     }
 
-    pub(super) fn frame_motion(&self, state: &MorphState<ShownIdentity>) -> MotionState {
+    pub(super) fn morph_motion(&self) -> MotionState {
+        if self.morph_progress < 1.0 {
+            MotionState::Moving
+        } else {
+            MotionState::Settled
+        }
+    }
+
+    pub(super) fn frame_motion(&self) -> MotionState {
         let shows_incoming = self
             .renderings
             .iter()
             .any(|rendering| rendering.arrival == PopupArrival::Incoming);
-        match state.morph.motion_state() {
+        match self.morph_motion() {
             MotionState::Settled if shows_incoming => MotionState::Settled,
             MotionState::Settled | MotionState::Moving => MotionState::Moving,
         }
@@ -213,11 +221,11 @@ impl<'view, Message, ShownIdentity: 'static, Publish>
     ) -> PopupFrame {
         let origin = Vector::new(layout.bounds().x, layout.bounds().y);
         PopupFrame {
-            surface_rows: state.connector.translated(origin).surface_rows(
-                state.morph.current + origin,
-                Radius::from(self.corner_radius_px),
-            ),
-            motion: self.frame_motion(state),
+            surface_rows: state
+                .connector
+                .translated(origin)
+                .surface_rows(state.current + origin, Radius::from(self.corner_radius_px)),
+            motion: self.frame_motion(),
         }
     }
 
@@ -229,7 +237,7 @@ impl<'view, Message, ShownIdentity: 'static, Publish>
     ) -> PointerPlacement {
         let state: &MorphState<ShownIdentity> = tree.state.downcast_ref();
         let origin = Vector::new(layout.bounds().x, layout.bounds().y);
-        let over_popup = (state.morph.current + origin).contains(point)
+        let over_popup = (state.current + origin).contains(point)
             || self
                 .renderings
                 .iter()

@@ -24,7 +24,7 @@ use std::cmp::Reverse;
 
 use corredo::{
     orientation::Axis,
-    transitions::{MotionState, reveal},
+    transitions::{reveal, transition},
 };
 use iced::{
     Padding, Subscription,
@@ -51,7 +51,7 @@ use toast_card::{
     toast_card_icons::{CardBadge, CardIcon, CardImage},
 };
 pub use toast_lifecycle::Notification;
-use toast_lifecycle::{BodyClick, ToastKind, ToastPresence};
+use toast_lifecycle::{BodyClick, ToastKind, ToastPresence, toast_reveal::ToastReveal};
 use toast_placement::{AnchoredToast, ToastAnchor};
 use toast_preferences::{AlertSound, ToastArrangement};
 use toast_reply::ReplyFocus;
@@ -218,7 +218,6 @@ impl<Routed: Clone> NotificationLayer<Routed> {
         }: ToastSurfaceStyle,
         clock: Clock,
     ) -> WindowAnchoredToasts<'view> {
-        let now = clock.instant;
         let mut ordered: Vec<&Notification<Routed>> = self
             .live
             .iter()
@@ -227,29 +226,41 @@ impl<Routed: Clone> NotificationLayer<Routed> {
             .collect();
         ordered
             .sort_by_key(|notif| Reverse(matches!(notif.place.anchor, ToastAnchor::Window { .. })));
+        let appear = config.notification_toasts.card.appear;
         let toasts = ordered
             .into_iter()
             .map(|notif| AnchoredToast {
                 id: notif.id.clone(),
                 anchor: notif.place.anchor,
-                card: reveal(
-                    ToastCard::new(
-                        notif,
-                        icon_catalog,
-                        config,
-                        extended_palette,
-                        notification_appearance,
-                        panel_appearance,
-                        clock.wall,
-                    )
-                    .background_fade(background_fade)
-                    .reveal(notif.opacity(now)),
-                    notif.slot.interpolate(0.0, 1.0, now),
-                    Axis::Vertical,
+                card: transition(
+                    notif.presence,
+                    move || ToastReveal::unstarted(appear),
+                    move |toast_reveal: &ToastReveal, now| {
+                        reveal(
+                            ToastCard::new(
+                                notif,
+                                icon_catalog,
+                                config,
+                                extended_palette,
+                                notification_appearance,
+                                panel_appearance,
+                                clock.wall,
+                            )
+                            .background_fade(background_fade)
+                            .reveal(toast_reveal.opacity(now)),
+                            toast_reveal.slot_fraction(now),
+                            Axis::Vertical,
+                        )
+                        .scale(toast_reveal.scale(now))
+                    },
                 )
-                .scale(notif.scale(now))
+                .on_finish(NotificationMessage::Lifecycle(match notif.presence {
+                    ToastPresence::Shown => ToastLifecycleMessage::CardAppeared(notif.id.clone()),
+                    ToastPresence::Withdrawing { .. } => {
+                        ToastLifecycleMessage::CardCollapsed(notif.id.clone())
+                    }
+                }))
                 .into(),
-                motion: notif.motion(now),
             })
             .collect();
         WindowAnchoredToasts::new(
@@ -260,18 +271,6 @@ impl<Routed: Clone> NotificationLayer<Routed> {
             background_fade,
             config,
         )
-    }
-
-    #[must_use]
-    pub fn motion(&self, now: Instant) -> MotionState {
-        if self.live.iter().any(|notif| {
-            notif.motion(now) == MotionState::Moving
-                || notif.presence() == ToastPresence::Withdrawing
-        }) {
-            MotionState::Moving
-        } else {
-            MotionState::Settled
-        }
     }
 
     #[must_use]
@@ -294,7 +293,7 @@ impl<Routed: Clone> NotificationLayer<Routed> {
     fn showing(&self) -> impl Iterator<Item = &Notification<Routed>> {
         self.live
             .iter()
-            .filter(|notif| notif.presence() == ToastPresence::Shown)
+            .filter(|notif| notif.presence == ToastPresence::Shown)
     }
 
     fn anchored_window_id(&self, id: &ToastId, placement: &Placement) -> Option<WindowId> {

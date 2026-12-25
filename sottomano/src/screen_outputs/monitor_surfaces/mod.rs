@@ -329,11 +329,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             .collect();
         let hover_card_surfaces = self
             .hover_card
-            .reconcile_with_panels(
-                &panel_surfaces,
-                self.clock.instant,
-                self.config.theme.transition_duration,
-            )
+            .reconcile_with_panels(&panel_surfaces)
             .map(Message::from);
         let toast_surfaces = self.reconcile_notification_toasts_surfaces();
         let hover_card = &self.hover_card;

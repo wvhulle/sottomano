@@ -9,13 +9,13 @@ use crate::{
     menu_handles::group_menu_topic::GroupMenuTopic,
 };
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum AppLauncherSubmenu {
     Frequent,
     Category(AppCategory),
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum NodeKey {
     Menu(GroupMenuTopic),
     Group(IndicatorGroupIdentity),

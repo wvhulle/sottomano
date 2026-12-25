@@ -155,14 +155,14 @@ impl<Snapshot> PopupSlot<Snapshot> {
         {
             self.hide_schedule = HideSchedule::Unscheduled;
             self.popup_pointing = PointerPresence::NotPointedAt;
-            self.transition.hide(departing, now);
+            self.transition.hide(departing);
         }
     }
 
-    pub fn dismiss(&mut self, departing: Departure<Snapshot>, now: Instant) {
+    pub fn dismiss(&mut self, departing: Departure<Snapshot>) {
         self.popup_pointing = PointerPresence::NotPointedAt;
         if self.transition.current().is_some() {
-            self.transition.hide(departing, now);
+            self.transition.hide(departing);
         }
     }
 
@@ -225,21 +225,12 @@ impl<Snapshot> PopupSlot<Snapshot> {
         }
     }
 
-    pub fn reconcile_with_panels(
-        &mut self,
-        panel_surfaces: &BTreeMap<String, Id>,
-        now: Instant,
-        fade: Duration,
-    ) {
-        let finished_hiding = self
-            .transition
-            .hiding_since()
-            .is_some_and(|since| now >= since + fade);
+    pub fn reconcile_with_panels(&mut self, panel_surfaces: &BTreeMap<String, Id>) {
         let lost_its_panel = self
             .transition
             .placement()
             .is_some_and(|placement| !panel_surfaces.contains_key(&placement.output));
-        if finished_hiding || lost_its_panel {
+        if lost_its_panel {
             self.transition.reset();
         }
     }

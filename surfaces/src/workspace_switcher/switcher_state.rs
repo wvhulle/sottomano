@@ -1,4 +1,4 @@
-use std::time::Duration;
+use std::{collections::HashMap, time::Duration};
 
 use iced::{Task, task};
 use sottomano_system_readings::desktop_windows_apps::{
@@ -10,7 +10,9 @@ use tokio::time::sleep;
 
 use super::{
     captured_window_images::CapturedWindowImages,
-    empty_workspace_folding::{EmptyWorkspaceFolding, EmptyWorkspaces, RevealFoldTimer},
+    empty_workspace_folding::{
+        EmptyWorkspaceFolding, EmptyWorkspaces, ObservedSwitch, RevealFoldTimer,
+    },
 };
 use crate::background_runtime::{
     background_work::logged_failure_task,
@@ -57,6 +59,7 @@ pub enum WorkspaceSwitcherMessage {
     ToggleEmptyWorkspaces,
     ToggleTemporaryReveal,
     FoldTemporaryReveal,
+    SwitchHoldElapsed(String),
     WindowThumbnailCaptured(Result<WindowThumbnail, ThumbnailCaptureError>),
 }
 
@@ -76,6 +79,7 @@ pub struct WorkspaceSwitcher {
     pub configured_order: ConfiguredWorkspaceOrder,
     pub captured_window_images: CapturedWindowImages,
     reveal_fold_timer: RevealFoldCountdown,
+    pub switch_holds: HashMap<String, task::Handle>,
 }
 
 impl WorkspaceSwitcher {
@@ -97,10 +101,13 @@ impl WorkspaceSwitcher {
         compositor: &workspace_window_snapshot::Snapshot,
         stay_open_after_switch: Duration,
     ) -> Task<WorkspaceSwitcherMessage> {
-        match self
+        let ObservedSwitch {
+            fold_timer,
+            stepped_outputs,
+        } = self
             .empty_workspace_folding
-            .observe_workspace_switch(compositor)
-        {
+            .observe_workspace_switch(compositor);
+        let fold_task = match fold_timer {
             RevealFoldTimer::Keep => Task::none(),
             RevealFoldTimer::Stop => {
                 self.reveal_fold_timer = RevealFoldCountdown::Stopped;
@@ -115,7 +122,21 @@ impl WorkspaceSwitcher {
                 };
                 timer
             }
-        }
+        };
+        let hold_tasks: Vec<Task<WorkspaceSwitcherMessage>> = stepped_outputs
+            .into_iter()
+            .map(|output| {
+                let elapsed_output = output.clone();
+                let (hold_elapsed, hold_timer) = Task::future(sleep(stay_open_after_switch))
+                    .map(move |()| {
+                        WorkspaceSwitcherMessage::SwitchHoldElapsed(elapsed_output.clone())
+                    })
+                    .abortable();
+                self.switch_holds.insert(output, hold_timer.abort_on_drop());
+                hold_elapsed
+            })
+            .collect();
+        Task::batch(hold_tasks.into_iter().chain([fold_task]))
     }
 
     pub fn update(&mut self, message: WorkspaceSwitcherMessage) -> Task<WorkspaceSwitcherMessage> {
@@ -156,6 +177,10 @@ impl WorkspaceSwitcher {
             WorkspaceSwitcherMessage::ToggleTemporaryReveal => {
                 self.empty_workspace_folding.toggle_temporary_reveal();
                 self.reveal_fold_timer = RevealFoldCountdown::Stopped;
+                Task::none()
+            }
+            WorkspaceSwitcherMessage::SwitchHoldElapsed(output) => {
+                self.switch_holds.remove(&output);
                 Task::none()
             }
             WorkspaceSwitcherMessage::FoldTemporaryReveal => {

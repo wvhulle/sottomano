@@ -1,10 +1,13 @@
 use std::{any::Any, iter};
 
-use corredo::popovers::{
-    AnchoredPopup, OutsidePress, OutsidePressCapture, PopupEdgeClearance, PopupPointerInput,
-    PopupRegions, PopupRendering, PublishedRegions,
+use corredo::{
+    popovers::{
+        AnchoredPopup, OutsidePress, OutsidePressCapture, PopupEdgeClearance, PopupPointerInput,
+        PopupRegions, PopupRendering, PublishedRegions,
+    },
+    transitions::{eased_animation, transition},
 };
-use iced::{Element, Point, Rectangle, Size, border::Radius, time::Duration};
+use iced::{Animation, Element, Point, Rectangle, Size, border::Radius, time::Duration};
 use sottomano_shell_themes::layer_appearance::{BackdropBlur, LayerAppearance};
 use sottomano_toml_config::{Config, screen_edges::Position};
 
@@ -22,6 +25,7 @@ pub struct PopupSurface {
     pub edge_clearance: PopupEdgeClearance,
 }
 
+#[derive(Clone)]
 pub struct PressCatcher<Message> {
     pub outside_press: OutsidePress<Message>,
     pub catch_area_holes: Vec<Rectangle>,
@@ -37,10 +41,10 @@ impl<Message> PressCatcher<Message> {
     }
 }
 
-#[derive(Debug, Clone)]
-pub struct PopupMorph {
+pub struct PopupMorph<Message> {
     pub duration: Duration,
     pub shown: ShownTarget,
+    pub settled: Message,
 }
 
 fn shell_regions(
@@ -77,38 +81,53 @@ fn shell_regions(
 
 #[must_use]
 pub fn anchored_popup<'view, Message: Clone + 'view>(
-    renderings: Vec<PopupRendering<'view, Message>>,
+    renderings: impl Fn() -> Vec<PopupRendering<'view, Message>> + 'view,
     anchor: Rectangle,
     position: Position,
-    morph: PopupMorph,
+    morph: PopupMorph<Message>,
     press_catcher: PressCatcher<Message>,
-    config: &Config,
+    config: &'view Config,
     surface: PopupSurface,
 ) -> Element<'view, Message> {
-    let PressCatcher {
-        outside_press,
-        catch_area_holes,
-    } = press_catcher;
+    let PopupMorph {
+        duration,
+        shown,
+        settled,
+    } = morph;
     let PopupSurface {
         appearance,
         edge_clearance,
     } = surface;
-    let popup = AnchoredPopup::with_renderings(renderings, anchor)
-        .side(panel_edge(position).opposite())
-        .gap(config.theme.spacing.item_gap)
-        .edge_clearance(edge_clearance)
-        .leading_alignment(
-            config.theme.spacing.surface_inset + config.theme.font.icon_size_px / 2.0,
-        )
-        .morph_duration(morph.duration)
-        .frame_over(
-            move |_| appearance.frame,
-            config.theme.line_widths.outlines_and_dividers,
-        )
-        .outside_press(outside_press)
-        .identified_by(morph.shown)
-        .publishes_regions(move |regions: &PopupRegions| {
-            shell_regions(regions, appearance.backdrop_blur, &catch_area_holes)
-        });
-    popup.into()
+    let morph_key = shown.clone();
+    transition(
+        true,
+        move || eased_animation(false, duration),
+        move |animation: &Animation<bool>, now| -> Element<'view, Message> {
+            let PressCatcher {
+                outside_press,
+                catch_area_holes,
+            } = press_catcher.clone();
+            AnchoredPopup::with_renderings(renderings(), anchor)
+                .side(panel_edge(position).opposite())
+                .gap(config.theme.spacing.item_gap)
+                .edge_clearance(edge_clearance)
+                .leading_alignment(
+                    config.theme.spacing.surface_inset + config.theme.font.icon_size_px / 2.0,
+                )
+                .morph_progress(animation.interpolate(0.0, 1.0, now))
+                .frame_over(
+                    move |_| appearance.frame,
+                    config.theme.line_widths.outlines_and_dividers,
+                )
+                .outside_press(outside_press)
+                .identified_by(shown.clone())
+                .publishes_regions(move |regions: &PopupRegions| {
+                    shell_regions(regions, appearance.backdrop_blur, &catch_area_holes)
+                })
+                .into()
+        },
+    )
+    .key(morph_key)
+    .on_finish(settled)
+    .into()
 }

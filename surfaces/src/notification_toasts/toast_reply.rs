@@ -47,7 +47,7 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
                 self.sync_countdowns(now);
                 Task::none()
             }
-            ReplyMessage::Submitted => self.submit_reply(id, config, now),
+            ReplyMessage::Submitted => self.submit_reply(id, config),
         }
     }
 
@@ -103,7 +103,7 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
         }
     }
 
-    fn submit_reply(&mut self, id: ToastId, config: &Config, now: Instant) -> Task<Routed> {
+    fn submit_reply(&mut self, id: ToastId, config: &Config) -> Task<Routed> {
         let text = self
             .live
             .iter_mut()
@@ -116,7 +116,7 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
         let ToastId::Bus(notification) = id else {
             return Task::none();
         };
-        let withdrawn = self.withdraw_showing([id], ExitPace::Dismissed, config, now);
+        let withdrawn = self.withdraw_showing([id], ExitPace::Dismissed, config);
         let outbound = [Outbound::Replied {
             id: notification,
             text,

@@ -105,11 +105,9 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             }
             Message::WindowPreference(preference) => self.update_window_preference(preference),
             Message::HoverCardHideElapsed(kind) => self.leave_popup_after_grace(kind),
-            Message::EdgeHideElapsed {
-                window,
-                position,
-                lingering_since,
-            } => self.elapse_edge_hide(window, position, lingering_since),
+            Message::EdgeHideElapsed { window, position } => {
+                self.elapse_edge_hide(window, position)
+            }
             Message::TypingUnderCards(signal) => {
                 self.typing_under_cards.update(
                     signal,
@@ -119,14 +117,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                 Task::none()
             }
             Message::OutputsResolved(outputs) => self.adopt_outputs(outputs),
-            Message::Redraw => {
-                self.notifications.prune(self.clock.instant);
-                self.panel_contents
-                    .output_windows
-                    .settle_workspace_slides(self.clock.instant);
-                Task::none()
-            }
-            Message::HoverCardFadeElapsed
+            Message::Redraw
             | Message::LayoutChange { .. }
             | Message::BlurOptionChange { .. }
             | Message::PopUpReposition { .. }
@@ -160,7 +151,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             ThemeReport::Unchanged => Task::none(),
             ThemeReport::Healthy => self
                 .notifications
-                .withdraw_ongoing(&OngoingKey::IconTheme, &self.config, self.clock.instant)
+                .withdraw_ongoing(&OngoingKey::IconTheme, &self.config)
                 .map(Message::from),
             ThemeReport::Problem(problem) => {
                 tracing::error!(cause = %problem, "icon theme problem");

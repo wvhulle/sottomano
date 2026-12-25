@@ -1,5 +1,3 @@
-use iced::time::Instant;
-
 use crate::{background_runtime::layer_surfaces::PanelEdge, hover_cards::HoverTarget};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -27,7 +25,7 @@ pub enum Departure<Snapshot> {
     Vanishes,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum ShownTarget {
     Nothing,
     Target(HoverTarget),
@@ -47,7 +45,6 @@ enum Stage<Snapshot> {
     },
     Hiding {
         previous: Departed<Snapshot>,
-        since: Instant,
     },
 }
 
@@ -74,12 +71,9 @@ impl<Snapshot> HoverCardTransition<Snapshot> {
         };
     }
 
-    pub fn hide(&mut self, departure: Departure<Snapshot>, now: Instant) {
+    pub fn hide(&mut self, departure: Departure<Snapshot>) {
         self.stage = match departure {
-            Departure::FadesOut(previous) => Stage::Hiding {
-                previous,
-                since: now,
-            },
+            Departure::FadesOut(previous) => Stage::Hiding { previous },
             Departure::Vanishes => Stage::Idle,
         };
     }
@@ -121,11 +115,9 @@ impl<Snapshot> HoverCardTransition<Snapshot> {
         }
     }
 
-    #[must_use]
-    pub fn hiding_since(&self) -> Option<Instant> {
-        match self.stage {
-            Stage::Hiding { since, .. } => Some(since),
-            Stage::Idle | Stage::Showing { .. } => None,
+    pub fn finish_hiding(&mut self) {
+        if let Stage::Hiding { .. } = self.stage {
+            self.stage = Stage::Idle;
         }
     }
 

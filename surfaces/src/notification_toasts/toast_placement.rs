@@ -1,4 +1,3 @@
-use corredo::transitions::MotionState;
 use iced::{Element, Rectangle};
 use sottomano_compositor_model::{
     compositor_ids::WindowId, compositor_window_facts::WorkspaceOutput,
@@ -65,7 +64,6 @@ pub struct AnchoredToast<'view> {
     pub id: ToastId,
     pub anchor: ToastAnchor,
     pub card: Element<'view, NotificationMessage>,
-    pub motion: MotionState,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

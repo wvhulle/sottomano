@@ -10,7 +10,10 @@ use sottomano_system_readings::desktop_notifications::notification_data::{
 };
 use sottomano_toml_config::toast_sound_palette::ToastSoundPalette;
 
-use super::{NotificationLayer, ToastLayerHost};
+use super::{
+    NotificationLayer, ToastLayerHost,
+    toast_lifecycle::{CardSettling, ToastPresence},
+};
 use crate::notification_toasts::{toast_identity::ToastId, toast_preferences::AlertSound};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -61,12 +64,17 @@ pub(super) fn ring_chime<Routed: ToastLayerHost>(chime: Chime) -> Task<Routed> {
 }
 
 impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
-    pub(super) fn ring_settled_chimes(&mut self, settled_toast_ids: &[ToastId]) -> Task<Routed> {
+    pub(super) fn ring_settled_chime(&mut self, settled_toast: &ToastId) -> Task<Routed> {
         let awaiting_chimes: Vec<Task<Routed>> = self
             .live
             .iter_mut()
-            .filter(|notification| settled_toast_ids.contains(&notification.id))
-            .map(|notification| ring_chime(mem::replace(&mut notification.chime, Chime::Rung)))
+            .filter(|notification| {
+                notification.id == *settled_toast && notification.presence == ToastPresence::Shown
+            })
+            .map(|notification| {
+                notification.settling = CardSettling::Settled;
+                ring_chime(mem::replace(&mut notification.chime, Chime::Rung))
+            })
             .collect();
         Task::batch(awaiting_chimes)
     }

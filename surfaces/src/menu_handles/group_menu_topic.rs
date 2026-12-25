@@ -1,6 +1,6 @@
 use crate::glyph_icons::phosphor::{Phosphor, Weight};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum GroupMenuTopic {
     Hardware,
     Storage,

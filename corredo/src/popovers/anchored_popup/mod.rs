@@ -12,8 +12,6 @@ use iced::{
     },
     border::Radius,
     mouse::Cursor,
-    time::Duration,
-    window,
 };
 
 use self::{
@@ -26,7 +24,8 @@ use self::{
 use crate::{
     orientation::Edge,
     popovers::{
-        ConnectedSurface, ConnectorTriangle, PublishedRegions, RectangleMorph, RegionsUnpublished,
+        ConnectedSurface, ConnectorTriangle, PublishedRegions, RegionsUnpublished,
+        interpolated_rectangle,
     },
     theming::FrameStyle,
     transitions::MotionState,
@@ -44,7 +43,7 @@ pub struct AnchoredPopup<
     gap_px: f32,
     edge_clearance: PopupEdgeClearance,
     leading_alignment_px: f32,
-    morph_duration: Duration,
+    morph_progress: f32,
     shown: ShownIdentity,
     outside_press: OutsidePress<Message>,
     frame_over: Box<dyn Fn(Rectangle) -> FrameStyle + 'view>,
@@ -75,7 +74,8 @@ impl<ShownIdentity: PartialEq> LaidOutIdentity<ShownIdentity> {
 
 struct MorphState<ShownIdentity> {
     laid_out_identity: LaidOutIdentity<ShownIdentity>,
-    morph: RectangleMorph,
+    morph_origin: Rectangle,
+    current: Rectangle,
     connector: ConnectorTriangle,
 }
 
@@ -92,7 +92,8 @@ where
     fn state(&self) -> tree::State {
         tree::State::new(MorphState::<ShownIdentity> {
             laid_out_identity: LaidOutIdentity::NotYetLaidOut,
-            morph: RectangleMorph::default(),
+            morph_origin: Rectangle::default(),
+            current: Rectangle::default(),
             connector: ConnectorTriangle::between(
                 self.anchor,
                 0.0,
@@ -189,10 +190,15 @@ where
         let state: &mut MorphState<ShownIdentity> = tree.state.downcast_mut();
         if state.laid_out_identity.differs_from(&self.shown) {
             state.laid_out_identity = LaidOutIdentity::LaidOut(self.shown.clone());
-            state.morph.begin(at_anchor);
+            state.morph_origin = if state.current.width > 0.0 {
+                state.current
+            } else {
+                at_anchor
+            };
         }
         let target = arriving.map_or(at_anchor, |size| self.resting(size, surface));
-        let popup = state.morph.follow(target);
+        state.current = interpolated_rectangle(state.morph_origin, target, self.morph_progress);
+        let popup = state.current;
         state.connector = ConnectorTriangle::between(
             self.anchor,
             self.dock_line(),
@@ -227,7 +233,7 @@ where
         let state: &MorphState<ShownIdentity> = tree.state.downcast_ref();
         let bounds = layout.bounds();
         let origin = Vector::new(bounds.x, bounds.y);
-        let box_bounds = state.morph.current + origin;
+        let box_bounds = state.current + origin;
         if box_bounds.width <= 0.0 || box_bounds.height <= 0.0 {
             return;
         }
@@ -244,7 +250,7 @@ where
             },
         );
         let content_clip = if self.child_framing() == ChildFraming::LeadingChild
-            && self.frame_motion(state) == MotionState::Settled
+            && self.frame_motion() == MotionState::Settled
         {
             *viewport
         } else {
@@ -280,13 +286,13 @@ where
         let origin = Vector::new(layout.bounds().x, layout.bounds().y);
         let regions = PopupRegions {
             surface_rows: frame.surface_rows,
-            popup_bounds: state.morph.current + origin,
+            popup_bounds: state.current + origin,
             bounds: layout.bounds(),
             pointer_input: match frame.motion {
                 MotionState::Settled => PopupPointerInput::Accepted,
                 MotionState::Moving => PopupPointerInput::PassedThrough,
             },
-            outside_press_capture: match (state.morph.motion_state(), &self.outside_press) {
+            outside_press_capture: match (self.morph_motion(), &self.outside_press) {
                 (MotionState::Settled, OutsidePress::Dismisses { .. }) => {
                     OutsidePressCapture::Captured
                 }
@@ -319,17 +325,6 @@ where
         shell: &mut Shell<'_, Message>,
         viewport: &Rectangle,
     ) {
-        if let Event::Window(window::Event::RedrawRequested(now)) = event {
-            let state: &mut MorphState<ShownIdentity> = tree.state.downcast_mut();
-            let motion_before_tick = state.morph.motion_state();
-            state.morph.tick(*now, self.morph_duration);
-            if motion_before_tick == MotionState::Moving {
-                shell.invalidate_layout();
-            }
-            if state.morph.motion_state() == MotionState::Moving {
-                shell.request_redraw();
-            }
-        }
         if let Some(rendering) = self.live_view(tree, layout) {
             rendering.widget.as_widget_mut().update(
                 rendering.state,
@@ -344,12 +339,7 @@ where
         }
         if matches!(event, Event::Mouse(mouse::Event::ButtonPressed(_)))
             && !shell.is_event_captured()
-            && tree
-                .state
-                .downcast_ref::<MorphState<ShownIdentity>>()
-                .morph
-                .motion_state()
-                == MotionState::Settled
+            && self.morph_motion() == MotionState::Settled
             && let OutsidePress::Dismisses {
                 dismissal,
                 reachable_below,

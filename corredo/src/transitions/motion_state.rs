@@ -21,7 +21,7 @@ impl MotionState {
     }
 }
 
-pub(crate) fn eased_animation<AnimatedValue>(
+pub fn eased_animation<AnimatedValue>(
     resting_value: AnimatedValue,
     duration: Duration,
 ) -> Animation<AnimatedValue>
