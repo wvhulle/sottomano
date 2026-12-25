@@ -224,7 +224,7 @@ fn task_hover_card(watched: WatchedCiRunner<'_>, task: &CiTask) -> Vec<Section> 
 const CANCEL_RUN_HINT: &str = "Cancel run";
 
 const RUNNING_TASK_LOOK: StatusLook = StatusLook {
-    severity: Severity::Good,
+    severity: Severity::Normal,
     activity: Activity::On,
 };
 

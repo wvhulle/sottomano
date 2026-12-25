@@ -19,8 +19,8 @@ use iced::{
 use sottomano_panel_nodes::group_indicators::{
     indicator_drawing::badged,
     node_tree::{
-        BusLink, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
-        NodeValue, PanelItem, PanelNode, PinState, Presence,
+        AlertDeclaration, BusLink, DrawPlacement, GroupState, IndicatorState, NodeAction,
+        NodeStateMessage, NodeValue, PanelItem, PanelNode, PinState, Presence,
     },
 };
 use sottomano_surfaces::{
@@ -98,6 +98,10 @@ impl Default for ClamavProtectionGroup {
             IndicatorGroupFamily::ClamavProtection,
         ));
         let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
+        let alerting_state = |name| IndicatorState {
+            alerting: AlertDeclaration::Declared,
+            ..row_state(name)
+        };
         Self {
             session_bus: BusLink::Connecting,
             detections: LatestSourceValue::default(),
@@ -109,13 +113,13 @@ impl Default for ClamavProtectionGroup {
             manual_scan: LatestSourceValue::default(),
             scheduled_scan: LatestSourceValue::default(),
             unresolved_detections: UnresolvedDetectionCount {
-                state: row_state(OpenDetectionsSource::NAME),
+                state: alerting_state(OpenDetectionsSource::NAME),
             },
             protection_state: ProtectionStateIndicator {
-                state: row_state(PROTECTION_STATE_NAME),
+                state: alerting_state(PROTECTION_STATE_NAME),
             },
             signature_freshness: SignatureFreshnessIndicator {
-                state: row_state(SIGNATURE_FRESHNESS_NAME),
+                state: alerting_state(SIGNATURE_FRESHNESS_NAME),
             },
             scan_progress: ScanProgressIndicator {
                 state: row_state(SCAN_PROGRESS_NAME),
@@ -332,8 +336,7 @@ impl PanelNode for ClamavProtectionGroup {
     ) -> NodeAction<ClamavProtectionMessage> {
         match message {
             ClamavProtectionMessage::Delivered(delivery) => {
-                self.receive_delivery(delivery, clock);
-                NodeAction::None
+                self.receive_delivery(delivery, config, clock)
             }
             ClamavProtectionMessage::UnresolvedDetections(message) => self
                 .unresolved_detections

@@ -13,12 +13,14 @@ use sottomano_system_commands::login_session_presence::logind_session_commands::
 use sottomano_system_readings::login_session_presence::session_power_actions::SessionAction;
 use sottomano_toml_config::severity::Severity;
 
+use super::AlertRecovery;
 use crate::{group_indicators::group_notices::ShellNotice, menu_update::ShellRequest};
 
 #[derive(Debug, Clone)]
 pub struct NodeAlerts<Message> {
     pub key: IndicatorKey,
     pub severity: Severity,
+    pub recovery: AlertRecovery,
     pub panel_pin: ToastPanelPin,
     pub toasts: ToastRequests<Message>,
     pub lines: Vec<AlertLine>,
@@ -30,6 +32,7 @@ impl<Message> NodeAlerts<Message> {
         Self {
             key,
             severity: Severity::Normal,
+            recovery: AlertRecovery::Untroubled,
             panel_pin,
             toasts: ToastRequests::default(),
             lines: Vec::new(),
@@ -57,6 +60,7 @@ impl<Message: Send + 'static> NodeAction<Message> {
             NodeAction::Alerts(alerts) => NodeAction::Alerts(NodeAlerts {
                 key: alerts.key,
                 severity: alerts.severity,
+                recovery: alerts.recovery,
                 panel_pin: alerts.panel_pin,
                 toasts: alerts.toasts.map_messages(lift),
                 lines: alerts.lines,

@@ -221,13 +221,15 @@ impl PanelNode for SessionFocusGroup {
         match placement {
             DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| FocusSessionRun::icon_view(config, focus_state, clock))
+                    .icon(move |_engagement| {
+                        self.focus_session_run.icon_view(config, focus_state, clock)
+                    })
                     .value(FocusSessionRun::value_view(config, focus_state, clock))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::Handle(_) => row![
-                FocusSessionRun::icon_view(config, focus_state, clock),
+                self.focus_session_run.icon_view(config, focus_state, clock),
                 FocusSessionRun::value_view(config, focus_state, clock)
             ]
             .spacing(config.theme.spacing.item_gap)
@@ -235,7 +237,7 @@ impl PanelNode for SessionFocusGroup {
             .into(),
             DrawPlacement::PanelItem => row((self.state.pin == PinState::Pinned)
                 .then(|| {
-                    PanelItem::new(FocusSessionRun::icon_view(config, focus_state, clock))
+                    PanelItem::new(self.focus_session_run.icon_view(config, focus_state, clock))
                         .value(FocusSessionRun::value_view(config, focus_state, clock))
                         .group_view(&self.state, config)
                 })

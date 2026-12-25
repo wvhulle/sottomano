@@ -55,10 +55,9 @@ fn daemon_text(daemon_state: DaemonState) -> &'static str {
 
 fn daemon_severity(daemon_state: DaemonState) -> Severity {
     match daemon_state {
-        DaemonState::Answering => Severity::Good,
         DaemonState::ActiveNotAnswering | DaemonState::Stopped => Severity::Critical,
         DaemonState::NotSetUp => Severity::Warning,
-        DaemonState::UnitStateUnknown => Severity::Normal,
+        DaemonState::Answering | DaemonState::UnitStateUnknown => Severity::Normal,
     }
 }
 
@@ -73,9 +72,8 @@ fn on_access_text(on_access_state: OnAccessState) -> &'static str {
 
 fn on_access_severity(on_access_state: OnAccessState) -> Severity {
     match on_access_state {
-        OnAccessState::Monitoring => Severity::Good,
         OnAccessState::Stopped | OnAccessState::NotSetUp => Severity::Warning,
-        OnAccessState::UnitStateUnknown => Severity::Normal,
+        OnAccessState::Monitoring | OnAccessState::UnitStateUnknown => Severity::Normal,
     }
 }
 
@@ -85,14 +83,14 @@ fn reductions_severity(reductions_reading: &ReductionsReading) -> Severity {
             if protection_reductions.permanent.is_empty()
                 && protection_reductions.expiring.is_empty() =>
         {
-            Severity::Good
+            Severity::Normal
         }
         ReductionsReading::Read(_) => Severity::Warning,
         ReductionsReading::OverridesUnreadable => Severity::Normal,
     }
 }
 
-fn protection_look(readings: ProtectionReadings) -> StatusLook {
+pub(super) fn protection_look(readings: ProtectionReadings) -> StatusLook {
     match NodeValue::from(readings.daemon) {
         NodeValue::Fresh(daemon_state) | NodeValue::Stale(daemon_state) => StatusLook {
             severity: [
@@ -165,8 +163,7 @@ fn reductions_section(reductions_reading: &ReductionsReading) -> SectionBody {
             SectionBody::from(dictionary_table([LabeledValue::new(
                 "Reduced settings",
                 "none",
-            )
-            .level(Severity::Good)]))
+            )]))
         }
         ReductionsReading::Read(protection_reductions) => SectionBody::from(dictionary_table(
             protection_reductions
@@ -215,18 +212,22 @@ impl PanelNode for ProtectionStateIndicator {
             config: &'node Config,
             clock: Clock,
             readings: ProtectionReadings<'node>,
+            look: ShownLook,
         ) -> Element<'node, NodeStateMessage> {
-            NodeValue::from(readings.daemon).view(config, |daemon_state| {
+            NodeValue::from(readings.daemon).view(config, move |daemon_state| {
                 panel_text(
                     &config.theme.font,
                     protection_text(*daemon_state, readings, clock, config.calendar.locale),
                 )
-                .style(protection_look(readings).text_style())
+                .style(look.text_style())
                 .into()
             })
         }
 
-        let look = protection_look(from_parent);
+        let look = self
+            .state
+            .recovery
+            .shown_look(protection_look(from_parent), clock);
         let icon_view = move || {
             status_glyph(
                 Phosphor::ShieldCheck(Weight::Regular).into(),
@@ -238,18 +239,18 @@ impl PanelNode for ProtectionStateIndicator {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view())
-                    .value(value_view(config, clock, from_parent))
+                    .value(value_view(config, clock, from_parent, look))
                     .toggles(self.state.toggles(config, parent_state)),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(
-                row![icon_view(), value_view(config, clock, from_parent)]
+                row![icon_view(), value_view(config, clock, from_parent, look)]
                     .spacing(config.theme.spacing.item_gap)
                     .align_y(Alignment::Center)
                     .into(),
             )
             .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => value_view(config, clock, from_parent),
+            DrawPlacement::Handle(_) => value_view(config, clock, from_parent, look),
         }
     }
 

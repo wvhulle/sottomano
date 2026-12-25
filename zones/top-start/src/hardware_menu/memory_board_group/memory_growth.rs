@@ -1,10 +1,7 @@
 use std::{iter::once, time::Duration};
 
 use chrono::Locale;
-use corredo::{
-    popovers::{MenuRow, MenuRowContent},
-    theming::text_color,
-};
+use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::{
     indicator_alert::NodeAlert,
@@ -34,7 +31,10 @@ use sottomano_surfaces::{
         ongoing_toast::{SeverityToast, ToastBody},
         toast_body::definition_list,
     },
-    shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_figures},
+    shell_theme::{
+        alert_recovery::ShownLook, menu_row_metrics::menu_metrics, status_look::StatusLook,
+        themed_text::panel_figures,
+    },
 };
 use sottomano_system_readings::{
     Source,
@@ -168,25 +168,29 @@ impl PanelNode for MemoryGrowthTrend {
     fn view<'node>(
         &'node self,
         config: &'node Config,
-        _clock: Clock,
+        clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
         parent_state: Self::ParentState<'node>,
     ) -> Element<'node, MemoryGrowthMessage> {
-        fn icon_view<'node>(config: &Config) -> Element<'node, MemoryGrowthMessage> {
+        fn icon_view<'node>(
+            config: &Config,
+            look: ShownLook,
+        ) -> Element<'node, MemoryGrowthMessage> {
             IconGlyph::from(Phosphor::TrendUp(Weight::Regular))
-                .view(config.theme.font.icon_size_px, text_color)
+                .view(config.theme.font.icon_size_px, look.glyph_color())
         }
 
+        let look = self.state.recovery.shown_look(StatusLook::default(), clock);
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| icon_view(config))
+                    .icon(move |_engagement| icon_view(config, look))
                     .value(self.value_view(config))
                     .toggles(self.state.toggles(config, parent_state)),
             )
             .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(icon_view(config))
+            DrawPlacement::PanelItem => PanelItem::new(icon_view(config, look))
                 .value(self.value_view(config))
                 .view(&self.state, parent_state, config),
             DrawPlacement::Handle(_) => self.value_view(config),

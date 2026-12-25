@@ -81,16 +81,20 @@ impl PanelNode for FocusTimelineChart {
         }
 
         fn icon_view<'node>(
+            state: &IndicatorState,
             config: &Config,
             focus_state: &SessionFocusState,
             clock: Clock,
         ) -> Element<'node, FocusAlertMessage> {
             status_glyph(
                 Phosphor::ChartBar(Weight::Regular).into(),
-                StatusLook {
-                    severity: focus_state.focus_session(config).severity(clock.utc()),
-                    ..StatusLook::default()
-                },
+                state.recovery.shown_look(
+                    StatusLook {
+                        severity: focus_state.focus_session(config).severity(clock.utc()),
+                        ..StatusLook::default()
+                    },
+                    clock,
+                ),
                 config.theme.font.icon_size_px,
             )
         }
@@ -98,14 +102,16 @@ impl PanelNode for FocusTimelineChart {
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| icon_view(config, from_parent, clock))
+                    .icon(move |_engagement| icon_view(&self.state, config, from_parent, clock))
                     .value(value_view(config, from_parent, clock))
                     .toggles(self.state.toggles(config, parent_state)),
             )
             .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(icon_view(config, from_parent, clock))
-                .value(value_view(config, from_parent, clock))
-                .view(&self.state, parent_state, config),
+            DrawPlacement::PanelItem => {
+                PanelItem::new(icon_view(&self.state, config, from_parent, clock))
+                    .value(value_view(config, from_parent, clock))
+                    .view(&self.state, parent_state, config)
+            }
             DrawPlacement::Handle(_) => value_view(config, from_parent, clock),
         }
     }

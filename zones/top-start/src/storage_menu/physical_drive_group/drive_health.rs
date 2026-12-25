@@ -148,7 +148,11 @@ impl From<NodeStateMessage> for DriveHealthMessage {
 }
 
 impl DriveHealthState {
-    fn icon_view<'node>(&self, config: &Config) -> Element<'node, DriveHealthMessage> {
+    fn icon_view<'node>(
+        &self,
+        config: &Config,
+        clock: Clock,
+    ) -> Element<'node, DriveHealthMessage> {
         let look = match self.health.get() {
             Some(health) => StatusLook {
                 severity: health.temperature_level(),
@@ -156,6 +160,7 @@ impl DriveHealthState {
             },
             None => StatusLook::default(),
         };
+        let look = self.state.recovery.shown_look(look, clock);
 
         IconGlyph::from(DRIVE_HEALTH_GLYPH).view(config.theme.font.icon_size_px, look.glyph_color())
     }
@@ -178,7 +183,7 @@ impl PanelNode for DriveHealthState {
     fn view<'node>(
         &'node self,
         config: &'node Config,
-        _clock: Clock,
+        clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
         parent_state: Self::ParentState<'node>,
@@ -186,12 +191,12 @@ impl PanelNode for DriveHealthState {
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config))
+                    .icon(move |_engagement| self.icon_view(config, clock))
                     .value(self.value_view(config))
                     .toggles(self.state.toggles(config, parent_state)),
             )
             .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config))
+            DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config, clock))
                 .value(self.value_view(config))
                 .view(&self.state, parent_state, config),
             DrawPlacement::Handle(_) => self.value_view(config),

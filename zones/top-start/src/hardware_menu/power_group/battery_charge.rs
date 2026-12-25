@@ -80,13 +80,16 @@ impl BatteryCharge {
     }
 
     pub fn icon_view<'node, Message: 'node>(
+        &self,
         config: &Config,
         battery: &LatestSourceValue<BatterySource>,
+        clock: Clock,
     ) -> Element<'node, Message> {
         let look = match battery.get() {
             Some(battery) => battery_look(battery, config.panel_menus.hardware.power.charge),
             None => StatusLook::default(),
         };
+        let look = self.state.recovery.shown_look(look, clock);
 
         match battery.get() {
             Some(battery) => ChargerConnection::from(battery).battery_glyph(battery.capacity),
@@ -96,13 +99,18 @@ impl BatteryCharge {
     }
 
     pub fn value_view<'node, Message: 'node>(
+        &'node self,
         config: &'node Config,
         battery: &'node LatestSourceValue<BatterySource>,
+        clock: Clock,
     ) -> Element<'node, Message> {
-        NodeValue::from(battery).view(config, |battery| {
+        NodeValue::from(battery).view(config, move |battery| {
             Gauge::new(
                 battery.capacity,
-                battery_look(battery, config.panel_menus.hardware.power.charge),
+                self.state.recovery.shown_look(
+                    battery_look(battery, config.panel_menus.hardware.power.charge),
+                    clock,
+                ),
                 config.theme.font.icon_size_px,
                 config.theme.line_widths.fill_gauges,
             )
@@ -119,7 +127,7 @@ impl PanelNode for BatteryCharge {
     fn view<'node>(
         &'node self,
         config: &'node Config,
-        _clock: Clock,
+        clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
         parent_state: Self::ParentState<'node>,
@@ -127,17 +135,17 @@ impl PanelNode for BatteryCharge {
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| Self::icon_view(config, from_parent.battery))
-                    .value(Self::value_view(config, from_parent.battery))
+                    .icon(move |_engagement| self.icon_view(config, from_parent.battery, clock))
+                    .value(self.value_view(config, from_parent.battery, clock))
                     .toggles(self.state.toggles(config, parent_state)),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => {
-                PanelItem::new(Self::icon_view(config, from_parent.battery))
-                    .value(Self::value_view(config, from_parent.battery))
+                PanelItem::new(self.icon_view(config, from_parent.battery, clock))
+                    .value(self.value_view(config, from_parent.battery, clock))
                     .view(&self.state, parent_state, config)
             }
-            DrawPlacement::Handle(_) => Self::value_view(config, from_parent.battery),
+            DrawPlacement::Handle(_) => self.value_view(config, from_parent.battery, clock),
         }
     }
 

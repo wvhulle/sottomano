@@ -63,7 +63,11 @@ impl From<NodeStateMessage> for UplinkStateMessage {
 }
 
 impl UplinkState {
-    pub(super) fn icon_view<'node>(&self, config: &Config) -> Element<'node, UplinkStateMessage> {
+    pub(super) fn icon_view<'node>(
+        &self,
+        config: &Config,
+        clock: Clock,
+    ) -> Element<'node, UplinkStateMessage> {
         let connectivity = self.connectivity.get().map(|uplink| uplink.connectivity);
         let glyph = match connectivity {
             Some(Connectivity::Full) | None => Phosphor::CloudCheck(Weight::Regular),
@@ -77,6 +81,7 @@ impl UplinkState {
             },
             None => StatusLook::default(),
         };
+        let look = self.state.recovery.shown_look(look, clock);
         status_glyph(glyph.into(), look, config.theme.font.icon_size_px)
     }
 
@@ -96,7 +101,7 @@ impl PanelNode for UplinkState {
     fn view<'node>(
         &'node self,
         config: &'node Config,
-        _clock: Clock,
+        clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
         parent_state: Self::ParentState<'node>,
@@ -104,12 +109,12 @@ impl PanelNode for UplinkState {
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config))
+                    .icon(move |_engagement| self.icon_view(config, clock))
                     .value(self.value_view(config))
                     .toggles(self.state.toggles(config, parent_state)),
             )
             .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config))
+            DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config, clock))
                 .value(self.value_view(config))
                 .view(&self.state, parent_state, config),
             DrawPlacement::Handle(_) => self.value_view(config),

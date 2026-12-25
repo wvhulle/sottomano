@@ -114,6 +114,7 @@ impl PowerProfile {
 
     fn profile_alert<Message>(&self, config: &Config) -> NodeAlert<Message> {
         NodeAlert::from(self.profile.control.shown_status_look(config))
+            .without_recovery_highlight()
             .with_change_notice(self.profile.control.change_notice(config))
     }
 }

@@ -33,7 +33,7 @@ pub(super) const HIDDEN_ENTRIES_NAME: &str = "More downloads";
 
 const DOWNLOADING_LOOK: StatusLook = StatusLook {
     activity: Activity::On,
-    severity: Severity::Good,
+    severity: Severity::Normal,
 };
 
 pub struct DownloadRateRow {

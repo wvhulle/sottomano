@@ -43,7 +43,7 @@ use sottomano_system_readings::{
     },
     system_protocol_clients::dbus_desktop_buses::OwnerProcess,
 };
-use sottomano_toml_config::{Config, severity::Severity};
+use sottomano_toml_config::Config;
 
 use self::track_hover_card::track_hover_card;
 use super::player_group::{PlayerMessage, PlayerRowFromParent, SessionCoverArt};
@@ -53,10 +53,7 @@ const RAISE_PLAYER_HINT: &str = "bring the player's window forward";
 
 pub(super) fn playback_state(media: &Media) -> StatusLook {
     if media.status == Status::Playing {
-        StatusLook {
-            severity: Severity::Good,
-            ..StatusLook::default()
-        }
+        StatusLook::default()
     } else {
         StatusLook {
             activity: Activity::Off,

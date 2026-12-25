@@ -321,7 +321,7 @@ impl DiskDriveCard {
         NodeAction::Batch(
             member_devices(occupancy)
                 .filter_map(|device| {
-                    let member = self.bcachefs_members.get(&device.partition)?;
+                    let member = self.bcachefs_members.get_mut(&device.partition)?;
                     let member_key = device.partition.clone();
                     Some(
                         member

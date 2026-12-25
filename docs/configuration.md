@@ -75,6 +75,7 @@ hide_delay = "300ms"
 [menus]
 scroll_fade_rows = 1.5
 hint_trigger = "hold"
+recovery_highlight = "30s"
 
 [app_launcher]
 maximum_frequent_apps = 8

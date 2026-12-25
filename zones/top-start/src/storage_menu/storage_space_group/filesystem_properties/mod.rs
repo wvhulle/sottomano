@@ -301,11 +301,15 @@ impl MountedProperty {
         &self,
         config: &Config,
         usage: &LatestSourceValue<FilesystemUsageSource>,
+        clock: Clock,
     ) -> Element<'node, NodeStateMessage> {
         match usage.get().and_then(|usage| self.property.row(usage)) {
             Some(property_row) => IconGlyph::from(property_row.glyph()).view(
                 config.theme.font.icon_size_px,
-                property_row.status_look().glyph_color(),
+                self.state
+                    .recovery
+                    .shown_look(property_row.status_look(), clock)
+                    .glyph_color(),
             ),
             None => Space::new().into(),
         }
@@ -333,7 +337,7 @@ impl PanelNode for MountedProperty {
     fn view<'node>(
         &'node self,
         config: &'node Config,
-        _clock: Clock,
+        clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
         parent_state: Self::ParentState<'node>,
@@ -341,12 +345,12 @@ impl PanelNode for MountedProperty {
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config, from_parent))
+                    .icon(move |_engagement| self.icon_view(config, from_parent, clock))
                     .value(self.value_view(config, from_parent))
                     .toggles(self.state.toggles(config, parent_state)),
             )
             .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config, from_parent))
+            DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config, from_parent, clock))
                 .value(self.value_view(config, from_parent))
                 .view(&self.state, parent_state, config),
             DrawPlacement::Handle(_) => self.value_view(config, from_parent),

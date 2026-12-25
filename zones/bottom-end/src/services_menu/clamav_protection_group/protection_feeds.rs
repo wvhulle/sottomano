@@ -3,7 +3,10 @@ use protection_status_proxy::{
     DaemonState, DatabaseReading, ManualScan, OnAccessState, ReductionsReading, ScheduledScan,
     UpdaterState,
 };
-use sottomano_panel_nodes::group_indicators::node_tree::{IndicatorState, Liveness};
+use sottomano_panel_nodes::group_indicators::{
+    indicator_alert::NodeAlert,
+    node_tree::{CardedNode, IndicatorState, Liveness, NodeAction},
+};
 use sottomano_surfaces::background_runtime::{background_work::source_subscription, clock::Clock};
 use sottomano_system_readings::{
     clamav_protection::{
@@ -18,8 +21,12 @@ use sottomano_system_readings::{
     },
     system_protocol_clients::dbus_desktop_buses::BusReadError,
 };
+use sottomano_toml_config::Config;
 
-use super::ClamavProtectionGroup;
+use super::{
+    ClamavProtectionGroup, ClamavProtectionMessage, protection_state::protection_look,
+    signature_freshness::freshness_look, unresolved_detections::detections_look,
+};
 
 #[derive(Debug, Clone)]
 pub enum ProtectionDelivery {
@@ -34,19 +41,109 @@ pub enum ProtectionDelivery {
 }
 
 impl ClamavProtectionGroup {
-    pub(super) fn receive_delivery(&mut self, delivery: ProtectionDelivery, clock: Clock) {
+    pub(super) fn receive_delivery(
+        &mut self,
+        delivery: ProtectionDelivery,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<ClamavProtectionMessage> {
         match delivery {
-            ProtectionDelivery::Detections(outcome) => self.detections.receive(outcome, clock),
-            ProtectionDelivery::Daemon(outcome) => self.daemon.receive(outcome, clock),
-            ProtectionDelivery::OnAccess(outcome) => self.on_access.receive(outcome, clock),
-            ProtectionDelivery::Reductions(outcome) => self.reductions.receive(outcome, clock),
-            ProtectionDelivery::Database(outcome) => self.database.receive(outcome, clock),
-            ProtectionDelivery::Updater(outcome) => self.updater.receive(outcome, clock),
-            ProtectionDelivery::ManualScan(outcome) => self.manual_scan.receive(outcome, clock),
+            ProtectionDelivery::Detections(outcome) => {
+                self.detections.receive(outcome, clock);
+                self.raised_unresolved_detections(config, clock)
+            }
+            ProtectionDelivery::Daemon(outcome) => {
+                self.daemon.receive(outcome, clock);
+                self.raised_protection_state(config, clock)
+            }
+            ProtectionDelivery::OnAccess(outcome) => {
+                self.on_access.receive(outcome, clock);
+                self.raised_protection_state(config, clock)
+            }
+            ProtectionDelivery::Reductions(outcome) => {
+                self.reductions.receive(outcome, clock);
+                self.raised_protection_state(config, clock)
+            }
+            ProtectionDelivery::Database(outcome) => {
+                self.database.receive(outcome, clock);
+                self.raised_signature_freshness(config, clock)
+            }
+            ProtectionDelivery::Updater(outcome) => {
+                self.updater.receive(outcome, clock);
+                self.raised_signature_freshness(config, clock)
+            }
+            ProtectionDelivery::ManualScan(outcome) => {
+                self.manual_scan.receive(outcome, clock);
+                NodeAction::None
+            }
             ProtectionDelivery::ScheduledScan(outcome) => {
                 self.scheduled_scan.receive(outcome, clock);
+                NodeAction::None
             }
         }
+    }
+
+    fn raised_unresolved_detections(
+        &mut self,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<ClamavProtectionMessage> {
+        if self.detections.get().is_none() {
+            return NodeAction::None;
+        }
+        let look = detections_look(&self.detections);
+        self.unresolved_detections
+            .state
+            .raised(
+                &NodeAlert::from(look),
+                &self.unresolved_detections.name(),
+                config,
+                clock,
+                &self.state,
+            )
+            .map(ClamavProtectionMessage::UnresolvedDetections)
+    }
+
+    fn raised_protection_state(
+        &mut self,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<ClamavProtectionMessage> {
+        if self.daemon.get().is_none() {
+            return NodeAction::None;
+        }
+        let look = protection_look(self.protection_readings());
+        self.protection_state
+            .state
+            .raised(
+                &NodeAlert::from(look),
+                &self.protection_state.name(),
+                config,
+                clock,
+                &self.state,
+            )
+            .map(ClamavProtectionMessage::ProtectionState)
+    }
+
+    fn raised_signature_freshness(
+        &mut self,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<ClamavProtectionMessage> {
+        if self.database.get().is_none() {
+            return NodeAction::None;
+        }
+        let look = freshness_look(self.freshness_readings());
+        self.signature_freshness
+            .state
+            .raised(
+                &NodeAlert::from(look),
+                &self.signature_freshness.name(),
+                config,
+                clock,
+                &self.state,
+            )
+            .map(ClamavProtectionMessage::SignatureFreshness)
     }
 
     fn readers_live(&self, row_state: &IndicatorState) -> bool {

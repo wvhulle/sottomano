@@ -135,6 +135,7 @@ impl PanelNode for CopilotCliSpend {
                 .map_or(Severity::Normal, |ccusage| ccusage_severity(ccusage, clock)),
             ..StatusLook::default()
         };
+        let look = self.state.recovery.shown_look(look, clock);
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())

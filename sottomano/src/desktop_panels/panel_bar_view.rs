@@ -106,6 +106,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             alerts: &self.panel_alerts.summaries,
             hover_card: &self.hover_card,
             output,
+            clock: self.clock,
             position,
             frames: self.panel_group_frames(position),
         }

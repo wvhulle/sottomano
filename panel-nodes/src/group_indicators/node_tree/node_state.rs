@@ -28,9 +28,11 @@ use sottomano_surfaces::{
     notification_toasts::ongoing_toast::ToastPanelPin,
 };
 use sottomano_toml_config::Config;
+use tokio::time::sleep;
 
 use super::{
-    BusConnectionChange, Liveness, NodeAction, NodeAlerts, NodeOpening,
+    AlertRecovery, BusConnectionChange, Liveness, NodeAction, NodeAlerts, NodeOpening,
+    alert_recovery::{RecoveryChange, RecoveryHighlight},
     node_value::AlertDeclaration,
 };
 use crate::{
@@ -85,6 +87,7 @@ pub enum NodeStateMessage {
     Addressed(NodeTarget, NodeStateChange),
     Hovered(HoverCardMessage),
     Inspected(IndicatorKey),
+    RecoveryHighlightElapsed,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -184,6 +187,7 @@ pub struct IndicatorState {
     pub pinning: IndicatorPinning,
     pub default_watch: AlertWatch,
     pub alerting: AlertDeclaration,
+    pub recovery: AlertRecovery,
 }
 
 impl From<IndicatorKey> for IndicatorState {
@@ -195,6 +199,7 @@ impl From<IndicatorKey> for IndicatorState {
             pinning: IndicatorPinning::Pinnable,
             default_watch: AlertWatch::Unwatched,
             alerting: AlertDeclaration::Undeclared,
+            recovery: AlertRecovery::default(),
         }
     }
 }
@@ -376,6 +381,7 @@ impl IndicatorState {
             | NodeStateMessage::Addressed(..)
             | NodeStateMessage::Hovered(_)
             | NodeStateMessage::Inspected(_)
+            | NodeStateMessage::RecoveryHighlightElapsed
             | NodeStateMessage::Focus(_) => NodeAction::None,
         }
     }
@@ -519,7 +525,7 @@ impl IndicatorState {
 
     #[must_use]
     pub fn raised<Message: From<NodeStateMessage> + Clone + Send + 'static>(
-        &self,
+        &mut self,
         alert: &NodeAlert<Message>,
         name: &NodeName,
         config: &Config,
@@ -527,10 +533,25 @@ impl IndicatorState {
         group: &GroupState,
     ) -> NodeAction<Message> {
         let name = Cow::from(name);
-        match self.effective_watch(group) {
+        let severity = alert.declared.severity(alert.status_look);
+        let highlight_duration = config.menus.recovery_highlight;
+        let recovery_expiry = match alert.recovery_highlight {
+            RecoveryHighlight::Unhighlighted => NodeAction::None,
+            RecoveryHighlight::Highlighted => {
+                match self.recovery.observe(severity, highlight_duration, clock) {
+                    RecoveryChange::Unchanged => NodeAction::None,
+                    RecoveryChange::JustRecovered => NodeAction::Run(Task::perform(
+                        async move { sleep(highlight_duration).await },
+                        |()| Message::from(NodeStateMessage::RecoveryHighlightElapsed),
+                    )),
+                }
+            }
+        };
+        let alerts = match self.effective_watch(group) {
             AlertWatch::Watched => NodeAction::Alerts(NodeAlerts {
                 key: self.key.clone(),
-                severity: alert.declared.severity(alert.status_look),
+                severity,
+                recovery: self.recovery,
                 panel_pin: self.toast_panel_pin(),
                 toasts: alert.declared.toast_requests(
                     name.clone(),
@@ -548,7 +569,8 @@ impl IndicatorState {
                 self.key.clone(),
                 self.toast_panel_pin(),
             )),
-        }
+        };
+        NodeAction::Batch(vec![alerts, recovery_expiry])
     }
 }
 
@@ -582,6 +604,7 @@ impl GroupState {
             | NodeStateMessage::BusConnectionChanged(_)
             | NodeStateMessage::Hovered(_)
             | NodeStateMessage::Inspected(_)
+            | NodeStateMessage::RecoveryHighlightElapsed
             | NodeStateMessage::GroupChanged => Task::none(),
             NodeStateMessage::Change(NodeStateChange::TogglePin) => {
                 self.pin = self.pin.toggled();

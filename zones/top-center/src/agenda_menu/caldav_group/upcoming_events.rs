@@ -292,6 +292,7 @@ impl UpcomingEvents {
             Some(events) => upcoming_events_state(events, clock),
             None => StatusLook::default(),
         };
+        let look = self.state.recovery.shown_look(look, clock);
         status_glyph(
             UPCOMING_EVENT_LIST_FALLBACK_GLYPH,
             look,

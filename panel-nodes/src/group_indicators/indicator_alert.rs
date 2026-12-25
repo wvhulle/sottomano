@@ -21,6 +21,8 @@ use sottomano_system_readings::{
 };
 use sottomano_toml_config::severity::{Crossing, Severity, SeverityLimits};
 
+use super::node_tree::RecoveryHighlight;
+
 pub struct DeclaredToasts<Message> {
     pub limit_lines: Vec<LimitLine>,
     pub alerts: IndicatorAlerts,
@@ -123,6 +125,7 @@ impl<Message: Clone> DeclaredToasts<Message> {
 pub struct NodeAlert<Message> {
     pub status_look: StatusLook,
     pub declared: DeclaredToasts<Message>,
+    pub recovery_highlight: RecoveryHighlight,
 }
 
 impl<Message> Default for NodeAlert<Message> {
@@ -136,6 +139,7 @@ impl<Message> From<StatusLook> for NodeAlert<Message> {
         Self {
             status_look,
             declared: DeclaredToasts::default(),
+            recovery_highlight: RecoveryHighlight::default(),
         }
     }
 }
@@ -158,6 +162,14 @@ impl<Message> NodeAlert<Message> {
         show: impl Fn(&Measure) -> String,
     ) -> Self {
         Self::from(crossing.severity(measured, limits)).limited_by(crossing, limits, show)
+    }
+
+    #[must_use]
+    pub fn without_recovery_highlight(self) -> Self {
+        Self {
+            recovery_highlight: RecoveryHighlight::Unhighlighted,
+            ..self
+        }
     }
 
     #[must_use]

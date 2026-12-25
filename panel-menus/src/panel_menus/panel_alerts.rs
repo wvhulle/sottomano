@@ -45,6 +45,7 @@ impl PanelAlerts {
             alerts.key,
             RowAlertSummary {
                 severity: alerts.severity,
+                recovery: alerts.recovery,
                 lines: alerts.lines,
             },
         );

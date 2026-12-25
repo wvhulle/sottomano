@@ -198,7 +198,10 @@ impl PanelNode for CoredumpLog {
             )
         }
 
-        let look = self.status_look(clock.wall);
+        let look = self
+            .state
+            .recovery
+            .shown_look(self.status_look(clock.wall), clock);
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => self
                 .gestures(config, ())

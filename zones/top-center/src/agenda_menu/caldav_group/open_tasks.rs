@@ -234,6 +234,7 @@ impl OpenTasks {
             },
             ..StatusLook::default()
         };
+        let look = self.state.recovery.shown_look(look, clock);
         status_glyph(
             IconGlyph::from(Phosphor::ListChecks(Weight::Regular)),
             look,

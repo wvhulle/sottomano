@@ -36,17 +36,13 @@ use sottomano_system_readings::{
         notulist_dbus_pipeline_activity::{NotulistPipeline, NotulistPipelineSource},
     },
 };
-use sottomano_toml_config::{Config, severity::Severity};
+use sottomano_toml_config::Config;
 
 const PIPELINE_IDLE_GLYPH: Phosphor = Phosphor::Pulse(Weight::Regular);
 
 fn stage_look(stage: PipelineStage) -> StatusLook {
     match stage {
-        PipelineStage::Idle => StatusLook::default(),
-        PipelineStage::Capturing => StatusLook {
-            severity: Severity::Good,
-            ..StatusLook::default()
-        },
+        PipelineStage::Idle | PipelineStage::Capturing => StatusLook::default(),
         PipelineStage::Gating
         | PipelineStage::DetectingLanguage
         | PipelineStage::Decoding

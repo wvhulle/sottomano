@@ -27,6 +27,16 @@ The recordings use fixtures, so the numbers are made up.
 | Press | pin on a group row or indicator | Puts it on the panel next to its menu icon. |
 | Press | unpin in a pinned popup | Returns it to the menu. |
 
+## Colours
+
+| Colour of an indicator | Meaning |
+|---|---|
+| Red | It has a problem. |
+| Yellow | It has a warning, or is busy changing state. |
+| Green | Its problem just cleared; it returns to normal after `menus.recovery_highlight`. |
+
+A menu icon takes the most serious colour of the indicators in it whose bell is on.
+
 ## Menus from the keyboard
 
 | Keys | Effect |

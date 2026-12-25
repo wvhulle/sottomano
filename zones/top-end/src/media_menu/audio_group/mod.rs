@@ -268,7 +268,7 @@ impl AudioGroup {
             .update(ControlMessage::Level(peaks.input));
     }
 
-    fn raised_levels(&self, config: &Config, clock: Clock) -> NodeAction<AudioMessage> {
+    fn raised_levels(&mut self, config: &Config, clock: Clock) -> NodeAction<AudioMessage> {
         NodeAction::Batch(vec![
             self.speaker
                 .state

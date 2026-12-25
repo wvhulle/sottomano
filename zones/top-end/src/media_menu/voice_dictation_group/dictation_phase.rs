@@ -207,13 +207,9 @@ impl From<NodeStateMessage> for DictationPhaseMessage {
 
 const fn phase_look(phase: &DictationPhase) -> StatusLook {
     match phase {
-        DictationPhase::Idle => StatusLook {
+        DictationPhase::Idle | DictationPhase::Listening => StatusLook {
             activity: Activity::On,
             severity: Severity::Normal,
-        },
-        DictationPhase::Listening => StatusLook {
-            activity: Activity::On,
-            severity: Severity::Good,
         },
         DictationPhase::LoadingModel
         | DictationPhase::OpeningMicrophone

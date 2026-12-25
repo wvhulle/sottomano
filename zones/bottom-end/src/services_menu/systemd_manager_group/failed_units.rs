@@ -197,12 +197,12 @@ impl PanelNode for FailedUnitsRow {
     fn view<'node>(
         &'node self,
         config: &'node Config,
-        _clock: Clock,
+        clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
         parent_state: Self::ParentState<'node>,
     ) -> Element<'node, FailedUnitsMessage> {
-        let look = self.status_look();
+        let look = self.state.recovery.shown_look(self.status_look(), clock);
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => self
                 .gestures(config, ())

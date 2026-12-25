@@ -39,12 +39,14 @@ pub struct UnresolvedDetectionCount {
 
 fn detections_severity(open_detections: &OpenDetections) -> Severity {
     match open_detections.detections.len() {
-        0 => Severity::Good,
+        0 => Severity::Normal,
         _ => Severity::Critical,
     }
 }
 
-fn detections_look(open_detections: &LatestSourceValue<OpenDetectionsSource>) -> StatusLook {
+pub(super) fn detections_look(
+    open_detections: &LatestSourceValue<OpenDetectionsSource>,
+) -> StatusLook {
     match NodeValue::from(open_detections) {
         NodeValue::Fresh(detections) | NodeValue::Stale(detections) => StatusLook {
             severity: detections_severity(detections),
@@ -100,7 +102,7 @@ impl PanelNode for UnresolvedDetectionCount {
     fn view<'node>(
         &'node self,
         config: &'node Config,
-        _clock: Clock,
+        clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
         parent_state: Self::ParentState<'node>,
@@ -108,15 +110,19 @@ impl PanelNode for UnresolvedDetectionCount {
         fn value_view<'node>(
             config: &'node Config,
             open_detections: &'node LatestSourceValue<OpenDetectionsSource>,
+            look: ShownLook,
         ) -> Element<'node, NodeStateMessage> {
-            NodeValue::from(open_detections).view(config, |detections| {
+            NodeValue::from(open_detections).view(config, move |detections| {
                 panel_figures(&config.theme.font, detections.detections.len().to_string())
-                    .style(detections_look(open_detections).text_style())
+                    .style(look.text_style())
                     .into()
             })
         }
 
-        let look = detections_look(from_parent);
+        let look = self
+            .state
+            .recovery
+            .shown_look(detections_look(from_parent), clock);
         let icon_view = move || {
             status_glyph(
                 Phosphor::Virus(Weight::Regular).into(),
@@ -128,7 +134,7 @@ impl PanelNode for UnresolvedDetectionCount {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view())
-                    .value(value_view(config, from_parent))
+                    .value(value_view(config, from_parent, look))
                     .toggles(self.state.toggles(config, parent_state)),
             )
             .view(layout, menu_metrics(config)),
@@ -139,7 +145,7 @@ impl PanelNode for UnresolvedDetectionCount {
                 look,
             ))
             .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => value_view(config, from_parent),
+            DrawPlacement::Handle(_) => value_view(config, from_parent, look),
         }
     }
 

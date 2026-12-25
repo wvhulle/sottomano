@@ -124,6 +124,7 @@ impl BcachefsMember {
         &self,
         config: &Config,
         space: &LatestSourceValue<DiskSpaceOccupancySource>,
+        clock: Clock,
     ) -> Element<'node, NodeStateMessage> {
         let look = match self.device(space) {
             Some(device) => StatusLook {
@@ -132,6 +133,7 @@ impl BcachefsMember {
             },
             None => StatusLook::default(),
         };
+        let look = self.state.recovery.shown_look(look, clock);
 
         IconGlyph::from(Phosphor::HardDrives(Weight::Regular))
             .view(config.theme.font.icon_size_px, look.glyph_color())
@@ -164,7 +166,7 @@ impl PanelNode for BcachefsMember {
     fn view<'node>(
         &'node self,
         config: &'node Config,
-        _clock: Clock,
+        clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
         parent_state: Self::ParentState<'node>,
@@ -172,12 +174,12 @@ impl PanelNode for BcachefsMember {
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config, from_parent))
+                    .icon(move |_engagement| self.icon_view(config, from_parent, clock))
                     .value(self.value_view(config, from_parent))
                     .toggles(self.state.toggles(config, parent_state)),
             )
             .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config, from_parent))
+            DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config, from_parent, clock))
                 .value(self.value_view(config, from_parent))
                 .view(&self.state, parent_state, config),
             DrawPlacement::Handle(_) => self.value_view(config, from_parent),

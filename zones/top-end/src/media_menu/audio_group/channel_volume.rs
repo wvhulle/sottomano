@@ -99,6 +99,7 @@ impl ChannelVolume {
     #[must_use]
     pub fn alert(&self, config: &Config) -> NodeAlert<ChannelVolumeMessage> {
         NodeAlert::from(self.slider.shown_status_look(config))
+            .without_recovery_highlight()
             .with_change_notice(self.slider.change_notice(config))
     }
 

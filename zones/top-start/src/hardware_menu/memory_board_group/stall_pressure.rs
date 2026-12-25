@@ -102,7 +102,11 @@ impl From<NodeStateMessage> for StallPressureMessage {
 }
 
 impl StallPressure {
-    fn icon_view<'node>(&self, config: &Config) -> Element<'node, StallPressureMessage> {
+    fn icon_view<'node>(
+        &self,
+        config: &Config,
+        clock: Clock,
+    ) -> Element<'node, StallPressureMessage> {
         let look = match self.pressure.get() {
             Some(pressure) => StatusLook {
                 severity: stall_level(pressure),
@@ -110,6 +114,7 @@ impl StallPressure {
             },
             None => StatusLook::default(),
         };
+        let look = self.state.recovery.shown_look(look, clock);
 
         IconGlyph::from(Phosphor::Gauge(Weight::Regular))
             .view(config.theme.font.icon_size_px, look.glyph_color())
@@ -137,7 +142,7 @@ impl PanelNode for StallPressure {
     fn view<'node>(
         &'node self,
         config: &'node Config,
-        _clock: Clock,
+        clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
         parent_state: Self::ParentState<'node>,
@@ -145,12 +150,12 @@ impl PanelNode for StallPressure {
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config))
+                    .icon(move |_engagement| self.icon_view(config, clock))
                     .value(self.value_view(config))
                     .toggles(self.state.toggles(config, parent_state)),
             )
             .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config))
+            DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config, clock))
                 .value(self.value_view(config))
                 .view(&self.state, parent_state, config),
             DrawPlacement::Handle(_) => self.value_view(config),

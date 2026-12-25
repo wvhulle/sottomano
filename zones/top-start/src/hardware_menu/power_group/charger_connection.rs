@@ -8,7 +8,6 @@ use sottomano_surfaces::{
 use sottomano_system_readings::battery_power_profiles::upower_battery_state::{
     Battery, ChargeStatus,
 };
-use sottomano_toml_config::severity::Severity;
 use uom::si::{f64::Ratio, ratio::percent};
 
 const FULL_LEVEL_PERCENT: f64 = 80.0;
@@ -64,10 +63,7 @@ impl ChargerConnection {
     #[must_use]
     pub fn status_look(self, unplugged_state: StatusLook) -> StatusLook {
         if self.feeds_from_charger() {
-            StatusLook {
-                severity: Severity::Good,
-                ..StatusLook::default()
-            }
+            StatusLook::default()
         } else {
             unplugged_state
         }

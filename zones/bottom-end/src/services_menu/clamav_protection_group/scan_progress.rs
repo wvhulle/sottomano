@@ -41,7 +41,7 @@ pub struct ScanProgressIndicator {
 
 fn threat_severity(threats: ThreatCount) -> Severity {
     match u64::from(threats) {
-        0 => Severity::Good,
+        0 => Severity::Normal,
         _ => Severity::Critical,
     }
 }

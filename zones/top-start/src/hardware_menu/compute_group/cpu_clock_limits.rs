@@ -109,7 +109,7 @@ impl PanelNode for CpuClockLimits {
     fn view<'node>(
         &'node self,
         config: &'node Config,
-        _clock: Clock,
+        clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
         parent_state: Self::ParentState<'node>,
@@ -137,6 +137,8 @@ impl PanelNode for CpuClockLimits {
         fn icon_view<'node>(
             config: &Config,
             cpu_clock: &LatestSourceValue<CpuClockSource>,
+            state: &IndicatorState,
+            clock: Clock,
         ) -> Element<'node, NodeStateMessage> {
             let look = match cpu_clock.get() {
                 Some(cpu_clock) if cpu_clock.limited_cores() > 0 => StatusLook {
@@ -148,6 +150,7 @@ impl PanelNode for CpuClockLimits {
                 },
                 Some(_) | None => StatusLook::default(),
             };
+            let look = state.recovery.shown_look(look, clock);
 
             IconGlyph::from(Phosphor::Gauge(Weight::Regular))
                 .view(config.theme.font.icon_size_px, look.glyph_color())
@@ -156,14 +159,16 @@ impl PanelNode for CpuClockLimits {
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| icon_view(config, from_parent))
+                    .icon(move |_engagement| icon_view(config, from_parent, &self.state, clock))
                     .value(value_view(config, from_parent))
                     .toggles(self.state.toggles(config, parent_state)),
             )
             .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(icon_view(config, from_parent))
-                .value(value_view(config, from_parent))
-                .view(&self.state, parent_state, config),
+            DrawPlacement::PanelItem => {
+                PanelItem::new(icon_view(config, from_parent, &self.state, clock))
+                    .value(value_view(config, from_parent))
+                    .view(&self.state, parent_state, config)
+            }
             DrawPlacement::Handle(_) => value_view(config, from_parent),
         }
     }

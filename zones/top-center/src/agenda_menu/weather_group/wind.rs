@@ -65,7 +65,7 @@ impl From<NodeStateMessage> for WindForceMessage {
 }
 
 impl WindForce {
-    fn icon_view<'node>(&self, config: &Config) -> Element<'node, WindForceMessage> {
+    fn icon_view<'node>(&self, config: &Config, clock: Clock) -> Element<'node, WindForceMessage> {
         let look = StatusLook {
             severity: match self.wind.get() {
                 Some(wind) => wind_severity(wind),
@@ -73,6 +73,7 @@ impl WindForce {
             },
             ..StatusLook::default()
         };
+        let look = self.state.recovery.shown_look(look, clock);
         status_glyph(
             IconGlyph::from(WeatherIcon::StrongWind),
             look,
@@ -99,7 +100,7 @@ impl PanelNode for WindForce {
     fn view<'node>(
         &'node self,
         config: &'node Config,
-        _clock: Clock,
+        clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
         parent_state: Self::ParentState<'node>,
@@ -107,12 +108,12 @@ impl PanelNode for WindForce {
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config))
+                    .icon(move |_engagement| self.icon_view(config, clock))
                     .value(self.value_view(config))
                     .toggles(self.state.toggles(config, parent_state)),
             )
             .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config))
+            DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config, clock))
                 .value(self.value_view(config))
                 .view(&self.state, parent_state, config),
             DrawPlacement::Handle(_) => self.value_view(config),

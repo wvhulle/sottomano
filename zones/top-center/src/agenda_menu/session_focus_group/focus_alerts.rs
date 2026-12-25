@@ -32,7 +32,7 @@ pub(super) fn break_action_buttons() -> [OngoingToastActionButton<FocusAlertMess
 
 impl SessionFocusGroup {
     pub(super) fn raised_alerts(
-        &self,
+        &mut self,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<SessionFocusMessage> {

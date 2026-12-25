@@ -33,7 +33,7 @@ impl FilesystemCard {
                 &self.state,
             )
             .map(FilesystemMessage::FilesystemSpace);
-        let property_alerts = self.properties.iter().filter_map(|mounted_property| {
+        let property_alerts = self.properties.iter_mut().filter_map(|mounted_property| {
             let alert = mounted_property.property_alert(usage, config)?;
             let property = mounted_property.property;
             Some(

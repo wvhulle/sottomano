@@ -41,7 +41,7 @@ use sottomano_system_readings::{
         mpris_players::Media,
     },
 };
-use sottomano_toml_config::{Config, severity::Severity};
+use sottomano_toml_config::Config;
 
 use self::karaoke_lyric_line::{INSTRUMENTAL_BREAK_MARK, KaraokeLyricLine, PlaybackPosition};
 use super::player_group::PlayerRowFromParent;
@@ -192,11 +192,7 @@ impl PanelNode for TrackLyricLine {
                 },
                 &config.theme.font,
                 KaraokeColors {
-                    sung: StatusLook {
-                        severity: Severity::Good,
-                        ..StatusLook::default()
-                    }
-                    .glyph_color(),
+                    sung: StatusLook::default().glyph_color(),
                     unsung: StatusLook {
                         activity: Activity::Off,
                         ..StatusLook::default()

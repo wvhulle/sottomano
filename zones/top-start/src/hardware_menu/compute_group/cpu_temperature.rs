@@ -282,7 +282,7 @@ impl PanelNode for CpuTemperature {
     fn view<'node>(
         &'node self,
         config: &'node Config,
-        _clock: Clock,
+        clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
         parent_state: Self::ParentState<'node>,
@@ -299,6 +299,8 @@ impl PanelNode for CpuTemperature {
         fn icon_view<'node>(
             config: &Config,
             temperature: &LatestSourceValue<CpuTemperatureSource>,
+            state: &IndicatorState,
+            clock: Clock,
         ) -> Element<'node, CpuTemperatureMessage> {
             let look = match temperature.get() {
                 Some(temperature) => StatusLook {
@@ -307,6 +309,7 @@ impl PanelNode for CpuTemperature {
                 },
                 None => StatusLook::default(),
             };
+            let look = state.recovery.shown_look(look, clock);
 
             IconGlyph::from(CPU_TEMPERATURE_GLYPH)
                 .view(config.theme.font.icon_size_px, look.glyph_color())
@@ -315,14 +318,21 @@ impl PanelNode for CpuTemperature {
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| icon_view(config, from_parent.temperature))
+                    .icon(move |_engagement| {
+                        icon_view(config, from_parent.temperature, &self.state, clock)
+                    })
                     .value(value_view(config, from_parent.temperature))
                     .toggles(self.state.toggles(config, parent_state)),
             )
             .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(icon_view(config, from_parent.temperature))
-                .value(value_view(config, from_parent.temperature))
-                .view(&self.state, parent_state, config),
+            DrawPlacement::PanelItem => PanelItem::new(icon_view(
+                config,
+                from_parent.temperature,
+                &self.state,
+                clock,
+            ))
+            .value(value_view(config, from_parent.temperature))
+            .view(&self.state, parent_state, config),
             DrawPlacement::Handle(_) => value_view(config, from_parent.temperature),
         }
     }

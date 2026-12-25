@@ -58,7 +58,7 @@ impl From<NodeStateMessage> for CpuLoadMessage {
 }
 
 impl CpuLoad {
-    fn icon_view<'node>(&self, config: &Config) -> Element<'node, CpuLoadMessage> {
+    fn icon_view<'node>(&self, config: &Config, clock: Clock) -> Element<'node, CpuLoadMessage> {
         let look = match self.usage.get() {
             Some(usage) => StatusLook {
                 severity: busy_level(usage.busy, config.panel_menus.hardware.compute.cpu_load),
@@ -66,18 +66,29 @@ impl CpuLoad {
             },
             None => StatusLook::default(),
         };
+        let look = self.state.recovery.shown_look(look, clock);
 
         IconGlyph::from(CPU_LOAD_GLYPH).view(config.theme.font.icon_size_px, look.glyph_color())
     }
 
-    fn value_view<'node>(&'node self, config: &'node Config) -> Element<'node, CpuLoadMessage> {
-        NodeValue::from(&self.usage).view(config, |usage| {
+    fn value_view<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+    ) -> Element<'node, CpuLoadMessage> {
+        NodeValue::from(&self.usage).view(config, move |usage| {
             Gauge::new(
                 usage.busy,
-                StatusLook {
-                    severity: busy_level(usage.busy, config.panel_menus.hardware.compute.cpu_load),
-                    ..StatusLook::default()
-                },
+                self.state.recovery.shown_look(
+                    StatusLook {
+                        severity: busy_level(
+                            usage.busy,
+                            config.panel_menus.hardware.compute.cpu_load,
+                        ),
+                        ..StatusLook::default()
+                    },
+                    clock,
+                ),
                 config.theme.font.icon_size_px,
                 config.theme.line_widths.fill_gauges,
             )
@@ -94,7 +105,7 @@ impl PanelNode for CpuLoad {
     fn view<'node>(
         &'node self,
         config: &'node Config,
-        _clock: Clock,
+        clock: Clock,
         placement: DrawPlacement,
         (): Self::FromParent<'node>,
         parent_state: Self::ParentState<'node>,
@@ -102,15 +113,15 @@ impl PanelNode for CpuLoad {
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config))
-                    .value(self.value_view(config))
+                    .icon(move |_engagement| self.icon_view(config, clock))
+                    .value(self.value_view(config, clock))
                     .toggles(self.state.toggles(config, parent_state)),
             )
             .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config))
-                .value(self.value_view(config))
+            DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config, clock))
+                .value(self.value_view(config, clock))
                 .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => self.value_view(config),
+            DrawPlacement::Handle(_) => self.value_view(config, clock),
         }
     }
 

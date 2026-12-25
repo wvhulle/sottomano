@@ -179,10 +179,11 @@ impl AllergenLevel {
         &self,
         config: &Config,
         pollen: &LatestSourceValue<PollenForecastSource>,
+        clock: Clock,
     ) -> Element<'node, NodeStateMessage> {
         status_glyph(
             allergen_glyph(self.allergen),
-            self.look(pollen),
+            self.state.recovery.shown_look(self.look(pollen), clock),
             config.theme.font.icon_size_px,
         )
     }
@@ -191,11 +192,12 @@ impl AllergenLevel {
         &'node self,
         config: &'node Config,
         pollen: &'node LatestSourceValue<PollenForecastSource>,
+        clock: Clock,
     ) -> Element<'node, NodeStateMessage> {
-        NodeValue::from(pollen).view(config, |_| match self.concentration(pollen) {
+        NodeValue::from(pollen).view(config, move |_| match self.concentration(pollen) {
             Some(concentration) => Gauge::new(
                 allergen_gauge_fill(concentration),
-                self.look(pollen),
+                self.state.recovery.shown_look(self.look(pollen), clock),
                 config.theme.font.icon_size_px,
                 config.theme.line_widths.fill_gauges,
             )
@@ -213,7 +215,7 @@ impl PanelNode for AllergenLevel {
     fn view<'node>(
         &'node self,
         config: &'node Config,
-        _clock: Clock,
+        clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
         parent_state: Self::ParentState<'node>,
@@ -221,15 +223,15 @@ impl PanelNode for AllergenLevel {
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config, from_parent))
-                    .value(self.value_view(config, from_parent))
+                    .icon(move |_engagement| self.icon_view(config, from_parent, clock))
+                    .value(self.value_view(config, from_parent, clock))
                     .toggles(self.state.toggles(config, parent_state)),
             )
             .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config, from_parent))
-                .value(self.value_view(config, from_parent))
+            DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config, from_parent, clock))
+                .value(self.value_view(config, from_parent, clock))
                 .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => self.value_view(config, from_parent),
+            DrawPlacement::Handle(_) => self.value_view(config, from_parent, clock),
         }
     }
 

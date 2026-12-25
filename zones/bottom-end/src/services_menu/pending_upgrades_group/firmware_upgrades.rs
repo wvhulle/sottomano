@@ -176,7 +176,7 @@ impl PanelNode for FirmwareUpgrades {
     fn view<'node>(
         &'node self,
         config: &'node Config,
-        _clock: Clock,
+        clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
         parent_state: Self::ParentState<'node>,
@@ -204,6 +204,7 @@ impl PanelNode for FirmwareUpgrades {
             .map_or_else(StatusLook::default, |upgrades| {
                 firmware_upgrades_state(upgrades)
             });
+        let look = self.state.recovery.shown_look(look, clock);
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => self
                 .gestures(config, from_parent)

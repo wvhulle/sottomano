@@ -65,7 +65,8 @@ fn database_severity(database_reading: DatabaseReading) -> Severity {
         DatabaseReading::Built(DatabaseBuild {
             age: DatabaseAge::Fresh,
             ..
-        }) => Severity::Good,
+        })
+        | DatabaseReading::AgeUndetermined => Severity::Normal,
         DatabaseReading::Built(DatabaseBuild {
             age: DatabaseAge::Aging,
             ..
@@ -75,7 +76,6 @@ fn database_severity(database_reading: DatabaseReading) -> Severity {
             ..
         })
         | DatabaseReading::Missing => Severity::Critical,
-        DatabaseReading::AgeUndetermined => Severity::Normal,
     }
 }
 
@@ -89,12 +89,12 @@ fn updater_text(updater_state: UpdaterState) -> &'static str {
 
 fn updater_severity(updater_state: UpdaterState) -> Severity {
     match updater_state {
-        UpdaterState::Healthy => Severity::Good,
+        UpdaterState::Healthy => Severity::Normal,
         UpdaterState::Failing | UpdaterState::NotSetUp => Severity::Warning,
     }
 }
 
-fn freshness_look(readings: FreshnessReadings) -> StatusLook {
+pub(super) fn freshness_look(readings: FreshnessReadings) -> StatusLook {
     match NodeValue::from(readings.database) {
         NodeValue::Fresh(database_reading) | NodeValue::Stale(database_reading) => StatusLook {
             severity: database_severity(*database_reading).max(
@@ -152,8 +152,9 @@ impl PanelNode for SignatureFreshnessIndicator {
             config: &'node Config,
             clock: Clock,
             readings: FreshnessReadings<'node>,
+            look: ShownLook,
         ) -> Element<'node, NodeStateMessage> {
-            NodeValue::from(readings.database).view(config, |database_reading| {
+            NodeValue::from(readings.database).view(config, move |database_reading| {
                 panel_text(
                     &config.theme.font,
                     match database_reading {
@@ -167,12 +168,15 @@ impl PanelNode for SignatureFreshnessIndicator {
                         }
                     },
                 )
-                .style(freshness_look(readings).text_style())
+                .style(look.text_style())
                 .into()
             })
         }
 
-        let look = freshness_look(from_parent);
+        let look = self
+            .state
+            .recovery
+            .shown_look(freshness_look(from_parent), clock);
         let icon_view = move || {
             status_glyph(
                 Phosphor::Database(Weight::Regular).into(),
@@ -184,18 +188,18 @@ impl PanelNode for SignatureFreshnessIndicator {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view())
-                    .value(value_view(config, clock, from_parent))
+                    .value(value_view(config, clock, from_parent, look))
                     .toggles(self.state.toggles(config, parent_state)),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(
-                row![icon_view(), value_view(config, clock, from_parent)]
+                row![icon_view(), value_view(config, clock, from_parent, look)]
                     .spacing(config.theme.spacing.item_gap)
                     .align_y(Alignment::Center)
                     .into(),
             )
             .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => value_view(config, clock, from_parent),
+            DrawPlacement::Handle(_) => value_view(config, clock, from_parent, look),
         }
     }
 

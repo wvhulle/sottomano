@@ -65,18 +65,22 @@ impl InternetRoundTrip {
     fn value_view<'node>(
         &'node self,
         config: &'node Config,
+        clock: Clock,
     ) -> Element<'node, InternetRoundTripMessage> {
-        NodeValue::from(&self.latency).view(config, |latency| {
+        NodeValue::from(&self.latency).view(config, move |latency| {
             match latency.window.median_round_trip() {
                 Some(round_trip) => Gauge::new(
                     Ratio::new::<ratio>(fraction_of_scale(round_trip)),
-                    StatusLook {
-                        severity: probe_window_severity(
-                            &latency.window,
-                            config.panel_menus.network.reachability.latency,
-                        ),
-                        ..StatusLook::default()
-                    },
+                    self.state.recovery.shown_look(
+                        StatusLook {
+                            severity: probe_window_severity(
+                                &latency.window,
+                                config.panel_menus.network.reachability.latency,
+                            ),
+                            ..StatusLook::default()
+                        },
+                        clock,
+                    ),
                     config.theme.font.icon_size_px,
                     config.theme.line_widths.fill_gauges,
                 )
@@ -95,7 +99,7 @@ impl PanelNode for InternetRoundTrip {
     fn view<'node>(
         &'node self,
         config: &'node Config,
-        _clock: Clock,
+        clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
         parent_state: Self::ParentState<'node>,
@@ -109,14 +113,14 @@ impl PanelNode for InternetRoundTrip {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config))
-                    .value(self.value_view(config))
+                    .value(self.value_view(config, clock))
                     .toggles(self.state.toggles(config, parent_state)),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(icon_view(config))
-                .value(self.value_view(config))
+                .value(self.value_view(config, clock))
                 .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => self.value_view(config),
+            DrawPlacement::Handle(_) => self.value_view(config, clock),
         }
     }
 

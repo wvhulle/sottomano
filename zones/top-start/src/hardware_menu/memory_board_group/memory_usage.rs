@@ -120,7 +120,11 @@ impl From<NodeStateMessage> for MemoryUsageMessage {
 }
 
 impl MemoryUsage {
-    fn icon_view<'node>(&self, config: &Config) -> Element<'node, MemoryUsageMessage> {
+    fn icon_view<'node>(
+        &self,
+        config: &Config,
+        clock: Clock,
+    ) -> Element<'node, MemoryUsageMessage> {
         let look = match self.memory.get() {
             Some(memory) => StatusLook {
                 severity: Crossing::Above.severity(
@@ -131,6 +135,7 @@ impl MemoryUsage {
             },
             None => StatusLook::default(),
         };
+        let look = self.state.recovery.shown_look(look, clock);
 
         IconGlyph::from(Phosphor::Memory(Weight::Regular))
             .view(config.theme.font.icon_size_px, look.glyph_color())
@@ -140,17 +145,21 @@ impl MemoryUsage {
     pub fn value_view<'node, Message: 'node>(
         &'node self,
         config: &'node Config,
+        clock: Clock,
     ) -> Element<'node, Message> {
-        NodeValue::from(&self.memory).view(config, |memory| {
+        NodeValue::from(&self.memory).view(config, move |memory| {
             Gauge::new(
                 percent_fill(memory.percent()),
-                StatusLook {
-                    severity: Crossing::Above.severity(
-                        &percent_fill(memory.percent()),
-                        &config.panel_menus.hardware.memory.ram_used.converted(),
-                    ),
-                    ..StatusLook::default()
-                },
+                self.state.recovery.shown_look(
+                    StatusLook {
+                        severity: Crossing::Above.severity(
+                            &percent_fill(memory.percent()),
+                            &config.panel_menus.hardware.memory.ram_used.converted(),
+                        ),
+                        ..StatusLook::default()
+                    },
+                    clock,
+                ),
                 config.theme.font.icon_size_px,
                 config.theme.line_widths.fill_gauges,
             )
@@ -167,7 +176,7 @@ impl PanelNode for MemoryUsage {
     fn view<'node>(
         &'node self,
         config: &'node Config,
-        _clock: Clock,
+        clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
         parent_state: Self::ParentState<'node>,
@@ -175,15 +184,15 @@ impl PanelNode for MemoryUsage {
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config))
-                    .value(self.value_view(config))
+                    .icon(move |_engagement| self.icon_view(config, clock))
+                    .value(self.value_view(config, clock))
                     .toggles(self.state.toggles(config, parent_state)),
             )
             .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config))
-                .value(self.value_view(config))
+            DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config, clock))
+                .value(self.value_view(config, clock))
                 .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => self.value_view(config),
+            DrawPlacement::Handle(_) => self.value_view(config, clock),
         }
     }
 

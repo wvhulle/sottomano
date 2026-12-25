@@ -291,7 +291,7 @@ impl PanelNode for ReachabilityGroup {
                     .then(|| {
                         PanelItem::new(
                             self.uplink_state
-                                .icon_view(config)
+                                .icon_view(config, clock)
                                 .map(ReachabilityMessage::UplinkState),
                         )
                         .value(

@@ -111,13 +111,17 @@ impl OutputProblems {
         }
     }
 
-    fn icon_view<'node>(&self, config: &Config) -> Element<'node, OutputProblemsMessage> {
+    fn icon_view<'node>(
+        &self,
+        config: &Config,
+        clock: Clock,
+    ) -> Element<'node, OutputProblemsMessage> {
         let size = config.theme.font.icon_size_px;
         let glyph = IconGlyph::from(OUTPUT_PROBLEMS_GLYPH);
         let Some(output) = self.problems.get() else {
             return glyph.view(size, text_color);
         };
-        let look = problems_look(output);
+        let look = self.state.recovery.shown_look(problems_look(output), clock);
         let badge = match output.problems.len() {
             0 | 1 => ReadoutBadge::Unbadged,
             count => ReadoutBadge::Counted(count),
@@ -141,7 +145,7 @@ impl PanelNode for OutputProblems {
     fn view<'node>(
         &'node self,
         config: &'node Config,
-        _clock: Clock,
+        clock: Clock,
         placement: DrawPlacement,
         _from_parent: Self::FromParent<'node>,
         parent_state: Self::ParentState<'node>,
@@ -149,12 +153,12 @@ impl PanelNode for OutputProblems {
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config))
+                    .icon(move |_engagement| self.icon_view(config, clock))
                     .value(self.value_view(config))
                     .toggles(self.state.toggles(config, parent_state)),
             )
             .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config))
+            DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config, clock))
                 .value(self.value_view(config))
                 .view(&self.state, parent_state, config),
             DrawPlacement::Handle(_) => self.value_view(config),

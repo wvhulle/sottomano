@@ -256,7 +256,7 @@ impl PanelNode for DailyTotals {
     fn view<'node>(
         &'node self,
         config: &'node Config,
-        _clock: Clock,
+        clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
         parent_state: Self::ParentState<'node>,
@@ -264,11 +264,12 @@ impl PanelNode for DailyTotals {
         fn value_view<'node>(
             config: &Config,
             totals: &DailyTotalsGauge,
+            look: ShownLook,
         ) -> Element<'node, NodeStateMessage> {
             if let Some(quota) = totals.worst() {
                 Gauge::new(
                     quota.used,
-                    totals.look(),
+                    look,
                     config.theme.font.icon_size_px,
                     config.theme.line_widths.fill_gauges,
                 )
@@ -289,30 +290,28 @@ impl PanelNode for DailyTotals {
             }
         }
 
-        fn icon_view<'node>(
-            config: &Config,
-            totals: &DailyTotalsGauge,
-        ) -> Element<'node, NodeStateMessage> {
+        fn icon_view<'node>(config: &Config, look: ShownLook) -> Element<'node, NodeStateMessage> {
             status_glyph(
                 Phosphor::HourglassMedium(Weight::Regular).into(),
-                totals.look(),
+                look,
                 config.theme.font.icon_size_px,
             )
         }
 
         let totals = &from_parent.daily_totals;
+        let look = self.state.recovery.shown_look(totals.look(), clock);
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| icon_view(config, totals))
-                    .value(value_view(config, totals))
+                    .icon(move |_engagement| icon_view(config, look))
+                    .value(value_view(config, totals, look))
                     .toggles(self.state.toggles(config, parent_state)),
             )
             .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(icon_view(config, totals))
-                .value(value_view(config, totals))
+            DrawPlacement::PanelItem => PanelItem::new(icon_view(config, look))
+                .value(value_view(config, totals, look))
                 .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => value_view(config, totals),
+            DrawPlacement::Handle(_) => value_view(config, totals, look),
         }
     }
 

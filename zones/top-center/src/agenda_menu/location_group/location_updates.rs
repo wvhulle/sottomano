@@ -146,7 +146,7 @@ impl PanelNode for LocationUpdates {
     fn view<'node>(
         &'node self,
         config: &'node Config,
-        _clock: Clock,
+        clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
         parent_state: Self::ParentState<'node>,
@@ -169,11 +169,14 @@ impl PanelNode for LocationUpdates {
         fn icon_view<'node>(
             config: &Config,
             location: &LatestSourceValue<LocationUpdateSource>,
+            state: &IndicatorState,
+            clock: Clock,
         ) -> Element<'node, NodeStateMessage> {
             let look = match location.get() {
                 Some(fix) => update_status_look(fix.update_status),
                 None => StatusLook::default(),
             };
+            let look = state.recovery.shown_look(look, clock);
             status_glyph(
                 Phosphor::ArrowsClockwise(Weight::Regular).into(),
                 look,
@@ -184,14 +187,16 @@ impl PanelNode for LocationUpdates {
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| icon_view(config, from_parent))
+                    .icon(move |_engagement| icon_view(config, from_parent, &self.state, clock))
                     .value(value_view(config, from_parent))
                     .toggles(self.state.toggles(config, parent_state)),
             )
             .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(icon_view(config, from_parent))
-                .value(value_view(config, from_parent))
-                .view(&self.state, parent_state, config),
+            DrawPlacement::PanelItem => {
+                PanelItem::new(icon_view(config, from_parent, &self.state, clock))
+                    .value(value_view(config, from_parent))
+                    .view(&self.state, parent_state, config)
+            }
             DrawPlacement::Handle(_) => value_view(config, from_parent),
         }
     }

@@ -244,7 +244,10 @@ impl PanelNode for UsageWindowsRow {
             )
         }
 
-        let look = self.status_look(config, clock);
+        let look = self
+            .state
+            .recovery
+            .shown_look(self.status_look(config, clock), clock);
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())

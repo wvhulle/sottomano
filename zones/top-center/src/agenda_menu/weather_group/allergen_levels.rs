@@ -91,7 +91,7 @@ impl AllergenLevels {
                 .filter_map(|concentration| {
                     let allergen_level = self
                         .levels
-                        .iter()
+                        .iter_mut()
                         .find(|allergen_level| allergen_level.allergen == concentration.allergen)?;
                     Some(
                         allergen_level

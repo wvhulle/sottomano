@@ -135,13 +135,14 @@ impl BacklightSlider {
     }
 
     pub fn level_announced(
-        &self,
+        &mut self,
         config: &Config,
         clock: Clock,
         parent_state: &GroupState,
     ) -> NodeAction<BacklightMessage> {
         self.state.raised(
             &NodeAlert::from(self.slider.shown_status_look(config))
+                .without_recovery_highlight()
                 .with_change_notice(self.slider.change_notice(config)),
             &self.name(),
             config,

@@ -324,7 +324,7 @@ impl PanelNode for MemoryBoardGroup {
             DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config))
-                    .value(self.memory_usage.value_view(config))
+                    .value(self.memory_usage.value_view(config, clock))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
@@ -352,12 +352,13 @@ impl PanelNode for MemoryBoardGroup {
             )
             .align_y(Alignment::Center)
             .into(),
-            DrawPlacement::Handle(_) => {
-                row![icon_view(config), self.memory_usage.value_view(config)]
-                    .spacing(config.theme.spacing.item_gap)
-                    .align_y(Alignment::Center)
-                    .into()
-            }
+            DrawPlacement::Handle(_) => row![
+                icon_view(config),
+                self.memory_usage.value_view(config, clock)
+            ]
+            .spacing(config.theme.spacing.item_gap)
+            .align_y(Alignment::Center)
+            .into(),
         }
     }
 

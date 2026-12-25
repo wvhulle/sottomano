@@ -139,10 +139,10 @@ impl PowerGroup {
         }
     }
 
-    fn icon_view<'node>(&self, config: &Config) -> Element<'node, PowerMessage> {
+    fn icon_view<'node>(&self, config: &Config, clock: Clock) -> Element<'node, PowerMessage> {
         match self.battery {
             LatestSourceValue::Current { .. } | LatestSourceValue::Stale { .. } => {
-                BatteryCharge::icon_view(config, &self.battery)
+                self.battery_charge.icon_view(config, &self.battery, clock)
             }
             LatestSourceValue::Awaiting
             | LatestSourceValue::InputsMissing
@@ -155,11 +155,12 @@ impl PowerGroup {
     fn headline_view<'node>(
         &'node self,
         config: &'node Config,
+        clock: Clock,
         place: DrawPlacement,
     ) -> Element<'node, PowerMessage> {
         match (&self.battery, place) {
             (LatestSourceValue::Current { .. } | LatestSourceValue::Stale { .. }, _) => {
-                BatteryCharge::value_view(config, &self.battery)
+                self.battery_charge.value_view(config, &self.battery, clock)
             }
             (
                 LatestSourceValue::Awaiting
@@ -313,8 +314,8 @@ impl PanelNode for PowerGroup {
         match placement {
             DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config))
-                    .value(self.headline_view(config, placement))
+                    .icon(move |_engagement| self.icon_view(config, clock))
+                    .value(self.headline_view(config, clock, placement))
                     .toggles(self.state.toggles(config)),
             )
             .view(layout, menu_metrics(config)),
@@ -342,8 +343,8 @@ impl PanelNode for PowerGroup {
             .align_y(Alignment::Center)
             .into(),
             DrawPlacement::Handle(_) => row![
-                self.icon_view(config),
-                self.headline_view(config, placement)
+                self.icon_view(config, clock),
+                self.headline_view(config, clock, placement)
             ]
             .spacing(config.theme.spacing.item_gap)
             .align_y(Alignment::Center)

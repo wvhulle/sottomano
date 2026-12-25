@@ -197,7 +197,7 @@ impl PanelNode for PowerFlow {
     fn view<'node>(
         &'node self,
         config: &'node Config,
-        _clock: Clock,
+        clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
         parent_state: Self::ParentState<'node>,
@@ -223,6 +223,8 @@ impl PanelNode for PowerFlow {
         fn icon_view<'node>(
             config: &Config,
             from_parent: PowerRowFromParent<'_>,
+            state: &IndicatorState,
+            clock: Clock,
         ) -> Element<'node, PowerFlowMessage> {
             let look = match power_draw(from_parent.battery, from_parent.profile) {
                 Some(draw) => draw.connection().status_look(
@@ -230,6 +232,7 @@ impl PanelNode for PowerFlow {
                 ),
                 None => StatusLook::default(),
             };
+            let look = state.recovery.shown_look(look, clock);
 
             IconGlyph::from(match power_draw(from_parent.battery, from_parent.profile) {
                 Some(draw) if draw.connection().feeds_from_charger() => {
@@ -243,14 +246,16 @@ impl PanelNode for PowerFlow {
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| icon_view(config, from_parent))
+                    .icon(move |_engagement| icon_view(config, from_parent, &self.state, clock))
                     .value(value_view(config, from_parent))
                     .toggles(self.state.toggles(config, parent_state)),
             )
             .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(icon_view(config, from_parent))
-                .value(value_view(config, from_parent))
-                .view(&self.state, parent_state, config),
+            DrawPlacement::PanelItem => {
+                PanelItem::new(icon_view(config, from_parent, &self.state, clock))
+                    .value(value_view(config, from_parent))
+                    .view(&self.state, parent_state, config)
+            }
             DrawPlacement::Handle(_) => value_view(config, from_parent),
         }
     }

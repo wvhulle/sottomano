@@ -100,7 +100,9 @@ impl RainOutlook {
         match self.rain_forecast(config) {
             Some(forecast) => status_glyph(
                 forecast.glyph(),
-                forecast.status_look(clock),
+                self.state
+                    .recovery
+                    .shown_look(forecast.status_look(clock), clock),
                 config.theme.font.icon_size_px,
             ),
             None => status_glyph(
@@ -128,7 +130,7 @@ impl RainOutlook {
     }
 
     fn raised_alert(
-        &self,
+        &mut self,
         config: &Config,
         clock: Clock,
         parent_state: &GroupState,

@@ -77,7 +77,7 @@ impl PanelNode for BootDuration {
     fn view<'node>(
         &'node self,
         config: &'node Config,
-        _clock: Clock,
+        clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
         parent_state: Self::ParentState<'node>,
@@ -121,6 +121,7 @@ impl PanelNode for BootDuration {
                 .map_or(Severity::Normal, boot_duration_severity),
             ..StatusLook::default()
         };
+        let look = self.state.recovery.shown_look(look, clock);
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
@@ -198,7 +199,7 @@ impl PanelNode for StartupUnits {
     fn view<'node>(
         &'node self,
         config: &'node Config,
-        _clock: Clock,
+        clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
         parent_state: Self::ParentState<'node>,
@@ -225,6 +226,7 @@ impl PanelNode for StartupUnits {
             .map_or_else(StatusLook::default, |timeline| {
                 StartupUnitsTimeline { timeline }.state()
             });
+        let look = self.state.recovery.shown_look(look, clock);
         match placement {
             DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
