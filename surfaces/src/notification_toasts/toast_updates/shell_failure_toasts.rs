@@ -1,4 +1,8 @@
-use std::{borrow::Cow, path::Path, time::SystemTime};
+use std::{
+    borrow::Cow,
+    path::{Path, PathBuf},
+    time::SystemTime,
+};
 
 use iced::{Task, time::Instant};
 use maud::html;
@@ -92,6 +96,29 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
             ToastId::ChangeWatchFailure(stopped_watch),
             data,
             Routed::from(PopupMessage::CopyText(failure.to_string())),
+            raised_at,
+        )
+    }
+
+    #[must_use]
+    pub fn missing_terminal_toast(
+        &self,
+        terminal_program: PathBuf,
+        raised_at: SystemTime,
+    ) -> ToastContent<Routed> {
+        let program_text = terminal_program.display().to_string();
+        let data = NotificationData {
+            severity: Severity::Warning,
+            body: NotificationBody::from(ToastBody::from(html! {
+                "This program is not installed, or not on the bar's PATH:"
+                pre { (program_text) }
+            })),
+            ..NotificationData::shell_notification("Could not open a terminal")
+        };
+        ToastContent::shell_failure(
+            ToastId::MissingTerminal(terminal_program),
+            data,
+            Routed::from(PopupMessage::CopyText(program_text)),
             raised_at,
         )
     }

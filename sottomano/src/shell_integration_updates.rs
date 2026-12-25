@@ -25,7 +25,11 @@ use sottomano_system_readings::desktop_windows_apps::{
 };
 use tokio::task::spawn_blocking;
 
-use crate::{desktop_shell::DesktopShell, shell_message::Message};
+use crate::{
+    desktop_shell::DesktopShell,
+    runtime_tools::{CommandPresence, command_presence},
+    shell_message::Message,
+};
 
 const INTERRUPTED_EXIT_CODES: [i32; 2] = [130, 143];
 
@@ -109,7 +113,8 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
         ) {
             LastFocusedTerminal::Kitty(kitty_pid) => self.open_window_or_start_process(
                 move || kitty::open_window_in_active_directory(kitty_pid),
-                program_start_request(Path::new(KITTY_PROGRAM), home),
+                PathBuf::from(KITTY_PROGRAM),
+                home.clone(),
             ),
             LastFocusedTerminal::Wezterm { shell_pid } => {
                 self.start_configured_terminal(&self.shell_directory_or_home(shell_pid))
@@ -120,11 +125,11 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                 shell_pid,
             } => {
                 let shell_directory = self.shell_directory_or_home(shell_pid);
-                let start_request =
-                    program_start_request(&app.installed_program(terminal_pid), &shell_directory);
+                let opened_directory = shell_directory.clone();
                 self.open_window_or_start_process(
-                    move || app.open_window(terminal_pid, &shell_directory),
-                    start_request,
+                    move || app.open_window(terminal_pid, &opened_directory),
+                    app.installed_program(terminal_pid),
+                    shell_directory,
                 )
             }
             LastFocusedTerminal::NoTerminal => self.start_configured_terminal(home),
@@ -144,7 +149,8 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
     fn open_window_or_start_process(
         &self,
         open_window: impl FnOnce() -> io::Result<WindowOpening> + Send + 'static,
-        start_request: CompositorRequest,
+        terminal_program: PathBuf,
+        working_directory: PathBuf,
     ) -> Task<Message> {
         let compositor_backend = self.compositor_backend.clone();
         Task::future(async move { spawn_blocking(open_window).await.unwrap() }).then(
@@ -156,7 +162,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                         tracing::warn!(error = %opening_failure, "terminal refused to open a window");
                     }
                 }
-                compositor_request(&compositor_backend, start_request.clone())
+                start_terminal(&compositor_backend, &terminal_program, &working_directory)
             },
         )
     }
@@ -170,18 +176,34 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
         else {
             return Task::none();
         };
-        compositor_request(
+        start_terminal(
             &self.compositor_backend,
-            program_start_request(Path::new(terminal_program), working_directory),
+            Path::new(terminal_program),
+            working_directory,
         )
     }
 }
 
-fn program_start_request(program: &Path, working_directory: &Path) -> CompositorRequest {
-    CompositorRequest::Spawn(vec![
-        "env".to_owned(),
-        "-C".to_owned(),
-        working_directory.display().to_string(),
-        program.display().to_string(),
-    ])
+fn start_terminal(
+    compositor_backend: &impl CompositorBackend,
+    terminal_program: &Path,
+    working_directory: &Path,
+) -> Task<Message> {
+    match command_presence(terminal_program) {
+        CommandPresence::Installed(installed_program) => compositor_request(
+            compositor_backend,
+            CompositorRequest::Spawn(vec![
+                "env".to_owned(),
+                "-C".to_owned(),
+                working_directory.display().to_string(),
+                installed_program.display().to_string(),
+            ]),
+        ),
+        CommandPresence::Missing => {
+            tracing::warn!(program = %terminal_program.display(), "terminal program not found");
+            Task::done(Message::TerminalProgramMissing(
+                terminal_program.to_path_buf(),
+            ))
+        }
+    }
 }

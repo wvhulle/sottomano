@@ -1,4 +1,7 @@
-use std::{env, fmt, path::Path};
+use std::{
+    env, fmt,
+    path::{Path, PathBuf},
+};
 
 use serde::Deserialize;
 
@@ -63,9 +66,9 @@ pub enum PackageManager {
     Dnf,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CommandPresence {
-    OnPath,
+    Installed(PathBuf),
     Missing,
 }
 
@@ -90,21 +93,38 @@ impl RuntimeTools {
 }
 
 #[must_use]
-pub fn command_presence(command: &str) -> CommandPresence {
+pub fn command_presence(command: &Path) -> CommandPresence {
     let Some(search_path) = env::var_os("PATH") else {
         return CommandPresence::Missing;
     };
-    if env::split_paths(&search_path).any(|directory| Path::new(&directory).join(command).is_file())
-    {
-        CommandPresence::OnPath
-    } else {
-        CommandPresence::Missing
-    }
+    env::split_paths(&search_path)
+        .map(|directory| directory.join(command))
+        .find(|candidate| candidate.is_file())
+        .map_or(CommandPresence::Missing, CommandPresence::Installed)
 }
 
 #[cfg(test)]
 mod tests {
-    use super::RuntimeTools;
+    use std::{env, path::Path};
+
+    use super::{CommandPresence, RuntimeTools, command_presence};
+
+    #[test]
+    fn a_command_given_by_its_full_path_is_found_there() {
+        let test_program = env::current_exe().unwrap();
+        assert_eq!(
+            command_presence(&test_program),
+            CommandPresence::Installed(test_program)
+        );
+    }
+
+    #[test]
+    fn an_uninstalled_command_is_missing() {
+        assert_eq!(
+            command_presence(Path::new("sottomano-uninstalled-terminal")),
+            CommandPresence::Missing
+        );
+    }
 
     #[test]
     fn sottomano_runtime_tools_lists_the_bundled_tools() {

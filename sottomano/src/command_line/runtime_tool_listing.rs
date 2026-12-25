@@ -1,3 +1,5 @@
+use std::path::Path;
+
 use crate::runtime_tools::{
     CommandPresence, DistroPackage, RuntimeTool, RuntimeTools, command_presence,
 };
@@ -12,12 +14,12 @@ pub fn print(listing: ToolListing) {
     let runtime_tools = RuntimeTools::bundled();
     for tool in &runtime_tools.tools {
         for command in &tool.commands {
-            let presence = command_presence(command);
-            if listing == ToolListing::MissingOnly && presence == CommandPresence::OnPath {
-                continue;
-            }
-            match presence {
-                CommandPresence::OnPath => println!("{command}\tfound\t{}", tool.used_for),
+            match command_presence(Path::new(command)) {
+                CommandPresence::Installed(_) => {
+                    if listing == ToolListing::Every {
+                        println!("{command}\tfound\t{}", tool.used_for);
+                    }
+                }
                 CommandPresence::Missing => println!(
                     "{command}\tmissing\t{} ({})",
                     tool.used_for,

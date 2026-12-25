@@ -1,3 +1,5 @@
+use std::path::PathBuf;
+
 use sottomano_panel_proxy::notification_ids::{CloseReason, NotificationId};
 use sottomano_system_ids::ProcessId;
 use sottomano_system_readings::desktop_notifications::notification_data::Outbound;
@@ -12,6 +14,7 @@ pub enum ToastId {
     ChangeAnnouncement(IndicatorKey),
     CompositorFailure(String),
     ChangeWatchFailure(StoppedChangeWatch),
+    MissingTerminal(PathBuf),
     ShellNotice(String),
     FinishedCommand {
         shell: ProcessId,
@@ -31,6 +34,7 @@ pub(super) fn closed_signals(
             | ToastId::ChangeAnnouncement(_)
             | ToastId::CompositorFailure(_)
             | ToastId::ChangeWatchFailure(_)
+            | ToastId::MissingTerminal(_)
             | ToastId::ShellNotice(_)
             | ToastId::FinishedCommand { .. } => None,
         })
