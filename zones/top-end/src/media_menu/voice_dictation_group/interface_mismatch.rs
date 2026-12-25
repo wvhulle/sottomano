@@ -1,11 +1,8 @@
 use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::{Element, Subscription, widget::Space};
-use sottomano_panel_nodes::group_indicators::{
-    indicator_alert::NodeAlert,
-    node_tree::{
-        BusLink, CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
-        NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
-    },
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    BusLink, CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
+    NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -139,13 +136,7 @@ impl PanelNode for InterfaceMismatch {
             InterfaceMismatchMessage::Mismatch(delivery) => {
                 self.mismatch.receive(delivery, clock);
                 match self.mismatch.get() {
-                    Some(_) => self.state.raised(
-                        &NodeAlert::from(MISMATCH_LOOK),
-                        &self.name(),
-                        config,
-                        clock,
-                        parent_state,
-                    ),
+                    Some(_) => self.state.observed(MISMATCH_LOOK.severity, config, clock),
                     None => NodeAction::None,
                 }
             }

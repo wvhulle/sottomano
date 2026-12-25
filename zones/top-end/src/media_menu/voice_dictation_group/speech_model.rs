@@ -9,12 +9,9 @@ use notulist_dictation_proxy::{
     DictationEngine, EngineState, ModelLoadError, ModelOrigin, SpokenLanguages,
 };
 use sottomano_panel_nodes::{
-    group_indicators::{
-        indicator_alert::NodeAlert,
-        node_tree::{
-            CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
-            NodeValue, PanelItem, PanelNode,
-        },
+    group_indicators::node_tree::{
+        CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
+        NodeValue, PanelItem, PanelNode,
     },
     huggingface_hub_sections::hugging_face_model_card_section,
 };
@@ -44,7 +41,7 @@ use sottomano_toml_config::{Config, severity::Severity};
 
 use super::VoiceRowFromParent;
 
-fn engine_look(engine: &EngineState) -> StatusLook {
+pub(super) fn engine_look(engine: &EngineState) -> StatusLook {
     match engine {
         EngineState::LoadingSpeechModel => StatusLook {
             activity: Activity::Pending,
@@ -163,12 +160,6 @@ pub fn non_empty(text: &str) -> Option<&str> {
 
 pub struct SpeechModel {
     pub state: IndicatorState,
-}
-
-impl SpeechModel {
-    pub fn alert(speech: &NotulistEngine) -> NodeAlert<NodeStateMessage> {
-        NodeAlert::from(engine_look(&speech.engine))
-    }
 }
 
 impl PanelNode for SpeechModel {

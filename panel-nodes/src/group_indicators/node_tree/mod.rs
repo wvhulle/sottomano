@@ -15,6 +15,8 @@ pub mod node_state;
 pub mod node_value;
 pub mod panel_item;
 pub mod restored_states;
+#[cfg(test)]
+mod toast_bell_tests;
 
 pub use self::{
     bus_link::{BusConnectionChange, BusLink},
@@ -26,7 +28,7 @@ pub use self::{
         AddressedChange, GroupState, IndicatorState, MenuFocus, MenuPresence, NodeStateChange,
         NodeStateMessage, NodeTarget, PinState, WatchSetting,
     },
-    node_value::{AlertDeclaration, MissingCause, NodeValue, Presence},
+    node_value::{MissingCause, NodeValue, Presence},
     panel_item::PanelItem,
     restored_states::RestoredStates,
 };

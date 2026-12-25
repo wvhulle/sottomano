@@ -7,7 +7,10 @@ use std::time::{Duration, Instant};
 use chrono::Locale;
 use iced::Task;
 use maud::html;
-use sottomano_panel_nodes::group_indicators::{gauge::percent_text, indicator_alert::NodeAlert};
+use sottomano_panel_nodes::group_indicators::{
+    gauge::percent_text,
+    indicator_alert::{NodeAlert, ToastSource},
+};
 use sottomano_surfaces::{
     glyph_icons::{
         icon_glyph::IconGlyph,
@@ -19,7 +22,7 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     localized_text::{localized_durations::duration_text, localized_quantities::Quantity},
-    notification_toasts::ongoing_toast::SeverityToast,
+    notification_toasts::ongoing_toast::{OngoingToastActionButton, SeverityToast},
     shell_theme::status_look::StatusLook,
 };
 use sottomano_system_readings::battery_power_profiles::{
@@ -286,6 +289,7 @@ impl BatteryTime {
         self,
         locale: Locale,
         power_config: &PowerGroupConfig,
+        action_buttons: Vec<OngoingToastActionButton<Message>>,
     ) -> NodeAlert<Message> {
         let time_left = power_config.time_left.converted();
         let look = self.status_look(time_left);
@@ -295,15 +299,19 @@ impl BatteryTime {
             Severity::Critical => &sounds.critical,
             Severity::Quiet | Severity::Normal | Severity::Good | Severity::Warning => &sounds.low,
         };
-        NodeAlert::from(look)
-            .limited_by(Crossing::Below, &time_left, |remaining| {
-                format!("{} left", duration_text(*remaining, locale))
-            })
-            .with_state_toast(
-                SeverityToast::new(Severity::Warning, "Battery running out")
+        NodeAlert::new(
+            look,
+            ToastSource::State {
+                toast: SeverityToast::new(Severity::Warning, "Battery running out")
                     .with_body(html! { (label) })
-                    .with_sound(running_out_sound),
-            )
+                    .with_sound(running_out_sound)
+                    .into(),
+                action_buttons,
+            },
+        )
+        .limited_by(Crossing::Below, &time_left, |remaining| {
+            format!("{} left", duration_text(*remaining, locale))
+        })
     }
 }
 

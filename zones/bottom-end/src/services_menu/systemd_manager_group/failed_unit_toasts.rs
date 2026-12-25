@@ -2,7 +2,7 @@ use std::borrow::Cow;
 
 use chrono::{DateTime, Locale, Utc};
 use maud::{Markup, html};
-use sottomano_panel_nodes::group_indicators::indicator_alert::NodeAlert;
+use sottomano_panel_nodes::group_indicators::indicator_alert::{NodeAlert, ToastSource};
 use sottomano_surfaces::{
     background_runtime::{clock::Clock, terminal_command::TerminalCommand},
     notification_toasts::{
@@ -24,9 +24,7 @@ use sottomano_toml_config::{
 };
 
 use super::{
-    failed_units::{
-        FailedUnitsMessage, TOLERATED_FAILED_UNITS, failed_units_name, failed_units_state,
-    },
+    failed_units::{FailedUnitsMessage, TOLERATED_FAILED_UNITS, failed_units_name},
     unit_toast_key,
 };
 
@@ -111,11 +109,13 @@ pub(super) fn failed_units_alert(
         .chain(coredump_buttons)
         .fold(failure_toast, OngoingToast::with_action_button)
     });
-    NodeAlert::from(failed_units_state())
-        .critical_past(Crossing::Above, &TOLERATED_FAILED_UNITS, |count| {
-            format!("{count} failed units")
-        })
-        .with_ongoing_toasts(failed_unit_toasts)
+    NodeAlert::new(
+        Severity::Normal,
+        ToastSource::Ongoing(failed_unit_toasts.collect()),
+    )
+    .critical_past(Crossing::Above, &TOLERATED_FAILED_UNITS, |count| {
+        format!("{count} failed units")
+    })
 }
 
 pub(super) fn service_outcome_reason(outcome: &ServiceOutcome) -> String {

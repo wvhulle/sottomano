@@ -2,7 +2,6 @@ use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::{
     gauge::percent_fill,
-    indicator_alert::NodeAlert,
     node_tree::{
         CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
         NodeValue, PanelItem, PanelNode,
@@ -116,8 +115,8 @@ impl BcachefsMember {
         member_devices(space.get()?).find(|device| device.partition == self.partition)
     }
 
-    pub fn member_alert<Message>(device: &BcachefsDeviceSpace) -> NodeAlert<Message> {
-        NodeAlert::from(BcachefsMemberIndicator { device }.writable_severity())
+    pub fn member_severity(device: &BcachefsDeviceSpace) -> Severity {
+        BcachefsMemberIndicator { device }.writable_severity()
     }
 
     fn icon_view<'node>(

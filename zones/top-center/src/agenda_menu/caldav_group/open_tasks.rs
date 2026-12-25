@@ -3,12 +3,9 @@ use std::num::NonZeroUsize;
 use chrono::{DateTime, Local, NaiveDate};
 use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::{Element, widget::Space};
-use sottomano_panel_nodes::group_indicators::{
-    indicator_alert::NodeAlert,
-    node_tree::{
-        CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
-        NodeValue, PanelItem, PanelNode, Presence,
-    },
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, NodeValue,
+    PanelItem, PanelNode, Presence,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -222,10 +219,6 @@ impl OpenTasks {
         }
     }
 
-    fn alert(open_tasks: &OpenTaskList, clock: Clock) -> NodeAlert<OpenTasksMessage> {
-        NodeAlert::from(OpenTasks::overdue_severity(open_tasks, clock))
-    }
-
     fn icon_view<'node>(&self, config: &Config, clock: Clock) -> Element<'node, OpenTasksMessage> {
         let look = StatusLook {
             severity: match self.tasks.get() {
@@ -297,12 +290,10 @@ impl PanelNode for OpenTasks {
             OpenTasksMessage::Tasks(delivery) => {
                 self.tasks.receive(*delivery, clock);
                 match self.tasks.get() {
-                    Some(found) => self.state.raised(
-                        &OpenTasks::alert(found, clock),
-                        &self.name(),
+                    Some(found) => self.state.observed(
+                        OpenTasks::overdue_severity(found, clock),
                         config,
                         clock,
-                        parent_state,
                     ),
                     None => NodeAction::None,
                 }

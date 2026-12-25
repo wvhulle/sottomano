@@ -221,7 +221,7 @@ impl PanelNode for NotificationPopupsGroup {
                     layout,
                     &self.name(),
                     Phosphor::Stack(Weight::Regular).into(),
-                    self.state.toggles(config),
+                    self.state.toggles(config, []),
                 )
             }
             DrawPlacement::PanelItem => settings_panel_strip(

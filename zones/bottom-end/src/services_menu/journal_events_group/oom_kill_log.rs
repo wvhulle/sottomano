@@ -10,7 +10,6 @@ use iced::{
     widget::{Space, row},
 };
 use sottomano_panel_nodes::group_indicators::{
-    indicator_alert::NodeAlert,
     indicator_drawing::{ReadoutBadge, badged},
     node_tree::{
         CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, Liveness,
@@ -255,13 +254,9 @@ impl PanelNode for OomKillLog {
                     return NodeAction::None;
                 };
                 let now = clock.wall;
-                let alert = NodeAlert::from(oom_kill_log_state(&live_oom_kills(
-                    entries,
-                    self.unit_scope,
-                    now,
-                )));
-                self.state
-                    .raised(&alert, &self.name(), config, clock, parent_state)
+                let severity =
+                    oom_kill_log_state(&live_oom_kills(entries, self.unit_scope, now)).severity;
+                self.state.observed(severity, config, clock)
             }
             OomKillLogMessage::OpenLog(terminal) => terminal.into(),
             OomKillLogMessage::State(message) => self.state.update(message, parent_state),

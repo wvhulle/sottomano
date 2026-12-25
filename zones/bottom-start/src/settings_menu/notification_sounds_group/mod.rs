@@ -218,7 +218,7 @@ impl PanelNode for NotificationSoundsGroup {
                     layout,
                     &self.name(),
                     group_glyph.into(),
-                    self.state.toggles(config),
+                    self.state.toggles(config, []),
                 )
             }
             DrawPlacement::PanelItem => settings_panel_strip(

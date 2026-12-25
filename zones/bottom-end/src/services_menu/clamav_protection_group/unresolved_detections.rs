@@ -3,7 +3,9 @@ use std::path::PathBuf;
 use chrono::{DateTime, Utc};
 use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::Element;
+use protection_status_proxy::OpenDetection;
 use sottomano_panel_nodes::group_indicators::{
+    indicator_alert::NodeAlert,
     indicator_drawing::{ReadoutBadge, badged},
     node_tree::{
         CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
@@ -22,6 +24,10 @@ use sottomano_surfaces::{
     },
     indicator_group_identity::NodeName,
     localized_text::localized_quantities::Quantity,
+    notification_toasts::{
+        ongoing_toast::{SeverityToast, ToastBody},
+        toast_body::definition_list,
+    },
     shell_theme::{
         engaged_looks::status_glyph, menu_row_metrics::menu_metrics, status_look::StatusLook,
         themed_text::panel_figures,
@@ -56,12 +62,34 @@ pub(super) fn detections_look(
     }
 }
 
-fn latest_detection_section(open_detections: &OpenDetections) -> SectionBody {
-    let Some(latest_detection) = open_detections
+fn latest_detection(open_detections: &OpenDetections) -> Option<&OpenDetection> {
+    open_detections
         .detections
         .iter()
         .max_by_key(|open_detection| open_detection.last_seen)
-    else {
+}
+
+pub(super) fn detections_alert(open_detections: &OpenDetections) -> NodeAlert<NodeStateMessage> {
+    let toast_body = match latest_detection(open_detections) {
+        Some(latest_detection) => ToastBody::from(definition_list([
+            ("Signature", latest_detection.signature.to_string()),
+            (
+                "File",
+                PathBuf::from(latest_detection.file.clone())
+                    .display()
+                    .to_string(),
+            ),
+        ])),
+        None => ToastBody::Bodiless,
+    };
+    NodeAlert::new(
+        detections_severity(open_detections),
+        SeverityToast::new(Severity::Critical, "Malware detected").with_body(toast_body),
+    )
+}
+
+fn latest_detection_section(open_detections: &OpenDetections) -> SectionBody {
+    let Some(latest_detection) = latest_detection(open_detections) else {
         return SectionBody {
             caption: Caption::Uncaptioned,
             content: SectionContent::Paragraph("nothing detected".into()),

@@ -1,11 +1,8 @@
 use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::Element;
-use sottomano_panel_nodes::group_indicators::{
-    indicator_alert::NodeAlert,
-    node_tree::{
-        CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
-        NodeValue, PanelItem, PanelNode,
-    },
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, NodeValue,
+    PanelItem, PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -131,13 +128,7 @@ impl PanelNode for WindForce {
             WindForceMessage::Wind(delivery) => {
                 self.wind.receive(delivery, clock);
                 match self.wind.get() {
-                    Some(wind) => self.state.raised(
-                        &NodeAlert::from(wind_severity(wind)),
-                        &self.name(),
-                        config,
-                        clock,
-                        parent_state,
-                    ),
+                    Some(wind) => self.state.observed(wind_severity(wind), config, clock),
                     None => NodeAction::None,
                 }
             }

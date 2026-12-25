@@ -2,12 +2,9 @@ use std::cmp::Reverse;
 
 use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::{Element, widget::Space};
-use sottomano_panel_nodes::group_indicators::{
-    indicator_alert::NodeAlert,
-    node_tree::{
-        CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
-        NodeValue, PanelItem, PanelNode,
-    },
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, NodeValue,
+    PanelItem, PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -93,11 +90,11 @@ pub struct CpuClockLimits {
 }
 
 impl CpuClockLimits {
-    pub fn limits_alert(cpu_clock: &CpuClock) -> NodeAlert<NodeStateMessage> {
-        NodeAlert::from(match cpu_clock.limit_kind() {
+    pub fn limits_severity(cpu_clock: &CpuClock) -> Severity {
+        match cpu_clock.limit_kind() {
             ClockLimitKind::Thermal => Severity::Critical,
             ClockLimitKind::NonThermal => Severity::Warning,
-        })
+        }
     }
 }
 

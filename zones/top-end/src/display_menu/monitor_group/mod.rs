@@ -29,8 +29,8 @@ use iced::{
 use sottomano_compositor_model::compositor_output_facts::OutputInfo;
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{
-        AlertDeclaration, DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction,
-        NodeGesture, NodeGestures, NodeOpening, NodeStateMessage, PanelItem, PanelNode, PinState,
+        DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction, NodeGesture,
+        NodeGestures, NodeOpening, NodeStateMessage, PanelItem, PanelNode, PinState,
     },
     toggle_control::ToggleControl,
 };
@@ -76,10 +76,7 @@ impl From<NodeStateMessage> for MonitorMessage {
 
 impl Default for MonitorGroup {
     fn default() -> Self {
-        let state = GroupState {
-            alerting: AlertDeclaration::Declared,
-            ..GroupState::from(IndicatorGroupIdentity::sole(IndicatorGroupFamily::Monitor))
-        };
+        let state = GroupState::from(IndicatorGroupIdentity::sole(IndicatorGroupFamily::Monitor));
         Self {
             system_bus: BusLink::Connecting,
             backlights: LatestSourceValue::default(),
@@ -259,7 +256,15 @@ impl PanelNode for MonitorGroup {
                     MenuRowContent::new(self.name().to_string())
                         .icon(move |_engagement| icon_view(config))
                         .value(self.headline_view(config))
-                        .toggles(self.state.toggles(config)),
+                        .toggles(
+                            self.state.toggles(
+                                config,
+                                self.backlight_sliders
+                                    .sliders
+                                    .values()
+                                    .map(|backlight_slider| backlight_slider.state.bell),
+                            ),
+                        ),
                 ))
                 .view(layout, menu_metrics(config)),
             DrawPlacement::Handle(_) => self.gestures(config, from_parent).panel_item(

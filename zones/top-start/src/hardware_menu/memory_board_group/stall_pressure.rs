@@ -1,11 +1,8 @@
 use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::{Element, Subscription};
-use sottomano_panel_nodes::group_indicators::{
-    indicator_alert::NodeAlert,
-    node_tree::{
-        CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
-        NodeStateMessage, NodeValue, PanelItem, PanelNode,
-    },
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction, NodeStateMessage,
+    NodeValue, PanelItem, PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -175,13 +172,7 @@ impl PanelNode for StallPressure {
                 let Some(pressure) = self.pressure.get() else {
                     return NodeAction::None;
                 };
-                self.state.raised(
-                    &NodeAlert::from(stall_level(pressure)),
-                    &self.name(),
-                    config,
-                    clock,
-                    parent_state,
-                )
+                self.state.observed(stall_level(pressure), config, clock)
             }
             StallPressureMessage::State(message) => self.state.update(message, parent_state),
         }

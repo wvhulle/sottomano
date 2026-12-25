@@ -7,9 +7,12 @@ use iced::{
     Alignment, Element,
     widget::{Row, row},
 };
-use sottomano_panel_nodes::group_indicators::node_tree::{
-    AlertDeclaration, CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
-    NodeStateMessage, PanelItem, PanelNode, PinState, Presence,
+use sottomano_panel_nodes::group_indicators::{
+    indicator_alert::ToastBell,
+    node_tree::{
+        CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
+        NodeStateMessage, PanelItem, PanelNode, PinState, Presence,
+    },
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -74,10 +77,7 @@ impl From<NodeStateMessage> for GpuCardMessage {
 impl GpuCard {
     #[must_use]
     pub fn new(bus: PciBusId, identity: IndicatorGroupIdentity, device: GpuDevice) -> Self {
-        let state = GroupState {
-            alerting: AlertDeclaration::Declared,
-            ..GroupState::from(identity)
-        };
+        let state = GroupState::from(identity);
         let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
         Self {
             bus,
@@ -96,8 +96,9 @@ impl GpuCard {
             },
             gpu_temperature: GpuTemperature {
                 state: IndicatorState {
-                    alerting: AlertDeclaration::Declared,
-                    default_watch: AlertWatch::Watched,
+                    bell: ToastBell::Present {
+                        default_watch: AlertWatch::Watched,
+                    },
                     ..row_state(GPU_TEMPERATURE_NAME)
                 },
             },
@@ -290,7 +291,10 @@ impl PanelNode for GpuCard {
                 MenuRowContent::new(self.name.to_string())
                     .icon(move |_engagement| icon_view(config))
                     .value(GpuLoad::value_view(config, &self.device))
-                    .toggles(self.state.toggles(config)),
+                    .toggles(
+                        self.state
+                            .toggles(config, [self.gpu_temperature.state.bell]),
+                    ),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => Row::with_children(

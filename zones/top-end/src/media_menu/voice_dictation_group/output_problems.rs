@@ -5,7 +5,6 @@ use corredo::{
 use iced::{Element, Subscription, widget::Space};
 use notulist_dictation_proxy::OutputProblem;
 use sottomano_panel_nodes::group_indicators::{
-    indicator_alert::NodeAlert,
     indicator_drawing::{ReadoutBadge, badged},
     node_tree::{
         BusLink, CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
@@ -178,13 +177,8 @@ impl PanelNode for OutputProblems {
                 let Some(output) = self.problems.get() else {
                     return NodeAction::None;
                 };
-                self.state.raised(
-                    &NodeAlert::from(problems_look(output)),
-                    &self.name(),
-                    config,
-                    clock,
-                    parent_state,
-                )
+                self.state
+                    .observed(problems_look(output).severity, config, clock)
             }
             OutputProblemsMessage::State(message) => {
                 self.session_bus.adopt(&message);

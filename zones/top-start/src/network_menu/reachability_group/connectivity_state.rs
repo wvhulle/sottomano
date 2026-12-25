@@ -1,11 +1,8 @@
 use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::{Element, Subscription, widget::Space};
-use sottomano_panel_nodes::group_indicators::{
-    indicator_alert::NodeAlert,
-    node_tree::{
-        BusLink, CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
-        NodeStateMessage, NodeValue, PanelItem, PanelNode,
-    },
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    BusLink, CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
+    NodeStateMessage, NodeValue, PanelItem, PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -134,14 +131,9 @@ impl PanelNode for UplinkState {
                 let Some(uplink) = self.connectivity.get() else {
                     return NodeAction::None;
                 };
-                let alert = NodeAlert::crossing(
-                    Crossing::AtOrAbove,
-                    &uplink.connectivity,
-                    &CONNECTIVITY_LIMITS,
-                    |connectivity| format!("connectivity {connectivity}"),
-                );
-                self.state
-                    .raised(&alert, &self.name(), config, clock, parent_state)
+                let severity =
+                    Crossing::AtOrAbove.severity(&uplink.connectivity, &CONNECTIVITY_LIMITS);
+                self.state.observed(severity, config, clock)
             }
             UplinkStateMessage::State(message) => {
                 self.system_bus.adopt(&message);

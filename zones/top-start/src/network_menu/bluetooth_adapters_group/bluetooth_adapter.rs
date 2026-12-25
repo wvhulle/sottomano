@@ -361,7 +361,7 @@ impl PanelNode for BluetoothAdapterGroup {
                         DrawPlacement::Handle(Engagement::default()),
                         from_parent,
                     ))
-                    .toggles(self.state.toggles(config)),
+                    .toggles(self.state.toggles(config, [])),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => Row::with_children(

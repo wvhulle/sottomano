@@ -3,9 +3,8 @@ use protection_status_proxy::{
     DaemonState, DatabaseReading, ManualScan, OnAccessState, ReductionsReading, ScheduledScan,
     UpdaterState,
 };
-use sottomano_panel_nodes::group_indicators::{
-    indicator_alert::NodeAlert,
-    node_tree::{CardedNode, IndicatorState, Liveness, NodeAction},
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    CardedNode, IndicatorState, Liveness, NodeAction,
 };
 use sottomano_surfaces::background_runtime::{background_work::source_subscription, clock::Clock};
 use sottomano_system_readings::{
@@ -25,7 +24,7 @@ use sottomano_toml_config::Config;
 
 use super::{
     ClamavProtectionGroup, ClamavProtectionMessage, protection_state::protection_look,
-    signature_freshness::freshness_look, unresolved_detections::detections_look,
+    signature_freshness::freshness_look, unresolved_detections::detections_alert,
 };
 
 #[derive(Debug, Clone)]
@@ -88,14 +87,13 @@ impl ClamavProtectionGroup {
         config: &Config,
         clock: Clock,
     ) -> NodeAction<ClamavProtectionMessage> {
-        if self.detections.get().is_none() {
+        let Some(open_detections) = self.detections.get() else {
             return NodeAction::None;
-        }
-        let look = detections_look(&self.detections);
+        };
         self.unresolved_detections
             .state
             .raised(
-                &NodeAlert::from(look),
+                &detections_alert(open_detections),
                 &self.unresolved_detections.name(),
                 config,
                 clock,
@@ -115,13 +113,7 @@ impl ClamavProtectionGroup {
         let look = protection_look(self.protection_readings());
         self.protection_state
             .state
-            .raised(
-                &NodeAlert::from(look),
-                &self.protection_state.name(),
-                config,
-                clock,
-                &self.state,
-            )
+            .observed(look.severity, config, clock)
             .map(ClamavProtectionMessage::ProtectionState)
     }
 
@@ -136,13 +128,7 @@ impl ClamavProtectionGroup {
         let look = freshness_look(self.freshness_readings());
         self.signature_freshness
             .state
-            .raised(
-                &NodeAlert::from(look),
-                &self.signature_freshness.name(),
-                config,
-                clock,
-                &self.state,
-            )
+            .observed(look.severity, config, clock)
             .map(ClamavProtectionMessage::SignatureFreshness)
     }
 

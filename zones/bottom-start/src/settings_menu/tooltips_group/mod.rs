@@ -100,7 +100,7 @@ impl PanelNode for TooltipsGroup {
                     layout,
                     &self.name(),
                     Phosphor::ChatCenteredText(Weight::Regular).into(),
-                    self.state.toggles(config),
+                    self.state.toggles(config, []),
                 )
             }
             DrawPlacement::PanelItem => settings_panel_strip(

@@ -88,8 +88,11 @@ impl BatteryTimeLeft {
                     severity: Severity::Good,
                     on_button_pressed: BatteryTimeLeftMessage::SwitchToProfile(saving_profile),
                 });
-        time.alert(config.calendar.locale, &config.panel_menus.hardware.power)
-            .with_action_buttons(switch_to_saving_profiles)
+        time.alert(
+            config.calendar.locale,
+            &config.panel_menus.hardware.power,
+            switch_to_saving_profiles.collect(),
+        )
     }
 }
 

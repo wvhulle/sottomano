@@ -317,7 +317,7 @@ impl PanelNode for HomeAssistantGroup {
                 MenuRowContent::new(IndicatorGroupFamily::HomeAssistant.title())
                     .icon(glyph_looks(server_glyph(), self.status_look(), icon_size))
                     .value(self.headline_view(config))
-                    .toggles(self.state.toggles(config)),
+                    .toggles(self.state.toggles(config, [])),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => {

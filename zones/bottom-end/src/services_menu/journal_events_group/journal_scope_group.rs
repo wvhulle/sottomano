@@ -8,8 +8,8 @@ use iced::{
     widget::{Row, row},
 };
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    AlertDeclaration, CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction,
-    NodeStateMessage, PanelItem, PanelNode, PinState,
+    CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, PanelItem,
+    PanelNode, PinState,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -67,14 +67,8 @@ impl From<SystemdUnitScope> for JournalScopeGroup {
             SystemdUnitScope::SystemWide => IndicatorGroupFamily::SystemJournal,
             SystemdUnitScope::UserSession => IndicatorGroupFamily::UserJournal,
         };
-        let state = GroupState {
-            alerting: AlertDeclaration::Declared,
-            ..GroupState::from(IndicatorGroupIdentity::sole(family))
-        };
-        let row_state = |name| IndicatorState {
-            alerting: AlertDeclaration::Declared,
-            ..IndicatorState::from(state.row_key(&NodeName::fixed(name)))
-        };
+        let state = GroupState::from(IndicatorGroupIdentity::sole(family));
+        let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
         Self {
             kernel_log: KernelLog {
                 unit_scope,
@@ -264,7 +258,7 @@ impl PanelNode for JournalScopeGroup {
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| self.icon_view(config))
                     .value(Row::new())
-                    .toggles(self.state.toggles(config)),
+                    .toggles(self.state.toggles(config, [])),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => Row::with_children(

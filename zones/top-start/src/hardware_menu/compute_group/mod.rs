@@ -8,9 +8,10 @@ use iced::{
     widget::{Row, row},
 };
 use sottomano_panel_nodes::group_indicators::{
+    indicator_alert::ToastBell,
     node_tree::{
-        AlertDeclaration, CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness,
-        NodeAction, NodeStateMessage, PanelItem, PanelNode, PinState, Presence,
+        CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
+        NodeStateMessage, PanelItem, PanelNode, PinState, Presence,
     },
     toggle_control::ToggleControl,
 };
@@ -69,10 +70,7 @@ pub mod x3d_cache_mode;
 
 impl Default for ComputeGroup {
     fn default() -> Self {
-        let state = GroupState {
-            alerting: AlertDeclaration::Declared,
-            ..GroupState::from(IndicatorGroupIdentity::sole(IndicatorGroupFamily::Compute))
-        };
+        let state = GroupState::from(IndicatorGroupIdentity::sole(IndicatorGroupFamily::Compute));
         let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
         Self {
             cpu_clock: LatestSourceValue::default(),
@@ -81,10 +79,7 @@ impl Default for ComputeGroup {
             cache_traffic: LatestSourceValue::default(),
             cpu_load: CpuLoad {
                 usage: LatestSourceValue::default(),
-                state: IndicatorState {
-                    alerting: AlertDeclaration::Declared,
-                    ..row_state(CpuUsageSource::NAME)
-                },
+                state: row_state(CpuUsageSource::NAME),
             },
             cpu_process_load: CpuProcessLoad {
                 busy_processes: LatestSourceValue::default(),
@@ -97,16 +92,14 @@ impl Default for ComputeGroup {
                 state: row_state(CpuClockSource::NAME),
             },
             cpu_clock_limits: CpuClockLimits {
-                state: IndicatorState {
-                    alerting: AlertDeclaration::Declared,
-                    ..row_state(cpu_clock_limits::CPU_CLOCK_LIMITS_NAME)
-                },
+                state: row_state(cpu_clock_limits::CPU_CLOCK_LIMITS_NAME),
             },
             cpu_temperature: CpuTemperature {
                 core_temperatures: LatestSourceValue::default(),
                 state: IndicatorState {
-                    alerting: AlertDeclaration::Declared,
-                    default_watch: AlertWatch::Watched,
+                    bell: ToastBell::Present {
+                        default_watch: AlertWatch::Watched,
+                    },
                     ..row_state(CpuTemperatureSource::NAME)
                 },
             },
@@ -417,7 +410,10 @@ impl PanelNode for ComputeGroup {
                         clock,
                         DrawPlacement::Handle(Engagement::default()),
                     ))
-                    .toggles(self.state.toggles(config)),
+                    .toggles(
+                        self.state
+                            .toggles(config, [self.cpu_temperature.state.bell]),
+                    ),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => Row::with_children(
@@ -468,13 +464,7 @@ impl PanelNode for ComputeGroup {
                     Some(cpu_clock) => self
                         .cpu_clock_limits
                         .state
-                        .raised(
-                            &CpuClockLimits::limits_alert(cpu_clock),
-                            &self.cpu_clock_limits.name(),
-                            config,
-                            clock,
-                            &self.state,
-                        )
+                        .observed(CpuClockLimits::limits_severity(cpu_clock), config, clock)
                         .map(ComputeMessage::CpuClockLimits),
                     None => NodeAction::None,
                 }

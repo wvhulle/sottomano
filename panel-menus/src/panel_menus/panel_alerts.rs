@@ -1,8 +1,7 @@
 use std::collections::HashMap;
 
 use sottomano_panel_nodes::{
-    group_indicators::node_tree::NodeAlerts,
-    panel_zones::row_alert_summaries::{RowAlertSummaries, RowAlertSummary},
+    group_indicators::node_tree::NodeAlerts, panel_zones::row_alert_lines::RowAlertLines,
 };
 use sottomano_surfaces::{
     hover_cards::IndicatorKey,
@@ -24,7 +23,7 @@ struct RowToasts {
 
 #[derive(Default)]
 pub struct PanelAlerts {
-    pub summaries: RowAlertSummaries,
+    pub row_lines: RowAlertLines,
     toasts_by_row: HashMap<IndicatorKey, RowToasts>,
 }
 
@@ -41,14 +40,7 @@ impl PanelAlerts {
                 },
             );
         }
-        self.summaries.record(
-            alerts.key,
-            RowAlertSummary {
-                severity: alerts.severity,
-                recovery: alerts.recovery,
-                lines: alerts.lines,
-            },
-        );
+        self.row_lines.record(alerts.key, alerts.lines);
     }
 
     pub fn record_panel_pin(&mut self, indicator: &IndicatorKey, panel_pin: ToastPanelPin) {

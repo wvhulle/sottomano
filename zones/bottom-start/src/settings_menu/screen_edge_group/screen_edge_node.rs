@@ -83,7 +83,7 @@ impl PanelNode for ScreenEdgeGroup {
                     layout,
                     &self.name(),
                     Phosphor::SquareHalfBottom(Weight::Regular).into(),
-                    self.state.toggles(config),
+                    self.state.toggles(config, []),
                 )
             }
             DrawPlacement::PanelItem => settings_panel_strip(

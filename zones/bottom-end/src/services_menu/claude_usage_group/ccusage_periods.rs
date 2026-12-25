@@ -233,8 +233,10 @@ impl PanelNode for CcusagePeriodsRow {
                     return NodeAction::None;
                 };
                 let alert = {
-                    NodeAlert::from(periods_severity(reading, clock))
-                        .with_quota_windows(reading.quotas(clock.utc()))
+                    NodeAlert::quota_pace(
+                        periods_severity(reading, clock),
+                        reading.quotas(clock.utc()),
+                    )
                 };
                 self.state
                     .raised(&alert, &self.name(), config, clock, parent_state)

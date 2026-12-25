@@ -47,7 +47,10 @@ impl PanelNode for AudioGroup {
                     MenuRowContent::new(self.name().to_string())
                         .icon(move |_engagement| self.icon_view(config, audio))
                         .value(self.headline_view(config, audio))
-                        .toggles(self.state.toggles(config)),
+                        .toggles(self.state.toggles(
+                            config,
+                            [self.speaker.state.bell, self.microphone.state.bell],
+                        )),
                 ))
                 .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => {

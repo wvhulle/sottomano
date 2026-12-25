@@ -9,9 +9,12 @@ use iced::{
     Alignment, Element, Subscription,
     widget::{Row, row},
 };
-use sottomano_panel_nodes::group_indicators::node_tree::{
-    AlertDeclaration, BusLink, CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness,
-    NodeAction, NodeStateMessage, PanelItem, PanelNode, PinState, Presence, RestoredStates,
+use sottomano_panel_nodes::group_indicators::{
+    indicator_alert::ToastBell,
+    node_tree::{
+        BusLink, CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
+        NodeStateMessage, PanelItem, PanelNode, PinState, Presence, RestoredStates,
+    },
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -100,16 +103,10 @@ fn any_live(livenesses: impl IntoIterator<Item = Liveness>) -> bool {
 
 impl Default for MemoryBoardGroup {
     fn default() -> Self {
-        let state = GroupState {
-            alerting: AlertDeclaration::Declared,
-            ..GroupState::from(IndicatorGroupIdentity::sole(
-                IndicatorGroupFamily::MemoryBoard,
-            ))
-        };
-        let alerting_state = |name| IndicatorState {
-            alerting: AlertDeclaration::Declared,
-            ..IndicatorState::from(state.row_key(&NodeName::fixed(name)))
-        };
+        let state = GroupState::from(IndicatorGroupIdentity::sole(
+            IndicatorGroupFamily::MemoryBoard,
+        ));
+        let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
         Self {
             system_bus: BusLink::Connecting,
             temperature_readout: LatestSourceValue::default(),
@@ -117,22 +114,29 @@ impl Default for MemoryBoardGroup {
                 memory: LatestSourceValue::default(),
                 memory_processes: LatestSourceValue::default(),
                 state: IndicatorState {
-                    default_watch: AlertWatch::Watched,
-                    ..alerting_state(MemorySource::NAME)
+                    bell: ToastBell::Present {
+                        default_watch: AlertWatch::Watched,
+                    },
+                    ..row_state(MemorySource::NAME)
                 },
             },
             memory_growth: MemoryGrowthTrend {
                 growth: LatestSourceValue::default(),
-                state: alerting_state(MemoryGrowthSource::NAME),
+                state: IndicatorState {
+                    bell: ToastBell::Present {
+                        default_watch: AlertWatch::Unwatched,
+                    },
+                    ..row_state(MemoryGrowthSource::NAME)
+                },
             },
             stall_pressure: StallPressure {
                 pressure: LatestSourceValue::default(),
-                state: alerting_state(MemoryStallPressureSource::NAME),
+                state: row_state(MemoryStallPressureSource::NAME),
             },
             swap_paging: SwapPaging {
                 activity: LatestSourceValue::default(),
                 swapped_processes: LatestSourceValue::default(),
-                state: alerting_state(SwapActivitySource::NAME),
+                state: row_state(SwapActivitySource::NAME),
             },
             memory_slots: BTreeMap::new(),
             module_temperatures: BTreeMap::new(),
@@ -325,7 +329,10 @@ impl PanelNode for MemoryBoardGroup {
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config))
                     .value(self.memory_usage.value_view(config, clock))
-                    .toggles(self.state.toggles(config)),
+                    .toggles(self.state.toggles(
+                        config,
+                        [self.memory_usage.state.bell, self.memory_growth.state.bell],
+                    )),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => Row::with_children(

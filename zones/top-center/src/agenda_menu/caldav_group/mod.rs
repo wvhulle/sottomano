@@ -18,8 +18,8 @@ use corredo::{
 };
 use iced::{Alignment, Element, Subscription, widget::row};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    AlertDeclaration, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
-    NodeStateMessage, PanelItem, PanelNode, PinState, Presence,
+    DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction, NodeStateMessage, PanelItem,
+    PanelNode, PinState, Presence,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -70,14 +70,8 @@ impl From<NodeStateMessage> for CaldavMessage {
 impl CaldavGroup {
     #[must_use]
     pub fn new(secrets: &SecretPaths) -> Self {
-        let state = GroupState {
-            alerting: AlertDeclaration::Declared,
-            ..GroupState::from(IndicatorGroupIdentity::sole(IndicatorGroupFamily::Caldav))
-        };
-        let row_state = |name| IndicatorState {
-            alerting: AlertDeclaration::Declared,
-            ..IndicatorState::from(state.row_key(&NodeName::fixed(name)))
-        };
+        let state = GroupState::from(IndicatorGroupIdentity::sole(IndicatorGroupFamily::Caldav));
+        let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
         Self {
             system_bus: BusLink::Connecting,
             password: secrets.caldav_password.clone(),
@@ -213,7 +207,7 @@ impl PanelNode for CaldavGroup {
             DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| self.icon_view(config))
-                    .toggles(self.state.toggles(config)),
+                    .toggles(self.state.toggles(config, [])),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::Handle(_) => self.icon_view(config),

@@ -259,7 +259,7 @@ impl PanelNode for ActionFamilyGroup {
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view())
                     .value(self.headline_view(config, readings))
-                    .toggles(self.state.toggles(config)),
+                    .toggles(self.state.toggles(config, [])),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => {

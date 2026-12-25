@@ -144,7 +144,7 @@ impl PanelNode for PanelsGroup {
                     layout,
                     &self.name(),
                     Phosphor::Rows(Weight::Regular).into(),
-                    self.state.toggles(config),
+                    self.state.toggles(config, []),
                 )
             }
             DrawPlacement::PanelItem => settings_panel_strip(

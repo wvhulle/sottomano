@@ -4,12 +4,9 @@ use gamepad_steer_proxy::connected_gamepads::{
     PhysicalGamepadLink,
 };
 use iced::{Element, widget::Space};
-use sottomano_panel_nodes::group_indicators::{
-    indicator_alert::NodeAlert,
-    node_tree::{
-        CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
-        PanelItem, PanelNode,
-    },
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, PanelItem,
+    PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -60,11 +57,6 @@ impl ControllerBattery {
 }
 
 impl ControllerBattery {
-    #[must_use]
-    pub fn alert<Message>(&self) -> NodeAlert<Message> {
-        NodeAlert::from(self.charge_severity())
-    }
-
     fn glyph(&self) -> Phosphor {
         match self.power {
             GamepadPower::Charging(_) => Phosphor::BatteryCharging(Weight::Regular),

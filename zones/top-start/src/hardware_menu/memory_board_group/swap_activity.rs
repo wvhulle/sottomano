@@ -9,7 +9,6 @@ use iced::{
 };
 use sottomano_panel_nodes::group_indicators::{
     gauge::Gauge,
-    indicator_alert::NodeAlert,
     node_tree::{
         CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
         NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
@@ -240,23 +239,13 @@ impl PanelNode for SwapPaging {
                 let Some(activity) = self.activity.get() else {
                     return NodeAction::None;
                 };
-                self.state.raised(
-                    &NodeAlert::from(match swap_share(activity) {
-                        Some(share)
-                            if share
-                                > Ratio::from(
-                                    config.panel_menus.hardware.memory.ram_used.critical,
-                                ) =>
-                        {
-                            Severity::Warning
-                        }
-                        Some(_) | None => Severity::Normal,
-                    }),
-                    &self.name(),
-                    config,
-                    clock,
-                    parent_state,
-                )
+                let critical_share =
+                    Ratio::from(config.panel_menus.hardware.memory.ram_used.critical);
+                let severity = match swap_share(activity) {
+                    Some(share) if share > critical_share => Severity::Warning,
+                    Some(_) | None => Severity::Normal,
+                };
+                self.state.observed(severity, config, clock)
             }
             SwapPagingMessage::SwappedProcesses(delivery) => {
                 self.swapped_processes.receive(delivery, clock);

@@ -7,8 +7,7 @@ use iced::{
     widget::{Row, row},
 };
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardedNode, DrawPlacement, Liveness, NodeAction, NodeStateMessage, PanelItem, PanelNode,
-    PinState, Presence,
+    DrawPlacement, Liveness, NodeAction, NodeStateMessage, PanelItem, PanelNode, PinState, Presence,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -22,12 +21,12 @@ use sottomano_toml_config::Config;
 
 use super::{
     VoiceDictationGroup, VoiceDictationMessage,
-    dictation_phase::{DictationPhaseMessage, DictationPhaseSwitch},
+    dictation_phase::{DictationPhaseMessage, phase_look},
     interface_mismatch::InterfaceMismatchMessage,
     output_problems::OutputProblemsMessage,
     pipeline_stage::PipelineStageMessage,
     runtime_switch::SpeechRuntimeMessage,
-    speech_model::SpeechModel,
+    speech_model::engine_look,
 };
 
 impl VoiceDictationGroup {
@@ -113,7 +112,7 @@ impl PanelNode for VoiceDictationGroup {
                         clock,
                         DrawPlacement::Handle(Engagement::default()),
                     ))
-                    .toggles(self.state.toggles(config)),
+                    .toggles(self.state.toggles(config, [])),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => {
@@ -230,13 +229,7 @@ impl PanelNode for VoiceDictationGroup {
                 };
                 self.dictation_phase
                     .state
-                    .raised(
-                        &DictationPhaseSwitch::alert(current),
-                        &self.dictation_phase.name(),
-                        config,
-                        clock,
-                        &self.state,
-                    )
+                    .observed(phase_look(&current.phase).severity, config, clock)
                     .map(VoiceDictationMessage::DictationPhase)
             }
             VoiceDictationMessage::Engine(delivery) => {
@@ -250,13 +243,7 @@ impl PanelNode for VoiceDictationGroup {
                 };
                 self.speech_model
                     .state
-                    .raised(
-                        &SpeechModel::alert(speech),
-                        &self.speech_model.name(),
-                        config,
-                        clock,
-                        &self.state,
-                    )
+                    .observed(engine_look(&speech.engine).severity, config, clock)
                     .map(VoiceDictationMessage::SpeechModel)
             }
             VoiceDictationMessage::ModelCard(delivery) => {

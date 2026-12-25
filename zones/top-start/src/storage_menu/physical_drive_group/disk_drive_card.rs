@@ -10,10 +10,11 @@ use iced::{
     widget::{Row, row},
 };
 use sottomano_panel_nodes::group_indicators::{
+    indicator_alert::ToastBell,
     indicator_drawing::superscripted,
     node_tree::{
-        AlertDeclaration, CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction,
-        NodeStateMessage, PanelItem, PanelNode, PinState, RestoredStates,
+        CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
+        PanelItem, PanelNode, PinState, RestoredStates,
     },
 };
 use sottomano_surfaces::{
@@ -98,10 +99,7 @@ impl DiskDriveCard {
         name: NodeName,
         occupancy_source: DiskSpaceOccupancySource,
     ) -> Self {
-        let state = GroupState {
-            alerting: AlertDeclaration::Declared,
-            ..GroupState::from(identity)
-        };
+        let state = GroupState::from(identity);
         let row_state = |name: NodeName| IndicatorState::from(state.row_key(&name));
         Self {
             disk,
@@ -117,8 +115,9 @@ impl DiskDriveCard {
             drive_health: DriveHealthState {
                 health: LatestSourceValue::default(),
                 state: IndicatorState {
-                    alerting: AlertDeclaration::Declared,
-                    default_watch: AlertWatch::Watched,
+                    bell: ToastBell::Present {
+                        default_watch: AlertWatch::Watched,
+                    },
                     ..row_state(NodeName::fixed(DriveHealthSource::NAME))
                 },
             },
@@ -303,12 +302,9 @@ impl DiskDriveCard {
             .map(|device| {
                 let partition = device.partition.clone();
                 let member = previous_members.remove(&partition).unwrap_or_else(|| {
-                    let mut fresh_state = IndicatorState {
-                        alerting: AlertDeclaration::Declared,
-                        ..IndicatorState::from(
-                            group_state.row_key(&NodeName::Named(partition.clone().into())),
-                        )
-                    };
+                    let mut fresh_state = IndicatorState::from(
+                        group_state.row_key(&NodeName::Named(partition.clone().into())),
+                    );
                     stored.prepare(&mut fresh_state);
                     BcachefsMember {
                         partition: partition.clone(),
@@ -326,13 +322,7 @@ impl DiskDriveCard {
                     Some(
                         member
                             .state
-                            .raised(
-                                &BcachefsMember::member_alert(device),
-                                &member.name(),
-                                config,
-                                clock,
-                                &self.state,
-                            )
+                            .observed(BcachefsMember::member_severity(device), config, clock)
                             .map(move |message| {
                                 DiskDriveMessage::BcachefsMember(member_key.clone(), message)
                             }),
@@ -390,7 +380,7 @@ impl PanelNode for DiskDriveCard {
                 MenuRowContent::new(self.name.to_string())
                     .icon(move |_engagement| self.icon_view(config))
                     .value(DiskSpace::value_view(config, &self.space))
-                    .toggles(self.state.toggles(config)),
+                    .toggles(self.state.toggles(config, [self.drive_health.state.bell])),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => Row::with_children(

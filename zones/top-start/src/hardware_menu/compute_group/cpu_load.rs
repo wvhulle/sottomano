@@ -2,7 +2,6 @@ use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::{
     gauge::Gauge,
-    indicator_alert::NodeAlert,
     node_tree::{
         CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
         NodeStateMessage, NodeValue, PanelItem, PanelNode,
@@ -138,15 +137,10 @@ impl PanelNode for CpuLoad {
                 let Some(usage) = self.usage.get() else {
                     return NodeAction::None;
                 };
-                self.state.raised(
-                    &NodeAlert::from(busy_level(
-                        usage.busy,
-                        config.panel_menus.hardware.compute.cpu_load,
-                    )),
-                    &self.name(),
+                self.state.observed(
+                    busy_level(usage.busy, config.panel_menus.hardware.compute.cpu_load),
                     config,
                     clock,
-                    parent_state,
                 )
             }
             CpuLoadMessage::State(message) => self.state.update(message, parent_state),

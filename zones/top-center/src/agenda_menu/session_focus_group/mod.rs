@@ -1,5 +1,5 @@
 use sottomano_panel_nodes::group_indicators::node_tree::CardedNode;
-use sottomano_surfaces::hover_cards::hover_card_body::shown_hover_card::HoverCard;
+use sottomano_surfaces::hover_cards::hover_card_body::shown_hover_card::{AlertWatch, HoverCard};
 use sottomano_system_readings::ShellSource;
 mod context_switches;
 mod daily_totals;
@@ -11,14 +11,24 @@ mod focus_tracking;
 mod sqlite_focus_spans;
 
 use chrono::{DateTime, Utc};
-use corredo::popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowLayout};
+use corredo::{
+    popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowLayout},
+    theming::text_color,
+};
 use iced::{Alignment, Element, Subscription, Task, widget::row};
-use sottomano_panel_nodes::group_indicators::node_tree::{
-    AlertDeclaration, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
-    PanelItem, PanelNode, PinState,
+use sottomano_panel_nodes::group_indicators::{
+    indicator_alert::ToastBell,
+    node_tree::{
+        DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, PanelItem,
+        PanelNode, PinState,
+    },
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::menu_row_metrics::menu_metrics,
 };
@@ -88,19 +98,24 @@ impl From<NodeStateMessage> for SessionFocusMessage {
 }
 
 impl SessionFocusGroup {
+    fn icon_view<'node>(config: &Config) -> Element<'node, SessionFocusMessage> {
+        IconGlyph::from(Phosphor::UserFocus(Weight::Regular))
+            .view(config.theme.font.icon_size_px, text_color)
+    }
+
     #[must_use]
     pub fn started_at(config: &FocusSessionConfig, clock: Clock) -> Self {
         let tracker = FocusTracker::started_at(clock.utc());
         let daily_totals = DailyTotalsGauge::new(&tracker.ledger.accounted(config), clock.utc());
-        let state = GroupState {
-            alerting: AlertDeclaration::Declared,
-            ..GroupState::from(IndicatorGroupIdentity::sole(
-                IndicatorGroupFamily::SessionFocus,
-            ))
-        };
-        let row_state = |name| IndicatorState {
-            alerting: AlertDeclaration::Declared,
-            ..IndicatorState::from(state.row_key(&NodeName::fixed(name)))
+        let state = GroupState::from(IndicatorGroupIdentity::sole(
+            IndicatorGroupFamily::SessionFocus,
+        ));
+        let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
+        let toasting_state = |name| IndicatorState {
+            bell: ToastBell::Present {
+                default_watch: AlertWatch::Unwatched,
+            },
+            ..row_state(name)
         };
         Self {
             focus_state: SessionFocusState {
@@ -109,13 +124,13 @@ impl SessionFocusGroup {
                 daily_totals,
             },
             focus_session_run: FocusSessionRun {
-                state: row_state(FOCUS_SESSION_NAME),
+                state: toasting_state(FOCUS_SESSION_NAME),
             },
             focus_timeline: FocusTimelineChart {
-                state: row_state(focus_timeline::FOCUS_TIMELINE_NAME),
+                state: toasting_state(focus_timeline::FOCUS_TIMELINE_NAME),
             },
             daily_totals: DailyTotals {
-                state: row_state(DAILY_BUDGET_NAME),
+                state: toasting_state(DAILY_BUDGET_NAME),
             },
             context_switches: ContextSwitches {
                 state: row_state(CONTEXT_SWITCHES_NAME),
@@ -221,15 +236,20 @@ impl PanelNode for SessionFocusGroup {
         match placement {
             DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| {
-                        self.focus_session_run.icon_view(config, focus_state, clock)
-                    })
+                    .icon(move |_engagement| SessionFocusGroup::icon_view(config))
                     .value(FocusSessionRun::value_view(config, focus_state, clock))
-                    .toggles(self.state.toggles(config)),
+                    .toggles(self.state.toggles(
+                        config,
+                        [
+                            self.focus_session_run.state.bell,
+                            self.focus_timeline.state.bell,
+                            self.daily_totals.state.bell,
+                        ],
+                    )),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::Handle(_) => row![
-                self.focus_session_run.icon_view(config, focus_state, clock),
+                SessionFocusGroup::icon_view(config),
                 FocusSessionRun::value_view(config, focus_state, clock)
             ]
             .spacing(config.theme.spacing.item_gap)
@@ -237,7 +257,7 @@ impl PanelNode for SessionFocusGroup {
             .into(),
             DrawPlacement::PanelItem => row((self.state.pin == PinState::Pinned)
                 .then(|| {
-                    PanelItem::new(self.focus_session_run.icon_view(config, focus_state, clock))
+                    PanelItem::new(SessionFocusGroup::icon_view(config))
                         .value(FocusSessionRun::value_view(config, focus_state, clock))
                         .group_view(&self.state, config)
                 })

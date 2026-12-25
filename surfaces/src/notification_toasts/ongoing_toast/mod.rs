@@ -156,23 +156,6 @@ pub enum ChangeNotice {
     },
 }
 
-#[derive(Debug, Clone, PartialEq)]
-pub struct IndicatorAlerts {
-    pub state_toast: StateToast,
-    pub change: ChangeNotice,
-    pub quota_windows: Vec<Quota>,
-}
-
-impl Default for IndicatorAlerts {
-    fn default() -> Self {
-        Self {
-            state_toast: StateToast::NeverNotify,
-            change: ChangeNotice::Unannounced,
-            quota_windows: Vec::new(),
-        }
-    }
-}
-
 #[must_use]
 pub fn state_alert_severity(state: StatusLook, state_toast: &StateToast) -> Option<Severity> {
     let StateToast::NotifyFromSeverity(severity_toast) = state_toast else {

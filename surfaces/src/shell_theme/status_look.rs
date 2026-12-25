@@ -39,6 +39,15 @@ pub struct StatusLook {
     pub severity: Severity,
 }
 
+impl From<Severity> for StatusLook {
+    fn from(severity: Severity) -> Self {
+        Self {
+            severity,
+            ..Self::default()
+        }
+    }
+}
+
 impl StatusLook {
     #[must_use]
     pub const fn engaged_as(self, engagement: Engagement) -> Self {

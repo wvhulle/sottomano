@@ -250,7 +250,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             return SideCard::Absent;
         };
         let hover_card = HoverCard {
-            alerts: self.panel_alerts.summaries.row_lines(&key),
+            alerts: self.panel_alerts.row_lines.row_lines(&key),
             ..row_card
         };
         SideCard::Shown(

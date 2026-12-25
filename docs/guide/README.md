@@ -35,7 +35,18 @@ The recordings use fixtures, so the numbers are made up.
 | Yellow | It has a warning, or is busy changing state. |
 | Green | Its problem just cleared; it returns to normal after `menus.recovery_highlight`. |
 
-A menu icon takes the most serious colour of the indicators in it whose bell is on.
+Each colour belongs to the indicator itself. Menu and group icons do not take over the colours of the indicators inside them.
+
+## Bells
+
+An indicator has a bell if it can send [toasts](toasts.md); a group has one if any of its indicators does.
+
+| Bell | Meaning |
+|---|---|
+| Filled | Toasts are on, whether or not the indicator is pinned. |
+| Outlined | Toasts are off. |
+
+A group's bell sets all its indicators at once.
 
 ## Menus from the keyboard
 

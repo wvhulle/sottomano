@@ -1,11 +1,8 @@
 use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::{Element, Subscription};
-use sottomano_panel_nodes::group_indicators::{
-    indicator_alert::NodeAlert,
-    node_tree::{
-        BusLink, CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
-        NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
-    },
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    BusLink, CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
+    NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -170,13 +167,7 @@ impl PanelNode for CopilotFreeQuota {
                 let Some(free) = self.free.get() else {
                     return NodeAction::None;
                 };
-                self.state.raised(
-                    &NodeAlert::from(free_severity(free)),
-                    &self.name(),
-                    config,
-                    clock,
-                    parent_state,
-                )
+                self.state.observed(free_severity(free), config, clock)
             }
             CopilotFreeMessage::State(message) => {
                 self.system_bus.adopt(&message);

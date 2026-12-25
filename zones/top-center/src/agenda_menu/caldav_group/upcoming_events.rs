@@ -3,12 +3,9 @@ use std::{fmt::Write, num::NonZeroUsize};
 use chrono::{DateTime, Local, Locale, NaiveDate};
 use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::{Element, alignment::Horizontal};
-use sottomano_panel_nodes::group_indicators::{
-    indicator_alert::NodeAlert,
-    node_tree::{
-        CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
-        NodeValue, PanelItem, PanelNode, Presence,
-    },
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, NodeValue,
+    PanelItem, PanelNode, Presence,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -279,10 +276,6 @@ impl UpcomingEvents {
         }
     }
 
-    fn alert(events: &UpcomingEventList, clock: Clock) -> NodeAlert<UpcomingEventsMessage> {
-        NodeAlert::from(upcoming_events_state(events, clock))
-    }
-
     fn icon_view<'node>(
         &self,
         config: &Config,
@@ -354,12 +347,10 @@ impl PanelNode for UpcomingEvents {
             UpcomingEventsMessage::Events(delivery) => {
                 self.events.receive(*delivery, clock);
                 match self.events.get() {
-                    Some(found) => self.state.raised(
-                        &UpcomingEvents::alert(found, clock),
-                        &self.name(),
+                    Some(found) => self.state.observed(
+                        upcoming_events_state(found, clock).severity,
                         config,
                         clock,
-                        parent_state,
                     ),
                     None => NodeAction::None,
                 }

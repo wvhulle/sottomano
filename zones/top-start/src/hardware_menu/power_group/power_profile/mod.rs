@@ -7,7 +7,7 @@ use corredo::{
 };
 use iced::{Element, Subscription, widget::Space};
 use sottomano_panel_nodes::group_indicators::{
-    indicator_alert::NodeAlert,
+    indicator_alert::{NodeAlert, ToastSource},
     node_tree::{
         BusLink, CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, Liveness,
         NodeAction, NodeGesture, NodeGestures, NodeOpening, NodeStateMessage, NodeValue, PanelItem,
@@ -113,9 +113,11 @@ impl PowerProfile {
     }
 
     fn profile_alert<Message>(&self, config: &Config) -> NodeAlert<Message> {
-        NodeAlert::from(self.profile.control.shown_status_look(config))
-            .without_recovery_highlight()
-            .with_change_notice(self.profile.control.change_notice(config))
+        NodeAlert::new(
+            self.profile.control.shown_status_look(config),
+            ToastSource::Change(self.profile.control.change_notice(config)),
+        )
+        .without_recovery_highlight()
     }
 }
 

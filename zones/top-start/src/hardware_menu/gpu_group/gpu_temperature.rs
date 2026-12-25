@@ -52,22 +52,22 @@ impl GpuTemperatureLabel {
     pub fn alert<Message>(self) -> NodeAlert<Message> {
         let label = celsius_text(self.current);
         let celsius = |limit: &ThermodynamicTemperature| celsius_text(*limit);
-        let alert = NodeAlert::from(self.status_look());
+        let alert = NodeAlert::new(
+            self.status_look(),
+            SeverityToast::new(Severity::Critical, "GPU overheating").with_body(html! { (label) }),
+        );
         let alert = match self.limits.target_max {
             GpuTemperatureThreshold::Reported(target) => {
                 alert.warning_past(Crossing::AtOrAbove, &target, celsius)
             }
             GpuTemperatureThreshold::NotExposed => alert,
         };
-        let alert = match self.limits.slowdown {
+        match self.limits.slowdown {
             GpuTemperatureThreshold::Reported(slowdown) => {
                 alert.critical_past(Crossing::AtOrAbove, &slowdown, celsius)
             }
             GpuTemperatureThreshold::NotExposed => alert,
-        };
-        alert.with_state_toast(
-            SeverityToast::new(Severity::Critical, "GPU overheating").with_body(html! { (label) }),
-        )
+        }
     }
 
     fn status_look(&self) -> StatusLook {

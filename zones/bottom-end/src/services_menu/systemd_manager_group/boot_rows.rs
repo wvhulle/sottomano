@@ -6,7 +6,6 @@ use iced::{
     widget::{Space, row},
 };
 use sottomano_panel_nodes::group_indicators::{
-    indicator_alert::NodeAlert,
     indicator_drawing::{ReadoutBadge, badged},
     node_tree::{
         CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
@@ -44,19 +43,15 @@ pub const STARTUP_UNITS_NAME: &str = "Startup units";
 
 const BOOT_TIMELINE_GLYPH: Phosphor = Phosphor::RocketLaunch(Weight::Regular);
 
-fn boot_duration_severity(timeline: &BootTimeline) -> Severity {
+pub fn boot_duration_severity(timeline: &BootTimeline) -> Severity {
     match &timeline.startup_comparison {
         PreviousBootComparison::Compared(comparison) => comparison.os_startup.severity,
         PreviousBootComparison::NoPreviousBoot => Severity::default(),
     }
 }
 
-pub fn boot_duration_alert(timeline: &BootTimeline) -> NodeAlert<NodeStateMessage> {
-    NodeAlert::from(boot_duration_severity(timeline))
-}
-
-pub fn startup_units_alert(timeline: &BootTimeline) -> NodeAlert<NodeStateMessage> {
-    NodeAlert::from(StartupUnitsTimeline { timeline }.state())
+pub fn startup_units_severity(timeline: &BootTimeline) -> Severity {
+    StartupUnitsTimeline { timeline }.state().severity
 }
 
 pub struct BootDuration {

@@ -103,10 +103,9 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
         ZoneHandles {
             group_menus: &self.panel_contents.group_menus,
             assets: self.window_assets(),
-            alerts: &self.panel_alerts.summaries,
+            alert_lines: &self.panel_alerts.row_lines,
             hover_card: &self.hover_card,
             output,
-            clock: self.clock,
             position,
             frames: self.panel_group_frames(position),
         }

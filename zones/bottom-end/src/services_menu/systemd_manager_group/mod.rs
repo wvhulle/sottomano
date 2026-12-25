@@ -1,5 +1,5 @@
 use corredo::engagement::Engagement;
-use sottomano_panel_nodes::group_indicators::node_tree::{BusLink, CardedNode};
+use sottomano_panel_nodes::group_indicators::{indicator_alert::ToastBell, node_tree::BusLink};
 use sottomano_surfaces::background_runtime::background_work::source_subscription;
 use sottomano_system_readings::{
     system_protocol_clients::dbus_desktop_buses::{SessionBus, SystemBus},
@@ -23,8 +23,8 @@ use iced::{
     widget::{Row, row},
 };
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    AlertDeclaration, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
-    NodeStateMessage, PanelItem, PanelNode, PinState,
+    DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction, NodeStateMessage, PanelItem,
+    PanelNode, PinState,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -49,7 +49,8 @@ use sottomano_toml_config::Config;
 
 use self::{
     boot_rows::{
-        BootDuration, STARTUP_UNITS_NAME, StartupUnits, boot_duration_alert, startup_units_alert,
+        BootDuration, STARTUP_UNITS_NAME, StartupUnits, boot_duration_severity,
+        startup_units_severity,
     },
     failed_units::{FailedUnitsMessage, FailedUnitsRow},
     last_shutdown::{LastShutdownMessage, LastShutdownRow},
@@ -101,20 +102,18 @@ impl From<NodeStateMessage> for SystemdManagerMessage {
 
 impl Default for SystemdManagerGroup {
     fn default() -> Self {
-        let state = GroupState {
-            alerting: AlertDeclaration::Declared,
-            ..GroupState::from(IndicatorGroupIdentity::sole(
-                IndicatorGroupFamily::SystemdManager,
-            ))
-        };
+        let state = GroupState::from(IndicatorGroupIdentity::sole(
+            IndicatorGroupFamily::SystemdManager,
+        ));
         let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
         let failed_units = |scope, name| FailedUnitsRow {
             scope_bus: BusLink::Connecting,
             scope,
             failed: LatestSourceValue::default(),
             state: IndicatorState {
-                alerting: AlertDeclaration::Declared,
-                default_watch: AlertWatch::Watched,
+                bell: ToastBell::Present {
+                    default_watch: AlertWatch::Watched,
+                },
                 ..row_state(name)
             },
         };
@@ -123,7 +122,9 @@ impl Default for SystemdManagerGroup {
             scope,
             jobs: LatestSourceValue::default(),
             state: IndicatorState {
-                alerting: AlertDeclaration::Declared,
+                bell: ToastBell::Present {
+                    default_watch: AlertWatch::Unwatched,
+                },
                 ..row_state(name)
             },
         };
@@ -132,16 +133,10 @@ impl Default for SystemdManagerGroup {
             system_bus: BusLink::Connecting,
             boot: LatestSourceValue::default(),
             boot_duration: BootDuration {
-                state: IndicatorState {
-                    alerting: AlertDeclaration::Declared,
-                    ..row_state(BootTimelineSource::NAME)
-                },
+                state: row_state(BootTimelineSource::NAME),
             },
             startup_units: StartupUnits {
-                state: IndicatorState {
-                    alerting: AlertDeclaration::Declared,
-                    ..row_state(STARTUP_UNITS_NAME)
-                },
+                state: row_state(STARTUP_UNITS_NAME),
             },
             slow_system_jobs: slow_jobs(SystemdUnitScope::SystemWide, "Slow system jobs"),
             slow_user_jobs: slow_jobs(SystemdUnitScope::UserSession, "Slow user jobs"),
@@ -149,10 +144,7 @@ impl Default for SystemdManagerGroup {
             failed_user: failed_units(SystemdUnitScope::UserSession, "Failed user units"),
             last_shutdown: LastShutdownRow {
                 shutdown: LatestSourceValue::default(),
-                state: IndicatorState {
-                    alerting: AlertDeclaration::Declared,
-                    ..row_state(LastShutdownSource::NAME)
-                },
+                state: row_state(LastShutdownSource::NAME),
             },
             state,
         }
@@ -250,7 +242,15 @@ impl PanelNode for SystemdManagerGroup {
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| self.icon_view(config))
                     .value(Row::new())
-                    .toggles(self.state.toggles(config)),
+                    .toggles(self.state.toggles(
+                        config,
+                        [
+                            self.failed_system.state.bell,
+                            self.failed_user.state.bell,
+                            self.slow_system_jobs.state.bell,
+                            self.slow_user_jobs.state.bell,
+                        ],
+                    )),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => Row::with_children(
@@ -297,23 +297,11 @@ impl PanelNode for SystemdManagerGroup {
                 NodeAction::Batch(vec![
                     self.boot_duration
                         .state
-                        .raised(
-                            &boot_duration_alert(timeline),
-                            &self.boot_duration.name(),
-                            config,
-                            clock,
-                            &self.state,
-                        )
+                        .observed(boot_duration_severity(timeline), config, clock)
                         .map(SystemdManagerMessage::BootDuration),
                     self.startup_units
                         .state
-                        .raised(
-                            &startup_units_alert(timeline),
-                            &self.startup_units.name(),
-                            config,
-                            clock,
-                            &self.state,
-                        )
+                        .observed(startup_units_severity(timeline), config, clock)
                         .map(SystemdManagerMessage::StartupUnits),
                 ])
             }

@@ -1,10 +1,13 @@
 use std::marker::PhantomData;
 
 use corredo::engagement::Engagement;
-use sottomano_panel_nodes::group_indicators::node_tree::{BusLink, CardedNode, NodeValue};
+use sottomano_panel_nodes::group_indicators::{
+    indicator_alert::ToastBell,
+    node_tree::{BusLink, CardedNode, NodeValue},
+};
 use sottomano_surfaces::{
     background_runtime::background_work::source_subscription,
-    hover_cards::hover_card_body::shown_hover_card::HoverCard,
+    hover_cards::hover_card_body::shown_hover_card::{AlertWatch, HoverCard},
 };
 use sottomano_system_readings::ai_usage_spend::copilot_usage::{
     CopilotCcusageSource, CopilotFreeSource, CopilotMeteredSource,
@@ -25,8 +28,8 @@ use iced::{
     widget::{Row, row},
 };
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    AlertDeclaration, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
-    NodeStateMessage, PanelItem, PanelNode, PinState, Presence,
+    DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction, NodeStateMessage, PanelItem,
+    PanelNode, PinState, Presence,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -90,12 +93,9 @@ fn cli_budget(config: &Config) -> SpendBudget {
 impl CopilotUsageGroup {
     #[must_use]
     pub fn new(gh_auth_token: StoredSecret) -> Self {
-        let state = GroupState {
-            alerting: AlertDeclaration::Declared,
-            ..GroupState::from(IndicatorGroupIdentity::sole(
-                IndicatorGroupFamily::CopilotUsage,
-            ))
-        };
+        let state = GroupState::from(IndicatorGroupIdentity::sole(
+            IndicatorGroupFamily::CopilotUsage,
+        ));
         let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
         Self {
             cli: LatestSourceValue::default(),
@@ -104,7 +104,9 @@ impl CopilotUsageGroup {
                 metered: LatestSourceValue::keyed_by_secret(&gh_auth_token),
                 gh_auth_token: gh_auth_token.clone(),
                 state: IndicatorState {
-                    alerting: AlertDeclaration::Declared,
+                    bell: ToastBell::Present {
+                        default_watch: AlertWatch::Unwatched,
+                    },
                     ..row_state(CopilotMeteredSource::NAME)
                 },
             },
@@ -116,7 +118,9 @@ impl CopilotUsageGroup {
             },
             cli_spend: CopilotCliSpend {
                 state: IndicatorState {
-                    alerting: AlertDeclaration::Declared,
+                    bell: ToastBell::Present {
+                        default_watch: AlertWatch::Unwatched,
+                    },
                     ..row_state(CopilotCcusageSource::NAME)
                 },
             },
@@ -315,7 +319,10 @@ impl PanelNode for CopilotUsageGroup {
                         clock,
                         DrawPlacement::Handle(Engagement::default()),
                     ))
-                    .toggles(self.state.toggles(config)),
+                    .toggles(self.state.toggles(
+                        config,
+                        [self.metered_quota.state.bell, self.cli_spend.state.bell],
+                    )),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => Row::with_children(

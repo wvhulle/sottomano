@@ -12,9 +12,12 @@ use iced::{
     Alignment, Element,
     widget::{Row, row},
 };
-use sottomano_panel_nodes::group_indicators::node_tree::{
-    AlertDeclaration, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
-    PanelItem, PanelNode, PinState, Presence, RestoredStates,
+use sottomano_panel_nodes::group_indicators::{
+    indicator_alert::ToastBell,
+    node_tree::{
+        DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, PanelItem,
+        PanelNode, PinState, Presence, RestoredStates,
+    },
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -88,10 +91,7 @@ impl From<NodeStateMessage> for FilesystemMessage {
 impl FilesystemCard {
     #[must_use]
     pub fn new(mount: FilesystemMount) -> Self {
-        let state = GroupState {
-            alerting: AlertDeclaration::Declared,
-            ..GroupState::from(mount_group_identity(mount.primary_mount_point()))
-        };
+        let state = GroupState::from(mount_group_identity(mount.primary_mount_point()));
         let row_state =
             |name: &'static str| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
         Self {
@@ -99,8 +99,9 @@ impl FilesystemCard {
             subvolume_usage: LatestSourceValue::default(),
             filesystem_space: FilesystemSpace {
                 state: IndicatorState {
-                    alerting: AlertDeclaration::Declared,
-                    default_watch: AlertWatch::Watched,
+                    bell: ToastBell::Present {
+                        default_watch: AlertWatch::Watched,
+                    },
                     ..row_state(FilesystemUsageSource::NAME)
                 },
             },
@@ -109,8 +110,7 @@ impl FilesystemCard {
                 .map(|property| MountedProperty {
                     property,
                     state: IndicatorState {
-                        alerting: property.alerting(),
-                        default_watch: property.watched_by_default(),
+                        bell: property.toast_bell(),
                         ..row_state(property.title())
                     },
                 })
@@ -261,7 +261,15 @@ impl PanelNode for FilesystemCard {
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config))
                     .value(FilesystemSpace::value_view(config, &self.usage))
-                    .toggles(self.state.toggles(config)),
+                    .toggles(
+                        self.state.toggles(
+                            config,
+                            self.properties
+                                .iter()
+                                .map(|mounted_property| mounted_property.state.bell)
+                                .chain([self.filesystem_space.state.bell]),
+                        ),
+                    ),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => Row::with_children(

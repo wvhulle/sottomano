@@ -232,7 +232,7 @@ impl RainForecast<'_> {
     #[must_use]
     pub fn alert<Message>(&self, clock: Clock, locale: Locale) -> NodeAlert<Message> {
         let lead_time = duration_text(self.alerts.lead_time, locale);
-        NodeAlert::from(self.status_look(clock))
+        NodeAlert::new(self.status_look(clock), self.state_toast(clock, locale))
             .warning_past(
                 Crossing::Above,
                 &Velocity::new::<millimeter_per_hour>(self.alerts.minimum_millimeters_per_hour),
@@ -243,7 +243,6 @@ impl RainForecast<'_> {
                 &Velocity::new::<millimeter_per_hour>(self.alerts.heavy_millimeters_per_hour),
                 |heavy| format!("{} at its peak", intensity_text(*heavy)),
             )
-            .with_state_toast(self.state_toast(clock, locale))
     }
 
     #[must_use]

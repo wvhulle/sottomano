@@ -7,7 +7,7 @@ use corredo::{
 use iced::{Element, widget::Space};
 use sottomano_compositor_model::compositor_output_facts::OutputInfo;
 use sottomano_panel_nodes::group_indicators::{
-    indicator_alert::NodeAlert,
+    indicator_alert::{NodeAlert, ToastSource},
     indicator_drawing::readout_view,
     node_tree::{
         CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction,
@@ -141,9 +141,11 @@ impl BacklightSlider {
         parent_state: &GroupState,
     ) -> NodeAction<BacklightMessage> {
         self.state.raised(
-            &NodeAlert::from(self.slider.shown_status_look(config))
-                .without_recovery_highlight()
-                .with_change_notice(self.slider.change_notice(config)),
+            &NodeAlert::new(
+                self.slider.shown_status_look(config),
+                ToastSource::Change(self.slider.change_notice(config)),
+            )
+            .without_recovery_highlight(),
             &self.name(),
             config,
             clock,

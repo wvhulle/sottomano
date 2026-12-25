@@ -289,7 +289,7 @@ impl PanelNode for SidebarSettingsGroup {
                     layout,
                     &self.name(),
                     Phosphor::Sidebar(Weight::Regular).into(),
-                    self.state.toggles(config),
+                    self.state.toggles(config, []),
                 )
             }
             DrawPlacement::PanelItem => settings_panel_strip(

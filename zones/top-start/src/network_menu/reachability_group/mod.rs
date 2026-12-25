@@ -8,8 +8,8 @@ use iced::{
     widget::{Row, row},
 };
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    AlertDeclaration, BusLink, CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction,
-    NodeStateMessage, PanelItem, PanelNode, PinState, Presence,
+    BusLink, CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
+    PanelItem, PanelNode, PinState, Presence,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -18,8 +18,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::shown_hover_card::{AlertWatch, HoverCard},
-        latest_source_value::LatestSourceValue,
+        hover_card_body::shown_hover_card::HoverCard, latest_source_value::LatestSourceValue,
     },
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::menu_row_metrics::menu_metrics,
@@ -84,12 +83,9 @@ impl From<NodeStateMessage> for ReachabilityMessage {
 
 impl Default for ReachabilityGroup {
     fn default() -> Self {
-        let state = GroupState {
-            alerting: AlertDeclaration::Declared,
-            ..GroupState::from(IndicatorGroupIdentity::sole(
-                IndicatorGroupFamily::Reachability,
-            ))
-        };
+        let state = GroupState::from(IndicatorGroupIdentity::sole(
+            IndicatorGroupFamily::Reachability,
+        ));
         let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
         Self {
             system_bus: BusLink::Connecting,
@@ -99,11 +95,7 @@ impl Default for ReachabilityGroup {
             uplink_state: UplinkState {
                 system_bus: BusLink::Connecting,
                 connectivity: LatestSourceValue::default(),
-                state: IndicatorState {
-                    alerting: AlertDeclaration::Declared,
-                    default_watch: AlertWatch::Watched,
-                    ..row_state(UplinkConnectivitySource::NAME)
-                },
+                state: row_state(UplinkConnectivitySource::NAME),
             },
             download: DirectionThroughput {
                 direction: NetworkTrafficDirection::Download,
@@ -115,10 +107,7 @@ impl Default for ReachabilityGroup {
             },
             internet_round_trip: InternetRoundTrip {
                 latency: LatestSourceValue::default(),
-                state: IndicatorState {
-                    alerting: AlertDeclaration::Declared,
-                    ..row_state(InternetLatencySource::NAME)
-                },
+                state: row_state(InternetLatencySource::NAME),
             },
             state,
         }
@@ -283,7 +272,7 @@ impl PanelNode for ReachabilityGroup {
                         clock,
                         DrawPlacement::Handle(Engagement::default()),
                     ))
-                    .toggles(self.state.toggles(config)),
+                    .toggles(self.state.toggles(config, [])),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => Row::with_children(

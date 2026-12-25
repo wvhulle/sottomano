@@ -244,7 +244,7 @@ impl PanelNode for PodmanEnginesGroup {
                         config.theme.font.icon_size_px,
                     ))
                     .value(Space::new())
-                    .toggles(self.state.toggles(config)),
+                    .toggles(self.state.toggles(config, [])),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => {

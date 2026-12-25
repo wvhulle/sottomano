@@ -1,7 +1,7 @@
 use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::{
-    indicator_alert::NodeAlert,
+    indicator_alert::{NodeAlert, ToastSource},
     node_tree::{
         CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, PanelItem, PanelNode,
     },
@@ -43,13 +43,13 @@ impl FocusTimelineChart {
         let focus_session = focus_state.focus_session(config);
         let now = clock.utc();
         let severity = focus_session.severity(now);
-        NodeAlert::from(severity)
-            .with_state_toast(focus_session.long_session_toast(
-                severity,
-                now,
-                config.calendar.locale,
-            ))
-            .with_action_buttons(break_action_buttons())
+        NodeAlert::new(
+            severity,
+            ToastSource::State {
+                toast: focus_session.long_session_toast(severity, now, config.calendar.locale),
+                action_buttons: break_action_buttons().into(),
+            },
+        )
     }
 }
 

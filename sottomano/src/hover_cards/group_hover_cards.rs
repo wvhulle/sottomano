@@ -31,7 +31,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
         Some(row_card.shown_for(
             target,
             &card_key,
-            self.panel_alerts.summaries.row_lines(&card_key),
+            self.panel_alerts.row_lines.row_lines(&card_key),
         ))
     }
 

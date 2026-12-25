@@ -218,7 +218,7 @@ impl PanelNode for ThemeGroup {
                     layout,
                     &self.name(),
                     Phosphor::Palette(Weight::Regular).into(),
-                    self.state.toggles(config),
+                    self.state.toggles(config, []),
                 )
             }
             DrawPlacement::PanelItem => settings_panel_strip(

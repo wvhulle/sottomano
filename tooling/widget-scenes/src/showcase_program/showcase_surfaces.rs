@@ -16,7 +16,7 @@ use sottomano_panel_nodes::{
     group_menus::{
         cascading_layout::popup_growth::growth_away_from,
         group_menu_state::{GroupMenuMessage, GroupMenuTopic},
-        group_menu_view::{InspectionCard, TopicAlerts, TopicMenuNode},
+        group_menu_view::{InspectionCard, TopicMenuNode},
         menu_rows::menu_row::{MenuAppearance, configured_nested_menu},
     },
 };
@@ -43,7 +43,7 @@ use sottomano_surfaces::{
 use sottomano_system_readings::desktop_windows_apps::{
     terminal_pairing::WindowProcesses, window_edge_placement::Placement,
 };
-use sottomano_toml_config::{screen_edges::Position, severity::Severity};
+use sottomano_toml_config::screen_edges::Position;
 
 use super::{SHOWCASE_FLOAT_OFFSET_PX, ShowcaseState};
 use crate::{
@@ -61,10 +61,7 @@ impl ShowcaseState {
             config: &self.config,
             assets: self.window_assets(),
             handle_look: self.group.menu_handle_look(),
-            alerts: TopicAlerts {
-                severity: Severity::Normal,
-                lines: Vec::new(),
-            },
+            alert_lines: Vec::new(),
             handle_expansion: self
                 .hover_card
                 .menu_expansion(&HoverTarget::Node(NodeKey::Menu(kind)), SHOWCASE_OUTPUT),

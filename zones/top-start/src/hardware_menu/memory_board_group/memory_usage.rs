@@ -82,10 +82,11 @@ fn memory_alert<Message>(
             Quantity::size(ByteSize::b(available_bytes)).localized_text(locale),
         ),
     ]);
-    NodeAlert::crossing(Crossing::Above, &fill, &ram_used.converted(), |share| {
-        percent_text(*share)
-    })
-    .with_state_toast(
+    NodeAlert::crossing(
+        Crossing::Above,
+        &fill,
+        &ram_used.converted(),
+        |share| percent_text(*share),
         SeverityToast::new(Severity::Critical, "RAM almost full")
             .with_body(toast_body)
             .with_progress(NotificationProgress::Measured(fill)),

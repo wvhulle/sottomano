@@ -27,14 +27,9 @@ use sottomano_surfaces::{
         engaged_looks::status_glyph, status_look::StatusLook, themed_text::hint_letter_text,
     },
 };
-use sottomano_toml_config::{Config, menus::MenuHintTrigger, severity::Severity};
+use sottomano_toml_config::{Config, menus::MenuHintTrigger};
 
 use crate::group_menus::group_menu_state::{GroupMenuTopic, NodeStates};
-
-pub struct TopicAlerts {
-    pub severity: Severity,
-    pub lines: Vec<AlertLine>,
-}
 
 pub struct TopicMenuNode<'model> {
     pub topic: GroupMenuTopic,
@@ -42,7 +37,7 @@ pub struct TopicMenuNode<'model> {
     pub config: &'model Config,
     pub assets: WindowAssets<'model>,
     pub handle_look: MenuHandleLook,
-    pub alerts: TopicAlerts,
+    pub alert_lines: Vec<AlertLine>,
     pub handle_expansion: ExpansionState,
     pub hint_letters: HintLetters,
 }
@@ -125,11 +120,7 @@ impl<'model> TopicMenuNode<'model> {
         let handle_icon = match &self.handle_look.icon {
             MenuHandleIcon::TopicGlyph => status_glyph(
                 IconGlyph::from(self.topic.glyph()),
-                StatusLook {
-                    severity: self.alerts.severity,
-                    ..StatusLook::default()
-                }
-                .engaged_as(match self.handle_expansion {
+                StatusLook::default().engaged_as(match self.handle_expansion {
                     ExpansionState::Expanded => Engagement::Engaged,
                     ExpansionState::Collapsed => Engagement::AtRest,
                 }),
@@ -192,7 +183,7 @@ impl<'model> TopicMenuNode<'model> {
             ..HoverCard::new(
                 Vec::new(),
                 self.handle_press_actions(),
-                self.alerts.lines.clone(),
+                self.alert_lines.clone(),
             )
         }
     }

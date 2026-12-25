@@ -3,7 +3,7 @@ use std::{borrow::Cow, rc::Rc};
 use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::{
-    indicator_alert::NodeAlert,
+    indicator_alert::{NodeAlert, ToastSource},
     node_tree::{
         CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction,
         NodeGesture, NodeGestures, NodeStateMessage, PanelItem, PanelNode, Presence,
@@ -98,9 +98,11 @@ impl ChannelVolume {
 
     #[must_use]
     pub fn alert(&self, config: &Config) -> NodeAlert<ChannelVolumeMessage> {
-        NodeAlert::from(self.slider.shown_status_look(config))
-            .without_recovery_highlight()
-            .with_change_notice(self.slider.change_notice(config))
+        NodeAlert::new(
+            self.slider.shown_status_look(config),
+            ToastSource::Change(self.slider.change_notice(config)),
+        )
+        .without_recovery_highlight()
     }
 
     #[must_use]

@@ -1,8 +1,11 @@
 use corredo::engagement::Engagement;
-use sottomano_panel_nodes::group_indicators::node_tree::{BusLink, CardedNode, NodeValue};
+use sottomano_panel_nodes::group_indicators::{
+    indicator_alert::ToastBell,
+    node_tree::{BusLink, CardedNode, NodeValue},
+};
 use sottomano_surfaces::{
     background_runtime::background_work::source_subscription,
-    hover_cards::hover_card_body::shown_hover_card::HoverCard,
+    hover_cards::hover_card_body::shown_hover_card::{AlertWatch, HoverCard},
 };
 use sottomano_system_readings::{
     Source, host_machine_identity::fwupd_firmware_upgrades::FirmwareUpgradesSource,
@@ -22,8 +25,8 @@ use iced::{
 use sottomano_panel_nodes::group_indicators::{
     indicator_drawing::badged,
     node_tree::{
-        AlertDeclaration, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
-        NodeStateMessage, PanelItem, PanelNode, PinState, Presence,
+        DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction, NodeStateMessage,
+        PanelItem, PanelNode, PinState, Presence,
     },
 };
 use sottomano_surfaces::{
@@ -69,12 +72,9 @@ impl From<NodeStateMessage> for PendingUpgradesMessage {
 
 impl Default for PendingUpgradesGroup {
     fn default() -> Self {
-        let state = GroupState {
-            alerting: AlertDeclaration::Declared,
-            ..GroupState::from(IndicatorGroupIdentity::sole(
-                IndicatorGroupFamily::PendingUpgrades,
-            ))
-        };
+        let state = GroupState::from(IndicatorGroupIdentity::sole(
+            IndicatorGroupFamily::PendingUpgrades,
+        ));
         let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
         Self {
             system_bus: BusLink::Connecting,
@@ -84,7 +84,9 @@ impl Default for PendingUpgradesGroup {
             },
             firmware_upgrades: FirmwareUpgrades {
                 state: IndicatorState {
-                    alerting: AlertDeclaration::Declared,
+                    bell: ToastBell::Present {
+                        default_watch: AlertWatch::Unwatched,
+                    },
                     ..row_state(firmware_upgrades::LABEL)
                 },
             },
@@ -219,7 +221,10 @@ impl PanelNode for PendingUpgradesGroup {
                         clock,
                         DrawPlacement::Handle(Engagement::default()),
                     ))
-                    .toggles(self.state.toggles(config)),
+                    .toggles(
+                        self.state
+                            .toggles(config, [self.firmware_upgrades.state.bell]),
+                    ),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => Row::with_children(

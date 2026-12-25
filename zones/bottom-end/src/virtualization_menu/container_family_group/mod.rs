@@ -287,7 +287,7 @@ impl<Family: ContainerFamily> PanelNode for ContainerFamilyGroup<Family> {
                         config.theme.font.icon_size_px,
                     ))
                     .value(self.headline_view(config))
-                    .toggles(self.state.toggles(config)),
+                    .toggles(self.state.toggles(config, [])),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => {

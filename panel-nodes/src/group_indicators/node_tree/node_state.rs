@@ -27,16 +27,18 @@ use sottomano_surfaces::{
     },
     notification_toasts::ongoing_toast::ToastPanelPin,
 };
-use sottomano_toml_config::Config;
+use sottomano_toml_config::{Config, severity::Severity};
 use tokio::time::sleep;
 
 use super::{
     AlertRecovery, BusConnectionChange, Liveness, NodeAction, NodeAlerts, NodeOpening,
     alert_recovery::{RecoveryChange, RecoveryHighlight},
-    node_value::AlertDeclaration,
 };
 use crate::{
-    group_indicators::{indicator_alert::NodeAlert, indicator_controls::IndicatorPinning},
+    group_indicators::{
+        indicator_alert::{NodeAlert, ToastBell},
+        indicator_controls::IndicatorPinning,
+    },
     group_menus::group_menu_state::{
         GroupMenuTopic, StoredNodeStates, family_topic,
         sqlite_node_states::{NodeStateSave, persisted},
@@ -185,8 +187,7 @@ pub struct IndicatorState {
     pub pin: PinState,
     pub watch: WatchSetting,
     pub pinning: IndicatorPinning,
-    pub default_watch: AlertWatch,
-    pub alerting: AlertDeclaration,
+    pub bell: ToastBell,
     pub recovery: AlertRecovery,
 }
 
@@ -197,8 +198,7 @@ impl From<IndicatorKey> for IndicatorState {
             pin: PinState::Unpinned,
             watch: WatchSetting::Unset,
             pinning: IndicatorPinning::Pinnable,
-            default_watch: AlertWatch::Unwatched,
-            alerting: AlertDeclaration::Undeclared,
+            bell: ToastBell::Absent,
             recovery: AlertRecovery::default(),
         }
     }
@@ -212,7 +212,6 @@ pub struct GroupState {
     pub focus: MenuFocus,
     pub panel_expansion: ExpansionState,
     pub addressed: AddressedChange,
-    pub alerting: AlertDeclaration,
 }
 
 impl From<IndicatorGroupIdentity> for GroupState {
@@ -224,7 +223,6 @@ impl From<IndicatorGroupIdentity> for GroupState {
             focus: MenuFocus::Closed,
             panel_expansion: ExpansionState::Collapsed,
             addressed: AddressedChange::Nothing,
-            alerting: AlertDeclaration::Undeclared,
         }
     }
 }
@@ -241,7 +239,7 @@ impl PinState {
 
 fn toggle_slots<'node, Message: From<NodeStateMessage> + Clone + 'node>(
     config: &Config,
-    alerting: AlertDeclaration,
+    bell: ToastBell,
     watch: AlertWatch,
     pinning: IndicatorPinning,
     pin: PinState,
@@ -249,9 +247,9 @@ fn toggle_slots<'node, Message: From<NodeStateMessage> + Clone + 'node>(
 ) -> [Element<'node, Message>; 2] {
     let icon_size_px = config.theme.font.icon_size_px;
     let empty_slot = || Space::new().width(icon_size_px).height(icon_size_px).into();
-    let bell_slot = match alerting {
-        AlertDeclaration::Undeclared => empty_slot(),
-        AlertDeclaration::Declared => {
+    let bell_slot = match bell {
+        ToastBell::Absent => empty_slot(),
+        ToastBell::Present { .. } => {
             let toggle_watch = Message::from(NodeStateMessage::Change(NodeStateChange::SetWatch(
                 watch.toggled(),
             )));
@@ -421,17 +419,14 @@ impl IndicatorState {
 
     #[must_use]
     pub fn effective_watch(&self, group: &GroupState) -> AlertWatch {
-        let forced_pin = self.configured_pin();
+        let ToastBell::Present { default_watch } = self.bell else {
+            return AlertWatch::Unwatched;
+        };
         match (self.watch, group.watch) {
             (WatchSetting::Set(watch), _) | (WatchSetting::Unset, WatchSetting::Set(watch)) => {
                 watch
             }
-            (WatchSetting::Unset, WatchSetting::Unset)
-                if [self.pin, group.pin, forced_pin].contains(&PinState::Pinned) =>
-            {
-                AlertWatch::Watched
-            }
-            (WatchSetting::Unset, WatchSetting::Unset) => self.default_watch,
+            (WatchSetting::Unset, WatchSetting::Unset) => default_watch,
         }
     }
 
@@ -515,7 +510,7 @@ impl IndicatorState {
     ) -> [Element<'node, Message>; 2] {
         toggle_slots(
             config,
-            self.alerting,
+            self.bell,
             self.effective_watch(group),
             self.pinning,
             self.pin,
@@ -524,6 +519,22 @@ impl IndicatorState {
     }
 
     #[must_use]
+    pub fn observed<Message: From<NodeStateMessage> + Send + 'static>(
+        &mut self,
+        severity: Severity,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<Message> {
+        let highlight_duration = config.menus.recovery_highlight;
+        match self.recovery.observe(severity, highlight_duration, clock) {
+            RecoveryChange::Unchanged => NodeAction::None,
+            RecoveryChange::JustRecovered => NodeAction::Run(Task::perform(
+                async move { sleep(highlight_duration).await },
+                |()| Message::from(NodeStateMessage::RecoveryHighlightElapsed),
+            )),
+        }
+    }
+
     pub fn raised<Message: From<NodeStateMessage> + Clone + Send + 'static>(
         &mut self,
         alert: &NodeAlert<Message>,
@@ -532,45 +543,27 @@ impl IndicatorState {
         clock: Clock,
         group: &GroupState,
     ) -> NodeAction<Message> {
-        let name = Cow::from(name);
-        let severity = alert.declared.severity(alert.status_look);
-        let highlight_duration = config.menus.recovery_highlight;
         let recovery_expiry = match alert.recovery_highlight {
             RecoveryHighlight::Unhighlighted => NodeAction::None,
-            RecoveryHighlight::Highlighted => {
-                match self.recovery.observe(severity, highlight_duration, clock) {
-                    RecoveryChange::Unchanged => NodeAction::None,
-                    RecoveryChange::JustRecovered => NodeAction::Run(Task::perform(
-                        async move { sleep(highlight_duration).await },
-                        |()| Message::from(NodeStateMessage::RecoveryHighlightElapsed),
-                    )),
-                }
-            }
+            RecoveryHighlight::Highlighted => self.observed(alert.severity(), config, clock),
         };
+        let name = Cow::from(name);
         let alerts = match self.effective_watch(group) {
-            AlertWatch::Watched => NodeAction::Alerts(NodeAlerts {
+            AlertWatch::Watched => NodeAlerts {
                 key: self.key.clone(),
-                severity,
-                recovery: self.recovery,
                 panel_pin: self.toast_panel_pin(),
-                toasts: alert.declared.toast_requests(
-                    name.clone(),
-                    alert.status_look,
+                lines: alert.alert_lines(&name, self.key.clone(), AlertWatch::Watched),
+                toasts: alert.toast_requests(
+                    name,
                     self.key.clone(),
                     Message::from(NodeStateMessage::Inspected(self.key.clone())),
                     config.calendar.locale,
                     clock,
                 ),
-                lines: alert
-                    .declared
-                    .alert_lines(&name, self.key.clone(), AlertWatch::Watched),
-            }),
-            AlertWatch::Unwatched => NodeAction::Alerts(NodeAlerts::cleared(
-                self.key.clone(),
-                self.toast_panel_pin(),
-            )),
+            },
+            AlertWatch::Unwatched => NodeAlerts::cleared(self.key.clone(), self.toast_panel_pin()),
         };
-        NodeAction::Batch(vec![alerts, recovery_expiry])
+        NodeAction::Batch(vec![NodeAction::Alerts(alerts), recovery_expiry])
     }
 }
 
@@ -685,14 +678,19 @@ impl GroupState {
     pub fn toggles<'node, Message: From<NodeStateMessage> + Clone + 'node>(
         &self,
         config: &Config,
+        row_bells: impl IntoIterator<Item = ToastBell>,
     ) -> [Element<'node, Message>; 2] {
+        let bell = row_bells
+            .into_iter()
+            .find(|row_bell| matches!(row_bell, ToastBell::Present { .. }))
+            .unwrap_or(ToastBell::Absent);
         let watch = match self.watch {
             WatchSetting::Set(watch) => watch,
             WatchSetting::Unset => AlertWatch::Unwatched,
         };
         toggle_slots(
             config,
-            self.alerting,
+            bell,
             watch,
             IndicatorPinning::Pinnable,
             self.pin,

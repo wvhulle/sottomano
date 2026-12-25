@@ -1,4 +1,3 @@
-use chrono::Locale;
 use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::{
     Alignment, Element,
@@ -6,11 +5,11 @@ use iced::{
 };
 use sottomano_panel_nodes::group_indicators::{
     gauge::Gauge,
-    indicator_alert::NodeAlert,
+    indicator_alert::ToastBell,
     indicator_drawing::badged,
     node_tree::{
-        AlertDeclaration, CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction,
-        NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
+        CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
+        NodeValue, PanelItem, PanelNode, Presence,
     },
 };
 use sottomano_surfaces::{
@@ -90,27 +89,16 @@ impl FilesystemProperty {
     }
 
     #[must_use]
-    pub fn watched_by_default(self) -> AlertWatch {
+    pub fn toast_bell(self) -> ToastBell {
         match self {
-            FilesystemProperty::Inodes | FilesystemProperty::MetadataRoom => AlertWatch::Watched,
+            FilesystemProperty::Inodes | FilesystemProperty::MetadataRoom => ToastBell::Present {
+                default_watch: AlertWatch::Watched,
+            },
             FilesystemProperty::Mount
             | FilesystemProperty::Volume
             | FilesystemProperty::Compression
             | FilesystemProperty::Ext4Errors
-            | FilesystemProperty::Ext4Writes => AlertWatch::Unwatched,
-        }
-    }
-
-    #[must_use]
-    pub fn alerting(self) -> AlertDeclaration {
-        match self {
-            FilesystemProperty::Inodes
-            | FilesystemProperty::MetadataRoom
-            | FilesystemProperty::Ext4Errors => AlertDeclaration::Declared,
-            FilesystemProperty::Mount
-            | FilesystemProperty::Volume
-            | FilesystemProperty::Compression
-            | FilesystemProperty::Ext4Writes => AlertDeclaration::Undeclared,
+            | FilesystemProperty::Ext4Writes => ToastBell::Absent,
         }
     }
 
@@ -246,18 +234,6 @@ impl FilesystemPropertyIndicator<'_> {
             ..StatusLook::default()
         }
     }
-
-    fn alert<Message>(&self, locale: Locale) -> Option<NodeAlert<Message>> {
-        match self {
-            FilesystemPropertyIndicator::Inodes(row) => Some(row.alert(locale)),
-            FilesystemPropertyIndicator::MetadataRoom(row) => Some(row.alert(locale)),
-            FilesystemPropertyIndicator::Ext4Errors(row) => Some(NodeAlert::from(row.severity())),
-            FilesystemPropertyIndicator::Mount(_)
-            | FilesystemPropertyIndicator::Volume(_)
-            | FilesystemPropertyIndicator::Compression(_)
-            | FilesystemPropertyIndicator::Ext4Writes(_) => None,
-        }
-    }
 }
 
 impl From<&FilesystemPropertyIndicator<'_>> for SectionBody {
@@ -287,14 +263,30 @@ impl MountedProperty {
         }
     }
 
-    pub fn property_alert<Message>(
-        &self,
+    pub fn receive_usage(
+        &mut self,
         usage: &FilesystemUsage,
         config: &Config,
-    ) -> Option<NodeAlert<Message>> {
-        self.property
-            .row(usage)
-            .and_then(|property_row| property_row.alert(config.calendar.locale))
+        clock: Clock,
+        group: &GroupState,
+    ) -> NodeAction<NodeStateMessage> {
+        let locale = config.calendar.locale;
+        let Some(property_row) = self.property.row(usage) else {
+            return NodeAction::None;
+        };
+        let alert = match property_row {
+            FilesystemPropertyIndicator::Inodes(row) => row.alert(locale),
+            FilesystemPropertyIndicator::MetadataRoom(row) => row.alert(locale),
+            FilesystemPropertyIndicator::Ext4Errors(row) => {
+                return self.state.observed(row.severity(), config, clock);
+            }
+            FilesystemPropertyIndicator::Mount(_)
+            | FilesystemPropertyIndicator::Volume(_)
+            | FilesystemPropertyIndicator::Compression(_)
+            | FilesystemPropertyIndicator::Ext4Writes(_) => return NodeAction::None,
+        };
+        let name = self.name();
+        self.state.raised(&alert, &name, config, clock, group)
     }
 
     fn icon_view<'node>(

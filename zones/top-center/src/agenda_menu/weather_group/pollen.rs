@@ -5,7 +5,6 @@ use corredo::{
 use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::{
     gauge::Gauge,
-    indicator_alert::NodeAlert,
     node_tree::{
         CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
         NodeValue, PanelItem, PanelNode, Presence,
@@ -126,16 +125,7 @@ pub fn allergen_section(concentration: &AllergenConcentration) -> SectionBody {
 
 pub const POLLEN_FALLBACK_GLYPH: IconGlyph = IconGlyph::Phosphor(Phosphor::Flower(Weight::Regular));
 
-pub(super) fn allergen_alert(concentration: &AllergenConcentration) -> NodeAlert<NodeStateMessage> {
-    NodeAlert::crossing(
-        Crossing::AtOrAbove,
-        &concentration.grains_per_cubic_metre,
-        &allergen_limits(concentration),
-        |grains| format!("{grains:.0} grains/m³"),
-    )
-}
-
-fn allergen_severity(concentration: &AllergenConcentration) -> Severity {
+pub(super) fn allergen_severity(concentration: &AllergenConcentration) -> Severity {
     Crossing::AtOrAbove.severity(
         &concentration.grains_per_cubic_metre,
         &allergen_limits(concentration),

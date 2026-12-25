@@ -7,9 +7,12 @@ use iced::{
     Alignment, Element, Subscription,
     widget::{Row, Space, row},
 };
-use sottomano_panel_nodes::group_indicators::node_tree::{
-    AlertDeclaration, BusLink, CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness,
-    NodeAction, NodeStateMessage, PanelItem, PanelNode, PinState, Presence,
+use sottomano_panel_nodes::group_indicators::{
+    indicator_alert::ToastBell,
+    node_tree::{
+        BusLink, CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
+        NodeStateMessage, PanelItem, PanelNode, PinState, Presence,
+    },
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -40,6 +43,7 @@ use self::{
         BatteryTimeIndicator, TIME_LEFT_INDICATOR_NAME,
         battery_time_left::{BatteryTimeLeft, BatteryTimeLeftMessage},
     },
+    charger_connection::ChargerConnection,
     power_flow::{POWER_FLOW_INDICATOR_NAME, PowerFlow, PowerFlowMessage},
     power_profile::{
         POWER_PROFILE_NAME, PowerProfile, PowerProfileMessage,
@@ -94,13 +98,13 @@ impl From<NodeStateMessage> for PowerMessage {
 
 impl Default for PowerGroup {
     fn default() -> Self {
-        let state = GroupState {
-            alerting: AlertDeclaration::Declared,
-            ..GroupState::from(IndicatorGroupIdentity::sole(IndicatorGroupFamily::Power))
-        };
-        let alerting_state = |name| IndicatorState {
-            alerting: AlertDeclaration::Declared,
-            ..IndicatorState::from(state.row_key(&NodeName::fixed(name)))
+        let state = GroupState::from(IndicatorGroupIdentity::sole(IndicatorGroupFamily::Power));
+        let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
+        let watched_state = |name| IndicatorState {
+            bell: ToastBell::Present {
+                default_watch: AlertWatch::Watched,
+            },
+            ..row_state(name)
         };
         Self {
             system_bus: BusLink::Connecting,
@@ -110,20 +114,17 @@ impl Default for PowerGroup {
                 system_bus: BusLink::Connecting,
                 profile: PowerProfileControl::default(),
                 cpu_tuning: LatestSourceValue::default(),
-                state: alerting_state(POWER_PROFILE_NAME),
+                state: watched_state(POWER_PROFILE_NAME),
             },
             battery_charge: BatteryCharge {
-                state: alerting_state(CHARGE_INDICATOR_NAME),
+                state: row_state(CHARGE_INDICATOR_NAME),
             },
             power_flow: PowerFlow {
                 charger: LatestSourceValue::default(),
-                state: alerting_state(POWER_FLOW_INDICATOR_NAME),
+                state: row_state(POWER_FLOW_INDICATOR_NAME),
             },
             battery_time_left: BatteryTimeLeft {
-                state: IndicatorState {
-                    default_watch: AlertWatch::Watched,
-                    ..alerting_state(TIME_LEFT_INDICATOR_NAME)
-                },
+                state: watched_state(TIME_LEFT_INDICATOR_NAME),
             },
             state,
         }
@@ -139,17 +140,12 @@ impl PowerGroup {
         }
     }
 
-    fn icon_view<'node>(&self, config: &Config, clock: Clock) -> Element<'node, PowerMessage> {
-        match self.battery {
-            LatestSourceValue::Current { .. } | LatestSourceValue::Stale { .. } => {
-                self.battery_charge.icon_view(config, &self.battery, clock)
-            }
-            LatestSourceValue::Awaiting
-            | LatestSourceValue::InputsMissing
-            | LatestSourceValue::Absent(_)
-            | LatestSourceValue::Failed(_) => IconGlyph::from(Phosphor::Plug(Weight::Regular))
-                .view(config.theme.font.icon_size_px, text_color),
+    fn icon_view<'node>(&self, config: &Config) -> Element<'node, PowerMessage> {
+        match self.battery.get() {
+            Some(battery) => ChargerConnection::from(battery).battery_glyph(battery.capacity),
+            None => IconGlyph::from(Phosphor::Plug(Weight::Regular)),
         }
+        .view(config.theme.font.icon_size_px, text_color)
     }
 
     fn headline_view<'node>(
@@ -314,9 +310,15 @@ impl PanelNode for PowerGroup {
         match placement {
             DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config, clock))
+                    .icon(move |_engagement| self.icon_view(config))
                     .value(self.headline_view(config, clock, placement))
-                    .toggles(self.state.toggles(config)),
+                    .toggles(self.state.toggles(
+                        config,
+                        [
+                            self.battery_time_left.state.bell,
+                            self.power_profile.state.bell,
+                        ],
+                    )),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => Row::with_children(
@@ -343,7 +345,7 @@ impl PanelNode for PowerGroup {
             .align_y(Alignment::Center)
             .into(),
             DrawPlacement::Handle(_) => row![
-                self.icon_view(config, clock),
+                self.icon_view(config),
                 self.headline_view(config, clock, placement)
             ]
             .spacing(config.theme.spacing.item_gap)

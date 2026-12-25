@@ -76,14 +76,14 @@ fn near_exhaustion(growth: &MemoryGrowth) -> Option<Duration> {
 }
 
 fn memory_growth_alert<Message>(growth: &MemoryGrowth, locale: Locale) -> NodeAlert<Message> {
-    NodeAlert::from(growth.filling_severity())
-        .limited_by(Crossing::Below, &growth.filling_limits, |remaining| {
-            format!("{} until full", duration_text(*remaining, locale))
-        })
-        .with_state_toast(
-            SeverityToast::new(Severity::Warning, "RAM filling fast")
-                .with_body(growth_toast_body(growth, locale)),
-        )
+    NodeAlert::new(
+        growth.filling_severity(),
+        SeverityToast::new(Severity::Warning, "RAM filling fast")
+            .with_body(growth_toast_body(growth, locale)),
+    )
+    .limited_by(Crossing::Below, &growth.filling_limits, |remaining| {
+        format!("{} until full", duration_text(*remaining, locale))
+    })
 }
 
 fn growth_toast_body(growth: &MemoryGrowth, locale: Locale) -> ToastBody {

@@ -1,6 +1,5 @@
 use iced::{Alignment, Element, widget::Row};
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
     desktop_panels::{panel_frame::PanelGroupFrames, panel_zone_items::PanelZoneItem},
     hover_cards::{HoverCardHost, HoverCardMessage, HoverTarget},
     icon_catalog::window_icons::WindowAssets,
@@ -13,18 +12,17 @@ use crate::group_menus::{
     group_menu_view::{MenuHandleLook, TopicMenuNode},
 };
 
-pub mod row_alert_summaries;
+pub mod row_alert_lines;
 
-use self::row_alert_summaries::RowAlertSummaries;
+use self::row_alert_lines::RowAlertLines;
 
 #[derive(Clone, Copy)]
 pub struct ZoneHandles<'parent> {
     pub group_menus: &'parent NodeStates,
     pub assets: WindowAssets<'parent>,
-    pub alerts: &'parent RowAlertSummaries,
+    pub alert_lines: &'parent RowAlertLines,
     pub hover_card: &'parent HoverCardHost,
     pub output: &'parent str,
-    pub clock: Clock,
     pub position: Position,
     pub frames: PanelGroupFrames,
 }
@@ -45,7 +43,7 @@ impl<'parent> ZoneHandles<'parent> {
                 config,
                 assets: self.assets,
                 handle_look,
-                alerts: self.alerts.topic(topic, self.clock),
+                alert_lines: self.alert_lines.topic_lines(topic),
                 handle_expansion: self
                     .hover_card
                     .menu_expansion(&HoverTarget::Node(NodeKey::Menu(topic)), self.output),

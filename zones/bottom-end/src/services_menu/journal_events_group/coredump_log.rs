@@ -10,7 +10,6 @@ use iced::{
     widget::{Space, row},
 };
 use sottomano_panel_nodes::group_indicators::{
-    indicator_alert::NodeAlert,
     indicator_drawing::{ReadoutBadge, badged},
     node_tree::{
         CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, Liveness,
@@ -261,13 +260,9 @@ impl PanelNode for CoredumpLog {
                     return NodeAction::None;
                 };
                 let now = clock.wall;
-                let alert = NodeAlert::from(coredump_log_state(&live_coredumps(
-                    entries,
-                    self.unit_scope,
-                    now,
-                )));
-                self.state
-                    .raised(&alert, &self.name(), config, clock, parent_state)
+                let severity =
+                    coredump_log_state(&live_coredumps(entries, self.unit_scope, now)).severity;
+                self.state.observed(severity, config, clock)
             }
             CoredumpLogMessage::OpenLog(terminal) => terminal.into(),
             CoredumpLogMessage::State(message) => self.state.update(message, parent_state),

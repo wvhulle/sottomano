@@ -11,7 +11,7 @@ use iced::{
     widget::{Space, row},
 };
 use sottomano_panel_nodes::group_indicators::{
-    indicator_alert::NodeAlert,
+    indicator_alert::{NodeAlert, ToastSource},
     indicator_drawing::{ReadoutBadge, badged},
     node_tree::{
         BusLink, CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, Liveness,
@@ -108,13 +108,15 @@ pub(super) fn slow_jobs_alert(
             ("Scope", scope_name.to_owned()),
         ]))
     });
-    NodeAlert::from(Severity::Warning)
-        .warning_past(
-            Crossing::Above,
-            &config.panel_menus.services.systemd.slow_unit_after,
-            |slow_after| format!("{} of running", duration_text(*slow_after, locale)),
-        )
-        .with_ongoing_toasts(slow_job_toasts)
+    NodeAlert::new(
+        Severity::Normal,
+        ToastSource::Ongoing(slow_job_toasts.collect()),
+    )
+    .warning_past(
+        Crossing::Above,
+        &config.panel_menus.services.systemd.slow_unit_after,
+        |slow_after| format!("{} of running", duration_text(*slow_after, locale)),
+    )
 }
 
 pub(super) fn slow_jobs_name(jobs: &SlowJobs) -> Cow<'static, str> {

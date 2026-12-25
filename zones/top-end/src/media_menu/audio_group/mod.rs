@@ -1,5 +1,5 @@
 use sottomano_panel_nodes::group_indicators::node_tree::{CardedNode, NodeValue};
-use sottomano_surfaces::hover_cards::hover_card_body::shown_hover_card::HoverCard;
+use sottomano_surfaces::hover_cards::hover_card_body::shown_hover_card::{AlertWatch, HoverCard};
 use sottomano_system_readings::media_playback_audio::pipewire_audio::AudioGraphSource;
 mod audio_connection;
 mod audio_device;
@@ -17,10 +17,11 @@ use corredo::{
 };
 use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::{
+    indicator_alert::ToastBell,
     indicator_drawing::readout_view,
     node_tree::{
-        AlertDeclaration, DrawPlacement, GroupState, IndicatorState, MissingCause, NodeAction,
-        NodeStateMessage, PanelNode, Presence, RestoredStates,
+        DrawPlacement, GroupState, IndicatorState, MissingCause, NodeAction, NodeStateMessage,
+        PanelNode, Presence, RestoredStates,
     },
     slider_control::{ControlMessage, SliderControl, as_percent},
 };
@@ -97,10 +98,7 @@ pub(super) fn resolved_levels(channel: &DefaultChannel) -> Option<&ChannelLevels
 
 impl Default for AudioGroup {
     fn default() -> Self {
-        let state = GroupState {
-            alerting: AlertDeclaration::Declared,
-            ..GroupState::from(IndicatorGroupIdentity::sole(IndicatorGroupFamily::Audio))
-        };
+        let state = GroupState::from(IndicatorGroupIdentity::sole(IndicatorGroupFamily::Audio));
         let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
         Self {
             audio_connection: AudioConnection {
@@ -121,7 +119,9 @@ impl Default for AudioGroup {
                 })
                 .announces_level("Speaker"),
                 state: IndicatorState {
-                    alerting: AlertDeclaration::Declared,
+                    bell: ToastBell::Present {
+                        default_watch: AlertWatch::Watched,
+                    },
                     ..row_state(SPEAKER_VOLUME_NAME)
                 },
             },
@@ -141,7 +141,9 @@ impl Default for AudioGroup {
                 })
                 .announces_level("Microphone"),
                 state: IndicatorState {
-                    alerting: AlertDeclaration::Declared,
+                    bell: ToastBell::Present {
+                        default_watch: AlertWatch::Watched,
+                    },
                     ..row_state(MICROPHONE_VOLUME_NAME)
                 },
             },
@@ -190,9 +192,7 @@ impl AudioGroup {
         }
         match self.speaker.presence(audio) {
             Presence::Listed => glyph.view(size, text_color),
-            Presence::Unlisted => {
-                status_glyph(glyph, self.speaker.slider.shown_status_look(config), size)
-            }
+            Presence::Unlisted => status_glyph(glyph, MissingCause::Absent.status_look(), size),
         }
     }
 

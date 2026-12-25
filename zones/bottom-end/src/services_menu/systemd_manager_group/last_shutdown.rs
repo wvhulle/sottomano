@@ -5,13 +5,9 @@ use corredo::{
     press_actions::MouseGesture,
 };
 use iced::{Element, Subscription, alignment::Horizontal};
-use sottomano_panel_nodes::group_indicators::{
-    indicator_alert::NodeAlert,
-    node_tree::{
-        CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, Liveness,
-        NodeAction, NodeGesture, NodeGestures, NodeStateMessage, NodeValue, PanelItem, PanelNode,
-        Presence,
-    },
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, Liveness, NodeAction,
+    NodeGesture, NodeGestures, NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
 };
 use sottomano_surfaces::{
     background_runtime::{
@@ -220,9 +216,8 @@ impl PanelNode for LastShutdownRow {
                 let Some(shutdown) = self.shutdown.get() else {
                     return NodeAction::None;
                 };
-                let alert = NodeAlert::from(shutdown_severity(shutdown));
-                self.state
-                    .raised(&alert, &self.name(), config, clock, parent_state)
+                let severity = shutdown_severity(shutdown);
+                self.state.observed(severity, config, clock)
             }
             LastShutdownMessage::OpenLog(command) => command.into(),
             LastShutdownMessage::State(message) => self.state.update(message, parent_state),

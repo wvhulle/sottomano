@@ -61,8 +61,6 @@ pub fn filesystem_usage_alert<Message>(
         &usage.free,
         &free_space_limits(usage.total, free_space),
         |free| format!("{free} free"),
-    )
-    .with_state_toast(
         SeverityToast::new(Severity::Critical, "Disk almost full").with_progress(
             NotificationProgress::Measured(percent_fill(usage.used_pct())),
         ),

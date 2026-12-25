@@ -1,15 +1,32 @@
 use std::{path::Path, time::SystemTime};
 
 use protection_status_proxy::{DetectedFile, OpenDetection, SignatureName};
-use sottomano_panel_nodes::group_indicators::node_tree::{AlertRecovery, Presence};
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    AlertRecovery, NodeAction, NodeAlerts, Presence,
+};
 use sottomano_surfaces::background_runtime::clock::Clock;
 use sottomano_system_readings::{
     clamav_protection::lazaret_dbus_open_detections::OpenDetections,
     system_protocol_clients::dbus_desktop_buses::BusReadError,
 };
-use sottomano_toml_config::Config;
+use sottomano_toml_config::{Config, severity::Severity};
 
-use super::{ClamavProtectionGroup, protection_feeds::ProtectionDelivery};
+use super::{ClamavProtectionGroup, ClamavProtectionMessage, protection_feeds::ProtectionDelivery};
+
+fn reported_alerts(
+    action: NodeAction<ClamavProtectionMessage>,
+) -> NodeAlerts<ClamavProtectionMessage> {
+    let NodeAction::Batch(actions) = action else {
+        panic!("a detections delivery batches its toasts with the recovery expiry");
+    };
+    actions
+        .into_iter()
+        .find_map(|action| match action {
+            NodeAction::Alerts(alerts) => Some(alerts),
+            _ => None,
+        })
+        .expect("a detections delivery always reports the row's toasts")
+}
 
 #[test]
 fn the_group_is_unlisted_while_lazaret_is_absent() {
@@ -29,7 +46,7 @@ fn the_group_is_unlisted_while_lazaret_is_absent() {
 }
 
 #[test]
-fn a_resolved_detection_is_shown_as_recovered() {
+fn a_detection_toasts_until_it_is_resolved() {
     let mut protection_group = ClamavProtectionGroup::default();
     let config = Config::default();
     let clock = Clock::real();
@@ -45,7 +62,7 @@ fn a_resolved_detection_is_shown_as_recovered() {
         protection_group.unresolved_detections.state.recovery,
         AlertRecovery::Untroubled
     );
-    let _detected = deliver(
+    let detected = deliver(
         &mut protection_group,
         vec![OpenDetection {
             signature: SignatureName::from("Win.Test.EICAR_HDB-1".to_owned()),
@@ -57,7 +74,15 @@ fn a_resolved_detection_is_shown_as_recovered() {
         protection_group.unresolved_detections.state.recovery,
         AlertRecovery::Troubled
     );
-    let _resolved = deliver(&mut protection_group, Vec::new());
+    let severities: Vec<Severity> = reported_alerts(detected)
+        .toasts
+        .ongoing_toasts
+        .iter()
+        .map(|toast| toast.severity)
+        .collect();
+    assert_eq!(severities, [Severity::Critical]);
+    let resolved = deliver(&mut protection_group, Vec::new());
+    assert!(reported_alerts(resolved).toasts.ongoing_toasts.is_empty());
     assert_eq!(
         protection_group.unresolved_detections.state.recovery,
         AlertRecovery::Recovered {

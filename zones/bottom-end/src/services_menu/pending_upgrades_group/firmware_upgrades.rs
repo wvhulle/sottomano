@@ -11,7 +11,7 @@ use iced::{
 };
 use sottomano_compositor_model::program_launches::ProgramLaunch;
 use sottomano_panel_nodes::group_indicators::{
-    indicator_alert::NodeAlert,
+    indicator_alert::{NodeAlert, ToastSource},
     indicator_drawing::{ReadoutBadge, badged},
     node_tree::{
         CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction,
@@ -125,19 +125,20 @@ pub fn firmware_upgrades_alert(
     upgrades: &[FirmwareUpgrade],
     config: &Config,
 ) -> NodeAlert<FirmwareUpgradesMessage> {
-    NodeAlert::from(firmware_upgrades_state(upgrades))
-        .limited_by(Crossing::AtOrAbove, &Urgency::LIMITS, |urgency| {
-            format!("{urgency} urgency")
-        })
-        .with_state_toast(SeverityToast::new(
-            Severity::Warning,
-            "Firmware upgrade available",
-        ))
-        .with_action_buttons([OngoingToastActionButton {
-            button_label: "Install".to_owned(),
-            severity: Severity::Good,
-            on_button_pressed: FirmwareUpgradesMessage::Install(install_command(config)),
-        }])
+    NodeAlert::new(
+        firmware_upgrades_state(upgrades),
+        ToastSource::State {
+            toast: SeverityToast::new(Severity::Warning, "Firmware upgrade available").into(),
+            action_buttons: vec![OngoingToastActionButton {
+                button_label: "Install".to_owned(),
+                tone: ActionButtonTone::Affirmative,
+                on_button_pressed: FirmwareUpgradesMessage::Install(install_command(config)),
+            }],
+        },
+    )
+    .limited_by(Crossing::AtOrAbove, &Urgency::LIMITS, |urgency| {
+        format!("{urgency} urgency")
+    })
 }
 
 pub struct FirmwareUpgrades {

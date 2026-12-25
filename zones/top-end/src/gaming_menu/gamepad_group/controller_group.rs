@@ -13,8 +13,8 @@ use iced::{
 use iced_controller_diagram::ControllerArtwork;
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{
-        AlertDeclaration, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
-        PanelItem, PanelNode, PinState,
+        DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, PanelItem,
+        PanelNode, PinState,
     },
     row_selection::RowSelection,
 };
@@ -78,13 +78,10 @@ fn kernel_link_shown(input: ControllerRowFromParent<'_>) -> bool {
 impl<Family: ControllerFamily> ControllerGroup<Family> {
     #[must_use]
     pub fn new(custody_key: String, name: NodeName, family: Family) -> Self {
-        let state = GroupState {
-            alerting: AlertDeclaration::Declared,
-            ..GroupState::from(IndicatorGroupIdentity::durable(
-                IndicatorGroupFamily::Gamepad,
-                custody_key,
-            ))
-        };
+        let state = GroupState::from(IndicatorGroupIdentity::durable(
+            IndicatorGroupFamily::Gamepad,
+            custody_key,
+        ));
         let row_state = |row_name| IndicatorState::from(state.row_key(&NodeName::fixed(row_name)));
         Self {
             name,
@@ -103,10 +100,7 @@ impl<Family: ControllerFamily> ControllerGroup<Family> {
                 state: row_state(STEAM_RADIO_NAME),
             },
             battery: ControllerBatteryRow {
-                state: IndicatorState {
-                    alerting: AlertDeclaration::Declared,
-                    ..row_state(CONTROLLER_BATTERY_NAME)
-                },
+                state: row_state(CONTROLLER_BATTERY_NAME),
             },
             firmware: SteamFirmwareRow {
                 state: row_state(STEAM_FIRMWARE_NAME),
@@ -308,7 +302,7 @@ impl<Family: ControllerFamily> PanelNode for ControllerGroup<Family> {
                 MenuRowContent::new(self.name.to_string())
                     .icon(move |_engagement| icon_view(config))
                     .value(headline)
-                    .toggles(self.state.toggles(config)),
+                    .toggles(self.state.toggles(config, [])),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => {

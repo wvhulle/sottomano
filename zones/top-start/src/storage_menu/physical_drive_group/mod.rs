@@ -273,7 +273,7 @@ impl PanelNode for PhysicalDriveGroup {
                     .value(
                         NodeValue::from(discovery).view(config, |_discovery| Space::new().into()),
                     )
-                    .toggles(self.discovery_state.toggles(config)),
+                    .toggles(self.discovery_state.toggles(config, [])),
             )
             .view(layout, menu_metrics(config))
             .map(PhysicalDriveMessage::DiscoveryState)])

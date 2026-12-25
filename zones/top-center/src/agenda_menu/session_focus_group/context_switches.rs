@@ -1,12 +1,9 @@
 use chrono::{DateTime, Utc};
 use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::Element;
-use sottomano_panel_nodes::group_indicators::{
-    indicator_alert::NodeAlert,
-    node_tree::{
-        CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
-        PanelItem, PanelNode,
-    },
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, PanelItem,
+    PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -31,7 +28,7 @@ use sottomano_system_readings::{
 };
 use sottomano_toml_config::{
     Config,
-    severity::{Crossing, SeverityLimits},
+    severity::{Crossing, Severity, SeverityLimits},
 };
 
 use super::SessionFocusState;
@@ -137,18 +134,9 @@ pub struct ContextSwitches {
 }
 
 impl ContextSwitches {
-    pub fn alert(
-        focus_state: &SessionFocusState,
-        config: &Config,
-        clock: Clock,
-    ) -> NodeAlert<NodeStateMessage> {
+    pub fn severity(focus_state: &SessionFocusState, config: &Config, clock: Clock) -> Severity {
         let rate = focus_state.context_switch_rate(config);
-        NodeAlert::crossing(
-            Crossing::Above,
-            &rate.per_hour(clock.utc()),
-            &rate.switch_limits(),
-            |rate| format!("{rate} switches per hour"),
-        )
+        Crossing::Above.severity(&rate.per_hour(clock.utc()), &rate.switch_limits())
     }
 }
 

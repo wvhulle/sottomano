@@ -10,7 +10,6 @@ use notulist_dictation_proxy::{
     MicrophoneSilence,
 };
 use sottomano_panel_nodes::group_indicators::{
-    indicator_alert::NodeAlert,
     node_tree::{
         BusLink, CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState,
         NodeAction, NodeGesture, NodeGestures, NodeStateMessage, NodeValue, PanelItem, PanelNode,
@@ -205,7 +204,7 @@ impl From<NodeStateMessage> for DictationPhaseMessage {
     }
 }
 
-const fn phase_look(phase: &DictationPhase) -> StatusLook {
+pub(super) const fn phase_look(phase: &DictationPhase) -> StatusLook {
     match phase {
         DictationPhase::Idle | DictationPhase::Listening => StatusLook {
             activity: Activity::On,
@@ -237,10 +236,6 @@ const fn phase_glyph(phase: &DictationPhase) -> Phosphor {
 }
 
 impl DictationPhaseSwitch {
-    pub fn alert(dictation: &NotulistDictation) -> NodeAlert<DictationPhaseMessage> {
-        NodeAlert::from(phase_look(&dictation.phase))
-    }
-
     fn value_view<'node>(
         &'node self,
         config: &'node Config,

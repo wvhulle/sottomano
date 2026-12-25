@@ -4,8 +4,8 @@ use iced::{
     widget::{Column, Space, row},
 };
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    AlertDeclaration, CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction,
-    NodeStateMessage, PanelNode, PinState, Presence, RestoredStates,
+    DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, PanelNode, PinState,
+    Presence, RestoredStates,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -17,7 +17,7 @@ use sottomano_system_readings::weather::open_meteo_pollen::{
 };
 use sottomano_toml_config::Config;
 
-use super::pollen::{AllergenLevel, allergen_alert};
+use super::pollen::{AllergenLevel, allergen_severity};
 
 pub struct AllergenLevels {
     pub group: IndicatorGroupIdentity,
@@ -59,7 +59,6 @@ impl AllergenLevels {
         concentrations: &[AllergenConcentration],
         config: &Config,
         clock: Clock,
-        group_state: &GroupState,
     ) -> NodeAction<AllergenLevelsMessage> {
         let added: Vec<AllergenLevel> = concentrations
             .iter()
@@ -70,13 +69,10 @@ impl AllergenLevels {
                     .any(|allergen_level| allergen_level.allergen == concentration.allergen)
             })
             .map(|concentration| {
-                let mut row_state = IndicatorState {
-                    alerting: AlertDeclaration::Declared,
-                    ..IndicatorState::from(IndicatorKey {
-                        group: self.group.clone(),
-                        name: (&NodeName::fixed(concentration.allergen.name())).into(),
-                    })
-                };
+                let mut row_state = IndicatorState::from(IndicatorKey {
+                    group: self.group.clone(),
+                    name: (&NodeName::fixed(concentration.allergen.name())).into(),
+                });
                 self.restored.prepare(&mut row_state);
                 AllergenLevel {
                     allergen: concentration.allergen,
@@ -96,13 +92,7 @@ impl AllergenLevels {
                     Some(
                         allergen_level
                             .state
-                            .raised(
-                                &allergen_alert(concentration),
-                                &allergen_level.name(),
-                                config,
-                                clock,
-                                group_state,
-                            )
+                            .observed(allergen_severity(concentration), config, clock)
                             .map(instance_message(concentration.allergen)),
                     )
                 })
@@ -195,7 +185,7 @@ impl PanelNode for AllergenLevels {
     ) -> NodeAction<AllergenLevelsMessage> {
         match message {
             AllergenLevelsMessage::Airborne(concentrations) => {
-                self.airborne(&concentrations, config, clock, parent_state)
+                self.airborne(&concentrations, config, clock)
             }
             AllergenLevelsMessage::Instance(allergen, message) => {
                 let Some(allergen_level) = self

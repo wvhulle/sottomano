@@ -1,12 +1,9 @@
 use chrono::Locale;
 use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::{Element, Subscription, widget::Space};
-use sottomano_panel_nodes::group_indicators::{
-    indicator_alert::NodeAlert,
-    node_tree::{
-        CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
-        NodeStateMessage, NodeValue, PanelItem, PanelNode,
-    },
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction, NodeStateMessage,
+    NodeValue, PanelItem, PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -178,14 +175,12 @@ impl From<NodeStateMessage> for PowerFlowMessage {
 }
 
 impl PowerFlow {
-    pub fn flow_alert<Message>(
+    pub fn flow_look(
         draw: &PowerDraw,
         battery_draw: SeverityLimits<ConfiguredPower>,
-    ) -> NodeAlert<Message> {
-        NodeAlert::from(
-            draw.connection()
-                .status_look(draw.unplugged_state(battery_draw)),
-        )
+    ) -> StatusLook {
+        draw.connection()
+            .status_look(draw.unplugged_state(battery_draw))
     }
 }
 

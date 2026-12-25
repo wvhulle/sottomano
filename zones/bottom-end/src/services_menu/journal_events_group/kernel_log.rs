@@ -10,7 +10,6 @@ use iced::{
     widget::{Space, row},
 };
 use sottomano_panel_nodes::group_indicators::{
-    indicator_alert::NodeAlert,
     indicator_drawing::{ReadoutBadge, badged},
     node_tree::{
         CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, Liveness,
@@ -280,10 +279,8 @@ impl PanelNode for KernelLog {
                     return NodeAction::None;
                 };
                 let now = clock.wall;
-                let alert =
-                    NodeAlert::from(kernel_log_state(&live_kernel_occurrences(entries, now)));
-                self.state
-                    .raised(&alert, &self.name(), config, clock, parent_state)
+                let severity = kernel_log_state(&live_kernel_occurrences(entries, now)).severity;
+                self.state.observed(severity, config, clock)
             }
             KernelLogMessage::OpenLog(terminal) => terminal.into(),
             KernelLogMessage::State(message) => self.state.update(message, parent_state),

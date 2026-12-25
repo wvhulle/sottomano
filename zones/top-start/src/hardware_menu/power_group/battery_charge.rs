@@ -4,7 +4,6 @@ use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::{
     gauge::Gauge,
-    indicator_alert::NodeAlert,
     node_tree::{
         CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
         NodeValue, PanelItem, PanelNode,
@@ -64,7 +63,7 @@ pub struct BatteryCharge {
     pub state: IndicatorState,
 }
 
-fn battery_look(battery: &Battery, charge: SeverityLimits<Percentage>) -> StatusLook {
+pub(super) fn battery_look(battery: &Battery, charge: SeverityLimits<Percentage>) -> StatusLook {
     ChargerConnection::from(battery).status_look(StatusLook {
         severity: Crossing::Below.severity(&battery.capacity, &charge.converted()),
         ..StatusLook::default()
@@ -72,13 +71,6 @@ fn battery_look(battery: &Battery, charge: SeverityLimits<Percentage>) -> Status
 }
 
 impl BatteryCharge {
-    pub fn charge_alert<Message>(
-        battery: &Battery,
-        charge: SeverityLimits<Percentage>,
-    ) -> NodeAlert<Message> {
-        NodeAlert::from(battery_look(battery, charge))
-    }
-
     pub fn icon_view<'node, Message: 'node>(
         &self,
         config: &Config,

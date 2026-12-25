@@ -8,7 +8,7 @@ use sottomano_toml_config::Config;
 
 use super::{
     PowerGroup, PowerMessage,
-    battery_charge::BatteryCharge,
+    battery_charge::battery_look,
     battery_time::battery_time_left::battery_time,
     charger_connection::ChargerConnection,
     charger_notices::charger_notices,
@@ -51,12 +51,10 @@ impl PowerGroup {
         let charge_alert = self
             .battery_charge
             .state
-            .raised(
-                &BatteryCharge::charge_alert(battery, config.panel_menus.hardware.power.charge),
-                &self.battery_charge.name(),
+            .observed(
+                battery_look(battery, config.panel_menus.hardware.power.charge).severity,
                 config,
                 clock,
-                &self.state,
             )
             .map(PowerMessage::BatteryCharge);
         let profile = &self.power_profile.profile;
@@ -64,12 +62,11 @@ impl PowerGroup {
             Some(draw) => self
                 .power_flow
                 .state
-                .raised(
-                    &PowerFlow::flow_alert(&draw, config.panel_menus.hardware.power.battery_draw),
-                    &self.power_flow.name(),
+                .observed(
+                    PowerFlow::flow_look(&draw, config.panel_menus.hardware.power.battery_draw)
+                        .severity,
                     config,
                     clock,
-                    &self.state,
                 )
                 .map(PowerMessage::PowerFlow),
             None => NodeAction::None,

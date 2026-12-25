@@ -2,12 +2,9 @@ use std::iter::once;
 
 use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::{Element, Subscription, widget::Space};
-use sottomano_panel_nodes::group_indicators::{
-    indicator_alert::NodeAlert,
-    node_tree::{
-        CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
-        NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
-    },
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction, NodeStateMessage,
+    NodeValue, PanelItem, PanelNode, Presence,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -206,9 +203,8 @@ impl PanelNode for CcusageBlockRow {
                 let Some(reading) = self.block.get() else {
                     return NodeAction::None;
                 };
-                let alert = NodeAlert::from(block_severity(reading));
-                self.state
-                    .raised(&alert, &self.name(), config, clock, parent_state)
+                let severity = block_severity(reading);
+                self.state.observed(severity, config, clock)
             }
             CcusageBlockMessage::State(message) => self.state.update(message, parent_state),
         }

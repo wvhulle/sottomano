@@ -80,7 +80,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             config: &self.config,
             assets: self.window_assets(),
             handle_look,
-            alerts: self.panel_alerts.summaries.topic(topic, self.clock),
+            alert_lines: self.panel_alerts.row_lines.topic_lines(topic),
             handle_expansion: ExpansionState::Collapsed,
             hint_letters: HintLetters::Hidden,
         }

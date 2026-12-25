@@ -171,7 +171,7 @@ impl<'model> GroupMenuSettingsPanel<'model> {
                 layout,
                 IndicatorGroupFamily::Menus,
                 Phosphor::ListDashes(Weight::Regular),
-                node_states.settings_state.toggles(config),
+                node_states.settings_state.toggles(config, []),
             )
             .map(GroupMenuMessage::SettingsState),
             rows: node_states
@@ -188,7 +188,7 @@ impl<'model> GroupMenuSettingsPanel<'model> {
                 layout,
                 IndicatorGroupFamily::GroupMenuBehaviour,
                 Phosphor::CursorClick(Weight::Regular),
-                node_states.behaviour_state.toggles(config),
+                node_states.behaviour_state.toggles(config, []),
             )
             .map(GroupMenuMessage::BehaviourState),
             rows: [

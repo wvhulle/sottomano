@@ -17,10 +17,11 @@ use iced::{
     widget::{Row, row},
 };
 use sottomano_panel_nodes::group_indicators::{
+    indicator_alert::ToastBell,
     indicator_drawing::badged,
     node_tree::{
-        AlertDeclaration, BusLink, DrawPlacement, GroupState, IndicatorState, NodeAction,
-        NodeStateMessage, NodeValue, PanelItem, PanelNode, PinState, Presence,
+        BusLink, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
+        NodeValue, PanelItem, PanelNode, PinState, Presence,
     },
 };
 use sottomano_surfaces::{
@@ -29,7 +30,9 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::latest_source_value::LatestSourceValue,
+    hover_cards::{
+        hover_card_body::shown_hover_card::AlertWatch, latest_source_value::LatestSourceValue,
+    },
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::{menu_row_metrics::menu_metrics, status_look::StatusLook},
 };
@@ -98,10 +101,6 @@ impl Default for ClamavProtectionGroup {
             IndicatorGroupFamily::ClamavProtection,
         ));
         let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
-        let alerting_state = |name| IndicatorState {
-            alerting: AlertDeclaration::Declared,
-            ..row_state(name)
-        };
         Self {
             session_bus: BusLink::Connecting,
             detections: LatestSourceValue::default(),
@@ -113,13 +112,18 @@ impl Default for ClamavProtectionGroup {
             manual_scan: LatestSourceValue::default(),
             scheduled_scan: LatestSourceValue::default(),
             unresolved_detections: UnresolvedDetectionCount {
-                state: alerting_state(OpenDetectionsSource::NAME),
+                state: IndicatorState {
+                    bell: ToastBell::Present {
+                        default_watch: AlertWatch::Watched,
+                    },
+                    ..row_state(OpenDetectionsSource::NAME)
+                },
             },
             protection_state: ProtectionStateIndicator {
-                state: alerting_state(PROTECTION_STATE_NAME),
+                state: row_state(PROTECTION_STATE_NAME),
             },
             signature_freshness: SignatureFreshnessIndicator {
-                state: alerting_state(SIGNATURE_FRESHNESS_NAME),
+                state: row_state(SIGNATURE_FRESHNESS_NAME),
             },
             scan_progress: ScanProgressIndicator {
                 state: row_state(SCAN_PROGRESS_NAME),
@@ -287,7 +291,10 @@ impl PanelNode for ClamavProtectionGroup {
                         clock,
                         DrawPlacement::Handle(Engagement::default()),
                     ))
-                    .toggles(self.state.toggles(config)),
+                    .toggles(
+                        self.state
+                            .toggles(config, [self.unresolved_detections.state.bell]),
+                    ),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => Row::with_children(

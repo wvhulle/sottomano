@@ -214,12 +214,10 @@ impl PanelNode for EnterpriseSpendRow {
                 let Some(spend) = self.spend.get() else {
                     return NodeAction::None;
                 };
-                let alert = NodeAlert::from(enterprise_severity(
-                    spend,
-                    config.panel_menus.services.budget_used,
-                    clock,
-                ))
-                .with_quota_windows(spend.quotas(clock.utc()));
+                let alert = NodeAlert::quota_pace(
+                    enterprise_severity(spend, config.panel_menus.services.budget_used, clock),
+                    spend.quotas(clock.utc()),
+                );
                 self.state
                     .raised(&alert, &self.name(), config, clock, parent_state)
             }

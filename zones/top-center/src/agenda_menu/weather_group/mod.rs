@@ -1,5 +1,8 @@
 use corredo::engagement::Engagement;
-use sottomano_panel_nodes::group_indicators::node_tree::{BusLink, NodeValue};
+use sottomano_panel_nodes::group_indicators::{
+    indicator_alert::ToastBell,
+    node_tree::{BusLink, NodeValue},
+};
 use sottomano_system_readings::{
     system_protocol_clients::dbus_desktop_buses::SystemBus,
     weather::{
@@ -22,8 +25,8 @@ use corredo::{
 };
 use iced::{Alignment, Element, Subscription, widget::row};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    AlertDeclaration, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
-    PanelItem, PanelNode, PinState, Presence,
+    DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, PanelItem, PanelNode,
+    PinState, Presence,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -31,7 +34,9 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::latest_source_value::LatestSourceValue,
+    hover_cards::{
+        hover_card_body::shown_hover_card::AlertWatch, latest_source_value::LatestSourceValue,
+    },
     indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
     shell_theme::menu_row_metrics::menu_metrics,
 };
@@ -80,15 +85,8 @@ impl From<NodeStateMessage> for WeatherMessage {
 
 impl Default for WeatherGroup {
     fn default() -> Self {
-        let state = GroupState {
-            alerting: AlertDeclaration::Declared,
-            ..GroupState::from(IndicatorGroupIdentity::sole(IndicatorGroupFamily::Weather))
-        };
+        let state = GroupState::from(IndicatorGroupIdentity::sole(IndicatorGroupFamily::Weather));
         let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
-        let alerting_state = |name| IndicatorState {
-            alerting: AlertDeclaration::Declared,
-            ..row_state(name)
-        };
         Self {
             system_bus: BusLink::Connecting,
             pollen: LatestSourceValue::default(),
@@ -102,11 +100,16 @@ impl Default for WeatherGroup {
             rain_outlook: RainOutlook {
                 rain: LatestSourceValue::default(),
                 precipitation_model: LatestSourceValue::default(),
-                state: alerting_state("Rain"),
+                state: IndicatorState {
+                    bell: ToastBell::Present {
+                        default_watch: AlertWatch::Unwatched,
+                    },
+                    ..row_state("Rain")
+                },
             },
             wind_force: WindForce {
                 wind: LatestSourceValue::default(),
-                state: alerting_state(WindSource::NAME),
+                state: row_state(WindSource::NAME),
             },
             allergen_levels: AllergenLevels::new(state.identity.clone()),
             pollen_source: PollenSource {
@@ -224,7 +227,7 @@ impl PanelNode for WeatherGroup {
                         clock,
                         DrawPlacement::Handle(Engagement::default()),
                     ))
-                    .toggles(self.state.toggles(config)),
+                    .toggles(self.state.toggles(config, [self.rain_outlook.state.bell])),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::Handle(_) => row![

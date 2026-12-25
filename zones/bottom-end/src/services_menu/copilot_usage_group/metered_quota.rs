@@ -200,12 +200,10 @@ impl PanelNode for CopilotMeteredQuota {
                 let Some(metered) = self.metered.get() else {
                     return NodeAction::None;
                 };
-                let alert = NodeAlert::from(metered_severity(
-                    metered,
-                    config.panel_menus.services.budget_used,
-                    clock,
-                ))
-                .with_quota_windows(metered.quotas(clock.utc()));
+                let alert = NodeAlert::quota_pace(
+                    metered_severity(metered, config.panel_menus.services.budget_used, clock),
+                    metered.quotas(clock.utc()),
+                );
                 self.state
                     .raised(&alert, &self.name(), config, clock, parent_state)
             }

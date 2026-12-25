@@ -261,7 +261,7 @@ impl PanelNode for WindowListSettingsGroup {
                     layout,
                     &self.name(),
                     Phosphor::Folders(Weight::Regular).into(),
-                    self.state.toggles(config),
+                    self.state.toggles(config, []),
                 )
             }
             DrawPlacement::PanelItem => settings_panel_strip(

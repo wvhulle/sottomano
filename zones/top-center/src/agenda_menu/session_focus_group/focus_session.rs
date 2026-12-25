@@ -3,7 +3,7 @@ use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::{Element, widget::Space};
 use maud::Markup;
 use sottomano_panel_nodes::group_indicators::{
-    indicator_alert::NodeAlert,
+    indicator_alert::{NodeAlert, ToastSource},
     node_tree::{
         CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, PanelItem, PanelNode,
     },
@@ -237,12 +237,16 @@ impl FocusSession<'_> {
     #[must_use]
     pub fn alert(&self, clock: Clock, locale: Locale) -> NodeAlert<FocusAlertMessage> {
         let severity = self.severity(clock.utc());
-        NodeAlert::from(severity)
-            .limited_by(Crossing::AtOrAbove, &self.session_limits(), |run| {
-                format!("active for {}", duration_text(*run, locale))
-            })
-            .with_state_toast(self.long_session_toast(severity, clock.utc(), locale))
-            .with_action_buttons(break_action_buttons())
+        NodeAlert::new(
+            severity,
+            ToastSource::State {
+                toast: self.long_session_toast(severity, clock.utc(), locale),
+                action_buttons: break_action_buttons().into(),
+            },
+        )
+        .limited_by(Crossing::AtOrAbove, &self.session_limits(), |run| {
+            format!("active for {}", duration_text(*run, locale))
+        })
     }
 }
 

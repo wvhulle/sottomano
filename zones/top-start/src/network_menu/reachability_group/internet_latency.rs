@@ -7,7 +7,6 @@ use corredo::{
 use iced::{Element, Subscription, widget::Space};
 use sottomano_panel_nodes::group_indicators::{
     gauge::Gauge,
-    indicator_alert::NodeAlert,
     node_tree::{
         CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
         NodeStateMessage, NodeValue, PanelItem, PanelNode,
@@ -137,12 +136,11 @@ impl PanelNode for InternetRoundTrip {
                 let Some(latency) = self.latency.get() else {
                     return NodeAction::None;
                 };
-                let alert = NodeAlert::from(probe_window_severity(
+                let severity = probe_window_severity(
                     &latency.window,
                     config.panel_menus.network.reachability.latency,
-                ));
-                self.state
-                    .raised(&alert, &self.name(), config, clock, parent_state)
+                );
+                self.state.observed(severity, config, clock)
             }
             InternetRoundTripMessage::State(message) => self.state.update(message, parent_state),
         }

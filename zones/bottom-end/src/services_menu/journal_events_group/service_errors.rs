@@ -10,7 +10,6 @@ use iced::{
     widget::{Space, row},
 };
 use sottomano_panel_nodes::group_indicators::{
-    indicator_alert::NodeAlert,
     indicator_drawing::{ReadoutBadge, badged},
     node_tree::{
         CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, Liveness,
@@ -288,13 +287,10 @@ impl PanelNode for ServiceErrorLog {
                     return NodeAction::None;
                 };
                 let now = clock.wall;
-                let alert = NodeAlert::from(service_errors_state(&live_service_errors(
-                    entries,
-                    self.unit_scope,
-                    now,
-                )));
-                self.state
-                    .raised(&alert, &self.name(), config, clock, parent_state)
+                let severity =
+                    service_errors_state(&live_service_errors(entries, self.unit_scope, now))
+                        .severity;
+                self.state.observed(severity, config, clock)
             }
             ServiceErrorLogMessage::OpenLog(terminal) => terminal.into(),
             ServiceErrorLogMessage::State(message) => self.state.update(message, parent_state),

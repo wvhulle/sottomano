@@ -257,20 +257,20 @@ impl CpuTemperature {
                     thresholds.basis.text(thresholds.critical),
                 )]),
         );
-        NodeAlert::from(status_look)
-            .limited_by(
-                Crossing::Above,
-                &SeverityLimits::from(thresholds),
-                |limit| celsius_text(*limit),
-            )
-            .noting_critical(&format!(
-                "for {} ({})",
-                duration_text(SUSTAINED_CRITICAL, locale),
-                thresholds.basis.text(thresholds.critical)
-            ))
-            .with_state_toast(
-                SeverityToast::new(Severity::Critical, "CPU overheating").with_body(toast_text),
-            )
+        NodeAlert::new(
+            status_look,
+            SeverityToast::new(Severity::Critical, "CPU overheating").with_body(toast_text),
+        )
+        .limited_by(
+            Crossing::Above,
+            &SeverityLimits::from(thresholds),
+            |limit| celsius_text(*limit),
+        )
+        .noting_critical(&format!(
+            "for {} ({})",
+            duration_text(SUSTAINED_CRITICAL, locale),
+            thresholds.basis.text(thresholds.critical)
+        ))
     }
 }
 

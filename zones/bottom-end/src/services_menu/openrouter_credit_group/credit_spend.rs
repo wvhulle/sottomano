@@ -58,7 +58,7 @@ fn spend_severity(spend: &OpenRouterSpend, clock: Clock) -> Severity {
 }
 
 pub fn spend_alert(spend: &OpenRouterSpend, clock: Clock) -> NodeAlert<NodeStateMessage> {
-    NodeAlert::from(spend_severity(spend, clock)).with_quota_windows(spend.quotas(clock.utc()))
+    NodeAlert::quota_pace(spend_severity(spend, clock), spend.quotas(clock.utc()))
 }
 
 fn span_section(

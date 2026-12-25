@@ -71,12 +71,10 @@ impl SessionFocusGroup {
                 .map(SessionFocusMessage::DailyTotals),
             self.context_switches
                 .state
-                .raised(
-                    &ContextSwitches::alert(focus_state, config, clock),
-                    &self.context_switches.name(),
+                .observed(
+                    ContextSwitches::severity(focus_state, config, clock),
                     config,
                     clock,
-                    &self.state,
                 )
                 .map(SessionFocusMessage::ContextSwitches),
         ])

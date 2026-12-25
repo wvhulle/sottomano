@@ -33,15 +33,11 @@ impl FilesystemCard {
                 &self.state,
             )
             .map(FilesystemMessage::FilesystemSpace);
-        let property_alerts = self.properties.iter_mut().filter_map(|mounted_property| {
-            let alert = mounted_property.property_alert(usage, config)?;
+        let property_alerts = self.properties.iter_mut().map(|mounted_property| {
             let property = mounted_property.property;
-            Some(
-                mounted_property
-                    .state
-                    .raised(&alert, &mounted_property.name(), config, clock, &self.state)
-                    .map(move |message| FilesystemMessage::Property(property, message)),
-            )
+            mounted_property
+                .receive_usage(usage, config, clock, &self.state)
+                .map(move |message| FilesystemMessage::Property(property, message))
         });
         NodeAction::Batch(iter::once(space_alert).chain(property_alerts).collect())
     }

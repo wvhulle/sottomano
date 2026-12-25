@@ -1,8 +1,14 @@
 use std::marker::PhantomData;
 
 use corredo::engagement::Engagement;
-use sottomano_panel_nodes::group_indicators::node_tree::{BusLink, CardedNode};
-use sottomano_surfaces::background_runtime::background_work::source_subscription;
+use sottomano_panel_nodes::group_indicators::{
+    indicator_alert::ToastBell,
+    node_tree::{BusLink, CardedNode},
+};
+use sottomano_surfaces::{
+    background_runtime::background_work::source_subscription,
+    hover_cards::hover_card_body::shown_hover_card::AlertWatch,
+};
 use sottomano_system_readings::{
     ai_usage_spend::{
         openrouter_credits::{OpenRouterSpendSource, OpenRouterStrictBudgetSource},
@@ -25,8 +31,8 @@ use iced::{
     widget::{Row, row},
 };
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    AlertDeclaration, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
-    NodeStateMessage, PanelItem, PanelNode, PinState,
+    DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction, NodeStateMessage, PanelItem,
+    PanelNode, PinState,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -85,19 +91,18 @@ impl From<NodeStateMessage> for OpenRouterCreditMessage {
 impl OpenRouterCreditGroup {
     #[must_use]
     pub fn new(management_key: StoredSecret) -> Self {
-        let state = GroupState {
-            alerting: AlertDeclaration::Declared,
-            ..GroupState::from(IndicatorGroupIdentity::sole(
-                IndicatorGroupFamily::OpenRouterCredit,
-            ))
-        };
+        let state = GroupState::from(IndicatorGroupIdentity::sole(
+            IndicatorGroupFamily::OpenRouterCredit,
+        ));
         let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
         Self {
             system_bus: BusLink::Connecting,
             spend: LatestSourceValue::keyed_by_secret(&management_key),
             credit_spend: CreditSpend {
                 state: IndicatorState {
-                    alerting: AlertDeclaration::Declared,
+                    bell: ToastBell::Present {
+                        default_watch: AlertWatch::Unwatched,
+                    },
                     ..row_state(OpenRouterSpendSource::NAME)
                 },
             },
@@ -199,7 +204,7 @@ impl PanelNode for OpenRouterCreditGroup {
                         clock,
                         DrawPlacement::Handle(Engagement::default()),
                     ))
-                    .toggles(self.state.toggles(config)),
+                    .toggles(self.state.toggles(config, [self.credit_spend.state.bell])),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => Row::with_children(

@@ -30,10 +30,7 @@ use corredo::{
 use iced::Element;
 use notulist_dictation_proxy::{DictationEngine, EngineState, ModelOrigin};
 use sottomano_panel_nodes::group_indicators::{
-    node_tree::{
-        AlertDeclaration, DrawPlacement, GroupState, IndicatorState, NodeStateMessage, PanelNode,
-        Presence,
-    },
+    node_tree::{DrawPlacement, GroupState, IndicatorState, NodeStateMessage, PanelNode, Presence},
     toggle_control::SwitchPresses,
     unit_switch::{UnitSwitch, UnitSwitchFace},
 };
@@ -152,17 +149,10 @@ impl From<NodeStateMessage> for VoiceDictationMessage {
 
 impl Default for VoiceDictationGroup {
     fn default() -> Self {
-        let state = GroupState {
-            alerting: AlertDeclaration::Declared,
-            ..GroupState::from(IndicatorGroupIdentity::sole(
-                IndicatorGroupFamily::VoiceDictation,
-            ))
-        };
+        let state = GroupState::from(IndicatorGroupIdentity::sole(
+            IndicatorGroupFamily::VoiceDictation,
+        ));
         let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
-        let alerting_state = |name| IndicatorState {
-            alerting: AlertDeclaration::Declared,
-            ..row_state(name)
-        };
         Self {
             session_bus: BusLink::Connecting,
             dictation: LatestSourceValue::default(),
@@ -170,12 +160,12 @@ impl Default for VoiceDictationGroup {
             model_card: LatestSourceValue::default(),
             dictation_phase: DictationPhaseSwitch {
                 session_bus: BusLink::Connecting,
-                state: alerting_state(NotulistDictationSource::NAME),
+                state: row_state(NotulistDictationSource::NAME),
             },
             interface_mismatch: InterfaceMismatch {
                 session_bus: BusLink::Connecting,
                 mismatch: LatestSourceValue::default(),
-                state: alerting_state(NotulistInterfaceMismatchSource::NAME),
+                state: row_state(NotulistInterfaceMismatchSource::NAME),
             },
             pipeline_stage: PipelineStageNow {
                 session_bus: BusLink::Connecting,
@@ -202,7 +192,7 @@ impl Default for VoiceDictationGroup {
                 state: row_state(SPEECH_RUNTIME_NAME),
             },
             speech_model: SpeechModel {
-                state: alerting_state(NotulistEngineSource::NAME),
+                state: row_state(NotulistEngineSource::NAME),
             },
             runtime_configuration: RuntimeConfiguration {
                 state: row_state(RUNTIME_CONFIGURATION_NAME),
@@ -213,7 +203,7 @@ impl Default for VoiceDictationGroup {
             output_problems: OutputProblems {
                 session_bus: BusLink::Connecting,
                 problems: LatestSourceValue::default(),
-                state: alerting_state(NotulistOutputProblemsSource::NAME),
+                state: row_state(NotulistOutputProblemsSource::NAME),
             },
             state,
         }

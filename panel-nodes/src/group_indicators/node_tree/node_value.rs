@@ -119,9 +119,3 @@ pub enum Presence {
     Listed,
     Unlisted,
 }
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum AlertDeclaration {
-    Declared,
-    Undeclared,
-}

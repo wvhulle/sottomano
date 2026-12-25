@@ -252,7 +252,7 @@ impl PanelNode for SteamTools {
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| wrench_view(config))
                     .value(summary)
-                    .toggles(self.state.toggles(config)),
+                    .toggles(self.state.toggles(config, [])),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => {

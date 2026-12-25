@@ -13,12 +13,9 @@ use corredo::{
     theming::text_color,
 };
 use iced::{Alignment, Element, widget::row};
-use sottomano_panel_nodes::group_indicators::{
-    indicator_alert::NodeAlert,
-    node_tree::{
-        AlertDeclaration, BusLink, DrawPlacement, GroupState, IndicatorState, NodeAction,
-        NodeStateMessage, PanelItem, PanelNode, PinState, Presence,
-    },
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    BusLink, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, PanelItem,
+    PanelNode, PinState, Presence,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -72,10 +69,7 @@ impl From<NodeStateMessage> for LocationMessage {
 
 impl Default for LocationGroup {
     fn default() -> Self {
-        let state = GroupState {
-            alerting: AlertDeclaration::Declared,
-            ..GroupState::from(IndicatorGroupIdentity::sole(IndicatorGroupFamily::Location))
-        };
+        let state = GroupState::from(IndicatorGroupIdentity::sole(IndicatorGroupFamily::Location));
         let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
         Self {
             system_bus: BusLink::Connecting,
@@ -92,10 +86,7 @@ impl Default for LocationGroup {
                 state: row_state("Radio"),
             },
             location_updates: LocationUpdates {
-                state: IndicatorState {
-                    alerting: AlertDeclaration::Declared,
-                    ..row_state("Updates")
-                },
+                state: row_state("Updates"),
             },
             state,
         }
@@ -290,7 +281,7 @@ impl PanelNode for LocationGroup {
             DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config))
-                    .toggles(self.state.toggles(config)),
+                    .toggles(self.state.toggles(config, [])),
             )
             .view(layout, menu_metrics(config)),
             DrawPlacement::Handle(_) => icon_view(config),
@@ -387,12 +378,10 @@ impl PanelNode for LocationGroup {
                 Some(fix) => self
                     .location_updates
                     .state
-                    .raised(
-                        &NodeAlert::from(update_status_look(fix.update_status)),
-                        &self.location_updates.name(),
+                    .observed(
+                        update_status_look(fix.update_status).severity,
                         config,
                         clock,
-                        &self.state,
                     )
                     .map(LocationMessage::LocationUpdates),
                 None => NodeAction::None,

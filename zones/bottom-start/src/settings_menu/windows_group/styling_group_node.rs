@@ -246,7 +246,7 @@ impl PanelNode for WindowsGroup {
                     layout,
                     &self.name(),
                     compositor_face(self.rules_file.facts),
-                    self.state.toggles(config),
+                    self.state.toggles(config, []),
                 )
             }
             DrawPlacement::PanelItem => settings_panel_strip(

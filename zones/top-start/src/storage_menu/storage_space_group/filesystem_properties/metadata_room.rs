@@ -123,8 +123,6 @@ impl MetadataRoomIndicator<'_> {
             &self.pressure(),
             &MetadataPressure::LIMITS,
             |pressure| format!("{pressure} metadata room"),
-        )
-        .with_state_toast(
             SeverityToast::new(Severity::Critical, "No room left for metadata")
                 .with_body(html! { (label) }),
         )
