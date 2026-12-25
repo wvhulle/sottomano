@@ -34,6 +34,7 @@ impl<Message> NodeAlerts<Message> {
     }
 }
 
+#[must_use]
 pub enum NodeAction<Message> {
     None,
     Run(Task<Message>),

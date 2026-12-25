@@ -44,6 +44,7 @@ version = "0.2.2"
 libraries = [{ git = "https://codeberg.org/wvhulle/kanna", pattern = "lints" }]
 
 [workspace.lints.rust]
+unused_must_use = "deny"
 unexpected_cfgs = { level = "warn", check-cfg = ["cfg(dylint_lib, values(any()))"] }
 
 [workspace.lints.clippy]
