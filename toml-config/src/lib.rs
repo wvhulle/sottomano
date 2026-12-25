@@ -1,5 +1,6 @@
 pub mod app_launcher;
 pub mod calendar;
+pub mod clipboard_sharing;
 pub mod configured_quantities;
 pub mod desktop_panels;
 pub mod element_visibility;

@@ -1,9 +1,10 @@
 use iced::Task;
-use sottomano_surfaces::notification_toasts::toast_notice::ToastNotice;
+use sottomano_surfaces::notification_toasts::toast_notice::{ActionableToastNotice, ToastNotice};
 
 use crate::group_menus::group_menu_state::GroupMenuMessage;
 
 pub type ShellNotice = ToastNotice<GroupMenuMessage>;
+pub type ActionableShellNotice<Message> = ActionableToastNotice<GroupMenuMessage, Message>;
 
 pub struct GroupUpdate<Message> {
     pub task: Task<Message>,

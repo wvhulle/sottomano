@@ -22,7 +22,7 @@ use sottomano_surfaces::{
         value_cells::LabeledValue,
     },
     localized_text::{localized_durations::duration_text, localized_quantities::Quantity},
-    notification_toasts::ongoing_toast::{OngoingToastActionButton, SeverityToast},
+    notification_toasts::ongoing_toast::{SeverityToast, ToastActionButton},
     shell_theme::status_look::StatusLook,
 };
 use sottomano_system_readings::battery_power_profiles::{
@@ -289,7 +289,7 @@ impl BatteryTime {
         self,
         locale: Locale,
         power_config: &PowerGroupConfig,
-        action_buttons: Vec<OngoingToastActionButton<Message>>,
+        action_buttons: Vec<ToastActionButton<Message>>,
     ) -> NodeAlert<Message> {
         let time_left = power_config.time_left.converted();
         let look = self.status_look(time_left);

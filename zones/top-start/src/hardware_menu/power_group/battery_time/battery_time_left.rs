@@ -18,7 +18,7 @@ use sottomano_surfaces::{
         latest_source_value::LatestSourceValue,
     },
     indicator_group_identity::NodeName,
-    notification_toasts::ongoing_toast::OngoingToastActionButton,
+    notification_toasts::ongoing_toast::ToastActionButton,
     shell_theme::{
         menu_row_metrics::menu_metrics, status_look::StatusLook, themed_text::panel_figures,
     },
@@ -84,7 +84,8 @@ impl BatteryTimeLeft {
         let switch_to_saving_profiles =
             profile
                 .profiles_saving_more_power()
-                .map(|saving_profile| OngoingToastActionButton {
+                .map(|saving_profile| ToastActionButton {
+                    glyph: Phosphor::Leaf(Weight::Regular).into(),
                     button_label: saving_profile.title().to_owned(),
                     tone: ActionButtonTone::Affirmative,
                     on_button_pressed: BatteryTimeLeftMessage::SwitchToProfile(saving_profile),

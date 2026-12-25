@@ -156,6 +156,9 @@ uom = { version = "0.38.0", default-features = false, features = [
 ] }
 virt = "0.4.3"
 wl-clipboard-rs = "0.9.5"
+tempfile = "3"
+wayland-client = "0.31"
+wayland-protocols-misc = { version = "0.3", features = ["client"] }
 usvg = "0.48.1"
 zbus_systemd = { version = "0.26201.0", default-features = false, features = [
   "hostname1",

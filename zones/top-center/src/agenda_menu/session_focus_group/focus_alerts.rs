@@ -1,6 +1,8 @@
 use sottomano_panel_nodes::group_indicators::node_tree::{CardedNode, NodeAction};
 use sottomano_surfaces::{
-    background_runtime::clock::Clock, notification_toasts::ongoing_toast::OngoingToastActionButton,
+    background_runtime::clock::Clock,
+    glyph_icons::phosphor::{Phosphor, Weight},
+    notification_toasts::ongoing_toast::ToastActionButton,
 };
 use sottomano_system_readings::{
     desktop_notifications::notification_data::ActionButtonTone,
@@ -13,19 +15,22 @@ use super::{
     context_switches::ContextSwitches, focus_timeline::FocusTimelineChart,
 };
 
-pub(super) fn break_action_buttons() -> [OngoingToastActionButton<FocusAlertMessage>; 3] {
+pub(super) fn break_action_buttons() -> [ToastActionButton<FocusAlertMessage>; 3] {
     [
-        OngoingToastActionButton {
+        ToastActionButton {
+            glyph: Phosphor::Lock(Weight::Regular).into(),
             button_label: "Lock screen".to_owned(),
             tone: ActionButtonTone::Affirmative,
             on_button_pressed: FocusAlertMessage::BreakStarted(SessionAction::Lock),
         },
-        OngoingToastActionButton {
+        ToastActionButton {
+            glyph: Phosphor::Moon(Weight::Regular).into(),
             button_label: "Screen off".to_owned(),
             tone: ActionButtonTone::Affirmative,
             on_button_pressed: FocusAlertMessage::BreakStarted(SessionAction::ScreenOff),
         },
-        OngoingToastActionButton {
+        ToastActionButton {
+            glyph: Phosphor::BellSimpleZ(Weight::Regular).into(),
             button_label: "Snooze".to_owned(),
             tone: ActionButtonTone::Cautious,
             on_button_pressed: FocusAlertMessage::WarningSnoozed,

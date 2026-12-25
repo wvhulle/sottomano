@@ -27,6 +27,9 @@ virt = { workspace = true, optional = true }
 zbus.workspace = true
 zbus_systemd.workspace = true
 wl-clipboard-rs.workspace = true
+wayland-client.workspace = true
+wayland-protocols-misc.workspace = true
+tempfile.workspace = true
 
 [features]
 libvirt-domains = ["dep:virt", "sottomano-system-readings/libvirt-domains"]

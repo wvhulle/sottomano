@@ -19,6 +19,7 @@ use sottomano_toml_config::Config;
 
 use super::{
     SessionMenu,
+    clipboard_group::ClipboardMessage,
     idle_pause_groups::{IdlePauseGroups, IdlePauseMessage},
     login_session_group::LoginSessionMessage,
     tray_group::{TrayFromParent, TrayMessage},
@@ -26,6 +27,7 @@ use super::{
 
 #[derive(Debug, Clone)]
 pub enum SessionMenuMessage {
+    Clipboard(ClipboardMessage),
     IdlePause(IdlePauseMessage),
     LoginSession(LoginSessionMessage),
     Tray(TrayMessage),
@@ -54,6 +56,7 @@ impl SessionMenu {
     ) -> Option<HoverCard> {
         let row = NodeName::Named(key.name.clone());
         match key.group.family {
+            IndicatorGroupFamily::Clipboard => self.clipboard_group.card(config, clock, &row),
             IndicatorGroupFamily::IdleTimeouts => self.idle_pause_groups.card(config, clock, &row),
             IndicatorGroupFamily::LoginSession => {
                 self.login_session_group.card(config, clock, &row)
@@ -90,6 +93,9 @@ impl PanelNode for SessionMenu {
             other_place => other_place,
         };
         let groups = [
+            self.clipboard_group
+                .view(config, clock, place, (), ())
+                .map(SessionMenuMessage::Clipboard),
             self.idle_pause_groups
                 .view(config, clock, place, (), ())
                 .map(SessionMenuMessage::IdlePause),
@@ -127,6 +133,10 @@ impl PanelNode for SessionMenu {
         _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<SessionMenuMessage> {
         match message {
+            SessionMenuMessage::Clipboard(message) => self
+                .clipboard_group
+                .update(message, config, clock, ())
+                .map(SessionMenuMessage::Clipboard),
             SessionMenuMessage::IdlePause(message) => self
                 .idle_pause_groups
                 .update(message, config, clock, ())
@@ -140,6 +150,9 @@ impl PanelNode for SessionMenu {
                 .update(message, config, clock, ())
                 .map(SessionMenuMessage::Tray),
             SessionMenuMessage::Shared(shared) => NodeAction::Batch(vec![
+                self.clipboard_group
+                    .update(ClipboardMessage::State(shared.clone()), config, clock, ())
+                    .map(SessionMenuMessage::Clipboard),
                 self.idle_pause_groups
                     .update(IdlePauseMessage::State(shared.clone()), config, clock, ())
                     .map(SessionMenuMessage::IdlePause),
@@ -164,6 +177,9 @@ impl PanelNode for SessionMenu {
         _parent_state: Self::ParentState<'_>,
     ) -> Subscription<SessionMenuMessage> {
         Subscription::batch([
+            self.clipboard_group
+                .subscription(config, ())
+                .map(SessionMenuMessage::Clipboard),
             self.idle_pause_groups
                 .subscription(config, ())
                 .map(SessionMenuMessage::IdlePause),
@@ -188,6 +204,20 @@ impl SessionMenu {
     ) -> Vec<CascadeGroup<'node, SessionMenuMessage>> {
         iter::once(
             CascadeGroup {
+                identity: self.clipboard_group.state.identity.clone(),
+                header: self.clipboard_group.view(
+                    config,
+                    clock,
+                    DrawPlacement::MenuHeader(layout),
+                    (),
+                    (),
+                ),
+                rows: self.clipboard_group.rows_view(config, clock, layout),
+            }
+            .map(SessionMenuMessage::Clipboard),
+        )
+        .chain(iter::once(
+            CascadeGroup {
                 identity: self.idle_pause_groups.state.identity.clone(),
                 header: self.idle_pause_groups.view(
                     config,
@@ -199,7 +229,7 @@ impl SessionMenu {
                 rows: self.idle_pause_groups.rows_view(config, clock, layout),
             }
             .map(SessionMenuMessage::IdlePause),
-        )
+        ))
         .chain(iter::once(
             CascadeGroup {
                 identity: self.login_session_group.state.identity.clone(),

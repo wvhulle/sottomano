@@ -5,8 +5,9 @@ use maud::{Markup, html};
 use sottomano_panel_nodes::group_indicators::indicator_alert::{NodeAlert, ToastSource};
 use sottomano_surfaces::{
     background_runtime::{clock::Clock, terminal_command::TerminalCommand},
+    glyph_icons::phosphor::{Phosphor, Weight},
     notification_toasts::{
-        ongoing_toast::{OngoingToast, OngoingToastActionButton, ToastBody, moment_text},
+        ongoing_toast::{OngoingToast, ToastActionButton, ToastBody, moment_text},
         toast_body::definition_list,
     },
 };
@@ -53,12 +54,14 @@ pub(super) fn failed_units_alert(
         };
         let coredump_buttons = crash.into_iter().flat_map(|crash| {
             [
-                OngoingToastActionButton {
+                ToastActionButton {
+                    glyph: Phosphor::Info(Weight::Regular).into(),
                     button_label: "Info".to_owned(),
                     tone: ActionButtonTone::Plain,
                     on_button_pressed: inspect_coredump(crash, CoredumpInspection::Info),
                 },
-                OngoingToastActionButton {
+                ToastActionButton {
+                    glyph: Phosphor::Bug(Weight::Regular).into(),
                     button_label: "Debug".to_owned(),
                     tone: ActionButtonTone::Plain,
                     on_button_pressed: inspect_coredump(crash, CoredumpInspection::Debug),
@@ -66,7 +69,8 @@ pub(super) fn failed_units_alert(
             ]
             .into_iter()
             .chain(match &crash.core_file {
-                CoreFileStorage::OnDisk(file) => Some(OngoingToastActionButton {
+                CoreFileStorage::OnDisk(file) => Some(ToastActionButton {
+                    glyph: Phosphor::Copy(Weight::Regular).into(),
                     button_label: "Copy path".to_owned(),
                     tone: ActionButtonTone::Plain,
                     on_button_pressed: FailedUnitsMessage::CopyToClipboard(
@@ -89,7 +93,8 @@ pub(super) fn failed_units_alert(
         )
         .with_body(failure_summary(unit, clock.utc(), config.calendar.locale));
         [
-            OngoingToastActionButton {
+            ToastActionButton {
+                glyph: Phosphor::ArrowClockwise(Weight::Regular).into(),
                 button_label: "Restart".to_owned(),
                 tone: ActionButtonTone::Affirmative,
                 on_button_pressed: FailedUnitsMessage::RestartFailedUnit(FailedUnitRestart {
@@ -97,12 +102,14 @@ pub(super) fn failed_units_alert(
                     unit: unit.name.clone(),
                 }),
             },
-            OngoingToastActionButton {
+            ToastActionButton {
+                glyph: Phosphor::Scroll(Weight::Regular).into(),
                 button_label: "Journal".to_owned(),
                 tone: ActionButtonTone::Plain,
                 on_button_pressed: open_unit_log,
             },
-            OngoingToastActionButton {
+            ToastActionButton {
+                glyph: Phosphor::Copy(Weight::Regular).into(),
                 button_label: "Copy name".to_owned(),
                 tone: ActionButtonTone::Plain,
                 on_button_pressed: FailedUnitsMessage::CopyToClipboard(unit.name.clone()),

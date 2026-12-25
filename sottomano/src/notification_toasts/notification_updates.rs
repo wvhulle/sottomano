@@ -3,9 +3,13 @@ use std::collections::HashMap;
 use corredo::popovers::{IconColumn, MenuRowLayout};
 use iced::{Task, window::Id};
 use sottomano_compositor_model::compositor_backend::CompositorBackend;
-use sottomano_panel_menus::indicator_group_interaction::IndicatorGroupInteraction;
+use sottomano_panel_menus::{
+    indicator_group_interaction::IndicatorGroupInteraction,
+    panel_menus::menu_routing::PanelMenusMessage,
+};
 use sottomano_panel_nodes::{
-    group_indicators::group_notices::ShellNotice, group_menus::group_menu_state::GroupMenuMessage,
+    group_indicators::group_notices::{ActionableShellNotice, ShellNotice},
+    group_menus::group_menu_state::GroupMenuMessage,
 };
 use sottomano_surfaces::{
     hover_cards::PopupMessage,
@@ -71,6 +75,22 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
         self.notifications
             .show_shell_notices(
                 unwatched_notices,
+                &self.window_placement,
+                &self.window_processes,
+                &self.config,
+                self.clock,
+            )
+            .map(Message::from)
+    }
+
+    #[tracing::instrument(level = "trace", skip_all)]
+    pub(crate) fn show_actionable_notice(
+        &mut self,
+        actionable: ActionableShellNotice<PanelMenusMessage>,
+    ) -> Task<Message> {
+        self.notifications
+            .show_actionable_notice(
+                actionable.map_action_message(IndicatorGroupInteraction::PanelMenus),
                 &self.window_placement,
                 &self.window_processes,
                 &self.config,

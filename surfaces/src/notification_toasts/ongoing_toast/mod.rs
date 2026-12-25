@@ -86,23 +86,59 @@ fn quota_pace_body(quotas: &[Quota], now: DateTime<Utc>, locale: Locale) -> Mark
 }
 
 #[derive(Debug, Clone)]
-pub struct OngoingToastActionButton<Message> {
+pub struct ToastActionButton<Message> {
+    pub glyph: IconGlyph,
     pub button_label: String,
     pub tone: ActionButtonTone,
     pub on_button_pressed: Message,
 }
 
-impl<Message> OngoingToastActionButton<Message> {
+impl<Message> ToastActionButton<Message> {
     pub fn map_message<Lifted>(
         self,
         lift: impl Fn(Message) -> Lifted,
-    ) -> OngoingToastActionButton<Lifted> {
-        OngoingToastActionButton {
+    ) -> ToastActionButton<Lifted> {
+        ToastActionButton {
+            glyph: self.glyph,
             button_label: self.button_label,
             tone: self.tone,
             on_button_pressed: lift(self.on_button_pressed),
         }
     }
+}
+
+pub struct RoutedToastAction<Routed> {
+    pub key: String,
+    pub glyph: IconGlyph,
+    pub on_pressed: Routed,
+}
+
+#[must_use]
+pub fn offered_button_actions<Message>(buttons: &[ToastActionButton<Message>]) -> Vec<NotifAction> {
+    buttons
+        .iter()
+        .enumerate()
+        .map(|(position, button)| NotifAction {
+            key: position.to_string(),
+            label: button.button_label.clone(),
+            tone: button.tone,
+        })
+        .collect()
+}
+
+pub fn routed_button_actions<Message, Routed>(
+    buttons: Vec<ToastActionButton<Message>>,
+    lift: impl Fn(Message) -> Routed,
+) -> Vec<RoutedToastAction<Routed>> {
+    buttons
+        .into_iter()
+        .enumerate()
+        .map(|(position, button)| RoutedToastAction {
+            key: position.to_string(),
+            glyph: button.glyph,
+            on_pressed: lift(button.on_button_pressed),
+        })
+        .collect()
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -144,7 +180,7 @@ pub struct OngoingToast<Message> {
     pub sound: SoundRequest,
     pub since: SystemTime,
     pub on_body_clicked: Message,
-    pub action_buttons: Vec<OngoingToastActionButton<Message>>,
+    pub action_buttons: Vec<ToastActionButton<Message>>,
     pub indicator_controls: ToastIndicatorControls,
 }
 
@@ -276,16 +312,7 @@ impl<Message> OngoingToast<Message> {
         NotificationData {
             body: NotificationBody::from(&self.body),
             progress: self.progress,
-            actions: self
-                .action_buttons
-                .iter()
-                .enumerate()
-                .map(|(index, button)| NotifAction {
-                    key: index.to_string(),
-                    label: button.button_label.clone(),
-                    tone: button.tone,
-                })
-                .collect(),
+            actions: offered_button_actions(&self.action_buttons),
             severity: self.severity,
             sound_request: self.sound.clone(),
             expire_timeout: ExpireTimeout::Never,

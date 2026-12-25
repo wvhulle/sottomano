@@ -5,7 +5,7 @@ use sottomano_system_readings::desktop_notifications::{
 };
 use sottomano_toml_config::severity::Severity;
 
-use super::{OngoingKey, OngoingToast, OngoingToastActionButton, ToastIndicatorControls};
+use super::{OngoingKey, OngoingToast, ToastActionButton, ToastIndicatorControls};
 use crate::notification_toasts::toast_body::ToastBody;
 
 impl<Message> OngoingToast<Message> {
@@ -60,7 +60,7 @@ impl<Message> OngoingToast<Message> {
     }
 
     #[must_use]
-    pub fn with_action_button(mut self, button: OngoingToastActionButton<Message>) -> Self {
+    pub fn with_action_button(mut self, button: ToastActionButton<Message>) -> Self {
         self.action_buttons.push(button);
         self
     }

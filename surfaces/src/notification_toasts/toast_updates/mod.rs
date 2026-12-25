@@ -87,6 +87,7 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
                         source: EventSource::DbusClient,
                     },
                     body_click: BodyClick::DbusDefaultAction,
+                    routed_actions: Vec::new(),
                 },
                 placement,
                 window_processes,

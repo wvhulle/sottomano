@@ -8,9 +8,7 @@ use sottomano_surfaces::{
         hover_card_body::shown_hover_card::{AlertLine, AlertWatch, LimitLine},
     },
     notification_toasts::{
-        ongoing_toast::{
-            ChangeNotice, OngoingToast, OngoingToastActionButton, SeverityToast, StateToast,
-        },
+        ongoing_toast::{ChangeNotice, OngoingToast, SeverityToast, StateToast, ToastActionButton},
         toast_requests::ToastRequests,
     },
     shell_theme::status_look::StatusLook,
@@ -26,7 +24,7 @@ use super::node_tree::RecoveryHighlight;
 pub enum ToastSource<Message> {
     State {
         toast: StateToast,
-        action_buttons: Vec<OngoingToastActionButton<Message>>,
+        action_buttons: Vec<ToastActionButton<Message>>,
     },
     Quota(Vec<Quota>),
     Change(ChangeNotice),

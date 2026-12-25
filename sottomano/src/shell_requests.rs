@@ -98,6 +98,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                 Task::none()
             }
             NodeAction::Notify(notice) => Task::done(Message::ShellNotices(vec![notice])),
+            NodeAction::NotifyWithActions(actionable) => self.show_actionable_notice(actionable),
             NodeAction::Shell(request) => self.run_shell_request(request),
             NodeAction::Batch(actions) => Task::batch(
                 actions

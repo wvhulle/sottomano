@@ -279,6 +279,10 @@ terminal_command_prefix = ["kitty", "-e"]
 browser_new_window_command = ["firefox", "--new-window"]
 color_temperature_service = "screen-temperature.service"
 
+[clipboard]
+toast_preview_lines = 6
+share_commands = []
+
 [shell_integration]
 command_toast_threshold = "10s"
 quiet_commands = ["top", "htop", "btop", "watch", "vim", "nvim", "nano", "less", "man", "ssh", "zellij", "hx", "lazygit"]
@@ -382,6 +386,26 @@ its StatusNotifierItem id.
 
 `focus_app_window` falls back to activating the item when no single window
 matches. The popup shows which one a press will do.
+
+## Clipboard
+
+`[clipboard]` sets where copied content can be sent from the copy toast. A link
+or a path to an existing file gets **Open**, other text gets **Search**, which hands the text to the default browser's own
+search engine, and each entry of `share_commands` adds a
+button that runs its command with the copied text on standard input:
+
+```toml
+[[clipboard.share_commands]]
+label = "Notes"
+glyph = "note"
+command = ["tee", "--append", "/home/me/notes/inbox.md"]
+```
+
+`glyph` is one of `note`, `terminal`, `robot`, `chat`, `envelope`, `bookmark`,
+`translate`, `code`, `phone`, `cloud`.
+
+The toast shows copied text as a monospace block of at most
+`toast_preview_lines` lines.
 
 ## Menu bar
 

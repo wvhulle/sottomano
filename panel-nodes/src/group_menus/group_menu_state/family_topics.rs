@@ -49,7 +49,8 @@ pub const fn family_topic(family: IndicatorGroupFamily) -> GroupMenuTopic {
         | IndicatorGroupFamily::SystemJournal
         | IndicatorGroupFamily::SystemdManager
         | IndicatorGroupFamily::UserJournal => GroupMenuTopic::Services,
-        IndicatorGroupFamily::IdleTimeouts
+        IndicatorGroupFamily::Clipboard
+        | IndicatorGroupFamily::IdleTimeouts
         | IndicatorGroupFamily::LoginSession
         | IndicatorGroupFamily::Tray => GroupMenuTopic::Session,
         IndicatorGroupFamily::Theme

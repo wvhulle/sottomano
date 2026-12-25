@@ -4,6 +4,14 @@ Bottom panel, right.
 
 <img src="https://sottomano.work/recordings/tour_session.webp" srcset="https://sottomano.work/recordings/tour_session.webp 2x" alt="Opening the Session menu, hovering the idle timeline and the kernel">
 
+## Clipboard
+
+Each copy raises a toast previewing the copied content, with buttons for where it can go; see [clipboard sharing](../configuration.md#clipboard). **Type** enters single-line text into the focused field through a virtual keyboard. Content a password manager marks secret is shown masked and can only be typed.
+
+| Indicator | Press | Popup |
+|---|---|---|
+| Current | show the copy toast again | what the clipboard holds |
+
 ## Idle
 
 Each step counts from the previous enabled one: lock, screen off, standby, hibernate, power-down.

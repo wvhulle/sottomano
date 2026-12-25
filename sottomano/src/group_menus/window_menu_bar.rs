@@ -69,6 +69,9 @@ fn switch_task(action: NodeAction<WindowMenuBarSwitchMessage>) -> Task<Message> 
         }
         NodeAction::Notify(notice) => Task::done(Message::ShellNotices(vec![notice])),
         NodeAction::Batch(actions) => Task::batch(actions.into_iter().map(switch_task)),
-        NodeAction::None | NodeAction::Alerts(_) | NodeAction::Shell(_) => Task::none(),
+        NodeAction::None
+        | NodeAction::Alerts(_)
+        | NodeAction::NotifyWithActions(_)
+        | NodeAction::Shell(_) => Task::none(),
     }
 }

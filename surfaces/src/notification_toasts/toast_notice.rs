@@ -4,9 +4,32 @@ use sottomano_toml_config::{
 };
 
 use crate::{
-    glyph_icons::icon_glyph::IconGlyph, indicator_group_identity::IndicatorGroupFamily,
-    notification_toasts::toast_body::ToastBody,
+    glyph_icons::icon_glyph::IconGlyph,
+    indicator_group_identity::IndicatorGroupFamily,
+    notification_toasts::{ongoing_toast::ToastActionButton, toast_body::ToastBody},
 };
+
+#[derive(Debug, Clone)]
+pub struct ActionableToastNotice<Interaction, ActionMessage> {
+    pub notice: ToastNotice<Interaction>,
+    pub action_buttons: Vec<ToastActionButton<ActionMessage>>,
+}
+
+impl<Interaction, ActionMessage> ActionableToastNotice<Interaction, ActionMessage> {
+    pub fn map_action_message<Lifted>(
+        self,
+        lift: impl Fn(ActionMessage) -> Lifted,
+    ) -> ActionableToastNotice<Interaction, Lifted> {
+        ActionableToastNotice {
+            notice: self.notice,
+            action_buttons: self
+                .action_buttons
+                .into_iter()
+                .map(|button| button.map_message(&lift))
+                .collect(),
+        }
+    }
+}
 
 #[derive(Debug, Clone)]
 pub struct ToastNotice<Interaction> {

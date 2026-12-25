@@ -206,8 +206,10 @@ fn group_menu_task(action: NodeAction<GroupMenuMessage>) -> Task<Message> {
     match action {
         NodeAction::Run(task) => task.map(Message::NodeStates),
         NodeAction::Batch(actions) => Task::batch(actions.into_iter().map(group_menu_task)),
-        NodeAction::None | NodeAction::Alerts(_) | NodeAction::Notify(_) | NodeAction::Shell(_) => {
-            Task::none()
-        }
+        NodeAction::None
+        | NodeAction::Alerts(_)
+        | NodeAction::Notify(_)
+        | NodeAction::NotifyWithActions(_)
+        | NodeAction::Shell(_) => Task::none(),
     }
 }

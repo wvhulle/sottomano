@@ -85,6 +85,7 @@ virt = { workspace = true, optional = true }
 winnow = "1.0.4"
 wayrs-client = { version = "1.3.1", features = ["tokio"] }
 wayrs-protocols = { version = "0.14.11", features = [
+  "ext-data-control-v1",
   "ext-idle-notify-v1",
   "ext-image-copy-capture-v1",
 ] }

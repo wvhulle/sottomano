@@ -1,6 +1,7 @@
 pub mod app_launch_history;
 pub mod application_menu_nodes;
 pub mod appmenu_registrar_server;
+pub mod clipboard_selection_watch;
 pub mod configured_workspace_order;
 pub mod dbusmenu_menu_bar_layout;
 pub mod desktop_entries;

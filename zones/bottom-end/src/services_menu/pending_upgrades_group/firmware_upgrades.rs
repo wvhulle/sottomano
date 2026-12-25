@@ -31,7 +31,7 @@ use sottomano_surfaces::{
     },
     indicator_group_identity::NodeName,
     localized_text::localized_time::LocalizedTimeFormat,
-    notification_toasts::ongoing_toast::{OngoingToastActionButton, SeverityToast},
+    notification_toasts::ongoing_toast::{SeverityToast, ToastActionButton},
     shell_theme::{
         alert_recovery::ShownLook, engaged_looks::status_glyph, menu_row_metrics::menu_metrics,
         status_look::StatusLook,
@@ -133,7 +133,8 @@ pub fn firmware_upgrades_alert(
         firmware_upgrades_state(upgrades),
         ToastSource::State {
             toast: SeverityToast::new(Severity::Warning, "Firmware upgrade available").into(),
-            action_buttons: vec![OngoingToastActionButton {
+            action_buttons: vec![ToastActionButton {
+                glyph: Phosphor::DownloadSimple(Weight::Regular).into(),
                 button_label: "Install".to_owned(),
                 tone: ActionButtonTone::Affirmative,
                 on_button_pressed: FirmwareUpgradesMessage::Install(install_command(config)),

@@ -51,7 +51,7 @@ use toast_card::{
     toast_card_icons::{CardBadge, CardIcon, CardImage},
 };
 pub use toast_lifecycle::Notification;
-use toast_lifecycle::{BodyClick, ToastKind, ToastPresence, toast_reveal::ToastReveal};
+use toast_lifecycle::{BodyClick, ToastPresence, toast_reveal::ToastReveal};
 use toast_placement::{AnchoredToast, ToastAnchor};
 use toast_preferences::{AlertSound, ToastArrangement};
 use toast_reply::ReplyFocus;
@@ -309,23 +309,10 @@ impl<Routed: Clone> NotificationLayer<Routed> {
                 BodyClick::DbusDefaultAction => None,
             };
         }
-        match &notif.kind {
-            ToastKind::Ongoing {
-                action_messages, ..
-            } => action_key
-                .parse::<usize>()
-                .inspect_err(|parse_failure| {
-                    tracing::warn!(
-                        action_key,
-                        toast = ?toast_id,
-                        error = %parse_failure,
-                        "notification toasts: action key is not an index"
-                    );
-                })
-                .ok()
-                .and_then(|index| action_messages.get(index))
-                .cloned(),
-            ToastKind::Event { .. } => None,
-        }
+        notif
+            .routed_actions
+            .iter()
+            .find(|routed_action| routed_action.key == action_key)
+            .map(|routed_action| routed_action.on_pressed.clone())
     }
 }

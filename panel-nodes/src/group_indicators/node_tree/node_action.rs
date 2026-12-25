@@ -15,7 +15,10 @@ use sottomano_system_commands::login_session_presence::logind_session_commands::
 };
 use sottomano_system_readings::login_session_presence::session_power_actions::SessionAction;
 
-use crate::{group_indicators::group_notices::ShellNotice, menu_update::ShellRequest};
+use crate::{
+    group_indicators::group_notices::{ActionableShellNotice, ShellNotice},
+    menu_update::ShellRequest,
+};
 
 #[derive(Debug, Clone)]
 pub struct NodeAlerts<Message> {
@@ -32,6 +35,7 @@ pub enum NodeAction<Message> {
     Run(Task<Message>),
     Alerts(NodeAlerts<Message>),
     Notify(ShellNotice),
+    NotifyWithActions(ActionableShellNotice<Message>),
     Shell(ShellRequest<Message>),
     Batch(Vec<NodeAction<Message>>),
 }
@@ -52,6 +56,9 @@ impl<Message: Send + 'static> NodeAction<Message> {
                 lines: alerts.lines,
             }),
             NodeAction::Notify(notice) => NodeAction::Notify(notice),
+            NodeAction::NotifyWithActions(actionable) => {
+                NodeAction::NotifyWithActions(actionable.map_action_message(lift))
+            }
             NodeAction::Shell(request) => NodeAction::Shell(request.map(lift.clone())),
             NodeAction::Batch(actions) => NodeAction::Batch(
                 actions

@@ -2,7 +2,7 @@ use crate::notification_toasts::ongoing_toast::ToastIndicatorControls;
 pub mod toast_countdown;
 pub mod toast_reveal;
 
-use std::time::SystemTime;
+use std::{convert::identity, time::SystemTime};
 
 use iced::time::Duration;
 use sottomano_system_readings::desktop_notifications::notification_data::{
@@ -19,7 +19,7 @@ use crate::{
     hover_cards::IndicatorKey,
     notification_toasts::{
         announced_change::ChangeToastRequest,
-        ongoing_toast::{OngoingKey, OngoingToast},
+        ongoing_toast::{OngoingKey, OngoingToast, RoutedToastAction, routed_button_actions},
         toast_identity::ToastId,
     },
 };
@@ -74,7 +74,7 @@ pub enum ToastPresence {
     Withdrawing { fade: Duration },
 }
 
-pub enum ToastKind<Routed> {
+pub enum ToastKind {
     Event {
         at: SystemTime,
         source: EventSource,
@@ -82,12 +82,11 @@ pub enum ToastKind<Routed> {
     Ongoing {
         key: OngoingKey,
         since: SystemTime,
-        action_messages: Vec<Routed>,
         indicator_controls: ToastIndicatorControls,
     },
 }
 
-impl<Routed> ToastKind<Routed> {
+impl ToastKind {
     pub(super) fn glyph(&self) -> Option<IconGlyph> {
         match self {
             Self::Event {
@@ -108,8 +107,9 @@ impl<Routed> ToastKind<Routed> {
 pub struct ToastContent<Routed> {
     pub id: ToastId,
     pub data: NotificationData,
-    pub kind: ToastKind<Routed>,
+    pub kind: ToastKind,
     pub body_click: BodyClick<Routed>,
+    pub routed_actions: Vec<RoutedToastAction<Routed>>,
 }
 
 impl<Routed> ToastContent<Routed> {
@@ -127,6 +127,7 @@ impl<Routed> ToastContent<Routed> {
                 source: EventSource::ShellFailure,
             },
             body_click: BodyClick::Shell(Box::new(on_body_clicked)),
+            routed_actions: Vec::new(),
         }
     }
 
@@ -139,6 +140,7 @@ impl<Routed> ToastContent<Routed> {
                 source: EventSource::FinishedCommand,
             },
             body_click: BodyClick::DbusDefaultAction,
+            routed_actions: Vec::new(),
         }
     }
 
@@ -158,6 +160,7 @@ impl<Routed> ToastContent<Routed> {
                 },
             },
             body_click: BodyClick::Shell(Box::new(sample.on_body_clicked)),
+            routed_actions: Vec::new(),
         }
     }
 
@@ -168,14 +171,10 @@ impl<Routed> ToastContent<Routed> {
             kind: ToastKind::Ongoing {
                 key: toast.key,
                 since: toast.since,
-                action_messages: toast
-                    .action_buttons
-                    .into_iter()
-                    .map(|button| button.on_button_pressed)
-                    .collect(),
                 indicator_controls: toast.indicator_controls,
             },
             body_click: BodyClick::Shell(Box::new(toast.on_body_clicked)),
+            routed_actions: routed_button_actions(toast.action_buttons, identity),
         }
     }
 }
@@ -189,8 +188,9 @@ pub(super) struct CardStart {
 pub struct Notification<Routed> {
     pub id: ToastId,
     pub data: NotificationData,
-    pub kind: ToastKind<Routed>,
+    pub kind: ToastKind,
     pub body_click: BodyClick<Routed>,
+    pub routed_actions: Vec<RoutedToastAction<Routed>>,
     pub icons: CardIcons,
     pub(super) place: ToastPlacement,
     pub(super) countdown: Countdown,
@@ -213,6 +213,7 @@ impl<Routed> Notification<Routed> {
             data,
             kind,
             body_click,
+            routed_actions,
         }: ToastContent<Routed>,
         CardStart {
             icons,
@@ -226,6 +227,7 @@ impl<Routed> Notification<Routed> {
             data,
             kind,
             body_click,
+            routed_actions,
             icons,
             place,
             countdown,
@@ -242,6 +244,7 @@ impl<Routed> Notification<Routed> {
             data,
             kind,
             body_click,
+            routed_actions,
             ..
         }: ToastContent<Routed>,
         icons: CardIcons,
@@ -251,6 +254,7 @@ impl<Routed> Notification<Routed> {
         self.data = data;
         self.kind = kind;
         self.body_click = body_click;
+        self.routed_actions = routed_actions;
         self.icons = icons;
         self.countdown = countdown;
         self.place = place;

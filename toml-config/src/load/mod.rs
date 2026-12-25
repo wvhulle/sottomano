@@ -11,6 +11,7 @@ use toml_edit::{DocumentMut, Item, Table};
 use crate::{
     app_launcher::AppLauncherConfig,
     calendar::{self, Calendar, CalendarChoice},
+    clipboard_sharing::ClipboardSharing,
     desktop_panels::DesktopPanelsConfig,
     event_sounds::EventSound,
     hover_cards::HoverCardsConfig,
@@ -50,6 +51,7 @@ pub struct Config {
     pub toast_sounds: ToastSoundPalette,
     pub calendar: Calendar,
     pub launched_programs: LaunchedPrograms,
+    pub clipboard: ClipboardSharing,
     pub shell_integration: ShellIntegrationConfig,
     pub secrets: SecretsConfig,
 }
@@ -78,6 +80,7 @@ struct UserConfig {
     notification_toasts: NotificationToastsConfig,
     calendar: CalendarChoice,
     launched_programs: LaunchedPrograms,
+    clipboard: ClipboardSharing,
     shell_integration: ShellIntegrationConfig,
     secrets: SecretsConfig,
 }
@@ -188,6 +191,7 @@ impl UserConfig {
                 other_time_zones: self.calendar.other_time_zones,
             },
             launched_programs: self.launched_programs,
+            clipboard: self.clipboard,
             shell_integration: self.shell_integration,
             secrets: self.secrets,
         })

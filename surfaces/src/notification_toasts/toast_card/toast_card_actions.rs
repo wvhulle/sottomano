@@ -7,6 +7,10 @@ use sottomano_system_readings::desktop_notifications::notification_data::ActionB
 
 use super::ToastCard;
 use crate::{
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
     notification_toasts::{
         ongoing_toast::{ToastIndicatorControls, ToastPanelPin},
         toast_lifecycle::ToastKind,
@@ -16,6 +20,20 @@ use crate::{
     },
     shell_theme::themed_text::{panel_text, resolved_font_faces},
 };
+
+enum ActionButtonContent {
+    Labelled(String),
+    GlyphLabelled { glyph: IconGlyph, label: String },
+}
+
+impl ActionButtonContent {
+    fn glyph_labelled(phosphor: Phosphor, label: &str) -> Self {
+        Self::GlyphLabelled {
+            glyph: IconGlyph::from(phosphor),
+            label: label.to_owned(),
+        }
+    }
+}
 
 impl<Routed> ToastCard<'_, Routed> {
     pub(super) fn action_buttons<'view>(&self) -> Vec<Element<'view, NotificationMessage>> {
@@ -33,8 +51,20 @@ impl<Routed> ToastCard<'_, Routed> {
                     || !self.notif.place.window_focus.makes_move_pointless()
             })
             .map(|action| {
+                let routed_glyph = self
+                    .notif
+                    .routed_actions
+                    .iter()
+                    .find(|routed_action| routed_action.key == action.key)
+                    .map(|routed_action| routed_action.glyph);
                 self.action_button(
-                    action.label.clone(),
+                    match routed_glyph {
+                        Some(glyph) => ActionButtonContent::GlyphLabelled {
+                            glyph,
+                            label: action.label.clone(),
+                        },
+                        None => ActionButtonContent::Labelled(action.label.clone()),
+                    },
                     NotificationMessage::Activation(ToastActivationMessage::ActionClicked {
                         id: id.clone(),
                         key: action.key.clone(),
@@ -49,12 +79,18 @@ impl<Routed> ToastCard<'_, Routed> {
             .map(|_| {
                 [
                     self.action_button(
-                        "Open".to_owned(),
+                        ActionButtonContent::glyph_labelled(
+                            Phosphor::ArrowSquareOut(Weight::Regular),
+                            "Open",
+                        ),
                         NotificationMessage::Lifecycle(ToastLifecycleMessage::OpenFile(id.clone())),
                         ActionButtonTone::Affirmative,
                     ),
                     self.action_button(
-                        "Copy path".to_owned(),
+                        ActionButtonContent::glyph_labelled(
+                            Phosphor::Copy(Weight::Regular),
+                            "Copy path",
+                        ),
                         NotificationMessage::Lifecycle(ToastLifecycleMessage::CopyFilePath(
                             id.clone(),
                         )),
@@ -110,7 +146,10 @@ impl<Routed> ToastCard<'_, Routed> {
             .align_y(Alignment::Center)
             .push(field)
             .push(self.action_button(
-                submit,
+                ActionButtonContent::GlyphLabelled {
+                    glyph: IconGlyph::from(Phosphor::PaperPlaneRight(Weight::Regular)),
+                    label: submit,
+                },
                 reply(ReplyMessage::Submitted),
                 ActionButtonTone::Affirmative,
             ));
@@ -132,24 +171,36 @@ impl<Routed> ToastCard<'_, Routed> {
         else {
             return Vec::new();
         };
-        let control_button = |label: &str, message| {
+        let control_button = |phosphor: Phosphor, label: &str, message| {
             self.action_button(
-                label.to_owned(),
+                ActionButtonContent::glyph_labelled(phosphor, label),
                 NotificationMessage::Lifecycle(message),
                 ActionButtonTone::Plain,
             )
         };
         let mute_button = control_button(
+            Phosphor::BellSlash(Weight::Regular),
             "Mute alerts",
             ToastLifecycleMessage::MuteIndicator(indicator.clone()),
         );
         let pin_message = ToastLifecycleMessage::TogglePanelPin(indicator.clone());
         match panel_pin {
             ToastPanelPin::Unpinned => {
-                vec![control_button("Show on panel", pin_message), mute_button]
+                vec![
+                    control_button(
+                        Phosphor::PushPin(Weight::Regular),
+                        "Show on panel",
+                        pin_message,
+                    ),
+                    mute_button,
+                ]
             }
             ToastPanelPin::Pinned => vec![
-                control_button("Remove from panel", pin_message),
+                control_button(
+                    Phosphor::PushPinSlash(Weight::Regular),
+                    "Remove from panel",
+                    pin_message,
+                ),
                 mute_button,
             ],
             ToastPanelPin::Unpinnable => vec![mute_button],
@@ -158,7 +209,7 @@ impl<Routed> ToastCard<'_, Routed> {
 
     fn action_button<'view>(
         &self,
-        label: String,
+        content: ActionButtonContent,
         message: NotificationMessage,
         tone: ActionButtonTone,
     ) -> Element<'view, NotificationMessage> {
@@ -171,37 +222,47 @@ impl<Routed> ToastCard<'_, Routed> {
             ActionButtonTone::Cautious => self.extended_palette.warning.base.color,
             ActionButtonTone::Destructive => self.extended_palette.danger.base.color,
         };
-        button(
+        let label_text = |label: String| {
             panel_text(font, label)
                 .color(label_color)
                 .height(Length::Fill)
-                .align_y(Alignment::Center),
-        )
-        .height(Length::Fixed(self.config.desktop_panels.height))
-        .padding([
-            0.0,
-            self.config.theme.spacing.item_gap + self.panel_appearance.frame_corner_inset(),
-        ])
-        .style(move |theme, status| {
-            let resting_outline = frame.outline_border(theme, outline_width);
-            let outline = match status {
-                button::Status::Hovered | button::Status::Pressed => Border {
-                    color: label_color,
-                    ..resting_outline
-                },
-                button::Status::Active | button::Status::Disabled => resting_outline,
-            };
-            button::Style {
-                background: Some(frame.fill_color(theme).into()),
-                text_color: label_color,
-                border: Border {
-                    radius: frame.corner_radius(),
-                    ..outline
-                },
-                ..button::Style::default()
-            }
-        })
-        .on_press(message)
-        .into()
+                .align_y(Alignment::Center)
+        };
+        let button_content: Element<'view, NotificationMessage> = match content {
+            ActionButtonContent::Labelled(label) => label_text(label).into(),
+            ActionButtonContent::GlyphLabelled { glyph, label } => Row::new()
+                .spacing(self.config.theme.spacing.item_gap)
+                .align_y(Alignment::Center)
+                .push(glyph.view(font.text_size_px, move |_| label_color))
+                .push(label_text(label))
+                .into(),
+        };
+        button(button_content)
+            .height(Length::Fixed(self.config.desktop_panels.height))
+            .padding([
+                0.0,
+                self.config.theme.spacing.item_gap + self.panel_appearance.frame_corner_inset(),
+            ])
+            .style(move |theme, status| {
+                let resting_outline = frame.outline_border(theme, outline_width);
+                let outline = match status {
+                    button::Status::Hovered | button::Status::Pressed => Border {
+                        color: label_color,
+                        ..resting_outline
+                    },
+                    button::Status::Active | button::Status::Disabled => resting_outline,
+                };
+                button::Style {
+                    background: Some(frame.fill_color(theme).into()),
+                    text_color: label_color,
+                    border: Border {
+                        radius: frame.corner_radius(),
+                        ..outline
+                    },
+                    ..button::Style::default()
+                }
+            })
+            .on_press(message)
+            .into()
     }
 }

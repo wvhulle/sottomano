@@ -13,7 +13,12 @@ use super::super::{
 };
 use crate::{
     background_runtime::clock::Clock,
-    notification_toasts::{ToastLayerHost, toast_identity::ToastId, toast_notice::ToastNotice},
+    notification_toasts::{
+        ToastLayerHost,
+        ongoing_toast::{offered_button_actions, routed_button_actions},
+        toast_identity::ToastId,
+        toast_notice::{ActionableToastNotice, ToastNotice},
+    },
 };
 
 impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
@@ -36,6 +41,29 @@ impl<Routed: ToastLayerHost> NotificationLayer<Routed> {
             })
             .collect();
         Task::batch(shown)
+    }
+
+    pub fn show_actionable_notice<Interaction, ActionMessage>(
+        &mut self,
+        actionable: ActionableToastNotice<Interaction, ActionMessage>,
+        placement: &Placement,
+        window_processes: &WindowProcesses,
+        config: &Config,
+        clock: Clock,
+    ) -> Task<Routed>
+    where
+        Routed: From<Interaction> + From<ActionMessage>,
+    {
+        let plain_toast = shell_notice_content(actionable.notice, clock.wall);
+        let actionable_toast = ToastContent {
+            data: NotificationData {
+                actions: offered_button_actions(&actionable.action_buttons),
+                ..plain_toast.data
+            },
+            routed_actions: routed_button_actions(actionable.action_buttons, Routed::from),
+            ..plain_toast
+        };
+        self.admit(actionable_toast, placement, window_processes, config, clock)
     }
 }
 
@@ -62,5 +90,6 @@ where
             },
         },
         body_click: BodyClick::Shell(Box::new(Routed::from(notice.on_body_clicked))),
+        routed_actions: Vec::new(),
     }
 }
