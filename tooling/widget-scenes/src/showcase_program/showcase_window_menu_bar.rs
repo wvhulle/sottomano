@@ -1,4 +1,4 @@
-use corredo::popovers::CascadeOrientation;
+use corredo::popovers::{BesideRow, CascadeOrientation};
 use iced::Element;
 use sottomano_panel_menus::{
     group_events::GroupEvent, indicator_group_interaction::IndicatorGroupInteraction,
@@ -53,6 +53,12 @@ impl ShowcaseState {
             menu_bar
                 .group
                 .top_menu_entries(top_menu_id, &self.config, &menu_bar.icon_catalog),
+            |open_submenu| {
+                menu_bar
+                    .group
+                    .submenu_entries(open_submenu, &self.config, &menu_bar.icon_catalog)
+            },
+            BesideRow::Nothing,
             &self.group_menus.inspection.cascade,
             |action| {
                 GroupEvent::Interaction(IndicatorGroupInteraction::GroupMenus(

@@ -1,7 +1,7 @@
 use corredo::popovers::MenuEntry;
 use iced::Task;
 use sottomano_panel_nodes::group_menus::menu_node_entries::{
-    menu_icon_side_px, menu_node_entries, menu_node_icon_requests,
+    menu_icon_side_px, menu_node_entries, menu_node_icon_requests, submenu_node_entries,
 };
 use sottomano_surfaces::{
     background_runtime::{
@@ -14,7 +14,10 @@ use sottomano_system_commands::desktop_windows_apps::status_notifier_tray_activa
     TrayCommand, activate_tray_item, activate_tray_item_with_token,
 };
 use sottomano_system_readings::{
-    desktop_windows_apps::status_notifier_tray::{TrayItemIcon, TrayMenuPath},
+    desktop_windows_apps::{
+        application_menu_nodes::{MenuItemId, MenuNode},
+        status_notifier_tray::{TrayItemIcon, TrayMenuPath},
+    },
     theme_icons::icon_requests::{IconRequest, tray_item_icon_request},
 };
 use sottomano_toml_config::Config;
@@ -44,12 +47,15 @@ impl TrayGroup {
             .collect()
     }
 
-    #[must_use]
-    pub fn menu_entries_named(
+    fn named_item_entries(
         &self,
         item_name: &str,
-        config: &Config,
         icon_catalog: &IconCatalog,
+        node_entries: impl FnOnce(
+            &[MenuNode],
+            DrawableIconSources<'_>,
+            &dyn Fn(MenuItemId) -> TrayMessage,
+        ) -> Vec<MenuEntry<'static, NodeKey, TrayMessage>>,
     ) -> Vec<MenuEntry<'static, NodeKey, TrayMessage>> {
         let Some(item) = self
             .items
@@ -69,14 +75,46 @@ impl TrayGroup {
             menu_path: menu_path.clone(),
             id,
         };
-        menu_node_entries(
+        node_entries(
             &item.menu,
-            config,
             DrawableIconSources {
                 icon_catalog,
                 pixmap_handles: &self.pixmap_handles,
             },
             &on_activate,
+        )
+    }
+
+    #[must_use]
+    pub fn menu_entries_named(
+        &self,
+        item_name: &str,
+        config: &Config,
+        icon_catalog: &IconCatalog,
+    ) -> Vec<MenuEntry<'static, NodeKey, TrayMessage>> {
+        self.named_item_entries(
+            item_name,
+            icon_catalog,
+            |menu_nodes, icon_sources, on_activate| {
+                menu_node_entries(menu_nodes, config, icon_sources, on_activate)
+            },
+        )
+    }
+
+    #[must_use]
+    pub fn submenu_entries_named(
+        &self,
+        item_name: &str,
+        open_submenu: &NodeKey,
+        config: &Config,
+        icon_catalog: &IconCatalog,
+    ) -> Vec<MenuEntry<'static, NodeKey, TrayMessage>> {
+        self.named_item_entries(
+            item_name,
+            icon_catalog,
+            |menu_nodes, icon_sources, on_activate| {
+                submenu_node_entries(menu_nodes, open_submenu, config, icon_sources, on_activate)
+            },
         )
     }
 

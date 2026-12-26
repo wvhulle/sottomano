@@ -19,9 +19,7 @@ use sottomano_system_readings::{
     system_protocol_clients::bus_connection_lifecycle::MessageBus,
 };
 
-use crate::{
-    app_launcher_menu::AppLauncherMessage, group_indicators::app_window_focus::AppWindowFocus,
-};
+use crate::group_indicators::app_window_focus::AppWindowFocus;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ScreenOffOverride {
@@ -42,7 +40,6 @@ pub enum ShellRequest<Message> {
     WorkspaceSwitcher(WorkspaceSwitcherMessage),
     WindowPreference(WindowPreferenceMessage),
     SendTrayCommand(TrayCommand),
-    AppLauncher(AppLauncherMessage),
     ChooseShellTheme(ShellTheme),
     AdoptStoredTheme(StoredTheme),
     ScreenOffOverride(ScreenOffOverride),
@@ -86,9 +83,6 @@ impl<Message> ShellRequest<Message> {
                 ShellRequest::WindowPreference(preference)
             }
             ShellRequest::SendTrayCommand(command) => ShellRequest::SendTrayCommand(command),
-            ShellRequest::AppLauncher(launcher_message) => {
-                ShellRequest::AppLauncher(launcher_message)
-            }
             ShellRequest::ChooseShellTheme(theme) => ShellRequest::ChooseShellTheme(theme),
             ShellRequest::AdoptStoredTheme(stored_theme) => {
                 ShellRequest::AdoptStoredTheme(stored_theme)

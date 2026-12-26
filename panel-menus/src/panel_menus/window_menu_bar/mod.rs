@@ -22,13 +22,16 @@ use sottomano_panel_nodes::{
         group_menu_state::MenuTopicPresence,
         menu_node_entries::{
             PressDismissal, menu_icon_side_px, menu_node_icon_requests, press_dismissal,
-            pressed_node,
+            pressed_node, submenu_node_entries,
         },
     },
 };
 use sottomano_surfaces::{
     background_runtime::{clock::Clock, sqlite_singleton_flag},
-    icon_catalog::{drawable_icon_catalog::IconCatalog, pixmap_handles::PixmapHandles},
+    icon_catalog::{
+        drawable_icon_catalog::{DrawableIconSources, IconCatalog},
+        pixmap_handles::PixmapHandles,
+    },
     menu_handles::node_key::NodeKey,
 };
 use sottomano_system_commands::{
@@ -370,11 +373,7 @@ impl WindowMenuBar {
     }
 
     #[must_use]
-    pub fn menu_entries(
-        &self,
-        config: &Config,
-        icon_catalog: &IconCatalog,
-    ) -> Vec<MenuEntry<'static, NodeKey, GroupEvent>> {
+    pub fn menu_entries(&self, config: &Config) -> Vec<MenuEntry<'static, NodeKey, GroupEvent>> {
         if self.switch.menu_bar_use.menu_bar_use == WindowMenuBarUse::Disabled {
             return Vec::new();
         }
@@ -396,9 +395,27 @@ impl WindowMenuBar {
                     MenuRowLayout::in_panel(IconColumn::Reserved),
                     menu_metrics(config),
                 );
-                let child_entries = self.top_menu_children(top_menu, config, icon_catalog);
-                Some(MenuSubmenu::new(NodeKey::MenuItem(top_menu.id), header, child_entries).into())
+                Some(MenuSubmenu::new(NodeKey::MenuItem(top_menu.id), header).into())
             })
             .collect()
+    }
+
+    #[must_use]
+    pub fn submenu_entries(
+        &self,
+        open_submenu: &NodeKey,
+        config: &Config,
+        icon_catalog: &IconCatalog,
+    ) -> Vec<MenuEntry<'static, NodeKey, GroupEvent>> {
+        submenu_node_entries(
+            self.top_menus(),
+            open_submenu,
+            config,
+            DrawableIconSources {
+                icon_catalog,
+                pixmap_handles: &self.pixmap_handles,
+            },
+            &|item_id| GroupEvent::from(WindowMenuBarInteraction::ItemPressed(item_id)),
+        )
     }
 }

@@ -12,9 +12,8 @@ use sottomano_panel_menus::{
     indicator_group_interaction::IndicatorGroupInteraction,
     panel_menus::window_menu_bar::WindowMenuBar,
 };
-use sottomano_panel_nodes::{
-    app_launcher_menu::AppLauncherMenu,
-    group_menus::{group_menu_state::NodeStates, group_menu_view::MenuHandleLook},
+use sottomano_panel_nodes::group_menus::{
+    group_menu_state::NodeStates, group_menu_view::MenuHandleLook,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -62,16 +61,10 @@ pub fn recorded_look() -> ShellAppearance {
 
 pub enum ShowcasedGroup {
     Menus(Box<ShowcasedMenus>),
-    AppLauncher(Box<ShowcasedAppLauncher>),
     WindowMenuBar(Box<ShowcasedWindowMenuBar>),
     BottomPanel(Box<ShowcasedDesktopSession>),
     WorkspaceSidebar(Box<ShowcasedDesktopSession>),
     Toasts(Box<ShowcasedToasts>),
-}
-
-pub struct ShowcasedAppLauncher {
-    pub group: AppLauncherMenu,
-    pub icon_catalog: IconCatalog,
 }
 
 pub struct ShowcasedWindowMenuBar {
@@ -88,7 +81,7 @@ impl ShowcasedGroup {
     pub fn position(&self) -> Position {
         match self {
             ShowcasedGroup::Menus(menus) => menus.position,
-            ShowcasedGroup::BottomPanel(_) | ShowcasedGroup::AppLauncher(_) => Position::Bottom,
+            ShowcasedGroup::BottomPanel(_) => Position::Bottom,
             ShowcasedGroup::WorkspaceSidebar(_) => Position::Left,
             ShowcasedGroup::WindowMenuBar(_) | ShowcasedGroup::Toasts(_) => Position::Top,
         }
@@ -97,8 +90,7 @@ impl ShowcasedGroup {
     pub fn shown_families(&self) -> Vec<IndicatorGroupFamily> {
         match self {
             ShowcasedGroup::Menus(menus) => menus.families.clone(),
-            ShowcasedGroup::AppLauncher(_)
-            | ShowcasedGroup::WindowMenuBar(_)
+            ShowcasedGroup::WindowMenuBar(_)
             | ShowcasedGroup::BottomPanel(_)
             | ShowcasedGroup::WorkspaceSidebar(_)
             | ShowcasedGroup::Toasts(_) => Vec::new(),
@@ -119,9 +111,7 @@ impl ShowcasedGroup {
                     .panel_items(config, group_menus, clock)
                     .map(ShowcaseInteraction::from),
             ],
-            ShowcasedGroup::AppLauncher(_)
-            | ShowcasedGroup::WindowMenuBar(_)
-            | ShowcasedGroup::Toasts(_) => Vec::new(),
+            ShowcasedGroup::WindowMenuBar(_) | ShowcasedGroup::Toasts(_) => Vec::new(),
         }
     }
 
@@ -155,13 +145,6 @@ impl ShowcasedGroup {
         match (self, group_interaction) {
             (ShowcasedGroup::Menus(menus), IndicatorGroupInteraction::PanelMenus(message)) => {
                 menus.update(message, config, clock)
-            }
-            (
-                ShowcasedGroup::AppLauncher(launcher),
-                IndicatorGroupInteraction::AppLauncher(launcher_message),
-            ) => {
-                let _launcher_task = launcher.group.update(launcher_message, config);
-                Task::none()
             }
             (
                 ShowcasedGroup::BottomPanel(session) | ShowcasedGroup::WorkspaceSidebar(session),
@@ -227,9 +210,7 @@ impl ShowcasedGroup {
                     .standalone_hover_card(target, config, clock)
                     .map(ShownHoverCard::Floating)
             }
-            ShowcasedGroup::AppLauncher(_)
-            | ShowcasedGroup::WindowMenuBar(_)
-            | ShowcasedGroup::Toasts(_) => None,
+            ShowcasedGroup::WindowMenuBar(_) | ShowcasedGroup::Toasts(_) => None,
         }
     }
 
@@ -239,9 +220,7 @@ impl ShowcasedGroup {
                 Some(&session.compositor)
             }
             ShowcasedGroup::Toasts(toasts) => Some(&toasts.compositor),
-            ShowcasedGroup::AppLauncher(_)
-            | ShowcasedGroup::WindowMenuBar(_)
-            | ShowcasedGroup::Menus(_) => None,
+            ShowcasedGroup::WindowMenuBar(_) | ShowcasedGroup::Menus(_) => None,
         }
     }
 

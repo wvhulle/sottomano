@@ -1,4 +1,3 @@
-pub mod app_launcher_menu;
 pub mod edge_layer_behaviour;
 pub mod gamepad_steer_properties;
 pub mod group_indicators;

@@ -13,14 +13,14 @@ use sottomano_system_readings::desktop_windows_apps::{
 };
 
 use super::{
-    AppLauncherMenu, AppLauncherMessage,
+    ApplicationsMenu,
     app_ranking::{
         AppLaunchUsage, FrequentApp, FrequentAppScope, OutputFrequentApps, WorkspaceWindowPresence,
     },
     sqlite_app_launches,
 };
 
-impl AppLauncherMenu {
+impl ApplicationsMenu {
     pub fn load_launches(now: DateTime<Utc>) -> Task<Vec<Launch>> {
         Task::future(sqlite_app_launches::load(now))
     }
@@ -29,10 +29,10 @@ impl AppLauncherMenu {
         self.launch_tracker.load_from(launches);
     }
 
-    pub fn observe_launches(
+    pub fn observe_launches<Message: Send + 'static>(
         &mut self,
         compositor: &CompositorWindowState,
-    ) -> Task<AppLauncherMessage> {
+    ) -> Task<Message> {
         Task::batch(
             self.launch_tracker
                 .observe(compositor)
@@ -89,7 +89,7 @@ impl AppLauncherMenu {
                 (active.output.to_owned(), OutputFrequentApps { scope, apps })
             })
             .collect();
-        let usage = AppLaunchUsage {
+        self.usage = AppLaunchUsage {
             frequent_by_output,
             most_used_app_ids: launchable_ranked(LaunchScope::EveryWorkspace)
                 .into_iter()
@@ -97,6 +97,5 @@ impl AppLauncherMenu {
                 .collect(),
             open_windows: open_windows_by_app(compositor.windows.values(), entries),
         };
-        self.adopt_usage(usage);
     }
 }

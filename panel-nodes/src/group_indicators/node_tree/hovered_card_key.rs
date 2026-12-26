@@ -13,9 +13,6 @@ pub fn hovered_card_key(target: &HoverTarget) -> Option<IndicatorKey> {
             name: Cow::Borrowed(identity.family.title()),
             group: identity,
         }),
-        NodeKey::Menu(_)
-        | NodeKey::Section { .. }
-        | NodeKey::MenuItem(_)
-        | NodeKey::LauncherSubmenu(_) => None,
+        NodeKey::Menu(_) | NodeKey::Section { .. } | NodeKey::MenuItem(_) => None,
     }
 }

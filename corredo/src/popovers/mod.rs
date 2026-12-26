@@ -34,7 +34,7 @@ pub use notched_panel::{
 };
 mod nested_menu;
 pub use nested_menu::{
-    CaretPointing, MenuEntry, MenuItem, MenuSubmenu, NestedMenu, NestedMenuStyle,
+    BesideRow, CaretPointing, MenuEntry, MenuItem, MenuSubmenu, NestedMenu, NestedMenuStyle,
     NestedMenuSurfaces, nested_menu, submenu_header_emphasis,
 };
 mod anchor_marker;

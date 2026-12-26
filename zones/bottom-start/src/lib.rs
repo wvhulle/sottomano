@@ -1,3 +1,4 @@
+pub mod applications_menu;
 pub mod settings_menu;
 use iced::{Element, Subscription};
 use sottomano_panel_nodes::{
@@ -6,19 +7,27 @@ use sottomano_panel_nodes::{
     menu_update::ShellRequest,
     panel_zones::ZoneHandles,
 };
-use sottomano_surfaces::{background_runtime::clock::Clock, hover_cards::HoverCardMessage};
+use sottomano_surfaces::{
+    background_runtime::clock::Clock, hover_cards::HoverCardMessage,
+    icon_catalog::drawable_icon_catalog::IconCatalog,
+};
 use sottomano_toml_config::Config;
 
-use crate::settings_menu::{
-    SettingsMenu, SettingsMenuFromParent, menu_routing::SettingsMenuMessage,
+use crate::{
+    applications_menu::{
+        ApplicationsFromParent, ApplicationsMenu, menu_routing::ApplicationsMenuMessage,
+    },
+    settings_menu::{SettingsMenu, SettingsMenuFromParent, menu_routing::SettingsMenuMessage},
 };
 
 pub struct BottomStartZone {
+    pub applications: ApplicationsMenu,
     pub settings: SettingsMenu,
 }
 
 #[derive(Debug, Clone)]
 pub enum BottomStartMessage {
+    Applications(ApplicationsMenuMessage),
     Settings(SettingsMenuMessage),
     Handle(HoverCardMessage),
     Shared(NodeStateMessage),
@@ -28,6 +37,22 @@ pub enum BottomStartMessage {
 pub struct BottomStartFromParent<'parent> {
     pub handles: ZoneHandles<'parent>,
     pub settings: SettingsMenuFromParent<'parent>,
+    pub icon_catalog: &'parent IconCatalog,
+}
+
+impl BottomStartZone {
+    #[must_use]
+    pub fn applications_input<'zone>(
+        &self,
+        icon_catalog: &'zone IconCatalog,
+    ) -> ApplicationsFromParent<'zone> {
+        let launcher_settings = &self.settings.launcher_settings_group;
+        ApplicationsFromParent {
+            open_app_listing: launcher_settings.open_app_listing,
+            category_app_order: launcher_settings.category_app_order,
+            icon_catalog,
+        }
+    }
 }
 
 impl PanelNode for BottomStartZone {
@@ -46,15 +71,32 @@ impl PanelNode for BottomStartZone {
         let handles = from_parent.handles;
         handles.strip(
             config,
-            [handles.menu_pill(
-                config,
-                GroupMenuTopic::Settings,
-                MenuHandleLook::default(),
-                BottomStartMessage::Handle,
-                self.settings
-                    .view(config, clock, placement, from_parent.settings, ())
-                    .map(BottomStartMessage::Settings),
-            )],
+            [
+                handles.menu_pill(
+                    config,
+                    GroupMenuTopic::Applications,
+                    MenuHandleLook::default(),
+                    BottomStartMessage::Handle,
+                    self.applications
+                        .view(
+                            config,
+                            clock,
+                            placement,
+                            self.applications_input(from_parent.icon_catalog),
+                            (),
+                        )
+                        .map(BottomStartMessage::Applications),
+                ),
+                handles.menu_pill(
+                    config,
+                    GroupMenuTopic::Settings,
+                    MenuHandleLook::default(),
+                    BottomStartMessage::Handle,
+                    self.settings
+                        .view(config, clock, placement, from_parent.settings, ())
+                        .map(BottomStartMessage::Settings),
+                ),
+            ],
         )
     }
 
@@ -66,12 +108,24 @@ impl PanelNode for BottomStartZone {
         _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<BottomStartMessage> {
         match message {
+            BottomStartMessage::Applications(message) => self
+                .applications
+                .update(message, config, clock, ())
+                .map(BottomStartMessage::Applications),
             BottomStartMessage::Settings(message) => self
                 .settings
                 .update(message, config, clock, ())
                 .map(BottomStartMessage::Settings),
             BottomStartMessage::Handle(hover) => NodeAction::Shell(ShellRequest::HoverCard(hover)),
             BottomStartMessage::Shared(shared) => NodeAction::Batch(vec![
+                self.applications
+                    .update(
+                        ApplicationsMenuMessage::Shared(shared.clone()),
+                        config,
+                        clock,
+                        (),
+                    )
+                    .map(BottomStartMessage::Applications),
                 self.settings
                     .update(
                         SettingsMenuMessage::Shared(shared.clone()),

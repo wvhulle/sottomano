@@ -11,8 +11,8 @@ use sottomano_panel_menus::panel_menus::{
     PanelMenus, menu_routing::PanelMenusMessage, window_menu_bar::WindowMenuBar,
 };
 use sottomano_panel_nodes::{
-    app_launcher_menu::AppLauncherMenu, group_indicators::node_tree::NodeAction,
-    group_menus::group_menu_state::NodeStates, panel_layout::GroupCollapsing,
+    group_indicators::node_tree::NodeAction, group_menus::group_menu_state::NodeStates,
+    panel_layout::GroupCollapsing,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -29,7 +29,6 @@ pub struct PanelContents {
     pub group_menus: NodeStates,
     pub window_menu_bar: WindowMenuBar,
     pub output_windows: OutputWindows,
-    pub app_launcher_menu: AppLauncherMenu,
 }
 
 impl PanelContents {
@@ -44,14 +43,12 @@ impl PanelContents {
             group_menus: NodeStates::default(),
             window_menu_bar: WindowMenuBar::default(),
             output_windows: OutputWindows::default(),
-            app_launcher_menu: AppLauncherMenu::default(),
         }
     }
 
     pub fn load(&self, config: &Config, clock: Clock) -> Task<Message> {
         Task::batch([
             NodeStates::load().map(Message::NodeStates),
-            AppLauncherMenu::load().map(Message::AppLauncher),
             OutputWindows::load().map(Message::WindowPreference),
             WindowMenuBar::load().map(Message::WindowMenuBar),
             self.panel_menus

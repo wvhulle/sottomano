@@ -20,7 +20,6 @@ use sottomano_panel_menus::{
     panel_menus::{PanelMenus, menu_routing::PanelMenusMessage},
 };
 use sottomano_panel_nodes::{
-    app_launcher_menu::AppLauncherMenu,
     group_indicators::node_tree::{
         CascadeGroup, DrawPlacement, MenuFocus, NodeAction, NodeStateChange, NodeStateMessage,
         NodeTarget, PanelNode,
@@ -58,7 +57,10 @@ use sottomano_top_end_zone::{
 };
 use sottomano_top_start_zone::TopStartMessage;
 
-use crate::showcase_message::{ShowcaseInteraction, ShowcaseMessage};
+use crate::{
+    showcase_message::{ShowcaseInteraction, ShowcaseMessage},
+    showcased_group::SHOWCASE_OUTPUT,
+};
 
 const UNREAD_CONFIG_HOME: &str = "showcase-never-reads-this";
 
@@ -92,7 +94,6 @@ pub struct ShowcasedMenus {
     pub desktop_entries: DesktopEntries,
     pub window_list: WindowList,
     pub workspace_switcher: WorkspaceSwitcher,
-    pub app_launcher_menu: AppLauncherMenu,
     outputs: HashMap<String, OutputInfo>,
     window_placement: Placement,
 }
@@ -183,7 +184,6 @@ impl ShowcasedMenus {
             desktop_entries: DesktopEntries::default(),
             window_list: WindowList::default(),
             workspace_switcher: WorkspaceSwitcher::default(),
-            app_launcher_menu: AppLauncherMenu::default(),
             outputs: HashMap::new(),
             window_placement: Placement::derive(&CompositorWindowState::default()),
         }
@@ -216,7 +216,6 @@ impl ShowcasedMenus {
             workspace_switcher: &self.workspace_switcher,
             window_list: &self.window_list,
             toast_arrangement: ToastArrangement::BesideSender,
-            app_launcher_menu: &self.app_launcher_menu,
         }
     }
 
@@ -382,7 +381,18 @@ impl ShowcasedMenus {
                         message,
                     )))
                 }),
-            GroupMenuTopic::Applications | GroupMenuTopic::WindowMenuBar => Row::new().into(),
+            GroupMenuTopic::Applications => menus
+                .bottom_start
+                .applications
+                .view(
+                    config,
+                    clock,
+                    place,
+                    menus.bottom_start.applications_input(&self.icon_catalog),
+                    (),
+                )
+                .map(|message| lifted(PanelMenusMessage::from(message))),
+            GroupMenuTopic::WindowMenuBar => Row::new().into(),
         }
     }
 
@@ -519,7 +529,17 @@ impl ShowcasedMenus {
                 ),
                 PanelMenusMessage::from,
             ),
-            GroupMenuTopic::Applications | GroupMenuTopic::WindowMenuBar => Vec::new(),
+            GroupMenuTopic::Applications => lifted_groups(
+                menus.bottom_start.applications.cascade_groups(
+                    config,
+                    clock,
+                    layout,
+                    menus.bottom_start.applications_input(&self.icon_catalog),
+                    SHOWCASE_OUTPUT,
+                ),
+                PanelMenusMessage::from,
+            ),
+            GroupMenuTopic::WindowMenuBar => Vec::new(),
         };
         groups
             .into_iter()
@@ -599,7 +619,10 @@ impl ShowcasedMenus {
                     .chain_state
                     .idle_chain(),
             ),
-            GroupMenuTopic::Applications | GroupMenuTopic::WindowMenuBar => None,
+            GroupMenuTopic::Applications => {
+                menus.bottom_start.applications.card(key, config, clock)
+            }
+            GroupMenuTopic::WindowMenuBar => None,
         }
     }
 }

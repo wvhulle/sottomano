@@ -1,10 +1,12 @@
 use std::{cmp::Reverse, collections::HashMap};
 
 use sottomano_system_readings::desktop_windows_apps::desktop_entry_app_catalog::{
-    AppCategory, LaunchableApp, OpenAppWindows,
+    LaunchableApp, OpenAppWindows,
 };
 
-use super::launcher_options::{CategoryAppOrder, OpenAppListing};
+use crate::settings_menu::launcher_settings_group::launcher_options::{
+    CategoryAppOrder, OpenAppListing,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WorkspaceWindowPresence {
@@ -47,19 +49,14 @@ pub struct AppLaunchUsage {
     pub open_windows: HashMap<String, OpenAppWindows>,
 }
 
-pub(super) fn apps_shown_in_category(
-    catalog: &[LaunchableApp],
-    category: AppCategory,
+pub(super) fn apps_in_order<'apps>(
+    apps: &'apps [LaunchableApp],
     app_order: CategoryAppOrder,
     most_used_app_ids: &[String],
-) -> Vec<LaunchableApp> {
-    let mut shown_apps: Vec<LaunchableApp> = catalog
-        .iter()
-        .filter(|app| app.category == category)
-        .cloned()
-        .collect();
+) -> Vec<&'apps LaunchableApp> {
+    let mut ordered_apps: Vec<&LaunchableApp> = apps.iter().collect();
     if app_order == CategoryAppOrder::ByUsage {
-        shown_apps.sort_by_cached_key(|app| {
+        ordered_apps.sort_by_cached_key(|app| {
             Reverse(
                 most_used_app_ids
                     .iter()
@@ -68,7 +65,7 @@ pub(super) fn apps_shown_in_category(
             )
         });
     }
-    shown_apps
+    ordered_apps
 }
 
 pub(super) fn frequent_apps_shown(

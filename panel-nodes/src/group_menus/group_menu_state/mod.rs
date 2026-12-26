@@ -292,8 +292,7 @@ impl NodeStates {
                 NodeKey::Menu(_)
                 | NodeKey::Row(_)
                 | NodeKey::Section { .. }
-                | NodeKey::MenuItem(_)
-                | NodeKey::LauncherSubmenu(_) => None,
+                | NodeKey::MenuItem(_) => None,
             })
             .unwrap_or(MenuFocus::Menu(topic))
     }
@@ -308,10 +307,9 @@ impl NodeStates {
             NodeKey::Row(indicator) => {
                 self.inspection.inspected_indicator(topic) == Some(indicator)
             }
-            NodeKey::Group(_)
-            | NodeKey::MenuItem(_)
-            | NodeKey::LauncherSubmenu(_)
-            | NodeKey::Section { .. } => self.inspection.open_nodes(topic).contains(node),
+            NodeKey::Group(_) | NodeKey::MenuItem(_) | NodeKey::Section { .. } => {
+                self.inspection.open_nodes(topic).contains(node)
+            }
         };
         if opened {
             NodeOpening::Opened

@@ -1,17 +1,17 @@
 use corredo::popovers::{
-    CascadeDirection, CascadeOrientation, IconColumn, MenuEntry, MenuRowLayout, NestedMenuSurfaces,
-    PopupGrowth,
+    BesideRow, CascadeDirection, CascadeOrientation, IconColumn, MenuEntry, MenuRowLayout,
+    NestedMenuAction, NestedMenuSurfaces, PopupGrowth,
 };
 use iced::Element;
-use sottomano_bottom_end_zone::{BottomEndMessage, session_menu::menu_routing::SessionMenuMessage};
+use sottomano_bottom_end_zone::{
+    BottomEndMessage,
+    session_menu::{menu_routing::SessionMenuMessage, tray_group::TrayMessage},
+};
+use sottomano_bottom_start_zone::applications_menu::menu_routing::ApplicationsMenuMessage;
 use sottomano_compositor_model::compositor_backend::CompositorBackend;
 use sottomano_panel_menus::{
-    group_events::GroupEvent,
-    group_menu_cascade::{MenuContents, SideCard, topic_menu_surfaces},
-    indicator_group_interaction::IndicatorGroupInteraction,
-    panel_menus::{
-        app_launcher_menu_entries::app_launcher_entries, menu_routing::PanelMenusMessage,
-    },
+    group_events::GroupEvent, indicator_group_interaction::IndicatorGroupInteraction,
+    panel_menus::menu_routing::PanelMenusMessage,
 };
 use sottomano_panel_nodes::{
     group_indicators::node_tree::MenuFocus,
@@ -19,13 +19,12 @@ use sottomano_panel_nodes::{
         cascading_layout::popup_growth::growth_away_from,
         group_menu_state::{GroupMenuMessage, GroupMenuTopic, MenuTopicPresence},
         group_menu_view::InspectionCard,
-        menu_rows::menu_row::{MenuAppearance, configured_nested_menu},
+        menu_rows::menu_row::{MenuAppearance, configured_nested_menu, group_cascade_menu},
     },
 };
 use sottomano_surfaces::{
     hover_cards::{
-        HoverTarget, PopupKind,
-        hover_card_body::{Section, shown_hover_card::HoverCard},
+        HoverTarget, PopupKind, hover_card_body::shown_hover_card::HoverCard,
         hover_card_surfaces::CascadingMenu,
     },
     icon_catalog::window_icons::WindowAssets,
@@ -34,6 +33,26 @@ use sottomano_surfaces::{
 };
 
 use crate::{desktop_shell::DesktopShell, shell_message::ShellInteraction};
+
+fn applications_event(message: ApplicationsMenuMessage) -> GroupEvent {
+    GroupEvent::from(IndicatorGroupInteraction::PanelMenus(
+        PanelMenusMessage::from(message),
+    ))
+}
+
+fn menu_action(menu: GroupMenuTopic) -> impl Fn(NestedMenuAction<NodeKey>) -> GroupEvent {
+    move |action| {
+        GroupEvent::Interaction(IndicatorGroupInteraction::GroupMenus(
+            GroupMenuMessage::Menu { menu, action },
+        ))
+    }
+}
+
+fn tray_event(message: TrayMessage) -> GroupEvent {
+    GroupEvent::from(IndicatorGroupInteraction::PanelMenus(
+        PanelMenusMessage::BottomEnd(BottomEndMessage::Session(SessionMenuMessage::Tray(message))),
+    ))
+}
 
 impl<Backend: CompositorBackend> DesktopShell<Backend> {
     pub(crate) fn menu_content(
@@ -108,14 +127,20 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
         &self,
         target: &HoverTarget,
     ) -> Option<NestedMenuSurfaces<'_, ShellInteraction>> {
-        let groups = &self.panel_contents;
+        let contents = &self.panel_contents;
+        let config = &self.config;
+        let icon_catalog = &self.icon_catalog;
         match target {
             HoverTarget::Node(NodeKey::MenuItem(top_menu_id)) => self.cascading_menu(
-                groups.window_menu_bar.top_menu_entries(
-                    *top_menu_id,
-                    &self.config,
-                    &self.icon_catalog,
-                ),
+                contents
+                    .window_menu_bar
+                    .top_menu_entries(*top_menu_id, config, icon_catalog),
+                |open_submenu| {
+                    contents
+                        .window_menu_bar
+                        .submenu_entries(open_submenu, config, icon_catalog)
+                },
+                BesideRow::Nothing,
                 GroupMenuTopic::WindowMenuBar,
             ),
             HoverTarget::Node(NodeKey::Menu(topic)) => self.group_menu_surfaces(*topic),
@@ -123,24 +148,26 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                 if indicator_key.group
                     == IndicatorGroupIdentity::sole(IndicatorGroupFamily::Tray) =>
             {
+                let tray_group = &contents.panel_menus.bottom_end.session.tray_group;
                 self.cascading_menu(
-                    groups
-                        .panel_menus
-                        .bottom_end
-                        .session
-                        .tray_group
-                        .menu_entries_named(&indicator_key.name, &self.config, &self.icon_catalog)
+                    tray_group
+                        .menu_entries_named(&indicator_key.name, config, icon_catalog)
                         .into_iter()
-                        .map(|entry| {
-                            entry.map(|message| {
-                                GroupEvent::from(IndicatorGroupInteraction::PanelMenus(
-                                    PanelMenusMessage::BottomEnd(BottomEndMessage::Session(
-                                        SessionMenuMessage::Tray(message),
-                                    )),
-                                ))
-                            })
-                        })
+                        .map(|entry| entry.map(tray_event))
                         .collect(),
+                    |open_submenu| {
+                        tray_group
+                            .submenu_entries_named(
+                                &indicator_key.name,
+                                open_submenu,
+                                config,
+                                icon_catalog,
+                            )
+                            .into_iter()
+                            .map(|entry| entry.map(tray_event))
+                            .collect()
+                    },
+                    BesideRow::Nothing,
                     GroupMenuTopic::Session,
                 )
             }
@@ -151,16 +178,16 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
     fn cascading_menu<'view>(
         &'view self,
         entries: Vec<MenuEntry<'view, NodeKey, GroupEvent>>,
+        submenu_entries: impl FnMut(&NodeKey) -> Vec<MenuEntry<'view, NodeKey, GroupEvent>>,
+        side_card: BesideRow<'view, GroupEvent>,
         menu: GroupMenuTopic,
     ) -> Option<NestedMenuSurfaces<'view, ShellInteraction>> {
         configured_nested_menu(
             entries,
+            submenu_entries,
+            side_card,
             &self.panel_contents.group_menus.inspection.cascade,
-            move |action| {
-                GroupEvent::Interaction(IndicatorGroupInteraction::GroupMenus(
-                    GroupMenuMessage::Menu { menu, action },
-                ))
-            },
+            menu_action(menu),
             &self.config,
             self.menu_appearance(),
         )
@@ -196,31 +223,69 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
         }
     }
 
-    fn topic_menu_contents(&self, topic: GroupMenuTopic) -> MenuContents<'_> {
+    fn inspected_side_card(&self) -> BesideRow<'_, GroupEvent> {
+        let MenuFocus::Row(key) = self.panel_contents.group_menus.focus() else {
+            return BesideRow::Nothing;
+        };
+        let Some(row_card) = self.row_card(&key) else {
+            return BesideRow::Nothing;
+        };
+        let hover_card = HoverCard {
+            alerts: self.panel_alerts.row_lines.row_lines(&key),
+            ..row_card
+        };
+        BesideRow::Card(
+            self.inspection_card(&hover_card)
+                .view(&self.config)
+                .map(GroupEvent::Popup),
+        )
+    }
+
+    fn group_menu_surfaces(
+        &self,
+        topic: GroupMenuTopic,
+    ) -> Option<NestedMenuSurfaces<'_, ShellInteraction>> {
         let contents = &self.panel_contents;
         let config = &self.config;
         let icon_catalog = &self.icon_catalog;
+        let layout = MenuRowLayout::in_panel(IconColumn::Reserved);
         match topic {
-            GroupMenuTopic::WindowMenuBar => {
-                MenuContents::Entries(contents.window_menu_bar.menu_entries(config, icon_catalog))
-            }
+            GroupMenuTopic::WindowMenuBar => self.cascading_menu(
+                contents.window_menu_bar.menu_entries(config),
+                |open_submenu| {
+                    contents
+                        .window_menu_bar
+                        .submenu_entries(open_submenu, config, icon_catalog)
+                },
+                BesideRow::Nothing,
+                topic,
+            ),
             GroupMenuTopic::Applications => {
-                let app_card_view = |sections: Vec<Section>| {
-                    let hover_card = HoverCard::new(sections, Vec::new(), Vec::new());
-                    Some(
-                        self.inspection_card(&hover_card)
-                            .view(config)
-                            .map(GroupEvent::Popup),
-                    )
-                };
-                MenuContents::Entries(app_launcher_entries(
-                    &contents.app_launcher_menu,
-                    icon_catalog,
-                    config,
-                    self.clock,
-                    self.menu_output(),
-                    &app_card_view,
-                ))
+                let bottom_start = &contents.panel_menus.bottom_start;
+                let input = bottom_start.applications_input(icon_catalog);
+                let output = self.menu_output();
+                self.cascading_menu(
+                    bottom_start
+                        .applications
+                        .submenus(config, self.clock, layout, input, output)
+                        .into_iter()
+                        .map(|entry| entry.map(applications_event))
+                        .collect(),
+                    |open_submenu| match open_submenu {
+                        NodeKey::Group(open_group) => bottom_start
+                            .applications
+                            .submenu_rows(open_group, config, layout, input, output)
+                            .into_iter()
+                            .map(|row| MenuEntry::Item(row.map(applications_event)))
+                            .collect(),
+                        NodeKey::Menu(_)
+                        | NodeKey::Row(_)
+                        | NodeKey::Section { .. }
+                        | NodeKey::MenuItem(_) => Vec::new(),
+                    },
+                    self.inspected_side_card(),
+                    topic,
+                )
             }
             GroupMenuTopic::Hardware
             | GroupMenuTopic::Storage
@@ -234,45 +299,16 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             | GroupMenuTopic::Settings
             | GroupMenuTopic::Gaming
             | GroupMenuTopic::Home
-            | GroupMenuTopic::SessionPower => MenuContents::Groups {
-                groups: self
-                    .topic_cascade_groups(topic, MenuRowLayout::in_panel(IconColumn::Reserved)),
-                side_card: self.inspected_side_card(),
-            },
+            | GroupMenuTopic::SessionPower => group_cascade_menu(
+                self.topic_cascade_groups(topic, layout),
+                self.inspected_side_card(),
+                &contents.group_menus.inspection.cascade,
+                menu_action(topic),
+                config,
+                self.menu_appearance(),
+            )
+            .map(|surfaces| surfaces.map(ShellInteraction::from)),
         }
-    }
-
-    fn inspected_side_card(&self) -> SideCard<'_> {
-        let MenuFocus::Row(key) = self.panel_contents.group_menus.focus() else {
-            return SideCard::Absent;
-        };
-        let Some(row_card) = self.row_card(&key) else {
-            return SideCard::Absent;
-        };
-        let hover_card = HoverCard {
-            alerts: self.panel_alerts.row_lines.row_lines(&key),
-            ..row_card
-        };
-        SideCard::Shown(
-            self.inspection_card(&hover_card)
-                .view(&self.config)
-                .map(GroupEvent::Popup),
-        )
-    }
-
-    fn group_menu_surfaces(
-        &self,
-        topic: GroupMenuTopic,
-    ) -> Option<NestedMenuSurfaces<'_, ShellInteraction>> {
-        let appearance = self.menu_appearance();
-        topic_menu_surfaces(
-            &self.topic_menu(topic),
-            self.topic_menu_contents(topic),
-            &appearance.submenus,
-            appearance.side_cards,
-            appearance.orientation,
-        )
-        .map(|surfaces| surfaces.map(ShellInteraction::from))
     }
 
     #[must_use]

@@ -16,8 +16,7 @@ use sottomano_panel_menus::{
     panel_menus::{menu_routing::PanelMenusMessage, window_menu_bar::WindowMenuBarMessage},
 };
 use sottomano_panel_nodes::{
-    app_launcher_menu::AppLauncherMessage, group_indicators::group_notices::ShellNotice,
-    group_menus::group_menu_state::GroupMenuMessage,
+    group_indicators::group_notices::ShellNotice, group_menus::group_menu_state::GroupMenuMessage,
 };
 use sottomano_surfaces::{
     background_runtime::layer_surfaces::SurfaceRequest,
@@ -68,7 +67,6 @@ pub enum Message {
     ConfigFileChanged(Result<(), ChangeWatchFailure>),
     ConfigLoaded(Result<Box<Config>, Arc<LoadError>>),
     OutputWindows(OutputWindowsMessage),
-    AppLauncher(AppLauncherMessage),
     TrackerLoaded(Vec<Launch>),
     DesktopEntriesLoaded(Arc<DesktopEntries>),
     IconCatalog(CatalogMessage),

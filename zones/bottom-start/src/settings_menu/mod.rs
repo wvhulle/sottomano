@@ -14,10 +14,7 @@ pub mod window_list_settings_group;
 pub mod windows_group;
 
 use iced::Element;
-use sottomano_panel_nodes::{
-    app_launcher_menu::AppLauncherMenu,
-    group_indicators::node_tree::{DrawPlacement, PanelNode},
-};
+use sottomano_panel_nodes::group_indicators::node_tree::{DrawPlacement, PanelNode};
 use sottomano_shell_themes::theme_overrides::{LayerOverrides, ShellOverrides};
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -119,7 +116,7 @@ impl SettingsMenu {
                 .view(config, clock, place, input.window_list, ())
                 .map(SettingsMenuMessage::WindowListSettings),
             self.launcher_settings_group
-                .view(config, clock, place, input.app_launcher_menu, ())
+                .view(config, clock, place, (), ())
                 .map(SettingsMenuMessage::LauncherSettings),
             self.urgency_sounds_group
                 .view(config, clock, place, (), ())
@@ -167,8 +164,7 @@ impl SettingsMenu {
             IndicatorGroupFamily::Windows => self.windows_group.card(config, clock, row),
             IndicatorGroupFamily::ScreenEdge => self.screen_edge_group.card(config, clock, row),
             IndicatorGroupFamily::LauncherSettings => {
-                self.launcher_settings_group
-                    .card(row, config, input.app_launcher_menu, clock)
+                self.launcher_settings_group.card(row, config, clock)
             }
             _ => None,
         }
@@ -182,7 +178,6 @@ pub struct SettingsMenuFromParent<'parent> {
     pub workspace_switcher: &'parent WorkspaceSwitcher,
     pub window_list: &'parent WindowList,
     pub toast_arrangement: ToastArrangement,
-    pub app_launcher_menu: &'parent AppLauncherMenu,
 }
 
 impl SettingsMenu {

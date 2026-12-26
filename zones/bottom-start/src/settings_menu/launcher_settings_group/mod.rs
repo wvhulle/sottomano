@@ -2,12 +2,8 @@ use corredo::{
     popovers::{MenuItem, MenuRowLayout},
     theming::text_color,
 };
-use iced::Element;
+use iced::{Element, Task};
 use sottomano_panel_nodes::{
-    app_launcher_menu::{
-        AppLauncherMenu, AppLauncherMessage,
-        launcher_options::{CategoryAppOrder, OpenAppListing},
-    },
     group_indicators::{
         node_tree::{
             CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
@@ -15,14 +11,15 @@ use sottomano_panel_nodes::{
         },
         toggle_control::SwitchPresses,
     },
-    menu_update::ShellRequest,
     setting_rows::{
         SettingOrigin, pinned_view,
         setting_switch_row::{SettingSwitchRow, SwitchRowFromParent, SwitchRowMessage},
     },
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
+    background_runtime::{
+        background_work::logged_failure_task, clock::Clock, sqlite_singleton_flag,
+    },
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -32,7 +29,10 @@ use sottomano_surfaces::{
 };
 use sottomano_toml_config::Config;
 
+use self::launcher_options::{CategoryAppOrder, OpenAppListing};
 use crate::settings_menu::settings_group_header::{settings_group_header, settings_panel_strip};
+
+pub mod launcher_options;
 
 const HIDE_OPEN_APPS_NAME: &str = "Hide apps already open";
 const SORT_BY_USAGE_NAME: &str = "Sort categories by usage";
@@ -41,6 +41,8 @@ const SORT_BY_USAGE_NAME: &str = "Sort categories by usage";
 pub enum LauncherSettingsMessage {
     HideOpenApps(SwitchRowMessage),
     SortByUsage(SwitchRowMessage),
+    HideOpenAppsLoaded(OpenAppListing),
+    SortByUsageLoaded(CategoryAppOrder),
     State(NodeStateMessage),
 }
 
@@ -53,6 +55,8 @@ impl From<NodeStateMessage> for LauncherSettingsMessage {
 pub struct LauncherSettingsGroup {
     pub hide_open_apps: SettingSwitchRow<OpenAppListing>,
     pub sort_by_usage: SettingSwitchRow<CategoryAppOrder>,
+    pub open_app_listing: OpenAppListing,
+    pub category_app_order: CategoryAppOrder,
     pub state: GroupState,
 }
 
@@ -81,12 +85,27 @@ impl Default for LauncherSettingsGroup {
                     turning_off: "list the apps in each category alphabetically",
                 },
             },
+            open_app_listing: OpenAppListing::Listed,
+            category_app_order: CategoryAppOrder::Alphabetical,
             state,
         }
     }
 }
 
 impl LauncherSettingsGroup {
+    pub fn load() -> Task<LauncherSettingsMessage> {
+        Task::batch([
+            Task::perform(
+                sqlite_singleton_flag::load(OpenAppListing::Listed),
+                LauncherSettingsMessage::HideOpenAppsLoaded,
+            ),
+            Task::perform(
+                sqlite_singleton_flag::load(CategoryAppOrder::Alphabetical),
+                LauncherSettingsMessage::SortByUsageLoaded,
+            ),
+        ])
+    }
+
     #[must_use]
     pub fn name(&self) -> NodeName {
         NodeName::fixed(IndicatorGroupFamily::LauncherSettings.title())
@@ -97,7 +116,6 @@ impl LauncherSettingsGroup {
         config: &'node Config,
         clock: Clock,
         layout: MenuRowLayout,
-        app_launcher_menu: &AppLauncherMenu,
     ) -> Vec<MenuItem<'node, LauncherSettingsMessage>> {
         let place = DrawPlacement::MenuRow(layout);
         vec![
@@ -108,7 +126,7 @@ impl LauncherSettingsGroup {
                         clock,
                         place,
                         SwitchRowFromParent {
-                            setting: app_launcher_menu.open_app_listing,
+                            setting: self.open_app_listing,
                             origin: SettingOrigin::Unthemed,
                         },
                         &self.state,
@@ -123,7 +141,7 @@ impl LauncherSettingsGroup {
                         clock,
                         place,
                         SwitchRowFromParent {
-                            setting: app_launcher_menu.category_app_order,
+                            setting: self.category_app_order,
                             origin: SettingOrigin::Unthemed,
                         },
                         &self.state,
@@ -135,19 +153,13 @@ impl LauncherSettingsGroup {
     }
 
     #[must_use]
-    pub fn card(
-        &self,
-        row: &NodeName,
-        config: &Config,
-        app_launcher_menu: &AppLauncherMenu,
-        clock: Clock,
-    ) -> Option<HoverCard> {
+    pub fn card(&self, row: &NodeName, config: &Config, clock: Clock) -> Option<HoverCard> {
         match row {
             name if *name == self.hide_open_apps.name() => Some(self.hide_open_apps.hover_card(
                 config,
                 clock,
                 SwitchRowFromParent {
-                    setting: app_launcher_menu.open_app_listing,
+                    setting: self.open_app_listing,
                     origin: SettingOrigin::Unthemed,
                 },
                 &self.state,
@@ -156,7 +168,7 @@ impl LauncherSettingsGroup {
                 config,
                 clock,
                 SwitchRowFromParent {
-                    setting: app_launcher_menu.category_app_order,
+                    setting: self.category_app_order,
                     origin: SettingOrigin::Unthemed,
                 },
                 &self.state,
@@ -197,7 +209,6 @@ impl LauncherSettingsGroup {
         &'node self,
         config: &'node Config,
         clock: Clock,
-        app_launcher_menu: &'node AppLauncherMenu,
     ) -> Vec<Element<'node, LauncherSettingsMessage>> {
         let place = DrawPlacement::PanelItem;
         pinned_view(self.hide_open_apps.state.effective_pin(&self.state), || {
@@ -207,7 +218,7 @@ impl LauncherSettingsGroup {
                     clock,
                     place,
                     SwitchRowFromParent {
-                        setting: app_launcher_menu.open_app_listing,
+                        setting: self.open_app_listing,
                         origin: SettingOrigin::Unthemed,
                     },
                     &self.state,
@@ -224,7 +235,7 @@ impl LauncherSettingsGroup {
                         clock,
                         place,
                         SwitchRowFromParent {
-                            setting: app_launcher_menu.category_app_order,
+                            setting: self.category_app_order,
                             origin: SettingOrigin::Unthemed,
                         },
                         &self.state,
@@ -238,7 +249,7 @@ impl LauncherSettingsGroup {
 
 impl PanelNode for LauncherSettingsGroup {
     type Message = LauncherSettingsMessage;
-    type FromParent<'parent> = &'parent AppLauncherMenu;
+    type FromParent<'parent> = ();
     type ParentState<'parent> = ();
 
     fn view<'node>(
@@ -246,7 +257,7 @@ impl PanelNode for LauncherSettingsGroup {
         config: &'node Config,
         clock: Clock,
         placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
+        _from_parent: Self::FromParent<'node>,
         _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, LauncherSettingsMessage> {
         match placement {
@@ -263,7 +274,7 @@ impl PanelNode for LauncherSettingsGroup {
                 config,
                 Phosphor::SquaresFour(Weight::Regular).into(),
                 &self.state,
-                self.pinned_rows_view(config, clock, from_parent),
+                self.pinned_rows_view(config, clock),
             ),
             DrawPlacement::Handle(_) => IconGlyph::from(Phosphor::SquaresFour(Weight::Regular))
                 .view(config.theme.font.icon_size_px, text_color),
@@ -278,12 +289,28 @@ impl PanelNode for LauncherSettingsGroup {
         _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<LauncherSettingsMessage> {
         match message {
-            LauncherSettingsMessage::HideOpenApps(SwitchRowMessage::Pressed) => NodeAction::Shell(
-                ShellRequest::AppLauncher(AppLauncherMessage::ToggleHideOpenApps),
-            ),
-            LauncherSettingsMessage::SortByUsage(SwitchRowMessage::Pressed) => NodeAction::Shell(
-                ShellRequest::AppLauncher(AppLauncherMessage::ToggleSortByUsage),
-            ),
+            LauncherSettingsMessage::HideOpenApps(SwitchRowMessage::Pressed) => {
+                self.open_app_listing = self.open_app_listing.toggled();
+                NodeAction::Run(logged_failure_task(
+                    "singleton flag: save".to_owned(),
+                    sqlite_singleton_flag::save(self.open_app_listing),
+                ))
+            }
+            LauncherSettingsMessage::SortByUsage(SwitchRowMessage::Pressed) => {
+                self.category_app_order = self.category_app_order.toggled();
+                NodeAction::Run(logged_failure_task(
+                    "singleton flag: save".to_owned(),
+                    sqlite_singleton_flag::save(self.category_app_order),
+                ))
+            }
+            LauncherSettingsMessage::HideOpenAppsLoaded(open_app_listing) => {
+                self.open_app_listing = open_app_listing;
+                NodeAction::None
+            }
+            LauncherSettingsMessage::SortByUsageLoaded(category_app_order) => {
+                self.category_app_order = category_app_order;
+                NodeAction::None
+            }
             LauncherSettingsMessage::HideOpenApps(message) => self
                 .hide_open_apps
                 .update(message, config, clock, &self.state)

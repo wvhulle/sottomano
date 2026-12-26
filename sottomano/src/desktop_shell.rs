@@ -19,6 +19,7 @@ use iced::{
 use sottomano_app_integration::{
     browser::firefox::firefox_tabs::FirefoxTabs, shell_integration::shell_label::ShellReports,
 };
+use sottomano_bottom_start_zone::applications_menu::ApplicationsMenu;
 use sottomano_compositor_model::{
     compositor_backend::CompositorBackend,
     compositor_output_facts,
@@ -29,7 +30,6 @@ use sottomano_panel_menus::panel_menus::{
     menu_routing::PanelMenusMessage, panel_alerts::PanelAlerts,
 };
 use sottomano_panel_nodes::{
-    app_launcher_menu::AppLauncherMenu,
     group_indicators::node_tree::{BusLink, NodeStateMessage},
     group_menus::group_menu_state::{GroupMenuMessage, GroupMenuOpening, OpenGroupMenu},
 };
@@ -185,7 +185,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
         let init = Task::batch([
             Task::done(Message::ConfigLoaded(loaded)),
             Task::perform(desktop_entry_changes::load(), Message::DesktopEntriesLoaded),
-            AppLauncherMenu::load_launches(clock.utc()).map(Message::TrackerLoaded),
+            ApplicationsMenu::load_launches(clock.utc()).map(Message::TrackerLoaded),
             shell.panel_contents.load(&shell.config, clock),
             NotificationSettings::load().map(Message::from),
             WorkspaceSwitcher::load().map(Message::WorkspaceSwitcher),
@@ -243,7 +243,6 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                 &self.config,
                 self.clock,
             );
-            self.panel_contents.app_launcher_menu.forget_inspected_app();
         }
         let hover_indicators = if self.hovered_indicator_target() == hovered_before {
             Task::none()

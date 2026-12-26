@@ -1,30 +1,39 @@
-use std::collections::HashMap;
+use std::{borrow::Cow, collections::HashMap};
 
 use corredo::popovers::NestedMenuAction;
+use sottomano_bottom_start_zone::applications_menu::app_ranking::{
+    AppLaunchUsage, FrequentApp, FrequentAppScope, OutputFrequentApps, WorkspaceWindowPresence,
+};
 use sottomano_compositor_model::{compositor_ids::WindowId, program_launches::ProgramLaunch};
-use sottomano_panel_menus::indicator_group_interaction::IndicatorGroupInteraction;
+use sottomano_panel_menus::{
+    indicator_group_interaction::IndicatorGroupInteraction,
+    panel_menus::menu_routing::PanelMenusMessage,
+};
 use sottomano_panel_nodes::{
-    app_launcher_menu::{
-        AppLauncherMenu,
-        app_ranking::{
-            AppLaunchUsage, FrequentApp, FrequentAppScope, OutputFrequentApps,
-            WorkspaceWindowPresence,
-        },
-    },
+    group_indicators::node_tree::{NodeStateChange, NodeStateMessage, NodeTarget},
     group_menus::group_menu_state::{GroupMenuMessage, GroupMenuTopic},
+};
+use sottomano_surfaces::{
+    background_runtime::clock::Clock,
+    hover_cards::IndicatorKey,
+    indicator_group_identity::{
+        IndicatorGroupFamily, IndicatorGroupIdentity, IndicatorGroupInstance,
+    },
 };
 use sottomano_system_readings::desktop_windows_apps::desktop_entry_app_catalog::{
     AppCategory, AppDescription, LaunchSurface, LaunchableApp, OpenAppWindows,
 };
+use sottomano_toml_config::{Config, screen_edges::Position};
 
 use crate::{
     fixtures::bundled_app_icons::bundled_app_icon,
     showcase_message::{ShowcaseInteraction, ShowcaseMessage},
-    showcased_group::{SHOWCASE_OUTPUT, ShowcasedAppLauncher, ShowcasedGroup},
+    showcased_group::{MenuSeed, SHOWCASE_OUTPUT, ShowcasedGroup, ShowcasedMenus},
 };
 
 const FIREFOX_WINDOW: WindowId = WindowId::known(11);
 const KITTY_WINDOW: WindowId = WindowId::known(12);
+const PINNED_APP_ID: &str = "gimp";
 
 struct CatalogApp {
     app_id: &'static str,
@@ -305,17 +314,38 @@ fn frequent_apps(open_windows: &HashMap<String, OpenAppWindows>) -> Vec<Frequent
         .collect()
 }
 
-pub fn group() -> ShowcasedGroup {
+pub fn group(config: &Config, clock: Clock) -> ShowcasedGroup {
     let open_windows = open_windows();
-    let mut group = AppLauncherMenu::default();
-    group.adopt_catalog(
-        CATALOG
-            .iter()
-            .map(launchable_app)
-            .chain(LONG_UTILITY_APP_IDS.map(long_utility_app))
-            .collect(),
+    let pinned_launcher = IndicatorKey {
+        group: IndicatorGroupIdentity {
+            family: IndicatorGroupFamily::AppLaunchers,
+            instance: IndicatorGroupInstance::Durable(Cow::Borrowed(
+                AppCategory::Graphics.stored_name(),
+            )),
+        },
+        name: Cow::Borrowed(PINNED_APP_ID),
+    };
+    let mut menus = ShowcasedMenus::seeded(
+        MenuSeed {
+            topic: GroupMenuTopic::Applications,
+            position: Position::Bottom,
+            families: vec![IndicatorGroupFamily::AppLaunchers],
+            messages: vec![PanelMenusMessage::Shared(NodeStateMessage::Addressed(
+                NodeTarget::Row(pinned_launcher),
+                NodeStateChange::TogglePin,
+            ))],
+        },
+        config,
+        clock,
     );
-    group.adopt_usage(AppLaunchUsage {
+    let catalog: Vec<LaunchableApp> = CATALOG
+        .iter()
+        .map(launchable_app)
+        .chain(LONG_UTILITY_APP_IDS.map(long_utility_app))
+        .collect();
+    let applications = &mut menus.menus.bottom_start.applications;
+    applications.adopt_catalog(&catalog);
+    applications.usage = AppLaunchUsage {
         frequent_by_output: HashMap::from([(
             SHOWCASE_OUTPUT.to_owned(),
             OutputFrequentApps {
@@ -325,14 +355,12 @@ pub fn group() -> ShowcasedGroup {
         )]),
         most_used_app_ids: MOST_LAUNCHED_APP_IDS.map(str::to_owned).to_vec(),
         open_windows,
-    });
-    ShowcasedGroup::AppLauncher(Box::new(ShowcasedAppLauncher {
-        group,
-        icon_catalog: CATALOG
-            .iter()
-            .map(|app| app.app_id)
-            .chain(LONG_UTILITY_APP_IDS)
-            .map(bundled_app_icon)
-            .collect(),
-    }))
+    };
+    menus.icon_catalog = CATALOG
+        .iter()
+        .map(|app| app.app_id)
+        .chain(LONG_UTILITY_APP_IDS)
+        .map(bundled_app_icon)
+        .collect();
+    ShowcasedGroup::Menus(Box::new(menus))
 }

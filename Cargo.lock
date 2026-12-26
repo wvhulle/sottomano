@@ -6266,6 +6266,7 @@ dependencies = [
 name = "sottomano-bottom-start-zone"
 version = "0.2.2"
 dependencies = [
+ "chrono",
  "corredo",
  "diesel",
  "iced",

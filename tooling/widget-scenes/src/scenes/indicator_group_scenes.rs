@@ -10,7 +10,7 @@ use crate::{
 
 pub static APP_LAUNCHER_FREQUENT: Scene = Scene {
     name: "app_launcher_frequent",
-    group: |_, _| app_launcher::group(),
+    group: app_launcher::group,
     live: |_| unchanging(),
     backdrop: SceneBackdrop::Transparent,
     shown: GroupShown::InMenu(GroupMenuTopic::Applications),
@@ -18,7 +18,7 @@ pub static APP_LAUNCHER_FREQUENT: Scene = Scene {
 
 pub static APP_LAUNCHER_OVERFLOW: Scene = Scene {
     name: "app_launcher_overflow",
-    group: |_, _| app_launcher::group(),
+    group: app_launcher::group,
     live: |_| app_launcher::scrolled_item_list(),
     backdrop: SceneBackdrop::Transparent,
     shown: GroupShown::InMenu(GroupMenuTopic::Applications),

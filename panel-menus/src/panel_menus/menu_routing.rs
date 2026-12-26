@@ -9,7 +9,8 @@ use sottomano_bottom_end_zone::{
     virtualization_menu::menu_routing::VirtualizationMenuMessage,
 };
 use sottomano_bottom_start_zone::{
-    BottomStartMessage, settings_menu::menu_routing::SettingsMenuMessage,
+    BottomStartMessage, applications_menu::menu_routing::ApplicationsMenuMessage,
+    settings_menu::menu_routing::SettingsMenuMessage,
 };
 use sottomano_panel_nodes::{
     group_indicators::node_tree::{NodeAction, NodeStateMessage, PanelNode},
@@ -107,6 +108,12 @@ impl From<HomeMenuMessage> for PanelMenusMessage {
 impl From<SessionPowerMenuMessage> for PanelMenusMessage {
     fn from(message: SessionPowerMenuMessage) -> Self {
         PanelMenusMessage::TopEnd(TopEndMessage::SessionPower(message))
+    }
+}
+
+impl From<ApplicationsMenuMessage> for PanelMenusMessage {
+    fn from(message: ApplicationsMenuMessage) -> Self {
+        PanelMenusMessage::BottomStart(BottomStartMessage::Applications(message))
     }
 }
 

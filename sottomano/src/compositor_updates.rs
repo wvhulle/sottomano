@@ -115,9 +115,10 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
         self.window_placement = Placement::derive(&self.compositor);
         let mut tasks: Vec<Task<Message>> = vec![
             self.panel_contents
-                .app_launcher_menu
-                .observe_launches(&self.compositor)
-                .map(Message::AppLauncher),
+                .panel_menus
+                .bottom_start
+                .applications
+                .observe_launches(&self.compositor),
         ];
         if config_reloaded {
             tasks.push(self.read_configured_workspace_order());
@@ -192,7 +193,12 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
     }
 
     pub(crate) fn request_icons(&mut self) -> Task<Message> {
-        let launcher_app_ids = self.panel_contents.app_launcher_menu.catalog_app_ids();
+        let launcher_app_ids = self
+            .panel_contents
+            .panel_menus
+            .bottom_start
+            .applications
+            .app_ids();
         let requests = window_icon_requests(&self.window_snapshot)
             .into_iter()
             .chain(

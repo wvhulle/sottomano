@@ -18,7 +18,6 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
         match message {
             Message::Output(change) => self.apply_output_change(change),
             Message::OutputWindows(msg) => self.update_output_windows(msg),
-            Message::AppLauncher(launcher_message) => self.update_app_launcher(launcher_message),
             Message::TrackerLoaded(launches) => self.load_launch_tracker(launches),
             Message::DesktopEntriesLoaded(entries) => self.load_desktop_entries(entries),
             Message::ReloadDesktopEntries => {

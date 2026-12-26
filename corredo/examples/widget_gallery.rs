@@ -123,21 +123,16 @@ impl WidgetGallery {
                 )
                 .into(),
                 MenuEntry::Divider,
-                MenuSubmenu::new(
-                    "planets",
-                    submenu_header("Planets"),
-                    [
-                        moon_item("Earth"),
-                        MenuSubmenu::new(
-                            "jupiter",
-                            submenu_header("Jupiter"),
-                            [moon_item("Io"), moon_item("Europa")],
-                        )
-                        .into(),
-                    ],
-                )
-                .into(),
+                MenuSubmenu::new("planets", submenu_header("Planets")).into(),
             ],
+            |open_submenu| match *open_submenu {
+                "planets" => vec![
+                    moon_item("Earth"),
+                    MenuSubmenu::new("jupiter", submenu_header("Jupiter")).into(),
+                ],
+                "jupiter" => vec![moon_item("Io"), moon_item("Europa")],
+                _ => Vec::new(),
+            },
             &self.menu_state,
             NestedMenuPresentation::default(),
             GalleryMessage::MenuChanged,

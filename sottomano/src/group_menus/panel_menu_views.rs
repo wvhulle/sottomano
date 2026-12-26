@@ -99,7 +99,6 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             workspace_switcher: &self.workspace_switcher,
             window_list: &contents.output_windows.window_list,
             toast_arrangement: self.notifications.settings.toast_arrangement,
-            app_launcher_menu: &contents.app_launcher_menu,
         }
     }
 
@@ -242,7 +241,17 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                 ),
                 PanelMenusMessage::from,
             ),
-            GroupMenuTopic::Applications | GroupMenuTopic::WindowMenuBar => Vec::new(),
+            GroupMenuTopic::Applications => lifted_groups(
+                menus.bottom_start.applications.cascade_groups(
+                    config,
+                    clock,
+                    layout,
+                    menus.bottom_start.applications_input(&self.icon_catalog),
+                    self.menu_output(),
+                ),
+                PanelMenusMessage::from,
+            ),
+            GroupMenuTopic::WindowMenuBar => Vec::new(),
         }
     }
 
@@ -314,7 +323,10 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                     .chain_state
                     .idle_chain(),
             ),
-            GroupMenuTopic::Applications | GroupMenuTopic::WindowMenuBar => None,
+            GroupMenuTopic::Applications => {
+                menus.bottom_start.applications.card(key, config, clock)
+            }
+            GroupMenuTopic::WindowMenuBar => None,
         }
     }
 }

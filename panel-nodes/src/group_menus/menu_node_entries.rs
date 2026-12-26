@@ -119,12 +119,14 @@ pub fn menu_node_entries<Message: Clone + 'static>(
         .zip(contents)
         .map(|(node, content)| match node.kind {
             MenuKind::Separator => MenuEntry::Divider,
-            MenuKind::Submenu => MenuSubmenu::new(
-                NodeKey::MenuItem(node.id),
-                MenuRow::new(content).view(row_layout, metrics),
-                menu_node_entries(&node.children, config, icon_sources, on_activate),
-            )
-            .into(),
+            MenuKind::Submenu => {
+                let header = MenuRow::new(content).view(row_layout, metrics);
+                if node.children.is_empty() {
+                    MenuSubmenu::empty(NodeKey::MenuItem(node.id), header).into()
+                } else {
+                    MenuSubmenu::new(NodeKey::MenuItem(node.id), header).into()
+                }
+            }
             MenuKind::Standard | MenuKind::Toggle { .. } => match node.sensitivity {
                 MenuItemSensitivity::Enabled => MenuItem::new(
                     MenuRow::new(content)
@@ -143,6 +145,22 @@ pub fn menu_node_entries<Message: Clone + 'static>(
             },
         })
         .collect()
+}
+
+pub fn submenu_node_entries<Message: Clone + 'static>(
+    nodes: &[MenuNode],
+    open_submenu: &NodeKey,
+    config: &Config,
+    icon_sources: DrawableIconSources<'_>,
+    on_activate: &dyn Fn(MenuItemId) -> Message,
+) -> Vec<MenuEntry<'static, NodeKey, Message>> {
+    let NodeKey::MenuItem(submenu_item) = open_submenu else {
+        return Vec::new();
+    };
+    let Some(submenu_node) = pressed_node(nodes, *submenu_item) else {
+        return Vec::new();
+    };
+    menu_node_entries(&submenu_node.children, config, icon_sources, on_activate)
 }
 
 fn node_row_content<Message: 'static>(

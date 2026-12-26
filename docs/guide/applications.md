@@ -2,10 +2,12 @@
 
 Bottom panel, left. The installed applications as cascading lists.
 
-| List | Contents | Press |
+| Indicator | Press | Popup |
 |---|---|---|
-| Frequently launched | apps ranked by launches on the current workspace | launch; the button on the right focuses its open window |
-| One list per freedesktop category | every other app | launch |
+| An app, in the list of its freedesktop category | left launches it; right, or the button on the right, focuses its open window | its desktop entry |
+| Frequently launched, the last list | the same apps, ranked by launches on the current workspace | the same |
+
+Apps and whole categories pin to the panel beside the Applications handle like any other indicator.
 
 The Launcher group in the [Settings](settings.md) menu hides apps that are already open and sorts categories by use.
 

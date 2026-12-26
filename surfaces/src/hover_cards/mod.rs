@@ -93,8 +93,7 @@ impl HoverTarget {
                 NodeKey::Menu(_)
                 | NodeKey::Group(_)
                 | NodeKey::Section { .. }
-                | NodeKey::MenuItem(_)
-                | NodeKey::LauncherSubmenu(_) => None,
+                | NodeKey::MenuItem(_) => None,
             },
             HoverTarget::PinnedOnPanel(panel_pin) => match &panel_pin.entry {
                 GroupMenuPin::Item(indicator_key) => Some(indicator_key),
@@ -115,8 +114,7 @@ impl HoverTarget {
                 NodeKey::Menu(_)
                 | NodeKey::Row(_)
                 | NodeKey::Section { .. }
-                | NodeKey::MenuItem(_)
-                | NodeKey::LauncherSubmenu(_) => None,
+                | NodeKey::MenuItem(_) => None,
             },
             HoverTarget::PinnedOnPanel(panel_pin) => match &panel_pin.entry {
                 GroupMenuPin::Group(group_identity) => Some(group_identity),

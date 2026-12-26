@@ -27,7 +27,8 @@ mod submenu_header;
 use keyboard_handler::{DeeperArrow, moved_by_keyboard};
 use keyboard_moves::menu_key_moves;
 use menu_builder::MenuBuilder;
-pub use menu_entries::{MenuEntry, MenuItem, MenuSubmenu};
+pub use menu_entries::{BesideRow, MenuEntry, MenuItem, MenuSubmenu};
+use menu_entries::{with_card_beside_selected, with_open_submenu_entries};
 use submenu_header::text_caret;
 pub use submenu_header::{CaretPointing, submenu_header_emphasis};
 
@@ -109,14 +110,19 @@ pub(crate) struct MenuChrome {
     pub(crate) pacing: ScrollPacing,
 }
 
-pub fn nested_menu<'view, SubmenuKey: Clone, Message: 'view>(
+pub fn nested_menu<'view, SubmenuKey: Clone + PartialEq, Message: 'view>(
     entries: impl IntoIterator<Item = MenuEntry<'view, SubmenuKey, Message>>,
+    mut submenu_entries: impl FnMut(&SubmenuKey) -> Vec<MenuEntry<'view, SubmenuKey, Message>>,
     state: &NestedMenuState<SubmenuKey>,
     presentation: NestedMenuPresentation,
     on_action: impl Fn(NestedMenuAction<SubmenuKey>) -> Message + 'view,
 ) -> NestedMenu<'view, SubmenuKey, Message> {
     NestedMenu {
-        entries: entries.into_iter().collect(),
+        entries: with_open_submenu_entries(
+            entries.into_iter().collect(),
+            &state.open_submenus,
+            &mut submenu_entries,
+        ),
         state: state.clone(),
         presentation,
         on_action: Rc::new(on_action),
@@ -138,6 +144,15 @@ pub fn nested_menu<'view, SubmenuKey: Clone, Message: 'view>(
 impl<'view, SubmenuKey, Message, Publish> NestedMenu<'view, SubmenuKey, Message, Publish> {
     fn with_chrome(self, chrome: MenuChrome) -> Self {
         Self { chrome, ..self }
+    }
+
+    #[must_use]
+    pub fn beside_selected(self, card: BesideRow<'view, Message>) -> Self {
+        let mut card = card;
+        Self {
+            entries: with_card_beside_selected(self.entries, &mut card),
+            ..self
+        }
     }
 
     #[must_use]

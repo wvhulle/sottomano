@@ -137,9 +137,6 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                 self.update_workspace_switcher(switcher_message)
             }
             ShellRequest::WindowPreference(preference) => self.update_window_preference(preference),
-            ShellRequest::AppLauncher(launcher_message) => {
-                self.update_app_launcher(launcher_message)
-            }
             ShellRequest::ChooseShellTheme(theme) => self.choose_shell_theme(theme),
             ShellRequest::AdoptStoredTheme(stored_theme) => self.adopt_stored_theme(stored_theme),
             ShellRequest::ScreenOffOverride(screen_off_override) => {

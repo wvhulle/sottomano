@@ -49,7 +49,7 @@ use crate::{
 
 fn zone_owns(entry: PanelZoneEntry) -> bool {
     match entry {
-        PanelZoneEntry::Menu(GroupMenuTopic::WindowMenuBar | GroupMenuTopic::Applications)
+        PanelZoneEntry::Menu(GroupMenuTopic::WindowMenuBar)
         | PanelZoneEntry::InlineWorkspaces
         | PanelZoneEntry::OutputWindows => false,
         PanelZoneEntry::Menu(_) => true,
@@ -183,6 +183,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                     BottomStartFromParent {
                         handles,
                         settings: self.settings_input(),
+                        icon_catalog: &self.icon_catalog,
                     },
                     (),
                 )

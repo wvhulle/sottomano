@@ -1,4 +1,3 @@
-pub mod app_launcher_menu_entries;
 pub mod menu_routing;
 pub mod panel_alerts;
 pub mod theme_adoption;
@@ -8,7 +7,9 @@ use sottomano_bottom_end_zone::{
     BottomEndZone, services_menu::ServicesMenu, session_menu::SessionMenu,
     virtualization_menu::VirtualizationMenu,
 };
-use sottomano_bottom_start_zone::{BottomStartZone, settings_menu::SettingsMenu};
+use sottomano_bottom_start_zone::{
+    BottomStartZone, applications_menu::ApplicationsMenu, settings_menu::SettingsMenu,
+};
 use sottomano_surfaces::{
     background_runtime::clock::Clock, hover_cards::latest_source_value::LatestSourceValue,
 };
@@ -59,6 +60,7 @@ impl PanelMenus {
                 session_power: SessionPowerMenu::default(),
             },
             bottom_start: BottomStartZone {
+                applications: ApplicationsMenu::default(),
                 settings: SettingsMenu::new(compositor_rules),
             },
             bottom_end: BottomEndZone {

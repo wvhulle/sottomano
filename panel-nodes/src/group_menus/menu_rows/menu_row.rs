@@ -1,8 +1,10 @@
+use std::collections::HashMap;
+
 use corredo::{
     popovers::{
-        CaretPointing, CascadeOrientation, MenuEntry, NestedMenuAction, NestedMenuPresentation,
-        NestedMenuState, NestedMenuStyle, NestedMenuSurfaces, NotchedPanelRegions,
-        SubmenuConnector, nested_menu,
+        BesideRow, CaretPointing, CascadeOrientation, MenuEntry, MenuSubmenu, NestedMenuAction,
+        NestedMenuPresentation, NestedMenuState, NestedMenuStyle, NestedMenuSurfaces,
+        NotchedPanelRegions, SubmenuConnector, nested_menu,
     },
     selection_scroll::ScrollPacing,
     theming::FrameStyle,
@@ -14,12 +16,14 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
+    menu_handles::node_key::NodeKey,
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_toml_config::Config;
 
-use crate::group_menus::cascading_layout::menu_satellite_regions::{
-    SatelliteBlur, satellite_regions,
+use crate::{
+    group_indicators::node_tree::CascadeGroup,
+    group_menus::cascading_layout::menu_satellite_regions::{SatelliteBlur, satellite_regions},
 };
 
 #[derive(Debug, Clone, Copy)]
@@ -70,6 +74,8 @@ pub struct MenuAppearance {
 
 pub fn configured_nested_menu<'view, SubmenuKey, Message>(
     entries: Vec<MenuEntry<'view, SubmenuKey, Message>>,
+    submenu_entries: impl FnMut(&SubmenuKey) -> Vec<MenuEntry<'view, SubmenuKey, Message>>,
+    side_card: BesideRow<'view, Message>,
     menu_state: &NestedMenuState<SubmenuKey>,
     on_action: impl Fn(NestedMenuAction<SubmenuKey>) -> Message + 'view,
     config: &Config,
@@ -89,24 +95,72 @@ where
         submenus: submenus.backdrop_blur,
         side_cards: side_cards.backdrop_blur,
     };
-    nested_menu(entries, menu_state, presentation, on_action)
-        .metrics(menu_metrics(config))
-        .orientation(orientation)
-        .caret(phosphor_caret(config))
-        .style(menu_style(
-            config,
-            MenuFrames {
-                submenu_frame: submenus.frame,
-                side_card_frame: side_cards.frame,
-            },
-            presentation.submenu_connector,
-        ))
-        .wheel_scrolling(
-            config.scrolling.wheel_line_px,
-            ScrollPacing::Eased(config.scrolling.wheel_easing),
-        )
-        .publishes_regions(move |regions: &NotchedPanelRegions| {
-            satellite_regions(regions, satellite_blur)
+    nested_menu(
+        entries,
+        submenu_entries,
+        menu_state,
+        presentation,
+        on_action,
+    )
+    .beside_selected(side_card)
+    .metrics(menu_metrics(config))
+    .orientation(orientation)
+    .caret(phosphor_caret(config))
+    .style(menu_style(
+        config,
+        MenuFrames {
+            submenu_frame: submenus.frame,
+            side_card_frame: side_cards.frame,
+        },
+        presentation.submenu_connector,
+    ))
+    .wheel_scrolling(
+        config.scrolling.wheel_line_px,
+        ScrollPacing::Eased(config.scrolling.wheel_easing),
+    )
+    .publishes_regions(move |regions: &NotchedPanelRegions| {
+        satellite_regions(regions, satellite_blur)
+    })
+    .surfaces()
+}
+
+pub fn group_cascade_menu<'view, Message: Clone + 'view>(
+    groups: Vec<CascadeGroup<'view, Message>>,
+    side_card: BesideRow<'view, Message>,
+    menu_state: &NestedMenuState<NodeKey>,
+    on_action: impl Fn(NestedMenuAction<NodeKey>) -> Message + 'view,
+    config: &Config,
+    appearance: MenuAppearance,
+) -> Option<NestedMenuSurfaces<'view, Message>> {
+    let (group_submenus, mut group_rows): (Vec<_>, HashMap<_, _>) = groups
+        .into_iter()
+        .map(|group| {
+            (
+                MenuEntry::from(MenuSubmenu::new(
+                    NodeKey::Group(group.identity.clone()),
+                    group.header,
+                )),
+                (group.identity, group.rows),
+            )
         })
-        .surfaces()
+        .unzip();
+    configured_nested_menu(
+        group_submenus,
+        |open_submenu| match open_submenu {
+            NodeKey::Group(open_group) => group_rows
+                .remove(open_group)
+                .into_iter()
+                .flatten()
+                .map(MenuEntry::Item)
+                .collect(),
+            NodeKey::Menu(_) | NodeKey::Row(_) | NodeKey::Section { .. } | NodeKey::MenuItem(_) => {
+                Vec::new()
+            }
+        },
+        side_card,
+        menu_state,
+        on_action,
+        config,
+        appearance,
+    )
 }

@@ -13,7 +13,7 @@ use sottomano_toml_config::Config;
 
 use super::{
     SettingsMenu, SettingsMenuFromParent,
-    launcher_settings_group::LauncherSettingsMessage,
+    launcher_settings_group::{LauncherSettingsGroup, LauncherSettingsMessage},
     notification_popups_group::{NotificationPopupsFromParent, NotificationPopupsMessage},
     notification_sounds_group::NotificationSoundsMessage,
     panels_group::{PanelsGroup, PanelsMessage},
@@ -213,6 +213,7 @@ impl SettingsMenu {
             ScreenEdgeGroup::load().map(SettingsMenuMessage::ScreenEdge),
             PanelsGroup::load().map(SettingsMenuMessage::Panels),
             self.windows_group.load().map(SettingsMenuMessage::Windows),
+            LauncherSettingsGroup::load().map(SettingsMenuMessage::LauncherSettings),
         ])
     }
 }
@@ -363,15 +364,12 @@ impl SettingsMenu {
                     config,
                     clock,
                     DrawPlacement::MenuHeader(layout),
-                    input.app_launcher_menu,
+                    (),
                     (),
                 ),
-                rows: self.launcher_settings_group.rows_view(
-                    config,
-                    clock,
-                    layout,
-                    input.app_launcher_menu,
-                ),
+                rows: self
+                    .launcher_settings_group
+                    .rows_view(config, clock, layout),
             }
             .map(SettingsMenuMessage::LauncherSettings),
         ))

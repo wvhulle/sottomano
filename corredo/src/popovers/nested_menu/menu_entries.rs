@@ -43,7 +43,7 @@ impl<'view, Message> RowWrapping<'view, Message> {
     }
 }
 
-pub(super) enum BesideRow<'view, Message> {
+pub enum BesideRow<'view, Message> {
     Nothing,
     Card(Element<'view, Message>),
 }
@@ -139,42 +139,7 @@ pub struct MenuSubmenu<'view, SubmenuKey, Message> {
 
 impl<'view, SubmenuKey, Message> MenuSubmenu<'view, SubmenuKey, Message> {
     #[must_use]
-    pub fn new(
-        key: SubmenuKey,
-        header: impl Into<Element<'view, Message>>,
-        entries: impl IntoIterator<Item = MenuEntry<'view, SubmenuKey, Message>>,
-    ) -> Self {
-        Self {
-            key,
-            header: header.into(),
-            entries: entries.into_iter().collect(),
-            entries_built: EntriesBuilt::Built,
-        }
-    }
-
-    #[must_use]
-    pub fn beside_selected(self, card: impl Into<Element<'view, Message>>) -> Self {
-        let mut card = BesideRow::Card(card.into());
-        Self {
-            entries: self
-                .entries
-                .into_iter()
-                .map(|entry| match entry {
-                    MenuEntry::Item(item) if item.emphasis == MenuRowEmphasis::Selected => {
-                        MenuEntry::Item(MenuItem {
-                            beside: mem::replace(&mut card, BesideRow::Nothing),
-                            ..item
-                        })
-                    }
-                    MenuEntry::Item(_) | MenuEntry::Divider | MenuEntry::Submenu(_) => entry,
-                })
-                .collect(),
-            ..self
-        }
-    }
-
-    #[must_use]
-    pub fn unopened(key: SubmenuKey, header: impl Into<Element<'view, Message>>) -> Self {
+    pub fn new(key: SubmenuKey, header: impl Into<Element<'view, Message>>) -> Self {
         Self {
             key,
             header: header.into(),
@@ -182,6 +147,69 @@ impl<'view, SubmenuKey, Message> MenuSubmenu<'view, SubmenuKey, Message> {
             entries_built: EntriesBuilt::Unbuilt,
         }
     }
+
+    #[must_use]
+    pub fn empty(key: SubmenuKey, header: impl Into<Element<'view, Message>>) -> Self {
+        Self {
+            key,
+            header: header.into(),
+            entries: Vec::new(),
+            entries_built: EntriesBuilt::Built,
+        }
+    }
+}
+
+pub(super) fn with_open_submenu_entries<'view, SubmenuKey: PartialEq, Message>(
+    entries: Vec<MenuEntry<'view, SubmenuKey, Message>>,
+    open_submenus: &[SubmenuKey],
+    submenu_entries: &mut impl FnMut(&SubmenuKey) -> Vec<MenuEntry<'view, SubmenuKey, Message>>,
+) -> Vec<MenuEntry<'view, SubmenuKey, Message>> {
+    entries
+        .into_iter()
+        .map(|entry| match entry {
+            MenuEntry::Submenu(submenu)
+                if submenu.entries_built == EntriesBuilt::Unbuilt
+                    && open_submenus.contains(&submenu.key) =>
+            {
+                let produced_entries = submenu_entries(&submenu.key);
+                MenuEntry::Submenu(MenuSubmenu {
+                    entries: with_open_submenu_entries(
+                        produced_entries,
+                        open_submenus,
+                        submenu_entries,
+                    ),
+                    entries_built: EntriesBuilt::Built,
+                    ..submenu
+                })
+            }
+            MenuEntry::Item(_) | MenuEntry::Divider | MenuEntry::Submenu(_) => entry,
+        })
+        .collect()
+}
+
+pub(super) fn with_card_beside_selected<'view, SubmenuKey, Message>(
+    entries: Vec<MenuEntry<'view, SubmenuKey, Message>>,
+    card: &mut BesideRow<'view, Message>,
+) -> Vec<MenuEntry<'view, SubmenuKey, Message>> {
+    entries
+        .into_iter()
+        .map(|entry| match entry {
+            MenuEntry::Item(item) if item.emphasis == MenuRowEmphasis::Selected => {
+                MenuEntry::Item(MenuItem {
+                    beside: match mem::replace(card, BesideRow::Nothing) {
+                        BesideRow::Card(taken_card) => BesideRow::Card(taken_card),
+                        BesideRow::Nothing => item.beside,
+                    },
+                    ..item
+                })
+            }
+            MenuEntry::Submenu(submenu) => MenuEntry::Submenu(MenuSubmenu {
+                entries: with_card_beside_selected(submenu.entries, card),
+                ..submenu
+            }),
+            MenuEntry::Item(_) | MenuEntry::Divider => entry,
+        })
+        .collect()
 }
 
 pub(super) fn without_redundant_dividers<SubmenuKey, Message>(

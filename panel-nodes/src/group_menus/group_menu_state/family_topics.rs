@@ -53,6 +53,7 @@ pub const fn family_topic(family: IndicatorGroupFamily) -> GroupMenuTopic {
         | IndicatorGroupFamily::IdleTimeouts
         | IndicatorGroupFamily::LoginSession
         | IndicatorGroupFamily::Tray => GroupMenuTopic::Session,
+        IndicatorGroupFamily::AppLaunchers => GroupMenuTopic::Applications,
         IndicatorGroupFamily::Theme
         | IndicatorGroupFamily::Menus
         | IndicatorGroupFamily::GroupMenuBehaviour

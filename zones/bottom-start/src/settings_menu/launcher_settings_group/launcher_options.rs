@@ -1,8 +1,7 @@
+use sottomano_panel_nodes::group_indicators::toggle_control::SwitchPosition;
 use sottomano_surfaces::background_runtime::sqlite_singleton_flag::{
     SingletonFlag, SingletonFlagState,
 };
-
-use crate::group_indicators::toggle_control::SwitchPosition;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OpenAppListing {

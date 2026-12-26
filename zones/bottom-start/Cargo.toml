@@ -17,6 +17,7 @@ sottomano-toml-config = { path = "../../toml-config" }
 sottomano-compositor-model = { path = "../../compositors/model" }
 sottomano-system-readings = { path = "../../system-readings" }
 sottomano-system-commands = { path = "../../system-commands" }
+chrono.workspace = true
 diesel.workspace = true
 iced.workspace = true
 tracing.workspace = true
