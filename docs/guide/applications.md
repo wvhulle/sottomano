@@ -4,7 +4,7 @@ Bottom panel, left. The installed applications as cascading lists.
 
 | Indicator | Press | Popup |
 |---|---|---|
-| An app, in the list of its freedesktop category | left launches it; right, or the button on the right, focuses its open window | its desktop entry |
+| An app, in the list of its freedesktop category | left launches it; right, or the button on the right, focuses its open window | its desktop entry, installed package and Nix facts |
 | Frequently launched, the last list | the same apps, ranked by launches on the current workspace | the same |
 
 Apps and whole categories pin to the panel beside the Applications handle like any other indicator.

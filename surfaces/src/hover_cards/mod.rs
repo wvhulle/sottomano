@@ -11,6 +11,7 @@ pub mod hover_card_surfaces;
 pub mod hover_card_transition;
 pub mod hover_source_value;
 pub mod input_report_sections;
+pub mod installed_package_sections;
 pub mod keyed_record_table;
 pub mod laid_out_anchors;
 pub mod latest_source_value;

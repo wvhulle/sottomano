@@ -25,7 +25,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::hover_card_body::shown_hover_card::HoverCard,
+    hover_cards::hover_card_body::{Section, shown_hover_card::HoverCard},
     icon_catalog::drawable_icon_catalog::IconCatalog,
     indicator_group_key::{
         IndicatorGroupFamily, IndicatorGroupInstance, IndicatorGroupKey, NodeName,
@@ -187,9 +187,13 @@ impl CategoryGroup {
         config: &Config,
         clock: Clock,
         usage: &AppLaunchUsage,
+        package_sections: Vec<Section>,
     ) -> Option<HoverCard> {
         let app = self.apps.iter().find(|app| app.app_id == app_id)?;
-        Some(self.indicator(app, usage).hover_card(config, clock))
+        Some(
+            self.indicator(app, usage)
+                .hover_card(config, clock, package_sections),
+        )
     }
 
     fn pinned_app_views<'node>(

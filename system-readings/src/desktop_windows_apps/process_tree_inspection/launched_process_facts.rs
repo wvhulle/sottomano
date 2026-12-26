@@ -7,16 +7,8 @@ use sottomano_system_ids::ProcessId;
 use tokio::task::spawn_blocking;
 
 use crate::{
-    ReadCadence, ReadOnceSource, Source,
-    blocking_background_work::Panicked,
-    desktop_windows_apps::{
-        nix_store_packages::{
-            LaunchPackaging, ProfileProvider, StorePackage, launch_packaging, profile_provider,
-            referenced_packages,
-        },
-        process_tree_inspection::Error,
-    },
-    source_loops::read_once_loop,
+    ReadCadence, ReadOnceSource, Source, blocking_background_work::Panicked,
+    desktop_windows_apps::process_tree_inspection::Error, source_loops::read_once_loop,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -72,32 +64,6 @@ pub struct Watched {
 pub struct Inspection {
     pub pid: ProcessId,
     pub launch: Launch,
-    pub packaging: LaunchPackaging,
-    pub referenced: Vec<StorePackage>,
-    pub profile: ProfileProvider,
-}
-
-fn inspect(watched: &Watched) -> Option<Inspection> {
-    let launch = launch(watched.pid)?;
-    let LaunchBinary::Resolved(binary) = &launch.binary else {
-        return Some(Inspection {
-            pid: watched.pid,
-            launch,
-            packaging: LaunchPackaging::Unpackaged,
-            referenced: Vec::new(),
-            profile: ProfileProvider::OutsideProfiles,
-        });
-    };
-    let packaging = launch_packaging(binary, &launch.arguments, &watched.app_id);
-    let referenced = referenced_packages(&packaging, binary, &launch.arguments);
-    let profile = profile_provider(binary);
-    Some(Inspection {
-        pid: watched.pid,
-        launch,
-        packaging,
-        referenced,
-        profile,
-    })
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -109,7 +75,7 @@ impl Source for InspectionSource {
     type Value = Inspection;
     type SourceError = Error;
 
-    const NAME: &'static str = "Package";
+    const NAME: &'static str = "Command";
 
     fn read_values(
         self,
@@ -132,10 +98,11 @@ impl ReadOnceSource for InspectionSource {
 impl Inspection {
     async fn read(watched: Watched) -> Result<Self, Error> {
         let pid = watched.pid;
-        spawn_blocking(move || inspect(&watched))
+        let launch = spawn_blocking(move || launch(pid))
             .await
             .map_err(|_| Error::Panicked(Panicked))?
-            .ok_or(Error::Exited { pid })
+            .ok_or(Error::Exited { pid })?;
+        Ok(Inspection { pid, launch })
     }
 }
 

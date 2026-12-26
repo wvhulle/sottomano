@@ -3,7 +3,7 @@ use sottomano_app_integration::window_caption::WindowCaption;
 use sottomano_compositor_model::compositor_ids::WindowId;
 use sottomano_panel_proxy::browser_page_reports::BROWSER_HOST_BINARY;
 use sottomano_system_readings::desktop_windows_apps::{
-    nix_package_facts::NixPackageFactsSource,
+    nix_package_facts::{InspectedProgram, NixPackageFactsSource},
     process_tree_inspection::{InspectionSource, ProcessSource, Watched},
     terminal_pairing::WindowProcesses,
     workspace_window_snapshot::WinEntry,
@@ -15,7 +15,7 @@ use crate::{
     hover_cards::hover_card_body::{Caption, Section, SectionBadge, SectionBody, SectionContent},
     window_list::{
         process_tree::process_tree_widget,
-        window_hover_card::{browser_page_section, inspection_section, nix_package_facts_section},
+        window_hover_card::{browser_page_section, inspection_section, running_package_section},
     },
 };
 
@@ -66,7 +66,7 @@ impl WindowList {
             ),
             self.package_facts.start_hover(
                 NixPackageFactsSource {
-                    watched,
+                    program: InspectedProgram::Running(watched),
                     upstream_branch: config.window_list.nixpkgs_branch.clone(),
                     nixos_flake: config.window_list.nixos_flake.clone(),
                 },
@@ -82,7 +82,7 @@ impl WindowList {
         };
         [
             self.inspection.section(inspection_section),
-            self.package_facts.section(nix_package_facts_section),
+            self.package_facts.section(running_package_section),
             self.process_tree.section(|tree| {
                 let kept = window_processes
                     .window_terminal_pids(window)

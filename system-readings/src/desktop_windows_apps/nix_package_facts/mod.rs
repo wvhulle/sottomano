@@ -17,6 +17,7 @@ use crate::{
     backing_service_availability::Availability,
     blocking_background_work::{Panicked, PreparedOnce, blocking_poll},
     desktop_windows_apps::{
+        installed_app_package::{self, AppProgram},
         nix_flake_pin::{FlakePin, evaluate_version},
         nix_store_packages::{LaunchPackaging, PackageVersion, StorePackage, launch_packaging},
         process_tree_inspection::{LaunchBinary, Watched, launch},
@@ -33,8 +34,14 @@ use crate::{ReadCadence, source_loops::poll_loop};
 const NIX_PACKAGE_FACTS_POLLING: Duration = Duration::from_secs(600);
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub enum InspectedProgram {
+    Running(Watched),
+    Installed(AppProgram),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct NixPackageFactsSource {
-    pub watched: Watched,
+    pub program: InspectedProgram,
     pub upstream_branch: String,
     pub nixos_flake: PathBuf,
 }
@@ -138,7 +145,7 @@ pub enum UpstreamState {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NixPackageFacts {
-    pub running: StorePackage,
+    pub package: StorePackage,
     pub closure: ClosureFacts,
     pub origin: Origin,
     pub registered: SystemTime,
@@ -222,8 +229,8 @@ pub struct InstalledPackage {
 
 impl InstalledPackage {
     async fn read(key: NixPackageFactsSource) -> Result<Self, Error> {
-        let watched = key.watched;
-        let package = blocking_poll(move || hovered_package(&watched)).await?;
+        let program = key.program;
+        let package = blocking_poll(move || hovered_package(&program)).await?;
         let root = package
             .root
             .to_str()
@@ -265,7 +272,7 @@ impl NixPackageFacts {
         )
         .await;
         Ok(Self {
-            running: installed.package,
+            package: installed.package,
             closure: installed.closure,
             origin: installed.origin,
             registered: installed.registered,
@@ -278,12 +285,28 @@ impl NixPackageFacts {
     }
 }
 
-fn hovered_package(watched: &Watched) -> Result<StorePackage, Error> {
-    let launched = launch(watched.pid).ok_or(Error::OutsideStore)?;
-    let LaunchBinary::Resolved(binary) = &launched.binary else {
-        return Err(Error::OutsideStore);
+fn hovered_package(program: &InspectedProgram) -> Result<StorePackage, Error> {
+    let packaging = match program {
+        InspectedProgram::Running(watched) => {
+            let launched = launch(watched.pid).ok_or(Error::OutsideStore)?;
+            let LaunchBinary::Resolved(binary) = &launched.binary else {
+                return Err(Error::OutsideStore);
+            };
+            launch_packaging(binary, &launched.arguments, &watched.app_id)
+        }
+        InspectedProgram::Installed(app_program) => {
+            let binary = match app_program.installed_binary() {
+                Ok(binary) => binary,
+                Err(
+                    installed_app_package::Error::NotOnSearchPath
+                    | installed_app_package::Error::Unresolved(_)
+                    | installed_app_package::Error::Panicked(_),
+                ) => return Err(Error::OutsideStore),
+            };
+            app_program.packaging(&binary)
+        }
     };
-    match launch_packaging(binary, &launched.arguments, &watched.app_id) {
+    match packaging {
         LaunchPackaging::Packaged { package, .. } => Ok(package),
         LaunchPackaging::Unpackaged => Err(Error::OutsideStore),
     }

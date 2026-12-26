@@ -164,13 +164,22 @@ impl AppLauncherIndicator<'_> {
     }
 
     #[must_use]
-    pub fn hover_card(&self, config: &Config, clock: Clock) -> HoverCard {
-        self.gestures().hover_card([Section::shell(
-            "Desktop entry",
-            self,
-            config,
-            clock,
-            desktop_entry_body,
-        )])
+    pub fn hover_card(
+        &self,
+        config: &Config,
+        clock: Clock,
+        package_sections: Vec<Section>,
+    ) -> HoverCard {
+        self.gestures().hover_card(
+            [Section::shell(
+                "Desktop entry",
+                self,
+                config,
+                clock,
+                desktop_entry_body,
+            )]
+            .into_iter()
+            .chain(package_sections),
+        )
     }
 }

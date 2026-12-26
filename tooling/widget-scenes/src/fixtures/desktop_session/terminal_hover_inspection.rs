@@ -12,9 +12,7 @@ use sottomano_system_readings::desktop_windows_apps::{
         ClosureFacts, Definition, Generation, NixPackageFacts, NixpkgsEntry, NixpkgsListing,
         Origin, PackageHomepage, PackageLicense, Upstream, UpstreamState,
     },
-    nix_store_packages::{
-        LaunchPackaging, PackageRuntime, PackageVersion, ProfileProvider, StorePackage,
-    },
+    nix_store_packages::{PackageVersion, StorePackage},
     process_tree_inspection::{CgroupScope, Inspection, Launch, LaunchBinary, Process},
 };
 use uom::si::{f64::Ratio, ratio::percent};
@@ -97,18 +95,12 @@ fn terminal_inspection() -> Inspection {
             arguments: Vec::new(),
             scope: CgroupScope::Unit("niri.service".to_owned()),
         },
-        packaging: LaunchPackaging::Packaged {
-            package: foot,
-            runtime: PackageRuntime::WithinPackage,
-        },
-        referenced: Vec::new(),
-        profile: ProfileProvider::Provided("home-manager-path".to_owned()),
     }
 }
 
 fn terminal_package_facts() -> NixPackageFacts {
     NixPackageFacts {
-        running: foot_store_package(),
+        package: foot_store_package(),
         closure: ClosureFacts {
             closure_size: ByteSize::mib(96),
             path_count: 41,

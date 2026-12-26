@@ -7,12 +7,15 @@ mod sqlite_app_launches;
 use std::borrow::Cow;
 
 use sottomano_surfaces::{
+    hover_cards::hover_source_value::HoverSourceValue,
     icon_catalog::drawable_icon_catalog::IconCatalog,
     indicator_group_key::{IndicatorGroupFamily, IndicatorGroupInstance, IndicatorGroupKey},
 };
 use sottomano_system_readings::desktop_windows_apps::{
     app_launch_history::LaunchTracker,
     desktop_entry_app_catalog::{AppCategory, LaunchableApp},
+    installed_app_package::InstalledAppPackageSource,
+    nix_package_facts::NixPackageFactsSource,
 };
 
 use self::{
@@ -36,6 +39,8 @@ pub struct ApplicationsMenu {
     pub category_groups: Vec<CategoryGroup>,
     launch_tracker: LaunchTracker,
     pub usage: AppLaunchUsage,
+    pub installed_package: HoverSourceValue<InstalledAppPackageSource>,
+    pub package_facts: HoverSourceValue<NixPackageFactsSource>,
 }
 
 impl Default for ApplicationsMenu {
@@ -60,6 +65,8 @@ impl Default for ApplicationsMenu {
             .collect(),
             launch_tracker: LaunchTracker::default(),
             usage: AppLaunchUsage::default(),
+            installed_package: HoverSourceValue::default(),
+            package_facts: HoverSourceValue::default(),
         }
     }
 }

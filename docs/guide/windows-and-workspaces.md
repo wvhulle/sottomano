@@ -5,7 +5,7 @@ Bottom panel. The window list sits in the middle; the workspaces sit in a sideba
 | Element | Press | Popup |
 |---|---|---|
 | Workspace | | previews of its windows |
-| Window | focus the window | the package, Nix facts and process tree behind the window |
+| Window | focus the window | the command, running package version and process tree behind the window |
 | Firefox window | left: focus; middle: mute or unmute the tab; right: reload the tab | the tab's site, what it captures or shares, attention, zoom and reader view |
 
 Neighbouring terminals in one directory share a heading unless Group windows by directory is off in the Panels settings. Firefox windows carry their tab's details when the sottomano browser extension is installed; a tab asking for attention marks its window, and an unloaded tab is drawn dimmer.

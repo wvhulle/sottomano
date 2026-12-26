@@ -1,21 +1,34 @@
 use corredo::popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowLayout};
 use iced::{
-    Element,
+    Element, Task,
     widget::{Column, Row, Space},
 };
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, PanelNode,
+    CascadeGroup, DrawPlacement, MenuFocus, NodeAction, NodeStateMessage, PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
-    hover_cards::{IndicatorKey, hover_card_body::shown_hover_card::HoverCard},
-    menu_handles::node_key::NodeKey,
+    hover_cards::{
+        IndicatorKey,
+        hover_card_body::shown_hover_card::HoverCard,
+        hover_source_value::HoverReadStage,
+        installed_package_sections::{installed_nix_facts_section, installed_package_section},
+    },
+    menu_handles::{menu_pins::GroupMenuPin, node_key::NodeKey},
     shell_theme::{
         engaged_looks::glyph_looks, menu_row_metrics::menu_metrics, status_look::StatusLook,
     },
 };
-use sottomano_system_readings::desktop_windows_apps::desktop_entry_app_catalog::AppCategory;
+use sottomano_system_readings::desktop_windows_apps::{
+    desktop_entry_app_catalog::AppCategory,
+    installed_app_package::{
+        AppProgram, Error as InstalledPackageError, InstalledAppPackage, InstalledAppPackageSource,
+    },
+    nix_package_facts::{
+        Error as NixFactsError, InspectedProgram, NixPackageFacts, NixPackageFactsSource,
+    },
+};
 use sottomano_toml_config::Config;
 
 use super::{
@@ -27,6 +40,8 @@ use super::{
 pub enum ApplicationsMenuMessage {
     Category(AppCategory, CategoryGroupMessage),
     Shared(NodeStateMessage),
+    InstalledPackageRead(Box<Result<InstalledAppPackage, InstalledPackageError>>),
+    PackageFactsRead(Box<Result<NixPackageFacts, NixFactsError>>),
 }
 
 impl ApplicationsMenu {
@@ -134,10 +149,70 @@ impl ApplicationsMenu {
 
     #[must_use]
     pub fn card(&self, key: &IndicatorKey, config: &Config, clock: Clock) -> Option<HoverCard> {
+        let package_sections = match &self.installed_package.hover_read {
+            HoverReadStage::Reading { source, .. } if source.app_program.app_id == *key.name => {
+                vec![
+                    self.installed_package.section(installed_package_section),
+                    self.package_facts.section(installed_nix_facts_section),
+                ]
+            }
+            HoverReadStage::Reading { .. } | HoverReadStage::Idle => Vec::new(),
+        };
         self.category_groups
             .iter()
             .find(|group| group.state.key == key.group)?
-            .card(&key.name, config, clock, &self.usage)
+            .card(&key.name, config, clock, &self.usage, package_sections)
+    }
+
+    fn focused_app_program(&self, focus: &MenuFocus) -> Option<AppProgram> {
+        let (MenuFocus::Row(key) | MenuFocus::PanelCard(GroupMenuPin::Item(key))) = focus else {
+            return None;
+        };
+        let app = self
+            .category_groups
+            .iter()
+            .find(|group| group.state.key == key.group)?
+            .apps
+            .iter()
+            .find(|app| app.app_id == *key.name)?;
+        Some(AppProgram {
+            app_id: app.app_id.clone(),
+            program: app.launch.program.clone(),
+            arguments: app.launch.arguments.clone(),
+        })
+    }
+
+    fn follow_focused_app(
+        &mut self,
+        focus: &MenuFocus,
+        config: &Config,
+    ) -> NodeAction<ApplicationsMenuMessage> {
+        let Some(app_program) = self.focused_app_program(focus) else {
+            self.installed_package.stop();
+            self.package_facts.stop();
+            return NodeAction::None;
+        };
+        if let HoverReadStage::Reading { source, .. } = &self.installed_package.hover_read
+            && source.app_program == app_program
+        {
+            return NodeAction::None;
+        }
+        NodeAction::Run(Task::batch([
+            self.installed_package.start_hover(
+                InstalledAppPackageSource {
+                    app_program: app_program.clone(),
+                },
+                |received| ApplicationsMenuMessage::InstalledPackageRead(Box::new(received)),
+            ),
+            self.package_facts.start_hover(
+                NixPackageFactsSource {
+                    program: InspectedProgram::Installed(app_program),
+                    upstream_branch: config.window_list.nixpkgs_branch.clone(),
+                    nixos_flake: config.window_list.nixos_flake.clone(),
+                },
+                |received| ApplicationsMenuMessage::PackageFactsRead(Box::new(received)),
+            ),
+        ]))
     }
 }
 
@@ -196,24 +271,32 @@ impl PanelNode for ApplicationsMenu {
                     })
                     .collect(),
             ),
-            ApplicationsMenuMessage::Shared(shared) => NodeAction::Batch(
-                self.category_groups
-                    .iter_mut()
-                    .map(|group| {
-                        let category = group.category;
-                        group
-                            .update(
-                                CategoryGroupMessage::State(shared.clone()),
-                                config,
-                                clock,
-                                (),
-                            )
-                            .map(move |message| {
-                                ApplicationsMenuMessage::Category(category, message)
-                            })
-                    })
-                    .collect(),
-            ),
+            ApplicationsMenuMessage::InstalledPackageRead(received) => {
+                self.installed_package.receive(*received, clock);
+                NodeAction::None
+            }
+            ApplicationsMenuMessage::PackageFactsRead(received) => {
+                self.package_facts.receive(*received, clock);
+                NodeAction::None
+            }
+            ApplicationsMenuMessage::Shared(shared) => {
+                let followed_app = match &shared {
+                    NodeStateMessage::Focus(focus) => self.follow_focused_app(focus, config),
+                    _ => NodeAction::None,
+                };
+                let group_actions = self.category_groups.iter_mut().map(|group| {
+                    let category = group.category;
+                    group
+                        .update(
+                            CategoryGroupMessage::State(shared.clone()),
+                            config,
+                            clock,
+                            (),
+                        )
+                        .map(move |message| ApplicationsMenuMessage::Category(category, message))
+                });
+                NodeAction::Batch([followed_app].into_iter().chain(group_actions).collect())
+            }
         }
     }
 }
