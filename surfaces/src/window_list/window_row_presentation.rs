@@ -1,4 +1,4 @@
-use corredo::theming::background_color;
+use corredo::theming::primary_text_color;
 
 use crate::window_list::window_title::WindowTitle;
 
@@ -43,13 +43,13 @@ impl WindowSlotPresentation {
             (WindowSlotPresentation::Flat, _)
             | (WindowSlotPresentation::OutsideKeyedGroups, SlotBackdrop::Bare) => window_title,
             (WindowSlotPresentation::OutsideKeyedGroups, SlotBackdrop::OpaqueTile) => {
-                window_title.color(background_color)
+                window_title.color(primary_text_color)
             }
             (WindowSlotPresentation::InKeyedGroup, SlotBackdrop::Bare) => {
                 window_title.without_group_key()
             }
             (WindowSlotPresentation::InKeyedGroup, SlotBackdrop::OpaqueTile) => {
-                window_title.without_group_key().color(background_color)
+                window_title.without_group_key().color(primary_text_color)
             }
         }
     }

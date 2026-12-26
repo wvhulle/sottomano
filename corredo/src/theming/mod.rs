@@ -2,8 +2,8 @@ pub(crate) mod style_metrics;
 mod theme_colors;
 pub use theme_colors::{
     background_color, background_strong_color, background_weak_color, danger_color, outline_color,
-    primary_color, primary_weak_color, primary_weak_text_color, secondary_text_color,
-    success_color, text_color, warning_color,
+    primary_color, primary_text_color, primary_weak_color, primary_weak_text_color,
+    secondary_text_color, success_color, text_color, warning_color,
 };
 mod frame_style;
 pub use frame_style::{FrameBackground, FrameStyle, OutlineTracing, OutlinedSides, ShadowCasting};

@@ -36,6 +36,11 @@ pub fn primary_color(theme: &Theme) -> Color {
 }
 
 #[must_use]
+pub fn primary_text_color(theme: &Theme) -> Color {
+    theme.extended_palette().primary.base.text
+}
+
+#[must_use]
 pub fn primary_weak_color(theme: &Theme) -> Color {
     theme.extended_palette().primary.weak.color
 }

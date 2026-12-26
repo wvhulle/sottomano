@@ -7,7 +7,7 @@ use corredo::{
     orientation::Axis,
     popovers::NestedMenuOpenTrigger,
     theming::{
-        background_color, background_strong_color, danger_color, pill_corners,
+        background_color, background_strong_color, danger_color, pill_corners, primary_text_color,
         secondary_text_color, text_color, warning_color,
     },
 };
@@ -89,7 +89,7 @@ fn glyph_color(
     slot_backdrop: SlotBackdrop,
 ) -> impl Fn(&iced::Theme) -> iced::Color {
     move |theme| match slot_backdrop {
-        SlotBackdrop::OpaqueTile => background_color(theme).scale_alpha(opacity),
+        SlotBackdrop::OpaqueTile => primary_text_color(theme).scale_alpha(opacity),
         SlotBackdrop::Bare => (look.glyph_color())(theme).scale_alpha(opacity),
     }
 }
