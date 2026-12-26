@@ -1,11 +1,6 @@
 use sottomano_panel_nodes::group_indicators::node_tree::hovered_card_key;
-use sottomano_shell_themes::{
-    layer_appearance::LayerAppearance,
-    shell_appearance::{PanelsAppearance, ShellAppearance},
-    shell_themes::ShellTheme,
-};
+use sottomano_shell_themes::shell_appearance::ShellAppearance;
 mod showcased_menus;
-use corredo::theming::{FrameStyle, ShadowCasting};
 use iced::{Element, Task};
 use sottomano_compositor_model::compositor_window_state::CompositorWindowState;
 use sottomano_panel_menus::{
@@ -42,25 +37,6 @@ pub mod showcased_desktop_session;
 pub mod showcased_toasts;
 
 pub const SHOWCASE_OUTPUT: &str = "widget-showcase";
-
-#[must_use]
-pub fn recorded_look() -> ShellAppearance {
-    let clear_dark = ShellTheme::Clear.appearance(ColorMode::Dark);
-    ShellAppearance {
-        panels: PanelsAppearance {
-            look: LayerAppearance {
-                frame: FrameStyle {
-                    opacity: 1.0,
-                    shadow_casting: ShadowCasting::Cast,
-                    ..clear_dark.panels.look.frame
-                },
-                ..clear_dark.panels.look
-            },
-            ..clear_dark.panels
-        },
-        ..clear_dark
-    }
-}
 
 pub enum ShowcasedGroup {
     Menus(Box<ShowcasedMenus>),
@@ -104,11 +80,16 @@ impl ShowcasedGroup {
         &'view self,
         config: &'view Config,
         group_menus: &'view NodeStates,
+        appearance: ShellAppearance,
         clock: Clock,
     ) -> Vec<Element<'view, ShowcaseInteraction>> {
         match self {
-            ShowcasedGroup::BottomPanel(session) => session.workspaces_and_windows(config, clock),
-            ShowcasedGroup::WorkspaceSidebar(session) => session.sidebar_groups(config, clock),
+            ShowcasedGroup::BottomPanel(session) => {
+                session.workspaces_and_windows(config, appearance, clock)
+            }
+            ShowcasedGroup::WorkspaceSidebar(session) => {
+                session.sidebar_groups(config, appearance, clock)
+            }
             ShowcasedGroup::Menus(menus) => vec![
                 menus
                     .panel_items(config, group_menus, clock)

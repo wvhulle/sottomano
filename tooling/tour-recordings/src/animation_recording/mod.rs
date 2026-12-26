@@ -11,7 +11,7 @@ use sottomano_widget_scenes::scripted_session::{
 };
 
 use crate::{
-    RECORDING_EXTENSION, RECORDINGS_DIRECTORY,
+    RECORDING_EXTENSION, RECORDINGS_DIRECTORY, RecordedScheme,
     animation_recording::frame_content_crop::{
         CapturedFrame, ContentCrop, FrameContent, FrameSize, PanelBand, encode_animation,
     },
@@ -36,7 +36,7 @@ impl FrameWatcher for FrameRecorder {
         self.last_observed_at = rendered_frame.clock.instant;
         let (content, panel_band_column) = FrameContent::differing_from(
             self.background,
-            rendered_frame.screenshot(),
+            straight_alpha_pixels(&rendered_frame.screenshot()),
             self.canvas,
             &self.panel_band,
         );
@@ -50,6 +50,30 @@ impl FrameWatcher for FrameRecorder {
             });
         }
     }
+}
+
+fn straight_alpha_pixels(premultiplied_rgba: &[u8]) -> Vec<u8> {
+    premultiplied_rgba
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .flat_map(|pixel| {
+            let alpha = u16::from(pixel[3]);
+            let straight_channel = |premultiplied_channel: u8| match alpha {
+                0 => 0,
+                _ => u8::try_from(
+                    ((u16::from(premultiplied_channel) * 255 + alpha / 2) / alpha).min(255),
+                )
+                .expect("the channel is capped at a byte"),
+            };
+            [
+                straight_channel(pixel[0]),
+                straight_channel(pixel[1]),
+                straight_channel(pixel[2]),
+                pixel[3],
+            ]
+        })
+        .collect()
 }
 
 fn panel_band_rows(demo: &Demo, start: Clock, config: &Config, canvas: FrameSize) -> PanelBand {
@@ -68,15 +92,16 @@ fn panel_band_rows(demo: &Demo, start: Clock, config: &Config, canvas: FrameSize
     PanelBand { rows }
 }
 
-pub fn record(demo: &'static Demo, start: Clock, output_root: &Path) {
-    let mut unwatched = ScriptedSession::start(demo.scene, start);
+pub fn record(demo: &'static Demo, start: Clock, scheme: RecordedScheme, output_root: &Path) {
+    let mut unwatched = ScriptedSession::start(demo.scene, start, scheme.into());
     let margin_pixels = (unwatched.config.theme.spacing.group_gap * SCALE_FACTOR).round() as u16;
     let canvas = FrameSize::from(unwatched.canvas);
     let middle_right = (usize::from(canvas.height) / 2 * usize::from(canvas.width)
         + usize::from(canvas.width)
         - 1)
         * 4;
-    let background: [u8; 4] = unwatched.screenshot()[middle_right..middle_right + 4]
+    let background: [u8; 4] = straight_alpha_pixels(&unwatched.screenshot())
+        [middle_right..middle_right + 4]
         .try_into()
         .expect("a pixel has four channels");
     let panel_band = panel_band_rows(demo, start, &unwatched.config, canvas);
@@ -103,20 +128,29 @@ pub fn record(demo: &'static Demo, start: Clock, output_root: &Path) {
         ..
     } = session.watcher;
     let crop = ContentCrop::around_content(&frames, canvas, background, margin_pixels, panel_band);
-    let animation = animation_path(output_root, demo.name);
-    fs::create_dir_all(output_root.join(RECORDINGS_DIRECTORY))
-        .expect("recordings directory is creatable");
+    let animation = animation_path(output_root, demo.name, scheme);
+    fs::create_dir_all(
+        output_root
+            .join(RECORDINGS_DIRECTORY)
+            .join(scheme.directory_name()),
+    )
+    .expect("recordings directory is creatable");
     encode_animation(&frames, last_observed_at, &crop, &animation);
     encode_still(
         &crop.crop(&frames[end_state_position]),
         u32::from(crop.size.width),
         u32::from(crop.size.height),
-        &still_path(output_root, demo.name),
+        &still_path(output_root, demo.name, scheme),
     );
 }
 
-pub(crate) fn animation_path(output_root: &Path, demo_name: &str) -> PathBuf {
+pub(crate) fn animation_path(
+    output_root: &Path,
+    demo_name: &str,
+    scheme: RecordedScheme,
+) -> PathBuf {
     output_root
         .join(RECORDINGS_DIRECTORY)
+        .join(scheme.directory_name())
         .join(format!("{demo_name}.{RECORDING_EXTENSION}"))
 }

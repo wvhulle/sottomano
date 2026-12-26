@@ -4,6 +4,9 @@ use sottomano_compositor_model::{
     compositor_window_facts::WorkspaceName, compositor_window_state::CompositorWindowState,
 };
 use sottomano_panel_menus::group_events::GroupEvent;
+use sottomano_shell_themes::{
+    layer_appearance::LayerAppearance, shell_appearance::ShellAppearance,
+};
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     desktop_panels::{
@@ -40,9 +43,8 @@ use sottomano_system_readings::{
 use sottomano_toml_config::{Config, screen_edges::Position};
 
 use crate::{
-    showcase_message::ShowcaseInteraction,
-    showcase_program::SHOWCASE_FLOAT_OFFSET_PX,
-    showcased_group::{SHOWCASE_OUTPUT, recorded_look},
+    showcase_message::ShowcaseInteraction, showcase_program::SHOWCASE_FLOAT_OFFSET_PX,
+    showcased_group::SHOWCASE_OUTPUT,
 };
 
 fn configured_in_fixture_order(snapshot: &Snapshot) -> ConfiguredWorkspaces {
@@ -56,8 +58,12 @@ fn configured_in_fixture_order(snapshot: &Snapshot) -> ConfiguredWorkspaces {
         .collect()
 }
 
-fn undragged_slot_context(config: &Config, edge: Position, clock: Clock) -> PanelSlotContext<'_> {
-    let panel_appearance = recorded_look().panels.look;
+fn undragged_slot_context(
+    config: &Config,
+    edge: Position,
+    panel_appearance: LayerAppearance,
+    clock: Clock,
+) -> PanelSlotContext<'_> {
     PanelSlotContext {
         config,
         edge,
@@ -95,6 +101,7 @@ impl ShowcasedDesktopSession {
     pub(super) fn sidebar_groups<'view>(
         &'view self,
         config: &'view Config,
+        appearance: ShellAppearance,
         clock: Clock,
     ) -> Vec<Element<'view, ShowcaseInteraction>> {
         sidebar_column::vertical_view(
@@ -102,10 +109,10 @@ impl ShowcasedDesktopSession {
             SHOWCASE_OUTPUT,
             &ConfiguredWorkspaceOrder::Read(configured_in_fixture_order(&self.snapshot)),
             &EmptyWorkspaceFolding::new(EmptyWorkspaces::Shown),
-            recorded_look().sidebar.frame.drawn_corners(
+            appearance.sidebar.frame.drawn_corners(
                 inward_outlined_sides(Position::Left).all_when_floating(SHOWCASE_FLOAT_OFFSET_PX),
             ),
-            undragged_slot_context(config, Position::Left, clock),
+            undragged_slot_context(config, Position::Left, appearance.panels.look, clock),
             sidebar_column::SidebarForm::Named,
         )
         .map(|workspaces| workspaces.map(ShowcaseInteraction::from))
@@ -116,6 +123,7 @@ impl ShowcasedDesktopSession {
     pub(super) fn workspaces_and_windows<'view>(
         &'view self,
         config: &'view Config,
+        appearance: ShellAppearance,
         clock: Clock,
     ) -> Vec<Element<'view, ShowcaseInteraction>> {
         let snapshot = &self.snapshot;
@@ -124,7 +132,7 @@ impl ShowcasedDesktopSession {
             SHOWCASE_OUTPUT,
             &ConfiguredWorkspaceOrder::Read(configured_in_fixture_order(snapshot)),
             &EmptyWorkspaceFolding::new(EmptyWorkspaces::Shown),
-            undragged_slot_context(config, Position::Bottom, clock),
+            undragged_slot_context(config, Position::Bottom, appearance.panels.look, clock),
         )
         .map(|workspaces| workspaces.map(ShowcaseInteraction::from));
         let windows = self
@@ -138,7 +146,7 @@ impl ShowcasedDesktopSession {
                 },
                 self.window_sounds(),
                 SHOWCASE_OUTPUT,
-                undragged_slot_context(config, Position::Bottom, clock),
+                undragged_slot_context(config, Position::Bottom, appearance.panels.look, clock),
             )
             .map(|element| element.map(ShowcaseInteraction::from));
         workspaces.into_iter().chain(windows).collect()

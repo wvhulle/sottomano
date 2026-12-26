@@ -2,7 +2,7 @@
 
 Top panel, left.
 
-<img src="https://sottomano.work/recordings/tour_network.webp" srcset="https://sottomano.work/recordings/tour_network.webp 2x" alt="Opening the Network menu, switching the exit node off and on, then connecting a WireGuard tunnel">
+<img src="https://sottomano.work/recordings/dark/tour_network.webp" srcset="https://sottomano.work/recordings/dark/tour_network.webp 2x" alt="Opening the Network menu, switching the exit node off and on, then connecting a WireGuard tunnel">
 
 ## Wi-Fi
 

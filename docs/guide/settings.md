@@ -10,7 +10,7 @@ Bottom panel, left. Settings are saved in the state database, not in the config 
 
 A theme sets the look of the panels, sidebar, menus, tooltips, notification popups and screen edge shadow, with a dark and a light variant that follow dark mode. A slider or switch changed in those groups applies on top of the theme until a theme is picked. Right-click a changed slider or switch to reset it to the theme value.
 
-<img src="https://sottomano.work/recordings/appearance_looks.webp" srcset="https://sottomano.work/recordings/appearance_looks.webp 2x" alt="Opening the Settings menu over a photo, switching from the Clear theme to Frosted and hovering Clear">
+<img src="https://sottomano.work/recordings/dark/appearance_looks.webp" srcset="https://sottomano.work/recordings/dark/appearance_looks.webp 2x" alt="Opening the Settings menu over a photo, switching from the Clear theme to Frosted and hovering Clear">
 
 This recording is drawn over a photo by Anastase Maragos on Unsplash; the showcase blurs the photo itself where the compositor would.
 

@@ -96,7 +96,6 @@ pub mod virtualbox_machines;
 pub mod vmware_machines;
 pub mod voice_dictation;
 pub mod vpn_tunnels;
-pub mod wallpaper;
 pub mod waydroid_container;
 pub mod weather;
 pub mod window_menu_bar;

@@ -1,4 +1,3 @@
-use iced_exwlshell::SurfaceRegionsCollector;
 use sottomano_compositor_model::compositor_requests::{
     CompositorRequest, CompositorRequestFailure,
 };
@@ -25,7 +24,6 @@ pub enum ShowcaseMessage {
     NodeStates(GroupMenuMessage),
     HoverCardHideElapsed(PopupKind),
     Notification(NotificationMessage),
-    SurfaceRegionsCollected(SurfaceRegionsCollector),
     Interaction(ShowcaseInteraction),
 }
 

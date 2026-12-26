@@ -44,7 +44,7 @@ use sottomano_toml_config::screen_edges::Position;
 use super::{SHOWCASE_FLOAT_OFFSET_PX, ShowcaseState};
 use crate::{
     fixtures::sample,
-    scenes::GroupShown,
+    scenes::{CANVAS, GroupShown},
     showcase_message::{ShowcaseInteraction, ShowcaseMessage},
     showcased_group::{SHOWCASE_OUTPUT, ShowcasedGroup},
 };
@@ -86,8 +86,12 @@ impl ShowcaseState {
                 ]
             }
             GroupShown::OnPanel => self.window_top_menu_handles().unwrap_or_else(|| {
-                self.group
-                    .panel_groups(&self.config, &self.group_menus, self.clock)
+                self.group.panel_groups(
+                    &self.config,
+                    &self.group_menus,
+                    self.appearance,
+                    self.clock,
+                )
             }),
         }
     }
@@ -99,7 +103,7 @@ impl ShowcaseState {
         let orientation = CascadeOrientation::toward_room(
             self.hover_card.menu_anchor().unwrap_or_default(),
             growth_away_from(self.group.position()),
-            self.scene.backdrop.canvas().width,
+            CANVAS.width,
         );
         let groups = match &self.group {
             ShowcasedGroup::Menus(menus) => menus.cascade_groups(

@@ -9,7 +9,6 @@ use sottomano_toml_config::Config;
 use crate::{showcase_message::ShowcaseMessage, showcased_group::ShowcasedGroup};
 
 pub const CANVAS: Size = Size::new(1280.0, 1080.0);
-pub const PHOTO_CANVAS: Size = Size::new(1000.0, 320.0);
 
 pub mod desktop_session_scenes;
 pub mod group_menu_scenes;
@@ -36,23 +35,6 @@ pub struct Scene {
     pub group: fn(&Config, Clock) -> ShowcasedGroup,
     pub live: fn(Clock) -> Vec<ShowcaseMessage>,
     pub shown: GroupShown,
-    pub backdrop: SceneBackdrop,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum SceneBackdrop {
-    Transparent,
-    FrostablePhoto,
-}
-
-impl SceneBackdrop {
-    #[must_use]
-    pub fn canvas(self) -> Size {
-        match self {
-            SceneBackdrop::Transparent => CANVAS,
-            SceneBackdrop::FrostablePhoto => PHOTO_CANVAS,
-        }
-    }
 }
 
 pub const SCENES: &[&Scene] = &[
@@ -93,7 +75,6 @@ pub const SCENES: &[&Scene] = &[
     &indicator_group_scenes::CAPTURE_APPS,
     &indicator_group_scenes::VOICE_DICTATION_MODEL,
     &indicator_group_scenes::LOGIN_SESSION_KERNEL,
-    &indicator_group_scenes::WALLPAPER_ARTICLE,
     &desktop_session_scenes::BOTTOM_BAR,
     &desktop_session_scenes::BOTTOM_FIREFOX_WINDOWS,
     &desktop_session_scenes::BOTTOM_WINDOW_DIRECTORY_GROUPS,

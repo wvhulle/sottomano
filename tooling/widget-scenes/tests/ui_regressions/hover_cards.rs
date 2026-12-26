@@ -6,6 +6,7 @@ use sottomano_surfaces::{
     indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
     menu_handles::node_key::NodeKey,
 };
+use sottomano_system_readings::screen_brightness_color::solar_switch_schedule::ColorMode;
 use sottomano_widget_scenes::{
     scenes::{Scene, indicator_group_scenes, menu_tour_scenes},
     script_steps::{Step, indicator_row},
@@ -18,7 +19,11 @@ use crate::snapshot_check::assert_matches_snapshot;
 #[test]
 #[ignore = "slow screenshot snapshot; run with cargo test -- --ignored"]
 fn weather_forecast_card_shows_on_hover() {
-    let mut session = ScriptedSession::start(&menu_tour_scenes::WEATHER_IN_AGENDA, booting_clock());
+    let mut session = ScriptedSession::start(
+        &menu_tour_scenes::WEATHER_IN_AGENDA,
+        booting_clock(),
+        ColorMode::Dark,
+    );
     session.perform(&Step::Press(HoverTarget::Node(NodeKey::Menu(
         GroupMenuTopic::Agenda,
     ))));
@@ -66,7 +71,7 @@ fn assert_pinned_card_matches(
     panel_pin: &PanelPin,
     snapshot_name: &str,
 ) {
-    let mut session = ScriptedSession::start(scene, booting_clock());
+    let mut session = ScriptedSession::start(scene, booting_clock(), ColorMode::Dark);
     session.perform(&Step::Press(HoverTarget::Node(NodeKey::Menu(
         panel_pin.menu,
     ))));
@@ -83,6 +88,7 @@ fn malware_protection_card_names_the_latest_detection() {
     let mut session = ScriptedSession::start(
         &indicator_group_scenes::CLAMAV_PROTECTION_DETECTION,
         booting_clock(),
+        ColorMode::Dark,
     );
     session.perform(&Step::Press(HoverTarget::Node(NodeKey::Menu(
         GroupMenuTopic::Services,
@@ -101,6 +107,7 @@ fn malware_protection_card_shows_when_reductions_end() {
     let mut session = ScriptedSession::start(
         &indicator_group_scenes::CLAMAV_PROTECTION_DETECTION,
         booting_clock(),
+        ColorMode::Dark,
     );
     session.perform(&Step::Press(HoverTarget::Node(NodeKey::Menu(
         GroupMenuTopic::Services,
@@ -119,6 +126,7 @@ fn clear_malware_protection_card_reports_nothing_detected() {
     let mut session = ScriptedSession::start(
         &indicator_group_scenes::CLAMAV_PROTECTION_CLEAR,
         booting_clock(),
+        ColorMode::Dark,
     );
     session.perform(&Step::Press(HoverTarget::Node(NodeKey::Menu(
         GroupMenuTopic::Services,

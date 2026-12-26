@@ -2,24 +2,32 @@
 
 # Sottomano
 
-*Sottomano* is Italian for "at hand". It is a desktop shell for niri, sway and
-Hyprland: two panels, a workspace sidebar and notification toasts.
+*Sottomano* is Italian for "at hand". It is a desktop shell for people who care
+how their Linux desktop works underneath and want to stay in control of it.
 
-- **Indicators for people who live in Linux, NixOS and the terminal.** CPU
-  clock and cache per chiplet, btrfs compression and snapshots, the systemd boot
-  timeline and failed units, coredumps and OOM kills from the journal, local CI
-  runs, Tailscale exit nodes and policy, a dozen kinds of virtual machines and
-  containers, AI usage budgets, and the Nix package and process tree behind
-  each window.
+- **Menus, not a search box.** The shell is built stubbornly around old-school
+  menus. Each menu groups related indicators, so what you need is easy to find.
+- **Pin what you always want to see.** Any group or single indicator moves from
+  its menu onto the panel and back.
+- **Lazy and fast.** A reading is only fetched while it is on screen or can
+  raise an alert. The shell stays responsive with more than 200 indicators, in
+  about 70 groups across 14 menus.
 - **Every reading explains itself.** Its hover card shows where the value comes
   from, how fresh it is and what each mouse button does.
-- **Pin anything.** Any group or single indicator moves from its menu onto the
-  panel and back.
-- **Read in-process.** One Rust binary receives readings as streams from
-  compositor IPC, D-Bus, PipeWire and native libraries.
-- **Built around the terminal.** Terminals are grouped by working directory,
-  toasts sit on the window that sent them, and `sottomanoctl` drives the shell
-  from scripts and coding agents.
+- **Made for niri.** niri's simple geometric workflow fits the shell best;
+  Hyprland and sway are supported too.
+- **Integrates with your apps.** Shell hooks and terminal emulators report the
+  command and directory of each terminal, and a Firefox extension reports each
+  window's page, so the window list groups and labels them.
+- **Does not replace everything.** It is its own notification daemon. Bring
+  your own overlay app launcher, login screen and lock screen.
+- **Secrets as file paths.** Secrets are read from paths on disk, which fits
+  agenix and keeps them shareable in a git repository; other ways are
+  supported.
+- **Follows established conventions.** D-Bus for talking to the rest of the
+  desktop, and the Elm model for the interface, through iced.
+- **Used daily.** It has been the author's daily driver for almost a year, with
+  bugs fixed daily.
 
 ## Compared with similar shells
 
@@ -34,13 +42,19 @@ As their own documentation describes them in December 2026.
 | [COSMIC](https://system76.com/cosmic) | desktop environment | its own | Rust, libcosmic on iced | applets | yes |
 | [KDE Plasma](https://kde.org/plasma-desktop/) | desktop environment | its own | Qt, QML | widgets | yes |
 
-Those cover more of the desktop. Sottomano covers less and goes deeper on what
-a panel can read and explain: the list above.
+Those cover more of the desktop. Sottomano leaves the launcher and the lock
+screen to others and goes deeper on menus of readings.
 
 ## Tour
 
 Every menu is in the [guide](https://sottomano.work/guide/), with recordings
 that use fixtures, so the numbers are made up.
+
+## History
+
+Sottomano started as a waybar configuration, was rewritten in QML, which turned
+out messy and inefficient, and then in Rust with iced, which is quite
+efficient.
 
 ## Built on
 

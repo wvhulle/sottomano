@@ -7,14 +7,13 @@ use sottomano_surfaces::indicator_group_key::{IndicatorGroupFamily, IndicatorGro
 
 use crate::{
     fixtures::{compute, group_menu_members, shell_settings, unchanging},
-    scenes::{GroupShown, Scene, SceneBackdrop},
+    scenes::{GroupShown, Scene},
 };
 
 pub static GROUP_MENU_ACCORDION_SEVERAL: Scene = Scene {
     name: "group_menu_accordion_several",
     group: group_menu_members::hardware_group_menu,
     live: group_menu_members::hardware_menu_live,
-    backdrop: SceneBackdrop::Transparent,
     shown: GroupShown::InMenuPresented {
         menu: GroupMenuTopic::Hardware,
         presentation: NestedMenuPresentation {
@@ -30,7 +29,6 @@ pub static GROUP_MENU_SETTINGS: Scene = Scene {
     name: "group_menu_settings",
     group: shell_settings::surface_settings,
     live: |_| unchanging(),
-    backdrop: SceneBackdrop::Transparent,
     shown: GroupShown::InMenu(GroupMenuTopic::Settings),
 };
 
@@ -38,7 +36,6 @@ pub static COMPUTE_CPU_PINNED: Scene = Scene {
     name: "compute_cpu_pinned",
     group: compute::group,
     live: compute::live,
-    backdrop: SceneBackdrop::Transparent,
     shown: GroupShown::PinnedFrom {
         menu: GroupMenuTopic::Hardware,
         group: IndicatorGroupKey::sole(IndicatorGroupFamily::Compute),

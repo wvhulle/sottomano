@@ -14,6 +14,11 @@ const CODEBERG_LOGO_URL: &str = "https://codeberg.org/wvhulle/sottomano/raw/bran
 const PUBLISHED_SITE_URL: &str = "https://sottomano.work/";
 const CODEBERG_RAW_BRANCH_MARKER: &str = "raw/branch/";
 const RECORDING_HASH_LENGTH: usize = 12;
+const DARK_RECORDINGS_PATH: &str = "/recordings/dark/";
+const LIGHT_RECORDINGS_PATH: &str = "/recordings/light/";
+const IMAGE_TAG_OPENING: &str = "<img ";
+const DARK_RECORDING_TAG_OPENING: &str = "<img class=\"recording-dark\" loading=\"lazy\" ";
+const LIGHT_RECORDING_TAG_OPENING: &str = "<img class=\"recording-light\" loading=\"lazy\" ";
 const LATIN_UNICODES: &str = "U+0000-00FF,U+0131,U+0152-0153,U+02C6,U+02DA,U+02DC,U+2000-206F,\
                               U+2190-21FF,U+2212,U+2215,U+2500-259F";
 const MDBOOK_THEME_LEFTOVERS: [&str; 2] = ["theme/favicon.svg", "theme/index.hbs"];
@@ -175,9 +180,24 @@ fn rewrite_site_links(
                 .is_some_and(|extension| extension == "md")
         })
         .try_for_each(|page_path| {
-            let page_markdown = fs::read_to_string(&page_path)?
+            let page_markdown: String = fs::read_to_string(&page_path)?
                 .replace(CODEBERG_LOGO_URL, "/logo.svg")
-                .replace(PUBLISHED_SITE_URL, "/");
+                .replace(PUBLISHED_SITE_URL, "/")
+                .split_inclusive('\n')
+                .map(|markdown_line| {
+                    if markdown_line.contains(DARK_RECORDINGS_PATH) {
+                        format!(
+                            "{}{}",
+                            markdown_line.replace(IMAGE_TAG_OPENING, DARK_RECORDING_TAG_OPENING),
+                            markdown_line
+                                .replace(DARK_RECORDINGS_PATH, LIGHT_RECORDINGS_PATH)
+                                .replace(IMAGE_TAG_OPENING, LIGHT_RECORDING_TAG_OPENING)
+                        )
+                    } else {
+                        markdown_line.to_owned()
+                    }
+                })
+                .collect();
             let versioned_markdown =
                 recording_links
                     .iter()

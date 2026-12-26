@@ -25,12 +25,15 @@ pub fn seed(_clock: Clock) -> MenuSeed {
         topic: GroupMenuTopic::Display,
         position: Position::Top,
         families: vec![IndicatorGroupFamily::DarkMode],
-        messages: vec![PanelMenusMessage::TopEnd(TopEndMessage::Display(
-            DisplayMenuMessage::DarkMode(DarkModeMessage::ColorMode(
-                ColorModeSwitchMessage::Toggle(ToggleMessage::Sample(Ok(DarkMode {
-                    color_mode: ColorMode::Dark,
-                }))),
-            )),
-        ))],
+        messages: Vec::new(),
     }
+}
+
+#[must_use]
+pub fn color_mode_sample(color_mode: ColorMode) -> PanelMenusMessage {
+    PanelMenusMessage::TopEnd(TopEndMessage::Display(DisplayMenuMessage::DarkMode(
+        DarkModeMessage::ColorMode(ColorModeSwitchMessage::Toggle(ToggleMessage::Sample(Ok(
+            DarkMode { color_mode },
+        )))),
+    )))
 }

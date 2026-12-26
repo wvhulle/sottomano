@@ -2,7 +2,7 @@
 
 Top panel, right. The menu icon shows the running game, or an arrow while Steam downloads.
 
-<img src="https://sottomano.work/recordings/tour_gaming.webp" srcset="https://sottomano.work/recordings/tour_gaming.webp 2x" alt="Opening the Gaming menu, hovering a Steam download, then a game's ProtonDB rating, install size and launch row">
+<img src="https://sottomano.work/recordings/dark/tour_gaming.webp" srcset="https://sottomano.work/recordings/dark/tour_gaming.webp 2x" alt="Opening the Gaming menu, hovering a Steam download, then a game's ProtonDB rating, install size and launch row">
 
 ## Game controller
 

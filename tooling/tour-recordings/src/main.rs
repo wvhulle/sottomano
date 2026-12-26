@@ -11,8 +11,8 @@ use std::{
     time::Instant,
 };
 
-use clap::{Args, Parser, Subcommand};
-use sottomano_widget_scenes::showcase_program::booting_clock;
+use clap::{Args, Parser, Subcommand, ValueEnum};
+use sottomano_widget_scenes::{scripted_session::ColorMode, showcase_program::booting_clock};
 
 use crate::demo_script::{DEMOS, Demo};
 
@@ -61,6 +61,8 @@ enum RecorderCommand {
     #[command(hide = true)]
     RenderInThisProcess {
         demo_name: String,
+        #[arg(long, value_enum)]
+        scheme: RecordedScheme,
         #[command(flatten)]
         output_directory: OutputDirectory,
     },
@@ -74,6 +76,38 @@ struct OutputDirectory {
         help = "Directory to write recordings/ into."
     )]
     path: PathBuf,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub(crate) enum RecordedScheme {
+    Dark,
+    Light,
+}
+
+const RECORDED_SCHEMES: [RecordedScheme; 2] = [RecordedScheme::Dark, RecordedScheme::Light];
+
+impl RecordedScheme {
+    pub(crate) const fn directory_name(self) -> &'static str {
+        match self {
+            RecordedScheme::Dark => "dark",
+            RecordedScheme::Light => "light",
+        }
+    }
+}
+
+impl From<RecordedScheme> for ColorMode {
+    fn from(scheme: RecordedScheme) -> Self {
+        match scheme {
+            RecordedScheme::Dark => ColorMode::Dark,
+            RecordedScheme::Light => ColorMode::Light,
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+struct SchemedDemo {
+    demo: &'static Demo,
+    scheme: RecordedScheme,
 }
 
 fn default_render_jobs() -> NonZeroUsize {
@@ -116,14 +150,15 @@ fn select_demos(demo_names: &[String]) -> Result<Vec<&'static Demo>, RecorderFai
         .collect())
 }
 
-fn render_single_demo(demo: &'static Demo, output: &Path) {
-    animation_recording::record(demo, booting_clock(), output);
-}
-
-fn render_in_child_process(demo: &Demo, output: &Path) -> Result<(), ChildRenderFailure> {
+fn render_in_child_process(
+    schemed_demo: SchemedDemo,
+    output: &Path,
+) -> Result<(), ChildRenderFailure> {
     let child_output = Command::new(env::current_exe()?)
         .arg(RENDER_IN_THIS_PROCESS_COMMAND)
-        .arg(demo.name)
+        .arg(schemed_demo.demo.name)
+        .arg("--scheme")
+        .arg(schemed_demo.scheme.directory_name())
         .arg("--output")
         .arg(output)
         .env(
@@ -145,7 +180,7 @@ fn render_in_child_process(demo: &Demo, output: &Path) -> Result<(), ChildRender
 }
 
 fn render_demos(
-    demos: &[&'static Demo],
+    demos: &[SchemedDemo],
     jobs: NonZeroUsize,
     output: &Path,
 ) -> Result<(), RecorderFailure> {
@@ -154,14 +189,16 @@ fn render_demos(
     let run_started = Instant::now();
     let render_queued_demos = || {
         iter::from_fn(|| demos.get(next_demo_position.fetch_add(1, Ordering::Relaxed)))
-            .filter_map(|demo| {
+            .filter_map(|schemed_demo| {
                 let demo_started = Instant::now();
-                let render_outcome = render_in_child_process(demo, output);
+                let render_outcome = render_in_child_process(*schemed_demo, output);
+                let scheme_name = schemed_demo.scheme.directory_name();
+                let demo = schemed_demo.demo;
                 let finished = finished_demo_count.fetch_add(1, Ordering::Relaxed) + 1;
                 match render_outcome {
                     Ok(()) => {
                         eprintln!(
-                            "[{finished}/{}] {} recorded in {:.1}s",
+                            "[{finished}/{}] {} {scheme_name} recorded in {:.1}s",
                             demos.len(),
                             demo.name,
                             seconds_since(demo_started)
@@ -170,7 +207,7 @@ fn render_demos(
                     }
                     Err(failure_report) => {
                         eprintln!(
-                            "[{finished}/{}] {} failed: {failure_report}",
+                            "[{finished}/{}] {} {scheme_name} failed: {failure_report}",
                             demos.len(),
                             demo.name
                         );
@@ -193,7 +230,7 @@ fn render_demos(
         return Err(RecorderFailure::DemosFailed(failed_demos));
     }
     eprintln!(
-        "recorded {} demos in {:.0}s",
+        "recorded {} recordings in {:.0}s",
         demos.len(),
         seconds_since(run_started)
     );
@@ -207,7 +244,8 @@ fn print_preview_commands(demos: &[&Demo], output_root: &Path) -> Result<(), Rec
     demos.iter().for_each(|demo| {
         println!(
             "xdg-open {}",
-            animation_recording::animation_path(&output_root, demo.name).display()
+            animation_recording::animation_path(&output_root, demo.name, RecordedScheme::Dark)
+                .display()
         );
     });
     Ok(())
@@ -234,16 +272,21 @@ fn main() -> Result<(), RecorderFailure> {
             output_directory,
         } => {
             let selected_demos = select_demos(&demo_names)?;
-            render_demos(&selected_demos, jobs, &output_directory.path)?;
+            let schemed_demos: Vec<SchemedDemo> = selected_demos
+                .iter()
+                .flat_map(|demo| RECORDED_SCHEMES.map(|scheme| SchemedDemo { demo, scheme }))
+                .collect();
+            render_demos(&schemed_demos, jobs, &output_directory.path)?;
             print_preview_commands(&selected_demos, &output_directory.path)
         }
         RecorderCommand::RenderInThisProcess {
             demo_name,
+            scheme,
             output_directory,
         } => {
-            select_demos(&[demo_name])?
-                .iter()
-                .for_each(|demo| render_single_demo(demo, &output_directory.path));
+            select_demos(&[demo_name])?.iter().for_each(|demo| {
+                animation_recording::record(demo, booting_clock(), scheme, &output_directory.path);
+            });
             Ok(())
         }
     }

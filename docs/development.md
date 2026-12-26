@@ -184,7 +184,7 @@ flowchart LR
   scripted_session --> ui_regressions
   scenes --> ice_scenarios
 
-  recorded_webp[/"recordings/&lt;name&gt;.webp"/]
+  recorded_webp[/"recordings/&lt;scheme&gt;/&lt;name&gt;.webp"/]
   showcase_document["docs/guide/*.md<br>embeds the rest"]
   readme_document["README.md<br>embeds a few highlights"]
 
@@ -234,7 +234,7 @@ saved in `tooling/widget-scenes/tests/ice/<part>/` run with `cargo test`.
 The recordings are not part of `main`. The documentation site build renders
 them and sottomano.work serves them, also to the markdown read on Codeberg.
 Embed one as
-`<img src="https://sottomano.work/recordings/<name>.webp" srcset="https://sottomano.work/recordings/<name>.webp 2x" alt="…">`.
+`<img src="https://sottomano.work/recordings/dark/<name>.webp" srcset="https://sottomano.work/recordings/dark/<name>.webp 2x" alt="…">`.
 To preview them with `mdbook serve`:
 
 ```bash

@@ -1,6 +1,9 @@
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
-use sottomano_widget_scenes::{scripted_session::ScriptedSession, showcase_program::booting_clock};
+use sottomano_widget_scenes::{
+    scripted_session::{ColorMode, ScriptedSession},
+    showcase_program::booting_clock,
+};
 
 use crate::demo_script::DEMOS;
 
@@ -11,7 +14,7 @@ fn every_demo_script_reaches_each_target_on_screen() {
         .iter()
         .filter(|demo| {
             catch_unwind(AssertUnwindSafe(|| {
-                let mut session = ScriptedSession::start(demo.scene, start);
+                let mut session = ScriptedSession::start(demo.scene, start, ColorMode::Dark);
                 session.rest();
                 demo.script.iter().for_each(|step| session.perform(step));
             }))

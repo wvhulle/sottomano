@@ -2,7 +2,7 @@
 
 Top panel, middle.
 
-<img src="https://sottomano.work/recordings/tour_agenda.webp" srcset="https://sottomano.work/recordings/tour_agenda.webp 2x" alt="Opening the Agenda menu, hovering the calendar events, the rain and the location estimate">
+<img src="https://sottomano.work/recordings/dark/tour_agenda.webp" srcset="https://sottomano.work/recordings/dark/tour_agenda.webp 2x" alt="Opening the Agenda menu, hovering the calendar events, the rain and the location estimate">
 
 ## Clock
 

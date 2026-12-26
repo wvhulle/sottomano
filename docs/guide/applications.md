@@ -11,5 +11,5 @@ Apps and whole categories pin to the panel beside the Applications handle like a
 
 The Launcher group in the [Settings](settings.md) menu hides apps that are already open and sorts categories by use.
 
-<img src="https://sottomano.work/recordings/app_launcher_frequent.webp" srcset="https://sottomano.work/recordings/app_launcher_frequent.webp 2x" alt="Frequently launched apps with a hover card and open window buttons">
+<img src="https://sottomano.work/recordings/dark/app_launcher_frequent.webp" srcset="https://sottomano.work/recordings/dark/app_launcher_frequent.webp 2x" alt="Frequently launched apps with a hover card and open window buttons">
 

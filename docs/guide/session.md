@@ -2,7 +2,7 @@
 
 Bottom panel, right.
 
-<img src="https://sottomano.work/recordings/tour_session.webp" srcset="https://sottomano.work/recordings/tour_session.webp 2x" alt="Opening the Session menu, hovering the idle timeline and the kernel">
+<img src="https://sottomano.work/recordings/dark/tour_session.webp" srcset="https://sottomano.work/recordings/dark/tour_session.webp 2x" alt="Opening the Session menu, hovering the idle timeline and the kernel">
 
 ## Clipboard
 

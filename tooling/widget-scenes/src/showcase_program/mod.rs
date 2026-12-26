@@ -6,8 +6,7 @@ use std::{
 
 use corredo::theming::text_color;
 use iced::{
-    Color, Element, Length, Padding, Rectangle, Settings, Subscription, Task, Theme,
-    advanced::widget::operate,
+    Color, Element, Length, Padding, Settings, Subscription, Task, Theme,
     alignment::Vertical,
     executor,
     theme::Style,
@@ -15,8 +14,11 @@ use iced::{
     widget::{container, stack},
     window,
 };
-use iced_exwlshell::SurfaceRegionsCollector;
 use iced_test::program::{Preset, Program};
+use sottomano_bottom_start_zone::settings_menu::{
+    menu_routing::SettingsMenuMessage, theme_group::ThemeGroupMessage,
+};
+use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
 use sottomano_panel_nodes::group_menus::group_menu_state::{GroupMenuMessage, NodeStates};
 use sottomano_shell_themes::{
     palette_theme::palette_theme, shell_appearance::ShellAppearance, shell_themes::ShellTheme,
@@ -40,14 +42,12 @@ use sottomano_system_readings::{
 use sottomano_toml_config::{Config, Palette, screen_edges::Position};
 
 use crate::{
-    backdrop_photo::BackdropPhotos,
-    fixtures::{sample, showcase_epoch},
-    frosted_backdrop::{FrostedBackdrop, frosted_blur_rectangles},
-    scenes::{CANVAS, GroupShown, SCENES, Scene, SceneBackdrop},
+    fixtures::{dark_mode, sample, showcase_epoch},
+    scenes::{CANVAS, GroupShown, SCENES, Scene},
     scripted_frames::scripted_frames,
     scripted_session::FRAME_INTERVAL,
     showcase_message::{ShowcaseInteraction, ShowcaseMessage},
-    showcased_group::{ShowcasedGroup, recorded_look},
+    showcased_group::ShowcasedGroup,
 };
 
 mod showcase_hover_cards;
@@ -55,6 +55,7 @@ mod showcase_interactions;
 mod showcase_surfaces;
 mod showcase_window_menu_bar;
 
+const RECORDED_THEME: ShellTheme = ShellTheme::FloatingGlass;
 pub(crate) const SHOWCASE_FLOAT_OFFSET_PX: f32 = 0.0;
 pub(crate) const HOVER_FETCH_LATENCY: Duration = Duration::from_millis(700);
 pub(crate) const PRESS_REPLY_LATENCY: Duration = Duration::from_millis(500);
@@ -78,32 +79,35 @@ pub struct ShowcaseProgram {
     presets: Vec<Preset<ShowcaseState, ShowcaseMessage>>,
     pacing: Pacing,
     start: Clock,
-    backdrop_photos: BackdropPhotos,
+    recorded_scheme: ColorMode,
 }
 
 impl ShowcaseProgram {
     #[must_use]
     pub fn interactive(config: &Config) -> Self {
-        Self::with_pacing(config, Pacing::Realtime, booting_clock())
+        Self::with_pacing(config, Pacing::Realtime, booting_clock(), ColorMode::Dark)
     }
 
     #[must_use]
-    pub fn scripted(config: &Config, start: Clock) -> Self {
-        Self::with_pacing(config, Pacing::Scripted, start)
+    pub fn scripted(config: &Config, start: Clock, recorded_scheme: ColorMode) -> Self {
+        Self::with_pacing(config, Pacing::Scripted, start, recorded_scheme)
     }
 
-    fn with_pacing(config: &Config, pacing: Pacing, start: Clock) -> Self {
+    fn with_pacing(
+        config: &Config,
+        pacing: Pacing,
+        start: Clock,
+        recorded_scheme: ColorMode,
+    ) -> Self {
         let mut config = config.clone();
         config.theme.light_palette = Palette::light();
         let config = &config;
-        let backdrop_photos = BackdropPhotos::decoded();
         let presets = SCENES
             .iter()
             .map(|scene| {
                 let config = config.clone();
-                let backdrop_photos = backdrop_photos.clone();
                 Preset::new(scene.name, move || {
-                    ShowcaseState::boot(scene, &config, &backdrop_photos, start)
+                    ShowcaseState::boot(scene, &config, start, recorded_scheme)
                 })
             })
             .collect();
@@ -112,7 +116,7 @@ impl ShowcaseProgram {
             presets,
             pacing,
             start,
-            backdrop_photos,
+            recorded_scheme,
         }
     }
 
@@ -142,8 +146,6 @@ pub struct ShowcaseState {
     delivered_sample: u32,
     pending_hover_replies: Vec<PendingFixtureReply>,
     pending_press_replies: Vec<PendingFixtureReply>,
-    backdrop_photos: BackdropPhotos,
-    frosted_rows: Vec<Rectangle>,
 }
 
 struct PendingFixtureReply {
@@ -155,17 +157,28 @@ impl ShowcaseState {
     fn boot(
         scene: &'static Scene,
         config: &Config,
-        backdrop_photos: &BackdropPhotos,
         clock: Clock,
+        scheme: ColorMode,
     ) -> (Self, Task<ShowcaseMessage>) {
-        let appearance = recorded_look();
+        let appearance = RECORDED_THEME.appearance(scheme);
         let mut config = config.clone();
-        let scheme = ColorMode::Dark;
         config.theme.palette = scheme_palette(&config, scheme);
         let config = &config;
         point_generic_font_families_at(&config.theme);
         let hover_card = HoverCardHost::default();
         let mut group = (scene.group)(config, clock);
+        let _scheme_fixture_task = group.update(
+            ShowcaseMessage::PanelMenus(dark_mode::color_mode_sample(scheme)),
+            config,
+            clock,
+        );
+        let _theme_fixture_task = group.update(
+            ShowcaseMessage::PanelMenus(PanelMenusMessage::from(SettingsMenuMessage::Theme(
+                ThemeGroupMessage::Selected(RECORDED_THEME),
+            ))),
+            config,
+            clock,
+        );
         let pinned_groups = match &scene.shown {
             GroupShown::OnPanel => group
                 .shown_families()
@@ -207,7 +220,7 @@ impl ShowcaseState {
             config: config.clone(),
             appearance,
             scheme,
-            shell_theme: ShellTheme::Clear,
+            shell_theme: RECORDED_THEME,
             icon_catalog: IconCatalog::default(),
             desktop_entries: DesktopEntries::default(),
             favicons: Favicons::default(),
@@ -220,8 +233,6 @@ impl ShowcaseState {
             delivered_sample: sample(clock),
             pending_hover_replies: Vec::new(),
             pending_press_replies: Vec::new(),
-            backdrop_photos: backdrop_photos.clone(),
-            frosted_rows: Vec::new(),
         };
         (state, opening_toasts)
     }
@@ -269,7 +280,7 @@ impl Program for ShowcaseProgram {
     }
 
     fn boot(&self) -> (ShowcaseState, Task<ShowcaseMessage>) {
-        ShowcaseState::boot(SCENES[0], &self.config, &self.backdrop_photos, self.start)
+        ShowcaseState::boot(SCENES[0], &self.config, self.start, self.recorded_scheme)
     }
 
     fn presets(&self) -> &[Preset<ShowcaseState, ShowcaseMessage>] {
@@ -278,21 +289,11 @@ impl Program for ShowcaseProgram {
 
     fn update(&self, state: &mut ShowcaseState, message: ShowcaseMessage) -> Task<ShowcaseMessage> {
         let message_task = match message {
-            ShowcaseMessage::SurfaceRegionsCollected(surface_regions) => {
-                state.frosted_rows = frosted_blur_rectangles(&surface_regions);
-                return Task::none();
-            }
             ShowcaseMessage::Frame(clock) => state.advance_frame(clock),
             routed => state.route_message(routed),
         };
         state.track_open_menu();
-        match state.scene.backdrop {
-            SceneBackdrop::FrostablePhoto => message_task.chain(
-                operate(SurfaceRegionsCollector::default())
-                    .map(ShowcaseMessage::SurfaceRegionsCollected),
-            ),
-            SceneBackdrop::Transparent => message_task,
-        }
+        message_task
     }
 
     fn view<'view>(
@@ -316,12 +317,11 @@ impl Program for ShowcaseProgram {
             .height(Length::Fill)
             .align_y(panel_side)
             .into();
-        let photo_backdrop = (state.scene.backdrop == SceneBackdrop::FrostablePhoto)
-            .then(|| FrostedBackdrop::new(&state.backdrop_photos, &state.frosted_rows).into());
         let layers = stack(
-            photo_backdrop
+            state
+                .group
+                .backdrop()
                 .into_iter()
-                .chain(state.group.backdrop())
                 .chain([strip, state.toast_layer()])
                 .chain([state.hover_card_layer()]),
         )

@@ -20,10 +20,13 @@ use iced_test::{
     runtime::{UserInterface, user_interface::Cache},
 };
 use sottomano_surfaces::background_runtime::clock::Clock;
+pub use sottomano_system_readings::screen_brightness_color::solar_switch_schedule::ColorMode;
 use sottomano_toml_config::Config;
 
 use crate::{
-    hovered_widget::AnyHoveredWidget, scenes::Scene, showcase_message::ShowcaseMessage,
+    hovered_widget::AnyHoveredWidget,
+    scenes::{CANVAS, Scene},
+    showcase_message::ShowcaseMessage,
     showcase_program::ShowcaseProgram,
 };
 
@@ -81,13 +84,13 @@ pub struct ScriptedSession<Watcher> {
 
 impl ScriptedSession<()> {
     #[must_use]
-    pub fn start(scene: &'static Scene, clock: Clock) -> Self {
+    pub fn start(scene: &'static Scene, clock: Clock, recorded_scheme: ColorMode) -> Self {
         let config = Config::default();
         font_system()
             .write()
             .expect("font system lock is never poisoned")
             .load_font(Cow::Owned(config.theme.font.data.to_vec()));
-        let program = ShowcaseProgram::scripted(&config, clock);
+        let program = ShowcaseProgram::scripted(&config, clock, recorded_scheme);
         let settings = program.settings();
         let layout_renderer = block_on(iced::Renderer::new(
             settings.default_font,
@@ -95,7 +98,7 @@ impl ScriptedSession<()> {
             None,
         ))
         .expect("a headless renderer is available");
-        let canvas = scene.backdrop.canvas();
+        let canvas = CANVAS;
         let (sender, events) = mpsc::channel(EMULATOR_EVENT_CAPACITY);
         let emulator = Emulator::with_preset(
             sender,

@@ -5,15 +5,16 @@ use std::{
 
 use webp_animation::{Encoder, EncoderOptions, EncodingConfig, EncodingType, LossyEncodingConfig};
 
-use crate::{RECORDING_EXTENSION, RECORDINGS_DIRECTORY};
+use crate::{RECORDING_EXTENSION, RECORDINGS_DIRECTORY, RecordedScheme};
 
 pub(crate) const STILLS_DIRECTORY: &str = "stills";
 const STILL_QUALITY: f32 = 82.0;
 const STILL_METHOD: usize = 6;
 
-pub(crate) fn still_path(output_root: &Path, demo_name: &str) -> PathBuf {
+pub(crate) fn still_path(output_root: &Path, demo_name: &str, scheme: RecordedScheme) -> PathBuf {
     output_root
         .join(RECORDINGS_DIRECTORY)
+        .join(scheme.directory_name())
         .join(STILLS_DIRECTORY)
         .join(format!("{demo_name}.{RECORDING_EXTENSION}"))
 }

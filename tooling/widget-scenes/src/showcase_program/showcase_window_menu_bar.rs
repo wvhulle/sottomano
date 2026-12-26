@@ -13,6 +13,7 @@ use sottomano_system_readings::desktop_windows_apps::application_menu_nodes::Men
 
 use super::ShowcaseState;
 use crate::{
+    scenes::CANVAS,
     showcase_message::ShowcaseInteraction,
     showcased_group::{SHOWCASE_OUTPUT, ShowcasedGroup},
 };
@@ -47,7 +48,7 @@ impl ShowcaseState {
         let orientation = CascadeOrientation::toward_room(
             self.hover_card.menu_anchor().unwrap_or_default(),
             growth_away_from(self.group.position()),
-            self.scene.backdrop.canvas().width,
+            CANVAS.width,
         );
         let surfaces = configured_nested_menu(
             menu_bar

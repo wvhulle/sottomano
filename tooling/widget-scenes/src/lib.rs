@@ -1,6 +1,4 @@
-mod backdrop_photo;
 mod fixtures;
-mod frosted_backdrop;
 mod hovered_widget;
 pub mod scenes;
 pub mod script_steps;

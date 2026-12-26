@@ -1,5 +1,6 @@
 use sottomano_panel_nodes::group_menus::group_menu_state::GroupMenuTopic;
 use sottomano_surfaces::{hover_cards::HoverTarget, menu_handles::node_key::NodeKey};
+use sottomano_system_readings::screen_brightness_color::solar_switch_schedule::ColorMode;
 use sottomano_widget_scenes::{
     scenes::group_menu_scenes, script_steps::Step, scripted_session::ScriptedSession,
     showcase_program::booting_clock,
@@ -13,6 +14,7 @@ fn hardware_menu_opens_compute_group() {
     let mut session = ScriptedSession::start(
         &group_menu_scenes::GROUP_MENU_ACCORDION_SEVERAL,
         booting_clock(),
+        ColorMode::Dark,
     );
     session.perform(&Step::Press(HoverTarget::Node(NodeKey::Menu(
         GroupMenuTopic::Hardware,

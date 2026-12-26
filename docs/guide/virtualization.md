@@ -8,7 +8,7 @@ Bottom panel, right. One row per machine or container; groups for kinds this com
 | Stop square | the shell can stop it but not start it |
 | Muted switch | it runs, but the shell cannot control it |
 
-<img src="https://sottomano.work/recordings/tour_virtualization.webp" srcset="https://sottomano.work/recordings/tour_virtualization.webp 2x" alt="Opening the Virtualization menu, starting a Podman container, then hovering an Incus instance and a Docker container">
+<img src="https://sottomano.work/recordings/dark/tour_virtualization.webp" srcset="https://sottomano.work/recordings/dark/tour_virtualization.webp 2x" alt="Opening the Virtualization menu, starting a Podman container, then hovering an Incus instance and a Docker container">
 
 ## Groups
 
