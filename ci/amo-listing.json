@@ -18,7 +18,7 @@
   "version": {
     "license": "GPL-3.0-or-later",
     "release_notes": {
-      "en-US": "First release: site, favicon, sound, capture, container, private window and download reports for the sottomano window list."
+      "en-US": "The changes of each version are listed at https://codeberg.org/wvhulle/sottomano/src/branch/main/CHANGELOG.md"
     }
   }
 }

@@ -36,6 +36,17 @@ steps:
     commands:
       - nix develop --quiet .#ci-cargo --command ci/release-tasks.nu publish-unreleased-crate-version
 
+  - name: submit-released-extension-version
+    image: nixos/nix:latest
+    environment:
+      <<: *release_env
+      AMO_JWT_ISSUER:
+        from_secret: amo_jwt_issuer
+      AMO_JWT_SECRET:
+        from_secret: amo_jwt_secret
+    commands:
+      - nix develop --quiet .#ci-browser-extension --command ci/release-tasks.nu publish-released-browser-extension
+
   - name: open-or-update-release-pr
     image: nixos/nix:latest
     environment: *release_env

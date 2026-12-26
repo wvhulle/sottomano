@@ -25,25 +25,33 @@ def "main open-or-update-release-pr" []: nothing -> nothing {
 const BROWSER_EXTENSION_DIR = "browser-extension"
 const BROWSER_EXTENSION_LISTING = "ci/amo-listing.json"
 
-def "main publish-browser-extension" []: nothing -> nothing {
-  let extension_version = open $"($BROWSER_EXTENSION_DIR)/manifest.json" | get version
-  let release_tag = $"browser-extension-v($extension_version)"
-  main authenticate-git-origin
-  if (^git ls-remote --tags origin $"refs/tags/($release_tag)" | str trim | is-not-empty) {
-    print $"($release_tag) is already on addons.mozilla.org"
+def "main publish-released-browser-extension" []: nothing -> nothing {
+  let release_tag = $"v(open Cargo.toml | get workspace.package.version)"
+  let release_tag_commits = ^git ls-remote --tags origin $"refs/tags/($release_tag)" $"refs/tags/($release_tag)^{}"
+    | lines
+    | each {|remote_tag_line| $remote_tag_line | split row "\t" | first }
+  if $env.CI_COMMIT_SHA not-in $release_tag_commits {
+    print $"($release_tag) is not on this commit, so there is no extension version to submit"
     return
   }
+  let previous_release_tag = ^git describe --tags --abbrev=0 --match "v[0-9]*" $"($env.CI_COMMIT_SHA)^" | str trim
+  let changed_extension_files = ^git diff --name-only $previous_release_tag $env.CI_COMMIT_SHA -- $BROWSER_EXTENSION_DIR | str trim
+  if ($changed_extension_files | is-empty) {
+    print $"($BROWSER_EXTENSION_DIR) is unchanged since ($previous_release_tag), so ($release_tag) is not submitted"
+    return
+  }
+  let versioned_extension_source = ^nix build --quiet --no-link --print-out-paths .#browser-extension-source | str trim
+  let submission_workspace = mktemp --directory --tmpdir browser-extension-submission.XXXXXX
+  ^cp --recursive --no-preserve=mode $versioned_extension_source $"($submission_workspace)/source"
   (^web-ext sign
     --no-config-discovery
-    --source-dir $BROWSER_EXTENSION_DIR
-    --artifacts-dir $"($env.TMPDIR? | default "/tmp")/browser-extension-artifacts"
+    --source-dir $"($submission_workspace)/source"
+    --artifacts-dir $"($submission_workspace)/artifacts"
     --channel listed
     --amo-metadata $BROWSER_EXTENSION_LISTING
     --approval-timeout 0
     --api-key $env.AMO_JWT_ISSUER
     --api-secret $env.AMO_JWT_SECRET)
-  ^git tag $release_tag $env.CI_COMMIT_SHA
-  ^git push origin $"refs/tags/($release_tag)"
 }
 
 def "main check-commit-messages" [

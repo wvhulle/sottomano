@@ -108,13 +108,20 @@ flowchart LR
   open_config_docs_pull_request -->|config docs PR| main_branch
 ```
 
-A third pipeline submits the Firefox extension in `browser-extension/` to
-addons.mozilla.org as a listed version when a push to `main` changes it and
-checks pass. It submits only when no `browser-extension-v<version>` tag exists
-for the version in `browser-extension/manifest.json`, then pushes that tag, so
-bump the manifest version to publish. `ci/amo-listing.json` holds the listing
-metadata, and the Woodpecker secrets `amo_jwt_issuer` and `amo_jwt_secret`
-hold the addons.mozilla.org API credentials.
+The Firefox extension in `browser-extension/` takes the workspace version from
+`Cargo.toml`: its `manifest.json` has no `version`, and the `browser-extension`
+and `browser-extension-source` packages add it. The release pipeline submits
+the extension to addons.mozilla.org as a listed version when it tags a release
+and `browser-extension/` changed since the previous release tag.
+`ci/amo-listing.json` holds the listing metadata, and the Woodpecker secrets
+`amo_jwt_issuer` and `amo_jwt_secret` hold the addons.mozilla.org API
+credentials.
+
+`nix run .#browser-extension-firefox` starts Firefox with the extension from
+this checkout in a temporary profile. A running sottomano then shows that
+Firefox window's reports. Firefox takes the native host from
+`~/.mozilla/native-messaging-hosts/` when it is installed there, and from this
+checkout otherwise.
 
 ## VM tests
 

@@ -1,7 +1,6 @@
 {
   "manifest_version": 2,
   "name": "Sottomano Browser Pages",
-  "version": "0.4.0",
   "description": "Shows each Firefox window's site, favicon, sound, camera and screen use, attention, zoom, reader view and downloads in the sottomano desktop shell.",
   "author": "Willem Vanhulle",
   "homepage_url": "https://codeberg.org/wvhulle/sottomano",
