@@ -36,18 +36,18 @@ pub struct Palette {
 impl Default for Palette {
     fn default() -> Self {
         Self {
-            background: css("#0b0e14"),
-            text: css("#e6e1cf"),
-            primary: css("#95e6cb"),
-            success: css("#aad94c"),
-            warning: css("#ffb454"),
-            danger: css("#f07178"),
-            background_weak: css("#202229"),
-            background_strong: css("#3e4b59"),
-            secondary: css("#bfbdb6"),
-            outline: css("#565b66"),
-            link: css("#59c2ff"),
-            highlight: css("#d2a6ff"),
+            background: css("#1d1d1d"),
+            text: css("#c4cbcf"),
+            primary: css("#b0d5df"),
+            success: css("#b2cf87"),
+            warning: css("#f4ce69"),
+            danger: css("#f07c82"),
+            background_weak: css("#282828"),
+            background_strong: css("#373737"),
+            secondary: css("#bdaead"),
+            outline: css("#918072"),
+            link: css("#8fb2c9"),
+            highlight: css("#be9db9"),
         }
     }
 }
@@ -56,18 +56,18 @@ impl Palette {
     #[must_use]
     pub fn light() -> Self {
         Self {
-            background: css("#fcfcfc"),
-            text: css("#5c6166"),
-            primary: css("#4cbf99"),
-            success: css("#86b300"),
-            warning: css("#f2ae49"),
-            danger: css("#e65050"),
-            background_weak: css("#eceff1"),
-            background_strong: css("#d3d7db"),
-            secondary: css("#8a9199"),
-            outline: css("#adaeb1"),
-            link: css("#399ee6"),
-            highlight: css("#a37acc"),
+            background: css("#ffffff"),
+            text: css("#4a4035"),
+            primary: css("#2b73af"),
+            success: css("#428675"),
+            warning: css("#d6a01d"),
+            danger: css("#c04851"),
+            background_weak: css("#e0e0e0"),
+            background_strong: css("#d6d6d6"),
+            secondary: css("#918072"),
+            outline: css("#80766e"),
+            link: css("#815c94"),
+            highlight: css("#c08eaf"),
         }
     }
 }
