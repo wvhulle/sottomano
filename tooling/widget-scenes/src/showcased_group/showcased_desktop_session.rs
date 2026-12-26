@@ -18,7 +18,9 @@ use sottomano_surfaces::{
     icon_catalog::{
         drawable_icon_catalog::IconCatalog, favicons::Favicons, window_icons::WindowAssets,
     },
-    window_list::{OutputWindows, window_sounds::WindowSounds},
+    window_list::{
+        OutputWindows, window_sounds::WindowSounds, workspace_window_rows::browser_page_sections,
+    },
     workspace_switcher::{
         captured_window_images::CapturedWindowImages,
         empty_workspace_folding::{EmptyWorkspaceFolding, EmptyWorkspaces},
@@ -158,9 +160,16 @@ impl ShowcasedDesktopSession {
         };
         match target {
             HoverTarget::Window(window) => Some(HoverCard::new(
-                self.output_windows
-                    .window_list
-                    .process_sections(&WindowProcesses::default()),
+                self.snapshot
+                    .all_windows()
+                    .filter(|window_entry| window_entry.id == *window)
+                    .flat_map(browser_page_sections)
+                    .chain(
+                        self.output_windows
+                            .window_list
+                            .process_sections(&WindowProcesses::default()),
+                    )
+                    .collect::<Vec<_>>(),
                 window_press_actions(*window),
                 Vec::new(),
             )),

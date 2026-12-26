@@ -6763,6 +6763,7 @@ dependencies = [
  "sottomano-compositors",
  "sottomano-panel-menus",
  "sottomano-panel-nodes",
+ "sottomano-panel-proxy",
  "sottomano-pipewire-session",
  "sottomano-shell-themes",
  "sottomano-surfaces",

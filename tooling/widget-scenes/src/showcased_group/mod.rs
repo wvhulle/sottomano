@@ -27,7 +27,10 @@ use sottomano_toml_config::{Config, screen_edges::Position};
 
 pub use self::showcased_menus::{MenuSeed, ShowcasedMenus};
 use crate::{
-    fixtures::{desktop_session::terminal_hover_inspection, hover_fetch_replies},
+    fixtures::{
+        desktop_session::{firefox_hover_inspection, terminal_hover_inspection},
+        hover_fetch_replies,
+    },
     showcase_message::{ShowcaseInteraction, ShowcaseMessage},
     showcased_group::{
         showcased_desktop_session::ShowcasedDesktopSession,
@@ -181,6 +184,7 @@ impl ShowcasedGroup {
             );
             return terminal_hover_inspection::on_hover(target)
                 .into_iter()
+                .chain(firefox_hover_inspection::on_hover(target))
                 .map(ShowcaseMessage::OutputWindows)
                 .collect();
         }

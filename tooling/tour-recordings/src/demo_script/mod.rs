@@ -26,5 +26,6 @@ pub const DEMOS: &[Demo] = &[
     indicator_group_demos::APP_LAUNCHER_FREQUENT,
     indicator_group_demos::APPEARANCE_LOOKS,
     desktop_session_demos::BOTTOM_WORKSPACES,
+    desktop_session_demos::BOTTOM_FIREFOX_WINDOWS,
     desktop_session_demos::TOAST_ARRIVAL,
 ];

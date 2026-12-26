@@ -12,3 +12,5 @@ Neighbouring terminals in one directory share a heading unless Group windows by 
 
 <img src="https://sottomano.work/recordings/bottom_workspaces.webp" srcset="https://sottomano.work/recordings/bottom_workspaces.webp 2x" alt="Hovering a workspace in the bottom panel">
 
+<img src="https://sottomano.work/recordings/bottom_firefox_windows.webp" srcset="https://sottomano.work/recordings/bottom_firefox_windows.webp 2x" alt="Hovering a Firefox window in a call, then a private window with a download">
+

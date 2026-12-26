@@ -16,8 +16,9 @@ sha256 = "e6a0693ec10ba423f26b7e6abcbf67ea7bec69fc0afaabb0ddd62799cdc91223"
 svg_directory = "svg"
 variable = "WEATHER_ICONS_SVG"
 
-[papirus]
-url = "https://github.com/PapirusDevelopmentTeam/papirus-icon-theme/archive/refs/tags/20260801.tar.gz"
-sha256 = "646f622e9e7e9e65eef9d0ab58999d4920ddb33d98e6a75232627cfe3bd508f9"
-svg_directory = "Papirus/64x64/apps"
+[colloid]
+url = "https://github.com/vinceliuice/Colloid-icon-theme/archive/refs/tags/2026-08-10.tar.gz"
+sha256 = "367c3ce3ab85721e41ca9aa4fccd1761ec236d1b8cd7daf65f5e9ec88c1a8a15"
+svg_directory = "src/apps/scalable"
+alias_directories = ["links/apps/scalable"]
 variable = "SHOWCASE_APP_ICONS"

@@ -95,6 +95,7 @@ pub const SCENES: &[&Scene] = &[
     &indicator_group_scenes::LOGIN_SESSION_KERNEL,
     &indicator_group_scenes::WALLPAPER_ARTICLE,
     &desktop_session_scenes::BOTTOM_BAR,
+    &desktop_session_scenes::BOTTOM_FIREFOX_WINDOWS,
     &desktop_session_scenes::BOTTOM_WINDOW_DIRECTORY_GROUPS,
     &desktop_session_scenes::TOAST_ARRIVAL,
     &desktop_session_scenes::TOAST_PROGRESS,

@@ -2,6 +2,7 @@ use std::{
     collections::BTreeMap,
     error::Error,
     fmt, fs, io,
+    os::unix::fs::symlink,
     path::{Path, PathBuf},
 };
 
@@ -20,6 +21,8 @@ struct PinnedIconSet {
     url: String,
     sha256: String,
     svg_directory: String,
+    #[serde(default)]
+    alias_directories: Vec<String>,
     variable: String,
 }
 
@@ -97,6 +100,13 @@ pub fn fetch_icon_sets(workspace_root: &Path) -> Result<(), IconSetFetchError> {
                     fs::remove_dir_all(&unpack_directory)?;
                 }
                 unpack_without_top_directory(&archive_bytes, &unpack_directory)?;
+                let svg_directory = unpack_directory.join(&pinned_set.svg_directory);
+                pinned_set
+                    .alias_directories
+                    .iter()
+                    .try_for_each(|alias_directory| {
+                        link_aliases_into(&unpack_directory.join(alias_directory), &svg_directory)
+                    })?;
                 fs::write(&digest_stamp_path, &pinned_set.sha256)?;
             }
             println!(
@@ -106,6 +116,16 @@ pub fn fetch_icon_sets(workspace_root: &Path) -> Result<(), IconSetFetchError> {
             );
             Ok(())
         })
+}
+
+fn link_aliases_into(alias_directory: &Path, svg_directory: &Path) -> io::Result<()> {
+    fs::read_dir(alias_directory)?.try_for_each(|alias_outcome| {
+        let alias_entry = alias_outcome?;
+        symlink(
+            fs::read_link(alias_entry.path())?,
+            svg_directory.join(alias_entry.file_name()),
+        )
+    })
 }
 
 fn unpack_without_top_directory(archive_bytes: &[u8], unpack_directory: &Path) -> io::Result<()> {

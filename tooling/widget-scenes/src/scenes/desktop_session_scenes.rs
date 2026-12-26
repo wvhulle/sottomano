@@ -1,4 +1,7 @@
-pub use crate::fixtures::notification_toasts::{ARRIVAL_SUMMARY, WINDOW_SUMMARY};
+pub use crate::fixtures::{
+    desktop_session::firefox_window_tabs::{DOWNLOADING_WINDOW, VIDEO_CALL_WINDOW},
+    notification_toasts::{ARRIVAL_SUMMARY, WINDOW_SUMMARY},
+};
 use crate::{
     fixtures::{desktop_session, notification_toasts, unchanging},
     scenes::{GroupShown, Scene, SceneBackdrop},
@@ -7,6 +10,14 @@ use crate::{
 pub static BOTTOM_BAR: Scene = Scene {
     name: "bottom_bar",
     group: |_, _| desktop_session::bottom_bar(),
+    live: |_| unchanging(),
+    backdrop: SceneBackdrop::Transparent,
+    shown: GroupShown::OnPanel,
+};
+
+pub static BOTTOM_FIREFOX_WINDOWS: Scene = Scene {
+    name: "bottom_firefox_windows",
+    group: |_, _| desktop_session::firefox_windows_reporting_tabs(),
     live: |_| unchanging(),
     backdrop: SceneBackdrop::Transparent,
     shown: GroupShown::OnPanel,

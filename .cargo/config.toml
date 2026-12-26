@@ -12,4 +12,4 @@ ICED_TEST_BACKEND = "tiny-skia"
 PHOSPHOR_SVG = { value = "target/icon-sets/phosphor/assets", relative = true }
 SIMPLE_ICONS_SVG = { value = "target/icon-sets/simple-icons/icons", relative = true }
 WEATHER_ICONS_SVG = { value = "target/icon-sets/weather-icons/svg", relative = true }
-SHOWCASE_APP_ICONS = { value = "target/icon-sets/papirus/Papirus/64x64/apps", relative = true }
+SHOWCASE_APP_ICONS = { value = "target/icon-sets/colloid/src/apps/scalable", relative = true }

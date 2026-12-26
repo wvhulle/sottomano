@@ -12,6 +12,9 @@
           src = pkgs.fetchurl {
             inherit (pinnedSet) url sha256;
           };
+          postPatch = lib.concatMapStrings (aliasDirectory: ''
+            cp --archive ${aliasDirectory}/. ${pinnedSet.svg_directory}/
+          '') (pinnedSet.alias_directories or [ ]);
         };
     in
     {

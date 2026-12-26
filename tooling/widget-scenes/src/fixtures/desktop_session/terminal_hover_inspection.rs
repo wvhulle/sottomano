@@ -43,7 +43,7 @@ const INIT_PROCESS: ProcessId = ProcessId::known(1);
 const TERMINAL_SHELL: ProcessId = ProcessId::known(4210);
 const SHELL_COMMAND: ProcessId = ProcessId::known(4211);
 
-fn process(
+pub(super) fn process(
     pid: ProcessId,
     parent: ProcessId,
     name: &str,

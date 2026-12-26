@@ -1,8 +1,5 @@
-use sottomano_app_integration::{
-    browser::firefox::firefox_tabs::FirefoxTabs,
-    shell_integration::shell_label::{
-        ForegroundActivity, ShellReports, TerminalShellLabel, WorkingLocation,
-    },
+use sottomano_app_integration::shell_integration::shell_label::{
+    ForegroundActivity, ShellReports, TerminalShellLabel, WorkingLocation,
 };
 use sottomano_compositor_model::{
     compositor_ids::{WindowId, WorkspaceId},
@@ -17,7 +14,6 @@ use sottomano_compositor_model::{
 };
 use sottomano_surfaces::{
     hover_cards::latest_source_value::LatestSourceValue,
-    icon_catalog::favicons::Favicons,
     window_list::{OutputWindows, WindowRowLayout, window_preferences::WindowPreferenceMessage},
 };
 use sottomano_system_ids::ProcessId;
@@ -34,7 +30,14 @@ use crate::{
     },
 };
 
+pub mod firefox_hover_inspection;
+pub mod firefox_window_tabs;
 pub mod terminal_hover_inspection;
+
+use firefox_window_tabs::{
+    DOWNLOADING_WINDOW, FIREFOX_BROWSER_PID, FirefoxWindowTab, ISSUES_WINDOW, PULL_REQUESTS_WINDOW,
+    VIDEO_CALL_WINDOW,
+};
 
 const CODING_WORKSPACE: WorkspaceId = WorkspaceId::known(1);
 const BROWSING_WORKSPACE: WorkspaceId = WorkspaceId::known(2);
@@ -60,7 +63,7 @@ const NAMED_WORKSPACES: &[NamedWorkspace] = &[
         id: BROWSING_WORKSPACE,
         index: 2,
         name: "web",
-        active_window: WindowId::known(4),
+        active_window: ISSUES_WINDOW,
     },
     NamedWorkspace {
         id: CHAT_WORKSPACE,
@@ -124,20 +127,36 @@ const PLACED_WINDOWS: &[PlacedWindow] = &[
         column: 2,
     },
     PlacedWindow {
-        id: WindowId::known(3),
-        pid: ProcessId::known(4201),
+        id: PULL_REQUESTS_WINDOW,
+        pid: FIREFOX_BROWSER_PID,
         app_id: "firefox",
-        title: "weather-station — Codeberg",
+        title: "Pull requests — Mozilla Firefox",
         workspace: BROWSING_WORKSPACE,
         column: 1,
     },
     PlacedWindow {
-        id: WindowId::known(4),
-        pid: ProcessId::known(4202),
+        id: ISSUES_WINDOW,
+        pid: FIREFOX_BROWSER_PID,
         app_id: "firefox",
-        title: "iced — docs.rs",
+        title: "Issues — Mozilla Firefox",
         workspace: BROWSING_WORKSPACE,
         column: 2,
+    },
+    PlacedWindow {
+        id: VIDEO_CALL_WINDOW,
+        pid: FIREFOX_BROWSER_PID,
+        app_id: "firefox",
+        title: "Weekly sync — Mozilla Firefox",
+        workspace: BROWSING_WORKSPACE,
+        column: 3,
+    },
+    PlacedWindow {
+        id: DOWNLOADING_WINDOW,
+        pid: FIREFOX_BROWSER_PID,
+        app_id: "firefox",
+        title: "Field recordings — Mozilla Firefox Private Browsing",
+        workspace: BROWSING_WORKSPACE,
+        column: 4,
     },
     PlacedWindow {
         id: WindowId::known(5),
@@ -281,6 +300,16 @@ pub fn bottom_bar() -> ShowcasedGroup {
     )))
 }
 
+pub fn firefox_windows_reporting_tabs() -> ShowcasedGroup {
+    ShowcasedGroup::BottomPanel(Box::new(session(
+        &NAMED_WORKSPACES[..BOTTOM_BAR_WORKSPACE_COUNT],
+        firefox_window_tabs::FOCUSED_WORKSPACE_FIREFOX_WINDOWS,
+        &WindowProcesses::default(),
+        &ShellReports::default(),
+        WindowRowLayout::default(),
+    )))
+}
+
 pub fn terminals_grouped_by_directory() -> ShowcasedGroup {
     terminals_in_layout(WindowRowLayout::GroupedByLocation)
 }
@@ -382,9 +411,12 @@ fn session(
                 .any(|named| named.id == placed.workspace)
         })
         .collect();
+    let firefox_window_tabs = firefox_window_tabs::firefox_window_tabs();
     let compositor = CompositorWindowState::indexed_by_id(
         shown_workspaces.iter().map(workspace),
-        shown_windows.iter().copied().map(window),
+        shown_windows
+            .iter()
+            .map(|placed| window(placed, &firefox_window_tabs)),
     );
     let unpaired_terminals_shown = WindowAgentsConfig {
         kitty: TerminalAgentUse::Disabled,
@@ -395,7 +427,7 @@ fn session(
         &compositor,
         window_processes,
         shell_reports,
-        &FirefoxTabs::default(),
+        &firefox_window_tabs::reported_tabs(&firefox_window_tabs),
         &unpaired_terminals_shown,
     );
     let mut output_windows = OutputWindows::default();
@@ -410,7 +442,7 @@ fn session(
             .map(|placed| bundled_app_icon(placed.app_id))
             .collect(),
         desktop_entries: DesktopEntries::default(),
-        favicons: Favicons::default(),
+        favicons: firefox_window_tabs::bundled_favicons(&firefox_window_tabs),
         audio_graph: LatestSourceValue::default(),
         camera_holders: LatestSourceValue::default(),
     }
@@ -431,10 +463,13 @@ fn workspace(named: &NamedWorkspace) -> CompositorWorkspace {
     }
 }
 
-fn window(placed: &PlacedWindow) -> CompositorWindow {
+fn window(placed: &PlacedWindow, firefox_window_tabs: &[FirefoxWindowTab]) -> CompositorWindow {
     let unplaced = unplaced_compositor_window(placed.id);
     CompositorWindow {
-        title: WindowTitle::Titled(placed.title.to_owned()),
+        title: WindowTitle::Titled(firefox_window_tabs::marked_window_title(
+            placed,
+            firefox_window_tabs,
+        )),
         app_id: WindowAppId::Reported(placed.app_id.to_owned()),
         pid: WindowPid::Reported(placed.pid),
         workspace: WindowWorkspace::OnWorkspace(placed.workspace),

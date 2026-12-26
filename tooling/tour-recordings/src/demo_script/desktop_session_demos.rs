@@ -12,6 +12,21 @@ pub(super) const BOTTOM_WORKSPACES: Demo = Demo {
     script: &[Step::Hover(HoverTarget::Workspace(WorkspaceId::known(2)))],
 };
 
+pub(super) const BOTTOM_FIREFOX_WINDOWS: Demo = Demo {
+    name: "bottom_firefox_windows",
+    scene: &desktop_session_scenes::BOTTOM_FIREFOX_WINDOWS,
+    script: &[
+        Step::Hover(HoverTarget::Window(
+            desktop_session_scenes::VIDEO_CALL_WINDOW,
+        )),
+        Step::RestFor(Duration::from_millis(2500)),
+        Step::Hover(HoverTarget::Window(
+            desktop_session_scenes::DOWNLOADING_WINDOW,
+        )),
+        Step::RestFor(Duration::from_millis(2500)),
+    ],
+};
+
 pub(super) const TOAST_ARRIVAL: Demo = Demo {
     name: "toast_arrival",
     scene: &desktop_session_scenes::TOAST_ARRIVAL,
