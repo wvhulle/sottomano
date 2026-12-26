@@ -14,7 +14,8 @@ use sottomano_surfaces::{
         IndicatorKey, hover_card_body::shown_hover_card::HoverCard,
         latest_source_value::LatestSourceValue,
     },
-    indicator_group_identity::{IndicatorGroupFamily, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, NodeName},
+    menu_handles::node_key::NodeKey,
 };
 use sottomano_system_readings::{
     system_protocol_clients::dbus_desktop_buses::SystemBus,
@@ -156,8 +157,8 @@ impl PanelNode for AgendaMenu {
             ]
         };
         match placement {
-            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => {
-                Column::with_children(groups_at(DrawPlacement::MenuHeader(layout))).into()
+            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => {
+                Column::with_children(groups_at(DrawPlacement::GroupRow(layout))).into()
             }
             DrawPlacement::PanelItem => row(groups_at(DrawPlacement::PanelItem))
                 .align_y(Alignment::Center)
@@ -302,88 +303,86 @@ impl AgendaMenu {
         layout: MenuRowLayout,
         status: NotificationStatus,
         alert_sound: AlertSound,
+        open_submenus: &[NodeKey],
     ) -> Vec<CascadeGroup<'node, AgendaMenuMessage>> {
         iter::once(
-            CascadeGroup {
-                identity: self.clock_group.state.identity.clone(),
-                header: self.clock_group.view(
-                    config,
-                    clock,
-                    DrawPlacement::MenuHeader(layout),
-                    (),
-                    (),
-                ),
-                rows: self.clock_group.rows_view(config, clock, layout),
-            }
+            CascadeGroup::with_rows_when_open(
+                self.clock_group.state.key.clone(),
+                self.clock_group
+                    .view(config, clock, DrawPlacement::GroupRow(layout), (), ()),
+                open_submenus,
+                || self.clock_group.rows_view(config, clock, layout),
+            )
             .map(AgendaMenuMessage::Clock),
         )
         .chain(iter::once(
-            CascadeGroup {
-                identity: self.caldav_group.state.identity.clone(),
-                header: self.caldav_group.view(
-                    config,
-                    clock,
-                    DrawPlacement::MenuHeader(layout),
-                    (),
-                    (),
-                ),
-                rows: self.caldav_group.rows_view(config, clock, layout),
-            }
+            CascadeGroup::with_rows_when_open(
+                self.caldav_group.state.key.clone(),
+                self.caldav_group
+                    .view(config, clock, DrawPlacement::GroupRow(layout), (), ()),
+                open_submenus,
+                || self.caldav_group.rows_view(config, clock, layout),
+            )
             .map(AgendaMenuMessage::Caldav),
         ))
         .chain(iter::once(
-            CascadeGroup {
-                identity: self.weather_group.state.identity.clone(),
-                header: self.weather_group.view(
+            CascadeGroup::with_rows_when_open(
+                self.weather_group.state.key.clone(),
+                self.weather_group.view(
                     config,
                     clock,
-                    DrawPlacement::MenuHeader(layout),
+                    DrawPlacement::GroupRow(layout),
                     (),
                     location,
                 ),
-                rows: self
-                    .weather_group
-                    .rows_view(location, config, clock, layout),
-            }
+                open_submenus,
+                || {
+                    self.weather_group
+                        .rows_view(location, config, clock, layout)
+                },
+            )
             .map(AgendaMenuMessage::Weather),
         ))
         .chain(iter::once(
-            CascadeGroup {
-                identity: self.location_group.state.identity.clone(),
-                header: self.location_group.view(
+            CascadeGroup::with_rows_when_open(
+                self.location_group.state.key.clone(),
+                self.location_group.view(
                     config,
                     clock,
-                    DrawPlacement::MenuHeader(layout),
+                    DrawPlacement::GroupRow(layout),
                     (),
                     location,
                 ),
-                rows: self
-                    .location_group
-                    .rows_view(location, config, clock, layout),
-            }
+                open_submenus,
+                || {
+                    self.location_group
+                        .rows_view(location, config, clock, layout)
+                },
+            )
             .map(AgendaMenuMessage::Location),
         ))
         .chain(iter::once(
-            CascadeGroup {
-                identity: self.quiet_schedule_group.state.identity.clone(),
-                header: self.quiet_schedule_group.view(
+            CascadeGroup::with_rows_when_open(
+                self.quiet_schedule_group.state.key.clone(),
+                self.quiet_schedule_group.view(
                     config,
                     clock,
-                    DrawPlacement::MenuHeader(layout),
+                    DrawPlacement::GroupRow(layout),
                     (),
                     (),
                 ),
-                rows: self.quiet_schedule_group.rows_view(config, clock, layout),
-            }
+                open_submenus,
+                || self.quiet_schedule_group.rows_view(config, clock, layout),
+            )
             .map(AgendaMenuMessage::QuietSchedule),
         ))
         .chain(iter::once(
-            CascadeGroup {
-                identity: self.notification_group.state.identity.clone(),
-                header: self.notification_group.view(
+            CascadeGroup::with_rows_when_open(
+                self.notification_group.state.key.clone(),
+                self.notification_group.view(
                     config,
                     clock,
-                    DrawPlacement::MenuHeader(layout),
+                    DrawPlacement::GroupRow(layout),
                     NotificationFromParent {
                         status,
                         alert_sound,
@@ -391,31 +390,35 @@ impl AgendaMenu {
                     },
                     (),
                 ),
-                rows: self.notification_group.rows_view(
-                    config,
-                    clock,
-                    NotificationFromParent {
-                        status,
-                        alert_sound,
-                        quiet_schedule: &self.quiet_schedule_group,
-                    },
-                    layout,
-                ),
-            }
+                open_submenus,
+                || {
+                    self.notification_group.rows_view(
+                        config,
+                        clock,
+                        NotificationFromParent {
+                            status,
+                            alert_sound,
+                            quiet_schedule: &self.quiet_schedule_group,
+                        },
+                        layout,
+                    )
+                },
+            )
             .map(AgendaMenuMessage::Notification),
         ))
         .chain(iter::once(
-            CascadeGroup {
-                identity: self.session_focus_group.state.identity.clone(),
-                header: self.session_focus_group.view(
+            CascadeGroup::with_rows_when_open(
+                self.session_focus_group.state.key.clone(),
+                self.session_focus_group.view(
                     config,
                     clock,
-                    DrawPlacement::MenuHeader(layout),
+                    DrawPlacement::GroupRow(layout),
                     (),
                     (),
                 ),
-                rows: self.session_focus_group.rows_view(config, clock, layout),
-            }
+                open_submenus,
+                || self.session_focus_group.rows_view(config, clock, layout),
+            )
             .map(AgendaMenuMessage::SessionFocus),
         ))
         .collect()

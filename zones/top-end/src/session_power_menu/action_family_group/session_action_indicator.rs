@@ -24,7 +24,7 @@ use sottomano_surfaces::{
         hover_card_body::{Section, SectionBody, dictionary_table, shown_hover_card::HoverCard},
         value_cells::LabeledValue,
     },
-    indicator_group_identity::NodeName,
+    indicator_group_key::NodeName,
     localized_text::localized_durations::duration_text,
     shell_theme::{
         engaged_looks::glyph_looks, menu_row_metrics::menu_metrics, status_look::StatusLook,
@@ -126,7 +126,7 @@ impl PanelNode for SessionActionIndicator {
     ) -> Element<'node, SessionActionMessage> {
         let action_icon = session_action_icon(self.action);
         match placement {
-            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => self
+            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => self
                 .gestures(config, from_parent)
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.action.verb())

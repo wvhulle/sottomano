@@ -104,7 +104,7 @@ impl PanelNode for VoiceDictationGroup {
         _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, VoiceDictationMessage> {
         match placement {
-            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
+            DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| VoiceDictationGroup::icon_view(config))
                     .value(self.headline_view(

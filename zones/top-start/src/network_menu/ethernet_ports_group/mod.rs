@@ -17,7 +17,8 @@ use sottomano_surfaces::{
     hover_cards::{
         hover_card_body::shown_hover_card::HoverCard, latest_source_value::LatestSourceValue,
     },
-    indicator_group_identity::{IndicatorGroupIdentity, NodeName},
+    indicator_group_key::{IndicatorGroupKey, NodeName},
+    menu_handles::node_key::NodeKey,
 };
 use sottomano_system_readings::{
     Source,
@@ -169,27 +170,24 @@ impl EthernetPorts {
         config: &'node Config,
         clock: Clock,
         layout: MenuRowLayout,
+        open_submenus: &[NodeKey],
     ) -> Vec<CascadeGroup<'node, EthernetPortsMessage>> {
         self.ports
             .iter()
             .map(|(port_name, instance)| {
                 let instance_key = port_name.clone();
-                CascadeGroup {
-                    identity: instance.state.identity.clone(),
-                    header: instance.view(
+                CascadeGroup::with_rows_when_open(
+                    instance.state.key.clone(),
+                    instance.view(
                         config,
                         clock,
-                        DrawPlacement::MenuHeader(layout),
+                        DrawPlacement::GroupRow(layout),
                         self.adapter_readings(gateways),
                         (),
                     ),
-                    rows: instance.rows_view(
-                        self.adapter_readings(gateways),
-                        config,
-                        clock,
-                        layout,
-                    ),
-                }
+                    open_submenus,
+                    || instance.rows_view(self.adapter_readings(gateways), config, clock, layout),
+                )
                 .map(move |message| EthernetPortsMessage::Instance(instance_key.clone(), message))
             })
             .collect()
@@ -200,13 +198,13 @@ impl EthernetPorts {
         &self,
         gateways: GatewayReadings<'_>,
         config: &Config,
-        identity: &IndicatorGroupIdentity,
+        group_key: &IndicatorGroupKey,
         row: &NodeName,
         clock: Clock,
     ) -> Option<HoverCard> {
         self.ports
             .values()
-            .find(|port| port.state.identity == *identity)
+            .find(|port| port.state.key == *group_key)
             .and_then(|port| port.card(self.adapter_readings(gateways), config, row, clock))
     }
 }
@@ -230,8 +228,8 @@ impl PanelNode for EthernetPorts {
                     config,
                     clock,
                     match placement {
-                        DrawPlacement::MenuRow(layout) => DrawPlacement::MenuHeader(layout),
-                        DrawPlacement::MenuHeader(_)
+                        DrawPlacement::IndicatorRow(layout) => DrawPlacement::GroupRow(layout),
+                        DrawPlacement::GroupRow(_)
                         | DrawPlacement::PanelItem
                         | DrawPlacement::Handle(_) => placement,
                     },
@@ -241,7 +239,7 @@ impl PanelNode for EthernetPorts {
                 .map(move |message| EthernetPortsMessage::Instance(port_name.clone(), message))
         });
         match placement {
-            DrawPlacement::MenuRow(_) | DrawPlacement::MenuHeader(_) => {
+            DrawPlacement::IndicatorRow(_) | DrawPlacement::GroupRow(_) => {
                 Column::with_children(instance_views).into()
             }
             DrawPlacement::PanelItem | DrawPlacement::Handle(_) => {

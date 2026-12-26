@@ -8,9 +8,7 @@ use std::borrow::Cow;
 
 use sottomano_surfaces::{
     icon_catalog::drawable_icon_catalog::IconCatalog,
-    indicator_group_identity::{
-        IndicatorGroupFamily, IndicatorGroupIdentity, IndicatorGroupInstance,
-    },
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupInstance, IndicatorGroupKey},
 };
 use sottomano_system_readings::desktop_windows_apps::{
     app_launch_history::LaunchTracker,
@@ -68,8 +66,8 @@ impl Default for ApplicationsMenu {
 
 impl ApplicationsMenu {
     #[must_use]
-    pub fn frequent_identity() -> IndicatorGroupIdentity {
-        IndicatorGroupIdentity {
+    pub fn frequent_group_key() -> IndicatorGroupKey {
+        IndicatorGroupKey {
             family: IndicatorGroupFamily::AppLaunchers,
             instance: IndicatorGroupInstance::Durable(Cow::Borrowed(FREQUENT_GROUP_NAME)),
         }

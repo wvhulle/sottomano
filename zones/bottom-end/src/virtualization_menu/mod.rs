@@ -23,7 +23,7 @@ use sottomano_panel_nodes::group_indicators::node_tree::{DrawPlacement, PanelNod
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     hover_cards::{IndicatorKey, hover_card_body::shown_hover_card::HoverCard},
-    indicator_group_identity::{IndicatorGroupFamily, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, NodeName},
 };
 use sottomano_toml_config::Config;
 

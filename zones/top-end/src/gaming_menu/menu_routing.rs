@@ -10,7 +10,8 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     hover_cards::{IndicatorKey, hover_card_body::shown_hover_card::HoverCard},
     icon_catalog::drawable_icon_catalog::IconCatalog,
-    indicator_group_identity::{IndicatorGroupFamily, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, NodeName},
+    menu_handles::node_key::NodeKey,
 };
 use sottomano_toml_config::Config;
 
@@ -63,7 +64,7 @@ impl PanelNode for GamingMenu {
         _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, GamingMenuMessage> {
         let place = match placement {
-            DrawPlacement::MenuRow(layout) => DrawPlacement::MenuHeader(layout),
+            DrawPlacement::IndicatorRow(layout) => DrawPlacement::GroupRow(layout),
             other_place => other_place,
         };
         let downloads = match self.steam_downloads_group.presence() {
@@ -89,7 +90,7 @@ impl PanelNode for GamingMenu {
             DrawPlacement::PanelItem | DrawPlacement::Handle(_) => {
                 Row::with_children(groups).align_y(Alignment::Center).into()
             }
-            DrawPlacement::MenuRow(_) | DrawPlacement::MenuHeader(_) => {
+            DrawPlacement::IndicatorRow(_) | DrawPlacement::GroupRow(_) => {
                 Column::with_children(groups).into()
             }
         }
@@ -160,32 +161,40 @@ impl GamingMenu {
         clock: Clock,
         layout: MenuRowLayout,
         from_parent: GamingMenuFromParent<'node>,
+        open_submenus: &[NodeKey],
     ) -> Vec<CascadeGroup<'node, GamingMenuMessage>> {
         let downloads = match self.steam_downloads_group.presence() {
             Presence::Listed => vec![
-                CascadeGroup {
-                    identity: self.steam_downloads_group.state.identity.clone(),
-                    header: self.steam_downloads_group.view(
+                CascadeGroup::with_rows_when_open(
+                    self.steam_downloads_group.state.key.clone(),
+                    self.steam_downloads_group.view(
                         config,
                         clock,
-                        DrawPlacement::MenuHeader(layout),
+                        DrawPlacement::GroupRow(layout),
                         (),
                         (),
                     ),
-                    rows: self.steam_downloads_group.rows_view(config, clock, layout),
-                }
+                    open_submenus,
+                    || self.steam_downloads_group.rows_view(config, clock, layout),
+                )
                 .map(GamingMenuMessage::SteamDownloads),
             ],
             Presence::Unlisted => Vec::new(),
         };
         self.gamepad_group
-            .cascade_groups(config, clock, layout)
+            .cascade_groups(config, clock, layout, open_submenus)
             .into_iter()
             .map(|group| group.map(GamingMenuMessage::Gamepad))
             .chain(downloads)
             .chain(
                 self.steam_games_group
-                    .cascade_groups(config, clock, from_parent.icon_catalog, layout)
+                    .cascade_groups(
+                        config,
+                        clock,
+                        from_parent.icon_catalog,
+                        layout,
+                        open_submenus,
+                    )
                     .into_iter()
                     .map(|group| group.map(GamingMenuMessage::SteamGames)),
             )

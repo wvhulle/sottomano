@@ -11,7 +11,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::hover_card_body::shown_hover_card::HoverCard,
-    indicator_group_identity::NodeName,
+    indicator_group_key::NodeName,
     notification_toasts::ongoing_toast::moment_text,
     shell_theme::{
         engaged_looks::status_glyph,
@@ -105,7 +105,7 @@ impl PanelNode for ScheduledShutdownRow {
             None => SCHEDULED_SHUTDOWN_NAME,
         };
         match placement {
-            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
+            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
                 MenuRowContent::new(title)
                     .icon(move |engagement| {
                         icon_view(config, SCHEDULED_SHUTDOWN_LOOK.engaged_as(engagement))

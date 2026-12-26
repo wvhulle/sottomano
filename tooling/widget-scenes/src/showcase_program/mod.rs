@@ -25,7 +25,7 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     hover_cards::HoverCardHost,
     icon_catalog::{drawable_icon_catalog::IconCatalog, favicons::Favicons},
-    indicator_group_identity::IndicatorGroupIdentity,
+    indicator_group_key::IndicatorGroupKey,
     notification_toasts::{
         NotificationLayer,
         toast_messages::{NotificationMessage, ToastPreferenceMessage},
@@ -170,7 +170,7 @@ impl ShowcaseState {
             GroupShown::OnPanel => group
                 .shown_families()
                 .into_iter()
-                .map(IndicatorGroupIdentity::sole)
+                .map(IndicatorGroupKey::sole)
                 .collect(),
             GroupShown::PinnedFrom {
                 group: pinned_group,

@@ -41,7 +41,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::latest_source_value::{CommandOutcome, LatestSourceValue},
-    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{Source, screen_brightness_color::clightd_backlight::Backlight};
@@ -76,11 +76,11 @@ impl From<NodeStateMessage> for MonitorMessage {
 
 impl Default for MonitorGroup {
     fn default() -> Self {
-        let state = GroupState::from(IndicatorGroupIdentity::sole(IndicatorGroupFamily::Monitor));
+        let state = GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::Monitor));
         Self {
             system_bus: BusLink::Connecting,
             backlights: LatestSourceValue::default(),
-            backlight_sliders: BacklightSliders::new(state.identity.clone()),
+            backlight_sliders: BacklightSliders::new(state.key.clone()),
             auto_brightness: AutoBrightnessSwitch {
                 session_bus: BusLink::Connecting,
                 system_bus: BusLink::Connecting,
@@ -139,7 +139,7 @@ impl MonitorGroup {
                     .view(
                         config,
                         clock,
-                        DrawPlacement::MenuRow(layout),
+                        DrawPlacement::IndicatorRow(layout),
                         (),
                         &self.state,
                     )
@@ -250,7 +250,7 @@ impl PanelNode for MonitorGroup {
         }
 
         match placement {
-            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => self
+            DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => self
                 .gestures(config, from_parent)
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())

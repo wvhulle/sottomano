@@ -10,7 +10,7 @@ use sottomano_shell_themes::{
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
-    indicator_group_identity::NodeName,
+    indicator_group_key::NodeName,
 };
 use sottomano_system_readings::screen_brightness_color::solar_switch_schedule::ColorMode;
 use sottomano_toml_config::Config;

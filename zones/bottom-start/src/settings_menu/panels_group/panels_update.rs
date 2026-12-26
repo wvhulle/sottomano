@@ -23,7 +23,7 @@ use sottomano_surfaces::{
 use sottomano_toml_config::Config;
 
 use super::{PanelsGroup, PanelsMessage};
-use crate::settings_menu::settings_group_header::{settings_group_header, settings_panel_strip};
+use crate::settings_menu::settings_group_row::{settings_group_row, settings_panel_strip};
 
 impl PanelsGroup {
     fn saved_framing_overrides(&self) -> Task<PanelsMessage> {
@@ -138,8 +138,8 @@ impl PanelNode for PanelsGroup {
         _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, PanelsMessage> {
         match placement {
-            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => {
-                settings_group_header(
+            DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => {
+                settings_group_row(
                     config,
                     layout,
                     &self.name(),

@@ -8,7 +8,7 @@ use iced::Element;
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     hover_cards::hover_card_body::shown_hover_card::HoverCard,
-    indicator_group_identity::NodeName,
+    indicator_group_key::NodeName,
     shell_theme::{
         engaged_looks::{glyph_looks, status_glyph},
         menu_row_metrics::menu_metrics,
@@ -83,7 +83,7 @@ impl PanelNode for SettingSliderRow {
         parent_state: Self::ParentState<'node>,
     ) -> Element<'node, SliderRowMessage> {
         match placement {
-            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => self
+            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => self
                 .gestures(config, from_parent)
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())

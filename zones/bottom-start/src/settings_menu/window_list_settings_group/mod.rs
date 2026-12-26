@@ -24,7 +24,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::hover_card_body::shown_hover_card::HoverCard,
-    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
     window_list::{
         WindowRowLayout, WindowTitleLength, window_preferences::WindowPreferenceMessage,
         workspace_window_rows::WindowList,
@@ -32,7 +32,7 @@ use sottomano_surfaces::{
 };
 use sottomano_toml_config::Config;
 
-use crate::settings_menu::settings_group_header::{settings_group_header, settings_panel_strip};
+use crate::settings_menu::settings_group_row::{settings_group_row, settings_panel_strip};
 
 const WINDOW_ROW_LAYOUT_NAME: &str = "Group windows by directory";
 const WINDOW_TITLE_LENGTH_NAME: &str = "Cap window titles";
@@ -58,7 +58,7 @@ pub struct WindowListSettingsGroup {
 
 impl Default for WindowListSettingsGroup {
     fn default() -> Self {
-        let state = GroupState::from(IndicatorGroupIdentity::sole(
+        let state = GroupState::from(IndicatorGroupKey::sole(
             IndicatorGroupFamily::WindowListSettings,
         ));
         let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
@@ -99,7 +99,7 @@ impl WindowListSettingsGroup {
         layout: MenuRowLayout,
         window_list: &WindowList,
     ) -> Vec<MenuItem<'node, WindowListSettingsMessage>> {
-        let place = DrawPlacement::MenuRow(layout);
+        let place = DrawPlacement::IndicatorRow(layout);
         vec![
             self.window_row_layout.state.menu_item(
                 self.window_row_layout
@@ -255,8 +255,8 @@ impl PanelNode for WindowListSettingsGroup {
         _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, WindowListSettingsMessage> {
         match placement {
-            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => {
-                settings_group_header(
+            DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => {
+                settings_group_row(
                     config,
                     layout,
                     &self.name(),

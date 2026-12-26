@@ -24,7 +24,7 @@ use sottomano_surfaces::{
         hover_card_body::shown_hover_card::{AlertWatch, HoverCard},
         latest_source_value::LatestSourceValue,
     },
-    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
@@ -101,9 +101,7 @@ fn any_live(livenesses: impl IntoIterator<Item = Liveness>) -> bool {
 
 impl Default for MemoryBoardGroup {
     fn default() -> Self {
-        let state = GroupState::from(IndicatorGroupIdentity::sole(
-            IndicatorGroupFamily::MemoryBoard,
-        ));
+        let state = GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::MemoryBoard));
         let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
         Self {
             system_bus: BusLink::Connecting,
@@ -155,7 +153,7 @@ impl MemoryBoardGroup {
             hardware,
             config,
             clock,
-            DrawPlacement::MenuRow(layout),
+            DrawPlacement::IndicatorRow(layout),
             |_row_state| true,
             |row_state: &IndicatorState, element| row_state.menu_item(element, &self.state),
         )
@@ -321,7 +319,7 @@ impl PanelNode for MemoryBoardGroup {
         }
 
         match placement {
-            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
+            DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config))
                     .value(self.memory_usage.value_view(config, clock))

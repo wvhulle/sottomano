@@ -8,7 +8,7 @@ use sottomano_surfaces::{
         latest_source_value::LatestSourceValue,
         value_cells::{LabeledValue, ValueCell},
     },
-    indicator_group_identity::IndicatorGroupFamily,
+    indicator_group_key::IndicatorGroupFamily,
 };
 use sottomano_system_commands::{
     flatpak_sandboxes::stop_flatpak_instance, sink_write_errors::GuestPowerError,

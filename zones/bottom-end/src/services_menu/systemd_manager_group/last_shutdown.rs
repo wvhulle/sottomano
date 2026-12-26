@@ -22,7 +22,7 @@ use sottomano_surfaces::{
         latest_source_value::LatestSourceValue,
         value_cells::ValueCell,
     },
-    indicator_group_identity::NodeName,
+    indicator_group_key::NodeName,
     localized_text::localized_durations::duration_text,
     shell_theme::{
         alert_recovery::ShownLook, engaged_looks::status_glyph, menu_row_metrics::menu_metrics,
@@ -165,7 +165,7 @@ impl PanelNode for LastShutdownRow {
 
         let look = self.state.recovery.shown_look(self.status_look(), clock);
         match placement {
-            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => self
+            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => self
                 .gestures(config, ())
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())

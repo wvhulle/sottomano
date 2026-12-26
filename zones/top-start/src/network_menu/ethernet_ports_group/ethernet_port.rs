@@ -23,7 +23,7 @@ use sottomano_surfaces::{
         },
         latest_source_value::LatestSourceValue,
     },
-    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
@@ -141,7 +141,7 @@ impl EthernetPortGroup {
         marking: PortMarking,
         system_bus: &BusLink<SystemBus>,
     ) -> Self {
-        let state = GroupState::from(IndicatorGroupIdentity::durable(
+        let state = GroupState::from(IndicatorGroupKey::durable(
             IndicatorGroupFamily::EthernetPorts,
             port.name.clone(),
         ));
@@ -262,7 +262,7 @@ impl EthernetPortGroup {
             readings,
             config,
             clock,
-            DrawPlacement::MenuRow(layout),
+            DrawPlacement::IndicatorRow(layout),
             |_| true,
             |row_state: &IndicatorState, element| row_state.menu_item(element, &self.state),
         )
@@ -373,7 +373,7 @@ impl PanelNode for EthernetPortGroup {
         }
 
         match placement {
-            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
+            DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name.to_string())
                     .icon(move |_engagement| icon_view(config))
                     .value(self.headline_view(

@@ -26,7 +26,7 @@ use sottomano_surfaces::{
         hover_card_body::shown_hover_card::{AlertWatch, HoverCard},
         latest_source_value::LatestSourceValue,
     },
-    indicator_group_identity::{IndicatorGroupIdentity, NodeName},
+    indicator_group_key::{IndicatorGroupKey, NodeName},
     shell_theme::{
         menu_row_metrics::menu_metrics,
         status_look::{Activity, StatusLook},
@@ -94,11 +94,11 @@ impl DiskDriveCard {
     #[must_use]
     pub fn new(
         disk: KernelDevice,
-        identity: IndicatorGroupIdentity,
+        group_key: IndicatorGroupKey,
         name: NodeName,
         occupancy_source: DiskSpaceOccupancySource,
     ) -> Self {
-        let state = GroupState::from(identity);
+        let state = GroupState::from(group_key);
         let row_state = |name: NodeName| IndicatorState::from(state.row_key(&name));
         Self {
             disk,
@@ -158,7 +158,7 @@ impl DiskDriveCard {
         self.placed_rows(
             config,
             clock,
-            DrawPlacement::MenuRow(layout),
+            DrawPlacement::IndicatorRow(layout),
             |_row_state| true,
             |row_state: &IndicatorState, element| row_state.menu_item(element, &self.state),
         )
@@ -374,7 +374,7 @@ impl PanelNode for DiskDriveCard {
         _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, DiskDriveMessage> {
         match placement {
-            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
+            DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name.to_string())
                     .icon(move |_engagement| self.icon_view(config))
                     .value(DiskSpace::value_view(config, &self.space))

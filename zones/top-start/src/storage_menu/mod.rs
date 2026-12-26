@@ -4,7 +4,7 @@ use sottomano_surfaces::{
         IndicatorKey, hover_card_body::shown_hover_card::HoverCard,
         latest_source_value::LatestSourceValue,
     },
-    indicator_group_identity::{IndicatorGroupFamily, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, NodeName},
 };
 use sottomano_system_readings::disk_storage::block_filesystem_mounts::BlockFilesystemDiscoverySource;
 use sottomano_toml_config::Config;
@@ -31,18 +31,18 @@ pub struct StorageMenu {
 impl StorageMenu {
     #[must_use]
     pub fn card(&self, key: &IndicatorKey, config: &Config, clock: Clock) -> Option<HoverCard> {
-        let identity = &key.group;
+        let group_key = &key.group;
         let row = &NodeName::Named(key.name.clone());
-        match identity.family {
+        match group_key.family {
             IndicatorGroupFamily::StorageSpace => {
                 self.storage_space_group
-                    .card(&self.block_discovery, identity, row, config, clock)
+                    .card(&self.block_discovery, group_key, row, config, clock)
             }
-            IndicatorGroupFamily::PhysicalDrive => {
-                self.physical_drive_group.card(identity, row, config, clock)
-            }
+            IndicatorGroupFamily::PhysicalDrive => self
+                .physical_drive_group
+                .card(group_key, row, config, clock),
             IndicatorGroupFamily::PortableDevice => {
-                self.mtp_device_group.card(identity, row, config, clock)
+                self.mtp_device_group.card(group_key, row, config, clock)
             }
             _ => None,
         }

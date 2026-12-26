@@ -6,7 +6,7 @@ use sottomano_pipewire_session::{
     fixture_changes::{FixtureCapture, FixtureCaptureSource, running_capture},
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
+    background_runtime::clock::Clock, indicator_group_key::IndicatorGroupFamily,
 };
 use sottomano_system_ids::ProcessId;
 use sottomano_toml_config::{Config, screen_edges::Position};

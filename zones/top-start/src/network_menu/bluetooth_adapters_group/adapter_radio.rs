@@ -15,7 +15,7 @@ use sottomano_surfaces::{
         input_report_sections::{KernelErrorListing, KernelErrorSpan, ListedKernelError},
         value_cells::LabeledValue,
     },
-    indicator_group_identity::NodeName,
+    indicator_group_key::NodeName,
     localized_text::localized_quantities::Quantity,
     shell_theme::{
         engaged_looks::status_glyph,
@@ -147,7 +147,7 @@ impl PanelNode for AdapterRadio {
         parent_state: Self::ParentState<'node>,
     ) -> Element<'node, NodeStateMessage> {
         match placement {
-            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
+            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| Self::icon_view(config, from_parent, clock))
                     .value(Self::value_view(config, from_parent, clock))

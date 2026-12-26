@@ -31,7 +31,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::latest_source_value::LatestSourceValue,
-    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::qemu_virtual_machines::running_virtual_machines::VirtualMachinesReadout;
@@ -75,7 +75,7 @@ impl Default for VirtualMachinesGroup {
             readout: LatestSourceValue::default(),
             machines: BTreeMap::new(),
             restored: RestoredStates::default(),
-            state: GroupState::from(IndicatorGroupIdentity::sole(
+            state: GroupState::from(IndicatorGroupKey::sole(
                 IndicatorGroupFamily::VirtualMachines,
             )),
         }
@@ -135,7 +135,7 @@ impl VirtualMachinesGroup {
                         .view(
                             config,
                             clock,
-                            DrawPlacement::MenuRow(layout),
+                            DrawPlacement::IndicatorRow(layout),
                             &self.readout,
                             &self.state,
                         )
@@ -189,7 +189,7 @@ impl PanelNode for VirtualMachinesGroup {
         }
 
         match placement {
-            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
+            DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config))
                     .value(self.headline_view(config))

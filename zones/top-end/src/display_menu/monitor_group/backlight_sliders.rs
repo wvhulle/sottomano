@@ -16,7 +16,7 @@ use sottomano_panel_nodes::group_indicators::{
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     hover_cards::{IndicatorKey, hover_card_body::shown_hover_card::AlertWatch},
-    indicator_group_identity::{IndicatorGroupIdentity, NodeName},
+    indicator_group_key::{IndicatorGroupKey, NodeName},
 };
 use sottomano_system_commands::screen_brightness_color::clightd_backlight_writes;
 use sottomano_system_readings::{
@@ -30,7 +30,7 @@ use super::backlight::{self, BacklightFromParent, BacklightMessage, BacklightSli
 const PERCENT: RangeInclusive<f32> = 0.0..=100.0;
 
 pub struct BacklightSliders {
-    pub group: IndicatorGroupIdentity,
+    pub group: IndicatorGroupKey,
     pub sliders: BTreeMap<String, BacklightSlider>,
     pub restored: RestoredStates,
     pub session_bus: BusLink<SessionBus>,
@@ -60,7 +60,7 @@ fn instance_message(
 
 impl BacklightSliders {
     #[must_use]
-    pub fn new(group: IndicatorGroupIdentity) -> Self {
+    pub fn new(group: IndicatorGroupKey) -> Self {
         Self {
             group,
             sliders: BTreeMap::new(),
@@ -207,7 +207,7 @@ impl BacklightSliders {
                         .view(
                             config,
                             clock,
-                            DrawPlacement::MenuRow(layout),
+                            DrawPlacement::IndicatorRow(layout),
                             input,
                             group_state,
                         )
@@ -233,13 +233,13 @@ impl PanelNode for BacklightSliders {
         parent_state: Self::ParentState<'node>,
     ) -> Element<'node, BacklightSlidersMessage> {
         match placement {
-            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => {
+            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => {
                 Column::with_children(self.sliders.iter().map(|(serial, backlight)| {
                     backlight
                         .view(
                             config,
                             clock,
-                            DrawPlacement::MenuRow(layout),
+                            DrawPlacement::IndicatorRow(layout),
                             from_parent,
                             parent_state,
                         )

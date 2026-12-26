@@ -4,7 +4,7 @@ use sottomano_surfaces::{
     hover_cards::{
         hover_card_body::shown_hover_card::HoverCard, latest_source_value::LatestSourceValue,
     },
-    indicator_group_identity::NodeName,
+    indicator_group_key::NodeName,
 };
 use sottomano_system_readings::cpu_memory_compute::pci_gpu_samples::GpuDiscoverySource;
 use sottomano_toml_config::Config;

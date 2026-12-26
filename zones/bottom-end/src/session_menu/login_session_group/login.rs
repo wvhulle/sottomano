@@ -23,7 +23,7 @@ use sottomano_surfaces::{
         latest_source_value::LatestSourceValue,
         value_cells::{LabeledValue, ValueCell},
     },
-    indicator_group_identity::NodeName,
+    indicator_group_key::NodeName,
     localized_text::localized_time::LocalizedTimeFormat,
     shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_text},
 };
@@ -177,7 +177,7 @@ impl PanelNode for LoginRow {
         }
 
         match placement {
-            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
+            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config))
                     .value(value_view(config, from_parent))

@@ -25,12 +25,12 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::hover_card_body::shown_hover_card::HoverCard,
-    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
 };
 use sottomano_toml_config::Config;
 
 use self::launcher_options::{CategoryAppOrder, OpenAppListing};
-use crate::settings_menu::settings_group_header::{settings_group_header, settings_panel_strip};
+use crate::settings_menu::settings_group_row::{settings_group_row, settings_panel_strip};
 
 pub mod launcher_options;
 
@@ -62,7 +62,7 @@ pub struct LauncherSettingsGroup {
 
 impl Default for LauncherSettingsGroup {
     fn default() -> Self {
-        let state = GroupState::from(IndicatorGroupIdentity::sole(
+        let state = GroupState::from(IndicatorGroupKey::sole(
             IndicatorGroupFamily::LauncherSettings,
         ));
         let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
@@ -117,7 +117,7 @@ impl LauncherSettingsGroup {
         clock: Clock,
         layout: MenuRowLayout,
     ) -> Vec<MenuItem<'node, LauncherSettingsMessage>> {
-        let place = DrawPlacement::MenuRow(layout);
+        let place = DrawPlacement::IndicatorRow(layout);
         vec![
             self.hide_open_apps.state.menu_item(
                 self.hide_open_apps
@@ -261,8 +261,8 @@ impl PanelNode for LauncherSettingsGroup {
         _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, LauncherSettingsMessage> {
         match placement {
-            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => {
-                settings_group_header(
+            DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => {
+                settings_group_row(
                     config,
                     layout,
                     &self.name(),

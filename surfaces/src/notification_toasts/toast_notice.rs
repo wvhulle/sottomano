@@ -5,7 +5,7 @@ use sottomano_toml_config::{
 
 use crate::{
     glyph_icons::icon_glyph::IconGlyph,
-    indicator_group_identity::IndicatorGroupFamily,
+    indicator_group_key::IndicatorGroupFamily,
     notification_toasts::{ongoing_toast::ToastActionButton, toast_body::ToastBody},
 };
 

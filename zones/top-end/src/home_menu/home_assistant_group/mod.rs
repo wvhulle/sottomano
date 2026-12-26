@@ -1,5 +1,7 @@
 use sottomano_panel_nodes::group_indicators::node_tree::{BusLink, NodeValue};
-use sottomano_surfaces::background_runtime::background_work::source_subscription;
+use sottomano_surfaces::{
+    background_runtime::background_work::source_subscription, menu_handles::node_key::NodeKey,
+};
 use sottomano_system_readings::{
     Source, home_assistant_entities::LabelledHomeSource,
     system_protocol_clients::dbus_desktop_buses::SystemBus,
@@ -31,7 +33,7 @@ use sottomano_surfaces::{
         IndicatorKey, hover_card_body::shown_hover_card::HoverCard,
         latest_source_value::LatestSourceValue,
     },
-    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
     shell_theme::{
         engaged_looks::{glyph_looks, status_glyph},
         menu_row_metrics::menu_metrics,
@@ -86,9 +88,7 @@ impl HomeAssistantGroup {
             area_groups: BTreeMap::new(),
             restored: RestoredStates::default(),
             system_bus: BusLink::default(),
-            state: GroupState::from(IndicatorGroupIdentity::sole(
-                IndicatorGroupFamily::HomeAssistant,
-            )),
+            state: GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::HomeAssistant)),
         }
     }
 
@@ -221,11 +221,12 @@ impl HomeAssistantGroup {
         config: &'node Config,
         clock: Clock,
         layout: MenuRowLayout,
+        open_submenus: &[NodeKey],
     ) -> Vec<CascadeGroup<'node, HomeAssistantMessage>> {
         if self.area_groups.is_empty() {
             return vec![CascadeGroup {
-                identity: self.state.identity.clone(),
-                header: self.view(config, clock, DrawPlacement::MenuHeader(layout), (), ()),
+                key: self.state.key.clone(),
+                group_row: self.view(config, clock, DrawPlacement::GroupRow(layout), (), ()),
                 rows: Vec::new(),
             }];
         }
@@ -233,17 +234,18 @@ impl HomeAssistantGroup {
             .iter()
             .map(|(placement, area_group)| {
                 let placement = placement.clone();
-                CascadeGroup {
-                    identity: area_group.state.identity.clone(),
-                    header: area_group.view(
+                CascadeGroup::with_rows_when_open(
+                    area_group.state.key.clone(),
+                    area_group.view(
                         config,
                         clock,
-                        DrawPlacement::MenuHeader(layout),
+                        DrawPlacement::GroupRow(layout),
                         &self.home,
                         (),
                     ),
-                    rows: area_group.rows_view(config, clock, layout, &self.home),
-                }
+                    open_submenus,
+                    || area_group.rows_view(config, clock, layout, &self.home),
+                )
                 .map(move |message| HomeAssistantMessage::Area(placement.clone(), message))
             })
             .collect()
@@ -251,12 +253,12 @@ impl HomeAssistantGroup {
 
     #[must_use]
     pub fn card(&self, key: &IndicatorKey, config: &Config, clock: Clock) -> Option<HoverCard> {
-        if key.group == self.state.identity {
+        if key.group == self.state.key {
             return Some(self.server_card(config, clock));
         }
         self.area_groups
             .values()
-            .find(|area_group| area_group.state.identity == key.group)
+            .find(|area_group| area_group.state.key == key.group)
             .and_then(|area_group| {
                 area_group.card(
                     config,
@@ -313,7 +315,7 @@ impl PanelNode for HomeAssistantGroup {
     ) -> Element<'node, HomeAssistantMessage> {
         let icon_size = config.theme.font.icon_size_px;
         match placement {
-            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
+            DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => MenuRow::new(
                 MenuRowContent::new(IndicatorGroupFamily::HomeAssistant.title())
                     .icon(glyph_looks(server_glyph(), self.status_look(), icon_size))
                     .value(self.headline_view(config))

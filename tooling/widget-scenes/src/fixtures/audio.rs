@@ -5,7 +5,7 @@ use sottomano_pipewire_session::{
     fixture_changes::{FixtureChannel, FixtureDevice, default_device, measured_peaks},
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
+    background_runtime::clock::Clock, indicator_group_key::IndicatorGroupFamily,
 };
 use sottomano_toml_config::{Config, screen_edges::Position};
 use sottomano_top_end_zone::{

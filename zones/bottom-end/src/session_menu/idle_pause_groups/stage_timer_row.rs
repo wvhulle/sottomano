@@ -15,7 +15,7 @@ use sottomano_panel_nodes::group_indicators::{
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     hover_cards::hover_card_body::shown_hover_card::HoverCard,
-    indicator_group_identity::NodeName,
+    indicator_group_key::NodeName,
     shell_theme::{engaged_looks::status_glyph, menu_row_metrics::menu_metrics},
 };
 use sottomano_system_readings::login_session_presence::idle_session_actions::IdleAction;
@@ -56,7 +56,7 @@ impl PanelNode for StageTimerRow {
     ) -> Element<'node, StageTimerMessage> {
         let control = &from_parent.pauses[self.stage].timer.control;
         match placement {
-            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => {
+            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => {
                 let stage_look =
                     from_parent.stage_look(self.stage, control.shown_status_look(config));
                 self.gestures(config, from_parent)

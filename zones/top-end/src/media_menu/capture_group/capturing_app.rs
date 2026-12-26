@@ -19,7 +19,7 @@ use sottomano_surfaces::{
         hover_card_body::{SectionBody, dictionary_table, shown_hover_card::HoverCard},
         value_cells::LabeledValue,
     },
-    indicator_group_identity::NodeName,
+    indicator_group_key::NodeName,
     localized_text::localized_durations::duration_text,
     shell_theme::{menu_row_metrics::menu_metrics, status_look::StatusLook},
 };
@@ -124,7 +124,7 @@ impl PanelNode for CapturingApp {
     ) -> Element<'node, CapturingAppMessage> {
         let window_capture = self.window_capture(readings);
         match placement {
-            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => self
+            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => self
                 .gestures(config, readings)
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name.to_string())

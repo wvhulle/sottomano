@@ -74,7 +74,7 @@ where
                     let submenu_contents = SubmenuContents::from(&submenu);
                     let MenuSubmenu {
                         key,
-                        header,
+                        opening_row: header,
                         entries,
                         ..
                     } = submenu;

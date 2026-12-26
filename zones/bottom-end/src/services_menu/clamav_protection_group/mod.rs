@@ -32,7 +32,7 @@ use sottomano_surfaces::{
     hover_cards::{
         hover_card_body::shown_hover_card::AlertWatch, latest_source_value::LatestSourceValue,
     },
-    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
     shell_theme::{menu_row_metrics::menu_metrics, status_look::StatusLook},
 };
 use sottomano_system_readings::{
@@ -96,7 +96,7 @@ impl From<NodeStateMessage> for ClamavProtectionMessage {
 
 impl Default for ClamavProtectionGroup {
     fn default() -> Self {
-        let state = GroupState::from(IndicatorGroupIdentity::sole(
+        let state = GroupState::from(IndicatorGroupKey::sole(
             IndicatorGroupFamily::ClamavProtection,
         ));
         let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
@@ -185,7 +185,7 @@ impl ClamavProtectionGroup {
         self.placed_rows(
             config,
             clock,
-            DrawPlacement::MenuRow(layout),
+            DrawPlacement::IndicatorRow(layout),
             |row_state: &IndicatorState, element| row_state.menu_item(element, &self.state),
         )
     }
@@ -281,7 +281,7 @@ impl PanelNode for ClamavProtectionGroup {
         _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, ClamavProtectionMessage> {
         match placement {
-            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
+            DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| ClamavProtectionGroup::icon_view(config))
                     .value(self.headline_view(

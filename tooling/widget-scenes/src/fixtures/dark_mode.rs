@@ -3,7 +3,7 @@ use sottomano_panel_nodes::{
     group_indicators::toggle_control::ToggleMessage, group_menus::group_menu_state::GroupMenuTopic,
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
+    background_runtime::clock::Clock, indicator_group_key::IndicatorGroupFamily,
 };
 use sottomano_system_readings::screen_brightness_color::{
     solar_switch_schedule::ColorMode, umbra_dark_mode::DarkMode,

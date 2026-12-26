@@ -17,7 +17,7 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::weather_icons::WeatherIcon,
     hover_cards::hover_card_body::shown_hover_card::HoverCard,
-    indicator_group_identity::NodeName,
+    indicator_group_key::NodeName,
     localized_text::localized_durations::signed_duration_text,
     shell_theme::{engaged_looks::status_glyph, menu_row_metrics::menu_metrics},
 };
@@ -81,7 +81,7 @@ impl PanelNode for OffsetSlider {
         parent_state: Self::ParentState<'node>,
     ) -> Element<'node, OffsetSliderMessage> {
         match placement {
-            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => self
+            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => self
                 .gestures(config, ())
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())

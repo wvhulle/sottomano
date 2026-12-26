@@ -22,7 +22,7 @@ use sottomano_surfaces::{
     hover_cards::{
         hover_card_body::shown_hover_card::HoverCard, latest_source_value::LatestSourceValue,
     },
-    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
@@ -124,7 +124,7 @@ impl BluetoothAdapterGroup {
         naming: AdapterNaming,
         system_bus: &BusLink<SystemBus>,
     ) -> Self {
-        let state = GroupState::from(IndicatorGroupIdentity::durable(
+        let state = GroupState::from(IndicatorGroupKey::durable(
             IndicatorGroupFamily::BluetoothAdapters,
             adapter.controller_name.clone(),
         ));
@@ -257,7 +257,7 @@ impl BluetoothAdapterGroup {
             config,
             clock,
             from_parent,
-            DrawPlacement::MenuRow(layout),
+            DrawPlacement::IndicatorRow(layout),
             |_| true,
             |row_state: &IndicatorState, element| row_state.menu_item(element, &self.state),
         )
@@ -352,7 +352,7 @@ impl PanelNode for BluetoothAdapterGroup {
         }
 
         match placement {
-            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
+            DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name.to_string())
                     .icon(move |_engagement| icon_view(config))
                     .value(self.headline_view(

@@ -11,7 +11,7 @@ use sottomano_surfaces::{
         IndicatorKey, hover_card_body::shown_hover_card::HoverCard,
         latest_source_value::LatestSourceValue,
     },
-    indicator_group_identity::NodeName,
+    indicator_group_key::NodeName,
     window_list::window_sounds::WindowSounds,
 };
 use sottomano_system_readings::{
@@ -64,15 +64,15 @@ impl MediaMenu {
     ) -> Option<HoverCard> {
         let row = NodeName::Named(key.name.clone());
         match &key.group {
-            group if *group == self.audio_group.state.identity => {
+            group if *group == self.audio_group.state.key => {
                 self.audio_group
                     .card(config, clock, &row, &self.audio_session.graph)
             }
-            group if *group == self.capture_group.state.identity => {
+            group if *group == self.capture_group.state.key => {
                 self.capture_group
                     .card(config, clock, &row, self.capture_readings())
             }
-            group if *group == self.voice_dictation_group.state.identity => {
+            group if *group == self.voice_dictation_group.state.key => {
                 self.voice_dictation_group.card(config, clock, &row)
             }
             group => self

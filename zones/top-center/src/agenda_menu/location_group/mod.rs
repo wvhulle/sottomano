@@ -24,7 +24,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::latest_source_value::LatestSourceValue,
-    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{Source, system_protocol_clients::dbus_desktop_buses::SystemBus};
@@ -69,7 +69,7 @@ impl From<NodeStateMessage> for LocationMessage {
 
 impl Default for LocationGroup {
     fn default() -> Self {
-        let state = GroupState::from(IndicatorGroupIdentity::sole(IndicatorGroupFamily::Location));
+        let state = GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::Location));
         let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
         Self {
             system_bus: BusLink::Connecting,
@@ -110,7 +110,7 @@ impl LocationGroup {
                         .view(
                             config,
                             clock,
-                            DrawPlacement::MenuRow(layout),
+                            DrawPlacement::IndicatorRow(layout),
                             input,
                             &self.state,
                         )
@@ -124,7 +124,7 @@ impl LocationGroup {
                         .view(
                             config,
                             clock,
-                            DrawPlacement::MenuRow(layout),
+                            DrawPlacement::IndicatorRow(layout),
                             input,
                             &self.state,
                         )
@@ -138,7 +138,7 @@ impl LocationGroup {
                         .view(
                             config,
                             clock,
-                            DrawPlacement::MenuRow(layout),
+                            DrawPlacement::IndicatorRow(layout),
                             input,
                             &self.state,
                         )
@@ -152,7 +152,7 @@ impl LocationGroup {
                         .view(
                             config,
                             clock,
-                            DrawPlacement::MenuRow(layout),
+                            DrawPlacement::IndicatorRow(layout),
                             input,
                             &self.state,
                         )
@@ -166,7 +166,7 @@ impl LocationGroup {
                         .view(
                             config,
                             clock,
-                            DrawPlacement::MenuRow(layout),
+                            DrawPlacement::IndicatorRow(layout),
                             input,
                             &self.state,
                         )
@@ -278,7 +278,7 @@ impl PanelNode for LocationGroup {
         }
 
         match placement {
-            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
+            DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config))
                     .toggles(self.state.toggles(config, [])),

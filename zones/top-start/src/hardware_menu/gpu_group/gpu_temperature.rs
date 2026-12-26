@@ -20,7 +20,7 @@ use sottomano_surfaces::{
         },
         value_cells::LabeledValue,
     },
-    indicator_group_identity::NodeName,
+    indicator_group_key::NodeName,
     localized_text::localized_quantities::Quantity,
     notification_toasts::ongoing_toast::SeverityToast,
     shell_theme::{
@@ -147,7 +147,7 @@ impl PanelNode for GpuTemperature {
         }
 
         match placement {
-            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
+            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| {
                         icon_view(config, from_parent, &self.state.indicator, clock)

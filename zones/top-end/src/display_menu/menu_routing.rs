@@ -12,7 +12,8 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     hover_cards::{IndicatorKey, hover_card_body::shown_hover_card::HoverCard},
-    indicator_group_identity::{IndicatorGroupFamily, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, NodeName},
+    menu_handles::node_key::NodeKey,
 };
 use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SystemBus;
 use sottomano_toml_config::Config;
@@ -99,8 +100,8 @@ impl PanelNode for DisplayMenu {
             ]
         };
         match placement {
-            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => {
-                Column::with_children(groups_at(DrawPlacement::MenuHeader(layout))).into()
+            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => {
+                Column::with_children(groups_at(DrawPlacement::GroupRow(layout))).into()
             }
             DrawPlacement::PanelItem => row(groups_at(DrawPlacement::PanelItem))
                 .align_y(Alignment::Center)
@@ -187,63 +188,59 @@ impl DisplayMenu {
         clock: Clock,
         outputs: &'node HashMap<String, OutputInfo>,
         layout: MenuRowLayout,
+        open_submenus: &[NodeKey],
     ) -> Vec<CascadeGroup<'node, DisplayMenuMessage>> {
         iter::once(
-            CascadeGroup {
-                identity: self.monitor_group.state.identity.clone(),
-                header: self.monitor_group.view(
+            CascadeGroup::with_rows_when_open(
+                self.monitor_group.state.key.clone(),
+                self.monitor_group.view(
                     config,
                     clock,
-                    DrawPlacement::MenuHeader(layout),
+                    DrawPlacement::GroupRow(layout),
                     outputs,
                     (),
                 ),
-                rows: self.monitor_group.rows_view(config, clock, outputs, layout),
-            }
+                open_submenus,
+                || self.monitor_group.rows_view(config, clock, outputs, layout),
+            )
             .map(DisplayMenuMessage::Monitor),
         )
         .chain(iter::once(
-            CascadeGroup {
-                identity: self.dark_mode_group.state.identity.clone(),
-                header: self.dark_mode_group.view(
-                    config,
-                    clock,
-                    DrawPlacement::MenuHeader(layout),
-                    (),
-                    (),
-                ),
-                rows: self.dark_mode_group.rows_view(config, clock, layout),
-            }
+            CascadeGroup::with_rows_when_open(
+                self.dark_mode_group.state.key.clone(),
+                self.dark_mode_group
+                    .view(config, clock, DrawPlacement::GroupRow(layout), (), ()),
+                open_submenus,
+                || self.dark_mode_group.rows_view(config, clock, layout),
+            )
             .map(DisplayMenuMessage::DarkMode),
         ))
         .chain(iter::once(
-            CascadeGroup {
-                identity: self.color_temperature_group.state.identity.clone(),
-                header: self.color_temperature_group.view(
+            CascadeGroup::with_rows_when_open(
+                self.color_temperature_group.state.key.clone(),
+                self.color_temperature_group.view(
                     config,
                     clock,
-                    DrawPlacement::MenuHeader(layout),
+                    DrawPlacement::GroupRow(layout),
                     (),
                     (),
                 ),
-                rows: self
-                    .color_temperature_group
-                    .rows_view(config, clock, layout),
-            }
+                open_submenus,
+                || {
+                    self.color_temperature_group
+                        .rows_view(config, clock, layout)
+                },
+            )
             .map(DisplayMenuMessage::ColorTemperature),
         ))
         .chain(iter::once(
-            CascadeGroup {
-                identity: self.wallpaper_group.state.identity.clone(),
-                header: self.wallpaper_group.view(
-                    config,
-                    clock,
-                    DrawPlacement::MenuHeader(layout),
-                    (),
-                    (),
-                ),
-                rows: self.wallpaper_group.rows_view(config, clock, layout),
-            }
+            CascadeGroup::with_rows_when_open(
+                self.wallpaper_group.state.key.clone(),
+                self.wallpaper_group
+                    .view(config, clock, DrawPlacement::GroupRow(layout), (), ()),
+                open_submenus,
+                || self.wallpaper_group.rows_view(config, clock, layout),
+            )
             .map(DisplayMenuMessage::Wallpaper),
         ))
         .collect()

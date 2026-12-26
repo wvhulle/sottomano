@@ -22,7 +22,7 @@ use sottomano_surfaces::{
         keyed_record_table::{ColumnHeading, TableRecord},
         value_cells::{LabeledValue, ValueCell},
     },
-    indicator_group_identity::NodeName,
+    indicator_group_key::NodeName,
     localized_text::localized_durations::duration_text,
     shell_theme::{
         alert_recovery::ShownLook, engaged_looks::status_glyph, menu_row_metrics::menu_metrics,
@@ -304,7 +304,7 @@ impl PanelNode for DailyTotals {
             .recovery
             .shown_look(totals.look(), clock);
         match placement {
-            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
+            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config, look))
                     .value(value_view(config, totals, look))

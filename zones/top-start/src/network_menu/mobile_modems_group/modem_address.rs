@@ -14,7 +14,7 @@ use sottomano_surfaces::{
         hover_card_body::{SectionBody, dictionary_table, shown_hover_card::HoverCard},
         value_cells::LabeledValue,
     },
-    indicator_group_identity::NodeName,
+    indicator_group_key::NodeName,
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::network_connectivity::{
@@ -73,7 +73,7 @@ impl PanelNode for ModemAddress {
         parent_state: Self::ParentState<'node>,
     ) -> Element<'node, NodeStateMessage> {
         match placement {
-            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
+            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| self.icon_view(config))
                     .toggles(self.state.toggles(config)),

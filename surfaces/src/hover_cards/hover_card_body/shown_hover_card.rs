@@ -7,7 +7,7 @@ use sottomano_toml_config::severity::Severity;
 use super::Section;
 use crate::{
     hover_cards::{HoverTarget, IndicatorKey, MouseGesture, PinnedBreadcrumb, PressAction},
-    indicator_group_identity::NodeName,
+    indicator_group_key::NodeName,
     menu_handles::menu_pins::GroupMenuPin,
 };
 

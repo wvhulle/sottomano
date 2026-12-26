@@ -5,7 +5,7 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock, hover_cards::latest_source_value::LatestSourceValue,
-    indicator_group_identity::NodeName,
+    indicator_group_key::NodeName,
 };
 use sottomano_system_readings::host_machine_identity::udev_hardware_identity::HostHardwareSource;
 use sottomano_toml_config::Config;

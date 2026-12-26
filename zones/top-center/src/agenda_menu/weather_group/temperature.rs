@@ -19,7 +19,7 @@ use sottomano_surfaces::{
         latest_source_value::LatestSourceValue,
         value_cells::{LabeledValue, ValueCell},
     },
-    indicator_group_identity::NodeName,
+    indicator_group_key::NodeName,
     localized_text::{localized_quantities::Quantity, localized_time::LocalizedTimeFormat},
     shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_figures},
 };
@@ -161,7 +161,7 @@ impl PanelNode for OutsideTemperature {
         parent_state: Self::ParentState<'node>,
     ) -> Element<'node, OutsideTemperatureMessage> {
         match placement {
-            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
+            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| self.icon_view(config))
                     .value(self.value_view(config))

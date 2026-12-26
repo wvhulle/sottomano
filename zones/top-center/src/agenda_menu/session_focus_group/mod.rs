@@ -26,7 +26,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
     shell_theme::menu_row_metrics::menu_metrics,
 };
 pub use sottomano_system_readings::login_session_presence::focus_time_ledger::FocusSignal;
@@ -104,9 +104,7 @@ impl SessionFocusGroup {
     pub fn started_at(config: &FocusSessionConfig, clock: Clock) -> Self {
         let tracker = FocusTracker::started_at(clock.utc());
         let daily_totals = DailyTotalsGauge::new(&tracker.ledger.accounted(config), clock.utc());
-        let state = GroupState::from(IndicatorGroupIdentity::sole(
-            IndicatorGroupFamily::SessionFocus,
-        ));
+        let state = GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::SessionFocus));
         let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
         let toasting_state = |name| ToastingState {
             indicator: row_state(name),
@@ -148,7 +146,7 @@ impl SessionFocusGroup {
                     .view(
                         config,
                         clock,
-                        DrawPlacement::MenuRow(layout),
+                        DrawPlacement::IndicatorRow(layout),
                         input,
                         &self.state,
                     )
@@ -160,7 +158,7 @@ impl SessionFocusGroup {
                     .view(
                         config,
                         clock,
-                        DrawPlacement::MenuRow(layout),
+                        DrawPlacement::IndicatorRow(layout),
                         input,
                         &self.state,
                     )
@@ -172,7 +170,7 @@ impl SessionFocusGroup {
                     .view(
                         config,
                         clock,
-                        DrawPlacement::MenuRow(layout),
+                        DrawPlacement::IndicatorRow(layout),
                         input,
                         &self.state,
                     )
@@ -230,7 +228,7 @@ impl PanelNode for SessionFocusGroup {
     ) -> Element<'node, SessionFocusMessage> {
         let focus_state = &self.focus_state;
         match placement {
-            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
+            DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| SessionFocusGroup::icon_view(config))
                     .value(FocusSessionRun::value_view(config, focus_state, clock))

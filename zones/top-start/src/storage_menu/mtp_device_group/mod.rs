@@ -22,7 +22,8 @@ use sottomano_surfaces::{
     hover_cards::{
         hover_card_body::shown_hover_card::HoverCard, latest_source_value::LatestSourceValue,
     },
-    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
+    menu_handles::node_key::NodeKey,
     notification_toasts::membership_changes::{MemberBaseline, membership_changes},
 };
 use sottomano_system_readings::{
@@ -39,8 +40,8 @@ use self::portable_device_card::{PortableDeviceCard, PortableDeviceMessage};
 mod device_storage;
 mod portable_device_card;
 
-fn device_group_identity(device: &PortableMediaDevice) -> IndicatorGroupIdentity {
-    IndicatorGroupIdentity::durable(
+fn device_group_identity(device: &PortableMediaDevice) -> IndicatorGroupKey {
+    IndicatorGroupKey::durable(
         IndicatorGroupFamily::PortableDevice,
         device.instance_key.clone(),
     )
@@ -169,22 +170,24 @@ impl MtpDeviceGroup {
         config: &'node Config,
         clock: Clock,
         layout: MenuRowLayout,
+        open_submenus: &[NodeKey],
     ) -> Vec<CascadeGroup<'node, MtpDeviceMessage>> {
         self.cards
             .values()
             .map(|card| {
                 let instance_key = card.device.instance_key.clone();
-                CascadeGroup {
-                    identity: card.state.identity.clone(),
-                    header: card.view(
+                CascadeGroup::with_rows_when_open(
+                    card.state.key.clone(),
+                    card.view(
                         config,
                         clock,
-                        DrawPlacement::MenuHeader(layout),
+                        DrawPlacement::GroupRow(layout),
                         &self.portable_devices,
                         (),
                     ),
-                    rows: card.rows_view(&self.portable_devices, config, clock, layout),
-                }
+                    open_submenus,
+                    || card.rows_view(&self.portable_devices, config, clock, layout),
+                )
                 .map(move |message| MtpDeviceMessage::Instance(instance_key.clone(), message))
             })
             .collect()
@@ -193,7 +196,7 @@ impl MtpDeviceGroup {
     #[must_use]
     pub fn card(
         &self,
-        identity: &IndicatorGroupIdentity,
+        group_key: &IndicatorGroupKey,
         row: &NodeName,
         config: &Config,
         clock: Clock,
@@ -201,7 +204,7 @@ impl MtpDeviceGroup {
         match self
             .cards
             .values()
-            .find(|card| card.state.identity == *identity)
+            .find(|card| card.state.key == *group_key)
         {
             Some(card) => card.card(&self.portable_devices, config, clock, row),
             None => None,
@@ -223,7 +226,7 @@ impl PanelNode for MtpDeviceGroup {
         _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, MtpDeviceMessage> {
         let layout = match placement {
-            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => layout,
+            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => layout,
             DrawPlacement::PanelItem => {
                 return Row::with_children(self.cards.values().map(|card| {
                     let instance_key = card.device.instance_key.clone();
@@ -245,7 +248,7 @@ impl PanelNode for MtpDeviceGroup {
             card.view(
                 config,
                 clock,
-                DrawPlacement::MenuHeader(layout),
+                DrawPlacement::GroupRow(layout),
                 &self.portable_devices,
                 (),
             )

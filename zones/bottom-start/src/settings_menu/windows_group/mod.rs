@@ -29,7 +29,7 @@ use sottomano_panel_nodes::{
 };
 use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
-    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
 };
 use sottomano_system_commands::compositor_rule_files::{
     CompositorRulesFile, RulesSaveError, SaveStep,
@@ -139,7 +139,7 @@ impl WindowsGroup {
     #[must_use]
     pub fn new(rules_file: CompositorRulesFile) -> Self {
         let defaults = CompositorStyling::default();
-        let state = GroupState::from(IndicatorGroupIdentity::sole(IndicatorGroupFamily::Windows));
+        let state = GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::Windows));
         let slider_row = |slider: SliderControl| SettingSliderRow {
             state: IndicatorState::from(state.row_key(&NodeName::Named(slider.name.clone()))),
             slider,

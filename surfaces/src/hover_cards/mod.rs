@@ -33,7 +33,7 @@ use crate::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    indicator_group_identity::{IndicatorGroupIdentity, NodeName},
+    indicator_group_key::{IndicatorGroupKey, NodeName},
     menu_handles::{
         menu_pins::{GroupMenuPin, PanelPin},
         node_key::NodeKey,
@@ -43,7 +43,7 @@ use crate::{
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct IndicatorKey {
-    pub group: IndicatorGroupIdentity,
+    pub group: IndicatorGroupKey,
     pub name: Cow<'static, str>,
 }
 
@@ -76,7 +76,7 @@ impl HoverTarget {
             HoverTarget::Node(node) => Some(node.clone()),
             HoverTarget::PinnedOnPanel(panel_pin) => Some(match &panel_pin.entry {
                 GroupMenuPin::Item(indicator_key) => NodeKey::Row(indicator_key.clone()),
-                GroupMenuPin::Group(group_identity) => NodeKey::Group(group_identity.clone()),
+                GroupMenuPin::Group(group_key) => NodeKey::Group(group_key.clone()),
             }),
             HoverTarget::Window(_)
             | HoverTarget::Workspace(_)
@@ -107,17 +107,17 @@ impl HoverTarget {
     }
 
     #[must_use]
-    pub fn headline_group(&self) -> Option<&IndicatorGroupIdentity> {
+    pub fn headline_group(&self) -> Option<&IndicatorGroupKey> {
         match self {
             HoverTarget::Node(node) => match node {
-                NodeKey::Group(group_identity) => Some(group_identity),
+                NodeKey::Group(group_key) => Some(group_key),
                 NodeKey::Menu(_)
                 | NodeKey::Row(_)
                 | NodeKey::Section { .. }
                 | NodeKey::MenuItem(_) => None,
             },
             HoverTarget::PinnedOnPanel(panel_pin) => match &panel_pin.entry {
-                GroupMenuPin::Group(group_identity) => Some(group_identity),
+                GroupMenuPin::Group(group_key) => Some(group_key),
                 GroupMenuPin::Item(_) => None,
             },
             HoverTarget::Window(_)

@@ -14,7 +14,7 @@ use sottomano_surfaces::{
         latest_source_value::LatestSourceValue,
     },
     icon_catalog::drawable_icon_catalog::{DrawableIcon, DrawableIconSources, ShownIcon},
-    indicator_group_identity::NodeName,
+    indicator_group_key::NodeName,
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
@@ -186,7 +186,7 @@ impl PanelNode for TrayItemRow {
         }
 
         match placement {
-            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => self
+            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => self
                 .gestures(config, from_parent)
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(Self::item_row_name(from_parent.item).to_string())

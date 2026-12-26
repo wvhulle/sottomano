@@ -28,7 +28,7 @@ use sottomano_surfaces::{
     background_runtime::{clock::Clock, sqlite_singleton_flag},
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::hover_card_body::shown_hover_card::HoverCard,
-    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
 };
 use sottomano_toml_config::Config;
 
@@ -70,7 +70,7 @@ pub struct PanelsGroup {
 
 impl Default for PanelsGroup {
     fn default() -> Self {
-        let state = GroupState::from(IndicatorGroupIdentity::sole(IndicatorGroupFamily::Panels));
+        let state = GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::Panels));
         let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
         let float_offset = SliderControl::new(
             "Float offset",
@@ -197,7 +197,7 @@ impl PanelsGroup {
         clock: Clock,
         layout: MenuRowLayout,
     ) -> Vec<MenuItem<'node, PanelsMessage>> {
-        let place = DrawPlacement::MenuRow(layout);
+        let place = DrawPlacement::IndicatorRow(layout);
         self.layer
             .rows_view(config, clock, layout, &self.state)
             .into_iter()

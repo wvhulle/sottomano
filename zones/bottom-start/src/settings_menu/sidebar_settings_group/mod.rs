@@ -26,7 +26,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::hover_card_body::shown_hover_card::HoverCard,
-    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
     workspace_switcher::{
         empty_workspace_folding::EmptyWorkspaces,
         switcher_state::{WorkspaceSwitcher, WorkspaceSwitcherMessage, WorkspacesPlacement},
@@ -34,7 +34,7 @@ use sottomano_surfaces::{
 };
 use sottomano_toml_config::Config;
 
-use crate::settings_menu::settings_group_header::{settings_group_header, settings_panel_strip};
+use crate::settings_menu::settings_group_row::{settings_group_row, settings_panel_strip};
 
 const WORKSPACES_SIDEBAR_NAME: &str = "Workspaces sidebar";
 const AUTO_COLLAPSE_NAME: &str = "Auto-collapse unused workspaces";
@@ -62,7 +62,7 @@ pub struct SidebarSettingsGroup {
 
 impl Default for SidebarSettingsGroup {
     fn default() -> Self {
-        let state = GroupState::from(IndicatorGroupIdentity::sole(
+        let state = GroupState::from(IndicatorGroupKey::sole(
             IndicatorGroupFamily::SidebarSettings,
         ));
         let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
@@ -104,7 +104,7 @@ impl SidebarSettingsGroup {
         layout: MenuRowLayout,
         workspace_switcher: &WorkspaceSwitcher,
     ) -> Vec<MenuItem<'node, SidebarSettingsMessage>> {
-        let place = DrawPlacement::MenuRow(layout);
+        let place = DrawPlacement::IndicatorRow(layout);
         let layer_rows = match workspace_switcher.placement {
             WorkspacesPlacement::Sidebar => {
                 self.layer.rows_view(config, clock, layout, &self.state)
@@ -283,8 +283,8 @@ impl PanelNode for SidebarSettingsGroup {
         _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, SidebarSettingsMessage> {
         match placement {
-            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => {
-                settings_group_header(
+            DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => {
+                settings_group_row(
                     config,
                     layout,
                     &self.name(),

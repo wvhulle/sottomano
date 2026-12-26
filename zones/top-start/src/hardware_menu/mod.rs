@@ -5,7 +5,7 @@ use sottomano_surfaces::{
         IndicatorKey, hover_card_body::shown_hover_card::HoverCard,
         latest_source_value::LatestSourceValue,
     },
-    indicator_group_identity::{IndicatorGroupFamily, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, NodeName},
 };
 use sottomano_system_readings::{
     host_machine_identity::udev_hardware_identity::HostHardwareSource,
@@ -49,9 +49,9 @@ impl Default for HardwareMenu {
 impl HardwareMenu {
     #[must_use]
     pub fn card(&self, key: &IndicatorKey, config: &Config, clock: Clock) -> Option<HoverCard> {
-        let identity = &key.group;
+        let group_key = &key.group;
         let row = &NodeName::Named(key.name.clone());
-        match identity.family {
+        match group_key.family {
             IndicatorGroupFamily::Power => self.power_group.card(config, clock, row),
             IndicatorGroupFamily::Compute => {
                 self.compute_group
@@ -61,7 +61,7 @@ impl HardwareMenu {
                 self.memory_board_group
                     .card(&self.host_hardware, config, clock, row)
             }
-            IndicatorGroupFamily::Gpu => self.gpu_group.card(identity, row, config, clock),
+            IndicatorGroupFamily::Gpu => self.gpu_group.card(group_key, row, config, clock),
             _ => None,
         }
     }

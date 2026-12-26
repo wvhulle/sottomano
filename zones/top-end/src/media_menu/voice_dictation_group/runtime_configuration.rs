@@ -20,7 +20,7 @@ use sottomano_surfaces::{
         hover_card_body::{SectionBody, dictionary_table, shown_hover_card::HoverCard},
         value_cells::{LabeledValue, ValueCell},
     },
-    indicator_group_identity::NodeName,
+    indicator_group_key::NodeName,
     localized_text::localized_quantities::{DisplayUnit, Quantity},
     shell_theme::menu_row_metrics::menu_metrics,
 };
@@ -87,7 +87,7 @@ impl PanelNode for RuntimeConfiguration {
         }
 
         match placement {
-            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
+            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config))
                     .value(value_view(config, from_parent))

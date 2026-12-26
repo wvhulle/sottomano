@@ -188,12 +188,12 @@ pub enum IndicatorGroupInstance {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct IndicatorGroupIdentity {
+pub struct IndicatorGroupKey {
     pub family: IndicatorGroupFamily,
     pub instance: IndicatorGroupInstance,
 }
 
-impl IndicatorGroupIdentity {
+impl IndicatorGroupKey {
     #[must_use]
     pub const fn sole(family: IndicatorGroupFamily) -> Self {
         Self {

@@ -24,7 +24,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::hover_card_body::shown_hover_card::HoverCard,
-    indicator_group_identity::NodeName,
+    indicator_group_key::NodeName,
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_toml_config::Config;
@@ -109,7 +109,7 @@ fn toggle_row_view<'node, Message: Clone + From<NodeStateMessage> + 'static>(
     let icon_view = move || IconGlyph::from(glyph).view(config.theme.font.icon_size_px, text_color);
     let value_view = gestures.power_glyph().view(config);
     match place {
-        DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => gestures
+        DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => gestures
             .menu_row(MenuRow::new(
                 MenuRowContent::new(name)
                     .icon(move |_engagement| icon_view())

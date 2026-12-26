@@ -39,7 +39,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
         weather_icons::WeatherIcon,
     },
-    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
@@ -97,7 +97,7 @@ impl From<NodeStateMessage> for DarkModeMessage {
 impl DarkModeGroup {
     #[must_use]
     pub fn new(clock: Clock) -> Self {
-        let state = GroupState::from(IndicatorGroupIdentity::sole(IndicatorGroupFamily::DarkMode));
+        let state = GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::DarkMode));
         let row_state = |name: NodeName| IndicatorState::from(state.row_key(&name));
         let sunrise_slider = new_offset_slider("Sunrise offset", WeatherIcon::Sunrise);
         let sunset_slider = new_offset_slider("Sunset offset", WeatherIcon::Sunset);
@@ -152,7 +152,7 @@ impl DarkModeGroup {
         clock: Clock,
         layout: MenuRowLayout,
     ) -> Vec<MenuItem<'node, DarkModeMessage>> {
-        let place = DrawPlacement::MenuRow(layout);
+        let place = DrawPlacement::IndicatorRow(layout);
         let color_mode_row = self.color_mode.state.menu_item(
             self.color_mode
                 .view(config, clock, place, (), &self.state)
@@ -335,7 +335,7 @@ impl PanelNode for DarkModeGroup {
         }
 
         match placement {
-            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
+            DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config))
                     .toggles(self.state.toggles(config, [])),

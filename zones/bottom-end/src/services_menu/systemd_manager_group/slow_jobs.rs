@@ -32,7 +32,7 @@ use sottomano_surfaces::{
         latest_source_value::LatestSourceValue,
         value_cells::ValueCell,
     },
-    indicator_group_identity::NodeName,
+    indicator_group_key::NodeName,
     localized_text::{localized_durations::duration_text, localized_time::LocalizedTimeFormat},
     notification_toasts::{
         ongoing_toast::{OngoingToast, moment_text},
@@ -225,7 +225,7 @@ impl PanelNode for SlowJobsRow {
             .recovery
             .shown_look(self.status_look(), clock);
         match placement {
-            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => self
+            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => self
                 .gestures(config, ())
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())

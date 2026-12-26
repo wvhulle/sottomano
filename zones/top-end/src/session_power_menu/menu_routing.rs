@@ -16,7 +16,8 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{IndicatorKey, hover_card_body::shown_hover_card::HoverCard},
-    indicator_group_identity::NodeName,
+    indicator_group_key::NodeName,
+    menu_handles::node_key::NodeKey,
 };
 use sottomano_system_readings::login_session_presence::{
     logind_action_permissions::{self, Permissions},
@@ -51,6 +52,7 @@ impl SessionPowerMenu {
         clock: Clock,
         layout: MenuRowLayout,
         idle_chain: ResolvedIdleChain,
+        open_submenus: &[NodeKey],
     ) -> Vec<CascadeGroup<'node, SessionPowerMenuMessage>> {
         let readings = self.readings(idle_chain);
         self.family_groups
@@ -63,17 +65,12 @@ impl SessionPowerMenu {
             })
             .map(|group| {
                 let family = group.family;
-                CascadeGroup {
-                    identity: group.state.identity.clone(),
-                    header: group.view(
-                        config,
-                        clock,
-                        DrawPlacement::MenuHeader(layout),
-                        readings,
-                        (),
-                    ),
-                    rows: group.rows_view(config, clock, layout, readings),
-                }
+                CascadeGroup::with_rows_when_open(
+                    group.state.key.clone(),
+                    group.view(config, clock, DrawPlacement::GroupRow(layout), readings, ()),
+                    open_submenus,
+                    || group.rows_view(config, clock, layout, readings),
+                )
                 .map(move |message| SessionPowerMenuMessage::Family(family, message))
             })
             .collect()
@@ -90,7 +87,7 @@ impl SessionPowerMenu {
         let group = self
             .family_groups
             .iter()
-            .find(|group| group.state.identity == key.group)?;
+            .find(|group| group.state.key == key.group)?;
         group.card(
             config,
             clock,
@@ -147,8 +144,8 @@ impl PanelNode for SessionPowerMenu {
             })
         };
         match placement {
-            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => {
-                Column::with_children(groups_at(DrawPlacement::MenuHeader(layout))).into()
+            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => {
+                Column::with_children(groups_at(DrawPlacement::GroupRow(layout))).into()
             }
             DrawPlacement::PanelItem => row(groups_at(DrawPlacement::PanelItem))
                 .align_y(Alignment::Center)

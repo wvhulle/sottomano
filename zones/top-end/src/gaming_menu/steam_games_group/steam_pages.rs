@@ -18,7 +18,7 @@ use sottomano_surfaces::{
         hover_card_body::{Section, SectionBody, dictionary_table, shown_hover_card::HoverCard},
         value_cells::{LabeledValue, ValueCell},
     },
-    indicator_group_identity::NodeName,
+    indicator_group_key::NodeName,
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_commands::steam_client_pages::SteamClientPage;
@@ -99,7 +99,7 @@ impl PanelNode for SteamPageLinkRow {
         parent_state: Self::ParentState<'node>,
     ) -> Element<'node, PageLinkMessage> {
         match placement {
-            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => self
+            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => self
                 .gestures(config, ())
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())

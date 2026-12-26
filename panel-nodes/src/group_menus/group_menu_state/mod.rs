@@ -12,7 +12,7 @@ use sottomano_surfaces::{
         background_work::logged_failure_task, clock::Clock, sqlite_singleton_flag,
     },
     hover_cards::IndicatorKey,
-    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
     menu_handles::node_key::NodeKey,
 };
 use sottomano_toml_config::Config;
@@ -50,7 +50,7 @@ pub enum GroupMenuMessage {
         indicator: IndicatorKey,
     },
     Expansion {
-        group: IndicatorGroupIdentity,
+        group: IndicatorGroupKey,
         expansion: IndicatorGroupExpansionMessage,
     },
     Appearance(AppearanceMessage),
@@ -65,7 +65,7 @@ pub enum GroupMenuMessage {
 
 impl GroupMenuMessage {
     #[must_use]
-    pub fn expand_group(group: IndicatorGroupIdentity) -> Self {
+    pub fn expand_group(group: IndicatorGroupKey) -> Self {
         GroupMenuMessage::Expansion {
             group,
             expansion: IndicatorGroupExpansionMessage::Expand,
@@ -130,12 +130,11 @@ pub struct NodeStates {
 
 impl Default for NodeStates {
     fn default() -> Self {
-        let settings_state =
-            GroupState::from(IndicatorGroupIdentity::sole(IndicatorGroupFamily::Menus));
+        let settings_state = GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::Menus));
         Self {
             layer: LayerAppearanceControls::new(ShellLayer::Menus, &settings_state),
             settings_state,
-            behaviour_state: GroupState::from(IndicatorGroupIdentity::sole(
+            behaviour_state: GroupState::from(IndicatorGroupKey::sole(
                 IndicatorGroupFamily::GroupMenuBehaviour,
             )),
             expansions: GroupExpansions::default(),
@@ -288,7 +287,7 @@ impl NodeStates {
             .iter()
             .rev()
             .find_map(|node| match node {
-                NodeKey::Group(identity) => Some(MenuFocus::Group(identity.clone())),
+                NodeKey::Group(group_key) => Some(MenuFocus::Group(group_key.clone())),
                 NodeKey::Menu(_)
                 | NodeKey::Row(_)
                 | NodeKey::Section { .. }

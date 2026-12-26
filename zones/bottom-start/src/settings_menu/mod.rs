@@ -6,7 +6,7 @@ pub mod notification_popups_group;
 pub mod notification_sounds_group;
 pub mod panels_group;
 pub mod screen_edge_group;
-pub mod settings_group_header;
+pub mod settings_group_row;
 pub mod sidebar_settings_group;
 pub mod theme_group;
 pub mod tooltips_group;
@@ -19,7 +19,7 @@ use sottomano_shell_themes::theme_overrides::{LayerOverrides, ShellOverrides};
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     hover_cards::IndicatorKey,
-    indicator_group_identity::{IndicatorGroupFamily, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, NodeName},
     window_list::workspace_window_rows::WindowList,
     workspace_switcher::switcher_state::WorkspaceSwitcher,
 };

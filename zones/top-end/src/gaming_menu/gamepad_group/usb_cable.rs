@@ -20,7 +20,7 @@ use sottomano_surfaces::{
         },
         value_cells::LabeledValue,
     },
-    indicator_group_identity::NodeName,
+    indicator_group_key::NodeName,
     shell_theme::{
         engaged_looks::status_glyph,
         menu_row_metrics::menu_metrics,
@@ -137,7 +137,7 @@ impl PanelNode for UsbCableRow {
             }
         };
         match placement {
-            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => {
+            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => {
                 let menu_row = MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
                         .icon(move |engagement| {

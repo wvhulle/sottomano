@@ -20,7 +20,7 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::hover_card_body::shown_hover_card::HoverCard,
-    indicator_group_identity::NodeName,
+    indicator_group_key::NodeName,
     notification_toasts::toast_messages::{NotificationMessage, ToastPreferenceMessage},
     shell_theme::{
         engaged_looks::status_glyph, menu_row_metrics::menu_metrics, status_look::StatusLook,
@@ -79,7 +79,7 @@ impl PanelNode for AlertSoundSwitch {
         let gestures = self.gestures(config, from_parent);
         let value: Element<'node, AlertSoundMessage> = gestures.power_glyph().view(config);
         match placement {
-            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => gestures
+            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => gestures
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
                         .icon(move |_engagement| icon_view(config, from_parent.alert_sound))

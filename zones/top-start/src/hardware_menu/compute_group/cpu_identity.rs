@@ -18,7 +18,7 @@ use sottomano_surfaces::{
         latest_source_value::LatestSourceValue,
         vendor_logo::VendorLogo,
     },
-    indicator_group_identity::NodeName,
+    indicator_group_key::NodeName,
     shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_text},
 };
 use sottomano_system_readings::host_machine_identity::udev_hardware_identity::{
@@ -99,7 +99,7 @@ impl PanelNode for CpuIdentity {
         parent_state: Self::ParentState<'node>,
     ) -> Element<'node, CpuIdentityMessage> {
         match placement {
-            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
+            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| Self::icon_view(hardware, config))
                     .value(Self::value_view(hardware, config))

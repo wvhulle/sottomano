@@ -21,7 +21,7 @@ use sottomano_surfaces::{
         hover_card_body::shown_hover_card::{AlertWatch, HoverCard},
         latest_source_value::LatestSourceValue,
     },
-    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
@@ -95,7 +95,7 @@ impl From<NodeStateMessage> for PowerMessage {
 
 impl Default for PowerGroup {
     fn default() -> Self {
-        let state = GroupState::from(IndicatorGroupIdentity::sole(IndicatorGroupFamily::Power));
+        let state = GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::Power));
         let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
         let watched_state = |name| ToastingState {
             indicator: row_state(name),
@@ -184,7 +184,7 @@ impl PowerGroup {
         self.placed_rows(
             config,
             clock,
-            DrawPlacement::MenuRow(layout),
+            DrawPlacement::IndicatorRow(layout),
             |_row_state| true,
             |row_state: &IndicatorState, element| row_state.menu_item(element, &self.state),
         )
@@ -304,7 +304,7 @@ impl PanelNode for PowerGroup {
         _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, PowerMessage> {
         match placement {
-            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
+            DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| self.icon_view(config))
                     .value(self.headline_view(config, clock, placement))

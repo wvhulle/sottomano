@@ -25,7 +25,7 @@ use sottomano_surfaces::{
         },
         latest_source_value::LatestSourceValue,
     },
-    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
     shell_theme::{
         engaged_looks::status_glyph,
         menu_row_metrics::menu_metrics,
@@ -88,7 +88,7 @@ impl PanelNode for DiscoveryFailureRow {
         }
 
         match placement {
-            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
+            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |engagement| icon_view(config, FAILED_LOOK.engaged_as(engagement)))
                     .value(failure_marker(config, FAILED_LOOK))
@@ -149,7 +149,7 @@ impl From<NodeStateMessage> for DiscoveryMessage {
 
 impl Default for DiscoveryGroup {
     fn default() -> Self {
-        let state = GroupState::from(IndicatorGroupIdentity::durable(
+        let state = GroupState::from(IndicatorGroupKey::durable(
             IndicatorGroupFamily::Gamepad,
             CONTROLLER_DISCOVERY_GROUP,
         ));
@@ -185,7 +185,7 @@ impl DiscoveryGroup {
                     .view(
                         config,
                         clock,
-                        DrawPlacement::MenuRow(layout),
+                        DrawPlacement::IndicatorRow(layout),
                         discovery,
                         &self.state,
                     )
@@ -216,7 +216,7 @@ impl PanelNode for DiscoveryGroup {
         let place = placement;
 
         match place {
-            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
+            DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config))
                     .value(failure_marker(config, FAILED_LOOK))

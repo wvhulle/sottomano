@@ -29,7 +29,7 @@ use sottomano_surfaces::{
         latest_source_value::LatestSourceValue,
         value_cells::ValueCell,
     },
-    indicator_group_identity::NodeName,
+    indicator_group_key::NodeName,
     localized_text::localized_time::LocalizedTimeFormat,
     notification_toasts::ongoing_toast::{SeverityToast, ToastActionButton},
     shell_theme::{
@@ -212,7 +212,7 @@ impl PanelNode for FirmwareUpgrades {
             });
         let look = self.state.indicator.recovery.shown_look(look, clock);
         match placement {
-            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => self
+            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => self
                 .gestures(config, from_parent)
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())

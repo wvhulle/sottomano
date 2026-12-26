@@ -13,7 +13,7 @@ use sottomano_surfaces::{
     hover_cards::{
         hover_card_body::shown_hover_card::HoverCard, latest_source_value::LatestSourceValue,
     },
-    indicator_group_identity::{IndicatorGroupIdentity, NodeName},
+    indicator_group_key::{IndicatorGroupKey, NodeName},
 };
 use sottomano_system_readings::{
     Source,
@@ -33,7 +33,7 @@ use super::{
 
 pub struct ScopedLlamaServers {
     pub scope: SystemdUnitScope,
-    pub identity: IndicatorGroupIdentity,
+    pub key: IndicatorGroupKey,
     pub services: LatestSourceValue<ServiceCommandsSource>,
     pub servers: BTreeMap<String, LlamaServerInstance>,
     pub restored: RestoredStates,
@@ -49,11 +49,11 @@ pub enum ScopedServersMessage {
 
 impl ScopedLlamaServers {
     #[must_use]
-    pub fn new(scope: SystemdUnitScope, identity: IndicatorGroupIdentity) -> Self {
+    pub fn new(scope: SystemdUnitScope, group_key: IndicatorGroupKey) -> Self {
         Self {
             scope_bus: BusLink::Connecting,
             scope,
-            identity,
+            key: group_key,
             services: LatestSourceValue::default(),
             servers: BTreeMap::new(),
             restored: RestoredStates::Unrestored,
@@ -63,7 +63,7 @@ impl ScopedLlamaServers {
     fn adopt_discovered(&mut self) {
         let mut previous = take(&mut self.servers);
         let scope = self.scope;
-        let identity = &self.identity;
+        let group_key = &self.key;
         let restored = &self.restored;
         let scope_bus = &self.scope_bus;
         self.servers = self
@@ -81,7 +81,7 @@ impl ScopedLlamaServers {
                         LlamaServerInstance::new(
                             scope,
                             discovered,
-                            identity,
+                            group_key,
                             restored,
                             scope_bus.clone(),
                         )
@@ -186,9 +186,9 @@ impl PanelNode for ScopedLlamaServers {
         });
         match place {
             DrawPlacement::PanelItem => Row::with_children(rows).align_y(Alignment::Center).into(),
-            DrawPlacement::MenuRow(_) | DrawPlacement::MenuHeader(_) | DrawPlacement::Handle(_) => {
-                Column::with_children(rows).into()
-            }
+            DrawPlacement::IndicatorRow(_)
+            | DrawPlacement::GroupRow(_)
+            | DrawPlacement::Handle(_) => Column::with_children(rows).into(),
         }
     }
 

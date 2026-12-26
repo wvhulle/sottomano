@@ -33,7 +33,7 @@ use sottomano_surfaces::{
         IndicatorKey, hover_card_body::shown_hover_card::AlertWatch,
         latest_source_value::LatestSourceValue,
     },
-    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
     notification_toasts::ongoing_toast::OngoingKey,
     shell_theme::{
         engaged_looks::status_glyph,
@@ -60,7 +60,7 @@ use self::{
 fn unit_toast_key(row_name: Cow<'static, str>, unit_name: String) -> OngoingKey {
     OngoingKey::SampleDetail {
         indicator: IndicatorKey {
-            group: IndicatorGroupIdentity::sole(IndicatorGroupFamily::SystemdManager),
+            group: IndicatorGroupKey::sole(IndicatorGroupFamily::SystemdManager),
             name: row_name,
         },
         detail: Cow::Owned(unit_name),
@@ -102,7 +102,7 @@ impl From<NodeStateMessage> for SystemdManagerMessage {
 
 impl Default for SystemdManagerGroup {
     fn default() -> Self {
-        let state = GroupState::from(IndicatorGroupIdentity::sole(
+        let state = GroupState::from(IndicatorGroupKey::sole(
             IndicatorGroupFamily::SystemdManager,
         ));
         let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
@@ -236,7 +236,7 @@ impl PanelNode for SystemdManagerGroup {
         _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, SystemdManagerMessage> {
         match placement {
-            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
+            DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| self.icon_view(config))
                     .value(Row::new())

@@ -94,7 +94,7 @@ impl PanelNode for IdlePauseGroups {
     ) -> Element<'node, IdlePauseMessage> {
         let look = self.chain_state.headline_state();
         match placement {
-            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
+            DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |engagement| self.icon_view(config, look.engaged_as(engagement)))
                     .toggles(self.state.toggles(config, [])),

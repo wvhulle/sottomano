@@ -6,7 +6,7 @@ use sottomano_panel_nodes::group_menus::group_menu_state::{
     GroupMenuPin, PanelPin, PanelPinDuration, family_topic,
 };
 use sottomano_surfaces::{
-    hover_cards::HoverTarget, indicator_group_identity::IndicatorGroupIdentity,
+    hover_cards::HoverTarget, indicator_group_key::IndicatorGroupKey,
     menu_handles::node_key::NodeKey,
 };
 
@@ -134,7 +134,7 @@ impl<Watcher: FrameWatcher> ScriptedSession<Watcher> {
         }
     }
 
-    fn face_target(&self, group: &IndicatorGroupIdentity) -> HoverTarget {
+    fn face_target(&self, group: &IndicatorGroupKey) -> HoverTarget {
         match &self.scene.shown {
             GroupShown::PinnedFrom {
                 menu,

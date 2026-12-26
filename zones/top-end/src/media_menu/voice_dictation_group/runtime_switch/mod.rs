@@ -18,7 +18,7 @@ use sottomano_panel_nodes::group_indicators::{
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     hover_cards::{MouseGesture, latest_source_value::LatestSourceValue},
-    indicator_group_identity::NodeName,
+    indicator_group_key::NodeName,
     shell_theme::{
         engaged_looks::status_glyph, menu_row_metrics::menu_metrics, status_look::StatusLook,
     },
@@ -104,7 +104,7 @@ impl PanelNode for SpeechRuntime {
         parent_state: Self::ParentState<'node>,
     ) -> Element<'node, SpeechRuntimeMessage> {
         match placement {
-            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => self
+            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => self
                 .gestures(config, from_parent)
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())

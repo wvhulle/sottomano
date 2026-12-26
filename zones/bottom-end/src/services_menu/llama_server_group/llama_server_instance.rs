@@ -15,7 +15,7 @@ use sottomano_surfaces::{
         IndicatorKey, hover_card_body::shown_hover_card::HoverCard,
         latest_source_value::LatestSourceValue,
     },
-    indicator_group_identity::{IndicatorGroupIdentity, NodeName},
+    indicator_group_key::{IndicatorGroupKey, NodeName},
 };
 use sottomano_system_readings::{
     Source,
@@ -68,7 +68,7 @@ impl LlamaServerInstance {
     pub fn new(
         scope: SystemdUnitScope,
         discovered: LlamaServerUnit,
-        identity: &IndicatorGroupIdentity,
+        group_key: &IndicatorGroupKey,
         restored: &RestoredStates,
         scope_bus: BusLink<ScopeBus>,
     ) -> Self {
@@ -79,7 +79,7 @@ impl LlamaServerInstance {
         };
         let row_state = |title: &str| {
             let mut state = IndicatorState::from(IndicatorKey {
-                group: identity.clone(),
+                group: group_key.clone(),
                 name: Cow::Owned(title.to_owned()),
             });
             restored.prepare(&mut state);
@@ -166,7 +166,7 @@ impl LlamaServerInstance {
         self.placed_rows(
             config,
             clock,
-            DrawPlacement::MenuRow(layout),
+            DrawPlacement::IndicatorRow(layout),
             model_cards,
             |row_state: &IndicatorState, element| row_state.menu_item(element, group_state),
             group_state,

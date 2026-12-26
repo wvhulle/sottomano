@@ -1,4 +1,4 @@
-use sottomano_surfaces::indicator_group_identity::NodeName;
+use sottomano_surfaces::indicator_group_key::NodeName;
 use sottomano_system_readings::network_connectivity::interface_bus_attachment::InterfaceAttachment;
 
 #[derive(Debug, Clone, Copy)]

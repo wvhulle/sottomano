@@ -10,7 +10,7 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::Phosphor,
     hover_cards::hover_card_body::shown_hover_card::HoverCard,
-    indicator_group_identity::NodeName,
+    indicator_group_key::NodeName,
     shell_theme::{
         engaged_looks::{glyph_looks, status_glyph},
         menu_row_metrics::menu_metrics,
@@ -99,7 +99,7 @@ impl<Setting: Copy + Into<SwitchPosition>> PanelNode for SettingSwitchRow<Settin
     ) -> Element<'node, SwitchRowMessage> {
         let position: SwitchPosition = from_parent.setting.into();
         match placement {
-            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => self
+            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => self
                 .gestures(config, from_parent)
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name)

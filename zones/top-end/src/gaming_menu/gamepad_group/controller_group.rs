@@ -24,7 +24,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_toml_config::Config;
@@ -78,7 +78,7 @@ fn kernel_link_shown(input: ControllerRowFromParent<'_>) -> bool {
 impl<Family: ControllerFamily> ControllerGroup<Family> {
     #[must_use]
     pub fn new(custody_key: String, name: NodeName, family: Family) -> Self {
-        let state = GroupState::from(IndicatorGroupIdentity::durable(
+        let state = GroupState::from(IndicatorGroupKey::durable(
             IndicatorGroupFamily::Gamepad,
             custody_key,
         ));
@@ -124,7 +124,7 @@ impl<Family: ControllerFamily> ControllerGroup<Family> {
             config,
             clock,
             input,
-            DrawPlacement::MenuRow(layout),
+            DrawPlacement::IndicatorRow(layout),
             RowSelection::Listed,
             |row_state: &IndicatorState, element| row_state.menu_item(element, &self.state),
         )
@@ -298,7 +298,7 @@ impl<Family: ControllerFamily> PanelNode for ControllerGroup<Family> {
         .align_y(Alignment::Center)
         .into();
         match placement {
-            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
+            DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name.to_string())
                     .icon(move |_engagement| icon_view(config))
                     .value(headline)

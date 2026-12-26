@@ -22,7 +22,7 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::icon_glyph::IconGlyph,
     hover_cards::{hover_card_body::Section, latest_source_value::LatestSourceValue},
-    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
     shell_theme::{
         engaged_looks::{glyph_looks, status_glyph},
         menu_row_metrics::menu_metrics,
@@ -152,7 +152,7 @@ impl<Family: ContainerFamily> Default for ContainerFamilyGroup<Family> {
             detail: LatestSourceValue::default(),
             members: BTreeMap::new(),
             restored: RestoredStates::default(),
-            state: GroupState::from(IndicatorGroupIdentity::sole(Family::FAMILY)),
+            state: GroupState::from(IndicatorGroupKey::sole(Family::FAMILY)),
         }
     }
 }
@@ -200,7 +200,7 @@ impl<Family: ContainerFamily> ContainerFamilyGroup<Family> {
                         .view(
                             config,
                             clock,
-                            DrawPlacement::MenuRow(layout),
+                            DrawPlacement::IndicatorRow(layout),
                             self.family_readings(),
                             &self.state,
                         )
@@ -279,7 +279,7 @@ impl<Family: ContainerFamily> PanelNode for ContainerFamilyGroup<Family> {
         _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, ContainerFamilyMessage<Family>> {
         match placement {
-            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
+            DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(glyph_looks(
                         Family::group_glyph(),

@@ -21,7 +21,7 @@ use sottomano_surfaces::{
     hover_cards::{
         hover_card_body::shown_hover_card::HoverCard, latest_source_value::LatestSourceValue,
     },
-    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
     shell_theme::{
         engaged_looks::glyph_looks, menu_row_metrics::menu_metrics, status_look::StatusLook,
     },
@@ -70,7 +70,7 @@ impl AreaGroup {
         Self {
             name: NodeName::Named(Cow::Owned(title)),
             entity_rows: BTreeMap::new(),
-            state: GroupState::from(IndicatorGroupIdentity::durable(
+            state: GroupState::from(IndicatorGroupKey::durable(
                 IndicatorGroupFamily::HomeArea,
                 durable_key,
             )),
@@ -114,7 +114,7 @@ impl AreaGroup {
                         .view(
                             config,
                             clock,
-                            DrawPlacement::MenuRow(layout),
+                            DrawPlacement::IndicatorRow(layout),
                             home,
                             &self.state,
                         )
@@ -178,7 +178,7 @@ impl PanelNode for AreaGroup {
     ) -> Element<'node, AreaMessage> {
         let icon_size = config.theme.font.icon_size_px;
         match placement {
-            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
+            DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name.to_string())
                     .icon(glyph_looks(area_glyph(), StatusLook::default(), icon_size))
                     .toggles(self.state.toggles(config, [])),

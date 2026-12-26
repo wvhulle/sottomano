@@ -36,7 +36,7 @@ use sottomano_surfaces::{
     hover_cards::{
         hover_card_body::shown_hover_card::AlertWatch, latest_source_value::LatestSourceValue,
     },
-    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{Source, weather::open_meteo_pollen::Pollen};
@@ -84,7 +84,7 @@ impl From<NodeStateMessage> for WeatherMessage {
 
 impl Default for WeatherGroup {
     fn default() -> Self {
-        let state = GroupState::from(IndicatorGroupIdentity::sole(IndicatorGroupFamily::Weather));
+        let state = GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::Weather));
         let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
         Self {
             system_bus: BusLink::Connecting,
@@ -109,7 +109,7 @@ impl Default for WeatherGroup {
                 wind: LatestSourceValue::default(),
                 state: row_state(WindSource::NAME),
             },
-            allergen_levels: AllergenLevels::new(state.identity.clone()),
+            allergen_levels: AllergenLevels::new(state.key.clone()),
             pollen_source: PollenSource {
                 state: row_state(PollenForecastSource::NAME),
             },
@@ -217,7 +217,7 @@ impl PanelNode for WeatherGroup {
         }
 
         match placement {
-            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
+            DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config))
                     .value(self.headline_view(

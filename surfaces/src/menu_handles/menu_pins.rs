@@ -1,9 +1,9 @@
 use super::group_menu_topic::GroupMenuTopic;
-use crate::{hover_cards::IndicatorKey, indicator_group_identity::IndicatorGroupIdentity};
+use crate::{hover_cards::IndicatorKey, indicator_group_key::IndicatorGroupKey};
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum GroupMenuPin {
-    Group(IndicatorGroupIdentity),
+    Group(IndicatorGroupKey),
     Item(IndicatorKey),
 }
 

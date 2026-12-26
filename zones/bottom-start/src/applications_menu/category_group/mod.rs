@@ -27,8 +27,8 @@ use sottomano_surfaces::{
     },
     hover_cards::hover_card_body::shown_hover_card::HoverCard,
     icon_catalog::drawable_icon_catalog::IconCatalog,
-    indicator_group_identity::{
-        IndicatorGroupFamily, IndicatorGroupIdentity, IndicatorGroupInstance, NodeName,
+    indicator_group_key::{
+        IndicatorGroupFamily, IndicatorGroupInstance, IndicatorGroupKey, NodeName,
     },
     shell_theme::{
         engaged_looks::glyph_looks, menu_row_metrics::menu_metrics, status_look::StatusLook,
@@ -98,7 +98,7 @@ impl From<AppCategory> for CategoryGroup {
     fn from(category: AppCategory) -> Self {
         Self {
             category,
-            state: GroupState::from(IndicatorGroupIdentity {
+            state: GroupState::from(IndicatorGroupKey {
                 family: IndicatorGroupFamily::AppLaunchers,
                 instance: IndicatorGroupInstance::Durable(Cow::Borrowed(category.stored_name())),
             }),
@@ -247,7 +247,7 @@ impl PanelNode for CategoryGroup {
         let icon_size_px = config.theme.font.icon_size_px;
         let glyph = IconGlyph::from(category_glyph(self.category));
         match placement {
-            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
+            DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.category.title())
                     .icon(glyph_looks(glyph, StatusLook::default(), icon_size_px))
                     .toggles(self.state.toggles(config, [])),
@@ -301,16 +301,16 @@ impl PanelNode for CategoryGroup {
             CategoryGroupMessage::State(NodeStateMessage::Addressed(
                 NodeTarget::Row(key),
                 change,
-            )) if key.group == self.state.identity => {
+            )) if key.group == self.state.key => {
                 self.update_app_state(key.name.into_owned(), NodeStateMessage::Change(change))
             }
             CategoryGroupMessage::State(NodeStateMessage::Restore(stored)) => {
-                let own_instance = StoredGroupInstance::from(&self.state.identity.instance);
+                let own_instance = StoredGroupInstance::from(&self.state.key.instance);
                 self.pinned = stored
                     .pins
                     .iter()
                     .filter(|pin| {
-                        pin.group_family == self.state.identity.family
+                        pin.group_family == self.state.key.family
                             && pin.group_instance == own_instance
                     })
                     .filter_map(|pin| match &pin.indicator_name {

@@ -21,7 +21,7 @@ use sottomano_surfaces::{
         hover_card_body::{Section, shown_hover_card::HoverCard},
         latest_source_value::LatestSourceValue,
     },
-    indicator_group_identity::NodeName,
+    indicator_group_key::NodeName,
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
@@ -135,7 +135,7 @@ impl PanelNode for PowerProfile {
         parent_state: Self::ParentState<'node>,
     ) -> Element<'node, PowerProfileMessage> {
         match placement {
-            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => self
+            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => self
                 .gestures(config, from_parent)
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())

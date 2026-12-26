@@ -34,7 +34,8 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     hover_cards::{IndicatorKey, PopupMessage, hover_card_body::shown_hover_card::HoverCard},
     icon_catalog::drawable_icon_catalog::IconCatalog,
-    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
+    menu_handles::node_key::NodeKey,
     notification_toasts::toast_preferences::{AlertSound, QuietPhase, ToastArrangement},
     window_list::workspace_window_rows::WindowList,
     workspace_switcher::switcher_state::WorkspaceSwitcher,
@@ -144,7 +145,7 @@ pub fn node_action_task(action: NodeAction<PanelMenusMessage>) -> Task<ShowcaseM
 impl ShowcasedMenus {
     pub fn pin_groups(
         &mut self,
-        pinned_groups: Vec<IndicatorGroupIdentity>,
+        pinned_groups: Vec<IndicatorGroupKey>,
         config: &Config,
         clock: Clock,
     ) {
@@ -403,6 +404,7 @@ impl ShowcasedMenus {
         group_menus: &'view NodeStates,
         clock: Clock,
         layout: MenuRowLayout,
+        open_submenus: &[NodeKey],
     ) -> Vec<CascadeGroup<'view, GroupEvent>> {
         let menus = &self.menus;
         let groups = match self.topic {
@@ -410,14 +412,14 @@ impl ShowcasedMenus {
                 menus
                     .top_start
                     .hardware
-                    .cascade_groups(config, clock, layout),
+                    .cascade_groups(config, clock, layout, open_submenus),
                 PanelMenusMessage::from,
             ),
             GroupMenuTopic::Storage => lifted_groups(
                 menus
                     .top_start
                     .storage
-                    .cascade_groups(config, clock, layout),
+                    .cascade_groups(config, clock, layout, open_submenus),
                 PanelMenusMessage::from,
             ),
             GroupMenuTopic::Network => lifted_groups(
@@ -426,6 +428,7 @@ impl ShowcasedMenus {
                     clock,
                     layout,
                     &menus.top_end.gaming.gamepad_group.gamepad_state.controllers,
+                    open_submenus,
                 ),
                 PanelMenusMessage::from,
             ),
@@ -437,14 +440,18 @@ impl ShowcasedMenus {
                     layout,
                     Self::notification_status(),
                     AlertSound::Silent,
+                    open_submenus,
                 ),
                 PanelMenusMessage::from,
             ),
             GroupMenuTopic::Media => lifted_groups(
-                menus
-                    .top_end
-                    .media
-                    .cascade_groups(config, clock, &self.desktop_entries, layout),
+                menus.top_end.media.cascade_groups(
+                    config,
+                    clock,
+                    &self.desktop_entries,
+                    layout,
+                    open_submenus,
+                ),
                 PanelMenusMessage::from,
             ),
             GroupMenuTopic::Gaming => lifted_groups(
@@ -455,32 +462,41 @@ impl ShowcasedMenus {
                     GamingMenuFromParent {
                         icon_catalog: &self.icon_catalog,
                     },
+                    open_submenus,
                 ),
                 PanelMenusMessage::from,
             ),
             GroupMenuTopic::Home => lifted_groups(
-                menus.top_end.home.cascade_groups(config, clock, layout),
+                menus
+                    .top_end
+                    .home
+                    .cascade_groups(config, clock, layout, open_submenus),
                 PanelMenusMessage::from,
             ),
             GroupMenuTopic::Display => lifted_groups(
-                menus
-                    .top_end
-                    .display
-                    .cascade_groups(config, clock, &self.outputs, layout),
+                menus.top_end.display.cascade_groups(
+                    config,
+                    clock,
+                    &self.outputs,
+                    layout,
+                    open_submenus,
+                ),
                 PanelMenusMessage::from,
             ),
             GroupMenuTopic::Virtualization => lifted_groups(
-                menus
-                    .bottom_end
-                    .virtualization
-                    .cascade_groups(config, clock, layout),
+                menus.bottom_end.virtualization.cascade_groups(
+                    config,
+                    clock,
+                    layout,
+                    open_submenus,
+                ),
                 PanelMenusMessage::from,
             ),
             GroupMenuTopic::Services => lifted_groups(
                 menus
                     .bottom_end
                     .services
-                    .cascade_groups(config, clock, layout),
+                    .cascade_groups(config, clock, layout, open_submenus),
                 PanelMenusMessage::from,
             ),
             GroupMenuTopic::Session => lifted_groups(
@@ -490,6 +506,7 @@ impl ShowcasedMenus {
                     layout,
                     &self.icon_catalog,
                     &self.window_placement,
+                    open_submenus,
                 ),
                 PanelMenusMessage::from,
             ),
@@ -499,6 +516,7 @@ impl ShowcasedMenus {
                     clock,
                     layout,
                     self.settings_input(group_menus),
+                    open_submenus,
                 ),
                 PanelMenusMessage::from,
             )
@@ -507,7 +525,7 @@ impl ShowcasedMenus {
                 GroupMenuSettingsPanel {
                     node_states: group_menus,
                 }
-                .cascade_groups(config, clock, layout)
+                .cascade_groups(config, clock, layout, open_submenus)
                 .map(|cascade_group| {
                     cascade_group.map(|message| {
                         GroupEvent::Interaction(IndicatorGroupInteraction::GroupMenus(message))
@@ -526,6 +544,7 @@ impl ShowcasedMenus {
                         .idle_pause_groups
                         .chain_state
                         .idle_chain(),
+                    open_submenus,
                 ),
                 PanelMenusMessage::from,
             ),
@@ -536,6 +555,7 @@ impl ShowcasedMenus {
                     layout,
                     menus.bottom_start.applications_input(&self.icon_catalog),
                     SHOWCASE_OUTPUT,
+                    open_submenus,
                 ),
                 PanelMenusMessage::from,
             ),
@@ -543,7 +563,7 @@ impl ShowcasedMenus {
         };
         groups
             .into_iter()
-            .filter(|group| self.families.contains(&group.identity.family))
+            .filter(|group| self.families.contains(&group.key.family))
             .collect()
     }
 

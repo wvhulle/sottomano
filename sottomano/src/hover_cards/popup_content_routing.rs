@@ -7,7 +7,6 @@ use sottomano_bottom_end_zone::{
     BottomEndMessage,
     session_menu::{menu_routing::SessionMenuMessage, tray_group::TrayMessage},
 };
-use sottomano_bottom_start_zone::applications_menu::menu_routing::ApplicationsMenuMessage;
 use sottomano_compositor_model::compositor_backend::CompositorBackend;
 use sottomano_panel_menus::{
     group_events::GroupEvent, indicator_group_interaction::IndicatorGroupInteraction,
@@ -28,17 +27,11 @@ use sottomano_surfaces::{
         hover_card_surfaces::CascadingMenu,
     },
     icon_catalog::window_icons::WindowAssets,
-    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
     menu_handles::node_key::NodeKey,
 };
 
 use crate::{desktop_shell::DesktopShell, shell_message::ShellInteraction};
-
-fn applications_event(message: ApplicationsMenuMessage) -> GroupEvent {
-    GroupEvent::from(IndicatorGroupInteraction::PanelMenus(
-        PanelMenusMessage::from(message),
-    ))
-}
 
 fn menu_action(menu: GroupMenuTopic) -> impl Fn(NestedMenuAction<NodeKey>) -> GroupEvent {
     move |action| {
@@ -145,8 +138,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             ),
             HoverTarget::Node(NodeKey::Menu(topic)) => self.group_menu_surfaces(*topic),
             HoverTarget::Node(NodeKey::Row(indicator_key))
-                if indicator_key.group
-                    == IndicatorGroupIdentity::sole(IndicatorGroupFamily::Tray) =>
+                if indicator_key.group == IndicatorGroupKey::sole(IndicatorGroupFamily::Tray) =>
             {
                 let tray_group = &contents.panel_menus.bottom_end.session.tray_group;
                 self.cascading_menu(
@@ -260,34 +252,8 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                 BesideRow::Nothing,
                 topic,
             ),
-            GroupMenuTopic::Applications => {
-                let bottom_start = &contents.panel_menus.bottom_start;
-                let input = bottom_start.applications_input(icon_catalog);
-                let output = self.menu_output();
-                self.cascading_menu(
-                    bottom_start
-                        .applications
-                        .submenus(config, self.clock, layout, input, output)
-                        .into_iter()
-                        .map(|entry| entry.map(applications_event))
-                        .collect(),
-                    |open_submenu| match open_submenu {
-                        NodeKey::Group(open_group) => bottom_start
-                            .applications
-                            .submenu_rows(open_group, config, layout, input, output)
-                            .into_iter()
-                            .map(|row| MenuEntry::Item(row.map(applications_event)))
-                            .collect(),
-                        NodeKey::Menu(_)
-                        | NodeKey::Row(_)
-                        | NodeKey::Section { .. }
-                        | NodeKey::MenuItem(_) => Vec::new(),
-                    },
-                    self.inspected_side_card(),
-                    topic,
-                )
-            }
-            GroupMenuTopic::Hardware
+            GroupMenuTopic::Applications
+            | GroupMenuTopic::Hardware
             | GroupMenuTopic::Storage
             | GroupMenuTopic::Network
             | GroupMenuTopic::Agenda
@@ -300,7 +266,11 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             | GroupMenuTopic::Gaming
             | GroupMenuTopic::Home
             | GroupMenuTopic::SessionPower => group_cascade_menu(
-                self.topic_cascade_groups(topic, layout),
+                self.topic_cascade_groups(
+                    topic,
+                    layout,
+                    &contents.group_menus.inspection.cascade.open_submenus,
+                ),
                 self.inspected_side_card(),
                 &contents.group_menus.inspection.cascade,
                 menu_action(topic),

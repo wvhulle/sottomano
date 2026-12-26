@@ -18,7 +18,7 @@ use sottomano_surfaces::{
         hover_card_body::{SectionBody, dictionary_table, shown_hover_card::HoverCard},
         value_cells::LabeledValue,
     },
-    indicator_group_identity::NodeName,
+    indicator_group_key::NodeName,
     shell_theme::{
         engaged_looks::status_glyph, menu_row_metrics::menu_metrics, status_look::StatusLook,
         themed_text::panel_figures,
@@ -152,7 +152,7 @@ impl PanelNode for ControllerBatteryRow {
             }
         };
         match placement {
-            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => {
+            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => {
                 let menu_row = MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
                         .icon(move |engagement| {

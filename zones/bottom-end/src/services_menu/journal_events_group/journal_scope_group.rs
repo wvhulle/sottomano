@@ -20,7 +20,7 @@ use sottomano_surfaces::{
     hover_cards::{
         hover_card_body::shown_hover_card::HoverCard, latest_source_value::LatestSourceValue,
     },
-    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
@@ -67,7 +67,7 @@ impl From<SystemdUnitScope> for JournalScopeGroup {
             SystemdUnitScope::SystemWide => IndicatorGroupFamily::SystemJournal,
             SystemdUnitScope::UserSession => IndicatorGroupFamily::UserJournal,
         };
-        let state = GroupState::from(IndicatorGroupIdentity::sole(family));
+        let state = GroupState::from(IndicatorGroupKey::sole(family));
         let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
         Self {
             kernel_log: KernelLog {
@@ -99,7 +99,7 @@ impl From<SystemdUnitScope> for JournalScopeGroup {
 impl JournalScopeGroup {
     #[must_use]
     pub fn family(&self) -> IndicatorGroupFamily {
-        self.state.identity.family
+        self.state.key.family
     }
 
     fn icon_view<'node>(&self, config: &Config) -> Element<'node, JournalScopeMessage> {
@@ -120,7 +120,7 @@ impl JournalScopeGroup {
         self.placed_rows(
             config,
             clock,
-            DrawPlacement::MenuRow(layout),
+            DrawPlacement::IndicatorRow(layout),
             |row_state: &IndicatorState, element| row_state.menu_item(element, &self.state),
         )
     }
@@ -254,7 +254,7 @@ impl PanelNode for JournalScopeGroup {
         _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, JournalScopeMessage> {
         match placement {
-            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
+            DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| self.icon_view(config))
                     .value(Row::new())

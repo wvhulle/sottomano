@@ -11,7 +11,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
     shell_theme::{engaged_looks::status_glyph, status_look::StatusLook},
 };
 use sottomano_system_ids::ProcessId;
@@ -103,7 +103,7 @@ impl From<NodeStateMessage> for IdlePauseMessage {
 
 impl Default for IdlePauseGroups {
     fn default() -> Self {
-        let state = GroupState::from(IndicatorGroupIdentity::durable(
+        let state = GroupState::from(IndicatorGroupKey::durable(
             IndicatorGroupFamily::IdleTimeouts,
             IDLE_CHAIN_INSTANCE,
         ));

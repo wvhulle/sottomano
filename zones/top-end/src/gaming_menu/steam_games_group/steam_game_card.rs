@@ -1,7 +1,7 @@
 use sottomano_panel_nodes::group_indicators::node_tree::CardedNode;
 use sottomano_surfaces::{
     background_runtime::clock::Clock, hover_cards::hover_card_body::shown_hover_card::HoverCard,
-    indicator_group_identity::NodeName,
+    indicator_group_key::NodeName,
 };
 use sottomano_toml_config::Config;
 

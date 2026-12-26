@@ -34,7 +34,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::latest_source_value::LatestSourceValue,
-    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
     shell_theme::engaged_looks::status_glyph,
 };
 use sottomano_system_readings::{
@@ -99,7 +99,7 @@ pub(super) fn resolved_levels(channel: &DefaultChannel) -> Option<&ChannelLevels
 
 impl Default for AudioGroup {
     fn default() -> Self {
-        let state = GroupState::from(IndicatorGroupIdentity::sole(IndicatorGroupFamily::Audio));
+        let state = GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::Audio));
         let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
         Self {
             audio_connection: AudioConnection {
@@ -224,7 +224,7 @@ impl AudioGroup {
         layout: MenuRowLayout,
         audio: &'node LatestSourceValue<AudioGraphSource>,
     ) -> Vec<MenuItem<'node, AudioMessage>> {
-        let place = DrawPlacement::MenuRow(layout);
+        let place = DrawPlacement::IndicatorRow(layout);
         let connection = (presence_of_audio_connection(audio) == Presence::Listed).then(|| {
             self.audio_connection.state.menu_item(
                 self.audio_connection

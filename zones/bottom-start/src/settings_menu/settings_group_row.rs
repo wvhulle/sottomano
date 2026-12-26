@@ -8,7 +8,7 @@ use iced::{Alignment, Element, widget::Row};
 use sottomano_panel_nodes::group_indicators::node_tree::{GroupState, NodeStateMessage, PanelItem};
 use sottomano_surfaces::{
     glyph_icons::icon_glyph::IconGlyph,
-    indicator_group_identity::NodeName,
+    indicator_group_key::NodeName,
     shell_theme::{
         engaged_looks::glyph_looks, menu_row_metrics::menu_metrics, status_look::StatusLook,
     },
@@ -16,7 +16,7 @@ use sottomano_surfaces::{
 use sottomano_toml_config::Config;
 
 #[must_use]
-pub fn settings_group_header<'node, Message: Clone + 'node>(
+pub fn settings_group_row<'node, Message: Clone + 'node>(
     config: &'node Config,
     layout: MenuRowLayout,
     name: &NodeName,

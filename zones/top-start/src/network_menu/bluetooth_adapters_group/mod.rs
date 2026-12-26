@@ -16,7 +16,8 @@ use sottomano_surfaces::{
     hover_cards::{
         hover_card_body::shown_hover_card::HoverCard, latest_source_value::LatestSourceValue,
     },
-    indicator_group_identity::{IndicatorGroupIdentity, NodeName},
+    indicator_group_key::{IndicatorGroupKey, NodeName},
+    menu_handles::node_key::NodeKey,
     notification_toasts::membership_changes::MemberBaseline,
 };
 use sottomano_system_readings::{
@@ -200,27 +201,31 @@ impl BluetoothAdapters {
         clock: Clock,
         layout: MenuRowLayout,
         connected_controllers: &'node LatestSourceValue<ConnectedControllersSource>,
+        open_submenus: &[NodeKey],
     ) -> Vec<CascadeGroup<'node, BluetoothAdaptersMessage>> {
         self.adapters
             .iter()
             .map(|(controller_name, instance)| {
                 let instance_key = controller_name.clone();
-                CascadeGroup {
-                    identity: instance.state.identity.clone(),
-                    header: instance.view(
+                CascadeGroup::with_rows_when_open(
+                    instance.state.key.clone(),
+                    instance.view(
                         config,
                         clock,
-                        DrawPlacement::MenuHeader(layout),
+                        DrawPlacement::GroupRow(layout),
                         self.adapter_input(connected_controllers),
                         (),
                     ),
-                    rows: instance.rows_view(
-                        config,
-                        clock,
-                        layout,
-                        self.adapter_input(connected_controllers),
-                    ),
-                }
+                    open_submenus,
+                    || {
+                        instance.rows_view(
+                            config,
+                            clock,
+                            layout,
+                            self.adapter_input(connected_controllers),
+                        )
+                    },
+                )
                 .map(move |message| {
                     BluetoothAdaptersMessage::Instance(instance_key.clone(), message)
                 })
@@ -233,13 +238,13 @@ impl BluetoothAdapters {
         &self,
         config: &Config,
         clock: Clock,
-        identity: &IndicatorGroupIdentity,
+        group_key: &IndicatorGroupKey,
         row: &NodeName,
         connected_controllers: &LatestSourceValue<ConnectedControllersSource>,
     ) -> Option<HoverCard> {
         self.adapters
             .values()
-            .find(|adapter| adapter.state.identity == *identity)
+            .find(|adapter| adapter.state.key == *group_key)
             .and_then(|adapter| {
                 adapter.card(
                     config,
@@ -271,8 +276,8 @@ impl PanelNode for BluetoothAdapters {
                     config,
                     clock,
                     match placement {
-                        DrawPlacement::MenuRow(layout) => DrawPlacement::MenuHeader(layout),
-                        DrawPlacement::MenuHeader(_)
+                        DrawPlacement::IndicatorRow(layout) => DrawPlacement::GroupRow(layout),
+                        DrawPlacement::GroupRow(_)
                         | DrawPlacement::PanelItem
                         | DrawPlacement::Handle(_) => placement,
                     },
@@ -284,7 +289,7 @@ impl PanelNode for BluetoothAdapters {
                 })
         });
         match placement {
-            DrawPlacement::MenuRow(_) | DrawPlacement::MenuHeader(_) => {
+            DrawPlacement::IndicatorRow(_) | DrawPlacement::GroupRow(_) => {
                 Column::with_children(instance_views).into()
             }
             DrawPlacement::PanelItem | DrawPlacement::Handle(_) => {

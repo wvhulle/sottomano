@@ -99,7 +99,7 @@ impl ShowcaseState {
         };
         let target = match entry {
             GroupMenuPin::Item(indicator) => NodeTarget::Row(indicator),
-            GroupMenuPin::Group(identity) => NodeTarget::Group(identity),
+            GroupMenuPin::Group(group_key) => NodeTarget::Group(group_key),
         };
         self.dismiss_tooltip();
         self.dismiss_menu();

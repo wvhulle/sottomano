@@ -8,7 +8,7 @@ use iced::{
 use sottomano_panel_nodes::group_indicators::node_tree::{
     CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, PanelNode,
 };
-use sottomano_surfaces::background_runtime::clock::Clock;
+use sottomano_surfaces::{background_runtime::clock::Clock, menu_handles::node_key::NodeKey};
 use sottomano_toml_config::Config;
 
 use super::{
@@ -55,12 +55,12 @@ impl PanelNode for SettingsMenu {
         _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, SettingsMenuMessage> {
         match placement {
-            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => {
+            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => {
                 Column::with_children(self.group_views(
                     config,
                     clock,
                     from_parent,
-                    DrawPlacement::MenuHeader(layout),
+                    DrawPlacement::GroupRow(layout),
                 ))
                 .into()
             }
@@ -225,180 +225,180 @@ impl SettingsMenu {
         clock: Clock,
         layout: MenuRowLayout,
         input: SettingsMenuFromParent<'node>,
+        open_submenus: &[NodeKey],
     ) -> Vec<CascadeGroup<'node, SettingsMenuMessage>> {
         iter::once(
-            CascadeGroup {
-                identity: self.theme_group.state.identity.clone(),
-                header: self.theme_group.view(
+            CascadeGroup::with_rows_when_open(
+                self.theme_group.state.key.clone(),
+                self.theme_group.view(
                     config,
                     clock,
-                    DrawPlacement::MenuHeader(layout),
+                    DrawPlacement::GroupRow(layout),
                     self.theme_input(&input),
                     (),
                 ),
-                rows: self
-                    .theme_group
-                    .rows_view(config, clock, layout, self.theme_input(&input)),
-            }
+                open_submenus,
+                || {
+                    self.theme_group
+                        .rows_view(config, clock, layout, self.theme_input(&input))
+                },
+            )
             .map(SettingsMenuMessage::Theme),
         )
         .chain(iter::once(
-            CascadeGroup {
-                identity: self.panels_group.state.identity.clone(),
-                header: self.panels_group.view(
-                    config,
-                    clock,
-                    DrawPlacement::MenuHeader(layout),
-                    (),
-                    (),
-                ),
-                rows: self.panels_group.rows_view(config, clock, layout),
-            }
+            CascadeGroup::with_rows_when_open(
+                self.panels_group.state.key.clone(),
+                self.panels_group
+                    .view(config, clock, DrawPlacement::GroupRow(layout), (), ()),
+                open_submenus,
+                || self.panels_group.rows_view(config, clock, layout),
+            )
             .map(SettingsMenuMessage::Panels),
         ))
         .chain(iter::once(
-            CascadeGroup {
-                identity: self.sidebar_settings_group.state.identity.clone(),
-                header: self.sidebar_settings_group.view(
+            CascadeGroup::with_rows_when_open(
+                self.sidebar_settings_group.state.key.clone(),
+                self.sidebar_settings_group.view(
                     config,
                     clock,
-                    DrawPlacement::MenuHeader(layout),
+                    DrawPlacement::GroupRow(layout),
                     input.workspace_switcher,
                     (),
                 ),
-                rows: self.sidebar_settings_group.rows_view(
-                    config,
-                    clock,
-                    layout,
-                    input.workspace_switcher,
-                ),
-            }
+                open_submenus,
+                || {
+                    self.sidebar_settings_group.rows_view(
+                        config,
+                        clock,
+                        layout,
+                        input.workspace_switcher,
+                    )
+                },
+            )
             .map(SettingsMenuMessage::SidebarSettings),
         ))
         .chain(iter::once(
-            CascadeGroup {
-                identity: self.tooltips_group.state.identity.clone(),
-                header: self.tooltips_group.view(
-                    config,
-                    clock,
-                    DrawPlacement::MenuHeader(layout),
-                    (),
-                    (),
-                ),
-                rows: self.tooltips_group.rows_view(config, clock, layout),
-            }
+            CascadeGroup::with_rows_when_open(
+                self.tooltips_group.state.key.clone(),
+                self.tooltips_group
+                    .view(config, clock, DrawPlacement::GroupRow(layout), (), ()),
+                open_submenus,
+                || self.tooltips_group.rows_view(config, clock, layout),
+            )
             .map(SettingsMenuMessage::Tooltips),
         ))
         .chain(iter::once(
-            CascadeGroup {
-                identity: self.notification_popups_group.state.identity.clone(),
-                header: self.notification_popups_group.view(
+            CascadeGroup::with_rows_when_open(
+                self.notification_popups_group.state.key.clone(),
+                self.notification_popups_group.view(
                     config,
                     clock,
-                    DrawPlacement::MenuHeader(layout),
+                    DrawPlacement::GroupRow(layout),
                     NotificationPopupsFromParent {
                         toast_arrangement: input.toast_arrangement,
                     },
                     (),
                 ),
-                rows: self.notification_popups_group.rows_view(
-                    config,
-                    clock,
-                    layout,
-                    input.toast_arrangement,
-                ),
-            }
+                open_submenus,
+                || {
+                    self.notification_popups_group.rows_view(
+                        config,
+                        clock,
+                        layout,
+                        input.toast_arrangement,
+                    )
+                },
+            )
             .map(SettingsMenuMessage::NotificationPopups),
         ))
         .chain(iter::once(
-            CascadeGroup {
-                identity: self.screen_edge_group.state.identity.clone(),
-                header: self.screen_edge_group.view(
-                    config,
-                    clock,
-                    DrawPlacement::MenuHeader(layout),
-                    (),
-                    (),
-                ),
-                rows: self.screen_edge_group.rows_view(config, clock, layout),
-            }
+            CascadeGroup::with_rows_when_open(
+                self.screen_edge_group.state.key.clone(),
+                self.screen_edge_group
+                    .view(config, clock, DrawPlacement::GroupRow(layout), (), ()),
+                open_submenus,
+                || self.screen_edge_group.rows_view(config, clock, layout),
+            )
             .map(SettingsMenuMessage::ScreenEdge),
         ))
         .chain(iter::once(
-            CascadeGroup {
-                identity: self.windows_group.state.identity.clone(),
-                header: self.windows_group.view(
-                    config,
-                    clock,
-                    DrawPlacement::MenuHeader(layout),
-                    (),
-                    (),
-                ),
-                rows: self.windows_group.rows_view(config, clock, layout),
-            }
+            CascadeGroup::with_rows_when_open(
+                self.windows_group.state.key.clone(),
+                self.windows_group
+                    .view(config, clock, DrawPlacement::GroupRow(layout), (), ()),
+                open_submenus,
+                || self.windows_group.rows_view(config, clock, layout),
+            )
             .map(SettingsMenuMessage::Windows),
         ))
         .chain(iter::once(
-            CascadeGroup {
-                identity: self.window_list_settings_group.state.identity.clone(),
-                header: self.window_list_settings_group.view(
+            CascadeGroup::with_rows_when_open(
+                self.window_list_settings_group.state.key.clone(),
+                self.window_list_settings_group.view(
                     config,
                     clock,
-                    DrawPlacement::MenuHeader(layout),
+                    DrawPlacement::GroupRow(layout),
                     input.window_list,
                     (),
                 ),
-                rows: self.window_list_settings_group.rows_view(
-                    config,
-                    clock,
-                    layout,
-                    input.window_list,
-                ),
-            }
+                open_submenus,
+                || {
+                    self.window_list_settings_group.rows_view(
+                        config,
+                        clock,
+                        layout,
+                        input.window_list,
+                    )
+                },
+            )
             .map(SettingsMenuMessage::WindowListSettings),
         ))
         .chain(iter::once(
-            CascadeGroup {
-                identity: self.launcher_settings_group.state.identity.clone(),
-                header: self.launcher_settings_group.view(
+            CascadeGroup::with_rows_when_open(
+                self.launcher_settings_group.state.key.clone(),
+                self.launcher_settings_group.view(
                     config,
                     clock,
-                    DrawPlacement::MenuHeader(layout),
+                    DrawPlacement::GroupRow(layout),
                     (),
                     (),
                 ),
-                rows: self
-                    .launcher_settings_group
-                    .rows_view(config, clock, layout),
-            }
+                open_submenus,
+                || {
+                    self.launcher_settings_group
+                        .rows_view(config, clock, layout)
+                },
+            )
             .map(SettingsMenuMessage::LauncherSettings),
         ))
         .chain(iter::once(
-            CascadeGroup {
-                identity: self.urgency_sounds_group.state.identity.clone(),
-                header: self.urgency_sounds_group.view(
+            CascadeGroup::with_rows_when_open(
+                self.urgency_sounds_group.state.key.clone(),
+                self.urgency_sounds_group.view(
                     config,
                     clock,
-                    DrawPlacement::MenuHeader(layout),
+                    DrawPlacement::GroupRow(layout),
                     (),
                     (),
                 ),
-                rows: self.urgency_sounds_group.rows_view(config, clock, layout),
-            }
+                open_submenus,
+                || self.urgency_sounds_group.rows_view(config, clock, layout),
+            )
             .map(SettingsMenuMessage::UrgencySounds),
         ))
         .chain(iter::once(
-            CascadeGroup {
-                identity: self.category_sounds_group.state.identity.clone(),
-                header: self.category_sounds_group.view(
+            CascadeGroup::with_rows_when_open(
+                self.category_sounds_group.state.key.clone(),
+                self.category_sounds_group.view(
                     config,
                     clock,
-                    DrawPlacement::MenuHeader(layout),
+                    DrawPlacement::GroupRow(layout),
                     (),
                     (),
                 ),
-                rows: self.category_sounds_group.rows_view(config, clock, layout),
-            }
+                open_submenus,
+                || self.category_sounds_group.rows_view(config, clock, layout),
+            )
             .map(SettingsMenuMessage::CategorySounds),
         ))
         .collect()

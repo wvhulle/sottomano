@@ -23,7 +23,7 @@ use sottomano_surfaces::{
     hover_cards::{
         hover_card_body::shown_hover_card::HoverCard, latest_source_value::LatestSourceValue,
     },
-    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
     shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_text},
 };
 use sottomano_system_readings::{
@@ -79,9 +79,7 @@ impl From<NodeStateMessage> for MessageBusesMessage {
 
 impl Default for MessageBusesGroup {
     fn default() -> Self {
-        let state = GroupState::from(IndicatorGroupIdentity::sole(
-            IndicatorGroupFamily::MessageBuses,
-        ));
+        let state = GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::MessageBuses));
         let connection = |bus| BusConnection {
             bus,
             state: IndicatorState::from(
@@ -139,7 +137,7 @@ impl MessageBusesGroup {
         self.placed_rows(
             config,
             clock,
-            DrawPlacement::MenuRow(layout),
+            DrawPlacement::IndicatorRow(layout),
             |row_state: &IndicatorState, element| row_state.menu_item(element, &self.state),
         )
     }
@@ -314,7 +312,7 @@ impl PanelNode for MessageBusesGroup {
         }
 
         match placement {
-            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
+            DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config))
                     .value(panel_text(&config.theme.font, self.headline_text()))

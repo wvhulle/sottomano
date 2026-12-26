@@ -33,7 +33,7 @@ pub fn row_shown(place: DrawPlacement, presence: Presence, pin: PinState) -> boo
         (Presence::Listed, DrawPlacement::PanelItem) => pin == PinState::Pinned,
         (
             Presence::Listed,
-            DrawPlacement::MenuRow(_) | DrawPlacement::MenuHeader(_) | DrawPlacement::Handle(_),
+            DrawPlacement::IndicatorRow(_) | DrawPlacement::GroupRow(_) | DrawPlacement::Handle(_),
         ) => true,
     }
 }

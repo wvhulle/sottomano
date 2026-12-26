@@ -13,7 +13,8 @@ use sottomano_surfaces::{
     hover_cards::{
         hover_card_body::shown_hover_card::HoverCard, latest_source_value::LatestSourceValue,
     },
-    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
+    menu_handles::node_key::NodeKey,
 };
 use sottomano_system_readings::{
     Source,
@@ -131,7 +132,7 @@ impl GpuGroup {
             .map(|gpu| {
                 GpuCard::new(
                     gpu.bus.clone(),
-                    IndicatorGroupIdentity::durable(
+                    IndicatorGroupKey::durable(
                         IndicatorGroupFamily::Gpu,
                         gpu.bus.bus_address.clone(),
                     ),
@@ -197,21 +198,23 @@ impl GpuGroup {
         config: &'node Config,
         clock: Clock,
         layout: MenuRowLayout,
+        open_submenus: &[NodeKey],
     ) -> Vec<CascadeGroup<'node, GpuMessage>> {
         self.awake_cards()
             .map(|card| {
                 let instance_key = card.bus.clone();
-                CascadeGroup {
-                    identity: card.state.identity.clone(),
-                    header: card.view(
+                CascadeGroup::with_rows_when_open(
+                    card.state.key.clone(),
+                    card.view(
                         config,
                         clock,
-                        DrawPlacement::MenuHeader(layout),
+                        DrawPlacement::GroupRow(layout),
                         &self.discovery,
                         (),
                     ),
-                    rows: card.rows_view(&self.discovery, config, clock, layout),
-                }
+                    open_submenus,
+                    || card.rows_view(&self.discovery, config, clock, layout),
+                )
                 .map(move |message| GpuMessage::Instance(instance_key.clone(), message))
             })
             .collect()
@@ -220,7 +223,7 @@ impl GpuGroup {
     #[must_use]
     pub fn card(
         &self,
-        identity: &IndicatorGroupIdentity,
+        group_key: &IndicatorGroupKey,
         row: &NodeName,
         config: &Config,
         clock: Clock,
@@ -228,7 +231,7 @@ impl GpuGroup {
         match self
             .cards
             .values()
-            .find(|card| card.state.identity == *identity)
+            .find(|card| card.state.key == *group_key)
         {
             Some(card) => card.card(&self.discovery, row, config, clock),
             None => None,
@@ -250,7 +253,7 @@ impl PanelNode for GpuGroup {
         _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, GpuMessage> {
         let layout = match placement {
-            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => layout,
+            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => layout,
             DrawPlacement::PanelItem => {
                 return Row::with_children(self.awake_cards().map(|card| {
                     let instance_key = card.bus.clone();
@@ -266,7 +269,7 @@ impl PanelNode for GpuGroup {
             card.view(
                 config,
                 clock,
-                DrawPlacement::MenuHeader(layout),
+                DrawPlacement::GroupRow(layout),
                 &self.discovery,
                 (),
             )

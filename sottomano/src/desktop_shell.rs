@@ -255,9 +255,13 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                 GroupMenuOpening::Open(OpenGroupMenu {
                     topic,
                     families: self
-                        .topic_cascade_groups(topic, MenuRowLayout::in_panel(IconColumn::Reserved))
+                        .topic_cascade_groups(
+                            topic,
+                            MenuRowLayout::in_panel(IconColumn::Reserved),
+                            &[],
+                        )
                         .iter()
-                        .map(|group| group.identity.family)
+                        .map(|group| group.key.family)
                         .collect(),
                 })
             });

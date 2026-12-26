@@ -21,7 +21,7 @@ use sottomano_surfaces::{
     hover_cards::{
         hover_card_body::shown_hover_card::HoverCard, latest_source_value::LatestSourceValue,
     },
-    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
@@ -95,9 +95,7 @@ impl Default for VpnTunnelsGroup {
             tunnels: BTreeMap::new(),
             connections: BTreeMap::new(),
             restored: RestoredStates::Unrestored,
-            state: GroupState::from(IndicatorGroupIdentity::sole(
-                IndicatorGroupFamily::VpnTunnels,
-            )),
+            state: GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::VpnTunnels)),
         }
     }
 }
@@ -217,7 +215,7 @@ impl VpnTunnelsGroup {
         self.placed_rows(
             config,
             clock,
-            DrawPlacement::MenuRow(layout),
+            DrawPlacement::IndicatorRow(layout),
             |_| true,
             |row_state: &IndicatorState, element| row_state.menu_item(element, &self.state),
         )
@@ -282,7 +280,7 @@ impl PanelNode for VpnTunnelsGroup {
         }
 
         match placement {
-            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
+            DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config))
                     .value(Space::new())

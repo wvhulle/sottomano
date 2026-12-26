@@ -20,7 +20,7 @@ use sottomano_surfaces::{
         hover_card_body::{Section, dictionary_table, shown_hover_card::HoverCard},
         value_cells::LabeledValue,
     },
-    indicator_group_identity::NodeName,
+    indicator_group_key::NodeName,
     shell_theme::{
         engaged_looks::{glyph_looks, status_glyph},
         menu_row_metrics::menu_metrics,
@@ -110,7 +110,7 @@ impl PanelNode for ShellThemeIndicator {
     ) -> Element<'node, ShellThemeMessage> {
         let look = self.look(from_parent.selected);
         match placement {
-            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => self
+            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => self
                 .gestures(config, from_parent)
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.label(from_parent))

@@ -17,7 +17,7 @@ use sottomano_surfaces::{
         keyed_record_table::{ColumnHeading, TableRecord},
         latest_source_value::LatestSourceValue,
     },
-    indicator_group_identity::NodeName,
+    indicator_group_key::NodeName,
     localized_text::localized_quantities::{DisplayUnit, Quantity},
     shell_theme::{
         menu_row_metrics::menu_metrics, status_look::StatusLook, themed_text::panel_figures,
@@ -106,7 +106,7 @@ impl PanelNode for CpuProcessLoad {
         parent_state: Self::ParentState<'node>,
     ) -> Element<'node, CpuProcessLoadMessage> {
         match placement {
-            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
+            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| self.icon_view(config))
                     .value(self.value_view(config))

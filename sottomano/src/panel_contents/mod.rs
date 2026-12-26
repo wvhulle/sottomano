@@ -16,7 +16,7 @@ use sottomano_panel_nodes::{
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
     window_list::OutputWindows,
 };
 use sottomano_system_commands::compositor_rule_files::CompositorRulesFile;
@@ -106,10 +106,7 @@ impl PanelContents {
         self.close_collapsed_groups(&expanded_before);
     }
 
-    pub(crate) fn close_collapsed_groups(
-        &mut self,
-        expanded_before: &HashSet<IndicatorGroupIdentity>,
-    ) {
+    pub(crate) fn close_collapsed_groups(&mut self, expanded_before: &HashSet<IndicatorGroupKey>) {
         let group_menus = &mut self.group_menus;
         expanded_before
             .iter()

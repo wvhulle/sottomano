@@ -3,7 +3,7 @@ use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::node_tree::{
     CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, PanelNode,
 };
-use sottomano_surfaces::background_runtime::clock::Clock;
+use sottomano_surfaces::{background_runtime::clock::Clock, menu_handles::node_key::NodeKey};
 use sottomano_toml_config::Config;
 
 use super::{HomeMenu, home_assistant_group::HomeAssistantMessage};
@@ -21,9 +21,10 @@ impl HomeMenu {
         config: &'node Config,
         clock: Clock,
         layout: MenuRowLayout,
+        open_submenus: &[NodeKey],
     ) -> Vec<CascadeGroup<'node, HomeMenuMessage>> {
         self.home_assistant_group
-            .cascade_groups(config, clock, layout)
+            .cascade_groups(config, clock, layout, open_submenus)
             .into_iter()
             .map(|group| group.map(HomeMenuMessage::HomeAssistant))
             .collect()

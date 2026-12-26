@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use sottomano_panel_nodes::group_menus::group_menu_state::GroupMenuTopic;
 use sottomano_surfaces::{
-    hover_cards::HoverTarget, indicator_group_identity::IndicatorGroupFamily,
+    hover_cards::HoverTarget, indicator_group_key::IndicatorGroupFamily,
     menu_handles::node_key::NodeKey,
 };
 use sottomano_widget_scenes::{

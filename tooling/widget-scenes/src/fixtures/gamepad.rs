@@ -20,7 +20,7 @@ use gamepad_steer_proxy::{
 use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
 use sottomano_panel_nodes::group_menus::group_menu_state::GroupMenuTopic;
 use sottomano_surfaces::{
-    background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
+    background_runtime::clock::Clock, indicator_group_key::IndicatorGroupFamily,
 };
 use sottomano_toml_config::{Config, screen_edges::Position};
 use sottomano_top_end_zone::{

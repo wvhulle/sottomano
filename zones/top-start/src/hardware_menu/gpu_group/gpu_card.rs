@@ -20,7 +20,7 @@ use sottomano_surfaces::{
     hover_cards::{
         hover_card_body::shown_hover_card::AlertWatch, latest_source_value::LatestSourceValue,
     },
-    indicator_group_identity::{IndicatorGroupIdentity, NodeName},
+    indicator_group_key::{IndicatorGroupKey, NodeName},
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
@@ -73,8 +73,8 @@ impl From<NodeStateMessage> for GpuCardMessage {
 
 impl GpuCard {
     #[must_use]
-    pub fn new(bus: PciBusId, identity: IndicatorGroupIdentity, device: GpuDevice) -> Self {
-        let state = GroupState::from(identity);
+    pub fn new(bus: PciBusId, group_key: IndicatorGroupKey, device: GpuDevice) -> Self {
+        let state = GroupState::from(group_key);
         let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
         Self {
             bus,
@@ -128,7 +128,7 @@ impl GpuCard {
             discovery,
             config,
             clock,
-            DrawPlacement::MenuRow(layout),
+            DrawPlacement::IndicatorRow(layout),
             |_row_state| true,
             |row_state: &IndicatorState, element| row_state.menu_item(element, &self.state),
         )
@@ -283,7 +283,7 @@ impl PanelNode for GpuCard {
         }
 
         match placement {
-            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
+            DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name.to_string())
                     .icon(move |_engagement| icon_view(config))
                     .value(GpuLoad::value_view(config, &self.device))

@@ -21,7 +21,7 @@ use sottomano_surfaces::{
         hover_card_body::{Section, SectionBody, dictionary_table, shown_hover_card::HoverCard},
         value_cells::{LabeledValue, ValueCell},
     },
-    indicator_group_identity::NodeName,
+    indicator_group_key::NodeName,
     localized_text::{localized_durations::duration_text, localized_time::LocalizedTimeFormat},
     shell_theme::{
         engaged_looks::status_glyph, menu_row_metrics::menu_metrics, status_look::StatusLook,
@@ -214,7 +214,7 @@ impl PanelNode for AutoSwitch {
         .align_y(Alignment::Center)
         .into();
         match placement {
-            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => gestures
+            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => gestures
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
                         .icon(move |_engagement| self.icon_view(config))

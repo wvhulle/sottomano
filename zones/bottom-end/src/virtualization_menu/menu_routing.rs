@@ -8,7 +8,7 @@ use iced::{
 use sottomano_panel_nodes::group_indicators::node_tree::{
     CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, PanelNode,
 };
-use sottomano_surfaces::background_runtime::clock::Clock;
+use sottomano_surfaces::{background_runtime::clock::Clock, menu_handles::node_key::NodeKey};
 use sottomano_toml_config::Config;
 
 use super::{
@@ -54,11 +54,11 @@ impl PanelNode for VirtualizationMenu {
         _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, VirtualizationMenuMessage> {
         match placement {
-            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => {
+            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => {
                 Column::with_children(self.group_views(
                     config,
                     clock,
-                    DrawPlacement::MenuHeader(layout),
+                    DrawPlacement::GroupRow(layout),
                 ))
                 .into()
             }
@@ -233,199 +233,219 @@ impl VirtualizationMenu {
         config: &'node Config,
         clock: Clock,
         layout: MenuRowLayout,
+        open_submenus: &[NodeKey],
     ) -> Vec<CascadeGroup<'node, VirtualizationMenuMessage>> {
         iter::once(
-            CascadeGroup {
-                identity: self.virtual_machines_group.state.identity.clone(),
-                header: self.virtual_machines_group.view(
+            CascadeGroup::with_rows_when_open(
+                self.virtual_machines_group.state.key.clone(),
+                self.virtual_machines_group.view(
                     config,
                     clock,
-                    DrawPlacement::MenuHeader(layout),
+                    DrawPlacement::GroupRow(layout),
                     (),
                     (),
                 ),
-                rows: self.virtual_machines_group.rows_view(config, clock, layout),
-            }
+                open_submenus,
+                || self.virtual_machines_group.rows_view(config, clock, layout),
+            )
             .map(VirtualizationMenuMessage::VirtualMachines),
         )
         .chain(iter::once(
-            CascadeGroup {
-                identity: self.virtualbox_machines_group.state.identity.clone(),
-                header: self.virtualbox_machines_group.view(
+            CascadeGroup::with_rows_when_open(
+                self.virtualbox_machines_group.state.key.clone(),
+                self.virtualbox_machines_group.view(
                     config,
                     clock,
-                    DrawPlacement::MenuHeader(layout),
+                    DrawPlacement::GroupRow(layout),
                     (),
                     (),
                 ),
-                rows: self
-                    .virtualbox_machines_group
-                    .rows_view(config, clock, layout),
-            }
+                open_submenus,
+                || {
+                    self.virtualbox_machines_group
+                        .rows_view(config, clock, layout)
+                },
+            )
             .map(VirtualizationMenuMessage::VirtualBoxMachines),
         ))
         .chain(iter::once(
-            CascadeGroup {
-                identity: self.vmware_machines_group.state.identity.clone(),
-                header: self.vmware_machines_group.view(
+            CascadeGroup::with_rows_when_open(
+                self.vmware_machines_group.state.key.clone(),
+                self.vmware_machines_group.view(
                     config,
                     clock,
-                    DrawPlacement::MenuHeader(layout),
+                    DrawPlacement::GroupRow(layout),
                     (),
                     (),
                 ),
-                rows: self.vmware_machines_group.rows_view(config, clock, layout),
-            }
+                open_submenus,
+                || self.vmware_machines_group.rows_view(config, clock, layout),
+            )
             .map(VirtualizationMenuMessage::VmwareMachines),
         ))
         .chain(iter::once(
-            CascadeGroup {
-                identity: self.microvm_guests_group.state.identity.clone(),
-                header: self.microvm_guests_group.view(
+            CascadeGroup::with_rows_when_open(
+                self.microvm_guests_group.state.key.clone(),
+                self.microvm_guests_group.view(
                     config,
                     clock,
-                    DrawPlacement::MenuHeader(layout),
+                    DrawPlacement::GroupRow(layout),
                     (),
                     (),
                 ),
-                rows: self.microvm_guests_group.rows_view(config, clock, layout),
-            }
+                open_submenus,
+                || self.microvm_guests_group.rows_view(config, clock, layout),
+            )
             .map(VirtualizationMenuMessage::MicrovmGuests),
         ))
         .chain(iter::once(
-            CascadeGroup {
-                identity: self.incus_instances_group.state.identity.clone(),
-                header: self.incus_instances_group.view(
+            CascadeGroup::with_rows_when_open(
+                self.incus_instances_group.state.key.clone(),
+                self.incus_instances_group.view(
                     config,
                     clock,
-                    DrawPlacement::MenuHeader(layout),
+                    DrawPlacement::GroupRow(layout),
                     (),
                     (),
                 ),
-                rows: self.incus_instances_group.rows_view(config, clock, layout),
-            }
+                open_submenus,
+                || self.incus_instances_group.rows_view(config, clock, layout),
+            )
             .map(VirtualizationMenuMessage::IncusInstances),
         ))
         .chain(iter::once(
-            CascadeGroup {
-                identity: self.nspawn_containers_group.state.identity.clone(),
-                header: self.nspawn_containers_group.view(
+            CascadeGroup::with_rows_when_open(
+                self.nspawn_containers_group.state.key.clone(),
+                self.nspawn_containers_group.view(
                     config,
                     clock,
-                    DrawPlacement::MenuHeader(layout),
+                    DrawPlacement::GroupRow(layout),
                     (),
                     (),
                 ),
-                rows: self
-                    .nspawn_containers_group
-                    .rows_view(config, clock, layout),
-            }
+                open_submenus,
+                || {
+                    self.nspawn_containers_group
+                        .rows_view(config, clock, layout)
+                },
+            )
             .map(VirtualizationMenuMessage::NspawnContainers),
         ))
         .chain(iter::once(
-            CascadeGroup {
-                identity: self.lxc_containers_group.state.identity.clone(),
-                header: self.lxc_containers_group.view(
+            CascadeGroup::with_rows_when_open(
+                self.lxc_containers_group.state.key.clone(),
+                self.lxc_containers_group.view(
                     config,
                     clock,
-                    DrawPlacement::MenuHeader(layout),
+                    DrawPlacement::GroupRow(layout),
                     (),
                     (),
                 ),
-                rows: self.lxc_containers_group.rows_view(config, clock, layout),
-            }
+                open_submenus,
+                || self.lxc_containers_group.rows_view(config, clock, layout),
+            )
             .map(VirtualizationMenuMessage::LxcContainers),
         ))
         .chain(iter::once(
-            CascadeGroup {
-                identity: self.podman_engines_group.state.identity.clone(),
-                header: self.podman_engines_group.view(
+            CascadeGroup::with_rows_when_open(
+                self.podman_engines_group.state.key.clone(),
+                self.podman_engines_group.view(
                     config,
                     clock,
-                    DrawPlacement::MenuHeader(layout),
+                    DrawPlacement::GroupRow(layout),
                     (),
                     (),
                 ),
-                rows: self.podman_engines_group.rows_view(config, clock, layout),
-            }
+                open_submenus,
+                || self.podman_engines_group.rows_view(config, clock, layout),
+            )
             .map(VirtualizationMenuMessage::PodmanEngines),
         ))
         .chain(iter::once(
-            CascadeGroup {
-                identity: self.docker_engines_group.state.identity.clone(),
-                header: self.docker_engines_group.view(
+            CascadeGroup::with_rows_when_open(
+                self.docker_engines_group.state.key.clone(),
+                self.docker_engines_group.view(
                     config,
                     clock,
-                    DrawPlacement::MenuHeader(layout),
+                    DrawPlacement::GroupRow(layout),
                     (),
                     (),
                 ),
-                rows: self.docker_engines_group.rows_view(config, clock, layout),
-            }
+                open_submenus,
+                || self.docker_engines_group.rows_view(config, clock, layout),
+            )
             .map(VirtualizationMenuMessage::DockerEngines),
         ))
         .chain(iter::once(
-            CascadeGroup {
-                identity: self.apptainer_containers_group.state.identity.clone(),
-                header: self.apptainer_containers_group.view(
+            CascadeGroup::with_rows_when_open(
+                self.apptainer_containers_group.state.key.clone(),
+                self.apptainer_containers_group.view(
                     config,
                     clock,
-                    DrawPlacement::MenuHeader(layout),
+                    DrawPlacement::GroupRow(layout),
                     (),
                     (),
                 ),
-                rows: self
-                    .apptainer_containers_group
-                    .rows_view(config, clock, layout),
-            }
+                open_submenus,
+                || {
+                    self.apptainer_containers_group
+                        .rows_view(config, clock, layout)
+                },
+            )
             .map(VirtualizationMenuMessage::ApptainerContainers),
         ))
         .chain(iter::once(
-            CascadeGroup {
-                identity: self.waydroid_container_group.state.identity.clone(),
-                header: self.waydroid_container_group.view(
+            CascadeGroup::with_rows_when_open(
+                self.waydroid_container_group.state.key.clone(),
+                self.waydroid_container_group.view(
                     config,
                     clock,
-                    DrawPlacement::MenuHeader(layout),
+                    DrawPlacement::GroupRow(layout),
                     (),
                     (),
                 ),
-                rows: self
-                    .waydroid_container_group
-                    .rows_view(config, clock, layout),
-            }
+                open_submenus,
+                || {
+                    self.waydroid_container_group
+                        .rows_view(config, clock, layout)
+                },
+            )
             .map(VirtualizationMenuMessage::WaydroidContainer),
         ))
         .chain(iter::once(
-            CascadeGroup {
-                identity: self.flatpak_sandboxes_group.state.identity.clone(),
-                header: self.flatpak_sandboxes_group.view(
+            CascadeGroup::with_rows_when_open(
+                self.flatpak_sandboxes_group.state.key.clone(),
+                self.flatpak_sandboxes_group.view(
                     config,
                     clock,
-                    DrawPlacement::MenuHeader(layout),
+                    DrawPlacement::GroupRow(layout),
                     (),
                     (),
                 ),
-                rows: self
-                    .flatpak_sandboxes_group
-                    .rows_view(config, clock, layout),
-            }
+                open_submenus,
+                || {
+                    self.flatpak_sandboxes_group
+                        .rows_view(config, clock, layout)
+                },
+            )
             .map(VirtualizationMenuMessage::FlatpakSandboxes),
         ))
         .chain(iter::once(
-            CascadeGroup {
-                identity: self.cgroup_memory_limits_group.state.identity.clone(),
-                header: self.cgroup_memory_limits_group.view(
+            CascadeGroup::with_rows_when_open(
+                self.cgroup_memory_limits_group.state.key.clone(),
+                self.cgroup_memory_limits_group.view(
                     config,
                     clock,
-                    DrawPlacement::MenuHeader(layout),
+                    DrawPlacement::GroupRow(layout),
                     (),
                     (),
                 ),
-                rows: self
-                    .cgroup_memory_limits_group
-                    .rows_view(config, clock, layout),
-            }
+                open_submenus,
+                || {
+                    self.cgroup_memory_limits_group
+                        .rows_view(config, clock, layout)
+                },
+            )
             .map(VirtualizationMenuMessage::CgroupMemoryLimits),
         ))
         .collect()

@@ -41,7 +41,7 @@ use sottomano_surfaces::{
         drawable_icon_catalog::{DrawableIconSources, IconCatalog},
         pixmap_handles::PixmapHandles,
     },
-    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_commands::desktop_windows_apps::status_notifier_tray_activation::TrayCommand;
@@ -105,7 +105,7 @@ impl Default for TrayGroup {
             rows: BTreeMap::new(),
             stored: RestoredStates::Unrestored,
             session_bus: BusLink::Connecting,
-            state: GroupState::from(IndicatorGroupIdentity::sole(IndicatorGroupFamily::Tray)),
+            state: GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::Tray)),
         }
     }
 }
@@ -140,7 +140,7 @@ impl TrayGroup {
             config,
             clock,
             input,
-            DrawPlacement::MenuRow(layout),
+            DrawPlacement::IndicatorRow(layout),
             RowSelection::Listed,
             |row_state: &IndicatorState, element| row_state.menu_item(element, &self.state),
         )
@@ -329,7 +329,7 @@ impl PanelNode for TrayGroup {
         }
 
         match placement {
-            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
+            DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config))
                     .toggles(self.state.toggles(config, [])),

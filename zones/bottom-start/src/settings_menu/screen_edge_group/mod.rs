@@ -34,7 +34,7 @@ use sottomano_shell_themes::{
 use sottomano_surfaces::{
     background_runtime::{background_work::logged_failure_task, clock::Clock},
     glyph_icons::phosphor::{Phosphor, Weight},
-    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
 };
 use sottomano_toml_config::{
     Config,
@@ -85,9 +85,7 @@ pub struct ScreenEdgeGroup {
 
 impl Default for ScreenEdgeGroup {
     fn default() -> Self {
-        let state = GroupState::from(IndicatorGroupIdentity::sole(
-            IndicatorGroupFamily::ScreenEdge,
-        ));
+        let state = GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::ScreenEdge));
         let slider_row = |slider: SliderControl| SettingSliderRow {
             state: IndicatorState::from(state.row_key(&NodeName::Named(slider.name.clone()))),
             slider,
@@ -266,7 +264,7 @@ impl ScreenEdgeGroup {
         clock: Clock,
         layout: MenuRowLayout,
     ) -> Vec<MenuItem<'node, ScreenEdgeMessage>> {
-        let place = DrawPlacement::MenuRow(layout);
+        let place = DrawPlacement::IndicatorRow(layout);
         let edge_layer_items = self.edge_layer_rows.iter().flat_map(|rows| {
             rows.rows_view(
                 *self.edge_layers.edge(rows.position),

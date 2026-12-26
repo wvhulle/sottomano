@@ -7,7 +7,7 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock, hover_cards::latest_source_value::LatestSourceValue,
-    indicator_group_identity::NodeName,
+    indicator_group_key::NodeName,
 };
 use sottomano_system_readings::media_playback_audio::pipewire_audio::{
     AudioGraph, AudioGraphSource, AudioNodeName, DefaultCandidate, DeviceDescription, DeviceFlow,
@@ -73,7 +73,7 @@ impl AudioGroup {
                         .view(
                             config,
                             clock,
-                            DrawPlacement::MenuRow(layout),
+                            DrawPlacement::IndicatorRow(layout),
                             audio,
                             &self.state,
                         )

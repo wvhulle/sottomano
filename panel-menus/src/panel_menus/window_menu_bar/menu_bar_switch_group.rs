@@ -15,7 +15,7 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::hover_card_body::shown_hover_card::HoverCard,
-    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
     shell_theme::{
         engaged_looks::status_glyph,
         menu_row_metrics::menu_metrics,
@@ -58,7 +58,7 @@ impl From<NodeStateMessage> for WindowMenuBarSwitchMessage {
 
 impl Default for WindowMenuBarSwitch {
     fn default() -> Self {
-        let state = GroupState::from(IndicatorGroupIdentity::sole(
+        let state = GroupState::from(IndicatorGroupKey::sole(
             IndicatorGroupFamily::WindowMenuBarSwitch,
         ));
         let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
@@ -128,7 +128,7 @@ impl WindowMenuBarSwitch {
         self.placed_rows(
             config,
             clock,
-            DrawPlacement::MenuRow(layout),
+            DrawPlacement::IndicatorRow(layout),
             focused_menu_bar,
             |row_state: &IndicatorState, element| row_state.menu_item(element, &self.state),
         )
@@ -249,7 +249,7 @@ impl PanelNode for WindowMenuBarSwitch {
         _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, WindowMenuBarSwitchMessage> {
         match placement {
-            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
+            DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| self.icon_view(config, from_parent))
                     .value(Row::new())

@@ -2,7 +2,7 @@ use corredo::popovers::NestedMenuPresentation;
 use iced::Size;
 use sottomano_panel_nodes::group_menus::group_menu_state::GroupMenuTopic;
 use sottomano_surfaces::{
-    background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupIdentity,
+    background_runtime::clock::Clock, indicator_group_key::IndicatorGroupKey,
 };
 use sottomano_toml_config::Config;
 
@@ -27,7 +27,7 @@ pub enum GroupShown {
     },
     PinnedFrom {
         menu: GroupMenuTopic,
-        group: IndicatorGroupIdentity,
+        group: IndicatorGroupKey,
     },
 }
 

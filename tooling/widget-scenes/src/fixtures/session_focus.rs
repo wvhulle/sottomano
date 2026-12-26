@@ -4,7 +4,7 @@ use sottomano_compositor_model::compositor_ids::WindowId;
 use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
 use sottomano_panel_nodes::group_menus::group_menu_state::GroupMenuTopic;
 use sottomano_surfaces::{
-    background_runtime::clock::Clock, indicator_group_identity::IndicatorGroupFamily,
+    background_runtime::clock::Clock, indicator_group_key::IndicatorGroupFamily,
 };
 use sottomano_system_readings::login_session_presence::{
     focus_time_ledger::{FocusProject, FocusSignal, Focused, ScreenEdge},

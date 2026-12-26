@@ -6,7 +6,10 @@ use iced::{
 use sottomano_panel_nodes::group_indicators::node_tree::{
     CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, PanelNode,
 };
-use sottomano_surfaces::background_runtime::{background_work::source_subscription, clock::Clock};
+use sottomano_surfaces::{
+    background_runtime::{background_work::source_subscription, clock::Clock},
+    menu_handles::node_key::NodeKey,
+};
 use sottomano_system_readings::{
     Source,
     disk_storage::block_filesystem_mounts::{
@@ -47,8 +50,8 @@ impl PanelNode for StorageMenu {
         _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, StorageMenuMessage> {
         let child_place = match placement {
-            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => {
-                DrawPlacement::MenuHeader(layout)
+            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => {
+                DrawPlacement::GroupRow(layout)
             }
             DrawPlacement::PanelItem => DrawPlacement::PanelItem,
             DrawPlacement::Handle(_) => return Space::new().into(),
@@ -66,9 +69,9 @@ impl PanelNode for StorageMenu {
         ];
         match child_place {
             DrawPlacement::PanelItem => Row::with_children(children).into(),
-            DrawPlacement::MenuRow(_) | DrawPlacement::MenuHeader(_) | DrawPlacement::Handle(_) => {
-                Column::with_children(children).into()
-            }
+            DrawPlacement::IndicatorRow(_)
+            | DrawPlacement::GroupRow(_)
+            | DrawPlacement::Handle(_) => Column::with_children(children).into(),
         }
     }
     fn update(
@@ -168,20 +171,21 @@ impl StorageMenu {
         config: &'node Config,
         clock: Clock,
         layout: MenuRowLayout,
+        open_submenus: &[NodeKey],
     ) -> Vec<CascadeGroup<'node, StorageMenuMessage>> {
         self.storage_space_group
-            .cascade_groups(&self.block_discovery, config, clock, layout)
+            .cascade_groups(&self.block_discovery, config, clock, layout, open_submenus)
             .into_iter()
             .map(|group| group.map(StorageMenuMessage::StorageSpace))
             .chain(
                 self.physical_drive_group
-                    .cascade_groups(&self.block_discovery, config, clock, layout)
+                    .cascade_groups(&self.block_discovery, config, clock, layout, open_submenus)
                     .into_iter()
                     .map(|group| group.map(StorageMenuMessage::PhysicalDrive)),
             )
             .chain(
                 self.mtp_device_group
-                    .cascade_groups(config, clock, layout)
+                    .cascade_groups(config, clock, layout, open_submenus)
                     .into_iter()
                     .map(|group| group.map(StorageMenuMessage::MtpDevice)),
             )

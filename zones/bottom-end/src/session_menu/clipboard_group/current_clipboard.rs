@@ -35,7 +35,7 @@ use sottomano_surfaces::{
         latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
-    indicator_group_identity::{IndicatorGroupFamily, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, NodeName},
     shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_text},
 };
 use sottomano_system_commands::desktop_windows_apps::{
@@ -161,7 +161,7 @@ impl CurrentClipboard {
                 content_kind(watched).glyph(),
                 COPY_TOAST_SUMMARY,
                 NotificationCategory::Unspecified,
-                GroupMenuMessage::expand_group(group_state.identity.clone()),
+                GroupMenuMessage::expand_group(group_state.key.clone()),
             )
         };
         match watched {
@@ -238,7 +238,7 @@ impl PanelNode for CurrentClipboard {
         }
 
         match placement {
-            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
+            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config, &self.selection))
                     .value(value_view(config, &self.selection))

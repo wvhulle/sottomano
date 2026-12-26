@@ -3,7 +3,7 @@ use sottomano_panel_nodes::group_menus::group_menu_state::{
 };
 use sottomano_surfaces::{
     hover_cards::HoverTarget,
-    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
     menu_handles::node_key::NodeKey,
 };
 use sottomano_widget_scenes::{
@@ -38,7 +38,7 @@ fn top_panel_card_ends_in_its_title() {
         "Compute",
         &PanelPin {
             menu: GroupMenuTopic::Hardware,
-            entry: GroupMenuPin::Group(IndicatorGroupIdentity::sole(IndicatorGroupFamily::Compute)),
+            entry: GroupMenuPin::Group(IndicatorGroupKey::sole(IndicatorGroupFamily::Compute)),
             duration: PanelPinDuration::Permanent,
         },
         "hover_cards/pinned_on_top_panel",
@@ -53,9 +53,7 @@ fn bottom_panel_card_starts_with_its_title() {
         "Login session",
         &PanelPin {
             menu: GroupMenuTopic::Session,
-            entry: GroupMenuPin::Group(IndicatorGroupIdentity::sole(
-                IndicatorGroupFamily::LoginSession,
-            )),
+            entry: GroupMenuPin::Group(IndicatorGroupKey::sole(IndicatorGroupFamily::LoginSession)),
             duration: PanelPinDuration::Permanent,
         },
         "hover_cards/pinned_on_bottom_panel",

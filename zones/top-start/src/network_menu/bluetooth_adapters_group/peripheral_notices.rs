@@ -4,7 +4,7 @@ use sottomano_panel_nodes::{
 };
 use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
-    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
     notification_toasts::membership_changes::{MemberBaseline, membership_changes},
 };
 use sottomano_system_readings::network_connectivity::bluez_bluetooth::{AdapterPower, Bluetooth};
@@ -47,7 +47,7 @@ fn peripheral_notice(
         Phosphor::BluetoothConnected(Weight::Regular).into(),
         summary_text,
         category,
-        GroupMenuMessage::expand_group(IndicatorGroupIdentity::durable(
+        GroupMenuMessage::expand_group(IndicatorGroupKey::durable(
             IndicatorGroupFamily::BluetoothAdapters,
             peripheral.controller_name.clone(),
         )),

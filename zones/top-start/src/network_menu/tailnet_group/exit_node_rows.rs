@@ -13,7 +13,7 @@ use sottomano_surfaces::{
     hover_cards::{
         hover_card_body::shown_hover_card::HoverCard, latest_source_value::LatestSourceValue,
     },
-    indicator_group_identity::NodeName,
+    indicator_group_key::NodeName,
 };
 use sottomano_system_readings::{
     Source, network_connectivity::tailscale_exit_nodes::TailscaleExitNodesSource,
@@ -172,9 +172,9 @@ impl ExitNodeRows {
     ) -> Vec<Placed> {
         let shown = |state: &IndicatorState| match placement {
             DrawPlacement::PanelItem => state.effective_pin(group_state) == PinState::Pinned,
-            DrawPlacement::MenuRow(_) | DrawPlacement::MenuHeader(_) | DrawPlacement::Handle(_) => {
-                true
-            }
+            DrawPlacement::IndicatorRow(_)
+            | DrawPlacement::GroupRow(_)
+            | DrawPlacement::Handle(_) => true,
         };
         let lan_access_row = (self.presence_of_lan_access(input) == Presence::Listed
             && shown(&self.lan_access.state))
@@ -238,9 +238,9 @@ impl PanelNode for ExitNodeRows {
         );
         match placement {
             DrawPlacement::PanelItem => Row::with_children(rows).into(),
-            DrawPlacement::MenuRow(_) | DrawPlacement::MenuHeader(_) | DrawPlacement::Handle(_) => {
-                Column::with_children(rows).into()
-            }
+            DrawPlacement::IndicatorRow(_)
+            | DrawPlacement::GroupRow(_)
+            | DrawPlacement::Handle(_) => Column::with_children(rows).into(),
         }
     }
 

@@ -16,7 +16,7 @@ use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::hover_card_body::{Section, shown_hover_card::HoverCard},
-    indicator_group_identity::NodeName,
+    indicator_group_key::NodeName,
     shell_theme::{
         engaged_looks::status_glyph,
         menu_row_metrics::menu_metrics,
@@ -91,7 +91,7 @@ impl PanelNode for AutoBrightnessSwitch {
         let value: Element<'node, AutoBrightnessMessage> = NodeValue::from(&self.toggle.sample)
             .view(config, |_| gestures.power_glyph().view(config));
         match placement {
-            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => gestures
+            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => gestures
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
                         .icon(move |_engagement| self.icon_view(config))

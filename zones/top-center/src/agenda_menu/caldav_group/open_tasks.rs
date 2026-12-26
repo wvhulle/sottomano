@@ -22,7 +22,7 @@ use sottomano_surfaces::{
         latest_source_value::LatestSourceValue,
         value_cells::ValueCell,
     },
-    indicator_group_identity::NodeName,
+    indicator_group_key::NodeName,
     shell_theme::{
         engaged_looks::status_glyph, menu_row_metrics::menu_metrics, status_look::StatusLook,
         themed_text::panel_figures,
@@ -265,7 +265,7 @@ impl PanelNode for OpenTasks {
         parent_state: Self::ParentState<'node>,
     ) -> Element<'node, OpenTasksMessage> {
         match placement {
-            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
+            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| self.icon_view(config, clock))
                     .value(self.value_view(config, clock))

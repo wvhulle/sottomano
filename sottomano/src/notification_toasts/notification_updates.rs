@@ -62,9 +62,9 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
     pub(crate) fn show_shell_notices(&mut self, notices: Vec<ShellNotice>) -> Task<Message> {
         let watched_families = match self.open_group_menu() {
             Some(topic) => self
-                .topic_cascade_groups(topic, MenuRowLayout::in_panel(IconColumn::Reserved))
+                .topic_cascade_groups(topic, MenuRowLayout::in_panel(IconColumn::Reserved), &[])
                 .iter()
-                .map(|group| group.identity.family)
+                .map(|group| group.key.family)
                 .collect(),
             None => Vec::new(),
         };

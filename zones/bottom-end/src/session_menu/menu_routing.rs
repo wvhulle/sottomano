@@ -12,7 +12,8 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     hover_cards::{IndicatorKey, hover_card_body::shown_hover_card::HoverCard},
     icon_catalog::drawable_icon_catalog::IconCatalog,
-    indicator_group_identity::{IndicatorGroupFamily, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, NodeName},
+    menu_handles::node_key::NodeKey,
 };
 use sottomano_system_readings::desktop_windows_apps::window_edge_placement::Placement;
 use sottomano_toml_config::Config;
@@ -89,7 +90,7 @@ impl PanelNode for SessionMenu {
         _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, SessionMenuMessage> {
         let place = match placement {
-            DrawPlacement::MenuRow(layout) => DrawPlacement::MenuHeader(layout),
+            DrawPlacement::IndicatorRow(layout) => DrawPlacement::GroupRow(layout),
             other_place => other_place,
         };
         let groups = [
@@ -119,7 +120,7 @@ impl PanelNode for SessionMenu {
             DrawPlacement::PanelItem | DrawPlacement::Handle(_) => {
                 Row::with_children(groups).align_y(Alignment::Center).into()
             }
-            DrawPlacement::MenuRow(_) | DrawPlacement::MenuHeader(_) => {
+            DrawPlacement::IndicatorRow(_) | DrawPlacement::GroupRow(_) => {
                 Column::with_children(groups).into()
             }
         }
@@ -201,72 +202,69 @@ impl SessionMenu {
         layout: MenuRowLayout,
         icon_catalog: &'node IconCatalog,
         window_placement: &'node Placement,
+        open_submenus: &[NodeKey],
     ) -> Vec<CascadeGroup<'node, SessionMenuMessage>> {
         iter::once(
-            CascadeGroup {
-                identity: self.clipboard_group.state.identity.clone(),
-                header: self.clipboard_group.view(
-                    config,
-                    clock,
-                    DrawPlacement::MenuHeader(layout),
-                    (),
-                    (),
-                ),
-                rows: self.clipboard_group.rows_view(config, clock, layout),
-            }
+            CascadeGroup::with_rows_when_open(
+                self.clipboard_group.state.key.clone(),
+                self.clipboard_group
+                    .view(config, clock, DrawPlacement::GroupRow(layout), (), ()),
+                open_submenus,
+                || self.clipboard_group.rows_view(config, clock, layout),
+            )
             .map(SessionMenuMessage::Clipboard),
         )
         .chain(iter::once(
-            CascadeGroup {
-                identity: self.idle_pause_groups.state.identity.clone(),
-                header: self.idle_pause_groups.view(
-                    config,
-                    clock,
-                    DrawPlacement::MenuHeader(layout),
-                    (),
-                    (),
-                ),
-                rows: self.idle_pause_groups.rows_view(config, clock, layout),
-            }
+            CascadeGroup::with_rows_when_open(
+                self.idle_pause_groups.state.key.clone(),
+                self.idle_pause_groups
+                    .view(config, clock, DrawPlacement::GroupRow(layout), (), ()),
+                open_submenus,
+                || self.idle_pause_groups.rows_view(config, clock, layout),
+            )
             .map(SessionMenuMessage::IdlePause),
         ))
         .chain(iter::once(
-            CascadeGroup {
-                identity: self.login_session_group.state.identity.clone(),
-                header: self.login_session_group.view(
+            CascadeGroup::with_rows_when_open(
+                self.login_session_group.state.key.clone(),
+                self.login_session_group.view(
                     config,
                     clock,
-                    DrawPlacement::MenuHeader(layout),
+                    DrawPlacement::GroupRow(layout),
                     (),
                     (),
                 ),
-                rows: self.login_session_group.rows_view(config, clock, layout),
-            }
+                open_submenus,
+                || self.login_session_group.rows_view(config, clock, layout),
+            )
             .map(SessionMenuMessage::LoginSession),
         ))
         .chain(iter::once(
-            CascadeGroup {
-                identity: self.tray_group.state.identity.clone(),
-                header: self.tray_group.view(
+            CascadeGroup::with_rows_when_open(
+                self.tray_group.state.key.clone(),
+                self.tray_group.view(
                     config,
                     clock,
-                    DrawPlacement::MenuHeader(layout),
+                    DrawPlacement::GroupRow(layout),
                     TrayFromParent {
                         icon_catalog,
                         window_placement,
                     },
                     (),
                 ),
-                rows: self.tray_group.rows_view(
-                    config,
-                    clock,
-                    TrayFromParent {
-                        icon_catalog,
-                        window_placement,
-                    },
-                    layout,
-                ),
-            }
+                open_submenus,
+                || {
+                    self.tray_group.rows_view(
+                        config,
+                        clock,
+                        TrayFromParent {
+                            icon_catalog,
+                            window_placement,
+                        },
+                        layout,
+                    )
+                },
+            )
             .map(SessionMenuMessage::Tray),
         ))
         .collect()

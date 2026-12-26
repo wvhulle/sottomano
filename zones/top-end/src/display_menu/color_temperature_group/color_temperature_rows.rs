@@ -14,7 +14,7 @@ impl ColorTemperatureGroup {
         clock: Clock,
         layout: MenuRowLayout,
     ) -> Vec<MenuItem<'node, ColorTemperatureMessage>> {
-        let place = DrawPlacement::MenuRow(layout);
+        let place = DrawPlacement::IndicatorRow(layout);
         [
             (GammaSlider::presence(&self.gamma) == Presence::Listed).then(|| {
                 self.warmth.state.menu_item(

@@ -1,7 +1,7 @@
 use sottomano_panel_nodes::group_indicators::node_tree::{
     IndicatorState, NodeAction, NodeStateMessage, PanelNode,
 };
-use sottomano_surfaces::{background_runtime::clock::Clock, indicator_group_identity::NodeName};
+use sottomano_surfaces::{background_runtime::clock::Clock, indicator_group_key::NodeName};
 use sottomano_toml_config::Config;
 
 use super::{

@@ -15,7 +15,7 @@ use sottomano_surfaces::{
         latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
-    indicator_group_identity::IndicatorGroupFamily,
+    indicator_group_key::IndicatorGroupFamily,
 };
 use sottomano_system_commands::{
     sink_write_errors::GuestPowerError, vmware_machines::stop_vmware_machine,

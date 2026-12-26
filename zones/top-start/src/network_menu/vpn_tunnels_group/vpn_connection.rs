@@ -16,7 +16,7 @@ use sottomano_surfaces::{
         latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
-    indicator_group_identity::NodeName,
+    indicator_group_key::NodeName,
     shell_theme::{
         engaged_looks::status_glyph,
         menu_row_metrics::menu_metrics,
@@ -196,7 +196,7 @@ impl PanelNode for VpnConnectionRow {
 
         let gestures = self.gestures(config, from_parent);
         match placement {
-            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => gestures
+            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => gestures
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
                         .icon(move |_engagement| self.icon_view(config))

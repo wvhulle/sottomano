@@ -8,7 +8,10 @@ use iced::{
 use sottomano_panel_nodes::group_indicators::node_tree::{
     CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, PanelNode, Presence,
 };
-use sottomano_surfaces::background_runtime::{background_work::source_subscription, clock::Clock};
+use sottomano_surfaces::{
+    background_runtime::{background_work::source_subscription, clock::Clock},
+    menu_handles::node_key::NodeKey,
+};
 use sottomano_system_readings::{
     Source,
     desktop_windows_apps::desktop_entries::DesktopEntries,
@@ -51,8 +54,8 @@ impl PanelNode for MediaMenu {
         _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, MediaMenuMessage> {
         let group_place = match placement {
-            DrawPlacement::MenuRow(layout) => DrawPlacement::MenuHeader(layout),
-            DrawPlacement::MenuHeader(_) | DrawPlacement::PanelItem | DrawPlacement::Handle(_) => {
+            DrawPlacement::IndicatorRow(layout) => DrawPlacement::GroupRow(layout),
+            DrawPlacement::GroupRow(_) | DrawPlacement::PanelItem | DrawPlacement::Handle(_) => {
                 placement
             }
         };
@@ -83,7 +86,7 @@ impl PanelNode for MediaMenu {
                 .map(MediaMenuMessage::VoiceDictation),
         ];
         match placement {
-            DrawPlacement::MenuRow(_) | DrawPlacement::MenuHeader(_) => {
+            DrawPlacement::IndicatorRow(_) | DrawPlacement::GroupRow(_) => {
                 Column::with_children(groups).into()
             }
             DrawPlacement::PanelItem | DrawPlacement::Handle(_) => {
@@ -206,63 +209,67 @@ impl MediaMenu {
         clock: Clock,
         desktop_entries: &'node DesktopEntries,
         layout: MenuRowLayout,
+        open_submenus: &[NodeKey],
     ) -> Vec<CascadeGroup<'node, MediaMenuMessage>> {
         self.media_players
-            .cascade_groups(config, clock, desktop_entries, layout)
+            .cascade_groups(config, clock, desktop_entries, layout, open_submenus)
             .into_iter()
             .map(|group| group.map(MediaMenuMessage::MediaPlayers))
             .chain(iter::once(
-                CascadeGroup {
-                    identity: self.audio_group.state.identity.clone(),
-                    header: self.audio_group.view(
+                CascadeGroup::with_rows_when_open(
+                    self.audio_group.state.key.clone(),
+                    self.audio_group.view(
                         config,
                         clock,
-                        DrawPlacement::MenuHeader(layout),
+                        DrawPlacement::GroupRow(layout),
                         &self.audio_session.graph,
                         &self.audio_session,
                     ),
-                    rows: self.audio_group.rows_view(
-                        config,
-                        clock,
-                        layout,
-                        &self.audio_session.graph,
-                    ),
-                }
+                    open_submenus,
+                    || {
+                        self.audio_group
+                            .rows_view(config, clock, layout, &self.audio_session.graph)
+                    },
+                )
                 .map(MediaMenuMessage::Audio),
             ))
             .chain(
                 (self.capture_group.presence() == Presence::Listed).then(|| {
-                    CascadeGroup {
-                        identity: self.capture_group.state.identity.clone(),
-                        header: self.capture_group.view(
+                    CascadeGroup::with_rows_when_open(
+                        self.capture_group.state.key.clone(),
+                        self.capture_group.view(
                             config,
                             clock,
-                            DrawPlacement::MenuHeader(layout),
+                            DrawPlacement::GroupRow(layout),
                             self.capture_readings(),
                             &self.audio_session,
                         ),
-                        rows: self.capture_group.rows_view(
-                            config,
-                            clock,
-                            layout,
-                            self.capture_readings(),
-                        ),
-                    }
+                        open_submenus,
+                        || {
+                            self.capture_group.rows_view(
+                                config,
+                                clock,
+                                layout,
+                                self.capture_readings(),
+                            )
+                        },
+                    )
                     .map(MediaMenuMessage::Capture)
                 }),
             )
             .chain(iter::once(
-                CascadeGroup {
-                    identity: self.voice_dictation_group.state.identity.clone(),
-                    header: self.voice_dictation_group.view(
+                CascadeGroup::with_rows_when_open(
+                    self.voice_dictation_group.state.key.clone(),
+                    self.voice_dictation_group.view(
                         config,
                         clock,
-                        DrawPlacement::MenuHeader(layout),
+                        DrawPlacement::GroupRow(layout),
                         (),
                         (),
                     ),
-                    rows: self.voice_dictation_group.rows_view(config, clock, layout),
-                }
+                    open_submenus,
+                    || self.voice_dictation_group.rows_view(config, clock, layout),
+                )
                 .map(MediaMenuMessage::VoiceDictation),
             ))
             .collect()

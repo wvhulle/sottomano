@@ -15,7 +15,7 @@ use sottomano_surfaces::{
     hover_cards::{
         hover_card_body::shown_hover_card::HoverCard, latest_source_value::LatestSourceValue,
     },
-    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
     shell_theme::{
         engaged_looks::{glyph_looks, status_glyph},
         menu_row_metrics::menu_metrics,
@@ -90,9 +90,7 @@ impl Default for DockerEnginesGroup {
             readouts: BTreeMap::new(),
             containers: BTreeMap::new(),
             restored: RestoredStates::default(),
-            state: GroupState::from(IndicatorGroupIdentity::sole(
-                IndicatorGroupFamily::DockerEngines,
-            )),
+            state: GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::DockerEngines)),
         }
     }
 }
@@ -212,7 +210,7 @@ impl DockerEnginesGroup {
                             .view(
                                 config,
                                 clock,
-                                DrawPlacement::MenuRow(layout),
+                                DrawPlacement::IndicatorRow(layout),
                                 (),
                                 &self.state,
                             )
@@ -265,7 +263,7 @@ impl PanelNode for DockerEnginesGroup {
         _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, DockerEnginesMessage> {
         match placement {
-            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
+            DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(glyph_looks(
                         docker_glyph(),

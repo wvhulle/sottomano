@@ -15,7 +15,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::hover_card_body::{Section, shown_hover_card::HoverCard},
-    indicator_group_identity::NodeName,
+    indicator_group_key::NodeName,
     shell_theme::{
         engaged_looks::status_glyph, menu_row_metrics::menu_metrics, status_look::StatusLook,
     },
@@ -78,7 +78,7 @@ impl PanelNode for CompositorDrivingRow {
         let look = StatusLook::from(custody_switch_position(custody));
         let gestures = self.gestures(config, from_parent);
         match placement {
-            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => {
+            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => {
                 let power_glyph = gestures.power_glyph().view(config);
                 gestures
                     .menu_row(MenuRow::new(

@@ -31,13 +31,13 @@ use sottomano_surfaces::{
         hover_card_body::{Section, SectionBody, dictionary_table, shown_hover_card::HoverCard},
         value_cells::{LabeledValue, ValueCell},
     },
-    indicator_group_identity::{IndicatorGroupFamily, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, NodeName},
 };
 use sottomano_system_commands::compositor_rule_files::UnwritableRules;
 use sottomano_toml_config::{Config, severity::Severity};
 
 use super::{CommittedSlider, WindowsGroup, WindowsMessage, sqlite_compositor_styling};
-use crate::settings_menu::settings_group_header::{settings_group_header, settings_panel_strip};
+use crate::settings_menu::settings_group_row::{settings_group_row, settings_panel_strip};
 
 fn compositor_face(facts: CompositorStylingFacts) -> IconGlyph {
     match facts.display_name {
@@ -55,7 +55,7 @@ impl WindowsGroup {
         clock: Clock,
         layout: MenuRowLayout,
     ) -> Vec<MenuItem<'node, WindowsMessage>> {
-        let place = DrawPlacement::MenuRow(layout);
+        let place = DrawPlacement::IndicatorRow(layout);
         let mut rows = Vec::new();
         if self.control_support(StylingControl::WindowCornerRadius)
             == CompositorFeatureSupport::Available
@@ -240,8 +240,8 @@ impl PanelNode for WindowsGroup {
         _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, WindowsMessage> {
         match placement {
-            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => {
-                settings_group_header(
+            DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => {
+                settings_group_row(
                     config,
                     layout,
                     &self.name(),

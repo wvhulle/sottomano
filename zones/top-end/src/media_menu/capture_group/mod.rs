@@ -29,7 +29,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::hover_card_body::shown_hover_card::HoverCard,
-    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
@@ -70,7 +70,7 @@ impl Default for CaptureGroup {
         Self {
             apps: Vec::new(),
             stored: RestoredStates::Unrestored,
-            state: GroupState::from(IndicatorGroupIdentity::sole(IndicatorGroupFamily::Capture)),
+            state: GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::Capture)),
         }
     }
 }
@@ -89,7 +89,7 @@ fn app_message(
 }
 
 fn started_notice(
-    identity: &IndicatorGroupIdentity,
+    group_key: &IndicatorGroupKey,
     captured_medium: CapturedMedium,
     application: &str,
 ) -> ShellNotice {
@@ -103,7 +103,7 @@ fn started_notice(
         medium_glyph(captured_medium).into(),
         summary_text,
         NotificationCategory::Device,
-        GroupMenuMessage::expand_group(identity.clone()),
+        GroupMenuMessage::expand_group(group_key.clone()),
     )
     .with_body(html! { (application) })
 }
@@ -151,7 +151,7 @@ impl CaptureGroup {
                     })
                     .map(|app_capture| {
                         NodeAction::Notify(started_notice(
-                            &self.state.identity,
+                            &self.state.key,
                             app_capture.medium,
                             &application_label(*process, window_capture),
                         ))
@@ -223,7 +223,7 @@ impl CaptureGroup {
         self.placed_apps(
             config,
             clock,
-            DrawPlacement::MenuRow(layout),
+            DrawPlacement::IndicatorRow(layout),
             RowSelection::Listed,
             readings,
             |app_state: &IndicatorState, element| app_state.menu_item(element, &self.state),
@@ -286,7 +286,7 @@ impl PanelNode for CaptureGroup {
         _audio_session: Self::ParentState<'node>,
     ) -> Element<'node, CaptureMessage> {
         match placement {
-            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
+            DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| capture_icon(config))
                     .toggles(self.state.toggles(config, [])),

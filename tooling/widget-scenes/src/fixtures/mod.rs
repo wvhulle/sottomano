@@ -12,9 +12,7 @@ use sottomano_panel_menus::{
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    indicator_group_identity::{
-        IndicatorGroupFamily, IndicatorGroupIdentity, IndicatorGroupInstance,
-    },
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupInstance, IndicatorGroupKey},
 };
 use sottomano_system_readings::steam_client_files::steam_log_lines::SteamAppId;
 use sottomano_top_start_zone::{
@@ -138,7 +136,7 @@ pub fn press_replies(
 }
 
 #[must_use]
-pub fn hover_fetch_replies(hovered_group: &IndicatorGroupIdentity) -> Vec<ShowcaseMessage> {
+pub fn hover_fetch_replies(hovered_group: &IndicatorGroupKey) -> Vec<ShowcaseMessage> {
     let replies = match hovered_group.family {
         IndicatorGroupFamily::Compute => compute::on_hover(),
         IndicatorGroupFamily::MemoryBoard => memory_board::on_hover(),

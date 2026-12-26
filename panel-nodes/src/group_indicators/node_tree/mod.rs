@@ -2,7 +2,7 @@ use corredo::{engagement::Engagement, popovers::MenuRowLayout};
 use iced::{Element, Subscription};
 use sottomano_surfaces::{
     background_runtime::clock::Clock, hover_cards::hover_card_body::shown_hover_card::HoverCard,
-    indicator_group_identity::NodeName,
+    indicator_group_key::NodeName,
 };
 use sottomano_toml_config::Config;
 
@@ -51,8 +51,8 @@ pub enum Liveness {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DrawPlacement {
     PanelItem,
-    MenuRow(MenuRowLayout),
-    MenuHeader(MenuRowLayout),
+    IndicatorRow(MenuRowLayout),
+    GroupRow(MenuRowLayout),
     Handle(Engagement),
 }
 

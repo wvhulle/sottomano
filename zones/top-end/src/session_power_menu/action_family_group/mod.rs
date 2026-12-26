@@ -22,7 +22,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::hover_card_body::shown_hover_card::HoverCard,
-    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
     localized_text::localized_durations::duration_text,
     shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_text},
 };
@@ -97,7 +97,7 @@ impl From<NodeStateMessage> for ActionFamilyMessage {
 
 impl From<ActionFamily> for ActionFamilyGroup {
     fn from(family: ActionFamily) -> Self {
-        let state = GroupState::from(IndicatorGroupIdentity::durable(
+        let state = GroupState::from(IndicatorGroupKey::durable(
             IndicatorGroupFamily::SessionPower,
             family.title(),
         ));
@@ -186,7 +186,7 @@ impl ActionFamilyGroup {
                         .view(
                             config,
                             clock,
-                            DrawPlacement::MenuRow(layout),
+                            DrawPlacement::IndicatorRow(layout),
                             listed.availability,
                             &self.state,
                         )
@@ -255,7 +255,7 @@ impl PanelNode for ActionFamilyGroup {
         let icon_view =
             || family_icon(self.family).view(config.theme.font.icon_size_px, text_color);
         match placement {
-            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
+            DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view())
                     .value(self.headline_view(config, readings))

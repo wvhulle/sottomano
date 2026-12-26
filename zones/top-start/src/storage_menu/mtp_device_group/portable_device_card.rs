@@ -22,7 +22,7 @@ use sottomano_surfaces::{
     hover_cards::{
         hover_card_body::shown_hover_card::HoverCard, latest_source_value::LatestSourceValue,
     },
-    indicator_group_identity::{IndicatorGroupIdentity, NodeName},
+    indicator_group_key::{IndicatorGroupKey, NodeName},
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::portable_media_devices::{
@@ -56,12 +56,12 @@ impl From<NodeStateMessage> for PortableDeviceMessage {
 
 impl PortableDeviceCard {
     #[must_use]
-    pub fn new(device: PortableMediaDevice, identity: IndicatorGroupIdentity) -> Self {
+    pub fn new(device: PortableMediaDevice, group_key: IndicatorGroupKey) -> Self {
         Self {
             device,
             access_rows: Vec::new(),
             stored: RestoredStates::Unrestored,
-            state: GroupState::from(identity),
+            state: GroupState::from(group_key),
         }
     }
 
@@ -134,7 +134,7 @@ impl PortableDeviceCard {
             devices,
             config,
             clock,
-            DrawPlacement::MenuRow(layout),
+            DrawPlacement::IndicatorRow(layout),
             |_row_state| true,
             |row_state: &IndicatorState, element| row_state.menu_item(element, &self.state),
         )
@@ -193,7 +193,7 @@ impl PanelNode for PortableDeviceCard {
         }
 
         match placement {
-            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
+            DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config))
                     .value(self.headline_view(config))

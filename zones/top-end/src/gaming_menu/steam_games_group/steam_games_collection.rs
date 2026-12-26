@@ -10,7 +10,8 @@ use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
     hover_cards::{IndicatorKey, hover_card_body::shown_hover_card::HoverCard},
     icon_catalog::drawable_icon_catalog::IconCatalog,
-    indicator_group_identity::NodeName,
+    indicator_group_key::NodeName,
+    menu_handles::node_key::NodeKey,
 };
 use sottomano_system_readings::steam_client_files::{
     running_steam_games::RunningSteamGamesSource, steam_library_usage::SteamLibraryUsageSource,
@@ -31,21 +32,23 @@ impl SteamGamesGroup {
         clock: Clock,
         icon_catalog: &'node IconCatalog,
         layout: MenuRowLayout,
+        open_submenus: &[NodeKey],
     ) -> Vec<CascadeGroup<'node, SteamGamesMessage>> {
         let Some(library_usage) = self.library_usage.get() else {
             return Vec::new();
         };
-        let place = DrawPlacement::MenuHeader(layout);
+        let place = DrawPlacement::GroupRow(layout);
         let tools = (!sorted_tools(library_usage).is_empty()).then(|| {
-            CascadeGroup {
-                identity: self.tools.state.identity.clone(),
-                header: self
-                    .tools
+            CascadeGroup::with_rows_when_open(
+                self.tools.state.key.clone(),
+                self.tools
                     .view(config, clock, place, &self.library_usage, ()),
-                rows: self
-                    .tools
-                    .rows_view(config, clock, &self.library_usage, layout),
-            }
+                open_submenus,
+                || {
+                    self.tools
+                        .rows_view(config, clock, &self.library_usage, layout)
+                },
+            )
             .map(SteamGamesMessage::Tools)
         });
         game_activities(&self.running_games, &self.library_usage, library_usage)
@@ -54,9 +57,9 @@ impl SteamGamesGroup {
                 let app_id = activity.installed_game().installed_app.app_id;
                 let game = self.games.get(&app_id)?;
                 Some(
-                    CascadeGroup {
-                        identity: game.state.identity.clone(),
-                        header: game.view(
+                    CascadeGroup::with_rows_when_open(
+                        game.state.key.clone(),
+                        game.view(
                             config,
                             clock,
                             place,
@@ -66,8 +69,9 @@ impl SteamGamesGroup {
                             },
                             (),
                         ),
-                        rows: game.rows_view(config, clock, activity, layout),
-                    }
+                        open_submenus,
+                        || game.rows_view(config, clock, activity, layout),
+                    )
                     .map(move |message| SteamGamesMessage::Game(app_id, message)),
                 )
             })
@@ -121,7 +125,7 @@ impl SteamGamesGroup {
     pub fn card(&self, key: &IndicatorKey, config: &Config, clock: Clock) -> Option<HoverCard> {
         let row = NodeName::Named(key.name.clone());
         let library_usage = self.library_usage.get()?;
-        if key.group == self.tools.state.identity {
+        if key.group == self.tools.state.key {
             return self.tools.card(config, clock, &self.library_usage, &row);
         }
         game_activities(&self.running_games, &self.library_usage, library_usage)
@@ -130,7 +134,7 @@ impl SteamGamesGroup {
                 let game = self
                     .games
                     .get(&activity.installed_game().installed_app.app_id)?;
-                (game.state.identity == key.group).then(|| game.card(config, activity, &row, clock))
+                (game.state.key == key.group).then(|| game.card(config, activity, &row, clock))
             })
             .unwrap_or_default()
     }
@@ -185,7 +189,7 @@ impl PanelNode for SteamGamesGroup {
             DrawPlacement::PanelItem | DrawPlacement::Handle(_) => Row::with_children(game_headers)
                 .align_y(Alignment::Center)
                 .into(),
-            DrawPlacement::MenuRow(_) | DrawPlacement::MenuHeader(_) => {
+            DrawPlacement::IndicatorRow(_) | DrawPlacement::GroupRow(_) => {
                 Column::with_children(game_headers).into()
             }
         }

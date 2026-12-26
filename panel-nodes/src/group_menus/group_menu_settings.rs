@@ -15,7 +15,8 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::MouseGesture,
-    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
+    menu_handles::node_key::NodeKey,
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_toml_config::Config;
@@ -130,7 +131,7 @@ fn toggle_item(
     )
 }
 
-fn settings_group_header<'model>(
+fn settings_group_row<'model>(
     config: &'model Config,
     layout: MenuRowLayout,
     family: IndicatorGroupFamily,
@@ -154,6 +155,7 @@ impl<'model> GroupMenuSettingsPanel<'model> {
         config: &'model Config,
         clock: Clock,
         layout: MenuRowLayout,
+        open_submenus: &[NodeKey],
     ) -> [CascadeGroup<'model, GroupMenuMessage>; 2] {
         let node_states = self.node_states;
         let presentation = node_states.presentation;
@@ -164,9 +166,9 @@ impl<'model> GroupMenuSettingsPanel<'model> {
                     presentation.with_open_limit_toggled(),
                 ),
             });
-        let look_group = CascadeGroup {
-            identity: IndicatorGroupIdentity::sole(IndicatorGroupFamily::Menus),
-            header: settings_group_header(
+        let look_group = CascadeGroup::with_rows_when_open(
+            IndicatorGroupKey::sole(IndicatorGroupFamily::Menus),
+            settings_group_row(
                 config,
                 layout,
                 IndicatorGroupFamily::Menus,
@@ -174,16 +176,19 @@ impl<'model> GroupMenuSettingsPanel<'model> {
                 node_states.settings_state.toggles(config, []),
             )
             .map(GroupMenuMessage::SettingsState),
-            rows: node_states
-                .layer
-                .rows_view(config, clock, layout, &node_states.settings_state)
-                .into_iter()
-                .map(|row| row.map(GroupMenuMessage::Appearance))
-                .collect(),
-        };
-        let behaviour_group = CascadeGroup {
-            identity: IndicatorGroupIdentity::sole(IndicatorGroupFamily::GroupMenuBehaviour),
-            header: settings_group_header(
+            open_submenus,
+            || {
+                node_states
+                    .layer
+                    .rows_view(config, clock, layout, &node_states.settings_state)
+                    .into_iter()
+                    .map(|row| row.map(GroupMenuMessage::Appearance))
+                    .collect()
+            },
+        );
+        let behaviour_group = CascadeGroup::with_rows_when_open(
+            IndicatorGroupKey::sole(IndicatorGroupFamily::GroupMenuBehaviour),
+            settings_group_row(
                 config,
                 layout,
                 IndicatorGroupFamily::GroupMenuBehaviour,
@@ -191,35 +196,38 @@ impl<'model> GroupMenuSettingsPanel<'model> {
                 node_states.behaviour_state.toggles(config, []),
             )
             .map(GroupMenuMessage::BehaviourState),
-            rows: [
-                PresentationSwitch {
-                    toggle: accordion_layout_toggle(presentation),
-                    message: GroupMenuMessage::SwitchPresentation(
-                        presentation.with_layout_toggled(),
-                    ),
-                },
-                PresentationSwitch {
-                    toggle: click_to_open_menus_toggle(presentation),
-                    message: GroupMenuMessage::SwitchPresentation(
-                        presentation.with_open_trigger_toggled(),
-                    ),
-                },
-                PresentationSwitch {
-                    toggle: submenu_connector_toggle(presentation),
-                    message: GroupMenuMessage::SwitchPresentation(
-                        presentation.with_submenu_connector_toggled(),
-                    ),
-                },
-                PresentationSwitch {
-                    toggle: empty_groups_toggle(node_states.empty_group_listing),
-                    message: GroupMenuMessage::ToggleEmptyGroupListing,
-                },
-            ]
-            .into_iter()
-            .chain(accordion_only)
-            .map(|switch| toggle_item(config, layout, switch))
-            .collect(),
-        };
+            open_submenus,
+            || {
+                [
+                    PresentationSwitch {
+                        toggle: accordion_layout_toggle(presentation),
+                        message: GroupMenuMessage::SwitchPresentation(
+                            presentation.with_layout_toggled(),
+                        ),
+                    },
+                    PresentationSwitch {
+                        toggle: click_to_open_menus_toggle(presentation),
+                        message: GroupMenuMessage::SwitchPresentation(
+                            presentation.with_open_trigger_toggled(),
+                        ),
+                    },
+                    PresentationSwitch {
+                        toggle: submenu_connector_toggle(presentation),
+                        message: GroupMenuMessage::SwitchPresentation(
+                            presentation.with_submenu_connector_toggled(),
+                        ),
+                    },
+                    PresentationSwitch {
+                        toggle: empty_groups_toggle(node_states.empty_group_listing),
+                        message: GroupMenuMessage::ToggleEmptyGroupListing,
+                    },
+                ]
+                .into_iter()
+                .chain(accordion_only)
+                .map(|switch| toggle_item(config, layout, switch))
+                .collect()
+            },
+        );
         [look_group, behaviour_group]
     }
 }

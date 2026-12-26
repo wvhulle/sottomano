@@ -24,7 +24,7 @@ use sottomano_surfaces::{
         latest_source_value::LatestSourceValue,
         value_cells::ValueCell,
     },
-    indicator_group_identity::NodeName,
+    indicator_group_key::NodeName,
     localized_text::localized_quantities::Quantity,
     shell_theme::{menu_row_metrics::menu_metrics, status_look::StatusLook},
 };
@@ -119,7 +119,7 @@ impl PanelNode for ContextFillRow {
             return Space::new().into();
         };
         match placement {
-            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
+            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.title.clone())
                     .icon(move |_engagement| icon_view(config, server))
                     .value(value_view(config, server))

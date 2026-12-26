@@ -23,7 +23,7 @@ use sottomano_surfaces::{
         latest_source_value::LatestSourceValue,
         value_cells::{LabeledValue, ValueCell},
     },
-    indicator_group_identity::NodeName,
+    indicator_group_key::NodeName,
     localized_text::localized_quantities::Quantity,
     notification_toasts::ongoing_toast::{SeverityToast, ToastBody},
     shell_theme::{
@@ -189,7 +189,7 @@ impl PanelNode for DriveHealthState {
         parent_state: Self::ParentState<'node>,
     ) -> Element<'node, DriveHealthMessage> {
         match placement {
-            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
+            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| self.icon_view(config, clock))
                     .value(self.value_view(config))

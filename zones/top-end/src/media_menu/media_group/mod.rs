@@ -2,6 +2,7 @@ use sottomano_panel_nodes::group_indicators::node_tree::BusLink;
 use sottomano_surfaces::{
     background_runtime::background_work::{SourceDelivery, source_subscription},
     hover_cards::hover_card_body::shown_hover_card::HoverCard,
+    menu_handles::node_key::NodeKey,
 };
 use sottomano_system_readings::{
     Source,
@@ -30,7 +31,7 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     hover_cards::latest_source_value::LatestSourceValue,
-    indicator_group_identity::{IndicatorGroupIdentity, NodeName},
+    indicator_group_key::{IndicatorGroupKey, NodeName},
 };
 use sottomano_system_readings::{
     desktop_windows_apps::desktop_entries::DesktopEntries,
@@ -135,22 +136,24 @@ impl MediaPlayers {
         clock: Clock,
         desktop_entries: &'node DesktopEntries,
         layout: MenuRowLayout,
+        open_submenus: &[NodeKey],
     ) -> Vec<CascadeGroup<'node, MediaPlayersMessage>> {
         self.players
             .iter()
             .filter(|(_, player)| player.presence() == Presence::Listed)
             .map(|(bus, player)| {
-                CascadeGroup {
-                    identity: player.state.identity.clone(),
-                    header: player.view(
+                CascadeGroup::with_rows_when_open(
+                    player.state.key.clone(),
+                    player.view(
                         config,
                         clock,
-                        DrawPlacement::MenuHeader(layout),
+                        DrawPlacement::GroupRow(layout),
                         player.header_input(clock, desktop_entries),
                         (),
                     ),
-                    rows: player.rows_view(config, clock, desktop_entries, layout),
-                }
+                    open_submenus,
+                    || player.rows_view(config, clock, desktop_entries, layout),
+                )
                 .map(instance_message(bus.clone()))
             })
             .collect()
@@ -159,7 +162,7 @@ impl MediaPlayers {
     #[must_use]
     pub fn card(
         &self,
-        identity: &IndicatorGroupIdentity,
+        group_key: &IndicatorGroupKey,
         row: &NodeName,
         config: &Config,
         clock: Clock,
@@ -168,7 +171,7 @@ impl MediaPlayers {
         match self
             .players
             .values()
-            .find(|player| player.state.identity == *identity)
+            .find(|player| player.state.key == *group_key)
         {
             Some(player) => player.card(row, config, clock, desktop_entries),
             None => None,
@@ -196,8 +199,8 @@ impl PanelNode for MediaPlayers {
             .filter(|(_, player)| player.presence() == Presence::Listed)
             .map(move |(bus, player)| {
                 let player_place = match place {
-                    DrawPlacement::MenuRow(layout) => DrawPlacement::MenuHeader(layout),
-                    DrawPlacement::MenuHeader(_)
+                    DrawPlacement::IndicatorRow(layout) => DrawPlacement::GroupRow(layout),
+                    DrawPlacement::GroupRow(_)
                     | DrawPlacement::PanelItem
                     | DrawPlacement::Handle(_) => place,
                 };
@@ -212,7 +215,7 @@ impl PanelNode for MediaPlayers {
                     .map(instance_message(bus.clone()))
             });
         match place {
-            DrawPlacement::MenuRow(_) | DrawPlacement::MenuHeader(_) => {
+            DrawPlacement::IndicatorRow(_) | DrawPlacement::GroupRow(_) => {
                 Column::with_children(player_views).into()
             }
             DrawPlacement::PanelItem | DrawPlacement::Handle(_) => Row::with_children(player_views)

@@ -6,7 +6,7 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     hover_cards::hover_card_body::shown_hover_card::HoverCard,
-    indicator_group_identity::{IndicatorGroupFamily, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, NodeName},
 };
 use sottomano_toml_config::Config;
 
@@ -98,7 +98,7 @@ impl TailnetGroup {
         self.placed_rows(
             config,
             clock,
-            DrawPlacement::MenuRow(layout),
+            DrawPlacement::IndicatorRow(layout),
             |_| true,
             |row_state: &IndicatorState, element| row_state.menu_item(element, &self.state),
         )

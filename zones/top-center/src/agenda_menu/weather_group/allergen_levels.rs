@@ -10,7 +10,7 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     hover_cards::{IndicatorKey, latest_source_value::LatestSourceValue},
-    indicator_group_identity::{IndicatorGroupIdentity, NodeName},
+    indicator_group_key::{IndicatorGroupKey, NodeName},
 };
 use sottomano_system_readings::weather::open_meteo_pollen::{
     Allergen, AllergenConcentration, PollenForecastSource,
@@ -20,7 +20,7 @@ use sottomano_toml_config::Config;
 use super::pollen::{AllergenLevel, allergen_severity};
 
 pub struct AllergenLevels {
-    pub group: IndicatorGroupIdentity,
+    pub group: IndicatorGroupKey,
     pub levels: Vec<AllergenLevel>,
     pub restored: RestoredStates,
 }
@@ -46,7 +46,7 @@ fn instance_message(
 
 impl AllergenLevels {
     #[must_use]
-    pub fn new(group: IndicatorGroupIdentity) -> Self {
+    pub fn new(group: IndicatorGroupKey) -> Self {
         Self {
             group,
             levels: Vec::new(),
@@ -119,7 +119,7 @@ impl AllergenLevels {
                         .view(
                             config,
                             clock,
-                            DrawPlacement::MenuRow(layout),
+                            DrawPlacement::IndicatorRow(layout),
                             pollen,
                             group_state,
                         )
@@ -149,7 +149,7 @@ impl PanelNode for AllergenLevels {
             .iter()
             .filter(|allergen_level| allergen_level.presence(from_parent) == Presence::Listed);
         match placement {
-            DrawPlacement::MenuRow(_) | DrawPlacement::MenuHeader(_) => {
+            DrawPlacement::IndicatorRow(_) | DrawPlacement::GroupRow(_) => {
                 let row_input = from_parent;
                 Column::with_children(listed.map(|allergen_level| {
                     allergen_level

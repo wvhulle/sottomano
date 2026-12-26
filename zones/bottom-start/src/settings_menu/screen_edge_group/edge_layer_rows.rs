@@ -21,7 +21,7 @@ use sottomano_surfaces::{
     background_runtime::{background_work::logged_failure_task, clock::Clock},
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::hover_card_body::shown_hover_card::HoverCard,
-    indicator_group_identity::NodeName,
+    indicator_group_key::NodeName,
 };
 use sottomano_toml_config::{Config, screen_edges::Position};
 
@@ -182,7 +182,7 @@ impl EdgeLayerRows {
         layout: MenuRowLayout,
         group_state: &'node GroupState,
     ) -> Vec<MenuItem<'node, ScreenEdgeMessage>> {
-        let place = DrawPlacement::MenuRow(layout);
+        let place = DrawPlacement::IndicatorRow(layout);
         let position = self.position;
         let lift = move |message| ScreenEdgeMessage::EdgeLayer { position, message };
         self.resting_forms

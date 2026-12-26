@@ -20,7 +20,7 @@ use sottomano_surfaces::{
         HoverCardMessage, HoverTarget, IndicatorKey, hover_card_body::shown_hover_card::AlertWatch,
         hoverable,
     },
-    indicator_group_identity::{IndicatorGroupIdentity, NodeName},
+    indicator_group_key::{IndicatorGroupKey, NodeName},
     menu_handles::{
         menu_pins::{GroupMenuPin, PanelPin, PanelPinDuration},
         node_key::NodeKey,
@@ -90,14 +90,14 @@ pub enum NodeStateMessage {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum NodeTarget {
     Row(IndicatorKey),
-    Group(IndicatorGroupIdentity),
+    Group(IndicatorGroupKey),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum MenuFocus {
     Closed,
     Menu(GroupMenuTopic),
-    Group(IndicatorGroupIdentity),
+    Group(IndicatorGroupKey),
     Row(IndicatorKey),
     PanelCard(GroupMenuPin),
 }
@@ -107,15 +107,15 @@ impl MenuFocus {
         match self {
             MenuFocus::Closed | MenuFocus::PanelCard(_) => None,
             MenuFocus::Menu(topic) => Some(*topic),
-            MenuFocus::Group(identity) => Some(family_topic(identity.family)),
+            MenuFocus::Group(group_key) => Some(family_topic(group_key.family)),
             MenuFocus::Row(key) => Some(family_topic(key.group.family)),
         }
     }
 
-    fn presence_of_group(&self, group: &IndicatorGroupIdentity) -> MenuPresence {
+    fn presence_of_group(&self, group: &IndicatorGroupKey) -> MenuPresence {
         match self {
-            MenuFocus::Group(identity) | MenuFocus::PanelCard(GroupMenuPin::Group(identity))
-                if identity == group =>
+            MenuFocus::Group(group_key) | MenuFocus::PanelCard(GroupMenuPin::Group(group_key))
+                if group_key == group =>
             {
                 MenuPresence::Focused
             }
@@ -131,7 +131,7 @@ impl MenuFocus {
                 MenuPresence::Focused
             }
             MenuFocus::Row(key) if key.group == row.group => MenuPresence::Expanded,
-            MenuFocus::Group(identity) if *identity == row.group => MenuPresence::Expanded,
+            MenuFocus::Group(group_key) if *group_key == row.group => MenuPresence::Expanded,
             focus if focus.topic() == Some(family_topic(row.group.family)) => MenuPresence::Shown,
             _ => MenuPresence::Hidden,
         }
@@ -210,7 +210,7 @@ impl From<IndicatorKey> for IndicatorState {
 
 #[derive(Debug, Clone)]
 pub struct GroupState {
-    pub identity: IndicatorGroupIdentity,
+    pub key: IndicatorGroupKey,
     pub pin: PinState,
     pub watch: WatchSetting,
     pub focus: MenuFocus,
@@ -218,10 +218,10 @@ pub struct GroupState {
     pub addressed: AddressedChange,
 }
 
-impl From<IndicatorGroupIdentity> for GroupState {
-    fn from(identity: IndicatorGroupIdentity) -> Self {
+impl From<IndicatorGroupKey> for GroupState {
+    fn from(key: IndicatorGroupKey) -> Self {
         Self {
-            identity,
+            key,
             pin: PinState::Unpinned,
             watch: WatchSetting::Unset,
             focus: MenuFocus::Closed,
@@ -647,14 +647,12 @@ impl GroupState {
     fn updated<Message: Send + 'static>(&mut self, message: NodeStateMessage) -> Task<Message> {
         self.addressed = AddressedChange::Nothing;
         match message {
-            NodeStateMessage::Addressed(NodeTarget::Group(identity), change)
-                if identity == self.identity =>
+            NodeStateMessage::Addressed(NodeTarget::Group(group_key), change)
+                if group_key == self.key =>
             {
                 self.updated(NodeStateMessage::Change(change))
             }
-            NodeStateMessage::Addressed(NodeTarget::Row(key), change)
-                if key.group == self.identity =>
-            {
+            NodeStateMessage::Addressed(NodeTarget::Row(key), change) if key.group == self.key => {
                 self.addressed = AddressedChange::Row { key, change };
                 Task::none()
             }
@@ -667,7 +665,7 @@ impl GroupState {
             NodeStateMessage::Change(NodeStateChange::TogglePin) => {
                 self.pin = self.pin.toggled();
                 persisted(NodeStateSave::pin(
-                    &GroupMenuPin::Group(self.identity.clone()),
+                    &GroupMenuPin::Group(self.key.clone()),
                     self.pin,
                 ))
             }
@@ -686,12 +684,12 @@ impl GroupState {
                 self.watch = WatchSetting::Set(watch);
                 self.addressed = AddressedChange::GroupWatchSet;
                 persisted(NodeStateSave::watch(
-                    &GroupMenuPin::Group(self.identity.clone()),
+                    &GroupMenuPin::Group(self.key.clone()),
                     self.watch,
                 ))
             }
             NodeStateMessage::Restore(stored) => {
-                let target = GroupMenuPin::Group(self.identity.clone());
+                let target = GroupMenuPin::Group(self.key.clone());
                 self.pin = stored.pin(&target);
                 self.watch = stored.watch(&target);
                 Task::none()
@@ -705,7 +703,7 @@ impl GroupState {
 
     #[must_use]
     pub fn presence(&self) -> MenuPresence {
-        self.focus.presence_of_group(&self.identity)
+        self.focus.presence_of_group(&self.key)
     }
 
     #[must_use]
@@ -731,8 +729,8 @@ impl GroupState {
             NestedMenuOpenTrigger::Hover,
             element,
             HoverTarget::PinnedOnPanel(Box::new(PanelPin {
-                menu: family_topic(self.identity.family),
-                entry: GroupMenuPin::Group(self.identity.clone()),
+                menu: family_topic(self.key.family),
+                entry: GroupMenuPin::Group(self.key.clone()),
                 duration: PanelPinDuration::Permanent,
             })),
             |hover| Message::from(NodeStateMessage::Hovered(hover)),
@@ -758,7 +756,7 @@ impl GroupState {
             bell_slot,
             IndicatorPinning::Pinnable,
             self.pin,
-            GroupMenuPin::Group(self.identity.clone()),
+            GroupMenuPin::Group(self.key.clone()),
         )
     }
 
@@ -768,7 +766,7 @@ impl GroupState {
         row: &'name NodeName,
         headline: &'name NodeName,
     ) -> &'name NodeName {
-        if row.to_string() == self.identity.family.title() {
+        if row.to_string() == self.key.family.title() {
             headline
         } else {
             row
@@ -778,7 +776,7 @@ impl GroupState {
     #[must_use]
     pub fn row_key(&self, name: &NodeName) -> IndicatorKey {
         IndicatorKey {
-            group: self.identity.clone(),
+            group: self.key.clone(),
             name: name.into(),
         }
     }

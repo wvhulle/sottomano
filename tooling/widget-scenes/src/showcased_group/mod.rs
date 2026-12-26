@@ -19,7 +19,7 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     hover_cards::{HoverTarget, hover_card_body::shown_hover_card::ShownHoverCard},
     icon_catalog::drawable_icon_catalog::IconCatalog,
-    indicator_group_identity::IndicatorGroupFamily,
+    indicator_group_key::IndicatorGroupFamily,
     window_list::WindowInspection,
 };
 use sottomano_system_readings::screen_brightness_color::solar_switch_schedule::ColorMode;

@@ -28,13 +28,13 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::hover_card_body::shown_hover_card::HoverCard,
-    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
 };
 use sottomano_system_readings::screen_brightness_color::solar_switch_schedule::ColorMode;
 use sottomano_toml_config::Config;
 
 use self::shell_theme_indicator::{ShellThemeFromParent, ShellThemeIndicator, ShellThemeMessage};
-use crate::settings_menu::settings_group_header::{settings_group_header, settings_panel_strip};
+use crate::settings_menu::settings_group_row::{settings_group_row, settings_panel_strip};
 
 #[derive(Debug, Clone)]
 pub enum ThemeGroupMessage {
@@ -64,7 +64,7 @@ pub struct ThemeGroup {
 
 impl Default for ThemeGroup {
     fn default() -> Self {
-        let state = GroupState::from(IndicatorGroupIdentity::sole(IndicatorGroupFamily::Theme));
+        let state = GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::Theme));
         Self {
             selected: ShellTheme::default(),
             themes: SHELL_THEMES
@@ -116,7 +116,7 @@ impl ThemeGroup {
                     row.view(
                         config,
                         clock,
-                        DrawPlacement::MenuRow(layout),
+                        DrawPlacement::IndicatorRow(layout),
                         self.indicator_input(from_parent),
                         &self.state,
                     )
@@ -212,8 +212,8 @@ impl PanelNode for ThemeGroup {
         _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, ThemeGroupMessage> {
         match placement {
-            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => {
-                settings_group_header(
+            DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => {
+                settings_group_row(
                     config,
                     layout,
                     &self.name(),

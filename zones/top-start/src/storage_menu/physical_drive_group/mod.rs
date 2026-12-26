@@ -21,7 +21,8 @@ use sottomano_surfaces::{
     hover_cards::{
         hover_card_body::shown_hover_card::HoverCard, latest_source_value::LatestSourceValue,
     },
-    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
+    menu_handles::node_key::NodeKey,
     notification_toasts::membership_changes::MemberBaseline,
     shell_theme::menu_row_metrics::menu_metrics,
 };
@@ -49,8 +50,8 @@ mod drive_notices;
 
 const HARD_DRIVES_GLYPH: Phosphor = Phosphor::HardDrives(Weight::Regular);
 
-fn disk_group_identity(disk: &KernelDevice) -> IndicatorGroupIdentity {
-    IndicatorGroupIdentity::durable(IndicatorGroupFamily::PhysicalDrive, disk.name.clone())
+fn disk_group_identity(disk: &KernelDevice) -> IndicatorGroupKey {
+    IndicatorGroupKey::durable(IndicatorGroupFamily::PhysicalDrive, disk.name.clone())
 }
 
 fn disk_group_title(discovery: &BlockFilesystemDiscovery, disk: &KernelDevice) -> NodeName {
@@ -114,7 +115,7 @@ impl Default for PhysicalDriveGroup {
         Self {
             cards: BTreeMap::new(),
             stored: RestoredStates::Unrestored,
-            discovery_state: GroupState::from(IndicatorGroupIdentity::sole(
+            discovery_state: GroupState::from(IndicatorGroupKey::sole(
                 IndicatorGroupFamily::PhysicalDrive,
             )),
         }
@@ -189,14 +190,15 @@ impl PhysicalDriveGroup {
         config: &'node Config,
         clock: Clock,
         layout: MenuRowLayout,
+        open_submenus: &[NodeKey],
     ) -> Vec<CascadeGroup<'node, PhysicalDriveMessage>> {
         if self.cards.is_empty() {
             return vec![CascadeGroup {
-                identity: self.discovery_state.identity.clone(),
-                header: self.view(
+                key: self.discovery_state.key.clone(),
+                group_row: self.view(
                     config,
                     clock,
-                    DrawPlacement::MenuHeader(layout),
+                    DrawPlacement::GroupRow(layout),
                     (),
                     discovery,
                 ),
@@ -207,11 +209,12 @@ impl PhysicalDriveGroup {
             .values()
             .map(|card| {
                 let instance_key = card.disk.clone();
-                CascadeGroup {
-                    identity: card.state.identity.clone(),
-                    header: card.view(config, clock, DrawPlacement::MenuHeader(layout), (), ()),
-                    rows: card.rows_view(config, clock, layout),
-                }
+                CascadeGroup::with_rows_when_open(
+                    card.state.key.clone(),
+                    card.view(config, clock, DrawPlacement::GroupRow(layout), (), ()),
+                    open_submenus,
+                    || card.rows_view(config, clock, layout),
+                )
                 .map(move |message| PhysicalDriveMessage::Instance(instance_key.clone(), message))
             })
             .collect()
@@ -220,7 +223,7 @@ impl PhysicalDriveGroup {
     #[must_use]
     pub fn card(
         &self,
-        identity: &IndicatorGroupIdentity,
+        group_key: &IndicatorGroupKey,
         row: &NodeName,
         config: &Config,
         clock: Clock,
@@ -228,7 +231,7 @@ impl PhysicalDriveGroup {
         match self
             .cards
             .values()
-            .find(|card| card.state.identity == *identity)
+            .find(|card| card.state.key == *group_key)
         {
             Some(card) => card.card(row, config, clock),
             None => None,
@@ -250,7 +253,7 @@ impl PanelNode for PhysicalDriveGroup {
         discovery: Self::ParentState<'node>,
     ) -> Element<'node, PhysicalDriveMessage> {
         let layout = match placement {
-            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => layout,
+            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => layout,
             DrawPlacement::PanelItem => {
                 return Row::with_children(self.cards.values().map(|card| {
                     let instance_key = card.disk.clone();
@@ -281,7 +284,7 @@ impl PanelNode for PhysicalDriveGroup {
         }
         Column::with_children(self.cards.values().map(|card| {
             let disk = card.disk.clone();
-            card.view(config, clock, DrawPlacement::MenuHeader(layout), (), ())
+            card.view(config, clock, DrawPlacement::GroupRow(layout), (), ())
                 .map(move |message| PhysicalDriveMessage::Instance(disk.clone(), message))
         }))
         .into()

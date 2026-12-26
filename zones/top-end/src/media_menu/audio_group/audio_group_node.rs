@@ -41,7 +41,7 @@ impl PanelNode for AudioGroup {
         _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, AudioMessage> {
         match placement {
-            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => self
+            DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => self
                 .gestures(config, audio)
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())

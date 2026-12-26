@@ -11,6 +11,7 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
     hover_cards::latest_source_value::LatestSourceValue,
+    menu_handles::node_key::NodeKey,
 };
 use sottomano_system_readings::{
     Source,
@@ -61,8 +62,8 @@ impl PanelNode for NetworkMenu {
         _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, NetworkMenuMessage> {
         let group_place = match placement {
-            DrawPlacement::MenuRow(layout) => DrawPlacement::MenuHeader(layout),
-            DrawPlacement::MenuHeader(_) | DrawPlacement::PanelItem | DrawPlacement::Handle(_) => {
+            DrawPlacement::IndicatorRow(layout) => DrawPlacement::GroupRow(layout),
+            DrawPlacement::GroupRow(_) | DrawPlacement::PanelItem | DrawPlacement::Handle(_) => {
                 placement
             }
         };
@@ -93,7 +94,7 @@ impl PanelNode for NetworkMenu {
             DrawPlacement::PanelItem | DrawPlacement::Handle(_) => {
                 Row::with_children(group_views).into()
             }
-            DrawPlacement::MenuRow(_) | DrawPlacement::MenuHeader(_) => {
+            DrawPlacement::IndicatorRow(_) | DrawPlacement::GroupRow(_) => {
                 Column::with_children(group_views).into()
             }
         }
@@ -293,69 +294,70 @@ impl NetworkMenu {
         clock: Clock,
         layout: MenuRowLayout,
         connected_controllers: &'node LatestSourceValue<ConnectedControllersSource>,
+        open_submenus: &[NodeKey],
     ) -> Vec<CascadeGroup<'node, NetworkMenuMessage>> {
         self.wifi_adapters
-            .cascade_groups(self.gateway_readings(), config, clock, layout)
+            .cascade_groups(
+                self.gateway_readings(),
+                config,
+                clock,
+                layout,
+                open_submenus,
+            )
             .into_iter()
             .map(|group| group.map(NetworkMenuMessage::WifiAdapters))
             .chain(
                 self.mobile_modems
-                    .cascade_groups(config, clock, layout)
+                    .cascade_groups(config, clock, layout, open_submenus)
                     .into_iter()
                     .map(|group| group.map(NetworkMenuMessage::MobileModems)),
             )
             .chain(
                 self.ethernet_ports
-                    .cascade_groups(self.gateway_readings(), config, clock, layout)
+                    .cascade_groups(
+                        self.gateway_readings(),
+                        config,
+                        clock,
+                        layout,
+                        open_submenus,
+                    )
                     .into_iter()
                     .map(|group| group.map(NetworkMenuMessage::EthernetPorts)),
             )
             .chain(
                 self.bluetooth_adapters
-                    .cascade_groups(config, clock, layout, connected_controllers)
+                    .cascade_groups(config, clock, layout, connected_controllers, open_submenus)
                     .into_iter()
                     .map(|group| group.map(NetworkMenuMessage::BluetoothAdapters)),
             )
             .chain(iter::once(
-                CascadeGroup {
-                    identity: self.reachability.state.identity.clone(),
-                    header: self.reachability.view(
-                        config,
-                        clock,
-                        DrawPlacement::MenuHeader(layout),
-                        (),
-                        (),
-                    ),
-                    rows: self.reachability.rows_view(config, clock, layout),
-                }
+                CascadeGroup::with_rows_when_open(
+                    self.reachability.state.key.clone(),
+                    self.reachability
+                        .view(config, clock, DrawPlacement::GroupRow(layout), (), ()),
+                    open_submenus,
+                    || self.reachability.rows_view(config, clock, layout),
+                )
                 .map(NetworkMenuMessage::Reachability),
             ))
             .chain(iter::once(
-                CascadeGroup {
-                    identity: self.tailnet.state.identity.clone(),
-                    header: self.tailnet.view(
-                        config,
-                        clock,
-                        DrawPlacement::MenuHeader(layout),
-                        (),
-                        (),
-                    ),
-                    rows: self.tailnet.rows_view(config, clock, layout),
-                }
+                CascadeGroup::with_rows_when_open(
+                    self.tailnet.state.key.clone(),
+                    self.tailnet
+                        .view(config, clock, DrawPlacement::GroupRow(layout), (), ()),
+                    open_submenus,
+                    || self.tailnet.rows_view(config, clock, layout),
+                )
                 .map(NetworkMenuMessage::Tailnet),
             ))
             .chain(iter::once(
-                CascadeGroup {
-                    identity: self.vpn_tunnels.state.identity.clone(),
-                    header: self.vpn_tunnels.view(
-                        config,
-                        clock,
-                        DrawPlacement::MenuHeader(layout),
-                        (),
-                        (),
-                    ),
-                    rows: self.vpn_tunnels.rows_view(config, clock, layout),
-                }
+                CascadeGroup::with_rows_when_open(
+                    self.vpn_tunnels.state.key.clone(),
+                    self.vpn_tunnels
+                        .view(config, clock, DrawPlacement::GroupRow(layout), (), ()),
+                    open_submenus,
+                    || self.vpn_tunnels.rows_view(config, clock, layout),
+                )
                 .map(NetworkMenuMessage::VpnTunnels),
             ))
             .collect()

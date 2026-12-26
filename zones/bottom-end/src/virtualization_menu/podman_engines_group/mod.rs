@@ -18,7 +18,7 @@ use sottomano_surfaces::{
     hover_cards::{
         hover_card_body::shown_hover_card::HoverCard, latest_source_value::LatestSourceValue,
     },
-    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
     shell_theme::{
         engaged_looks::glyph_looks, menu_row_metrics::menu_metrics, status_look::StatusLook,
     },
@@ -90,9 +90,7 @@ impl Default for PodmanEnginesGroup {
             readouts: BTreeMap::new(),
             containers: BTreeMap::new(),
             restored: RestoredStates::default(),
-            state: GroupState::from(IndicatorGroupIdentity::sole(
-                IndicatorGroupFamily::PodmanEngines,
-            )),
+            state: GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::PodmanEngines)),
         }
     }
 }
@@ -179,7 +177,7 @@ impl PodmanEnginesGroup {
                             .view(
                                 config,
                                 clock,
-                                DrawPlacement::MenuRow(layout),
+                                DrawPlacement::IndicatorRow(layout),
                                 (),
                                 &self.state,
                             )
@@ -236,7 +234,7 @@ impl PanelNode for PodmanEnginesGroup {
         }
 
         match placement {
-            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
+            DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(glyph_looks(
                         podman_glyph(),

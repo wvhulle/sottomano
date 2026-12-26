@@ -35,7 +35,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
         weather_icons::WeatherIcon,
     },
-    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
     localized_text::localized_durations::duration_text,
     notification_toasts::toast_messages::NotificationMessage,
     shell_theme::menu_row_metrics::menu_metrics,
@@ -107,9 +107,7 @@ pub struct QuietScheduleGroup {
 impl Default for QuietScheduleGroup {
     fn default() -> Self {
         let defaults = QuietHoursSchedule::default();
-        let state = GroupState::from(IndicatorGroupIdentity::sole(
-            IndicatorGroupFamily::QuietSchedule,
-        ));
+        let state = GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::QuietSchedule));
         let slider_row = |slider: SliderControl| ScheduleSlider {
             state: IndicatorState::from(state.row_key(&NodeName::Named(slider.name.clone()))),
             slider,
@@ -257,7 +255,7 @@ impl QuietScheduleGroup {
         clock: Clock,
         layout: MenuRowLayout,
     ) -> Vec<MenuItem<'node, QuietScheduleMessage>> {
-        let place = DrawPlacement::MenuRow(layout);
+        let place = DrawPlacement::IndicatorRow(layout);
         [self.follow_schedule.state.menu_item(
             self.follow_schedule
                 .view(config, clock, place, (), &self.state)
@@ -328,7 +326,7 @@ impl PanelNode for QuietScheduleGroup {
         _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, QuietScheduleMessage> {
         match placement {
-            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
+            DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| self.icon_view(config))
                     .toggles(self.state.toggles(config, [])),

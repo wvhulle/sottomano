@@ -11,14 +11,14 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
     hover_cards::{IndicatorKey, latest_source_value::LatestSourceValue},
-    indicator_group_identity::IndicatorGroupIdentity,
+    indicator_group_key::IndicatorGroupKey,
 };
 use sottomano_toml_config::Config;
 
 use super::zone_clock::{ZoneClock, ZoneClockMessage, ZoneTimeSource, zone_clock_name};
 
 pub struct ZoneClocks {
-    pub group: IndicatorGroupIdentity,
+    pub group: IndicatorGroupKey,
     pub clocks: Vec<ZoneClock>,
     pub restored: RestoredStates,
 }
@@ -43,7 +43,7 @@ fn instance_message(
 
 impl ZoneClocks {
     #[must_use]
-    pub fn new(group: IndicatorGroupIdentity, config: &Config) -> Self {
+    pub fn new(group: IndicatorGroupKey, config: &Config) -> Self {
         let mut zone_clocks = Self {
             group,
             clocks: Vec::new(),
@@ -98,7 +98,7 @@ impl ZoneClocks {
                         .view(
                             config,
                             clock,
-                            DrawPlacement::MenuRow(layout),
+                            DrawPlacement::IndicatorRow(layout),
                             (),
                             group_state,
                         )
@@ -124,13 +124,13 @@ impl PanelNode for ZoneClocks {
         parent_state: Self::ParentState<'node>,
     ) -> Element<'node, ZoneClocksMessage> {
         match placement {
-            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => {
+            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => {
                 Column::with_children(self.clocks.iter().map(|zone_clock| {
                     zone_clock
                         .view(
                             config,
                             clock,
-                            DrawPlacement::MenuRow(layout),
+                            DrawPlacement::IndicatorRow(layout),
                             (),
                             parent_state,
                         )

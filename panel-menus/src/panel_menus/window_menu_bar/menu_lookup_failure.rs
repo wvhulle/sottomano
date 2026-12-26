@@ -10,7 +10,7 @@ use sottomano_surfaces::{
     hover_cards::hover_card_body::{
         Caption, Section, SectionBody, SectionContent, shown_hover_card::HoverCard,
     },
-    indicator_group_identity::NodeName,
+    indicator_group_key::NodeName,
     shell_theme::{
         engaged_looks::status_glyph,
         menu_row_metrics::menu_metrics,
@@ -79,7 +79,7 @@ impl PanelNode for MenuLookupFailureRow {
                 .into()
         };
         match placement {
-            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
+            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
                 MenuRowContent::new(MENU_LOOKUP_NAME)
                     .icon(move |_engagement| icon_view())
                     .value(value_view())

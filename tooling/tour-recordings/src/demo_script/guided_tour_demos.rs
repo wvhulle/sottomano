@@ -3,9 +3,7 @@ use std::{borrow::Cow, time::Duration};
 use sottomano_panel_nodes::group_menus::group_menu_state::GroupMenuTopic;
 use sottomano_surfaces::{
     hover_cards::HoverTarget,
-    indicator_group_identity::{
-        IndicatorGroupFamily, IndicatorGroupIdentity, IndicatorGroupInstance,
-    },
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupInstance, IndicatorGroupKey},
     menu_handles::node_key::NodeKey,
 };
 use sottomano_widget_scenes::{
@@ -113,7 +111,7 @@ pub(super) const TOUR_SESSION: Demo = Demo {
         Step::Press(HoverTarget::Node(NodeKey::Menu(GroupMenuTopic::Session))),
         Step::PressText("Idle"),
         Step::Hover(instance_row(
-            IndicatorGroupIdentity {
+            IndicatorGroupKey {
                 family: IndicatorGroupFamily::IdleTimeouts,
                 instance: IndicatorGroupInstance::Durable(Cow::Borrowed("chain")),
             },
@@ -131,7 +129,7 @@ pub(super) const TOUR_MEDIA: Demo = Demo {
         Step::Press(HoverTarget::Node(NodeKey::Menu(GroupMenuTopic::Media))),
         Step::PressText("Spotify"),
         Step::Hover(instance_row(
-            IndicatorGroupIdentity {
+            IndicatorGroupKey {
                 family: IndicatorGroupFamily::Media,
                 instance: IndicatorGroupInstance::Session {
                     durable: Cow::Borrowed("Spotify"),
@@ -182,7 +180,7 @@ pub(super) const TOUR_VIRTUALIZATION: Demo = Demo {
     ],
 };
 
-const STARDEW_VALLEY_GROUP: IndicatorGroupIdentity = IndicatorGroupIdentity {
+const STARDEW_VALLEY_GROUP: IndicatorGroupKey = IndicatorGroupKey {
     family: IndicatorGroupFamily::SteamGame,
     instance: IndicatorGroupInstance::Durable(Cow::Borrowed("413150")),
 };

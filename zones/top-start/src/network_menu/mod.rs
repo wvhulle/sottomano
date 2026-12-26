@@ -5,7 +5,7 @@ use sottomano_surfaces::{
         IndicatorKey, hover_card_body::shown_hover_card::HoverCard,
         latest_source_value::LatestSourceValue,
     },
-    indicator_group_identity::{IndicatorGroupFamily, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, NodeName},
 };
 use sottomano_system_readings::{
     gamepad_steer_properties::ConnectedControllersSource,
@@ -82,23 +82,23 @@ impl NetworkMenu {
         clock: Clock,
         connected_controllers: &LatestSourceValue<ConnectedControllersSource>,
     ) -> Option<HoverCard> {
-        let identity = &key.group;
+        let group_key = &key.group;
         let row = NodeName::Named(key.name.clone());
-        match identity.family {
+        match group_key.family {
             IndicatorGroupFamily::WifiAdapters => {
                 self.wifi_adapters
-                    .card(self.gateway_readings(), config, identity, &row, clock)
+                    .card(self.gateway_readings(), config, group_key, &row, clock)
             }
             IndicatorGroupFamily::MobileModems => {
-                self.mobile_modems.card(config, identity, &row, clock)
+                self.mobile_modems.card(config, group_key, &row, clock)
             }
             IndicatorGroupFamily::EthernetPorts => {
                 self.ethernet_ports
-                    .card(self.gateway_readings(), config, identity, &row, clock)
+                    .card(self.gateway_readings(), config, group_key, &row, clock)
             }
             IndicatorGroupFamily::BluetoothAdapters => {
                 self.bluetooth_adapters
-                    .card(config, clock, identity, &row, connected_controllers)
+                    .card(config, clock, group_key, &row, connected_controllers)
             }
             IndicatorGroupFamily::Reachability => self.reachability.card(config, clock, &row),
             IndicatorGroupFamily::Tailnet => self.tailnet.card(config, clock, &row),

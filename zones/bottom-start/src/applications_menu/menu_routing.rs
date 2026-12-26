@@ -1,4 +1,4 @@
-use corredo::popovers::{MenuEntry, MenuItem, MenuRow, MenuRowContent, MenuRowLayout, MenuSubmenu};
+use corredo::popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowLayout};
 use iced::{
     Element,
     widget::{Column, Row, Space},
@@ -10,7 +10,6 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{IndicatorKey, hover_card_body::shown_hover_card::HoverCard},
-    indicator_group_identity::IndicatorGroupIdentity,
     menu_handles::node_key::NodeKey,
     shell_theme::{
         engaged_looks::glyph_looks, menu_row_metrics::menu_metrics, status_look::StatusLook,
@@ -54,69 +53,6 @@ impl ApplicationsMenu {
             .collect()
     }
 
-    fn group_headers<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        layout: MenuRowLayout,
-        input: ApplicationsFromParent<'node>,
-        output: &str,
-    ) -> Vec<CascadeGroup<'node, ApplicationsMenuMessage>> {
-        let category_headers = self.listed_category_groups().map(|group| {
-            let category = group.category;
-            CascadeGroup {
-                identity: group.state.identity.clone(),
-                header: group
-                    .view(
-                        config,
-                        clock,
-                        DrawPlacement::MenuHeader(layout),
-                        self.category_input(input),
-                        (),
-                    )
-                    .map(move |message| ApplicationsMenuMessage::Category(category, message)),
-                rows: Vec::new(),
-            }
-        });
-        let frequent_header = self
-            .frequent_apps_on(
-                output,
-                input.open_app_listing,
-                config.app_launcher.maximum_frequent_apps,
-            )
-            .next()
-            .map(|_| CascadeGroup {
-                identity: ApplicationsMenu::frequent_identity(),
-                header: MenuRow::new(
-                    MenuRowContent::new(self.frequent_scope(output).submenu_title()).icon(
-                        glyph_looks(
-                            Phosphor::ClockCounterClockwise(Weight::Regular).into(),
-                            StatusLook::default(),
-                            config.theme.font.icon_size_px,
-                        ),
-                    ),
-                )
-                .view(layout, menu_metrics(config)),
-                rows: Vec::new(),
-            });
-        category_headers.chain(frequent_header).collect()
-    }
-
-    #[must_use]
-    pub fn submenus<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        layout: MenuRowLayout,
-        input: ApplicationsFromParent<'node>,
-        output: &str,
-    ) -> Vec<MenuEntry<'node, NodeKey, ApplicationsMenuMessage>> {
-        self.group_headers(config, clock, layout, input, output)
-            .into_iter()
-            .map(|group| MenuSubmenu::new(NodeKey::Group(group.identity), group.header).into())
-            .collect()
-    }
-
     #[must_use]
     pub fn cascade_groups<'node>(
         &'node self,
@@ -125,69 +61,82 @@ impl ApplicationsMenu {
         layout: MenuRowLayout,
         input: ApplicationsFromParent<'node>,
         output: &str,
+        open_submenus: &[NodeKey],
     ) -> Vec<CascadeGroup<'node, ApplicationsMenuMessage>> {
-        self.group_headers(config, clock, layout, input, output)
-            .into_iter()
-            .map(|group| CascadeGroup {
-                rows: self.submenu_rows(&group.identity, config, layout, input, output),
-                ..group
-            })
-            .collect()
+        let category_input = self.category_input(input);
+        let category_groups = self.listed_category_groups().map(|group| {
+            let category = group.category;
+            CascadeGroup::with_rows_when_open(
+                group.state.key.clone(),
+                group.view(
+                    config,
+                    clock,
+                    DrawPlacement::GroupRow(layout),
+                    category_input,
+                    (),
+                ),
+                open_submenus,
+                || group.rows_view(config, layout, category_input),
+            )
+            .map(move |message| ApplicationsMenuMessage::Category(category, message))
+        });
+        let frequent_group = self
+            .frequent_apps_on(
+                output,
+                input.open_app_listing,
+                config.app_launcher.maximum_frequent_apps,
+            )
+            .next()
+            .map(|_| {
+                CascadeGroup::with_rows_when_open(
+                    ApplicationsMenu::frequent_group_key(),
+                    MenuRow::new(
+                        MenuRowContent::new(self.frequent_scope(output).submenu_title()).icon(
+                            glyph_looks(
+                                Phosphor::ClockCounterClockwise(Weight::Regular).into(),
+                                StatusLook::default(),
+                                config.theme.font.icon_size_px,
+                            ),
+                        ),
+                    )
+                    .view(layout, menu_metrics(config)),
+                    open_submenus,
+                    || self.frequent_rows(config, layout, input, output),
+                )
+            });
+        category_groups.chain(frequent_group).collect()
     }
 
-    #[must_use]
-    pub fn submenu_rows<'node>(
+    fn frequent_rows<'node>(
         &self,
-        open_group: &IndicatorGroupIdentity,
         config: &Config,
         layout: MenuRowLayout,
         input: ApplicationsFromParent<'_>,
         output: &str,
     ) -> Vec<MenuItem<'node, ApplicationsMenuMessage>> {
         let category_input = self.category_input(input);
-        if *open_group == ApplicationsMenu::frequent_identity() {
-            return self
-                .frequent_apps_on(
-                    output,
-                    input.open_app_listing,
-                    config.app_launcher.maximum_frequent_apps,
-                )
-                .filter_map(|app| {
-                    let category = app.category;
-                    let group = self
-                        .category_groups
-                        .iter()
-                        .find(|group| group.category == category)?;
-                    let row =
-                        group.named_app_menu_item(&app.app_id, config, layout, category_input)?;
-                    Some(
-                        row.map(move |message| {
-                            ApplicationsMenuMessage::Category(category, message)
-                        }),
-                    )
-                })
-                .collect();
-        }
-        self.category_groups
-            .iter()
-            .filter(|group| group.state.identity == *open_group)
-            .flat_map(|group| {
-                let category = group.category;
-                group
-                    .rows_view(config, layout, category_input)
-                    .into_iter()
-                    .map(move |row| {
-                        row.map(move |message| ApplicationsMenuMessage::Category(category, message))
-                    })
-            })
-            .collect()
+        self.frequent_apps_on(
+            output,
+            input.open_app_listing,
+            config.app_launcher.maximum_frequent_apps,
+        )
+        .filter_map(|app| {
+            let category = app.category;
+            let group = self
+                .category_groups
+                .iter()
+                .find(|group| group.category == category)?;
+            let row = group.named_app_menu_item(&app.app_id, config, layout, category_input)?;
+            Some(row.map(move |message| ApplicationsMenuMessage::Category(category, message)))
+        })
+        .collect()
     }
 
     #[must_use]
     pub fn card(&self, key: &IndicatorKey, config: &Config, clock: Clock) -> Option<HoverCard> {
         self.category_groups
             .iter()
-            .find(|group| group.state.identity == key.group)?
+            .find(|group| group.state.key == key.group)?
             .card(&key.name, config, clock, &self.usage)
     }
 }
@@ -206,11 +155,11 @@ impl PanelNode for ApplicationsMenu {
         _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, ApplicationsMenuMessage> {
         match placement {
-            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => {
+            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => {
                 Column::with_children(self.group_views(
                     config,
                     clock,
-                    DrawPlacement::MenuHeader(layout),
+                    DrawPlacement::GroupRow(layout),
                     from_parent,
                 ))
                 .into()

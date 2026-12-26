@@ -24,7 +24,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::latest_source_value::LatestSourceValue,
-    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::Source;
@@ -62,7 +62,7 @@ impl From<NodeStateMessage> for ClockMessage {
 impl ClockGroup {
     #[must_use]
     pub fn new(config: &Config) -> Self {
-        let state = GroupState::from(IndicatorGroupIdentity::sole(IndicatorGroupFamily::Clock));
+        let state = GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::Clock));
         Self {
             time_of_day: TimeOfDay {
                 time: LatestSourceValue::default(),
@@ -75,7 +75,7 @@ impl ClockGroup {
                 date: LatestSourceValue::default(),
                 state: IndicatorState::from(state.row_key(&NodeName::fixed(LocalDateSource::NAME))),
             },
-            zone_clocks: ZoneClocks::new(state.identity.clone(), config),
+            zone_clocks: ZoneClocks::new(state.key.clone(), config),
             state,
         }
     }
@@ -97,7 +97,7 @@ impl ClockGroup {
         clock: Clock,
         layout: MenuRowLayout,
     ) -> Vec<MenuItem<'node, ClockMessage>> {
-        let place = DrawPlacement::MenuRow(layout);
+        let place = DrawPlacement::IndicatorRow(layout);
         [
             self.time_of_day.state.menu_item(
                 self.time_of_day
@@ -181,7 +181,7 @@ impl PanelNode for ClockGroup {
         }
 
         match placement {
-            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
+            DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config))
                     .value(self.headline_view(

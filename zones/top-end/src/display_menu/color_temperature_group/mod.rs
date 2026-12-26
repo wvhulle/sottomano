@@ -37,7 +37,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::latest_source_value::LatestSourceValue,
-    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::screen_brightness_color::gammarelay_color_temperature::ColorTemperature;
@@ -85,7 +85,7 @@ fn as_kelvin(value: f32) -> u16 {
 impl ColorTemperatureGroup {
     #[must_use]
     pub fn new(config: &Config) -> Self {
-        let state = GroupState::from(IndicatorGroupIdentity::sole(
+        let state = GroupState::from(IndicatorGroupKey::sole(
             IndicatorGroupFamily::ColorTemperature,
         ));
         let warmth_slider = SliderControl::new(
@@ -197,7 +197,7 @@ impl PanelNode for ColorTemperatureGroup {
         }
 
         match placement {
-            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => self
+            DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => self
                 .gestures(config, ())
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())

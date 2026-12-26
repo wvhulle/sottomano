@@ -16,9 +16,7 @@ use sottomano_panel_nodes::{
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     hover_cards::IndicatorKey,
-    indicator_group_identity::{
-        IndicatorGroupFamily, IndicatorGroupIdentity, IndicatorGroupInstance,
-    },
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupInstance, IndicatorGroupKey},
 };
 use sottomano_system_readings::desktop_windows_apps::desktop_entry_app_catalog::{
     AppCategory, AppDescription, LaunchSurface, LaunchableApp, OpenAppWindows,
@@ -317,7 +315,7 @@ fn frequent_apps(open_windows: &HashMap<String, OpenAppWindows>) -> Vec<Frequent
 pub fn group(config: &Config, clock: Clock) -> ShowcasedGroup {
     let open_windows = open_windows();
     let pinned_launcher = IndicatorKey {
-        group: IndicatorGroupIdentity {
+        group: IndicatorGroupKey {
             family: IndicatorGroupFamily::AppLaunchers,
             instance: IndicatorGroupInstance::Durable(Cow::Borrowed(
                 AppCategory::Graphics.stored_name(),

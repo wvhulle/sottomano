@@ -25,7 +25,7 @@ use sottomano_surfaces::{
     hover_cards::{
         hover_card_body::shown_hover_card::AlertWatch, latest_source_value::LatestSourceValue,
     },
-    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
@@ -45,8 +45,8 @@ use super::{
     subvolume_usage::{SubvolumeFromParent, SubvolumeSpace, SubvolumeUsageFailure},
 };
 
-pub fn mount_group_identity(primary_mount_point: &Path) -> IndicatorGroupIdentity {
-    IndicatorGroupIdentity::durable(
+pub fn mount_group_identity(primary_mount_point: &Path) -> IndicatorGroupKey {
+    IndicatorGroupKey::durable(
         IndicatorGroupFamily::StorageSpace,
         primary_mount_point.display().to_string(),
     )
@@ -127,7 +127,7 @@ impl FilesystemCard {
         self.placed_rows(
             config,
             clock,
-            DrawPlacement::MenuRow(layout),
+            DrawPlacement::IndicatorRow(layout),
             |_row_state| true,
             |row_state: &IndicatorState, element| row_state.menu_item(element, &self.state),
         )
@@ -247,7 +247,7 @@ impl PanelNode for FilesystemCard {
         }
 
         match placement {
-            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
+            DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config))
                     .value(FilesystemSpace::value_view(config, &self.usage))

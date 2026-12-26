@@ -107,6 +107,7 @@ impl ShowcaseState {
                 &self.group_menus,
                 self.clock,
                 MenuRowLayout::in_panel(IconColumn::Reserved),
+                &self.group_menus.inspection.cascade.open_submenus,
             ),
             ShowcasedGroup::WindowMenuBar(_)
             | ShowcasedGroup::BottomPanel(_)

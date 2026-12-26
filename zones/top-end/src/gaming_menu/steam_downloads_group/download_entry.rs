@@ -25,7 +25,7 @@ use sottomano_surfaces::{
         latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
-    indicator_group_identity::NodeName,
+    indicator_group_key::NodeName,
     localized_text::{localized_durations::duration_text, localized_quantities::Quantity},
     shell_theme::{
         menu_row_metrics::menu_metrics, status_look::StatusLook, themed_text::panel_figures,
@@ -169,7 +169,7 @@ impl PanelNode for DownloadEntryRow {
         }
 
         match placement {
-            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => self
+            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => self
                 .gestures(config, from_parent)
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())

@@ -1,4 +1,4 @@
-use sottomano_surfaces::indicator_group_identity::IndicatorGroupFamily;
+use sottomano_surfaces::indicator_group_key::IndicatorGroupFamily;
 
 use super::GroupMenuTopic;
 

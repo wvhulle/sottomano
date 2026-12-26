@@ -110,7 +110,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
         };
         let target = match entry {
             GroupMenuPin::Item(indicator) => NodeTarget::Row(indicator),
-            GroupMenuPin::Group(identity) => NodeTarget::Group(identity),
+            GroupMenuPin::Group(group_key) => NodeTarget::Group(group_key),
         };
         Task::batch([
             self.dismiss_popups(),

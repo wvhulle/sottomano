@@ -8,7 +8,7 @@ use sottomano_system_readings::sqlite_state_store::UnknownStoredName;
 
 use crate::{
     hover_cards::hover_card_body::shown_hover_card::AlertWatch,
-    indicator_group_identity::IndicatorGroupFamily,
+    indicator_group_key::IndicatorGroupFamily,
 };
 
 impl IndicatorGroupFamily {

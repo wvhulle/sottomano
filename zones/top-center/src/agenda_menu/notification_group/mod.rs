@@ -18,7 +18,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::hover_card_body::shown_hover_card::HoverCard,
-    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_toml_config::Config;
@@ -61,9 +61,7 @@ impl From<NodeStateMessage> for NotificationGroupMessage {
 
 impl Default for NotificationGroup {
     fn default() -> Self {
-        let state = GroupState::from(IndicatorGroupIdentity::sole(
-            IndicatorGroupFamily::Notification,
-        ));
+        let state = GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::Notification));
         let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
         Self {
             pending_notifications: PendingNotifications {
@@ -99,7 +97,7 @@ impl NotificationGroup {
                     .view(
                         config,
                         clock,
-                        DrawPlacement::MenuRow(layout),
+                        DrawPlacement::IndicatorRow(layout),
                         input,
                         &self.state,
                     )
@@ -111,7 +109,7 @@ impl NotificationGroup {
                     .view(
                         config,
                         clock,
-                        DrawPlacement::MenuRow(layout),
+                        DrawPlacement::IndicatorRow(layout),
                         input,
                         &self.state,
                     )
@@ -123,7 +121,7 @@ impl NotificationGroup {
                     .view(
                         config,
                         clock,
-                        DrawPlacement::MenuRow(layout),
+                        DrawPlacement::IndicatorRow(layout),
                         input,
                         &self.state,
                     )
@@ -220,7 +218,7 @@ impl PanelNode for NotificationGroup {
         }
 
         match placement {
-            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
+            DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config))
                     .value(PendingNotifications::value_view(config, from_parent.status))

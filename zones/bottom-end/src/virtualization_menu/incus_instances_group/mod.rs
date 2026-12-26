@@ -30,7 +30,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::latest_source_value::LatestSourceValue,
-    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
     shell_theme::{
         engaged_looks::{glyph_looks, status_glyph},
         menu_row_metrics::menu_metrics,
@@ -93,7 +93,7 @@ impl Default for IncusInstancesGroup {
             details: BTreeMap::new(),
             instances: BTreeMap::new(),
             restored: RestoredStates::default(),
-            state: GroupState::from(IndicatorGroupIdentity::sole(
+            state: GroupState::from(IndicatorGroupKey::sole(
                 IndicatorGroupFamily::IncusInstances,
             )),
         }
@@ -209,7 +209,7 @@ impl IncusInstancesGroup {
                         .view(
                             config,
                             clock,
-                            DrawPlacement::MenuRow(layout),
+                            DrawPlacement::IndicatorRow(layout),
                             (),
                             &self.state,
                         )
@@ -259,7 +259,7 @@ impl PanelNode for IncusInstancesGroup {
         _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, IncusInstancesMessage> {
         match placement {
-            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
+            DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(glyph_looks(
                         incus_glyph(),

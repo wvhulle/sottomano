@@ -17,7 +17,8 @@ use sottomano_surfaces::{
     hover_cards::{
         hover_card_body::shown_hover_card::HoverCard, latest_source_value::LatestSourceValue,
     },
-    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
+    menu_handles::node_key::NodeKey,
 };
 use sottomano_system_readings::{
     Source,
@@ -166,22 +167,24 @@ impl MobileModems {
         config: &'node Config,
         clock: Clock,
         layout: MenuRowLayout,
+        open_submenus: &[NodeKey],
     ) -> Vec<CascadeGroup<'node, MobileModemsMessage>> {
         self.modems
             .iter()
             .map(|(modem_path, instance)| {
                 let instance_key = modem_path.clone();
-                CascadeGroup {
-                    identity: instance.state.identity.clone(),
-                    header: instance.view(
+                CascadeGroup::with_rows_when_open(
+                    instance.state.key.clone(),
+                    instance.view(
                         config,
                         clock,
-                        DrawPlacement::MenuHeader(layout),
+                        DrawPlacement::GroupRow(layout),
                         &self.discovery,
                         (),
                     ),
-                    rows: instance.rows_view(&self.discovery, config, clock, layout),
-                }
+                    open_submenus,
+                    || instance.rows_view(&self.discovery, config, clock, layout),
+                )
                 .map(move |message| MobileModemsMessage::Instance(instance_key.clone(), message))
             })
             .collect()
@@ -191,13 +194,13 @@ impl MobileModems {
     pub fn card(
         &self,
         config: &Config,
-        identity: &IndicatorGroupIdentity,
+        group_key: &IndicatorGroupKey,
         row: &NodeName,
         clock: Clock,
     ) -> Option<HoverCard> {
         self.modems
             .values()
-            .find(|modem| modem.state.identity == *identity)
+            .find(|modem| modem.state.key == *group_key)
             .and_then(|modem| modem.card(&self.discovery, config, row, clock))
     }
 }
@@ -221,8 +224,8 @@ impl PanelNode for MobileModems {
                     config,
                     clock,
                     match placement {
-                        DrawPlacement::MenuRow(layout) => DrawPlacement::MenuHeader(layout),
-                        DrawPlacement::MenuHeader(_)
+                        DrawPlacement::IndicatorRow(layout) => DrawPlacement::GroupRow(layout),
+                        DrawPlacement::GroupRow(_)
                         | DrawPlacement::PanelItem
                         | DrawPlacement::Handle(_) => placement,
                     },
@@ -232,7 +235,7 @@ impl PanelNode for MobileModems {
                 .map(move |message| MobileModemsMessage::Instance(modem_path.clone(), message))
         });
         match placement {
-            DrawPlacement::MenuRow(_) | DrawPlacement::MenuHeader(_) => {
+            DrawPlacement::IndicatorRow(_) | DrawPlacement::GroupRow(_) => {
                 Column::with_children(instance_views).into()
             }
             DrawPlacement::PanelItem | DrawPlacement::Handle(_) => {

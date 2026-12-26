@@ -29,7 +29,7 @@ use sottomano_surfaces::{
         simple_icons::SimpleIcon,
     },
     hover_cards::latest_source_value::LatestSourceValue,
-    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
@@ -70,7 +70,7 @@ impl From<NodeStateMessage> for CaldavMessage {
 impl CaldavGroup {
     #[must_use]
     pub fn new(secrets: &SecretPaths) -> Self {
-        let state = GroupState::from(IndicatorGroupIdentity::sole(IndicatorGroupFamily::Caldav));
+        let state = GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::Caldav));
         let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
         Self {
             system_bus: BusLink::Connecting,
@@ -138,7 +138,7 @@ impl CaldavGroup {
         clock: Clock,
         layout: MenuRowLayout,
     ) -> Vec<MenuItem<'node, CaldavMessage>> {
-        let place = DrawPlacement::MenuRow(layout);
+        let place = DrawPlacement::IndicatorRow(layout);
         let configured = self.configured(config);
         [
             (self.upcoming_events.presence(configured) == Presence::Listed).then(|| {
@@ -204,7 +204,7 @@ impl PanelNode for CaldavGroup {
         _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, CaldavMessage> {
         match placement {
-            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
+            DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| self.icon_view(config))
                     .toggles(self.state.toggles(config, [])),

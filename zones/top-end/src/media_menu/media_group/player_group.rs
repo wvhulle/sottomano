@@ -24,8 +24,8 @@ use sottomano_surfaces::{
         hover_card_body::shown_hover_card::HoverCard, latest_source_value::LatestSourceValue,
     },
     icon_catalog::icon_handle::IconHandle,
-    indicator_group_identity::{
-        IndicatorGroupFamily, IndicatorGroupIdentity, IndicatorGroupInstance, NodeName,
+    indicator_group_key::{
+        IndicatorGroupFamily, IndicatorGroupInstance, IndicatorGroupKey, NodeName,
     },
     shell_theme::engaged_looks::status_glyph,
 };
@@ -117,8 +117,8 @@ impl From<NodeStateMessage> for PlayerMessage {
     }
 }
 
-pub(super) fn player_identity(bus: &str, durable: String) -> IndicatorGroupIdentity {
-    IndicatorGroupIdentity {
+pub(super) fn player_identity(bus: &str, durable: String) -> IndicatorGroupKey {
+    IndicatorGroupKey {
         family: IndicatorGroupFamily::Media,
         instance: IndicatorGroupInstance::Session {
             durable: durable.into(),
@@ -140,11 +140,11 @@ impl PlayerGroup {
     #[must_use]
     pub fn new(
         bus: String,
-        identity: IndicatorGroupIdentity,
+        group_key: IndicatorGroupKey,
         session_bus: BusLink<SessionBus>,
         system_bus: BusLink<SystemBus>,
     ) -> Self {
-        let state = GroupState::from(identity);
+        let state = GroupState::from(group_key);
         let row_state =
             |name: &'static str| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
         let unpinnable_state = |name: &'static str| IndicatorState {
@@ -263,7 +263,7 @@ impl PlayerGroup {
         desktop_entries: &'node DesktopEntries,
         layout: MenuRowLayout,
     ) -> Vec<MenuItem<'node, PlayerMessage>> {
-        let place = DrawPlacement::MenuRow(layout);
+        let place = DrawPlacement::IndicatorRow(layout);
         let track = self.track.state.menu_item(
             self.track
                 .view(

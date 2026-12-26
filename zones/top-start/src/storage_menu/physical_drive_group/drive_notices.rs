@@ -4,7 +4,7 @@ use sottomano_panel_nodes::{
 };
 use sottomano_surfaces::{
     hover_cards::latest_source_value::LatestSourceValue,
-    indicator_group_identity::IndicatorGroupFamily,
+    indicator_group_key::IndicatorGroupFamily,
     notification_toasts::membership_changes::{MemberBaseline, membership_changes},
 };
 use sottomano_system_readings::disk_storage::block_filesystem_mounts::{

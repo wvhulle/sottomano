@@ -30,7 +30,7 @@ use crate::{
         hover_card_body::shown_hover_card::{AlertLine, AlertWatch, KeyChordAction, LimitLine},
         hover_card_content::secondary_text_color,
     },
-    indicator_group_identity::IndicatorGroupInstance,
+    indicator_group_key::IndicatorGroupInstance,
     shell_theme::themed_text::column_heading,
 };
 

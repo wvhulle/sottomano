@@ -17,7 +17,7 @@ use sottomano_surfaces::{
         hover_card_body::{Caption, SectionBody, SectionContent, shown_hover_card::HoverCard},
         latest_source_value::LatestSourceValue,
     },
-    indicator_group_identity::NodeName,
+    indicator_group_key::NodeName,
     notification_toasts::ongoing_toast::ToastActionButton,
     shell_theme::{
         menu_row_metrics::menu_metrics, status_look::StatusLook, themed_text::panel_figures,
@@ -163,7 +163,7 @@ impl PanelNode for BatteryTimeLeft {
         }
 
         match placement {
-            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
+            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| {
                         icon_view(config, from_parent, &self.state.indicator, clock)

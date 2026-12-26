@@ -27,12 +27,12 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::hover_card_body::shown_hover_card::HoverCard,
-    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
     notification_toasts::toast_messages::{NotificationMessage, ToastPreferenceMessage},
 };
 use sottomano_toml_config::Config;
 
-use crate::settings_menu::settings_group_header::{settings_group_header, settings_panel_strip};
+use crate::settings_menu::settings_group_row::{settings_group_row, settings_panel_strip};
 
 const TOAST_LAYOUT_NAME: &str = "Toast spatial layout";
 
@@ -69,7 +69,7 @@ pub struct NotificationPopupsGroup {
 
 impl Default for NotificationPopupsGroup {
     fn default() -> Self {
-        let state = GroupState::from(IndicatorGroupIdentity::sole(
+        let state = GroupState::from(IndicatorGroupKey::sole(
             IndicatorGroupFamily::NotificationPopups,
         ));
         Self {
@@ -110,7 +110,7 @@ impl NotificationPopupsGroup {
                     .view(
                         config,
                         clock,
-                        DrawPlacement::MenuRow(layout),
+                        DrawPlacement::IndicatorRow(layout),
                         SwitchRowFromParent {
                             setting: toast_arrangement,
                             origin: SettingOrigin::Unthemed,
@@ -215,8 +215,8 @@ impl PanelNode for NotificationPopupsGroup {
         _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, NotificationPopupsMessage> {
         match placement {
-            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => {
-                settings_group_header(
+            DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => {
+                settings_group_row(
                     config,
                     layout,
                     &self.name(),

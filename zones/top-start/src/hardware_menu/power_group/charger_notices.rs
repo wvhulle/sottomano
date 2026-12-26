@@ -1,7 +1,7 @@
 use sottomano_panel_nodes::{
     group_indicators::group_notices::ShellNotice, group_menus::group_menu_state::GroupMenuMessage,
 };
-use sottomano_surfaces::indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity};
+use sottomano_surfaces::indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey};
 use sottomano_toml_config::{
     event_sounds::PowerSounds, notification_categories::NotificationCategory,
 };
@@ -31,7 +31,7 @@ fn charger_notice(summary_text: &'static str) -> ShellNotice {
         BATTERY_CHARGE_GLYPH.into(),
         summary_text,
         NotificationCategory::Device,
-        GroupMenuMessage::expand_group(IndicatorGroupIdentity::sole(IndicatorGroupFamily::Power)),
+        GroupMenuMessage::expand_group(IndicatorGroupKey::sole(IndicatorGroupFamily::Power)),
     )
 }
 

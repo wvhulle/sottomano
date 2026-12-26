@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 
 use corredo::transitions::ExpansionState;
-use sottomano_surfaces::indicator_group_identity::IndicatorGroupIdentity;
+use sottomano_surfaces::indicator_group_key::IndicatorGroupKey;
 
 #[derive(Debug, Clone, Copy)]
 pub enum IndicatorGroupExpansionMessage {
@@ -12,12 +12,12 @@ pub enum IndicatorGroupExpansionMessage {
 
 #[derive(Default)]
 pub struct GroupExpansions {
-    pub expanded: HashSet<IndicatorGroupIdentity>,
+    pub expanded: HashSet<IndicatorGroupKey>,
 }
 
 impl GroupExpansions {
     #[must_use]
-    pub fn group_expansion(&self, group: &IndicatorGroupIdentity) -> ExpansionState {
+    pub fn group_expansion(&self, group: &IndicatorGroupKey) -> ExpansionState {
         if self.expanded.contains(group) {
             ExpansionState::Expanded
         } else {
@@ -25,11 +25,7 @@ impl GroupExpansions {
         }
     }
 
-    pub fn update(
-        &mut self,
-        group: IndicatorGroupIdentity,
-        message: IndicatorGroupExpansionMessage,
-    ) {
+    pub fn update(&mut self, group: IndicatorGroupKey, message: IndicatorGroupExpansionMessage) {
         match (message, self.group_expansion(&group)) {
             (
                 IndicatorGroupExpansionMessage::Expand | IndicatorGroupExpansionMessage::Toggle,

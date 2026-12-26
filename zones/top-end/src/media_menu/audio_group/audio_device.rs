@@ -22,7 +22,7 @@ use sottomano_surfaces::{
         latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
-    indicator_group_identity::NodeName,
+    indicator_group_key::NodeName,
     shell_theme::{engaged_looks::status_glyph, menu_row_metrics::menu_metrics},
 };
 use sottomano_system_readings::media_playback_audio::pipewire_audio::{
@@ -89,7 +89,7 @@ impl AudioDevice {
         match self.standing(audio) {
             Some(DefaultStanding::Default) => glyph.view(size, text_color),
             Some(DefaultStanding::Selectable) => match placement {
-                DrawPlacement::MenuRow(_) | DrawPlacement::MenuHeader(_) => {
+                DrawPlacement::IndicatorRow(_) | DrawPlacement::GroupRow(_) => {
                     glyph.view(size, text_color)
                 }
                 DrawPlacement::PanelItem | DrawPlacement::Handle(_) => unselected,
@@ -137,7 +137,7 @@ impl PanelNode for AudioDevice {
         parent_state: Self::ParentState<'node>,
     ) -> Element<'node, AudioDeviceMessage> {
         match placement {
-            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => self
+            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => self
                 .gestures(config, audio)
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name.to_string())

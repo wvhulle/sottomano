@@ -2,7 +2,7 @@ use corredo::popovers::{MenuItem, MenuRowLayout};
 use iced::Element;
 use sottomano_surfaces::{
     background_runtime::clock::Clock, hover_cards::hover_card_body::shown_hover_card::HoverCard,
-    indicator_group_identity::NodeName,
+    indicator_group_key::NodeName,
 };
 use sottomano_toml_config::Config;
 
@@ -23,7 +23,7 @@ impl LayerAppearanceControls {
         layout: MenuRowLayout,
         group_state: &'node GroupState,
     ) -> Vec<MenuItem<'node, AppearanceMessage>> {
-        let place = DrawPlacement::MenuRow(layout);
+        let place = DrawPlacement::IndicatorRow(layout);
         let inputs = self.row_inputs();
         vec![
             self.opacity

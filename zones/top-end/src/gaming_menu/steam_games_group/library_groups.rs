@@ -15,7 +15,7 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     hover_cards::latest_source_value::LatestSourceValue,
     icon_catalog::drawable_icon_catalog::IconCatalog,
-    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_commands::steam_client_pages::SteamClientPage;
@@ -76,7 +76,7 @@ fn opened_page(page: SteamClientPage) -> NodeAction<SteamGameMessage> {
 impl SteamGame {
     #[must_use]
     pub fn new(app_id: SteamAppId, name: NodeName) -> Self {
-        let state = GroupState::from(IndicatorGroupIdentity::durable(
+        let state = GroupState::from(IndicatorGroupKey::durable(
             IndicatorGroupFamily::SteamGame,
             app_id.number.to_string(),
         ));
@@ -146,7 +146,7 @@ impl SteamGame {
             config,
             clock,
             GameRowFromParent { activity },
-            DrawPlacement::MenuRow(layout),
+            DrawPlacement::IndicatorRow(layout),
             RowSelection::Listed,
             |row_state: &IndicatorState, element| row_state.menu_item(element, &self.state),
         )
@@ -318,7 +318,7 @@ impl PanelNode for SteamGame {
         _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, SteamGameMessage> {
         match placement {
-            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
+            DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name.to_string())
                     .icon(move |_engagement| self.icon_view(config, from_parent.icon_catalog))
                     .value(Self::headline_view(config, from_parent.activity))

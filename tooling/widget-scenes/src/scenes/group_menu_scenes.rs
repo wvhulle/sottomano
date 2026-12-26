@@ -3,7 +3,7 @@ use corredo::popovers::{
     SubmenuConnector,
 };
 use sottomano_panel_nodes::group_menus::group_menu_state::GroupMenuTopic;
-use sottomano_surfaces::indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity};
+use sottomano_surfaces::indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey};
 
 use crate::{
     fixtures::{compute, group_menu_members, shell_settings, unchanging},
@@ -41,6 +41,6 @@ pub static COMPUTE_CPU_PINNED: Scene = Scene {
     backdrop: SceneBackdrop::Transparent,
     shown: GroupShown::PinnedFrom {
         menu: GroupMenuTopic::Hardware,
-        group: IndicatorGroupIdentity::sole(IndicatorGroupFamily::Compute),
+        group: IndicatorGroupKey::sole(IndicatorGroupFamily::Compute),
     },
 };

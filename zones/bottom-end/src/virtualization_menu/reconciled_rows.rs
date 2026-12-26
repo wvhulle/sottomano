@@ -3,7 +3,7 @@ use std::{borrow::Cow, collections::BTreeMap};
 use sottomano_panel_nodes::group_indicators::node_tree::{
     GroupState, IndicatorState, RestoredStates,
 };
-use sottomano_surfaces::indicator_group_identity::NodeName;
+use sottomano_surfaces::indicator_group_key::NodeName;
 
 pub fn reconciled_rows<Row, Record>(
     mut previous: BTreeMap<String, Row>,

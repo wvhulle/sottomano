@@ -23,7 +23,7 @@ use sottomano_surfaces::{
         hover_card_body::{Section, SectionBody, dictionary_table, shown_hover_card::HoverCard},
         value_cells::LabeledValue,
     },
-    indicator_group_identity::NodeName,
+    indicator_group_key::NodeName,
     notification_toasts::toast_messages::NotificationMessage,
     shell_theme::{menu_row_metrics::menu_metrics, themed_text::secondary_panel_text},
 };
@@ -175,7 +175,7 @@ impl PanelNode for VariantSound {
         let value_view = || sound_value_view(&playback, config);
         let gestures = self.gestures(config, from_parent);
         match placement {
-            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => gestures
+            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => gestures
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
                         .icon(move |_engagement| icon_view())

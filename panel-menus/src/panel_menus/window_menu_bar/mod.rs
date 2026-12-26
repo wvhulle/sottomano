@@ -305,20 +305,23 @@ impl WindowMenuBar {
         config: &'node Config,
         clock: Clock,
         layout: MenuRowLayout,
+        open_submenus: &[NodeKey],
     ) -> CascadeGroup<'node, WindowMenuBarInteraction> {
-        CascadeGroup {
-            identity: self.switch.state.identity.clone(),
-            header: self.switch.view(
+        CascadeGroup::with_rows_when_open(
+            self.switch.state.key.clone(),
+            self.switch.view(
                 config,
                 clock,
-                DrawPlacement::MenuHeader(layout),
+                DrawPlacement::GroupRow(layout),
                 &self.focused_menu_bar,
                 (),
             ),
-            rows: self
-                .switch
-                .rows_view(config, clock, layout, &self.focused_menu_bar),
-        }
+            open_submenus,
+            || {
+                self.switch
+                    .rows_view(config, clock, layout, &self.focused_menu_bar)
+            },
+        )
         .map(WindowMenuBarInteraction::Switch)
     }
 

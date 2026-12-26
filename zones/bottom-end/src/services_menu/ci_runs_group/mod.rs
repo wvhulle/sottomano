@@ -36,7 +36,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::ci_runner_tasks::{
@@ -97,7 +97,7 @@ impl Default for CiRunsGroup {
             task_rows: BTreeMap::new(),
             failure_rows: BTreeMap::new(),
             restored: RestoredStates::Unrestored,
-            state: GroupState::from(IndicatorGroupIdentity::sole(IndicatorGroupFamily::CiRuns)),
+            state: GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::CiRuns)),
         }
     }
 }
@@ -163,7 +163,7 @@ impl CiRunsGroup {
         self.placed_rows(
             config,
             clock,
-            DrawPlacement::MenuRow(layout),
+            DrawPlacement::IndicatorRow(layout),
             |row_state: &IndicatorState, element| row_state.menu_item(element, &self.state),
         )
     }
@@ -281,7 +281,7 @@ impl PanelNode for CiRunsGroup {
         }
 
         match placement {
-            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
+            DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| icon_view(config))
                     .value(Row::new())

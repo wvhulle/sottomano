@@ -13,8 +13,11 @@ use sottomano_panel_nodes::{
         group_menu_view::{MenuHandleLook, TopicMenuNode},
     },
 };
-use sottomano_surfaces::hover_cards::{
-    IndicatorKey, hover_card_body::shown_hover_card::HoverCard, menu_key_hints::HintLetters,
+use sottomano_surfaces::{
+    hover_cards::{
+        IndicatorKey, hover_card_body::shown_hover_card::HoverCard, menu_key_hints::HintLetters,
+    },
+    menu_handles::node_key::NodeKey,
 };
 use sottomano_top_center_zone::agenda_menu::notification_group::pending_notifications::NotificationStatus;
 use sottomano_top_end_zone::gaming_menu::menu_routing::GamingMenuFromParent;
@@ -106,6 +109,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
         &self,
         topic: GroupMenuTopic,
         layout: MenuRowLayout,
+        open_submenus: &[NodeKey],
     ) -> Vec<CascadeGroup<'_, GroupEvent>> {
         let contents = &self.panel_contents;
         let menus = &contents.panel_menus;
@@ -116,14 +120,14 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                 menus
                     .top_start
                     .hardware
-                    .cascade_groups(config, clock, layout),
+                    .cascade_groups(config, clock, layout, open_submenus),
                 PanelMenusMessage::from,
             ),
             GroupMenuTopic::Storage => lifted_groups(
                 menus
                     .top_start
                     .storage
-                    .cascade_groups(config, clock, layout),
+                    .cascade_groups(config, clock, layout, open_submenus),
                 PanelMenusMessage::from,
             ),
             GroupMenuTopic::Network => lifted_groups(
@@ -132,6 +136,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                     clock,
                     layout,
                     &menus.top_end.gaming.gamepad_group.gamepad_state.controllers,
+                    open_submenus,
                 ),
                 PanelMenusMessage::from,
             ),
@@ -143,14 +148,18 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                     layout,
                     self.notification_status(),
                     self.notifications.settings.alert_sound,
+                    open_submenus,
                 ),
                 PanelMenusMessage::from,
             ),
             GroupMenuTopic::Media => lifted_groups(
-                menus
-                    .top_end
-                    .media
-                    .cascade_groups(config, clock, &self.desktop_entries, layout),
+                menus.top_end.media.cascade_groups(
+                    config,
+                    clock,
+                    &self.desktop_entries,
+                    layout,
+                    open_submenus,
+                ),
                 PanelMenusMessage::from,
             ),
             GroupMenuTopic::Gaming => lifted_groups(
@@ -161,32 +170,41 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                     GamingMenuFromParent {
                         icon_catalog: &self.icon_catalog,
                     },
+                    open_submenus,
                 ),
                 PanelMenusMessage::from,
             ),
             GroupMenuTopic::Home => lifted_groups(
-                menus.top_end.home.cascade_groups(config, clock, layout),
+                menus
+                    .top_end
+                    .home
+                    .cascade_groups(config, clock, layout, open_submenus),
                 PanelMenusMessage::from,
             ),
             GroupMenuTopic::Display => lifted_groups(
-                menus
-                    .top_end
-                    .display
-                    .cascade_groups(config, clock, &self.outputs, layout),
+                menus.top_end.display.cascade_groups(
+                    config,
+                    clock,
+                    &self.outputs,
+                    layout,
+                    open_submenus,
+                ),
                 PanelMenusMessage::from,
             ),
             GroupMenuTopic::Virtualization => lifted_groups(
-                menus
-                    .bottom_end
-                    .virtualization
-                    .cascade_groups(config, clock, layout),
+                menus.bottom_end.virtualization.cascade_groups(
+                    config,
+                    clock,
+                    layout,
+                    open_submenus,
+                ),
                 PanelMenusMessage::from,
             ),
             GroupMenuTopic::Services => lifted_groups(
                 menus
                     .bottom_end
                     .services
-                    .cascade_groups(config, clock, layout),
+                    .cascade_groups(config, clock, layout, open_submenus),
                 PanelMenusMessage::from,
             ),
             GroupMenuTopic::Session => lifted_groups(
@@ -196,6 +214,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                     layout,
                     &self.icon_catalog,
                     &self.window_placement,
+                    open_submenus,
                 ),
                 PanelMenusMessage::from,
             ),
@@ -205,6 +224,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                     clock,
                     layout,
                     self.settings_input(),
+                    open_submenus,
                 ),
                 PanelMenusMessage::from,
             )
@@ -213,7 +233,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                 GroupMenuSettingsPanel {
                     node_states: &contents.group_menus,
                 }
-                .cascade_groups(config, clock, layout)
+                .cascade_groups(config, clock, layout, open_submenus)
                 .map(|cascade_group| {
                     cascade_group.map(|message| {
                         GroupEvent::from(IndicatorGroupInteraction::GroupMenus(message))
@@ -222,7 +242,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             )
             .chain([contents
                 .window_menu_bar
-                .switch_cascade_group(config, clock, layout)
+                .switch_cascade_group(config, clock, layout, open_submenus)
                 .map(|interaction| {
                     GroupEvent::from(IndicatorGroupInteraction::WindowMenuBar(interaction))
                 })])
@@ -238,6 +258,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                         .idle_pause_groups
                         .chain_state
                         .idle_chain(),
+                    open_submenus,
                 ),
                 PanelMenusMessage::from,
             ),
@@ -248,6 +269,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                     layout,
                     menus.bottom_start.applications_input(&self.icon_catalog),
                     self.menu_output(),
+                    open_submenus,
                 ),
                 PanelMenusMessage::from,
             ),

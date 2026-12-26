@@ -18,7 +18,7 @@ use sottomano_surfaces::{
         },
         value_cells::{LabeledValue, ValueCell},
     },
-    indicator_group_identity::NodeName,
+    indicator_group_key::NodeName,
     localized_text::{localized_durations::duration_text, localized_time::LocalizedTimeFormat},
     notification_toasts::{
         ongoing_toast::{ToastBody, moment_text},
@@ -320,7 +320,7 @@ impl PanelNode for FocusSessionRun {
         parent_state: Self::ParentState<'node>,
     ) -> Element<'node, FocusAlertMessage> {
         match placement {
-            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => MenuRow::new(
+            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| self.icon_view(config, from_parent, clock))
                     .value(Self::value_view(config, from_parent, clock))

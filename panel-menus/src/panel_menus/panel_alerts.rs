@@ -85,7 +85,7 @@ mod tests {
     use sottomano_surfaces::{
         background_runtime::clock::Clock,
         hover_cards::hover_card_body::shown_hover_card::AlertWatch,
-        indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
+        indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
         notification_toasts::ongoing_toast::SeverityToast,
     };
     use sottomano_toml_config::{Config, severity::Severity};
@@ -96,7 +96,7 @@ mod tests {
     const ROW_NAME: NodeName = NodeName::fixed("Toasting row");
 
     fn compute_group() -> GroupState {
-        GroupState::from(IndicatorGroupIdentity::sole(IndicatorGroupFamily::Compute))
+        GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::Compute))
     }
 
     fn unwatched_row() -> ToastingState {

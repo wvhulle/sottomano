@@ -24,7 +24,7 @@ use sottomano_surfaces::{
     hover_cards::{
         hover_card_body::shown_hover_card::HoverCard, latest_source_value::LatestSourceValue,
     },
-    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
     shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_text},
 };
 use sottomano_system_readings::steam_client_files::{
@@ -74,9 +74,7 @@ impl Default for SteamTools {
         Self {
             tool_rows: Vec::new(),
             stored: RestoredStates::Unrestored,
-            state: GroupState::from(IndicatorGroupIdentity::sole(
-                IndicatorGroupFamily::SteamTools,
-            )),
+            state: GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::SteamTools)),
         }
     }
 }
@@ -112,7 +110,7 @@ impl SteamTools {
             config,
             clock,
             library,
-            DrawPlacement::MenuRow(layout),
+            DrawPlacement::IndicatorRow(layout),
             RowSelection::Listed,
             |row_state: &IndicatorState, element| row_state.menu_item(element, &self.state),
         )
@@ -248,7 +246,7 @@ impl PanelNode for SteamTools {
         });
         let summary = panel_text(&config.theme.font, summary_text);
         match placement {
-            DrawPlacement::MenuHeader(layout) | DrawPlacement::MenuRow(layout) => MenuRow::new(
+            DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => MenuRow::new(
                 MenuRowContent::new(self.name().to_string())
                     .icon(move |_engagement| wrench_view(config))
                     .value(summary)

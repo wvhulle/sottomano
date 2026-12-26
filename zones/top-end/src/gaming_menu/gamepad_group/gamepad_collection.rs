@@ -19,7 +19,8 @@ use sottomano_surfaces::{
         clock::Clock,
     },
     hover_cards::{IndicatorKey, hover_card_body::shown_hover_card::HoverCard},
-    indicator_group_identity::NodeName,
+    indicator_group_key::NodeName,
+    menu_handles::node_key::NodeKey,
 };
 use sottomano_system_commands::network_connectivity::bluez_bluetooth_commands::disconnect_bluetooth_address;
 use sottomano_system_readings::gamepad_steer_properties::{
@@ -40,25 +41,29 @@ impl GamepadGroup {
         config: &'node Config,
         clock: Clock,
         layout: MenuRowLayout,
+        open_submenus: &[NodeKey],
     ) -> Vec<CascadeGroup<'node, GamepadMessage>> {
         let discovery = match self.gamepad_state.device_discovery() {
             DeviceDiscovery::Stopped => vec![
-                CascadeGroup {
-                    identity: self.discovery.state.identity.clone(),
-                    header: self.discovery.view(
+                CascadeGroup::with_rows_when_open(
+                    self.discovery.state.key.clone(),
+                    self.discovery.view(
                         config,
                         clock,
-                        DrawPlacement::MenuHeader(layout),
+                        DrawPlacement::GroupRow(layout),
                         &self.gamepad_state.discovery,
                         (),
                     ),
-                    rows: self.discovery.rows_view(
-                        config,
-                        clock,
-                        &self.gamepad_state.discovery,
-                        layout,
-                    ),
-                }
+                    open_submenus,
+                    || {
+                        self.discovery.rows_view(
+                            config,
+                            clock,
+                            &self.gamepad_state.discovery,
+                            layout,
+                        )
+                    },
+                )
                 .map(GamepadMessage::Discovery),
             ],
             DeviceDiscovery::Watching => Vec::new(),
@@ -70,18 +75,33 @@ impl GamepadGroup {
                 let input =
                     ControllerRowFromParent::controller_row_input(&self.gamepad_state, controller);
                 self.playstation_controllers
-                    .cascade_group(input, config, clock, layout)
+                    .cascade_group(input, config, clock, layout, open_submenus)
                     .or_else(|| {
-                        self.nintendo_controllers
-                            .cascade_group(input, config, clock, layout)
+                        self.nintendo_controllers.cascade_group(
+                            input,
+                            config,
+                            clock,
+                            layout,
+                            open_submenus,
+                        )
                     })
                     .or_else(|| {
-                        self.steam_controllers
-                            .cascade_group(input, config, clock, layout)
+                        self.steam_controllers.cascade_group(
+                            input,
+                            config,
+                            clock,
+                            layout,
+                            open_submenus,
+                        )
                     })
                     .or_else(|| {
-                        self.xbox_layout_controllers
-                            .cascade_group(input, config, clock, layout)
+                        self.xbox_layout_controllers.cascade_group(
+                            input,
+                            config,
+                            clock,
+                            layout,
+                            open_submenus,
+                        )
                     })
             })
             .chain(discovery)
@@ -144,7 +164,7 @@ impl GamepadGroup {
     #[must_use]
     pub fn card(&self, key: &IndicatorKey, config: &Config, clock: Clock) -> Option<HoverCard> {
         if self.gamepad_state.device_discovery() == DeviceDiscovery::Stopped
-            && key.group == self.discovery.state.identity
+            && key.group == self.discovery.state.key
         {
             return Some(self.discovery.failure_row.hover_card(
                 config,
@@ -225,7 +245,7 @@ impl PanelNode for GamepadGroup {
                     .align_y(Alignment::Center)
                     .into()
             }
-            DrawPlacement::MenuRow(_) | DrawPlacement::MenuHeader(_) => {
+            DrawPlacement::IndicatorRow(_) | DrawPlacement::GroupRow(_) => {
                 Column::with_children(controller_groups).into()
             }
         }

@@ -3,14 +3,14 @@ use std::borrow::Cow;
 use sottomano_system_readings::desktop_windows_apps::application_menu_nodes::MenuItemId;
 
 use crate::{
-    hover_cards::IndicatorKey, indicator_group_identity::IndicatorGroupIdentity,
+    hover_cards::IndicatorKey, indicator_group_key::IndicatorGroupKey,
     menu_handles::group_menu_topic::GroupMenuTopic,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum NodeKey {
     Menu(GroupMenuTopic),
-    Group(IndicatorGroupIdentity),
+    Group(IndicatorGroupKey),
     Row(IndicatorKey),
     Section {
         owner: Box<NodeKey>,

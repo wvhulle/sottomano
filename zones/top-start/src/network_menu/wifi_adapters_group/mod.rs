@@ -17,7 +17,8 @@ use sottomano_surfaces::{
     hover_cards::{
         hover_card_body::shown_hover_card::HoverCard, latest_source_value::LatestSourceValue,
     },
-    indicator_group_identity::{IndicatorGroupIdentity, NodeName},
+    indicator_group_key::{IndicatorGroupKey, NodeName},
+    menu_handles::node_key::NodeKey,
 };
 use sottomano_system_readings::{
     Source,
@@ -166,27 +167,24 @@ impl WifiAdapters {
         config: &'node Config,
         clock: Clock,
         layout: MenuRowLayout,
+        open_submenus: &[NodeKey],
     ) -> Vec<CascadeGroup<'node, WifiAdaptersMessage>> {
         self.adapters
             .iter()
             .map(|(device, instance)| {
                 let instance_key = device.clone();
-                CascadeGroup {
-                    identity: instance.state.identity.clone(),
-                    header: instance.view(
+                CascadeGroup::with_rows_when_open(
+                    instance.state.key.clone(),
+                    instance.view(
                         config,
                         clock,
-                        DrawPlacement::MenuHeader(layout),
+                        DrawPlacement::GroupRow(layout),
                         self.adapter_readings(gateways),
                         (),
                     ),
-                    rows: instance.rows_view(
-                        self.adapter_readings(gateways),
-                        config,
-                        clock,
-                        layout,
-                    ),
-                }
+                    open_submenus,
+                    || instance.rows_view(self.adapter_readings(gateways), config, clock, layout),
+                )
                 .map(move |message| WifiAdaptersMessage::Instance(instance_key.clone(), message))
             })
             .collect()
@@ -197,13 +195,13 @@ impl WifiAdapters {
         &self,
         gateways: GatewayReadings<'_>,
         config: &Config,
-        identity: &IndicatorGroupIdentity,
+        group_key: &IndicatorGroupKey,
         row: &NodeName,
         clock: Clock,
     ) -> Option<HoverCard> {
         self.adapters
             .values()
-            .find(|adapter| adapter.state.identity == *identity)
+            .find(|adapter| adapter.state.key == *group_key)
             .and_then(|adapter| adapter.card(self.adapter_readings(gateways), config, row, clock))
     }
 }
@@ -227,8 +225,8 @@ impl PanelNode for WifiAdapters {
                     config,
                     clock,
                     match placement {
-                        DrawPlacement::MenuRow(layout) => DrawPlacement::MenuHeader(layout),
-                        DrawPlacement::MenuHeader(_)
+                        DrawPlacement::IndicatorRow(layout) => DrawPlacement::GroupRow(layout),
+                        DrawPlacement::GroupRow(_)
                         | DrawPlacement::PanelItem
                         | DrawPlacement::Handle(_) => placement,
                     },
@@ -238,7 +236,7 @@ impl PanelNode for WifiAdapters {
                 .map(move |message| WifiAdaptersMessage::Instance(device.clone(), message))
         });
         match placement {
-            DrawPlacement::MenuRow(_) | DrawPlacement::MenuHeader(_) => {
+            DrawPlacement::IndicatorRow(_) | DrawPlacement::GroupRow(_) => {
                 Column::with_children(instance_views).into()
             }
             DrawPlacement::PanelItem | DrawPlacement::Handle(_) => {

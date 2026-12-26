@@ -11,7 +11,7 @@ use diesel::{
 };
 use sottomano_surfaces::{
     hover_cards::IndicatorKey,
-    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupInstance},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupInstance},
     menu_handles::menu_pins::GroupMenuPin,
 };
 use sottomano_system_readings::sqlite_state_store::{

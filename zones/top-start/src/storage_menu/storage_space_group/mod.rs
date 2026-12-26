@@ -25,7 +25,8 @@ use sottomano_surfaces::{
     hover_cards::{
         hover_card_body::shown_hover_card::HoverCard, latest_source_value::LatestSourceValue,
     },
-    indicator_group_identity::{IndicatorGroupFamily, IndicatorGroupIdentity, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
+    menu_handles::node_key::NodeKey,
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::disk_storage::{
@@ -114,7 +115,7 @@ impl Default for StorageSpaceGroup {
         Self {
             cards: BTreeMap::new(),
             stored: RestoredStates::Unrestored,
-            discovery_state: GroupState::from(IndicatorGroupIdentity::sole(
+            discovery_state: GroupState::from(IndicatorGroupKey::sole(
                 IndicatorGroupFamily::StorageSpace,
             )),
         }
@@ -178,14 +179,15 @@ impl StorageSpaceGroup {
         config: &'node Config,
         clock: Clock,
         layout: MenuRowLayout,
+        open_submenus: &[NodeKey],
     ) -> Vec<CascadeGroup<'node, StorageSpaceMessage>> {
         if self.cards.is_empty() {
             return vec![CascadeGroup {
-                identity: self.discovery_state.identity.clone(),
-                header: self.view(
+                key: self.discovery_state.key.clone(),
+                group_row: self.view(
                     config,
                     clock,
-                    DrawPlacement::MenuHeader(layout),
+                    DrawPlacement::GroupRow(layout),
                     (),
                     discovery,
                 ),
@@ -196,11 +198,12 @@ impl StorageSpaceGroup {
             .values()
             .map(|card| {
                 let instance_key = card.mount.primary_mount_point().to_path_buf();
-                CascadeGroup {
-                    identity: card.state.identity.clone(),
-                    header: card.view(config, clock, DrawPlacement::MenuHeader(layout), (), ()),
-                    rows: card.rows_view(config, clock, layout),
-                }
+                CascadeGroup::with_rows_when_open(
+                    card.state.key.clone(),
+                    card.view(config, clock, DrawPlacement::GroupRow(layout), (), ()),
+                    open_submenus,
+                    || card.rows_view(config, clock, layout),
+                )
                 .map(move |message| StorageSpaceMessage::Instance(instance_key.clone(), message))
             })
             .collect()
@@ -210,7 +213,7 @@ impl StorageSpaceGroup {
     pub fn card(
         &self,
         discovery: &LatestSourceValue<BlockFilesystemDiscoverySource>,
-        identity: &IndicatorGroupIdentity,
+        group_key: &IndicatorGroupKey,
         row: &NodeName,
         config: &Config,
         clock: Clock,
@@ -218,10 +221,10 @@ impl StorageSpaceGroup {
         match self
             .cards
             .values()
-            .find(|card| card.state.identity == *identity)
+            .find(|card| card.state.key == *group_key)
         {
             Some(card) => card.card(config, clock, row),
-            None if *identity == self.discovery_state.identity => Some(
+            None if *group_key == self.discovery_state.key => Some(
                 NodeGestures::<StorageSpaceMessage>::default()
                     .hover_card([mount_discovery_section(discovery)]),
             ),
@@ -244,7 +247,7 @@ impl PanelNode for StorageSpaceGroup {
         discovery: Self::ParentState<'node>,
     ) -> Element<'node, StorageSpaceMessage> {
         let layout = match placement {
-            DrawPlacement::MenuRow(layout) | DrawPlacement::MenuHeader(layout) => layout,
+            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => layout,
             DrawPlacement::PanelItem => {
                 return Row::with_children(self.cards.values().map(|card| {
                     let instance_key = card.mount.primary_mount_point().to_path_buf();
@@ -275,7 +278,7 @@ impl PanelNode for StorageSpaceGroup {
         }
         Column::with_children(self.cards.iter().map(|(mount_point, card)| {
             let mount_point = mount_point.clone();
-            card.view(config, clock, DrawPlacement::MenuHeader(layout), (), ())
+            card.view(config, clock, DrawPlacement::GroupRow(layout), (), ())
                 .map(move |message| StorageSpaceMessage::Instance(mount_point.clone(), message))
         }))
         .into()

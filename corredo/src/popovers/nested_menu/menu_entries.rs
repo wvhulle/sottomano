@@ -132,27 +132,27 @@ pub(super) enum EntriesBuilt {
 
 pub struct MenuSubmenu<'view, SubmenuKey, Message> {
     pub(super) key: SubmenuKey,
-    pub(super) header: Element<'view, Message>,
+    pub(super) opening_row: Element<'view, Message>,
     pub(super) entries: Vec<MenuEntry<'view, SubmenuKey, Message>>,
     pub(super) entries_built: EntriesBuilt,
 }
 
 impl<'view, SubmenuKey, Message> MenuSubmenu<'view, SubmenuKey, Message> {
     #[must_use]
-    pub fn new(key: SubmenuKey, header: impl Into<Element<'view, Message>>) -> Self {
+    pub fn new(key: SubmenuKey, opening_row: impl Into<Element<'view, Message>>) -> Self {
         Self {
             key,
-            header: header.into(),
+            opening_row: opening_row.into(),
             entries: Vec::new(),
             entries_built: EntriesBuilt::Unbuilt,
         }
     }
 
     #[must_use]
-    pub fn empty(key: SubmenuKey, header: impl Into<Element<'view, Message>>) -> Self {
+    pub fn empty(key: SubmenuKey, opening_row: impl Into<Element<'view, Message>>) -> Self {
         Self {
             key,
-            header: header.into(),
+            opening_row: opening_row.into(),
             entries: Vec::new(),
             entries_built: EntriesBuilt::Built,
         }
@@ -245,7 +245,7 @@ impl<'view, SubmenuKey, Message: 'view> MenuEntry<'view, SubmenuKey, Message> {
             MenuEntry::Divider => MenuEntry::Divider,
             MenuEntry::Submenu(submenu) => MenuEntry::Submenu(MenuSubmenu {
                 key: submenu.key,
-                header: submenu.header.map(lift.clone()),
+                opening_row: submenu.opening_row.map(lift.clone()),
                 entries: submenu
                     .entries
                     .into_iter()
