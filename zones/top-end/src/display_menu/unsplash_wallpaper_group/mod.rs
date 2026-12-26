@@ -6,7 +6,9 @@ use sottomano_surfaces::{
 };
 use sottomano_system_readings::{Source, system_protocol_clients::dbus_desktop_buses::SystemBus};
 
-use crate::display_menu::wallpaper_group::{article::WallpaperArticle, place::WallpaperPlace};
+use crate::display_menu::unsplash_wallpaper_group::{
+    article::WallpaperArticle, place::WallpaperPlace,
+};
 mod article;
 mod photo_credit;
 mod place;
@@ -40,7 +42,7 @@ use self::{
     wallpaper_lookup::{Lookup, WallpaperLookup, WallpaperLookupSource},
 };
 
-pub struct WallpaperGroup {
+pub struct UnsplashWallpaperGroup {
     pub lookup: LatestSourceValue<WallpaperLookupSource>,
     pub unsplash_key: StoredSecret,
     pub wallpaper_lookup: WallpaperLookup,
@@ -67,10 +69,12 @@ impl From<NodeStateMessage> for WallpaperMessage {
     }
 }
 
-impl WallpaperGroup {
+impl UnsplashWallpaperGroup {
     #[must_use]
     pub fn new(secrets: &SecretPaths) -> Self {
-        let state = GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::Wallpaper));
+        let state = GroupState::from(IndicatorGroupKey::sole(
+            IndicatorGroupFamily::UnsplashWallpaper,
+        ));
         let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
         Self {
             system_bus: BusLink::Connecting,
@@ -209,7 +213,7 @@ impl WallpaperGroup {
     }
 }
 
-impl PanelNode for WallpaperGroup {
+impl PanelNode for UnsplashWallpaperGroup {
     type Message = WallpaperMessage;
     type FromParent<'parent> = ();
     type ParentState<'parent> = ();
@@ -401,10 +405,10 @@ impl PanelNode for WallpaperGroup {
     }
 }
 
-impl WallpaperGroup {
+impl UnsplashWallpaperGroup {
     #[must_use]
     pub fn name(&self) -> NodeName {
-        NodeName::fixed(IndicatorGroupFamily::Wallpaper.title())
+        NodeName::fixed(IndicatorGroupFamily::UnsplashWallpaper.title())
     }
 
     #[must_use]

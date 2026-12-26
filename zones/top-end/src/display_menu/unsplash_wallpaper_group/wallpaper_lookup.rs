@@ -49,7 +49,7 @@ use sottomano_system_readings::{
 };
 use sottomano_toml_config::Config;
 
-use crate::display_menu::wallpaper_group::{
+use crate::display_menu::unsplash_wallpaper_group::{
     article::WallpaperArticle, photo_credit::Photo, place::WallpaperPlace,
 };
 

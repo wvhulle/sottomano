@@ -84,7 +84,7 @@ pub enum IndicatorGroupFamily {
     VmwareMachines,
     VoiceDictation,
     VpnTunnels,
-    Wallpaper,
+    UnsplashWallpaper,
     WaydroidContainer,
     Weather,
     WifiAdapters,
@@ -170,7 +170,7 @@ impl IndicatorGroupFamily {
             IndicatorGroupFamily::WindowMenuBarSwitch => "App menu bar",
             IndicatorGroupFamily::VoiceDictation => "Voice dictation",
             IndicatorGroupFamily::VpnTunnels => "VPN",
-            IndicatorGroupFamily::Wallpaper => "Wallpaper",
+            IndicatorGroupFamily::UnsplashWallpaper => "Unsplash wallpaper",
             IndicatorGroupFamily::Weather => "Weather",
             IndicatorGroupFamily::WifiAdapters => "Wi-Fi",
         }

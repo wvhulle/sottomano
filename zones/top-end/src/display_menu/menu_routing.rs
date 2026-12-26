@@ -23,7 +23,7 @@ use super::{
     color_temperature_group::ColorTemperatureMessage,
     dark_mode_group::{DarkModeGroup, DarkModeMessage},
     monitor_group::MonitorMessage,
-    wallpaper_group::WallpaperMessage,
+    unsplash_wallpaper_group::WallpaperMessage,
 };
 
 #[derive(Clone, Copy)]
@@ -64,7 +64,9 @@ impl DisplayMenu {
             IndicatorGroupFamily::ColorTemperature => {
                 self.color_temperature_group.card(config, clock, &row)
             }
-            IndicatorGroupFamily::Wallpaper => self.wallpaper_group.card(config, clock, &row),
+            IndicatorGroupFamily::UnsplashWallpaper => {
+                self.unsplash_wallpaper_group.card(config, clock, &row)
+            }
             _ => None,
         }
     }
@@ -94,7 +96,7 @@ impl PanelNode for DisplayMenu {
                 self.color_temperature_group
                     .view(config, clock, place, (), ())
                     .map(DisplayMenuMessage::ColorTemperature),
-                self.wallpaper_group
+                self.unsplash_wallpaper_group
                     .view(config, clock, place, (), ())
                     .map(DisplayMenuMessage::Wallpaper),
             ]
@@ -131,7 +133,7 @@ impl PanelNode for DisplayMenu {
                 .update(message, config, clock, ())
                 .map(DisplayMenuMessage::ColorTemperature),
             DisplayMenuMessage::Wallpaper(message) => self
-                .wallpaper_group
+                .unsplash_wallpaper_group
                 .update(message, config, clock, ())
                 .map(DisplayMenuMessage::Wallpaper),
             DisplayMenuMessage::Shared(shared) => {
@@ -151,7 +153,7 @@ impl PanelNode for DisplayMenu {
                             (),
                         )
                         .map(DisplayMenuMessage::ColorTemperature),
-                    self.wallpaper_group
+                    self.unsplash_wallpaper_group
                         .update(WallpaperMessage::State(restore), config, clock, ())
                         .map(DisplayMenuMessage::Wallpaper),
                 ])
@@ -174,7 +176,7 @@ impl PanelNode for DisplayMenu {
             self.color_temperature_group
                 .subscription(config, ())
                 .map(DisplayMenuMessage::ColorTemperature),
-            self.wallpaper_group
+            self.unsplash_wallpaper_group
                 .subscription(config, ())
                 .map(DisplayMenuMessage::Wallpaper),
         ])
@@ -235,11 +237,19 @@ impl DisplayMenu {
         ))
         .chain(iter::once(
             CascadeGroup::with_rows_when_open(
-                self.wallpaper_group.state.key.clone(),
-                self.wallpaper_group
-                    .view(config, clock, DrawPlacement::GroupRow(layout), (), ()),
+                self.unsplash_wallpaper_group.state.key.clone(),
+                self.unsplash_wallpaper_group.view(
+                    config,
+                    clock,
+                    DrawPlacement::GroupRow(layout),
+                    (),
+                    (),
+                ),
                 open_submenus,
-                || self.wallpaper_group.rows_view(config, clock, layout),
+                || {
+                    self.unsplash_wallpaper_group
+                        .rows_view(config, clock, layout)
+                },
             )
             .map(DisplayMenuMessage::Wallpaper),
         ))

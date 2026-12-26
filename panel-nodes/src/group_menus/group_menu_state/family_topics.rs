@@ -15,7 +15,7 @@ pub const fn family_topic(family: IndicatorGroupFamily) -> GroupMenuTopic {
         IndicatorGroupFamily::ColorTemperature
         | IndicatorGroupFamily::DarkMode
         | IndicatorGroupFamily::Monitor
-        | IndicatorGroupFamily::Wallpaper => GroupMenuTopic::Display,
+        | IndicatorGroupFamily::UnsplashWallpaper => GroupMenuTopic::Display,
         IndicatorGroupFamily::Gamepad
         | IndicatorGroupFamily::SteamDownloads
         | IndicatorGroupFamily::SteamGame
