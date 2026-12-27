@@ -4,7 +4,7 @@ mod kernel_log;
 mod oom_kill_log;
 mod service_errors;
 
-pub use journal_scope_group::{JournalScopeGroup, JournalScopeMessage};
+pub use journal_scope_group::{JournalIndicatorMessage, JournalScopeGroup, JournalScopeMessage};
 use sottomano_panel_nodes::group_indicators::node_tree::Presence;
 use sottomano_system_readings::systemd_units_journal::{
     SystemdUnitScope, journal_coredumps::CoredumpEntry, journal_oom_kills::OomKillEntry,

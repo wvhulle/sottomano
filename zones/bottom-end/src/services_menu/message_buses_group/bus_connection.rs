@@ -1,9 +1,21 @@
-use corredo::popovers::{MenuRow, MenuRowContent};
-use iced::{Alignment, Element, widget::row};
+use std::{
+    collections::BTreeMap,
+    convert::Infallible,
+    fmt::{self, Display, Formatter},
+    ops::Index,
+};
+
+use corredo::{
+    popovers::ControlledValue,
+    press_actions::{MouseGesture, PressAction},
+};
+use iced::Element;
 use sottomano_panel_nodes::{
     group_indicators::node_tree::{
-        BusLink, CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState,
-        NodeAction, NodeGesture, NodeGestures, NodeStateMessage, PanelItem, PanelNode,
+        BusLink, ChildEvent, ChildState, GestureResponse, IndicatorNode, IndicatorState,
+        NodeAction, NodeGestures, PressStates, SectionNode,
+        panel_node::PanelNode,
+        press_states::{PressNode, PressOffer},
     },
     menu_update::ShellRequest,
 };
@@ -11,14 +23,12 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        MouseGesture,
-        hover_card_body::{Section, SectionBody, dictionary_table, shown_hover_card::HoverCard},
+        hover_card_body::{Section, SectionBody, dictionary_table},
         value_cells::LabeledValue,
     },
-    indicator_group_key::NodeName,
+    indicator_keys::message_bus_indicators::MessageBusKey,
     shell_theme::{
         engaged_looks::status_glyph,
-        menu_row_metrics::menu_metrics,
         status_look::{Activity, StatusLook},
         themed_text::panel_text,
     },
@@ -31,6 +41,8 @@ use sottomano_system_readings::{
     },
 };
 use sottomano_toml_config::{Config, severity::Severity};
+
+use super::{BusReconnectMessage, MessageBusReadings, MessageBusesGroup};
 
 #[derive(Debug, Clone, Copy)]
 pub enum BusConnectionReading<'parent> {
@@ -72,7 +84,7 @@ impl<'parent> From<&'parent BusLink<SystemBus>> for BusConnectionReading<'parent
 }
 
 impl BusConnectionReading<'_> {
-    const fn description(self) -> &'static str {
+    pub const fn description(self) -> &'static str {
         match self {
             BusConnectionReading::Connecting => "connecting",
             BusConnectionReading::Connected { .. } => "connected",
@@ -119,131 +131,136 @@ fn connection_body(
     SectionBody::from(dictionary_table(details))
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum BusConnectionSection {
+    Connection,
+}
+
 pub struct BusConnection {
     pub bus: MessageBus,
-    pub state: IndicatorState,
+    pub sections: BTreeMap<BusConnectionSection, SectionNode<BusConnection>>,
+    pub press_states: PressStates<BusConnection, ()>,
 }
 
-#[derive(Debug, Clone)]
-pub enum BusConnectionMessage {
-    Reconnect,
-    State(NodeStateMessage),
-}
-
-impl From<NodeStateMessage> for BusConnectionMessage {
-    fn from(message: NodeStateMessage) -> Self {
-        BusConnectionMessage::State(message)
+impl From<MessageBus> for BusConnection {
+    fn from(bus: MessageBus) -> Self {
+        Self {
+            bus,
+            sections: BTreeMap::from([(
+                BusConnectionSection::Connection,
+                SectionNode::<BusConnection>::listed("Connection", |node, input, config, clock| {
+                    Section::shell(
+                        "Connection",
+                        &input.connection(node.bus),
+                        config,
+                        clock,
+                        connection_body,
+                    )
+                }),
+            )]),
+            press_states: PressStates {
+                current: |node, input| match input.connection(node.bus) {
+                    BusConnectionReading::ConnectionLost(_) => PressOffer::Offered(()),
+                    BusConnectionReading::Connecting | BusConnectionReading::Connected { .. } => {
+                        PressOffer::Unoffered
+                    }
+                },
+                presses: BTreeMap::from([(
+                    (),
+                    vec![PressNode {
+                        gesture: MouseGesture::LeftClick,
+                        does: "connect to the bus again",
+                        respond: |_node, (), _input, _config| {
+                            GestureResponse::Sends(BusReconnectMessage::Reconnect)
+                        },
+                    }],
+                )]),
+            },
+        }
     }
 }
 
-impl BusConnection {
-    pub fn indicator_name(bus: MessageBus) -> &'static str {
-        match bus {
-            MessageBus::Session => "Session bus",
-            MessageBus::System => "System bus",
+impl Display for BusConnection {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        match self.bus {
+            MessageBus::Session => MessageBusKey::SessionBus,
+            MessageBus::System => MessageBusKey::SystemBus,
         }
+        .fmt(formatter)
+    }
+}
+
+impl Index<BusConnectionSection> for BusConnection {
+    type Output = SectionNode<BusConnection>;
+
+    fn index(&self, section: BusConnectionSection) -> &Self::Output {
+        &self.sections[&section]
     }
 }
 
 impl PanelNode for BusConnection {
-    type Message = BusConnectionMessage;
-    type FromParent<'parent> = BusConnectionReading<'parent>;
-    type ParentState<'parent> = &'parent GroupState;
+    type ChildKey = BusConnectionSection;
+    type Child = SectionNode<BusConnection>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = &'parent MessageBusReadings;
+    type Message = BusReconnectMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = BusConnectionSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<MessageBusesGroup> for BusConnection {
+    fn icon<'node>(
+        &'node self,
+        input: &'node MessageBusReadings,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> Element<'node, BusReconnectMessage> {
+        status_glyph(
+            Phosphor::PlugsConnected(Weight::Regular).into(),
+            input.connection(self.bus).status_look(),
+            config.theme.font.icon_size_px,
+        )
+    }
+
+    fn value<'node>(
+        &'node self,
+        input: &'node MessageBusReadings,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> ControlledValue<'node, BusReconnectMessage> {
+        ControlledValue::Uncontrolled(
+            panel_text(&config.theme.font, input.connection(self.bus).description()).into(),
+        )
+    }
 
     fn gestures<'node>(
         &'node self,
-        _config: &'node Config,
-        from_parent: Self::FromParent<'node>,
-    ) -> NodeGestures<'node, BusConnectionMessage> {
-        NodeGestures {
-            gestures: match from_parent {
-                BusConnectionReading::ConnectionLost(_) => vec![NodeGesture {
-                    gesture: MouseGesture::LeftClick,
-                    does: "connect to the bus again".into(),
-                    response: GestureResponse::Sends(BusConnectionMessage::Reconnect),
-                }],
-                BusConnectionReading::Connecting | BusConnectionReading::Connected { .. } => {
-                    Vec::new()
-                }
-            },
-        }
+        input: &'node MessageBusReadings,
+        config: &'node Config,
+    ) -> NodeGestures<'node, BusReconnectMessage> {
+        self.press_states.offered(self, input, config)
     }
 
-    fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, BusConnectionMessage> {
-        let icon_view = move || -> Element<'node, BusConnectionMessage> {
-            status_glyph(
-                Phosphor::PlugsConnected(Weight::Regular).into(),
-                from_parent.status_look(),
-                config.theme.font.icon_size_px,
-            )
-        };
-        let value_view = move || -> Element<'node, BusConnectionMessage> {
-            panel_text(&config.theme.font, from_parent.description()).into()
-        };
-        let gestures = self.gestures(config, from_parent);
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => gestures
-                .menu_row(MenuRow::new(
-                    MenuRowContent::new(self.name().to_string())
-                        .icon(move |_engagement| icon_view())
-                        .value(value_view())
-                        .toggles(self.state.toggles(config)),
-                ))
-                .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(
-                row![icon_view(), value_view()]
-                    .spacing(config.theme.spacing.item_gap)
-                    .align_y(Alignment::Center)
-                    .into(),
-            )
-            .pressed_by(gestures)
-            .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => value_view(),
-        }
+    fn press_actions(&self) -> Vec<PressAction> {
+        self.press_states.press_actions()
     }
 
     fn update(
         &mut self,
-        message: BusConnectionMessage,
+        message: BusReconnectMessage,
+        _input: &MessageBusReadings,
+        _state: &mut ChildState,
         _config: &Config,
         _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<BusConnectionMessage> {
+    ) -> NodeAction<ChildEvent<BusReconnectMessage>> {
         match message {
-            BusConnectionMessage::Reconnect => {
+            BusReconnectMessage::Reconnect => {
                 NodeAction::Shell(ShellRequest::ReconnectBus(self.bus))
             }
-            BusConnectionMessage::State(message) => self.state.update(message, parent_state),
         }
-    }
-}
-
-impl CardedNode for BusConnection {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(BusConnection::indicator_name(self.bus))
-    }
-
-    fn hover_card<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        self.gestures(config, from_parent)
-            .hover_card([Section::shell(
-                "Connection",
-                &from_parent,
-                config,
-                clock,
-                connection_body,
-            )])
     }
 }

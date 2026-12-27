@@ -1,13 +1,16 @@
-use std::num::NonZeroUsize;
-
-use corredo::{
-    popovers::{MenuRow, MenuRowContent},
-    theming::text_color,
+use std::{
+    collections::BTreeMap,
+    convert::Infallible,
+    fmt::{self, Display, Formatter},
+    num::NonZeroUsize,
+    ops::Index,
 };
+
+use corredo::{popovers::ControlledValue, theming::text_color};
 use iced::{Element, Subscription, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    BusLink, CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
-    NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
+    ChildEvent, ChildState, IndicatorNode, IndicatorState, Liveness, NodeAction, NodeValue,
+    Presence, SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -18,15 +21,13 @@ use sottomano_surfaces::{
     hover_cards::{
         hover_card_body::{
             Caption, Section, SectionBody, SectionContent, dictionary_table, headed_table,
-            shown_hover_card::HoverCard,
         },
         keyed_record_table::{ColumnHeading, TableRecord},
         latest_source_value::LatestSourceValue,
         value_cells::{LabeledValue, ValueCell},
     },
-    indicator_group_key::NodeName,
     localized_text::localized_quantities::{DisplayUnit, Quantity},
-    shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_text},
+    shell_theme::themed_text::panel_text,
 };
 use sottomano_system_readings::{
     Source,
@@ -37,11 +38,12 @@ use sottomano_system_readings::{
         spend_money::usd,
         token_quantities::token_price::TokenPrice,
     },
-    system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
 use sottomano_toml_config::{
     Config, panel_menus::services_menu::spend_budget::OpenRouterBudgetConfig, secrets::StoredSecret,
 };
+
+use super::{OpenRouterCreditGroup, OpenRouterCreditInput, OpenRouterIndicatorMessage};
 
 const LISTED_MODELS: NonZeroUsize = NonZeroUsize::new(16).unwrap();
 const INTELLIGENCE_INDEX_DECIMALS: u8 = 1;
@@ -154,150 +156,161 @@ fn scored_model_table_row(scored: &ScoredModel) -> TableRecord<5> {
     )
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum BestModelsSection {
+    Ranking,
+    PriceCap,
+    Sources,
+}
+
 pub struct BestModels {
     pub rankings: LatestSourceValue<OpenRouterModelRankingsSource>,
-    pub management_key: StoredSecret,
-    pub state: IndicatorState,
-    pub system_bus: BusLink<SystemBus>,
+    pub sections: BTreeMap<BestModelsSection, SectionNode<BestModels>>,
 }
 
-#[derive(Debug, Clone)]
-pub enum BestModelsMessage {
-    Rankings(
-        Result<OpenRouterModelRankings, <OpenRouterModelRankingsSource as Source>::SourceError>,
-    ),
-    State(NodeStateMessage),
-}
-
-impl From<NodeStateMessage> for BestModelsMessage {
-    fn from(message: NodeStateMessage) -> Self {
-        BestModelsMessage::State(message)
+impl From<&StoredSecret> for BestModels {
+    fn from(stored_secret: &StoredSecret) -> Self {
+        Self {
+            rankings: LatestSourceValue::keyed_by_secret(stored_secret),
+            sections: BTreeMap::from([
+                (
+                    BestModelsSection::Ranking,
+                    SectionNode::<BestModels>::listed(
+                        OpenRouterModelRankingsSource::NAME,
+                        |node, _input, _config, _clock| node.rankings.section(best_models_section),
+                    ),
+                ),
+                (
+                    BestModelsSection::PriceCap,
+                    SectionNode::<BestModels>::listed(
+                        "Price Cap",
+                        |_node, _input, config, clock| {
+                            Section::shell(
+                                "Price Cap",
+                                config,
+                                config,
+                                clock,
+                                |shell_config, _config, _clock| {
+                                    price_cap_section(configured_price_caps(
+                                        &shell_config.panel_menus.services.openrouter_credit,
+                                    ))
+                                },
+                            )
+                        },
+                    ),
+                ),
+                (
+                    BestModelsSection::Sources,
+                    SectionNode::<BestModels>::listed("Sources", |_node, _input, config, clock| {
+                        Section::shell(
+                            "Sources",
+                            config,
+                            config,
+                            clock,
+                            |_config, _shell_config, _clock| ranking_sources_section(),
+                        )
+                    }),
+                ),
+            ]),
+        }
     }
 }
 
-impl BestModels {
-    pub fn presence(&self) -> Presence {
-        NodeValue::from(&self.rankings).presence(best_models_panel_visibility)
+impl Display for BestModels {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(OpenRouterModelRankingsSource::NAME)
     }
+}
 
-    fn value_view<'node>(&'node self, config: &'node Config) -> Element<'node, BestModelsMessage> {
-        NodeValue::from(&self.rankings).view(config, |rankings| match rankings.best_first.first() {
-            Some(scored) => panel_text(&config.theme.font, scored.model.clone()).into(),
-            None => Space::new().into(),
-        })
+impl Index<BestModelsSection> for BestModels {
+    type Output = SectionNode<BestModels>;
+
+    fn index(&self, section: BestModelsSection) -> &Self::Output {
+        &self.sections[&section]
     }
 }
 
 impl PanelNode for BestModels {
-    type Message = BestModelsMessage;
-    type FromParent<'parent> = ();
-    type ParentState<'parent> = &'parent GroupState;
+    type ChildKey = BestModelsSection;
+    type Child = SectionNode<BestModels>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = OpenRouterCreditInput<'parent>;
+    type Message = OpenRouterIndicatorMessage;
 
-    fn view<'node>(
+    fn child_keys(&self) -> impl Iterator<Item = BestModelsSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<OpenRouterCreditGroup> for BestModels {
+    fn presence(&self, _input: OpenRouterCreditInput<'_>, _clock: Clock) -> Presence {
+        NodeValue::from(&self.rankings).presence(best_models_panel_visibility)
+    }
+
+    fn icon<'node>(
         &'node self,
+        _input: OpenRouterCreditInput<'node>,
+        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
-        placement: DrawPlacement,
-        _from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, BestModelsMessage> {
-        fn icon_view<'node>(config: &Config) -> Element<'node, BestModelsMessage> {
-            IconGlyph::from(Phosphor::Ranking(Weight::Regular))
-                .view(config.theme.font.icon_size_px, text_color)
-        }
+    ) -> Element<'node, OpenRouterIndicatorMessage> {
+        IconGlyph::from(Phosphor::Ranking(Weight::Regular))
+            .view(config.theme.font.icon_size_px, text_color)
+    }
 
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| icon_view(config))
-                    .value(self.value_view(config))
-                    .toggles(self.state.toggles(config)),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(icon_view(config))
-                .value(self.value_view(config))
-                .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => self.value_view(config),
-        }
+    fn value<'node>(
+        &'node self,
+        _input: OpenRouterCreditInput<'node>,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> ControlledValue<'node, OpenRouterIndicatorMessage> {
+        ControlledValue::Uncontrolled(NodeValue::from(&self.rankings).view(config, |rankings| {
+            match rankings.best_first.first() {
+                Some(scored) => panel_text(&config.theme.font, scored.model.clone()).into(),
+                None => Space::new().into(),
+            }
+        }))
     }
 
     fn update(
         &mut self,
-        message: BestModelsMessage,
+        message: OpenRouterIndicatorMessage,
+        _input: OpenRouterCreditInput<'_>,
+        _state: &mut ChildState,
         _config: &Config,
         clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<BestModelsMessage> {
-        match message {
-            BestModelsMessage::Rankings(delivery) => {
-                self.rankings.receive(delivery, clock);
-                NodeAction::None
-            }
-            BestModelsMessage::State(message) => {
-                self.system_bus.adopt(&message);
-                self.state.update(message, parent_state)
-            }
-        }
+    ) -> NodeAction<ChildEvent<OpenRouterIndicatorMessage>> {
+        let OpenRouterIndicatorMessage::BestModels(delivery) = message else {
+            return NodeAction::None;
+        };
+        self.rankings.receive(delivery, clock);
+        NodeAction::None
     }
 
     fn subscription(
         &self,
+        input: OpenRouterCreditInput<'_>,
+        liveness: Liveness,
         config: &Config,
-        parent_state: Self::ParentState<'_>,
-    ) -> Subscription<BestModelsMessage> {
-        let StoredSecret::Present(management_key) = &self.management_key else {
+    ) -> Subscription<OpenRouterIndicatorMessage> {
+        let StoredSecret::Present(management_key) = input.management_key else {
             return Subscription::none();
         };
-        match self.state.liveness(parent_state) {
+        match liveness {
             Liveness::Closed => Subscription::none(),
-            Liveness::Open | Liveness::Shown => self
+            Liveness::Open | Liveness::Shown => input
                 .system_bus
-                .subscription(|bus| {
+                .subscription(|system_bus| {
                     source_subscription(OpenRouterModelRankingsSource {
-                        system_bus: bus,
+                        system_bus,
                         management_key: management_key.clone(),
                         price_caps: configured_price_caps(
                             &config.panel_menus.services.openrouter_credit,
                         ),
                     })
                 })
-                .map(BestModelsMessage::Rankings),
+                .map(OpenRouterIndicatorMessage::BestModels),
         }
-    }
-}
-
-impl CardedNode for BestModels {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(OpenRouterModelRankingsSource::NAME)
-    }
-
-    fn hover_card<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        self.gestures(config, from_parent).hover_card([
-            self.rankings.section(best_models_section),
-            Section::shell(
-                "Price Cap",
-                config,
-                config,
-                clock,
-                |shell_config, _config, _clock| {
-                    price_cap_section(configured_price_caps(
-                        &shell_config.panel_menus.services.openrouter_credit,
-                    ))
-                },
-            ),
-            Section::shell(
-                "Sources",
-                config,
-                config,
-                clock,
-                |_config, _shell_config, _clock| ranking_sources_section(),
-            ),
-        ])
     }
 }

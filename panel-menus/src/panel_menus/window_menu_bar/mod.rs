@@ -17,7 +17,7 @@ use iced::{
     futures::{Stream, stream},
 };
 use sottomano_panel_nodes::{
-    group_indicators::node_tree::{CascadeGroup, DrawPlacement, NodeAction, PanelNode},
+    group_indicators::node_tree::{CascadeGroup, DrawPlacement, NodeAction},
     group_menus::{
         group_menu_state::MenuTopicPresence,
         menu_node_entries::{
@@ -57,9 +57,7 @@ use sottomano_system_readings::{
 use sottomano_toml_config::Config;
 
 use self::{
-    menu_bar_switch::{
-        MenuBarLayoutMessage, MenuBarUseMessage, WindowMenuBarLayout, WindowMenuBarUse,
-    },
+    menu_bar_switch::{WindowMenuBarLayout, WindowMenuBarUse},
     menu_bar_switch_group::{WindowMenuBarSwitch, WindowMenuBarSwitchMessage},
     top_menu_glyphs::top_menu_glyph,
 };
@@ -163,16 +161,16 @@ impl WindowMenuBar {
             Task::perform(
                 sqlite_singleton_flag::load(WindowMenuBarUse::default()),
                 |menu_bar_use| {
-                    WindowMenuBarMessage::Switch(WindowMenuBarSwitchMessage::MenuBarUse(
-                        MenuBarUseMessage::Loaded(menu_bar_use),
+                    WindowMenuBarMessage::Switch(WindowMenuBarSwitchMessage::MenuBarUseLoaded(
+                        menu_bar_use,
                     ))
                 },
             ),
             Task::perform(
                 sqlite_singleton_flag::load(WindowMenuBarLayout::default()),
                 |menu_bar_layout| {
-                    WindowMenuBarMessage::Switch(WindowMenuBarSwitchMessage::MenuBarLayout(
-                        MenuBarLayoutMessage::Loaded(menu_bar_layout),
+                    WindowMenuBarMessage::Switch(WindowMenuBarSwitchMessage::MenuBarLayoutLoaded(
+                        menu_bar_layout,
                     ))
                 },
             ),
@@ -181,7 +179,7 @@ impl WindowMenuBar {
 
     #[must_use]
     pub fn shows_top_menus(&self) -> bool {
-        self.switch.menu_bar_use.menu_bar_use == WindowMenuBarUse::Enabled
+        self.switch.menu_bar_use == WindowMenuBarUse::Enabled
             && matches!(self.focused_menu_bar, FocusedMenuBar::Shown(_))
     }
 
@@ -209,7 +207,7 @@ impl WindowMenuBar {
         session_bus: &SessionBus,
         window_menu_bar_presence: MenuTopicPresence,
     ) -> Subscription<WindowMenuBarMessage> {
-        if self.switch.menu_bar_use.menu_bar_use == WindowMenuBarUse::Disabled {
+        if self.switch.menu_bar_use == WindowMenuBarUse::Disabled {
             return Subscription::none();
         }
         let registrar = Subscription::run_with(session_bus.clone(), |session_bus| {
@@ -258,13 +256,13 @@ impl WindowMenuBar {
     pub fn update(
         &mut self,
         message: WindowMenuBarMessage,
-        config: &Config,
-        clock: Clock,
+        _config: &Config,
+        _clock: Clock,
     ) -> Action {
         match message {
             WindowMenuBarMessage::Switch(message) => {
-                let switched = self.switch.update(message, config, clock, ());
-                if self.switch.menu_bar_use.menu_bar_use == WindowMenuBarUse::Disabled {
+                let switched = self.switch.update(message);
+                if self.switch.menu_bar_use == WindowMenuBarUse::Disabled {
                     self.registered_menu_bars.clear();
                     self.focused_menu_bar = FocusedMenuBar::NotExported;
                 }
@@ -314,7 +312,6 @@ impl WindowMenuBar {
                 clock,
                 DrawPlacement::GroupRow(layout),
                 &self.focused_menu_bar,
-                (),
             ),
             open_submenus,
             || {
@@ -377,7 +374,7 @@ impl WindowMenuBar {
 
     #[must_use]
     pub fn menu_entries(&self, config: &Config) -> Vec<MenuEntry<'static, NodeKey, GroupEvent>> {
-        if self.switch.menu_bar_use.menu_bar_use == WindowMenuBarUse::Disabled {
+        if self.switch.menu_bar_use == WindowMenuBarUse::Disabled {
             return Vec::new();
         }
         let icon_size_px = config.theme.font.icon_size_px;

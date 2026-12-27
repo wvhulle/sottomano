@@ -1,8 +1,14 @@
-use std::{borrow::Cow, time::SystemTime};
+use std::{
+    collections::BTreeMap,
+    convert::Infallible,
+    fmt::{self, Display, Formatter},
+    ops::Index,
+    time::SystemTime,
+};
 
 use corredo::{
-    popovers::{MenuRow, MenuRowContent},
-    press_actions::MouseGesture,
+    popovers::ControlledValue,
+    press_actions::{MouseGesture, PressAction},
 };
 use iced::{
     Alignment, Element, Subscription,
@@ -12,9 +18,10 @@ use iced::{
 use sottomano_panel_nodes::group_indicators::{
     indicator_drawing::{ReadoutBadge, badged},
     node_tree::{
-        CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, Liveness,
-        NodeAction, NodeGesture, NodeGestures, NodeStateMessage, NodeValue, PanelItem, PanelNode,
-        Presence,
+        ChildEvent, ChildState, GestureResponse, IndicatorNode, IndicatorState, Liveness,
+        NodeAction, NodeGestures, NodeValue, Presence, PressStates, SectionNode,
+        panel_node::PanelNode,
+        press_states::{PressNode, PressOffer},
     },
 };
 use sottomano_surfaces::{
@@ -25,36 +32,29 @@ use sottomano_surfaces::{
     hover_cards::{
         hover_card_body::{
             Caption, Section, SectionBody, SectionContent, SectionTable, headed_table,
-            shown_hover_card::HoverCard,
         },
         keyed_record_table::{ColumnHeading, TableRecord},
         latest_source_value::LatestSourceValue,
         value_cells::ValueCell,
     },
-    indicator_group_key::NodeName,
+    indicator_keys::journal_indicators::JournalIndicatorKey,
     localized_text::localized_time::LocalizedTimeFormat,
-    shell_theme::{
-        alert_recovery::ShownLook, engaged_looks::status_glyph, menu_row_metrics::menu_metrics,
-        status_look::StatusLook,
-    },
+    shell_theme::{engaged_looks::status_glyph, status_look::StatusLook},
 };
 use sottomano_system_readings::{
     Source,
-    systemd_units_journal::{
-        SystemdUnitScope,
-        journal_kernel_errors::{
-            KernelOccurrence, RepeatedKernelMessage, RepeatedKernelMessagesSource,
-            live_kernel_occurrences,
-        },
+    systemd_units_journal::journal_kernel_errors::{
+        KernelOccurrence, RepeatedKernelMessagesSource, live_kernel_occurrences,
     },
 };
 use sottomano_toml_config::{Config, severity::Severity};
 
+use super::journal_scope_group::{JournalIndicatorMessage, JournalScopeGroup};
 use crate::services_menu::journal_events_group::{MESSAGE_CAP, shown_while_alerting};
 
 const HOVER_CARD_ROWS: usize = 15;
 
-pub(super) const KERNEL_LOG_GLYPH: Phosphor = Phosphor::LinuxLogo(Weight::Regular);
+const KERNEL_LOG_GLYPH: Phosphor = Phosphor::LinuxLogo(Weight::Regular);
 
 fn kernel_occurrence_table_row(kernel_occurrence: &KernelOccurrence) -> TableRecord<2> {
     let message: String = kernel_occurrence
@@ -76,7 +76,7 @@ fn kernel_occurrence_table_row(kernel_occurrence: &KernelOccurrence) -> TableRec
     .level(kernel_occurrence.severity)
 }
 
-pub(super) fn kernel_log_state(occurrences: &[KernelOccurrence]) -> StatusLook {
+fn kernel_log_state(occurrences: &[KernelOccurrence]) -> StatusLook {
     StatusLook {
         severity: occurrences
             .iter()
@@ -87,11 +87,11 @@ pub(super) fn kernel_log_state(occurrences: &[KernelOccurrence]) -> StatusLook {
     }
 }
 
-pub(super) fn kernel_log_panel_visibility(occurrences: &[KernelOccurrence]) -> Presence {
+fn kernel_log_panel_visibility(occurrences: &[KernelOccurrence]) -> Presence {
     shown_while_alerting(occurrences.iter().map(|occurrence| occurrence.severity))
 }
 
-pub(super) fn kernel_log_section(occurrences: &[KernelOccurrence]) -> SectionBody {
+fn kernel_log_section(occurrences: &[KernelOccurrence]) -> SectionBody {
     if occurrences.is_empty() {
         return SectionBody {
             caption: Caption::Uncaptioned,
@@ -136,34 +136,52 @@ fn kernel_message_table(occurrences: &[KernelOccurrence]) -> SectionTable {
     )
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum KernelLogSection {
+    Entries,
+}
+
 pub struct KernelLog {
-    pub unit_scope: SystemdUnitScope,
     pub entries: LatestSourceValue<RepeatedKernelMessagesSource>,
-    pub state: IndicatorState,
+    pub sections: BTreeMap<KernelLogSection, SectionNode<KernelLog>>,
+    pub press_states: PressStates<KernelLog, ()>,
 }
 
-#[derive(Debug, Clone)]
-pub enum KernelLogMessage {
-    Entries(
-        Result<Vec<RepeatedKernelMessage>, <RepeatedKernelMessagesSource as Source>::SourceError>,
-    ),
-    OpenLog(TerminalCommand),
-    State(NodeStateMessage),
-}
-
-impl From<NodeStateMessage> for KernelLogMessage {
-    fn from(message: NodeStateMessage) -> Self {
-        KernelLogMessage::State(message)
+impl Default for KernelLog {
+    fn default() -> Self {
+        Self {
+            entries: LatestSourceValue::default(),
+            sections: BTreeMap::from([(
+                KernelLogSection::Entries,
+                SectionNode::<KernelLog>::listed(
+                    RepeatedKernelMessagesSource::NAME,
+                    |node, (), _config, clock| node.entries_section(clock.wall),
+                ),
+            )]),
+            press_states: PressStates {
+                current: |_node, ()| PressOffer::Offered(()),
+                presses: BTreeMap::from([(
+                    (),
+                    vec![PressNode {
+                        gesture: MouseGesture::LeftClick,
+                        does: TerminalCommand::JOURNAL_PRESS_HINT,
+                        respond: |_node, (), _input, _config| {
+                            GestureResponse::Sends(JournalIndicatorMessage::OpenJournal)
+                        },
+                    }],
+                )]),
+            },
+        }
     }
 }
 
 impl KernelLog {
-    pub fn presence(&self, now: SystemTime) -> Presence {
+    fn alerting_presence(&self, now: SystemTime) -> Presence {
         NodeValue::from(&self.entries)
             .presence(|entries| kernel_log_panel_visibility(&live_kernel_occurrences(entries, now)))
     }
 
-    pub fn section(&self, now: SystemTime) -> Section {
+    fn entries_section(&self, now: SystemTime) -> Section {
         self.entries
             .section(|entries| kernel_log_section(&live_kernel_occurrences(entries, now)))
     }
@@ -190,132 +208,142 @@ impl KernelLog {
             count => ReadoutBadge::Counted(count),
         }
     }
+}
 
-    fn value_view<'node>(&'node self, config: &'node Config) -> Element<'node, KernelLogMessage> {
-        NodeValue::from(&self.entries).view(config, |_entries| Space::new().into())
+impl Display for KernelLog {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        JournalIndicatorKey::KernelLog.fmt(formatter)
+    }
+}
+
+impl Index<KernelLogSection> for KernelLog {
+    type Output = SectionNode<KernelLog>;
+
+    fn index(&self, section: KernelLogSection) -> &Self::Output {
+        &self.sections[&section]
     }
 }
 
 impl PanelNode for KernelLog {
-    type Message = KernelLogMessage;
-    type FromParent<'parent> = ();
-    type ParentState<'parent> = &'parent GroupState;
+    type ChildKey = KernelLogSection;
+    type Child = SectionNode<KernelLog>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = ();
+    type Message = JournalIndicatorMessage;
 
-    fn view<'node>(
+    fn child_keys(&self) -> impl Iterator<Item = KernelLogSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<JournalScopeGroup> for KernelLog {
+    fn presence(&self, _input: (), clock: Clock) -> Presence {
+        self.alerting_presence(clock.wall)
+    }
+
+    fn icon<'node>(
         &'node self,
+        _input: (),
+        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
-        placement: DrawPlacement,
-        _from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, KernelLogMessage> {
-        fn icon_view<'node>(config: &Config, look: ShownLook) -> Element<'node, KernelLogMessage> {
-            status_glyph(
-                KERNEL_LOG_GLYPH.into(),
-                look,
-                config.theme.font.icon_size_px,
-            )
-        }
+    ) -> Element<'node, JournalIndicatorMessage> {
+        status_glyph(
+            KERNEL_LOG_GLYPH.into(),
+            state
+                .recovery
+                .shown_look(self.status_look(clock.wall), clock),
+            config.theme.font.icon_size_px,
+        )
+    }
 
-        let look = self
-            .state
-            .recovery
-            .shown_look(self.status_look(clock.wall), clock);
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => self
-                .gestures(config, ())
-                .menu_row(MenuRow::new(
-                    MenuRowContent::new(self.name().to_string())
-                        .icon(move |_engagement| icon_view(config, look))
-                        .value(self.value_view(config))
-                        .toggles(self.state.toggles(config)),
-                ))
-                .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(badged(
-                config,
-                row![icon_view(config, look), self.value_view(config)]
-                    .spacing(config.theme.spacing.item_gap)
-                    .align_y(Alignment::Center)
-                    .into(),
-                self.badge(clock.wall),
-                look,
-            ))
-            .pressed_by(self.gestures(config, ()))
-            .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => self.value_view(config),
-        }
+    fn value<'node>(
+        &'node self,
+        _input: (),
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> ControlledValue<'node, JournalIndicatorMessage> {
+        ControlledValue::Uncontrolled(
+            NodeValue::from(&self.entries).view(config, |_entries| Space::new().into()),
+        )
+    }
+
+    fn pinned_view<'node>(
+        &'node self,
+        input: (),
+        state: &IndicatorState,
+        config: &'node Config,
+        clock: Clock,
+    ) -> Element<'node, JournalIndicatorMessage> {
+        badged(
+            config,
+            row![
+                self.icon(input, state, config, clock),
+                self.value(input, state, config, clock)
+                    .joined(config.theme.spacing.item_gap)
+            ]
+            .spacing(config.theme.spacing.item_gap)
+            .align_y(Alignment::Center)
+            .into(),
+            self.badge(clock.wall),
+            state
+                .recovery
+                .shown_look(self.status_look(clock.wall), clock),
+        )
     }
 
     fn gestures<'node>(
         &'node self,
+        input: (),
         config: &'node Config,
-        _from_parent: Self::FromParent<'node>,
-    ) -> NodeGestures<'node, KernelLogMessage> {
-        let journal_args = Some(KernelOccurrence::follow_log_args());
-        NodeGestures {
-            gestures: journal_args
-                .into_iter()
-                .map(|journalctl_args| NodeGesture {
-                    gesture: MouseGesture::LeftClick,
-                    does: Cow::Borrowed(TerminalCommand::JOURNAL_PRESS_HINT),
-                    response: GestureResponse::Sends(KernelLogMessage::OpenLog(
-                        TerminalCommand::journal(config, journalctl_args),
-                    )),
-                })
-                .collect(),
-        }
+    ) -> NodeGestures<'node, JournalIndicatorMessage> {
+        self.press_states.offered(self, input, config)
+    }
+
+    fn press_actions(&self) -> Vec<PressAction> {
+        self.press_states.press_actions()
     }
 
     fn update(
         &mut self,
-        message: KernelLogMessage,
+        message: JournalIndicatorMessage,
+        _input: (),
+        state: &mut ChildState,
         config: &Config,
         clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<KernelLogMessage> {
+    ) -> NodeAction<ChildEvent<JournalIndicatorMessage>> {
         match message {
-            KernelLogMessage::Entries(delivery) => {
+            JournalIndicatorMessage::KernelMessages(delivery) => {
                 self.entries.receive(delivery, clock);
-                let Some(entries) = self.entries.get() else {
-                    return NodeAction::None;
-                };
-                let now = clock.wall;
-                let severity = kernel_log_state(&live_kernel_occurrences(entries, now)).severity;
-                self.state.observed(severity, config, clock)
+                match self.entries.get() {
+                    Some(_) => state.indicator_mut().observed(
+                        self.status_look(clock.wall).severity,
+                        config,
+                        clock,
+                    ),
+                    None => NodeAction::None,
+                }
             }
-            KernelLogMessage::OpenLog(terminal) => terminal.into(),
-            KernelLogMessage::State(message) => self.state.update(message, parent_state),
+            JournalIndicatorMessage::OpenJournal => {
+                TerminalCommand::journal(config, KernelOccurrence::follow_log_args()).into()
+            }
+            JournalIndicatorMessage::ServiceErrors(_)
+            | JournalIndicatorMessage::Coredumps(_)
+            | JournalIndicatorMessage::OomKills(_) => NodeAction::None,
         }
     }
 
     fn subscription(
         &self,
+        _input: (),
+        liveness: Liveness,
         _config: &Config,
-        parent_state: Self::ParentState<'_>,
-    ) -> Subscription<KernelLogMessage> {
-        match (self.unit_scope, self.state.liveness(parent_state)) {
-            (SystemdUnitScope::UserSession, _)
-            | (SystemdUnitScope::SystemWide, Liveness::Closed) => Subscription::none(),
-            (SystemdUnitScope::SystemWide, Liveness::Open | Liveness::Shown) => {
-                source_subscription(RepeatedKernelMessagesSource).map(KernelLogMessage::Entries)
-            }
+    ) -> Subscription<JournalIndicatorMessage> {
+        match liveness {
+            Liveness::Closed => Subscription::none(),
+            Liveness::Open | Liveness::Shown => source_subscription(RepeatedKernelMessagesSource)
+                .map(JournalIndicatorMessage::KernelMessages),
         }
-    }
-}
-
-impl CardedNode for KernelLog {
-    fn name(&self) -> NodeName {
-        NodeName::fixed("Kernel log")
-    }
-
-    fn hover_card<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        self.gestures(config, from_parent)
-            .hover_card([self.section(clock.wall)])
     }
 }

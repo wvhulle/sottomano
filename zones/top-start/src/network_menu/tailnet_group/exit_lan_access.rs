@@ -146,7 +146,7 @@ impl PanelNode for ExitLanAccess {
 }
 
 impl IndicatorNode<TailnetGroup> for ExitLanAccess {
-    fn presence(&self, input: TailnetInput<'_>) -> Presence {
+    fn presence(&self, input: TailnetInput<'_>, _clock: Clock) -> Presence {
         match running_exit_node_choices(input.exit_nodes) {
             Some(exit_node_choices) if !exit_node_choices.options.is_empty() => Presence::Listed,
             Some(_) | None => Presence::Unlisted,

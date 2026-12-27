@@ -225,7 +225,7 @@ impl PanelNode for RainOutlook {
 }
 
 impl IndicatorNode<WeatherGroup> for RainOutlook {
-    fn presence(&self, input: WeatherInput<'_>) -> Presence {
+    fn presence(&self, input: WeatherInput<'_>, _clock: Clock) -> Presence {
         presence_once_located(input, self.outlook_value().presence(|_| Presence::Listed))
     }
 

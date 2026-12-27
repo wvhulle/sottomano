@@ -210,7 +210,7 @@ impl PanelNode for SwapPaging {
 }
 
 impl IndicatorNode<MemoryBoardGroup> for SwapPaging {
-    fn presence(&self, _input: MemoryInput<'_>) -> Presence {
+    fn presence(&self, _input: MemoryInput<'_>, _clock: Clock) -> Presence {
         match self.activity.get().map(|activity| &activity.swap) {
             Some(Swap::Configured { .. }) => Presence::Listed,
             Some(Swap::NotConfigured) | None => Presence::Unlisted,

@@ -1,13 +1,20 @@
-use std::borrow::Cow;
+use std::{
+    collections::BTreeMap,
+    convert::Infallible,
+    fmt::{self, Display, Formatter},
+    ops::Index,
+};
 
 use corredo::{
-    popovers::{MenuRow, MenuRowContent},
-    press_actions::MouseGesture,
+    popovers::ControlledValue,
+    press_actions::{MouseGesture, PressAction},
 };
 use iced::{Element, Subscription, alignment::Horizontal};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, Liveness, NodeAction,
-    NodeGesture, NodeGestures, NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
+    ChildEvent, ChildState, GestureResponse, IndicatorNode, IndicatorState, Liveness, NodeAction,
+    NodeGestures, NodeValue, Presence, PressStates, SectionNode,
+    panel_node::PanelNode,
+    press_states::{PressNode, PressOffer},
 };
 use sottomano_surfaces::{
     background_runtime::{
@@ -15,18 +22,15 @@ use sottomano_surfaces::{
     },
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{
-            Caption, SectionBody, SectionContent, headed_table, shown_hover_card::HoverCard,
-        },
+        hover_card_body::{Caption, SectionBody, SectionContent, headed_table},
         keyed_record_table::{ColumnHeading, TableRecord},
         latest_source_value::LatestSourceValue,
         value_cells::ValueCell,
     },
-    indicator_group_key::NodeName,
+    indicator_keys::systemd_indicators::SystemdIndicatorKey,
     localized_text::localized_durations::duration_text,
     shell_theme::{
-        alert_recovery::ShownLook, engaged_looks::status_glyph, menu_row_metrics::menu_metrics,
-        status_look::StatusLook, themed_text::panel_figures,
+        engaged_looks::status_glyph, status_look::StatusLook, themed_text::panel_figures,
     },
 };
 use sottomano_system_readings::{
@@ -36,6 +40,8 @@ use sottomano_system_readings::{
     },
 };
 use sottomano_toml_config::{Config, severity::Severity};
+
+use super::{SystemdIndicatorMessage, SystemdInput, SystemdManagerGroup};
 
 const LAST_SHUTDOWN_GLYPH: Phosphor = Phosphor::Power(Weight::Regular);
 
@@ -58,7 +64,7 @@ fn unit_stop_table_row(unit_stop: &UnitStop) -> TableRecord<2> {
     TableRecord::with_cells(unit_stop.unit.name(), cells).level(unit_stop.outcome.severity())
 }
 
-pub(super) fn last_shutdown_section(shutdown: &LastShutdown) -> SectionBody {
+fn last_shutdown_section(shutdown: &LastShutdown) -> SectionBody {
     if shutdown.slowest_stops.is_empty() {
         return SectionBody {
             caption: Caption::Uncaptioned,
@@ -90,25 +96,50 @@ fn shutdown_severity(shutdown: &LastShutdown) -> Severity {
         .unwrap_or_default()
 }
 
-pub struct LastShutdownRow {
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum LastShutdownSection {
+    SlowestStops,
+}
+
+pub struct LastShutdownIndicator {
     pub shutdown: LatestSourceValue<LastShutdownSource>,
-    pub state: IndicatorState,
+    pub sections: BTreeMap<LastShutdownSection, SectionNode<LastShutdownIndicator>>,
+    pub press_states: PressStates<LastShutdownIndicator, ()>,
 }
 
-#[derive(Debug, Clone)]
-pub enum LastShutdownMessage {
-    Shutdown(Result<LastShutdown, <LastShutdownSource as Source>::SourceError>),
-    OpenLog(TerminalCommand),
-    State(NodeStateMessage),
-}
+impl Default for LastShutdownIndicator {
+    fn default() -> Self {
+        Self {
+            shutdown: LatestSourceValue::default(),
+            sections: BTreeMap::from([(
+                LastShutdownSection::SlowestStops,
+                SectionNode::<LastShutdownIndicator>::listed(
+                    LastShutdownSource::NAME,
+                    |node, _input, _config, _clock| node.shutdown.section(last_shutdown_section),
+                ),
+            )]),
 
-impl From<NodeStateMessage> for LastShutdownMessage {
-    fn from(message: NodeStateMessage) -> Self {
-        LastShutdownMessage::State(message)
+            press_states: PressStates {
+                current: |node, _input| match node.shutdown.get() {
+                    Some(_) => PressOffer::Offered(()),
+                    None => PressOffer::Unoffered,
+                },
+                presses: BTreeMap::from([(
+                    (),
+                    vec![PressNode {
+                        gesture: MouseGesture::LeftClick,
+                        does: TerminalCommand::JOURNAL_PRESS_HINT,
+                        respond: |_node, (), _input, _config| {
+                            GestureResponse::Sends(SystemdIndicatorMessage::OpenJournal)
+                        },
+                    }],
+                )]),
+            },
+        }
     }
 }
 
-impl LastShutdownRow {
+impl LastShutdownIndicator {
     fn status_look(&self) -> StatusLook {
         StatusLook {
             severity: self
@@ -118,140 +149,130 @@ impl LastShutdownRow {
             ..StatusLook::default()
         }
     }
+}
 
-    pub fn presence(&self) -> Presence {
+impl Display for LastShutdownIndicator {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        SystemdIndicatorKey::LastShutdown.fmt(formatter)
+    }
+}
+
+impl Index<LastShutdownSection> for LastShutdownIndicator {
+    type Output = SectionNode<LastShutdownIndicator>;
+
+    fn index(&self, section: LastShutdownSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for LastShutdownIndicator {
+    type ChildKey = LastShutdownSection;
+    type Child = SectionNode<LastShutdownIndicator>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = SystemdInput<'parent>;
+    type Message = SystemdIndicatorMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = LastShutdownSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<SystemdManagerGroup> for LastShutdownIndicator {
+    fn presence(&self, _input: SystemdInput<'_>, _clock: Clock) -> Presence {
         NodeValue::from(&self.shutdown).presence(|_shutdown| Presence::Listed)
     }
 
-    fn value_view<'node>(
+    fn icon<'node>(
         &'node self,
+        _input: SystemdInput<'node>,
+        state: &IndicatorState,
         config: &'node Config,
-        look: ShownLook,
-    ) -> Element<'node, LastShutdownMessage> {
-        NodeValue::from(&self.shutdown).view(config, |shutdown| {
+        clock: Clock,
+    ) -> Element<'node, SystemdIndicatorMessage> {
+        status_glyph(
+            LAST_SHUTDOWN_GLYPH.into(),
+            state.recovery.shown_look(self.status_look(), clock),
+            config.theme.font.icon_size_px,
+        )
+    }
+
+    fn value<'node>(
+        &'node self,
+        _input: SystemdInput<'node>,
+        state: &IndicatorState,
+        config: &'node Config,
+        clock: Clock,
+    ) -> ControlledValue<'node, SystemdIndicatorMessage> {
+        let look = state.recovery.shown_look(self.status_look(), clock);
+        ControlledValue::Uncontrolled(NodeValue::from(&self.shutdown).view(config, |shutdown| {
             panel_figures(
                 &config.theme.font,
                 duration_text(shutdown.duration, config.calendar.locale),
             )
             .style(look.text_style())
             .into()
-        })
-    }
-}
-
-impl PanelNode for LastShutdownRow {
-    type Message = LastShutdownMessage;
-    type FromParent<'parent> = ();
-    type ParentState<'parent> = &'parent GroupState;
-
-    fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        placement: DrawPlacement,
-        _from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, LastShutdownMessage> {
-        fn icon_view<'node>(
-            config: &Config,
-            look: ShownLook,
-        ) -> Element<'node, LastShutdownMessage> {
-            status_glyph(
-                LAST_SHUTDOWN_GLYPH.into(),
-                look,
-                config.theme.font.icon_size_px,
-            )
-        }
-
-        let look = self.state.recovery.shown_look(self.status_look(), clock);
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => self
-                .gestures(config, ())
-                .menu_row(MenuRow::new(
-                    MenuRowContent::new(self.name().to_string())
-                        .icon(move |_engagement| icon_view(config, look))
-                        .value(self.value_view(config, look))
-                        .toggles(self.state.toggles(config)),
-                ))
-                .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(icon_view(config, look))
-                .value(self.value_view(config, look))
-                .pressed_by(self.gestures(config, ()))
-                .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => self.value_view(config, look),
-        }
+        }))
     }
 
     fn gestures<'node>(
         &'node self,
+        input: SystemdInput<'node>,
         config: &'node Config,
-        _from_parent: Self::FromParent<'node>,
-    ) -> NodeGestures<'node, LastShutdownMessage> {
-        NodeGestures {
-            gestures: self
-                .shutdown
-                .get()
-                .into_iter()
-                .map(|shutdown| NodeGesture {
-                    gesture: MouseGesture::LeftClick,
-                    does: Cow::Borrowed(TerminalCommand::JOURNAL_PRESS_HINT),
-                    response: GestureResponse::Sends(LastShutdownMessage::OpenLog(
-                        TerminalCommand::journal(config, shutdown.follow_log_args()),
-                    )),
-                })
-                .collect(),
-        }
+    ) -> NodeGestures<'node, SystemdIndicatorMessage> {
+        self.press_states.offered(self, input, config)
+    }
+
+    fn press_actions(&self) -> Vec<PressAction> {
+        self.press_states.press_actions()
     }
 
     fn update(
         &mut self,
-        message: LastShutdownMessage,
+        message: SystemdIndicatorMessage,
+        _input: SystemdInput<'_>,
+        state: &mut ChildState,
         config: &Config,
         clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<LastShutdownMessage> {
+    ) -> NodeAction<ChildEvent<SystemdIndicatorMessage>> {
         match message {
-            LastShutdownMessage::Shutdown(delivery) => {
+            SystemdIndicatorMessage::Shutdown(delivery) => {
                 self.shutdown.receive(delivery, clock);
-                let Some(shutdown) = self.shutdown.get() else {
-                    return NodeAction::None;
-                };
-                let severity = shutdown_severity(shutdown);
-                self.state.observed(severity, config, clock)
+                match self.shutdown.get() {
+                    Some(shutdown) => {
+                        state
+                            .indicator_mut()
+                            .observed(shutdown_severity(shutdown), config, clock)
+                    }
+                    None => NodeAction::None,
+                }
             }
-            LastShutdownMessage::OpenLog(command) => command.into(),
-            LastShutdownMessage::State(message) => self.state.update(message, parent_state),
+            SystemdIndicatorMessage::OpenJournal => match self.shutdown.get() {
+                Some(shutdown) => {
+                    TerminalCommand::journal(config, shutdown.follow_log_args()).into()
+                }
+                None => NodeAction::None,
+            },
+            SystemdIndicatorMessage::OpenLog(command) => command.into(),
+            SystemdIndicatorMessage::Failed(_)
+            | SystemdIndicatorMessage::SlowJobs(_)
+            | SystemdIndicatorMessage::InspectCoredump(_)
+            | SystemdIndicatorMessage::RestartFailedUnit(_)
+            | SystemdIndicatorMessage::CopyToClipboard(_) => NodeAction::None,
         }
     }
 
     fn subscription(
         &self,
+        _input: SystemdInput<'_>,
+        liveness: Liveness,
         config: &Config,
-        parent_state: Self::ParentState<'_>,
-    ) -> Subscription<LastShutdownMessage> {
-        match self.state.liveness(parent_state) {
+    ) -> Subscription<SystemdIndicatorMessage> {
+        match liveness {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Shown => source_subscription(LastShutdownSource {
                 slow_stop: config.panel_menus.services.systemd.slow_unit_after,
             })
-            .map(LastShutdownMessage::Shutdown),
+            .map(SystemdIndicatorMessage::Shutdown),
         }
-    }
-}
-
-impl CardedNode for LastShutdownRow {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(LastShutdownSource::NAME)
-    }
-
-    fn hover_card<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        let sections = { self.shutdown.section(last_shutdown_section) };
-        self.gestures(config, from_parent).hover_card([sections])
     }
 }

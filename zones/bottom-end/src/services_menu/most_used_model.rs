@@ -1,14 +1,14 @@
-use std::marker::PhantomData;
-
-use corredo::{
-    popovers::{MenuRow, MenuRowContent},
-    theming::text_color,
+use std::{
+    collections::BTreeMap,
+    convert::Infallible,
+    fmt::{self, Display, Formatter},
+    ops::Index,
 };
-use iced::{Element, widget::Space};
-use rust_decimal::prelude::ToPrimitive;
+
+use corredo::{popovers::ControlledValue, theming::text_color};
+use iced::Element;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, PanelItem,
-    PanelNode,
+    IndicatorNode, IndicatorState, Presence, SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -16,348 +16,250 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::{
-        hover_card_body::{
-            Caption, SectionBody, SectionContent, dictionary_table, headed_table,
-            shown_hover_card::HoverCard,
-        },
-        keyed_record_table::{ColumnHeading, TableRecord},
-        latest_source_value::LatestSourceValue,
-        value_cells::{LabeledValue, ValueCell},
-    },
-    indicator_group_key::NodeName,
-    localized_text::{
-        amount_text::{percent_text, spend_text},
-        localized_quantities::Quantity,
-    },
-    shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_text},
-};
-use sottomano_system_readings::{
-    Source,
-    ai_usage_spend::{
-        model_spend_ranking::{ModelRanking, ModelSpend},
-        spend_money::{Money, usd},
-    },
+    hover_cards::hover_card_body::{Caption, Section, SectionBody, SectionContent},
+    localized_text::amount_text::spend_text,
+    shell_theme::themed_text::panel_text,
 };
 use sottomano_toml_config::Config;
-use uom::si::{f64::Ratio, ratio::ratio};
 
-pub const MOST_USED_MODEL_NAME: &str = "Most used model";
+use super::model_spend_ranking_table::ModelSpendRanking;
+const MOST_USED_MODEL_NAME: &str = "Most used model";
 
-pub const MOST_USED_SPEND_NAME: &str = "Most used model spend";
+const MOST_USED_SPEND_NAME: &str = "Most used model spend";
 
-const LISTED_MODELS: usize = 6;
+pub type UsageRanking<Group, const SPANS: usize> =
+    fn(<Group as PanelNode>::ChildInput<'_>) -> Option<ModelSpendRanking<SPANS>>;
 
-#[derive(Debug, Clone, Copy)]
-pub struct RankedSpan<'ranking> {
-    pub heading: &'static str,
-    pub models: &'ranking ModelRanking,
+pub type RankedSection<Group> = fn(<Group as PanelNode>::ChildInput<'_>, SectionBody) -> Section;
+
+fn unranked_body() -> SectionBody {
+    SectionBody {
+        caption: Caption::Uncaptioned,
+        content: SectionContent::Paragraph("no usage in these spans".into()),
+    }
 }
 
-#[derive(Debug, Clone, Copy)]
-pub struct ModelSpendRanking<'ranking, const SPANS: usize> {
-    source: &'static str,
-    narrowest_to_widest: [RankedSpan<'ranking>; SPANS],
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum MostUsedModelSection {
+    SpendPerModel,
+    Tokens,
 }
 
-impl<'ranking, const SPANS: usize> ModelSpendRanking<'ranking, SPANS> {
+pub struct MostUsedModel<Group: PanelNode + 'static, const SPANS: usize> {
+    pub ranking: UsageRanking<Group, SPANS>,
+    pub ranked_section: RankedSection<Group>,
+    pub sections: BTreeMap<MostUsedModelSection, SectionNode<MostUsedModel<Group, SPANS>>>,
+}
+
+impl<Group: PanelNode + 'static, const SPANS: usize> MostUsedModel<Group, SPANS> {
     #[must_use]
     pub fn new(
-        source: &'static str,
-        narrowest_to_widest: [RankedSpan<'ranking>; SPANS],
-    ) -> Option<Self> {
-        let ranking = Self {
-            source,
-            narrowest_to_widest,
-        };
-        ranking.top()?;
-        Some(ranking)
-    }
-
-    fn top(&self) -> Option<&ModelSpend> {
-        self.narrowest_to_widest.last()?.models.model_spends.first()
-    }
-
-    fn ranked_models(&self) -> Vec<&str> {
-        self.narrowest_to_widest
-            .iter()
-            .rev()
-            .flat_map(|span| {
-                span.models
-                    .model_spends
-                    .iter()
-                    .map(|spend| spend.model.as_str())
-            })
-            .fold(Vec::new(), |mut ranked, model| {
-                if !ranked.contains(&model) {
-                    ranked.push(model);
-                }
-                ranked
-            })
-    }
-
-    #[must_use]
-    pub fn top_model_share(&self) -> SectionBody {
-        let top = self
-            .top()
-            .map(|spend| spend.model.clone())
-            .unwrap_or_default();
-        let span_shares: Vec<LabeledValue> = self
-            .narrowest_to_widest
-            .iter()
-            .filter_map(|span| {
-                let cost = span.models.model_cost(&top).filter(Money::is_positive)?;
-                let total = span.models.total();
-                let share = (cost.amount() / total.amount()).to_f64()?;
-                Some(LabeledValue::new(
-                    span.heading,
-                    format!(
-                        "{cost} of {total}, {}",
-                        percent_text(Ratio::new::<ratio>(share))
-                    ),
-                ))
-            })
-            .collect();
-        if span_shares.is_empty() {
-            return SectionBody {
-                caption: Caption::Uncaptioned,
-                content: SectionContent::Paragraph("no usage in these spans".into()),
-            };
-        }
-        SectionBody {
-            caption: Caption::Captioned(self.source.into()),
-            content: SectionContent::Table(dictionary_table(span_shares)),
-        }
-    }
-}
-
-impl<const SPANS: usize> ModelSpendRanking<'_, SPANS> {
-    fn span_cells(
-        &self,
-        included: impl Fn(&ModelSpend) -> bool,
-        cell_quantity: &impl Fn(&[&ModelSpend]) -> Quantity,
-    ) -> [ValueCell; SPANS] {
-        self.narrowest_to_widest.map(|span| {
-            let spends: Vec<&ModelSpend> = span
-                .models
-                .model_spends
-                .iter()
-                .filter(|spend| included(spend))
-                .collect();
-            ValueCell::from(cell_quantity(&spends))
-        })
-    }
-
-    fn per_model_table(&self, cell_quantity: impl Fn(&[&ModelSpend]) -> Quantity) -> SectionBody {
-        let ranked = self.ranked_models();
-        let listed = &ranked[..ranked.len().min(LISTED_MODELS)];
-        let other = TableRecord::with_cells(
-            "other",
-            self.span_cells(
-                |spend| !listed.contains(&spend.model.as_str()),
-                &cell_quantity,
-            ),
-        );
-        SectionBody {
-            caption: Caption::Captioned(self.source.into()),
-            content: SectionContent::Table(headed_table(
-                self.narrowest_to_widest
-                    .map(|span| ColumnHeading::titled(span.heading)),
-                listed
-                    .iter()
-                    .map(|model| {
-                        TableRecord::with_cells(
-                            *model,
-                            self.span_cells(|spend| spend.model == *model, &cell_quantity),
+        source_title: &'static str,
+        ranking: UsageRanking<Group, SPANS>,
+        ranked_section: RankedSection<Group>,
+    ) -> Self {
+        Self {
+            ranking,
+            ranked_section,
+            sections: BTreeMap::from([
+                (
+                    MostUsedModelSection::SpendPerModel,
+                    SectionNode::<Self>::listed(source_title, |node, input, _config, _clock| {
+                        (node.ranked_section)(
+                            input,
+                            match (node.ranking)(input) {
+                                Some(ranking) => SectionBody::from(&ranking),
+                                None => unranked_body(),
+                            },
                         )
-                    })
-                    .chain((ranked.len() > LISTED_MODELS).then_some(other)),
-            )),
+                    }),
+                ),
+                (
+                    MostUsedModelSection::Tokens,
+                    SectionNode::<Self>::listed("Tokens", |node, input, _config, _clock| {
+                        (node.ranked_section)(
+                            input,
+                            match (node.ranking)(input) {
+                                Some(ranking) => ranking.token_table(),
+                                None => unranked_body(),
+                            },
+                        )
+                    }),
+                ),
+            ]),
         }
     }
+}
 
-    #[must_use]
-    pub fn token_table(&self) -> SectionBody {
-        self.per_model_table(|spends| {
-            Quantity::tokens(spends.iter().map(|spend| spend.tokens).sum())
-        })
+impl<Group: PanelNode + 'static, const SPANS: usize> Display for MostUsedModel<Group, SPANS> {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(MOST_USED_MODEL_NAME)
     }
 }
 
-impl<'ranking, const SPANS: usize> From<&ModelSpendRanking<'ranking, SPANS>> for SectionBody {
-    fn from(model_spend_ranking: &ModelSpendRanking<'ranking, SPANS>) -> Self {
-        model_spend_ranking.per_model_table(|spends| {
-            Quantity::spend(usd(spends.iter().map(|spend| *spend.cost.amount()).sum()))
-        })
-    }
-}
-
-#[derive(Clone)]
-pub struct RankingRowFromParent<'parent, RankedSource: Source, const SPANS: usize> {
-    pub ranking: ModelSpendRanking<'parent, SPANS>,
-    pub source: &'parent LatestSourceValue<RankedSource>,
-}
-
-impl<RankedSource: Source, const SPANS: usize> Copy
-    for RankingRowFromParent<'_, RankedSource, SPANS>
+impl<Group: PanelNode + 'static, const SPANS: usize> Index<MostUsedModelSection>
+    for MostUsedModel<Group, SPANS>
 {
+    type Output = SectionNode<MostUsedModel<Group, SPANS>>;
+
+    fn index(&self, section: MostUsedModelSection) -> &Self::Output {
+        &self.sections[&section]
+    }
 }
 
-pub struct MostUsedModel<RankedSource, const SPANS: usize> {
-    pub state: IndicatorState,
-    pub ranked_source: PhantomData<RankedSource>,
+impl<Group: PanelNode + 'static, const SPANS: usize> PanelNode for MostUsedModel<Group, SPANS> {
+    type ChildKey = MostUsedModelSection;
+    type Child = SectionNode<MostUsedModel<Group, SPANS>>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = Group::ChildInput<'parent>;
+    type Message = Group::ChildMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = MostUsedModelSection> {
+        self.sections.keys().copied()
+    }
 }
 
-impl<RankedSource: Source, const SPANS: usize> PanelNode for MostUsedModel<RankedSource, SPANS> {
-    type Message = NodeStateMessage;
-    type FromParent<'parent> = RankingRowFromParent<'parent, RankedSource, SPANS>;
-    type ParentState<'parent> = &'parent GroupState;
+impl<Group: PanelNode + 'static, const SPANS: usize> IndicatorNode<Group>
+    for MostUsedModel<Group, SPANS>
+{
+    fn presence(&self, input: Group::ChildInput<'_>, _clock: Clock) -> Presence {
+        match (self.ranking)(input) {
+            Some(_) => Presence::Listed,
+            None => Presence::Unlisted,
+        }
+    }
 
-    fn view<'node>(
+    fn icon<'node>(
         &'node self,
+        _input: Group::ChildInput<'node>,
+        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, NodeStateMessage> {
-        fn value_view<'node, const SPANS: usize>(
-            config: &'node Config,
-            ranking: ModelSpendRanking<'node, SPANS>,
-        ) -> Element<'node, NodeStateMessage> {
-            match ranking.top() {
-                Some(spend) => panel_text(&config.theme.font, spend.model.clone()).into(),
-                None => Space::new().into(),
-            }
-        }
-
-        fn icon_view<'node>(config: &Config) -> Element<'node, NodeStateMessage> {
-            IconGlyph::from(Phosphor::Sparkle(Weight::Regular))
-                .view(config.theme.font.icon_size_px, text_color)
-        }
-
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| icon_view(config))
-                    .value(value_view(config, from_parent.ranking))
-                    .toggles(self.state.toggles(config)),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(icon_view(config))
-                .value(value_view(config, from_parent.ranking))
-                .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => value_view(config, from_parent.ranking),
-        }
+    ) -> Element<'node, Group::ChildMessage> {
+        IconGlyph::from(Phosphor::Sparkle(Weight::Regular))
+            .view(config.theme.font.icon_size_px, text_color)
     }
 
-    fn update(
-        &mut self,
-        message: NodeStateMessage,
-        _config: &Config,
-        _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message, parent_state)
-    }
-}
-
-impl<RankedSource: Source, const SPANS: usize> CardedNode for MostUsedModel<RankedSource, SPANS> {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(MOST_USED_MODEL_NAME)
-    }
-
-    fn hover_card<'node>(
+    fn value<'node>(
         &'node self,
+        input: Group::ChildInput<'node>,
+        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        self.gestures(config, from_parent).hover_card([
-            from_parent
-                .source
-                .section(|_| SectionBody::from(&from_parent.ranking)),
-            from_parent
-                .source
-                .titled_section("Tokens", |_| from_parent.ranking.token_table()),
-        ])
+    ) -> ControlledValue<'node, Group::ChildMessage> {
+        match (self.ranking)(input)
+            .as_ref()
+            .and_then(ModelSpendRanking::top)
+        {
+            Some(spend) => ControlledValue::Uncontrolled(
+                panel_text(&config.theme.font, spend.model.clone()).into(),
+            ),
+            None => ControlledValue::Absent,
+        }
     }
 }
 
-pub struct MostUsedSpend<RankedSource, const SPANS: usize> {
-    pub state: IndicatorState,
-    pub ranked_source: PhantomData<RankedSource>,
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum MostUsedSpendSection {
+    ShareOfSpend,
 }
 
-impl<RankedSource: Source, const SPANS: usize> PanelNode for MostUsedSpend<RankedSource, SPANS> {
-    type Message = NodeStateMessage;
-    type FromParent<'parent> = RankingRowFromParent<'parent, RankedSource, SPANS>;
-    type ParentState<'parent> = &'parent GroupState;
+pub struct MostUsedSpend<Group: PanelNode + 'static, const SPANS: usize> {
+    pub ranking: UsageRanking<Group, SPANS>,
+    pub ranked_section: RankedSection<Group>,
+    pub sections: BTreeMap<MostUsedSpendSection, SectionNode<MostUsedSpend<Group, SPANS>>>,
+}
 
-    fn view<'node>(
+impl<Group: PanelNode + 'static, const SPANS: usize> MostUsedSpend<Group, SPANS> {
+    #[must_use]
+    pub fn new(
+        source_title: &'static str,
+        ranking: UsageRanking<Group, SPANS>,
+        ranked_section: RankedSection<Group>,
+    ) -> Self {
+        Self {
+            ranking,
+            ranked_section,
+            sections: BTreeMap::from([(
+                MostUsedSpendSection::ShareOfSpend,
+                SectionNode::<Self>::listed(source_title, |node, input, _config, _clock| {
+                    (node.ranked_section)(
+                        input,
+                        match (node.ranking)(input) {
+                            Some(ranking) => ranking.top_model_share(),
+                            None => unranked_body(),
+                        },
+                    )
+                }),
+            )]),
+        }
+    }
+}
+
+impl<Group: PanelNode + 'static, const SPANS: usize> Display for MostUsedSpend<Group, SPANS> {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(MOST_USED_SPEND_NAME)
+    }
+}
+
+impl<Group: PanelNode + 'static, const SPANS: usize> Index<MostUsedSpendSection>
+    for MostUsedSpend<Group, SPANS>
+{
+    type Output = SectionNode<MostUsedSpend<Group, SPANS>>;
+
+    fn index(&self, section: MostUsedSpendSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl<Group: PanelNode + 'static, const SPANS: usize> PanelNode for MostUsedSpend<Group, SPANS> {
+    type ChildKey = MostUsedSpendSection;
+    type Child = SectionNode<MostUsedSpend<Group, SPANS>>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = Group::ChildInput<'parent>;
+    type Message = Group::ChildMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = MostUsedSpendSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl<Group: PanelNode + 'static, const SPANS: usize> IndicatorNode<Group>
+    for MostUsedSpend<Group, SPANS>
+{
+    fn presence(&self, input: Group::ChildInput<'_>, _clock: Clock) -> Presence {
+        match (self.ranking)(input) {
+            Some(_) => Presence::Listed,
+            None => Presence::Unlisted,
+        }
+    }
+
+    fn icon<'node>(
         &'node self,
+        _input: Group::ChildInput<'node>,
+        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, NodeStateMessage> {
-        fn value_view<'node, const SPANS: usize>(
-            config: &'node Config,
-            ranking: ModelSpendRanking<'node, SPANS>,
-        ) -> Element<'node, NodeStateMessage> {
-            match ranking.top() {
-                Some(spend) => panel_text(&config.theme.font, spend_text(&spend.cost)).into(),
-                None => Space::new().into(),
-            }
-        }
-
-        fn icon_view<'node>(config: &Config) -> Element<'node, NodeStateMessage> {
-            IconGlyph::from(Phosphor::Coins(Weight::Regular))
-                .view(config.theme.font.icon_size_px, text_color)
-        }
-
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| icon_view(config))
-                    .value(value_view(config, from_parent.ranking))
-                    .toggles(self.state.toggles(config)),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(icon_view(config))
-                .value(value_view(config, from_parent.ranking))
-                .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => value_view(config, from_parent.ranking),
-        }
+    ) -> Element<'node, Group::ChildMessage> {
+        IconGlyph::from(Phosphor::Coins(Weight::Regular))
+            .view(config.theme.font.icon_size_px, text_color)
     }
 
-    fn update(
-        &mut self,
-        message: NodeStateMessage,
-        _config: &Config,
-        _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message, parent_state)
-    }
-}
-
-impl<RankedSource: Source, const SPANS: usize> CardedNode for MostUsedSpend<RankedSource, SPANS> {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(MOST_USED_SPEND_NAME)
-    }
-
-    fn hover_card<'node>(
+    fn value<'node>(
         &'node self,
+        input: Group::ChildInput<'node>,
+        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        self.gestures(config, from_parent).hover_card([from_parent
-            .source
-            .section(|_| from_parent.ranking.top_model_share())])
+    ) -> ControlledValue<'node, Group::ChildMessage> {
+        match (self.ranking)(input)
+            .as_ref()
+            .and_then(ModelSpendRanking::top)
+        {
+            Some(spend) => ControlledValue::Uncontrolled(
+                panel_text(&config.theme.font, spend_text(&spend.cost)).into(),
+            ),
+            None => ControlledValue::Absent,
+        }
     }
 }

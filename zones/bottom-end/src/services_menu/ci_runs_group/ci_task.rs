@@ -1,144 +1,50 @@
-use std::{borrow::Cow, time::Duration};
+use std::{
+    collections::BTreeMap,
+    convert::Infallible,
+    fmt::{self, Display, Formatter},
+    ops::Index,
+    time::Duration,
+};
 
 use chrono::{DateTime, Utc};
 use corredo::{
-    popovers::{MenuRow, MenuRowContent},
-    press_actions::MouseGesture,
+    popovers::ControlledValue,
+    press_actions::{MouseGesture, PressAction},
 };
 use iced::{Element, Task};
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{
-        CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction,
-        NodeGesture, NodeGestures, NodeStateMessage, PanelItem, PanelNode,
+        ChildEvent, ChildState, GestureResponse, IndicatorNode, IndicatorState, NodeAction,
+        NodeGestures, PressStates, SectionNode,
+        panel_node::PanelNode,
+        press_states::{PressNode, PressOffer},
     },
     process_usage_cells::{approximate_memory_text, cpu_share_quantity},
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    glyph_icons::{
-        icon_glyph::IconGlyph,
-        phosphor::{Phosphor, Weight},
-        simple_icons::SimpleIcon,
-    },
     hover_cards::{
-        hover_card_body::{
-            Caption, Section, SectionBody, SectionContent, dictionary_table,
-            shown_hover_card::HoverCard,
-        },
-        latest_source_value::LatestSourceValue,
+        hover_card_body::{SectionBody, dictionary_table},
         value_cells::{LabeledValue, ValueCell},
     },
-    indicator_group_key::NodeName,
+    indicator_keys::ci_run_indicators::CiRunnerKind,
     localized_text::localized_durations::duration_text,
     shell_theme::{
         engaged_looks::status_glyph,
-        menu_row_metrics::menu_metrics,
         status_look::{Activity, StatusLook},
         themed_text::panel_figures,
     },
 };
-use sottomano_system_commands::{
-    ci_runner_tasks::libpod_container_stop::stop_task_containers,
-    sink_write_errors::GuestPowerError,
-};
-use sottomano_system_readings::{
-    ci_runner_tasks::{
-        CiRunnerTasks, CiTask, RunnerAccess, TaskDeadline, TaskRepository, TaskStopControl,
-        TaskUsage, TaskWebLog, forgejo_runner_tasks::ForgejoRunnerTasksSource,
-        woodpecker_agent_tasks::WoodpeckerAgentTasksSource,
-    },
-    podman_container_engine::libpod_running_containers::EngineReadError,
+use sottomano_system_commands::ci_runner_tasks::libpod_container_stop::stop_task_containers;
+use sottomano_system_readings::ci_runner_tasks::{
+    CiTask, TaskDeadline, TaskRepository, TaskStopControl, TaskUsage, TaskWebLog,
 };
 use sottomano_toml_config::{Config, severity::Severity};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub enum CiRunnerKind {
-    Woodpecker,
-    Forgejo,
-}
-
-impl CiRunnerKind {
-    pub(super) const fn runner_icon(self) -> IconGlyph {
-        match self {
-            CiRunnerKind::Woodpecker => IconGlyph::Phosphor(Phosphor::Bird(Weight::Regular)),
-            CiRunnerKind::Forgejo => IconGlyph::SimpleIcon(SimpleIcon::Forgejo),
-        }
-    }
-}
-
-#[derive(Clone, Copy)]
-pub enum RunnerSourceValue<'snapshot> {
-    Woodpecker(&'snapshot LatestSourceValue<WoodpeckerAgentTasksSource>),
-    Forgejo(&'snapshot LatestSourceValue<ForgejoRunnerTasksSource>),
-}
-
-impl RunnerSourceValue<'_> {
-    pub fn titled_section(
-        self,
-        title: &'static str,
-        describe: impl FnOnce() -> SectionBody,
-    ) -> Section {
-        match self {
-            RunnerSourceValue::Woodpecker(woodpecker) => {
-                woodpecker.titled_section(title, |_| describe())
-            }
-            RunnerSourceValue::Forgejo(forgejo) => forgejo.titled_section(title, |_| describe()),
-        }
-    }
-}
-
-#[derive(Clone, Copy)]
-pub struct WatchedCiRunner<'snapshot> {
-    pub kind: CiRunnerKind,
-    pub runner_label: &'snapshot str,
-    pub runner: &'snapshot CiRunnerTasks,
-    pub source: RunnerSourceValue<'snapshot>,
-}
-
-#[derive(Clone, Copy)]
-pub struct CiTaskFromParent<'parent> {
-    pub watched: WatchedCiRunner<'parent>,
-    pub task: &'parent CiTask,
-}
-
-impl WatchedCiRunner<'_> {
-    pub(super) fn status_text(&self) -> String {
-        access_failure_text(&self.runner.access).map_or_else(
-            || running_count_text(self.runner.tasks.len()),
-            str::to_owned,
-        )
-    }
-
-    pub(super) fn failure_section(&self) -> Option<Section> {
-        let failure_text = match &self.runner.access {
-            RunnerAccess::Complete => return None,
-            RunnerAccess::EngineUnreadable(failure) => failure.to_string(),
-            RunnerAccess::AgentUnreachable(failure) => failure.to_string(),
-        };
-        Some(self.source.titled_section("Error", || SectionBody {
-            caption: Caption::Uncaptioned,
-            content: SectionContent::Paragraph(failure_text),
-        }))
-    }
-}
-
-fn running_count_text(running_count: usize) -> String {
-    format!("{running_count} running")
-}
-
-pub(super) fn access_failure_text(access: &RunnerAccess) -> Option<&'static str> {
-    match access {
-        RunnerAccess::Complete => None,
-        RunnerAccess::EngineUnreadable(EngineReadError::SocketDenied) => {
-            Some("no access: socket denied")
-        }
-        RunnerAccess::EngineUnreadable(EngineReadError::SocketMissing) => {
-            Some("engine socket missing")
-        }
-        RunnerAccess::EngineUnreadable(_) => Some("engine unreadable"),
-        RunnerAccess::AgentUnreachable(_) => Some("agent unreachable"),
-    }
-}
+use super::{
+    CiRunMessage, CiRunsGroup,
+    ci_runner_watches::{CiRunnerReadings, WatchedCiRunner},
+};
 
 pub(super) fn task_indicator_name(task: &CiTask) -> String {
     match task.repository.short_name() {
@@ -154,7 +60,7 @@ fn task_full_name(task: &CiTask) -> String {
     }
 }
 
-pub(super) fn task_elapsed_time(task: &CiTask, clock: Clock) -> Duration {
+fn task_elapsed_time(task: &CiTask, clock: Clock) -> Duration {
     clock
         .wall
         .duration_since(task.started_at)
@@ -177,7 +83,7 @@ fn web_log_entry(web_log: &TaskWebLog) -> Option<LabeledValue> {
     }
 }
 
-fn task_hover_card(watched: WatchedCiRunner<'_>, task: &CiTask) -> Vec<Section> {
+fn task_section_body(task: &CiTask) -> SectionBody {
     let joined_or_none = |values: &[String]| {
         if values.is_empty() {
             ValueCell::Hint("no container right now".to_owned())
@@ -206,165 +112,176 @@ fn task_hover_card(watched: WatchedCiRunner<'_>, task: &CiTask) -> Vec<Section> 
             )])
             .collect(),
     };
-    vec![watched.source.titled_section("Task", || {
-        SectionBody::from(dictionary_table(
-            [
-                LabeledValue::new("Task", task_full_name(task)),
-                LabeledValue::new("Running", joined_or_none(&task.activities)),
-                LabeledValue::new("Image", joined_or_none(&task.images)),
-            ]
-            .into_iter()
-            .chain(usage)
-            .chain(deadline)
-            .chain(web_log_entry(&task.web_log)),
-        ))
-    })]
+    SectionBody::from(dictionary_table(
+        [
+            LabeledValue::new("Task", task_full_name(task)),
+            LabeledValue::new("Running", joined_or_none(&task.activities)),
+            LabeledValue::new("Image", joined_or_none(&task.images)),
+        ]
+        .into_iter()
+        .chain(usage)
+        .chain(deadline)
+        .chain(web_log_entry(&task.web_log)),
+    ))
 }
-
-const CANCEL_RUN_HINT: &str = "Cancel run";
 
 const RUNNING_TASK_LOOK: StatusLook = StatusLook {
     severity: Severity::Normal,
     activity: Activity::On,
 };
 
-pub struct CiTaskRow {
-    pub kind: CiRunnerKind,
-    pub title: String,
-    pub run_label: String,
-    pub state: IndicatorState,
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum CiTaskSection {
+    Task,
 }
 
-#[derive(Debug, Clone)]
-pub enum CiTaskMessage {
-    CancelRun(TaskStopControl),
-    CancelFinished(Result<(), GuestPowerError>),
-    State(NodeStateMessage),
+pub struct CiTaskIndicator {
+    pub runner_kind: CiRunnerKind,
+    pub runner_label: String,
+    pub task: CiTask,
+    pub sections: BTreeMap<CiTaskSection, SectionNode<CiTaskIndicator>>,
+    pub press_states: PressStates<CiTaskIndicator, ()>,
 }
 
-impl From<NodeStateMessage> for CiTaskMessage {
-    fn from(message: NodeStateMessage) -> Self {
-        CiTaskMessage::State(message)
+impl CiTaskIndicator {
+    #[must_use]
+    pub fn running(watched: &WatchedCiRunner<'_>, task: &CiTask) -> Self {
+        Self {
+            runner_kind: watched.kind,
+            runner_label: watched.runner_label.to_owned(),
+            task: task.clone(),
+            sections: BTreeMap::from([(
+                CiTaskSection::Task,
+                SectionNode::<CiTaskIndicator>::listed("Task", |node, input, _config, _clock| {
+                    input.runner_section(
+                        node.runner_kind,
+                        &node.runner_label,
+                        "Task",
+                        task_section_body(&node.task),
+                    )
+                }),
+            )]),
+            press_states: PressStates {
+                current: |node, _input| match node.task.stop_control {
+                    TaskStopControl::StopContainers { .. } => PressOffer::Offered(()),
+                    TaskStopControl::NoContainerNow => PressOffer::Unoffered,
+                },
+                presses: BTreeMap::from([(
+                    (),
+                    vec![PressNode {
+                        gesture: MouseGesture::RightClick,
+                        does: "Cancel run",
+                        respond: |_node, (), _input, _config| {
+                            GestureResponse::Sends(CiRunMessage::CancelRun)
+                        },
+                    }],
+                )]),
+            },
+        }
     }
 }
 
-impl CiTaskRow {
-    fn icon_view<'node>(&self, config: &Config) -> Element<'node, CiTaskMessage> {
+impl Display for CiTaskIndicator {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(&task_indicator_name(&self.task))
+    }
+}
+
+impl Index<CiTaskSection> for CiTaskIndicator {
+    type Output = SectionNode<CiTaskIndicator>;
+
+    fn index(&self, section: CiTaskSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for CiTaskIndicator {
+    type ChildKey = CiTaskSection;
+    type Child = SectionNode<CiTaskIndicator>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = &'parent CiRunnerReadings;
+    type Message = CiRunMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = CiTaskSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<CiRunsGroup> for CiTaskIndicator {
+    fn icon<'node>(
+        &'node self,
+        _input: &'node CiRunnerReadings,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> Element<'node, CiRunMessage> {
         status_glyph(
-            self.kind.runner_icon(),
+            self.runner_kind.runner_icon(),
             RUNNING_TASK_LOOK,
             config.theme.font.icon_size_px,
         )
     }
-}
 
-impl PanelNode for CiTaskRow {
-    type Message = CiTaskMessage;
-    type FromParent<'parent> = CiTaskFromParent<'parent>;
-    type ParentState<'parent> = &'parent GroupState;
-
-    fn view<'node>(
+    fn value<'node>(
         &'node self,
+        _input: &'node CiRunnerReadings,
+        _state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, CiTaskMessage> {
-        fn value_view<'node>(
-            config: &'node Config,
-            clock: Clock,
-            task: &CiTask,
-        ) -> Element<'node, CiTaskMessage> {
+    ) -> ControlledValue<'node, CiRunMessage> {
+        ControlledValue::Uncontrolled(
             panel_figures(
                 &config.theme.font,
-                duration_text(task_elapsed_time(task, clock), config.calendar.locale),
+                duration_text(task_elapsed_time(&self.task, clock), config.calendar.locale),
             )
-            .into()
-        }
-
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => self
-                .gestures(config, from_parent)
-                .menu_row(MenuRow::new(
-                    MenuRowContent::new(self.name().to_string())
-                        .icon(move |_engagement| self.icon_view(config))
-                        .value(value_view(config, clock, from_parent.task))
-                        .toggles(self.state.toggles(config)),
-                ))
-                .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config))
-                .value(value_view(config, clock, from_parent.task))
-                .pressed_by(self.gestures(config, from_parent))
-                .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => value_view(config, clock, from_parent.task),
-        }
+            .into(),
+        )
     }
 
     fn gestures<'node>(
         &'node self,
-        _config: &'node Config,
-        from_parent: Self::FromParent<'node>,
-    ) -> NodeGestures<'node, CiTaskMessage> {
-        NodeGestures {
-            gestures: match &from_parent.task.stop_control {
-                stop_control @ TaskStopControl::StopContainers { .. } => vec![NodeGesture {
-                    gesture: MouseGesture::RightClick,
-                    does: Cow::Borrowed(CANCEL_RUN_HINT),
-                    response: GestureResponse::Sends(CiTaskMessage::CancelRun(
-                        stop_control.clone(),
-                    )),
-                }],
-                TaskStopControl::NoContainerNow => Vec::new(),
-            },
-        }
+        input: &'node CiRunnerReadings,
+        config: &'node Config,
+    ) -> NodeGestures<'node, CiRunMessage> {
+        self.press_states.offered(self, input, config)
+    }
+
+    fn press_actions(&self) -> Vec<PressAction> {
+        self.press_states.press_actions()
     }
 
     fn update(
         &mut self,
-        message: CiTaskMessage,
+        message: CiRunMessage,
+        _input: &CiRunnerReadings,
+        _state: &mut ChildState,
         _config: &Config,
         _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<CiTaskMessage> {
+    ) -> NodeAction<ChildEvent<CiRunMessage>> {
         match message {
-            CiTaskMessage::CancelRun(stop_control) => match stop_control {
+            CiRunMessage::CancelRun => match &self.task.stop_control {
                 TaskStopControl::NoContainerNow => NodeAction::None,
                 TaskStopControl::StopContainers {
                     engine_socket,
                     container_ids,
-                } => Task::perform(
-                    async move { stop_task_containers(&engine_socket, &container_ids).await },
-                    CiTaskMessage::CancelFinished,
-                )
-                .into(),
+                } => {
+                    let engine_socket = engine_socket.clone();
+                    let container_ids = container_ids.clone();
+                    Task::perform(
+                        async move { stop_task_containers(&engine_socket, &container_ids).await },
+                        |outcome| ChildEvent::Node(CiRunMessage::CancelFinished(outcome)),
+                    )
+                    .into()
+                }
             },
-            CiTaskMessage::CancelFinished(Ok(())) => {
-                tracing::info!(run = %self.run_label, "stopped the containers of a CI run");
+            CiRunMessage::CancelFinished(Ok(())) => {
+                tracing::info!(run = %self.task.run_label, "stopped the containers of a CI run");
                 NodeAction::None
             }
-            CiTaskMessage::CancelFinished(Err(error)) => {
-                tracing::warn!(run = %self.run_label, error = %error, "could not cancel a CI run");
+            CiRunMessage::CancelFinished(Err(error)) => {
+                tracing::warn!(run = %self.task.run_label, error = %error, "could not cancel a CI run");
                 NodeAction::None
             }
-            CiTaskMessage::State(message) => self.state.update(message, parent_state),
         }
-    }
-}
-
-impl CardedNode for CiTaskRow {
-    fn name(&self) -> NodeName {
-        NodeName::Named(Cow::Owned(self.title.clone()))
-    }
-
-    fn hover_card<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        let sections = task_hover_card(from_parent.watched, from_parent.task);
-        self.gestures(config, from_parent).hover_card(sections)
     }
 }

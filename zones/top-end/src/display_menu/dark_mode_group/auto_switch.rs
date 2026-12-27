@@ -121,7 +121,7 @@ impl PanelNode for AutoSwitch {
 }
 
 impl IndicatorNode<DarkModeGroup> for AutoSwitch {
-    fn presence(&self, input: DarkModeInput<'_>) -> Presence {
+    fn presence(&self, input: DarkModeInput<'_>, _clock: Clock) -> Presence {
         input.readings.schedule_presence()
     }
 

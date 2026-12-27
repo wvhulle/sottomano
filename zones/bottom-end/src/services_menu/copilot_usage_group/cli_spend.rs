@@ -1,28 +1,31 @@
-use corredo::popovers::{MenuRow, MenuRowContent};
+use std::{
+    collections::BTreeMap,
+    convert::Infallible,
+    fmt::{self, Display, Formatter},
+    ops::Index,
+};
+
+use corredo::popovers::ControlledValue;
 use iced::Element;
 use rust_decimal::Decimal;
 use sottomano_panel_nodes::group_indicators::{
     indicator_alert::NodeAlert,
     node_tree::{
-        CardedNode, DrawPlacement, GroupState, NodeAction, NodeStateMessage, NodeValue, PanelItem,
-        PanelNode, Presence, ToastingState,
+        ChildEvent, ChildState, IndicatorNode, IndicatorState, NodeAction, NodeValue, Presence,
+        SectionNode, panel_node::PanelNode,
     },
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{
-            Caption, SectionBody, SectionContent, dictionary_table, shown_hover_card::HoverCard,
-        },
+        hover_card_body::{Caption, SectionBody, SectionContent, dictionary_table},
         latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
-    indicator_group_key::NodeName,
     localized_text::{amount_text::spend_text, localized_quantities::Quantity},
     shell_theme::{
-        alert_recovery::ShownLook, engaged_looks::status_glyph, menu_row_metrics::menu_metrics,
-        status_look::StatusLook, themed_text::panel_figures,
+        engaged_looks::status_glyph, status_look::StatusLook, themed_text::panel_figures,
     },
 };
 use sottomano_system_readings::{
@@ -36,6 +39,7 @@ use sottomano_system_readings::{
 };
 use sottomano_toml_config::{Config, severity::Severity};
 
+use super::{CopilotIndicatorMessage, CopilotUsageGroup, CopilotUsageInput};
 use crate::services_menu::{
     spend_forecast_basis::MONTH_HEADING_FORMAT, spend_to_level::level_from_cost,
     token_breakdown_rows::token_breakdown_rows,
@@ -52,16 +56,6 @@ pub fn copilot_ccusage_panel_visibility(ccusage: &CopilotCcusage) -> Presence {
 fn ccusage_severity(ccusage: &CopilotCcusage, clock: Clock) -> Severity {
     Quota::worst_severity(&ccusage.quotas(clock.utc()))
         .unwrap_or_else(|| level_from_cost(&ccusage.period.usage.cost))
-}
-
-pub fn copilot_ccusage_alert(
-    ccusage: &CopilotCcusage,
-    clock: Clock,
-) -> NodeAlert<NodeStateMessage> {
-    NodeAlert::quota_pace(
-        ccusage_severity(ccusage, clock),
-        ccusage.quotas(clock.utc()),
-    )
 }
 
 pub fn copilot_ccusage_section(ccusage: &CopilotCcusage) -> SectionBody {
@@ -87,97 +81,128 @@ pub fn copilot_ccusage_section(ccusage: &CopilotCcusage) -> SectionBody {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum CopilotCliSection {
+    MonthlyUsage,
+}
+
 pub struct CopilotCliSpend {
-    pub state: ToastingState,
+    pub sections: BTreeMap<CopilotCliSection, SectionNode<CopilotCliSpend>>,
+}
+
+impl Default for CopilotCliSpend {
+    fn default() -> Self {
+        Self {
+            sections: BTreeMap::from([(
+                CopilotCliSection::MonthlyUsage,
+                SectionNode::<CopilotCliSpend>::listed(
+                    CopilotCcusageSource::NAME,
+                    |_node, input, _config, _clock| input.cli.section(copilot_ccusage_section),
+                ),
+            )]),
+        }
+    }
+}
+
+fn ccusage_look(latest: &LatestSourceValue<CopilotCcusageSource>, clock: Clock) -> StatusLook {
+    StatusLook {
+        severity: latest
+            .get()
+            .map_or(Severity::Normal, |reading| ccusage_severity(reading, clock)),
+        ..StatusLook::default()
+    }
+}
+
+impl Display for CopilotCliSpend {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(CopilotCcusageSource::NAME)
+    }
+}
+
+impl Index<CopilotCliSection> for CopilotCliSpend {
+    type Output = SectionNode<CopilotCliSpend>;
+
+    fn index(&self, section: CopilotCliSection) -> &Self::Output {
+        &self.sections[&section]
+    }
 }
 
 impl PanelNode for CopilotCliSpend {
-    type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<CopilotCcusageSource>;
-    type ParentState<'parent> = &'parent GroupState;
+    type ChildKey = CopilotCliSection;
+    type Child = SectionNode<CopilotCliSpend>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = CopilotUsageInput<'parent>;
+    type Message = CopilotIndicatorMessage;
 
-    fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, NodeStateMessage> {
-        fn value_view<'node>(
-            config: &'node Config,
-            cli: &'node LatestSourceValue<CopilotCcusageSource>,
-            look: ShownLook,
-        ) -> Element<'node, NodeStateMessage> {
-            NodeValue::from(cli).view(config, |ccusage| {
-                panel_figures(
-                    &config.theme.font,
-                    if ccusage.period.usage.cost.is_positive() {
-                        format!("{} cli", spend_text(&ccusage.period.usage.cost))
-                    } else {
-                        "cli".to_owned()
-                    },
-                )
-                .style(look.text_style())
-                .into()
-            })
-        }
-
-        fn icon_view<'node>(config: &Config, look: ShownLook) -> Element<'node, NodeStateMessage> {
-            status_glyph(
-                Phosphor::TerminalWindow(Weight::Regular).into(),
-                look,
-                config.theme.font.icon_size_px,
-            )
-        }
-
-        let look = StatusLook {
-            severity: from_parent
-                .get()
-                .map_or(Severity::Normal, |ccusage| ccusage_severity(ccusage, clock)),
-            ..StatusLook::default()
-        };
-        let look = self.state.indicator.recovery.shown_look(look, clock);
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| icon_view(config, look))
-                    .value(value_view(config, from_parent, look))
-                    .toggles(self.state.toggles(config, parent_state)),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(icon_view(config, look))
-                .value(value_view(config, from_parent, look))
-                .view(&self.state.indicator, parent_state, config),
-            DrawPlacement::Handle(_) => value_view(config, from_parent, look),
-        }
-    }
-
-    fn update(
-        &mut self,
-        message: NodeStateMessage,
-        _config: &Config,
-        _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message, parent_state)
+    fn child_keys(&self) -> impl Iterator<Item = CopilotCliSection> {
+        self.sections.keys().copied()
     }
 }
 
-impl CardedNode for CopilotCliSpend {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(CopilotCcusageSource::NAME)
+impl IndicatorNode<CopilotUsageGroup> for CopilotCliSpend {
+    fn presence(&self, input: CopilotUsageInput<'_>, _clock: Clock) -> Presence {
+        NodeValue::from(input.cli).presence(copilot_ccusage_panel_visibility)
     }
 
-    fn hover_card<'node>(
+    fn icon<'node>(
         &'node self,
+        input: CopilotUsageInput<'node>,
+        state: &IndicatorState,
         config: &'node Config,
-        _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        let cli = from_parent;
-        self.gestures(config, from_parent)
-            .hover_card([cli.section(copilot_ccusage_section)])
+        clock: Clock,
+    ) -> Element<'node, CopilotIndicatorMessage> {
+        status_glyph(
+            Phosphor::TerminalWindow(Weight::Regular).into(),
+            state
+                .recovery
+                .shown_look(ccusage_look(input.cli, clock), clock),
+            config.theme.font.icon_size_px,
+        )
+    }
+
+    fn value<'node>(
+        &'node self,
+        input: CopilotUsageInput<'node>,
+        state: &IndicatorState,
+        config: &'node Config,
+        clock: Clock,
+    ) -> ControlledValue<'node, CopilotIndicatorMessage> {
+        let look = state
+            .recovery
+            .shown_look(ccusage_look(input.cli, clock), clock);
+        ControlledValue::Uncontrolled(NodeValue::from(input.cli).view(config, |ccusage| {
+            panel_figures(
+                &config.theme.font,
+                if ccusage.period.usage.cost.is_positive() {
+                    format!("{} cli", spend_text(&ccusage.period.usage.cost))
+                } else {
+                    "cli".to_owned()
+                },
+            )
+            .style(look.text_style())
+            .into()
+        }))
+    }
+
+    fn reading_changed(
+        &mut self,
+        input: CopilotUsageInput<'_>,
+        state: &mut ChildState,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<ChildEvent<CopilotIndicatorMessage>> {
+        let Some(reading) = input.cli.get() else {
+            return NodeAction::None;
+        };
+        state.raised(
+            &NodeAlert::quota_pace(
+                ccusage_severity(reading, clock),
+                reading.quotas(clock.utc()),
+            ),
+            self.to_string(),
+            config,
+            clock,
+            input.group_state,
+        )
     }
 }

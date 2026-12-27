@@ -1,30 +1,32 @@
-use std::iter::once;
+use std::{
+    collections::BTreeMap,
+    convert::Infallible,
+    fmt::{self, Display, Formatter},
+    iter::once,
+    ops::Index,
+};
 
 use chrono::{DateTime, Local};
-use corredo::popovers::{MenuRow, MenuRowContent};
+use corredo::popovers::ControlledValue;
 use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::{
     indicator_alert::NodeAlert,
     node_tree::{
-        CardedNode, DrawPlacement, GroupState, Liveness, NodeAction, NodeStateMessage, NodeValue,
-        PanelItem, PanelNode, Presence, ToastingState,
+        ChildEvent, ChildState, IndicatorNode, IndicatorState, Liveness, NodeAction, NodeValue,
+        Presence, SectionNode, panel_node::PanelNode,
     },
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{
-            Caption, Section, SectionBody, dictionary_table, shown_hover_card::HoverCard,
-        },
+        hover_card_body::{Caption, SectionBody, dictionary_table},
         latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
-    indicator_group_key::NodeName,
     localized_text::{amount_text::spend_text, localized_quantities::Quantity},
     shell_theme::{
-        alert_recovery::ShownLook, engaged_looks::status_glyph, menu_row_metrics::menu_metrics,
-        status_look::StatusLook, themed_text::panel_figures,
+        engaged_looks::status_glyph, status_look::StatusLook, themed_text::panel_figures,
     },
 };
 use sottomano_system_readings::{
@@ -38,9 +40,11 @@ use sottomano_system_readings::{
         usage_quota::Quota,
     },
 };
-use sottomano_toml_config::{Config, secrets::StoredSecret, severity::Severity};
+use sottomano_toml_config::{Config, severity::Severity};
 
-use super::ccusage_block::claude_local_logs;
+use super::{
+    ClaudeIndicatorMessage, ClaudeUsageGroup, ClaudeUsageInput, ccusage_block::claude_local_logs,
+};
 use crate::services_menu::{
     spend_forecast_basis::{MONTH_HEADING_FORMAT, WEEK_HEADING_FORMAT, monthly_budget_entry},
     spend_to_level::level_from_cost,
@@ -72,79 +76,102 @@ fn period_section(
     ))
 }
 
-fn spend_sections(
-    periods: &LatestSourceValue<ClaudeCcusagePeriodsSource>,
-    clock: Clock,
-) -> [Section; 3] {
-    let now = clock.local();
-    [
-        periods.titled_section("Spend today", |periods_value| {
-            let today = &ClaudeSpendToday::from(periods_value);
-            SectionBody {
-                caption: Caption::Captioned(
-                    "Estimated by ccusage from local Claude Code logs at API list prices; \
-                     projected at the cost per hour so far."
-                        .into(),
-                ),
-                ..period_section(&today.period, now, [])
-            }
-        }),
-        periods.titled_section("Spend this week", |periods_value| {
-            let week = &ClaudeSpendThisWeek::from(periods_value);
-            SectionBody {
-                caption: Caption::Captioned(
-                    week.period
-                        .span
-                        .since
-                        .format(WEEK_HEADING_FORMAT)
-                        .to_string(),
-                ),
-                ..period_section(&week.period, now, [])
-            }
-        }),
-        periods.titled_section("Spend this month", |periods_value| {
-            let month = &ClaudeSpendThisMonth::from(periods_value);
-            SectionBody {
-                caption: Caption::Captioned(
-                    month
-                        .period
-                        .span
-                        .since
-                        .format(MONTH_HEADING_FORMAT)
-                        .to_string(),
-                ),
-                ..period_section(
-                    &month.period,
-                    now,
-                    [monthly_budget_entry(
-                        &month.budget,
-                        once(month.period.usage.cost).chain(month.period.projected_cost(now)),
-                    )],
-                )
-            }
-        }),
-    ]
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum CcusagePeriodsSection {
+    Today,
+    ThisWeek,
+    ThisMonth,
 }
 
-pub struct CcusagePeriodsRow {
+pub struct CcusagePeriods {
     pub periods: LatestSourceValue<ClaudeCcusagePeriodsSource>,
-    pub credentials: StoredSecret,
-    pub state: ToastingState,
+    pub sections: BTreeMap<CcusagePeriodsSection, SectionNode<CcusagePeriods>>,
 }
 
-#[derive(Debug, Clone)]
-pub enum CcusagePeriodsMessage {
-    Delivered(Result<ClaudeCcusagePeriods, <ClaudeCcusagePeriodsSource as Source>::SourceError>),
-    State(NodeStateMessage),
-}
-
-impl From<NodeStateMessage> for CcusagePeriodsMessage {
-    fn from(message: NodeStateMessage) -> Self {
-        CcusagePeriodsMessage::State(message)
+impl Default for CcusagePeriods {
+    fn default() -> Self {
+        Self {
+            periods: LatestSourceValue::default(),
+            sections: BTreeMap::from([
+                (
+                    CcusagePeriodsSection::Today,
+                    SectionNode::<CcusagePeriods>::listed(
+                        "Spend today",
+                        |node, _input, _config, clock| {
+                            node.periods.section(|reading| {
+                                let now = clock.local();
+                                let today = ClaudeSpendToday::from(reading);
+                                SectionBody {
+                                    caption: Caption::Captioned(
+                                        "Estimated by ccusage from local Claude Code logs at API \
+                                         list prices; projected at the cost per hour so far."
+                                            .into(),
+                                    ),
+                                    ..period_section(&today.period, now, [])
+                                }
+                            })
+                        },
+                    ),
+                ),
+                (
+                    CcusagePeriodsSection::ThisWeek,
+                    SectionNode::<CcusagePeriods>::listed(
+                        "Spend this week",
+                        |node, _input, _config, clock| {
+                            node.periods.section(|reading| {
+                                let now = clock.local();
+                                let week = ClaudeSpendThisWeek::from(reading);
+                                SectionBody {
+                                    caption: Caption::Captioned(
+                                        week.period
+                                            .span
+                                            .since
+                                            .format(WEEK_HEADING_FORMAT)
+                                            .to_string(),
+                                    ),
+                                    ..period_section(&week.period, now, [])
+                                }
+                            })
+                        },
+                    ),
+                ),
+                (
+                    CcusagePeriodsSection::ThisMonth,
+                    SectionNode::<CcusagePeriods>::listed(
+                        "Spend this month",
+                        |node, _input, _config, clock| {
+                            node.periods.section(|reading| {
+                                let now = clock.local();
+                                let month = ClaudeSpendThisMonth::from(reading);
+                                SectionBody {
+                                    caption: Caption::Captioned(
+                                        month
+                                            .period
+                                            .span
+                                            .since
+                                            .format(MONTH_HEADING_FORMAT)
+                                            .to_string(),
+                                    ),
+                                    ..period_section(
+                                        &month.period,
+                                        now,
+                                        [monthly_budget_entry(
+                                            &month.budget,
+                                            once(month.period.usage.cost)
+                                                .chain(month.period.projected_cost(now)),
+                                        )],
+                                    )
+                                }
+                            })
+                        },
+                    ),
+                ),
+            ]),
+        }
     }
 }
 
-impl CcusagePeriodsRow {
+impl CcusagePeriods {
     fn status_look(&self, clock: Clock) -> StatusLook {
         StatusLook {
             severity: self
@@ -154,126 +181,110 @@ impl CcusagePeriodsRow {
             ..StatusLook::default()
         }
     }
+}
 
-    #[must_use]
-    pub fn presence(&self) -> Presence {
+impl Display for CcusagePeriods {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(ClaudeCcusagePeriodsSource::NAME)
+    }
+}
+
+impl Index<CcusagePeriodsSection> for CcusagePeriods {
+    type Output = SectionNode<CcusagePeriods>;
+
+    fn index(&self, section: CcusagePeriodsSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for CcusagePeriods {
+    type ChildKey = CcusagePeriodsSection;
+    type Child = SectionNode<CcusagePeriods>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = ClaudeUsageInput<'parent>;
+    type Message = ClaudeIndicatorMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = CcusagePeriodsSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<ClaudeUsageGroup> for CcusagePeriods {
+    fn presence(&self, _input: ClaudeUsageInput<'_>, _clock: Clock) -> Presence {
         NodeValue::from(&self.periods).presence(|_periods| Presence::Listed)
     }
 
-    fn value_view<'node>(
+    fn icon<'node>(
         &'node self,
+        _input: ClaudeUsageInput<'node>,
+        state: &IndicatorState,
         config: &'node Config,
-        look: ShownLook,
-    ) -> Element<'node, CcusagePeriodsMessage> {
-        NodeValue::from(&self.periods).view(config, |reading| {
+        clock: Clock,
+    ) -> Element<'node, ClaudeIndicatorMessage> {
+        status_glyph(
+            Phosphor::CalendarDots(Weight::Regular).into(),
+            state.recovery.shown_look(self.status_look(clock), clock),
+            config.theme.font.icon_size_px,
+        )
+    }
+
+    fn value<'node>(
+        &'node self,
+        _input: ClaudeUsageInput<'node>,
+        state: &IndicatorState,
+        config: &'node Config,
+        clock: Clock,
+    ) -> ControlledValue<'node, ClaudeIndicatorMessage> {
+        let look = state.recovery.shown_look(self.status_look(clock), clock);
+        ControlledValue::Uncontrolled(NodeValue::from(&self.periods).view(config, |reading| {
             panel_figures(
                 &config.theme.font,
                 format!("{} today", spend_text(&reading.recent.today.usage.cost)),
             )
             .style(look.text_style())
             .into()
-        })
-    }
-}
-
-impl PanelNode for CcusagePeriodsRow {
-    type Message = CcusagePeriodsMessage;
-    type FromParent<'parent> = ();
-    type ParentState<'parent> = &'parent GroupState;
-
-    fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        placement: DrawPlacement,
-        _from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, CcusagePeriodsMessage> {
-        fn icon_view<'node>(
-            config: &Config,
-            look: ShownLook,
-        ) -> Element<'node, CcusagePeriodsMessage> {
-            status_glyph(
-                Phosphor::CalendarDots(Weight::Regular).into(),
-                look,
-                config.theme.font.icon_size_px,
-            )
-        }
-
-        let look = self
-            .state
-            .indicator
-            .recovery
-            .shown_look(self.status_look(clock), clock);
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| icon_view(config, look))
-                    .value(self.value_view(config, look))
-                    .toggles(self.state.toggles(config, parent_state)),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(icon_view(config, look))
-                .value(self.value_view(config, look))
-                .view(&self.state.indicator, parent_state, config),
-            DrawPlacement::Handle(_) => self.value_view(config, look),
-        }
+        }))
     }
 
     fn update(
         &mut self,
-        message: CcusagePeriodsMessage,
+        message: ClaudeIndicatorMessage,
+        input: ClaudeUsageInput<'_>,
+        state: &mut ChildState,
         config: &Config,
         clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<CcusagePeriodsMessage> {
-        match message {
-            CcusagePeriodsMessage::Delivered(delivery) => {
-                self.periods.receive(delivery, clock);
-                let Some(reading) = self.periods.get() else {
-                    return NodeAction::None;
-                };
-                let alert = {
-                    NodeAlert::quota_pace(
-                        periods_severity(reading, clock),
-                        reading.quotas(clock.utc()),
-                    )
-                };
-                self.state
-                    .raised(&alert, &self.name(), config, clock, parent_state)
-            }
-            CcusagePeriodsMessage::State(message) => self.state.update(message, parent_state),
-        }
+    ) -> NodeAction<ChildEvent<ClaudeIndicatorMessage>> {
+        let ClaudeIndicatorMessage::CcusagePeriods(delivery) = message else {
+            return NodeAction::None;
+        };
+        self.periods.receive(delivery, clock);
+        let Some(reading) = self.periods.get() else {
+            return NodeAction::None;
+        };
+        state.raised(
+            &NodeAlert::quota_pace(
+                periods_severity(reading, clock),
+                reading.quotas(clock.utc()),
+            ),
+            self.to_string(),
+            config,
+            clock,
+            input.group_state,
+        )
     }
 
     fn subscription(
         &self,
+        input: ClaudeUsageInput<'_>,
+        liveness: Liveness,
         config: &Config,
-        parent_state: Self::ParentState<'_>,
-    ) -> Subscription<CcusagePeriodsMessage> {
-        match self.state.liveness(parent_state) {
+    ) -> Subscription<ClaudeIndicatorMessage> {
+        match liveness {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Shown => source_subscription(ClaudeCcusagePeriodsSource {
-                logs: claude_local_logs(config, &self.credentials),
+                logs: claude_local_logs(config, input.credentials),
             })
-            .map(CcusagePeriodsMessage::Delivered),
+            .map(ClaudeIndicatorMessage::CcusagePeriods),
         }
-    }
-}
-
-impl CardedNode for CcusagePeriodsRow {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(ClaudeCcusagePeriodsSource::NAME)
-    }
-
-    fn hover_card<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        let sections = { spend_sections(&self.periods, clock) };
-        self.gestures(config, from_parent).hover_card(sections)
     }
 }

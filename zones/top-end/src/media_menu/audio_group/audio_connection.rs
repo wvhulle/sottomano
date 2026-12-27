@@ -119,7 +119,7 @@ impl PanelNode for AudioConnection {
 }
 
 impl IndicatorNode<AudioGroup> for AudioConnection {
-    fn presence(&self, input: AudioInput<'_>) -> Presence {
+    fn presence(&self, input: AudioInput<'_>, _clock: Clock) -> Presence {
         NodeValue::from(input.graph).presence(|graph| match graph.unchosen_defaults() {
             UnchosenDefaults::Neither => Presence::Unlisted,
             UnchosenDefaults::Output | UnchosenDefaults::Input | UnchosenDefaults::Both => {

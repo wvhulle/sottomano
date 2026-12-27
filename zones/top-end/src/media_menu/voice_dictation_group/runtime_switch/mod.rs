@@ -135,7 +135,7 @@ impl PanelNode for SpeechRuntime {
 }
 
 impl IndicatorNode<VoiceDictationGroup> for SpeechRuntime {
-    fn presence(&self, input: &VoiceDictationReadings) -> Presence {
+    fn presence(&self, input: &VoiceDictationReadings, _clock: Clock) -> Presence {
         match input.speech_runtime.activity() {
             Some(_) => Presence::Listed,
             None => Presence::Unlisted,

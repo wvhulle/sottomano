@@ -185,7 +185,7 @@ impl PanelNode for OutsideTemperature {
 }
 
 impl IndicatorNode<WeatherGroup> for OutsideTemperature {
-    fn presence(&self, input: WeatherInput<'_>) -> Presence {
+    fn presence(&self, input: WeatherInput<'_>, _clock: Clock) -> Presence {
         presence_once_located(input, Presence::Listed)
     }
 

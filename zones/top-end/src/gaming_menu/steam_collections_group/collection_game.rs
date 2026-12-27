@@ -154,7 +154,7 @@ impl PanelNode for CollectionGame {
 }
 
 impl IndicatorNode<HandPickedCollection> for CollectionGame {
-    fn presence(&self, input: CollectionInput<'_>) -> Presence {
+    fn presence(&self, input: CollectionInput<'_>, _clock: Clock) -> Presence {
         match installed_entry(input.library, self.app.app_id) {
             Some(_) => Presence::Listed,
             None => Presence::Unlisted,

@@ -118,7 +118,7 @@ impl PanelNode for AdapterAddress {
 }
 
 impl IndicatorNode<WifiAdapterGroup> for AdapterAddress {
-    fn presence(&self, input: WifiAdapterInput<'_>) -> Presence {
+    fn presence(&self, input: WifiAdapterInput<'_>, _clock: Clock) -> Presence {
         match input.adapter.link_state {
             LinkPhase::Up => Presence::Listed,
             LinkPhase::Switching | LinkPhase::Down => Presence::Unlisted,

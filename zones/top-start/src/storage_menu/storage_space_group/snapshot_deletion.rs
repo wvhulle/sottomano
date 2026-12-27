@@ -92,7 +92,7 @@ impl PanelNode for SnapshotDeletionState {
 }
 
 impl IndicatorNode<FilesystemCard> for SnapshotDeletionState {
-    fn presence(&self, input: FilesystemInput<'_>) -> Presence {
+    fn presence(&self, input: FilesystemInput<'_>, _clock: Clock) -> Presence {
         match input.usage.get().map(|usage| &usage.filesystem) {
             Some(Filesystem::Bcachefs(space))
                 if space.snapshot_deletion == SnapshotDeletion::Running =>

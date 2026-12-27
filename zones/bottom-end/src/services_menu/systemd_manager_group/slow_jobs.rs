@@ -1,9 +1,15 @@
-use std::borrow::Cow;
+use std::{
+    borrow::Cow,
+    collections::BTreeMap,
+    convert::Infallible,
+    fmt::{self, Display, Formatter},
+    ops::Index,
+};
 
 use chrono::{DateTime, Utc};
 use corredo::{
-    popovers::{MenuRow, MenuRowContent},
-    press_actions::MouseGesture,
+    popovers::ControlledValue,
+    press_actions::{MouseGesture, PressAction},
 };
 use iced::{
     Alignment, Element, Subscription,
@@ -14,9 +20,10 @@ use sottomano_panel_nodes::group_indicators::{
     indicator_alert::{NodeAlert, ToastSource},
     indicator_drawing::{ReadoutBadge, badged},
     node_tree::{
-        BusLink, CardedNode, DrawPlacement, GestureResponse, GroupState, Liveness, NodeAction,
-        NodeGesture, NodeGestures, NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
-        ToastingState,
+        ChildEvent, ChildState, GestureResponse, IndicatorNode, IndicatorState, Liveness,
+        NodeAction, NodeGestures, NodeValue, Presence, PressStates, SectionNode,
+        panel_node::PanelNode,
+        press_states::{PressNode, PressOffer},
     },
 };
 use sottomano_surfaces::{
@@ -25,27 +32,21 @@ use sottomano_surfaces::{
     },
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{
-            Caption, SectionBody, SectionContent, headed_table, shown_hover_card::HoverCard,
-        },
+        hover_card_body::{Caption, SectionBody, SectionContent, headed_table},
         keyed_record_table::{ColumnHeading, TableRecord},
         latest_source_value::LatestSourceValue,
         value_cells::ValueCell,
     },
-    indicator_group_key::NodeName,
+    indicator_keys::systemd_indicators::SystemdIndicatorKey,
     localized_text::{localized_durations::duration_text, localized_time::LocalizedTimeFormat},
     notification_toasts::{
         ongoing_toast::{OngoingToast, moment_text},
         toast_body::definition_list,
     },
-    shell_theme::{
-        alert_recovery::ShownLook, engaged_looks::status_glyph, menu_row_metrics::menu_metrics,
-        status_look::StatusLook,
-    },
+    shell_theme::{engaged_looks::status_glyph, status_look::StatusLook},
 };
 use sottomano_system_readings::{
     Source,
-    system_protocol_clients::dbus_desktop_buses::ScopeBus,
     systemd_units_journal::{
         SystemdUnitScope,
         slow_running_jobs::{SlowJob, SlowJobs, SlowJobsSource},
@@ -56,7 +57,7 @@ use sottomano_toml_config::{
     severity::{Crossing, Severity},
 };
 
-use super::unit_toast_key;
+use super::{SystemdIndicatorMessage, SystemdInput, SystemdManagerGroup, unit_toast_key};
 
 const SLOW_JOBS_GLYPH: Phosphor = Phosphor::HourglassMedium(Weight::Regular);
 
@@ -78,8 +79,12 @@ pub(super) fn slow_jobs_alert(
     jobs: &SlowJobs,
     config: &Config,
     clock: Clock,
-) -> NodeAlert<SlowJobsMessage> {
-    let open_log = |args| SlowJobsMessage::OpenLog(TerminalCommand::journal(config, args));
+) -> NodeAlert<ChildEvent<SystemdIndicatorMessage>> {
+    let open_log = |args| {
+        ChildEvent::Node(SystemdIndicatorMessage::OpenLog(TerminalCommand::journal(
+            config, args,
+        )))
+    };
     let locale = config.calendar.locale;
     let slow_job_toasts = jobs.jobs.iter().map(|job| {
         let activity = match job.job_type.as_str() {
@@ -94,8 +99,8 @@ pub(super) fn slow_jobs_alert(
             SystemdUnitScope::SystemWide => "system",
         };
         OngoingToast::new(
-            slow_jobs_name(jobs),
-            unit_toast_key(slow_jobs_name(jobs), job.unit.clone()),
+            Cow::Borrowed(slow_jobs_key(jobs.scope).title()),
+            unit_toast_key(slow_jobs_key(jobs.scope), job.unit.clone()),
             Severity::Warning,
             Cow::Owned(format!("{} {activity} slowly", job.unit)),
             job.started_at,
@@ -120,13 +125,6 @@ pub(super) fn slow_jobs_alert(
     )
 }
 
-pub(super) fn slow_jobs_name(jobs: &SlowJobs) -> Cow<'static, str> {
-    Cow::Borrowed(match jobs.scope {
-        SystemdUnitScope::UserSession => "Slow user jobs",
-        SystemdUnitScope::SystemWide => "Slow system jobs",
-    })
-}
-
 pub(super) fn slow_jobs_section(jobs: &SlowJobs) -> SectionBody {
     if jobs.jobs.is_empty() {
         return SectionBody {
@@ -149,30 +147,113 @@ pub(super) fn slow_jobs_section(jobs: &SlowJobs) -> SectionBody {
     }
 }
 
-pub struct SlowJobsRow {
-    pub scope: SystemdUnitScope,
-    pub jobs: LatestSourceValue<SlowJobsSource>,
-    pub state: ToastingState,
-    pub scope_bus: BusLink<ScopeBus>,
-}
-
-#[derive(Debug, Clone)]
-pub enum SlowJobsMessage {
-    Jobs(Result<SlowJobs, <SlowJobsSource as Source>::SourceError>),
-    OpenLog(TerminalCommand),
-    State(NodeStateMessage),
-}
-
-impl From<NodeStateMessage> for SlowJobsMessage {
-    fn from(message: NodeStateMessage) -> Self {
-        SlowJobsMessage::State(message)
+pub(super) const fn slow_jobs_key(scope: SystemdUnitScope) -> SystemdIndicatorKey {
+    match scope {
+        SystemdUnitScope::UserSession => SystemdIndicatorKey::SlowUserJobs,
+        SystemdUnitScope::SystemWide => SystemdIndicatorKey::SlowSystemJobs,
     }
 }
 
-impl SlowJobsRow {
-    pub fn presence(&self) -> Presence {
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum SlowJobsIndicatorSection {
+    Units,
+}
+
+pub struct SlowJobsIndicator {
+    pub scope: SystemdUnitScope,
+    pub jobs: LatestSourceValue<SlowJobsSource>,
+    pub sections: BTreeMap<SlowJobsIndicatorSection, SectionNode<SlowJobsIndicator>>,
+    pub press_states: PressStates<SlowJobsIndicator, ()>,
+}
+
+impl From<SystemdUnitScope> for SlowJobsIndicator {
+    fn from(scope: SystemdUnitScope) -> Self {
+        Self {
+            scope,
+            jobs: LatestSourceValue::default(),
+            sections: BTreeMap::from([(
+                SlowJobsIndicatorSection::Units,
+                SectionNode::<SlowJobsIndicator>::listed(
+                    SlowJobsSource::NAME,
+                    |node, _input, _config, _clock| node.jobs.section(slow_jobs_section),
+                ),
+            )]),
+
+            press_states: PressStates {
+                current: |node, _input| match node.jobs.get() {
+                    Some(_) => PressOffer::Offered(()),
+                    None => PressOffer::Unoffered,
+                },
+                presses: BTreeMap::from([(
+                    (),
+                    vec![PressNode {
+                        gesture: MouseGesture::LeftClick,
+                        does: TerminalCommand::JOURNAL_PRESS_HINT,
+                        respond: |_node, (), _input, _config| {
+                            GestureResponse::Sends(SystemdIndicatorMessage::OpenJournal)
+                        },
+                    }],
+                )]),
+            },
+        }
+    }
+}
+
+impl SlowJobsIndicator {
+    fn unit_count(&self) -> usize {
+        self.jobs.get().map_or(0, |slow_jobs| slow_jobs.jobs.len())
+    }
+
+    fn status_look(&self) -> StatusLook {
+        match self.unit_count() {
+            0 => StatusLook::default(),
+            _ => StatusLook {
+                severity: Severity::Warning,
+                ..StatusLook::default()
+            },
+        }
+    }
+
+    fn badge(&self) -> ReadoutBadge {
+        match self.unit_count() {
+            0 => ReadoutBadge::Unbadged,
+            count => ReadoutBadge::Counted(count),
+        }
+    }
+}
+
+impl Display for SlowJobsIndicator {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        slow_jobs_key(self.scope).fmt(formatter)
+    }
+}
+
+impl Index<SlowJobsIndicatorSection> for SlowJobsIndicator {
+    type Output = SectionNode<SlowJobsIndicator>;
+
+    fn index(&self, section: SlowJobsIndicatorSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for SlowJobsIndicator {
+    type ChildKey = SlowJobsIndicatorSection;
+    type Child = SectionNode<SlowJobsIndicator>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = SystemdInput<'parent>;
+    type Message = SystemdIndicatorMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = SlowJobsIndicatorSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<SystemdManagerGroup> for SlowJobsIndicator {
+    fn presence(&self, _input: SystemdInput<'_>, _clock: Clock) -> Presence {
         match NodeValue::from(&self.jobs) {
-            NodeValue::Fresh(jobs) | NodeValue::Stale(jobs) if jobs.jobs.is_empty() => {
+            NodeValue::Fresh(slow_jobs) | NodeValue::Stale(slow_jobs)
+                if slow_jobs.jobs.is_empty() =>
+            {
                 Presence::Unlisted
             }
             NodeValue::Fresh(_) | NodeValue::Stale(_) => Presence::Listed,
@@ -180,162 +261,122 @@ impl SlowJobsRow {
         }
     }
 
-    fn badge(&self) -> ReadoutBadge {
-        match self.jobs.get().map_or(0, |jobs| jobs.jobs.len()) {
-            0 => ReadoutBadge::Unbadged,
-            count => ReadoutBadge::Counted(count),
-        }
-    }
-
-    fn status_look(&self) -> StatusLook {
-        match self.jobs.get() {
-            Some(jobs) if !jobs.jobs.is_empty() => StatusLook {
-                severity: Severity::Warning,
-                ..StatusLook::default()
-            },
-            Some(_) | None => StatusLook::default(),
-        }
-    }
-
-    fn value_view<'node>(&'node self, config: &'node Config) -> Element<'node, SlowJobsMessage> {
-        NodeValue::from(&self.jobs).view(config, |_jobs| Space::new().into())
-    }
-}
-
-impl PanelNode for SlowJobsRow {
-    type Message = SlowJobsMessage;
-    type FromParent<'parent> = ();
-    type ParentState<'parent> = &'parent GroupState;
-
-    fn view<'node>(
+    fn icon<'node>(
         &'node self,
+        _input: SystemdInput<'node>,
+        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
-        placement: DrawPlacement,
-        _from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, SlowJobsMessage> {
-        fn icon_view<'node>(config: &Config, look: ShownLook) -> Element<'node, SlowJobsMessage> {
-            status_glyph(SLOW_JOBS_GLYPH.into(), look, config.theme.font.icon_size_px)
-        }
+    ) -> Element<'node, SystemdIndicatorMessage> {
+        status_glyph(
+            SLOW_JOBS_GLYPH.into(),
+            state.recovery.shown_look(self.status_look(), clock),
+            config.theme.font.icon_size_px,
+        )
+    }
 
-        let look = self
-            .state
-            .indicator
-            .recovery
-            .shown_look(self.status_look(), clock);
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => self
-                .gestures(config, ())
-                .menu_row(MenuRow::new(
-                    MenuRowContent::new(self.name().to_string())
-                        .icon(move |_engagement| icon_view(config, look))
-                        .value(self.value_view(config))
-                        .toggles(self.state.toggles(config, parent_state)),
-                ))
-                .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(badged(
-                config,
-                row![icon_view(config, look), self.value_view(config)]
-                    .spacing(config.theme.spacing.item_gap)
-                    .align_y(Alignment::Center)
-                    .into(),
-                self.badge(),
-                look,
-            ))
-            .pressed_by(self.gestures(config, ()))
-            .view(&self.state.indicator, parent_state, config),
-            DrawPlacement::Handle(_) => self.value_view(config),
-        }
+    fn value<'node>(
+        &'node self,
+        _input: SystemdInput<'node>,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> ControlledValue<'node, SystemdIndicatorMessage> {
+        ControlledValue::Uncontrolled(
+            NodeValue::from(&self.jobs).view(config, |_slow_jobs| Space::new().into()),
+        )
+    }
+
+    fn pinned_view<'node>(
+        &'node self,
+        input: SystemdInput<'node>,
+        state: &IndicatorState,
+        config: &'node Config,
+        clock: Clock,
+    ) -> Element<'node, SystemdIndicatorMessage> {
+        let look = state.recovery.shown_look(self.status_look(), clock);
+        badged(
+            config,
+            row![
+                self.icon(input, state, config, clock),
+                self.value(input, state, config, clock)
+                    .joined(config.theme.spacing.item_gap)
+            ]
+            .spacing(config.theme.spacing.item_gap)
+            .align_y(Alignment::Center)
+            .into(),
+            self.badge(),
+            look,
+        )
     }
 
     fn gestures<'node>(
         &'node self,
+        input: SystemdInput<'node>,
         config: &'node Config,
-        _from_parent: Self::FromParent<'node>,
-    ) -> NodeGestures<'node, SlowJobsMessage> {
-        NodeGestures {
-            gestures: self
-                .jobs
-                .get()
-                .into_iter()
-                .map(|jobs| NodeGesture {
-                    gesture: MouseGesture::LeftClick,
-                    does: Cow::Borrowed(TerminalCommand::JOURNAL_PRESS_HINT),
-                    response: GestureResponse::Sends(SlowJobsMessage::OpenLog(
-                        TerminalCommand::journal(config, jobs.follow_log_args()),
-                    )),
-                })
-                .collect(),
-        }
+    ) -> NodeGestures<'node, SystemdIndicatorMessage> {
+        self.press_states.offered(self, input, config)
+    }
+
+    fn press_actions(&self) -> Vec<PressAction> {
+        self.press_states.press_actions()
     }
 
     fn update(
         &mut self,
-        message: SlowJobsMessage,
+        message: SystemdIndicatorMessage,
+        input: SystemdInput<'_>,
+        state: &mut ChildState,
         config: &Config,
         clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<SlowJobsMessage> {
+    ) -> NodeAction<ChildEvent<SystemdIndicatorMessage>> {
         match message {
-            SlowJobsMessage::Jobs(delivery) => {
+            SystemdIndicatorMessage::SlowJobs(delivery) => {
                 self.jobs.receive(delivery, clock);
-                let Some(jobs) = self.jobs.get() else {
-                    return NodeAction::None;
-                };
-                self.state.raised(
-                    &slow_jobs_alert(jobs, config, clock),
-                    &self.name(),
-                    config,
-                    clock,
-                    parent_state,
-                )
+                match self.jobs.get() {
+                    Some(slow_jobs) => state.raised(
+                        &slow_jobs_alert(slow_jobs, config, clock),
+                        self.to_string(),
+                        config,
+                        clock,
+                        input.group_state,
+                    ),
+                    None => NodeAction::None,
+                }
             }
-            SlowJobsMessage::OpenLog(command) => command.into(),
-            SlowJobsMessage::State(message) => {
-                self.scope_bus.adopt_for_scope(self.scope, &message);
-                self.state.update(message, parent_state)
-            }
+            SystemdIndicatorMessage::OpenJournal => match self.jobs.get() {
+                Some(slow_jobs) => {
+                    TerminalCommand::journal(config, slow_jobs.follow_log_args()).into()
+                }
+                None => NodeAction::None,
+            },
+            SystemdIndicatorMessage::OpenLog(command) => command.into(),
+            SystemdIndicatorMessage::Failed(_)
+            | SystemdIndicatorMessage::Shutdown(_)
+            | SystemdIndicatorMessage::InspectCoredump(_)
+            | SystemdIndicatorMessage::RestartFailedUnit(_)
+            | SystemdIndicatorMessage::CopyToClipboard(_) => NodeAction::None,
         }
     }
 
     fn subscription(
         &self,
+        input: SystemdInput<'_>,
+        liveness: Liveness,
         config: &Config,
-        parent_state: Self::ParentState<'_>,
-    ) -> Subscription<SlowJobsMessage> {
-        match self.state.liveness(parent_state) {
+    ) -> Subscription<SystemdIndicatorMessage> {
+        match liveness {
             Liveness::Closed => Subscription::none(),
-            Liveness::Open | Liveness::Shown => self
-                .scope_bus
-                .subscription(|bus| {
+            Liveness::Open | Liveness::Shown => input
+                .scope_bus(self.scope)
+                .subscription(|scope_bus| {
                     source_subscription(SlowJobsSource {
-                        scope_bus: bus,
+                        scope_bus,
                         scope: self.scope,
                         slow_after: config.panel_menus.services.systemd.slow_unit_after,
                     })
                 })
-                .map(SlowJobsMessage::Jobs),
+                .map(SystemdIndicatorMessage::SlowJobs),
         }
-    }
-}
-
-impl CardedNode for SlowJobsRow {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(match self.scope {
-            SystemdUnitScope::UserSession => "Slow user jobs",
-            SystemdUnitScope::SystemWide => "Slow system jobs",
-        })
-    }
-
-    fn hover_card<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        let sections = { self.jobs.section(slow_jobs_section) };
-        self.gestures(config, from_parent).hover_card([sections])
     }
 }

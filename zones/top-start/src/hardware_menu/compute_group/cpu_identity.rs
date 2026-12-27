@@ -88,7 +88,7 @@ impl PanelNode for CpuIdentity {
 }
 
 impl IndicatorNode<ComputeGroup> for CpuIdentity {
-    fn presence(&self, input: ComputeInput<'_>) -> Presence {
+    fn presence(&self, input: ComputeInput<'_>, _clock: Clock) -> Presence {
         match input
             .hardware
             .get()

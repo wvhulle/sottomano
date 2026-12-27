@@ -1,42 +1,18 @@
-use corredo::engagement::Engagement;
-use sottomano_surfaces::{
-    background_runtime::background_work::source_subscription,
-    hover_cards::hover_card_body::shown_hover_card::HoverCard,
+use std::{
+    collections::BTreeSet,
+    fmt::{self, Display, Formatter},
+    ops::Index,
 };
-use sottomano_system_readings::{
-    Source,
-    ai_usage_spend::{
-        gguf_header_model_card::GgufModelCardSource, llama_server_slots::LlamaModelPropsSource,
-    },
-    voice_dictation_input::huggingface_model_card::HuggingFaceModelCardSource,
-};
-
-mod context_fill;
-mod generation_rate;
-mod gguf_model_card_section;
-mod llama_server_instance;
-mod loaded_model;
-mod scoped_servers;
-mod server_switch;
-mod slot_occupancy;
-
-use std::borrow::Cow;
 
 use corredo::{
-    popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowLayout},
+    popovers::{MenuItem, MenuRowLayout},
     theming::text_color,
 };
-use iced::{
-    Alignment, Element, Subscription,
-    widget::{Row, row},
-};
-use sottomano_panel_nodes::group_indicators::{
-    node_tree::{
-        DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction, NodeStateMessage,
-        PanelItem, PanelNode, PinState,
-    },
-    toggle_control::SwitchPresses,
-    unit_switch::UnitSwitchFace,
+use iced::{Element, Subscription};
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    BusLink, CardOffer, ChildEntry, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline,
+    GroupState, HeadlineValue, KeyedChildEvent, Liveness, NodeAction, NodeGestures,
+    NodeStateMessage, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -45,50 +21,73 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
-    shell_theme::menu_row_metrics::menu_metrics,
+    indicator_keys::llama_server_indicators::{LlamaServerFact, LlamaServerKey},
 };
 use sottomano_system_readings::{
-    ai_usage_spend::{
-        gguf_header_model_card::GgufModelCard,
-        llama_server_slots::{ChildInstance, LlamaModelProps, LlamaServer, ModelFileArgument},
-    },
-    systemd_units_journal::SystemdUnitScope,
-    voice_dictation_input::huggingface_model_card::HuggingFaceModelCard,
+    ai_usage_spend::llama_server_slots::LlamaServerUnit,
+    system_protocol_clients::dbus_desktop_buses::{SessionBus, SystemBus},
+    systemd_units_journal::ScopedSystemdUnit,
 };
 use sottomano_toml_config::Config;
 
 use self::{
-    llama_server_instance::LlamaServerInstance,
-    loaded_model::LoadedModelCards,
-    scoped_servers::{ScopedLlamaServers, ScopedServersMessage},
+    context_fill::ContextFill,
+    generation_rate::GenerationRate,
+    loaded_model::LoadedModel,
+    server_readings::{LlamaServerReadings, ModelCardDelivery, ServerDelivery},
+    server_switch::ServerSwitch,
+    slot_occupancy::SlotOccupancy,
+};
+use crate::services_menu::discovered_systemd_services::{
+    DiscoveredSystemdServices, ScopedServiceCommands,
 };
 
-const SERVER_SWITCH: UnitSwitchFace = UnitSwitchFace {
-    name: Cow::Borrowed("llama-server"),
-    icon: Phosphor::PlugsConnected(Weight::Regular),
-    presses: SwitchPresses {
-        turning_on: "start llama-server; models load on their first request",
-        turning_off: "stop llama-server and free the memory its models hold",
-    },
-};
+mod context_fill;
+mod generation_rate;
+mod gguf_model_card_section;
+mod loaded_model;
+mod server_readings;
+mod server_switch;
+mod slot_occupancy;
 
-pub struct LlamaServerGroup {
-    pub user: ScopedLlamaServers,
-    pub system: ScopedLlamaServers,
-    pub model_cards: LoadedModelCards,
-    pub state: GroupState,
-}
+#[derive(Debug, Clone, Copy)]
+pub struct ServerSwitchPressed;
 
 #[derive(Debug, Clone)]
 pub enum LlamaServerMessage {
-    User(ScopedServersMessage),
-    System(ScopedServersMessage),
-    ModelProps(Result<LlamaModelProps, <LlamaModelPropsSource as Source>::SourceError>),
-    GgufCard(Result<GgufModelCard, <GgufModelCardSource as Source>::SourceError>),
-    BaseModelCard(
-        Result<HuggingFaceModelCard, <HuggingFaceModelCardSource as Source>::SourceError>,
-    ),
+    Services(ScopedServiceCommands),
+    Server(ScopedSystemdUnit, ServerDelivery),
+    ModelCard(ModelCardDelivery),
+    Indicator(KeyedChildEvent<LlamaServerKey, ServerSwitchPressed>),
     State(NodeStateMessage),
+}
+
+pub struct LlamaServerGroup {
+    pub services: DiscoveredSystemdServices,
+    pub readings: LlamaServerReadings,
+    pub session_bus: BusLink<SessionBus>,
+    pub system_bus: BusLink<SystemBus>,
+    pub indicators: ChildNodes<LlamaServerGroup>,
+    pub state: GroupState,
+}
+
+impl Default for LlamaServerGroup {
+    fn default() -> Self {
+        Self {
+            services: DiscoveredSystemdServices::default(),
+            readings: LlamaServerReadings::default(),
+            session_bus: BusLink::Connecting,
+            system_bus: BusLink::Connecting,
+            indicators: ChildNodes::default(),
+            state: GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::LlamaServer)),
+        }
+    }
+}
+
+impl From<KeyedChildEvent<LlamaServerKey, ServerSwitchPressed>> for LlamaServerMessage {
+    fn from(event: KeyedChildEvent<LlamaServerKey, ServerSwitchPressed>) -> Self {
+        LlamaServerMessage::Indicator(event)
+    }
 }
 
 impl From<NodeStateMessage> for LlamaServerMessage {
@@ -97,24 +96,62 @@ impl From<NodeStateMessage> for LlamaServerMessage {
     }
 }
 
-impl Default for LlamaServerGroup {
-    fn default() -> Self {
-        Self {
-            user: ScopedLlamaServers::new(
-                SystemdUnitScope::UserSession,
-                IndicatorGroupKey::sole(IndicatorGroupFamily::LlamaServer),
-            ),
-            system: ScopedLlamaServers::new(
-                SystemdUnitScope::SystemWide,
-                IndicatorGroupKey::sole(IndicatorGroupFamily::LlamaServer),
-            ),
-            model_cards: LoadedModelCards::default(),
-            state: GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::LlamaServer)),
-        }
+impl Index<LlamaServerKey> for LlamaServerGroup {
+    type Output = ChildEntry<LlamaServerGroup>;
+
+    fn index(&self, key: LlamaServerKey) -> &Self::Output {
+        &self.indicators[key]
+    }
+}
+
+impl PanelNode for LlamaServerGroup {
+    type ChildKey = LlamaServerKey;
+    type Child = ChildEntry<LlamaServerGroup>;
+    type ChildMessage = ServerSwitchPressed;
+    type ChildInput<'parent> = &'parent LlamaServerReadings;
+    type Message = LlamaServerMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = LlamaServerKey> {
+        self.indicators.entries.keys().cloned()
+    }
+}
+
+impl Display for LlamaServerGroup {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(IndicatorGroupFamily::LlamaServer.title())
     }
 }
 
 impl LlamaServerGroup {
+    fn reconcile_indicators(&mut self) {
+        let discovered_units: BTreeSet<_> = self.readings.servers.keys().cloned().collect();
+        self.indicators
+            .entries
+            .retain(|key, _entry| discovered_units.contains(&key.unit));
+        discovered_units.into_iter().for_each(|unit| {
+            let key = |fact| LlamaServerKey {
+                unit: unit.clone(),
+                fact,
+            };
+            let loaded_model = key(LlamaServerFact::LoadedModel);
+            let generation_rate = key(LlamaServerFact::GenerationRate);
+            let busy_slots = key(LlamaServerFact::BusySlots);
+            let context_fill = key(LlamaServerFact::ContextFill);
+            let server_switch = key(LlamaServerFact::ServerSwitch);
+            let nodes = &mut self.indicators;
+            let loaded_model_node = LoadedModel::from(&loaded_model);
+            nodes.renew_quiet(&self.state, loaded_model, loaded_model_node);
+            let generation_rate_node = GenerationRate::from(&generation_rate);
+            nodes.renew_quiet(&self.state, generation_rate, generation_rate_node);
+            let busy_slots_node = SlotOccupancy::from(&busy_slots);
+            nodes.renew_quiet(&self.state, busy_slots, busy_slots_node);
+            let context_fill_node = ContextFill::from(&context_fill);
+            nodes.renew_quiet(&self.state, context_fill, context_fill_node);
+            let server_switch_node = ServerSwitch::from(&server_switch);
+            nodes.renew_quiet(&self.state, server_switch, server_switch_node);
+        });
+    }
+
     #[must_use]
     pub fn rows_view<'node>(
         &'node self,
@@ -122,261 +159,152 @@ impl LlamaServerGroup {
         clock: Clock,
         layout: MenuRowLayout,
     ) -> Vec<MenuItem<'node, LlamaServerMessage>> {
-        self.placed_rows(
-            config,
-            clock,
-            DrawPlacement::IndicatorRow(layout),
-            |row_state: &IndicatorState, element| row_state.menu_item(element, &self.state),
-        )
+        self.indicators
+            .menu_rows(&self.readings, &self.state, config, clock, layout)
     }
 
-    fn placed_rows<'node, Placed>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        place: DrawPlacement,
-        placed: impl Fn(&IndicatorState, Element<'node, LlamaServerMessage>) -> Placed,
-    ) -> Vec<Placed> {
-        self.user
-            .placed_rows(
-                config,
-                clock,
-                place,
-                &self.model_cards,
-                |row_state, element| placed(row_state, element.map(LlamaServerMessage::User)),
-                &self.state,
-            )
-            .into_iter()
-            .chain(self.system.placed_rows(
-                config,
-                clock,
-                place,
-                &self.model_cards,
-                |row_state, element| placed(row_state, element.map(LlamaServerMessage::System)),
-                &self.state,
-            ))
-            .collect()
-    }
-
-    fn forward_to_rows(
-        &mut self,
-        message: &NodeStateMessage,
-        config: &Config,
-        clock: Clock,
-    ) -> NodeAction<LlamaServerMessage> {
-        NodeAction::Batch(vec![
-            self.user
-                .update(
-                    ScopedServersMessage::State(message.clone()),
-                    config,
-                    clock,
-                    &self.state,
-                )
-                .map(LlamaServerMessage::User),
-            self.system
-                .update(
-                    ScopedServersMessage::State(message.clone()),
-                    config,
-                    clock,
-                    &self.state,
-                )
-                .map(LlamaServerMessage::System),
-        ])
-    }
-
-    fn model_card_feeds(&self, instance: &LlamaServerInstance) -> Subscription<LlamaServerMessage> {
-        let Some(resident_model) = instance.server.get().and_then(LlamaServer::resident_model)
-        else {
-            return Subscription::none();
-        };
-        let props = match &resident_model.instance {
-            ChildInstance::Listening(listening) => source_subscription(LlamaModelPropsSource {
-                model_instance: listening.clone(),
-            })
-            .map(LlamaServerMessage::ModelProps),
-            ChildInstance::NotListening => Subscription::none(),
-        };
-        let gguf = match &resident_model.model_file {
-            ModelFileArgument::Given(model_file) => source_subscription(GgufModelCardSource {
-                model_file: model_file.clone(),
-            })
-            .map(LlamaServerMessage::GgufCard),
-            ModelFileArgument::NotGiven => Subscription::none(),
-        };
-        let base_model = match self
-            .model_cards
-            .gguf_card
-            .get()
-            .and_then(GgufModelCard::base_model_repository)
-        {
-            Some(repository) => source_subscription(HuggingFaceModelCardSource {
-                repository: repository.to_owned(),
-            })
-            .map(LlamaServerMessage::BaseModelCard),
-            None => Subscription::none(),
-        };
-        Subscription::batch([props, gguf, base_model])
-    }
-}
-
-impl PanelNode for LlamaServerGroup {
-    type Message = LlamaServerMessage;
-    type FromParent<'parent> = ();
-    type ParentState<'parent> = ();
-
-    fn view<'node>(
+    #[must_use]
+    pub fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
         placement: DrawPlacement,
-        _from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, LlamaServerMessage> {
-        fn icon_view<'node>(config: &Config) -> Element<'node, LlamaServerMessage> {
-            IconGlyph::from(Phosphor::Robot(Weight::Regular))
-                .view(config.theme.font.icon_size_px, text_color)
-        }
-
-        match placement {
-            DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| icon_view(config))
-                    .value(Row::new())
-                    .toggles(self.state.toggles(config, [])),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => Row::with_children(
-                (self.state.pin == PinState::Pinned)
-                    .then(|| {
-                        PanelItem::new(self.view(
-                            config,
-                            clock,
-                            DrawPlacement::Handle(Engagement::default()),
-                            (),
-                            (),
-                        ))
-                        .group_view(&self.state, config)
-                    })
-                    .into_iter()
-                    .chain(self.placed_rows(
-                        config,
-                        clock,
-                        DrawPlacement::PanelItem,
-                        |_row_state, element| element,
-                    )),
-            )
-            .align_y(Alignment::Center)
-            .into(),
-            DrawPlacement::Handle(_) => row![icon_view(config)].align_y(Alignment::Center).into(),
-        }
+        self.indicators.group_view(
+            GroupHeadline {
+                title: self.to_string(),
+                icon: IconGlyph::from(Phosphor::Robot(Weight::Regular))
+                    .view(config.theme.font.icon_size_px, text_color),
+                value: HeadlineValue::Absent,
+                gestures: NodeGestures::default(),
+            },
+            &self.readings,
+            &self.state,
+            config,
+            clock,
+            placement,
+        )
     }
 
-    fn update(
+    #[must_use]
+    pub fn card(&self, row: &NodeName, config: &Config, clock: Clock) -> CardOffer {
+        self.indicators
+            .named_card(row, &self.readings, config, clock)
+    }
+
+    pub fn update(
         &mut self,
         message: LlamaServerMessage,
         config: &Config,
         clock: Clock,
-        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<LlamaServerMessage> {
         match message {
-            LlamaServerMessage::User(message) => self
-                .user
-                .update(message, config, clock, &self.state)
-                .map(LlamaServerMessage::User),
-            LlamaServerMessage::System(message) => self
-                .system
-                .update(message, config, clock, &self.state)
-                .map(LlamaServerMessage::System),
-            LlamaServerMessage::ModelProps(delivery) => {
-                self.model_cards.model_props.receive(delivery, clock);
+            LlamaServerMessage::Services(scoped_commands) => {
+                self.services.receive(scoped_commands, clock);
+                self.readings.adopt_discovered(
+                    self.services.discovered(LlamaServerUnit::discovered),
+                    &self.session_bus,
+                    &self.system_bus,
+                );
+                self.reconcile_indicators();
                 NodeAction::None
             }
-            LlamaServerMessage::GgufCard(delivery) => {
-                self.model_cards.gguf_card.receive(delivery, clock);
-                match self
-                    .model_cards
-                    .gguf_card
-                    .get()
-                    .and_then(GgufModelCard::base_model_repository)
-                {
-                    Some(_) => self.model_cards.base_model_card.inputs_found(),
-                    None => self.model_cards.base_model_card.inputs_missing(),
+            LlamaServerMessage::Server(unit, delivery) => {
+                let Some(reading) = self.readings.servers.get_mut(&unit) else {
+                    return NodeAction::None;
+                };
+                match delivery {
+                    ServerDelivery::Server(delivery) => {
+                        reading.server.receive(delivery, clock);
+                        NodeAction::None
+                    }
+                    ServerDelivery::Switch(message) => reading
+                        .switch
+                        .update(message, clock)
+                        .map(move |message| {
+                            LlamaServerMessage::Server(
+                                unit.clone(),
+                                ServerDelivery::Switch(message),
+                            )
+                        })
+                        .into(),
                 }
+            }
+            LlamaServerMessage::ModelCard(delivery) => {
+                self.readings.model_cards.receive(delivery, clock);
                 NodeAction::None
             }
-            LlamaServerMessage::BaseModelCard(delivery) => {
-                self.model_cards.base_model_card.receive(delivery, clock);
-                NodeAction::None
+            LlamaServerMessage::Indicator(KeyedChildEvent {
+                key,
+                event: ChildEvent::Node(ServerSwitchPressed),
+            }) => {
+                let Some(reading) = self.readings.servers.get_mut(&key.unit) else {
+                    return NodeAction::None;
+                };
+                reading
+                    .switch
+                    .press()
+                    .map(move |message| {
+                        LlamaServerMessage::Server(
+                            key.unit.clone(),
+                            ServerDelivery::Switch(message),
+                        )
+                    })
+                    .into()
             }
-            LlamaServerMessage::State(
-                message
-                @ (NodeStateMessage::Restore(_) | NodeStateMessage::BusConnectionChanged(_)),
-            ) => {
-                let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![
-                    restored,
-                    self.forward_to_rows(&message, config, clock),
-                ])
-            }
+            LlamaServerMessage::Indicator(KeyedChildEvent { key, event }) => self
+                .indicators
+                .update(key, event, &self.readings, &self.state, config, clock),
             LlamaServerMessage::State(message) => {
-                let changed = self.state.update(message);
-                NodeAction::Batch(vec![
-                    changed,
-                    self.forward_to_rows(&NodeStateMessage::GroupChanged, config, clock),
-                ])
+                self.session_bus.adopt(&message);
+                self.system_bus.adopt(&message);
+                self.readings
+                    .servers
+                    .values_mut()
+                    .for_each(|reading| reading.switch.adopt_buses(&message));
+                self.indicators.state_changed(message, &mut self.state)
             }
         }
     }
 
-    fn subscription(
-        &self,
-        config: &Config,
-        _parent_state: Self::ParentState<'_>,
-    ) -> Subscription<LlamaServerMessage> {
-        let live = self
-            .user
-            .row_liveness(&self.state)
-            .chain(self.system.row_liveness(&self.state))
-            .chain([self.state.liveness()])
-            .any(|liveness| liveness != Liveness::Closed);
-        if !live {
+    pub fn subscription(&self) -> Subscription<LlamaServerMessage> {
+        let indicators_liveness = self
+            .indicators
+            .liveness_among(self.child_keys(), &self.state);
+        if self.state.liveness() == Liveness::Closed && indicators_liveness == Liveness::Closed {
             return Subscription::none();
         }
+        let servers = self.readings.servers.iter().map(|(unit, reading)| {
+            reading
+                .subscription(&self.session_bus, &self.system_bus)
+                .with(unit.clone())
+                .map(|(unit, delivery)| LlamaServerMessage::Server(unit, delivery))
+        });
         let model_cards = self
-            .user
+            .readings
             .servers
-            .values()
-            .chain(self.system.servers.values())
-            .filter(|instance| instance.served_model.state.liveness(&self.state) == Liveness::Open)
-            .map(|instance| self.model_card_feeds(instance));
+            .iter()
+            .filter(|(unit, _reading)| {
+                let loaded_model = LlamaServerKey {
+                    unit: (*unit).clone(),
+                    fact: LlamaServerFact::LoadedModel,
+                };
+                self[loaded_model].state.liveness(&self.state) == Liveness::Open
+            })
+            .map(|(_unit, reading)| {
+                self.readings
+                    .model_cards
+                    .subscription(reading)
+                    .map(LlamaServerMessage::ModelCard)
+            });
         Subscription::batch(
             [
-                self.user
-                    .subscription(config, &self.state)
-                    .map(LlamaServerMessage::User),
-                self.system
-                    .subscription(config, &self.state)
-                    .map(LlamaServerMessage::System),
+                DiscoveredSystemdServices::subscription(&self.session_bus, &self.system_bus)
+                    .map(LlamaServerMessage::Services),
             ]
             .into_iter()
+            .chain(servers)
             .chain(model_cards),
         )
-    }
-}
-
-impl LlamaServerGroup {
-    #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(IndicatorGroupFamily::LlamaServer.title())
-    }
-
-    #[must_use]
-    pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
-        self.user
-            .card(row, config, &self.model_cards, clock, &self.state)
-            .or_else(|| {
-                self.system
-                    .card(row, config, &self.model_cards, clock, &self.state)
-            })
     }
 }

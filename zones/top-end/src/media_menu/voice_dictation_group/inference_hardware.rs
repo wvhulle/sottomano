@@ -123,7 +123,7 @@ impl PanelNode for InferenceHardware {
 }
 
 impl IndicatorNode<VoiceDictationGroup> for InferenceHardware {
-    fn presence(&self, input: &VoiceDictationReadings) -> Presence {
+    fn presence(&self, input: &VoiceDictationReadings, _clock: Clock) -> Presence {
         match input.loaded_engine() {
             Some(_) => Presence::Listed,
             None => Presence::Unlisted,

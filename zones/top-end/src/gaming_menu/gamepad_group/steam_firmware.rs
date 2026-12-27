@@ -145,7 +145,7 @@ impl PanelNode for SteamFirmwareUpdate {
 }
 
 impl IndicatorNode<ControllerGroup> for SteamFirmwareUpdate {
-    fn presence(&self, input: ControllerInput<'_>) -> Presence {
+    fn presence(&self, input: ControllerInput<'_>, _clock: Clock) -> Presence {
         match SteamFirmware::pending(input.link) {
             Some(_) => Presence::Listed,
             None => Presence::Unlisted,

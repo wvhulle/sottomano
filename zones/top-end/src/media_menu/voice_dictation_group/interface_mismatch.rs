@@ -117,7 +117,7 @@ impl PanelNode for InterfaceMismatch {
 }
 
 impl IndicatorNode<VoiceDictationGroup> for InterfaceMismatch {
-    fn presence(&self, _input: &VoiceDictationReadings) -> Presence {
+    fn presence(&self, _input: &VoiceDictationReadings, _clock: Clock) -> Presence {
         NodeValue::from(&self.mismatch).presence(|_| Presence::Listed)
     }
     fn icon<'node>(

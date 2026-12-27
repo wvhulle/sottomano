@@ -190,7 +190,7 @@ impl PanelNode for SessionActionIndicator {
 }
 
 impl IndicatorNode<ActionFamilyGroup> for SessionActionIndicator {
-    fn presence(&self, readings: PowerMenuReadings<'_>) -> Presence {
+    fn presence(&self, readings: PowerMenuReadings<'_>, _clock: Clock) -> Presence {
         match readings.availability(self.action).permission {
             ActionPermission::Allowed(_) => Presence::Listed,
             ActionPermission::Withheld => Presence::Unlisted,

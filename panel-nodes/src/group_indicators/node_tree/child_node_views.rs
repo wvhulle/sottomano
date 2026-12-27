@@ -178,7 +178,7 @@ where
             .map(|key| (self.entries.get(&key), key))
             .filter_map(move |(entry, key)| {
                 let entry = entry?;
-                (entry.node.presence(input) == Presence::Listed)
+                (entry.node.presence(input, clock) == Presence::Listed)
                     .then(|| entry.menu_item(key, input, group_state, config, clock, layout))
             })
     }
@@ -193,7 +193,7 @@ where
         self.entries
             .iter()
             .filter(move |(_key, entry)| {
-                entry.node.presence(input) == Presence::Listed
+                entry.node.presence(input, clock) == Presence::Listed
                     && entry.state.indicator().effective_pin(group_state) == PinState::Pinned
             })
             .map(move |(key, entry)| {

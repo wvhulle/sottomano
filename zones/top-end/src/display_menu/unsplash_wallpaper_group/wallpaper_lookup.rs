@@ -233,7 +233,7 @@ impl PanelNode for WallpaperLookup {
 }
 
 impl IndicatorNode<UnsplashWallpaperGroup> for WallpaperLookup {
-    fn presence(&self, input: WallpaperInput<'_>) -> Presence {
+    fn presence(&self, input: WallpaperInput<'_>, _clock: Clock) -> Presence {
         NodeValue::from(input.lookup).presence(|_found| Presence::Listed)
     }
 

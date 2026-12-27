@@ -1,29 +1,28 @@
-use corredo::{
-    data_tables::ColumnHeading,
-    popovers::{MenuRow, MenuRowContent},
+use std::{
+    collections::BTreeMap,
+    convert::Infallible,
+    fmt::{self, Display, Formatter},
+    ops::Index,
 };
+
+use corredo::popovers::ControlledValue;
 use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    BusLink, CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
-    NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
+    ChildEvent, ChildState, IndicatorNode, IndicatorState, Liveness, NodeAction, NodeValue,
+    Presence, SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{
-            Caption, SectionBody, SectionContent, dictionary_table, headed_table,
-            shown_hover_card::HoverCard,
-        },
-        keyed_record_table::TableRecord,
+        hover_card_body::{Caption, SectionBody, SectionContent, dictionary_table, headed_table},
+        keyed_record_table::{ColumnHeading, TableRecord},
         latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
-    indicator_group_key::NodeName,
     localized_text::{amount_text::spend_text, localized_quantities::Quantity},
     shell_theme::{
-        alert_recovery::ShownLook, engaged_looks::status_glyph, menu_row_metrics::menu_metrics,
-        status_look::StatusLook, themed_text::panel_figures,
+        engaged_looks::status_glyph, status_look::StatusLook, themed_text::panel_figures,
     },
 };
 use sottomano_system_readings::{
@@ -35,9 +34,10 @@ use sottomano_system_readings::{
         },
         spend_money::Money,
     },
-    system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
 use sottomano_toml_config::{Config, secrets::StoredSecret, severity::Severity};
+
+use super::{OpenRouterCreditGroup, OpenRouterCreditInput, OpenRouterIndicatorMessage};
 
 pub fn strict_budget_panel_visibility(budget: &OpenRouterStrictBudget) -> Presence {
     if budget.credits.total.is_positive() || !budget.key_limits.is_empty() {
@@ -108,157 +108,157 @@ fn budget_severity(budget: &OpenRouterStrictBudget) -> Severity {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum StrictBudgetSection {
+    Credits,
+    KeyLimits,
+}
+
 pub struct StrictBudget {
     pub budget: LatestSourceValue<OpenRouterStrictBudgetSource>,
-    pub management_key: StoredSecret,
-    pub state: IndicatorState,
-    pub system_bus: BusLink<SystemBus>,
+    pub sections: BTreeMap<StrictBudgetSection, SectionNode<StrictBudget>>,
 }
 
-#[derive(Debug, Clone)]
-pub enum StrictBudgetMessage {
-    Budget(Result<OpenRouterStrictBudget, <OpenRouterStrictBudgetSource as Source>::SourceError>),
-    State(NodeStateMessage),
-}
-
-impl From<NodeStateMessage> for StrictBudgetMessage {
-    fn from(message: NodeStateMessage) -> Self {
-        StrictBudgetMessage::State(message)
+impl From<&StoredSecret> for StrictBudget {
+    fn from(stored_secret: &StoredSecret) -> Self {
+        Self {
+            budget: LatestSourceValue::keyed_by_secret(stored_secret),
+            sections: BTreeMap::from([
+                (
+                    StrictBudgetSection::Credits,
+                    SectionNode::<StrictBudget>::listed(
+                        OpenRouterStrictBudgetSource::NAME,
+                        |node, _input, _config, _clock| node.budget.section(strict_budget_section),
+                    ),
+                ),
+                (
+                    StrictBudgetSection::KeyLimits,
+                    SectionNode::<StrictBudget>::listed(
+                        "API key limits",
+                        |node, _input, _config, _clock| {
+                            node.budget.section(|budget| {
+                                key_limits_section(&OpenRouterKeyLimits::from(budget))
+                            })
+                        },
+                    ),
+                ),
+            ]),
+        }
     }
 }
 
 impl StrictBudget {
-    pub fn presence(&self) -> Presence {
-        NodeValue::from(&self.budget).presence(strict_budget_panel_visibility)
-    }
-
     fn status_look(&self) -> StatusLook {
         StatusLook {
             severity: self.budget.get().map_or(Severity::Normal, budget_severity),
             ..StatusLook::default()
         }
     }
+}
 
-    fn value_view<'node>(
+impl Display for StrictBudget {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(OpenRouterStrictBudgetSource::NAME)
+    }
+}
+
+impl Index<StrictBudgetSection> for StrictBudget {
+    type Output = SectionNode<StrictBudget>;
+
+    fn index(&self, section: StrictBudgetSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for StrictBudget {
+    type ChildKey = StrictBudgetSection;
+    type Child = SectionNode<StrictBudget>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = OpenRouterCreditInput<'parent>;
+    type Message = OpenRouterIndicatorMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = StrictBudgetSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<OpenRouterCreditGroup> for StrictBudget {
+    fn presence(&self, _input: OpenRouterCreditInput<'_>, _clock: Clock) -> Presence {
+        NodeValue::from(&self.budget).presence(strict_budget_panel_visibility)
+    }
+
+    fn icon<'node>(
         &'node self,
+        _input: OpenRouterCreditInput<'node>,
+        state: &IndicatorState,
         config: &'node Config,
-        look: ShownLook,
-    ) -> Element<'node, StrictBudgetMessage> {
-        NodeValue::from(&self.budget).view(config, |budget| {
+        clock: Clock,
+    ) -> Element<'node, OpenRouterIndicatorMessage> {
+        status_glyph(
+            Phosphor::Wallet(Weight::Regular).into(),
+            state.recovery.shown_look(self.status_look(), clock),
+            config.theme.font.icon_size_px,
+        )
+    }
+
+    fn value<'node>(
+        &'node self,
+        _input: OpenRouterCreditInput<'node>,
+        state: &IndicatorState,
+        config: &'node Config,
+        clock: Clock,
+    ) -> ControlledValue<'node, OpenRouterIndicatorMessage> {
+        let look = state.recovery.shown_look(self.status_look(), clock);
+        ControlledValue::Uncontrolled(NodeValue::from(&self.budget).view(config, |budget| {
             panel_figures(
                 &config.theme.font,
                 format!("{} left", spend_text(&budget.tightest_remaining())),
             )
             .style(look.text_style())
             .into()
-        })
-    }
-}
-
-impl PanelNode for StrictBudget {
-    type Message = StrictBudgetMessage;
-    type FromParent<'parent> = ();
-    type ParentState<'parent> = &'parent GroupState;
-
-    fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        placement: DrawPlacement,
-        _from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, StrictBudgetMessage> {
-        fn icon_view<'node>(
-            config: &Config,
-            look: ShownLook,
-        ) -> Element<'node, StrictBudgetMessage> {
-            status_glyph(
-                Phosphor::Wallet(Weight::Regular).into(),
-                look,
-                config.theme.font.icon_size_px,
-            )
-        }
-
-        let look = self.state.recovery.shown_look(self.status_look(), clock);
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| icon_view(config, look))
-                    .value(self.value_view(config, look))
-                    .toggles(self.state.toggles(config)),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(icon_view(config, look))
-                .value(self.value_view(config, look))
-                .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => self.value_view(config, look),
-        }
+        }))
     }
 
     fn update(
         &mut self,
-        message: StrictBudgetMessage,
+        message: OpenRouterIndicatorMessage,
+        _input: OpenRouterCreditInput<'_>,
+        state: &mut ChildState,
         config: &Config,
         clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<StrictBudgetMessage> {
-        match message {
-            StrictBudgetMessage::Budget(delivery) => {
-                self.budget.receive(delivery, clock);
-                let Some(budget) = self.budget.get() else {
-                    return NodeAction::None;
-                };
-                let severity = budget_severity(budget);
-                self.state.observed(severity, config, clock)
-            }
-            StrictBudgetMessage::State(message) => {
-                self.system_bus.adopt(&message);
-                self.state.update(message, parent_state)
-            }
-        }
+    ) -> NodeAction<ChildEvent<OpenRouterIndicatorMessage>> {
+        let OpenRouterIndicatorMessage::StrictBudget(delivery) = message else {
+            return NodeAction::None;
+        };
+        self.budget.receive(delivery, clock);
+        let Some(reading) = self.budget.get() else {
+            return NodeAction::None;
+        };
+        state
+            .indicator_mut()
+            .observed(budget_severity(reading), config, clock)
     }
 
     fn subscription(
         &self,
+        input: OpenRouterCreditInput<'_>,
+        liveness: Liveness,
         _config: &Config,
-        parent_state: Self::ParentState<'_>,
-    ) -> Subscription<StrictBudgetMessage> {
-        let StoredSecret::Present(management_key) = &self.management_key else {
+    ) -> Subscription<OpenRouterIndicatorMessage> {
+        let StoredSecret::Present(management_key) = input.management_key else {
             return Subscription::none();
         };
-        match self.state.liveness(parent_state) {
+        match liveness {
             Liveness::Closed => Subscription::none(),
-            Liveness::Open | Liveness::Shown => self
+            Liveness::Open | Liveness::Shown => input
                 .system_bus
-                .subscription(|bus| {
+                .subscription(|system_bus| {
                     source_subscription(OpenRouterStrictBudgetSource {
-                        system_bus: bus,
+                        system_bus,
                         key_file: management_key.clone(),
                     })
                 })
-                .map(StrictBudgetMessage::Budget),
+                .map(OpenRouterIndicatorMessage::StrictBudget),
         }
-    }
-}
-
-impl CardedNode for StrictBudget {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(OpenRouterStrictBudgetSource::NAME)
-    }
-
-    fn hover_card<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        self.gestures(config, from_parent).hover_card([
-            self.budget.section(strict_budget_section),
-            self.budget
-                .titled_section("API key limits", |budget_value| {
-                    key_limits_section(&OpenRouterKeyLimits::from(budget_value))
-                }),
-        ])
     }
 }

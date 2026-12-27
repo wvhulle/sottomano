@@ -264,7 +264,7 @@ impl PanelNode for OpenTasks {
 }
 
 impl IndicatorNode<CaldavGroup> for OpenTasks {
-    fn presence(&self, input: CaldavInput<'_>) -> Presence {
+    fn presence(&self, input: CaldavInput<'_>, _clock: Clock) -> Presence {
         match NodeValue::from(input.tasks) {
             NodeValue::Missing(cause) => match input.configured {
                 Presence::Unlisted => Presence::Unlisted,

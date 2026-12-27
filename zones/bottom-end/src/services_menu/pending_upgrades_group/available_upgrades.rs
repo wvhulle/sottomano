@@ -1,14 +1,15 @@
-use corredo::{
-    popovers::{MenuRow, MenuRowContent},
-    theming::text_color,
+use std::{
+    collections::BTreeMap,
+    convert::Infallible,
+    fmt::{self, Display, Formatter},
+    ops::Index,
 };
-use iced::{Element, widget::Space};
+
+use corredo::theming::text_color;
+use iced::Element;
 use sottomano_panel_nodes::group_indicators::{
-    indicator_drawing::{ReadoutBadge, badged},
-    node_tree::{
-        CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
-        PanelItem, PanelNode,
-    },
+    indicator_drawing::badged,
+    node_tree::{IndicatorNode, IndicatorState, SectionNode, panel_node::PanelNode},
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -17,109 +18,111 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{
-            Caption, SectionBody, SectionContent, dictionary_table, shown_hover_card::HoverCard,
-        },
-        latest_source_value::LatestSourceValue,
+        hover_card_body::{Caption, SectionBody, SectionContent, dictionary_table},
         value_cells::LabeledValue,
     },
-    indicator_group_key::NodeName,
+    indicator_keys::pending_upgrade_indicators::PendingUpgradeKey,
     localized_text::localized_quantities::Quantity,
-    shell_theme::{menu_row_metrics::menu_metrics, status_look::StatusLook},
+    shell_theme::status_look::StatusLook,
 };
-use sottomano_system_readings::host_machine_identity::fwupd_firmware_upgrades::FirmwareUpgradesSource;
+use sottomano_system_readings::{
+    Source,
+    host_machine_identity::fwupd_firmware_upgrades::{FirmwareUpgrade, FirmwareUpgradesSource},
+};
 use sottomano_toml_config::Config;
 
-use super::firmware_upgrades;
+use super::{FirmwareInstallMessage, PendingUpgradesGroup, PendingUpgradesInput};
 
-pub const AVAILABLE_UPGRADES_NAME: &str = "Available upgrades";
-
-pub struct AvailableUpgrades {
-    pub state: IndicatorState,
+fn offered_upgrades_section(upgrades: &[FirmwareUpgrade]) -> SectionBody {
+    if upgrades.is_empty() {
+        return SectionBody {
+            caption: Caption::Uncaptioned,
+            content: SectionContent::Paragraph("no firmware upgrades offered".into()),
+        };
+    }
+    SectionBody::from(dictionary_table([LabeledValue::new(
+        PendingUpgradeKey::FirmwareUpgrades.title(),
+        Quantity::count(upgrades.len()),
+    )]))
 }
 
-impl AvailableUpgrades {
-    pub fn badge(firmware: &LatestSourceValue<FirmwareUpgradesSource>) -> ReadoutBadge {
-        match firmware.get().map_or(0, Vec::len) {
-            0 => ReadoutBadge::Unbadged,
-            total => ReadoutBadge::Counted(total),
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum AvailableUpgradesSection {
+    Offered,
+}
+
+pub struct AvailableUpgrades {
+    pub sections: BTreeMap<AvailableUpgradesSection, SectionNode<AvailableUpgrades>>,
+}
+
+impl Default for AvailableUpgrades {
+    fn default() -> Self {
+        Self {
+            sections: BTreeMap::from([(
+                AvailableUpgradesSection::Offered,
+                SectionNode::<AvailableUpgrades>::listed(
+                    FirmwareUpgradesSource::NAME,
+                    |_node, input, _config, _clock| {
+                        input
+                            .firmware
+                            .section(|upgrades| offered_upgrades_section(upgrades))
+                    },
+                ),
+            )]),
         }
+    }
+}
+
+impl Display for AvailableUpgrades {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        PendingUpgradeKey::AvailableUpgrades.fmt(formatter)
+    }
+}
+
+impl Index<AvailableUpgradesSection> for AvailableUpgrades {
+    type Output = SectionNode<AvailableUpgrades>;
+
+    fn index(&self, section: AvailableUpgradesSection) -> &Self::Output {
+        &self.sections[&section]
     }
 }
 
 impl PanelNode for AvailableUpgrades {
-    type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<FirmwareUpgradesSource>;
-    type ParentState<'parent> = &'parent GroupState;
+    type ChildKey = AvailableUpgradesSection;
+    type Child = SectionNode<AvailableUpgrades>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = PendingUpgradesInput<'parent>;
+    type Message = FirmwareInstallMessage;
 
-    fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, NodeStateMessage> {
-        fn icon_view<'node>(config: &Config) -> Element<'node, NodeStateMessage> {
-            IconGlyph::from(Phosphor::ArrowCircleUp(Weight::Regular))
-                .view(config.theme.font.icon_size_px, text_color)
-        }
-
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| icon_view(config))
-                    .value(Space::new())
-                    .toggles(self.state.toggles(config)),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(badged(
-                config,
-                icon_view(config),
-                AvailableUpgrades::badge(from_parent),
-                StatusLook::default(),
-            ))
-            .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => Space::new().into(),
-        }
-    }
-
-    fn update(
-        &mut self,
-        message: NodeStateMessage,
-        _config: &Config,
-        _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message, parent_state)
+    fn child_keys(&self) -> impl Iterator<Item = AvailableUpgradesSection> {
+        self.sections.keys().copied()
     }
 }
 
-impl CardedNode for AvailableUpgrades {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(AVAILABLE_UPGRADES_NAME)
-    }
-
-    fn hover_card<'node>(
+impl IndicatorNode<PendingUpgradesGroup> for AvailableUpgrades {
+    fn icon<'node>(
         &'node self,
+        _input: PendingUpgradesInput<'node>,
+        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        let firmware = from_parent;
-        self.gestures(config, from_parent)
-            .hover_card([firmware.section(|upgrades| {
-                if upgrades.is_empty() {
-                    return SectionBody {
-                        caption: Caption::Uncaptioned,
-                        content: SectionContent::Paragraph("no firmware upgrades offered".into()),
-                    };
-                }
-                SectionBody::from(dictionary_table([LabeledValue::new(
-                    firmware_upgrades::LABEL,
-                    Quantity::count(upgrades.len()),
-                )]))
-            })])
+    ) -> Element<'node, FirmwareInstallMessage> {
+        IconGlyph::from(Phosphor::ArrowCircleUp(Weight::Regular))
+            .view(config.theme.font.icon_size_px, text_color)
+    }
+
+    fn pinned_view<'node>(
+        &'node self,
+        input: PendingUpgradesInput<'node>,
+        state: &IndicatorState,
+        config: &'node Config,
+        clock: Clock,
+    ) -> Element<'node, FirmwareInstallMessage> {
+        badged(
+            config,
+            self.icon(input, state, config, clock),
+            input.badge(),
+            state.recovery.shown_look(StatusLook::default(), clock),
+        )
     }
 }

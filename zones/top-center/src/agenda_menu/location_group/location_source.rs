@@ -87,7 +87,7 @@ impl PanelNode for LocationSource {
 }
 
 impl IndicatorNode<LocationGroup> for LocationSource {
-    fn presence(&self, input: &LatestSourceValue<LocationUpdateSource>) -> Presence {
+    fn presence(&self, input: &LatestSourceValue<LocationUpdateSource>, _clock: Clock) -> Presence {
         NodeValue::from(input).presence(|_| Presence::Unlisted)
     }
 

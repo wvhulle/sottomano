@@ -98,7 +98,7 @@ impl PanelNode for ExitNodesProblem {
 }
 
 impl IndicatorNode<TailnetGroup> for ExitNodesProblem {
-    fn presence(&self, input: TailnetInput<'_>) -> Presence {
+    fn presence(&self, input: TailnetInput<'_>, _clock: Clock) -> Presence {
         match input.exit_nodes.failure() {
             Some(_read_failure) => Presence::Listed,
             None => Presence::Unlisted,

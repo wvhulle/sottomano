@@ -1,51 +1,42 @@
-use corredo::popovers::{MenuRow, MenuRowContent};
-use iced::{Element, alignment::Horizontal, widget::Space};
+use std::{
+    collections::BTreeMap,
+    convert::Infallible,
+    fmt::{self, Display, Formatter},
+    ops::Index,
+};
+
+use iced::{Element, alignment::Horizontal};
 use sottomano_panel_nodes::group_indicators::{
     indicator_drawing::{ReadoutBadge, badged},
-    node_tree::{
-        CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
-        PanelItem, PanelNode,
-    },
+    node_tree::{IndicatorNode, IndicatorState, SectionNode, panel_node::PanelNode},
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{
-            Caption, SectionBody, SectionContent, headed_table, shown_hover_card::HoverCard,
-        },
+        hover_card_body::{Caption, SectionBody, SectionContent, headed_table},
         keyed_record_table::{ColumnHeading, TableRecord},
         latest_source_value::LatestSourceValue,
         value_cells::ValueCell,
     },
-    indicator_group_key::NodeName,
+    indicator_keys::message_bus_indicators::MessageBusKey,
     localized_text::localized_time::LocalizedTimeFormat,
-    shell_theme::{
-        engaged_looks::status_glyph, menu_row_metrics::menu_metrics, status_look::StatusLook,
-    },
+    shell_theme::{engaged_looks::status_glyph, status_look::StatusLook},
 };
-use sottomano_system_readings::systemd_units_journal::journal_bus_daemon_warnings::{
-    BusDaemonWarning, BusDaemonWarningsSource,
-};
+use sottomano_system_readings::systemd_units_journal::journal_bus_daemon_warnings::BusDaemonWarning;
 use sottomano_toml_config::Config;
 
-pub const BUS_DAEMON_WARNINGS_NAME: &str = "Bus daemon warnings";
+use super::{BusReconnectMessage, MessageBusReadings, MessageBusesGroup};
 
-#[derive(Clone, Copy)]
-pub struct DaemonWarningsFromParent<'parent> {
-    pub session_daemon: &'parent LatestSourceValue<BusDaemonWarningsSource>,
-    pub system_daemon: &'parent LatestSourceValue<BusDaemonWarningsSource>,
-}
-
-impl<'parent> DaemonWarningsFromParent<'parent> {
-    fn all_warnings(self) -> impl Iterator<Item = &'parent BusDaemonWarning> {
-        [self.session_daemon, self.system_daemon]
+impl MessageBusReadings {
+    fn all_warnings(&self) -> impl Iterator<Item = &BusDaemonWarning> {
+        [&self.session_daemon_warnings, &self.system_daemon_warnings]
             .into_iter()
             .filter_map(LatestSourceValue::get)
             .flat_map(|warnings| warnings.iter())
     }
 
-    fn status_look(self) -> StatusLook {
+    fn warnings_look(&self) -> StatusLook {
         StatusLook {
             severity: self
                 .all_warnings()
@@ -56,7 +47,7 @@ impl<'parent> DaemonWarningsFromParent<'parent> {
         }
     }
 
-    fn badge(self) -> ReadoutBadge {
+    fn warnings_badge(&self) -> ReadoutBadge {
         match self.all_warnings().count() {
             0 => ReadoutBadge::Unbadged,
             total => ReadoutBadge::Counted(total),
@@ -89,79 +80,104 @@ fn warnings_section(warnings: &[BusDaemonWarning]) -> SectionBody {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum BusDaemonWarningsSection {
+    SessionDaemon,
+    SystemDaemon,
+}
+
 pub struct BusDaemonWarnings {
-    pub state: IndicatorState,
+    pub sections: BTreeMap<BusDaemonWarningsSection, SectionNode<BusDaemonWarnings>>,
+}
+
+impl Default for BusDaemonWarnings {
+    fn default() -> Self {
+        Self {
+            sections: BTreeMap::from([
+                (
+                    BusDaemonWarningsSection::SessionDaemon,
+                    SectionNode::<BusDaemonWarnings>::listed(
+                        "Session bus daemon",
+                        |_node, input, _config, _clock| {
+                            input
+                                .session_daemon_warnings
+                                .titled_section("Session bus daemon", |warnings| {
+                                    warnings_section(warnings)
+                                })
+                        },
+                    ),
+                ),
+                (
+                    BusDaemonWarningsSection::SystemDaemon,
+                    SectionNode::<BusDaemonWarnings>::listed(
+                        "System bus daemon",
+                        |_node, input, _config, _clock| {
+                            input
+                                .system_daemon_warnings
+                                .titled_section("System bus daemon", |warnings| {
+                                    warnings_section(warnings)
+                                })
+                        },
+                    ),
+                ),
+            ]),
+        }
+    }
+}
+
+impl Display for BusDaemonWarnings {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        MessageBusKey::DaemonWarnings.fmt(formatter)
+    }
+}
+
+impl Index<BusDaemonWarningsSection> for BusDaemonWarnings {
+    type Output = SectionNode<BusDaemonWarnings>;
+
+    fn index(&self, section: BusDaemonWarningsSection) -> &Self::Output {
+        &self.sections[&section]
+    }
 }
 
 impl PanelNode for BusDaemonWarnings {
-    type Message = NodeStateMessage;
-    type FromParent<'parent> = DaemonWarningsFromParent<'parent>;
-    type ParentState<'parent> = &'parent GroupState;
+    type ChildKey = BusDaemonWarningsSection;
+    type Child = SectionNode<BusDaemonWarnings>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = &'parent MessageBusReadings;
+    type Message = BusReconnectMessage;
 
-    fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, NodeStateMessage> {
-        let icon_view = move || -> Element<'node, NodeStateMessage> {
-            status_glyph(
-                Phosphor::WarningCircle(Weight::Regular).into(),
-                from_parent.status_look(),
-                config.theme.font.icon_size_px,
-            )
-        };
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| icon_view())
-                    .value(Space::new())
-                    .toggles(self.state.toggles(config)),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(badged(
-                config,
-                icon_view(),
-                from_parent.badge(),
-                from_parent.status_look(),
-            ))
-            .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => Space::new().into(),
-        }
-    }
-
-    fn update(
-        &mut self,
-        message: NodeStateMessage,
-        _config: &Config,
-        _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message, parent_state)
+    fn child_keys(&self) -> impl Iterator<Item = BusDaemonWarningsSection> {
+        self.sections.keys().copied()
     }
 }
 
-impl CardedNode for BusDaemonWarnings {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(BUS_DAEMON_WARNINGS_NAME)
-    }
-
-    fn hover_card<'node>(
+impl IndicatorNode<MessageBusesGroup> for BusDaemonWarnings {
+    fn icon<'node>(
         &'node self,
+        input: &'node MessageBusReadings,
+        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        self.gestures(config, from_parent).hover_card([
-            from_parent
-                .session_daemon
-                .titled_section("Session bus daemon", |warnings| warnings_section(warnings)),
-            from_parent
-                .system_daemon
-                .titled_section("System bus daemon", |warnings| warnings_section(warnings)),
-        ])
+    ) -> Element<'node, BusReconnectMessage> {
+        status_glyph(
+            Phosphor::WarningCircle(Weight::Regular).into(),
+            input.warnings_look(),
+            config.theme.font.icon_size_px,
+        )
+    }
+
+    fn pinned_view<'node>(
+        &'node self,
+        input: &'node MessageBusReadings,
+        state: &IndicatorState,
+        config: &'node Config,
+        clock: Clock,
+    ) -> Element<'node, BusReconnectMessage> {
+        badged(
+            config,
+            self.icon(input, state, config, clock),
+            input.warnings_badge(),
+            input.warnings_look(),
+        )
     }
 }

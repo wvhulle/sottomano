@@ -226,7 +226,7 @@ impl PanelNode for SpeechModel {
 }
 
 impl IndicatorNode<VoiceDictationGroup> for SpeechModel {
-    fn presence(&self, input: &VoiceDictationReadings) -> Presence {
+    fn presence(&self, input: &VoiceDictationReadings, _clock: Clock) -> Presence {
         NodeValue::from(&input.engine).presence(|speech| match speech.engine {
             EngineState::LoadingSpeechModel => Presence::Unlisted,
             EngineState::SpeechModelReady(_) | EngineState::SpeechModelUnavailable(_) => {

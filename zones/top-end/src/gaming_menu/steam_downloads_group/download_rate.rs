@@ -80,7 +80,7 @@ impl PanelNode for DownloadRate {
 }
 
 impl IndicatorNode<SteamDownloadsGroup> for DownloadRate {
-    fn presence(&self, input: &ContentActivityReading) -> Presence {
+    fn presence(&self, input: &ContentActivityReading, _clock: Clock) -> Presence {
         match input.get().map(SteamDownloadActivity::from) {
             Some(SteamDownloadActivity::Downloading) => Presence::Listed,
             Some(SteamDownloadActivity::Quiet) | None => Presence::Unlisted,
@@ -186,7 +186,7 @@ fn hidden_count(input: &ContentActivityReading) -> usize {
 }
 
 impl IndicatorNode<SteamDownloadsGroup> for HiddenDownloads {
-    fn presence(&self, input: &ContentActivityReading) -> Presence {
+    fn presence(&self, input: &ContentActivityReading, _clock: Clock) -> Presence {
         if hidden_count(input) == 0 {
             Presence::Unlisted
         } else {

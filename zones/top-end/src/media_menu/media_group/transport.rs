@@ -269,7 +269,7 @@ impl PanelNode for TransportControl {
 }
 
 impl IndicatorNode<PlayerGroup> for TransportControl {
-    fn presence(&self, input: PlayerInput<'_>) -> Presence {
+    fn presence(&self, input: PlayerInput<'_>, _clock: Clock) -> Presence {
         match self.offered_press(input) {
             PressOffer::Offered(_) => Presence::Listed,
             PressOffer::Unoffered => Presence::Unlisted,

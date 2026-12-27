@@ -135,7 +135,7 @@ impl PanelNode for WallpaperPhoto {
 }
 
 impl IndicatorNode<UnsplashWallpaperGroup> for WallpaperPhoto {
-    fn presence(&self, input: WallpaperInput<'_>) -> Presence {
+    fn presence(&self, input: WallpaperInput<'_>, _clock: Clock) -> Presence {
         NodeValue::from(input.lookup)
             .unlisted_while_missing()
             .presence(|_found| Presence::Listed)

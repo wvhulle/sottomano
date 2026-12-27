@@ -221,7 +221,7 @@ impl PanelNode for AllergenLevel {
 }
 
 impl IndicatorNode<WeatherGroup> for AllergenLevel {
-    fn presence(&self, input: WeatherInput<'_>) -> Presence {
+    fn presence(&self, input: WeatherInput<'_>, _clock: Clock) -> Presence {
         match self.concentration(input.pollen) {
             Some(_) => presence_once_located(input, Presence::Listed),
             None => Presence::Unlisted,
@@ -339,7 +339,7 @@ impl PanelNode for PollenSource {
 }
 
 impl IndicatorNode<WeatherGroup> for PollenSource {
-    fn presence(&self, input: WeatherInput<'_>) -> Presence {
+    fn presence(&self, input: WeatherInput<'_>, _clock: Clock) -> Presence {
         presence_once_located(
             input,
             NodeValue::from(input.pollen).presence(|_| Presence::Unlisted),

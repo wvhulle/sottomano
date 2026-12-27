@@ -167,7 +167,7 @@ impl PanelNode for OffsetSlider {
 }
 
 impl IndicatorNode<DarkModeGroup> for OffsetSlider {
-    fn presence(&self, input: DarkModeInput<'_>) -> Presence {
+    fn presence(&self, input: DarkModeInput<'_>, _clock: Clock) -> Presence {
         input.readings.schedule_presence()
     }
 

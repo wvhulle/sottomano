@@ -1,24 +1,24 @@
-use corredo::{
-    engagement::Engagement,
-    popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowLayout},
+use std::{
+    fmt::{self, Display, Formatter},
+    ops::Index,
 };
-use iced::{
-    Alignment, Element,
-    widget::{Row, row},
-};
-use sottomano_bottom_end_zone::services_menu::row_shown;
+
+use corredo::popovers::{MenuItem, MenuRowLayout};
+use iced::Element;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, PanelItem,
-    PanelNode, PinState, Presence,
+    CardOffer, ChildEntry, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
+    HeadlineValue, KeyedChildEvent, NodeAction, NodeGestures, NodeStateMessage,
+    panel_node::PanelNode,
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
+    background_runtime::{
+        background_work::logged_failure_task, clock::Clock, sqlite_singleton_flag,
+    },
     glyph_icons::phosphor::{Phosphor, Weight},
-    hover_cards::hover_card_body::shown_hover_card::HoverCard,
     indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
+    indicator_keys::menu_bar_switch_indicators::MenuBarSwitchKey,
     shell_theme::{
         engaged_looks::status_glyph,
-        menu_row_metrics::menu_metrics,
         status_look::{Activity, StatusLook},
     },
 };
@@ -29,25 +29,89 @@ use sottomano_toml_config::{Config, severity::Severity};
 
 use super::{
     menu_bar_switch::{
-        MENU_BAR_LAYOUT_NAME, MENU_BAR_USE_NAME, MenuBarLayoutMessage, MenuBarLayoutRow,
-        MenuBarUseMessage, MenuBarUseRow, WindowMenuBarLayout, WindowMenuBarUse,
+        MenuBarLayoutSwitch, MenuBarUseSwitch, WindowMenuBarLayout, WindowMenuBarUse,
     },
-    menu_lookup_failure::{MENU_LOOKUP_NAME, MenuLookupFailureRow},
+    menu_lookup_failure::MenuLookupFailure,
 };
 
-pub struct WindowMenuBarSwitch {
-    pub menu_bar_use: MenuBarUseRow,
-    pub menu_bar_layout: MenuBarLayoutRow,
-    pub lookup_failure: MenuLookupFailureRow,
-    pub state: GroupState,
+#[derive(Debug, Clone, Copy)]
+pub enum MenuBarSwitchPress {
+    MenuBarUse,
+    MenuBarLayout,
 }
 
 #[derive(Debug, Clone)]
 pub enum WindowMenuBarSwitchMessage {
-    MenuBarUse(MenuBarUseMessage),
-    MenuBarLayout(MenuBarLayoutMessage),
-    LookupFailure(NodeStateMessage),
+    MenuBarUseLoaded(WindowMenuBarUse),
+    MenuBarLayoutLoaded(WindowMenuBarLayout),
+    Indicator(KeyedChildEvent<MenuBarSwitchKey, MenuBarSwitchPress>),
     State(NodeStateMessage),
+}
+
+pub enum MenuLookup<'parent> {
+    Working,
+    Failed(&'parent X11MenuLookupError),
+}
+
+#[derive(Clone, Copy)]
+pub struct MenuBarSwitchInput<'parent> {
+    pub menu_bar_use: WindowMenuBarUse,
+    pub menu_bar_layout: WindowMenuBarLayout,
+    pub focused_menu_bar: &'parent FocusedMenuBar,
+}
+
+impl<'parent> MenuBarSwitchInput<'parent> {
+    #[must_use]
+    pub const fn lookup(&self) -> MenuLookup<'parent> {
+        match (self.menu_bar_use, self.focused_menu_bar) {
+            (WindowMenuBarUse::Enabled, FocusedMenuBar::LookupFailed(lookup_failure)) => {
+                MenuLookup::Failed(lookup_failure)
+            }
+            (WindowMenuBarUse::Enabled | WindowMenuBarUse::Disabled, _) => MenuLookup::Working,
+        }
+    }
+}
+
+pub struct WindowMenuBarSwitch {
+    pub menu_bar_use: WindowMenuBarUse,
+    pub menu_bar_layout: WindowMenuBarLayout,
+    pub indicators: ChildNodes<WindowMenuBarSwitch>,
+    pub state: GroupState,
+}
+
+impl Default for WindowMenuBarSwitch {
+    fn default() -> Self {
+        let state = GroupState::from(IndicatorGroupKey::sole(
+            IndicatorGroupFamily::WindowMenuBarSwitch,
+        ));
+        Self {
+            menu_bar_use: WindowMenuBarUse::default(),
+            menu_bar_layout: WindowMenuBarLayout::default(),
+            indicators: ChildNodes::default()
+                .quiet(
+                    &state,
+                    MenuBarSwitchKey::MenuBarUse,
+                    MenuBarUseSwitch::default(),
+                )
+                .quiet(
+                    &state,
+                    MenuBarSwitchKey::MenuBarLayout,
+                    MenuBarLayoutSwitch::default(),
+                )
+                .quiet(
+                    &state,
+                    MenuBarSwitchKey::LookupFailure,
+                    MenuLookupFailure::default(),
+                ),
+            state,
+        }
+    }
+}
+
+impl From<KeyedChildEvent<MenuBarSwitchKey, MenuBarSwitchPress>> for WindowMenuBarSwitchMessage {
+    fn from(event: KeyedChildEvent<MenuBarSwitchKey, MenuBarSwitchPress>) -> Self {
+        WindowMenuBarSwitchMessage::Indicator(event)
+    }
 }
 
 impl From<NodeStateMessage> for WindowMenuBarSwitchMessage {
@@ -56,65 +120,42 @@ impl From<NodeStateMessage> for WindowMenuBarSwitchMessage {
     }
 }
 
-impl Default for WindowMenuBarSwitch {
-    fn default() -> Self {
-        let state = GroupState::from(IndicatorGroupKey::sole(
-            IndicatorGroupFamily::WindowMenuBarSwitch,
-        ));
-        let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
-        Self {
-            menu_bar_use: MenuBarUseRow {
-                menu_bar_use: WindowMenuBarUse::default(),
-                state: row_state(MENU_BAR_USE_NAME),
-            },
-            menu_bar_layout: MenuBarLayoutRow {
-                menu_bar_layout: WindowMenuBarLayout::default(),
-                state: row_state(MENU_BAR_LAYOUT_NAME),
-            },
-            lookup_failure: MenuLookupFailureRow {
-                state: row_state(MENU_LOOKUP_NAME),
-            },
-            state,
-        }
+impl Index<MenuBarSwitchKey> for WindowMenuBarSwitch {
+    type Output = ChildEntry<WindowMenuBarSwitch>;
+
+    fn index(&self, key: MenuBarSwitchKey) -> &Self::Output {
+        &self.indicators[key]
+    }
+}
+
+impl PanelNode for WindowMenuBarSwitch {
+    type ChildKey = MenuBarSwitchKey;
+    type Child = ChildEntry<WindowMenuBarSwitch>;
+    type ChildMessage = MenuBarSwitchPress;
+    type ChildInput<'parent> = MenuBarSwitchInput<'parent>;
+    type Message = WindowMenuBarSwitchMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = MenuBarSwitchKey> {
+        self.indicators.entries.keys().copied()
+    }
+}
+
+impl Display for WindowMenuBarSwitch {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(IndicatorGroupFamily::WindowMenuBarSwitch.title())
     }
 }
 
 impl WindowMenuBarSwitch {
-    #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(IndicatorGroupFamily::WindowMenuBarSwitch.title())
-    }
-
-    #[must_use]
-    pub fn lookup_failure<'parent>(
+    const fn input<'parent>(
         &self,
         focused_menu_bar: &'parent FocusedMenuBar,
-    ) -> Option<&'parent X11MenuLookupError> {
-        match (self.menu_bar_use.menu_bar_use, focused_menu_bar) {
-            (WindowMenuBarUse::Enabled, FocusedMenuBar::LookupFailed(lookup_failure)) => {
-                Some(lookup_failure)
-            }
-            (WindowMenuBarUse::Enabled | WindowMenuBarUse::Disabled, _) => None,
+    ) -> MenuBarSwitchInput<'parent> {
+        MenuBarSwitchInput {
+            menu_bar_use: self.menu_bar_use,
+            menu_bar_layout: self.menu_bar_layout,
+            focused_menu_bar,
         }
-    }
-
-    fn icon_view<'node>(
-        &self,
-        config: &Config,
-        focused_menu_bar: &FocusedMenuBar,
-    ) -> Element<'node, WindowMenuBarSwitchMessage> {
-        let look = match self.lookup_failure(focused_menu_bar) {
-            Some(_) => StatusLook {
-                activity: Activity::Off,
-                severity: Severity::Critical,
-            },
-            None => StatusLook::default(),
-        };
-        status_glyph(
-            Phosphor::CursorClick(Weight::Regular).into(),
-            look,
-            config.theme.font.icon_size_px,
-        )
     }
 
     #[must_use]
@@ -125,57 +166,47 @@ impl WindowMenuBarSwitch {
         layout: MenuRowLayout,
         focused_menu_bar: &'node FocusedMenuBar,
     ) -> Vec<MenuItem<'node, WindowMenuBarSwitchMessage>> {
-        self.placed_rows(
+        self.indicators.menu_rows(
+            self.input(focused_menu_bar),
+            &self.state,
             config,
             clock,
-            DrawPlacement::IndicatorRow(layout),
-            focused_menu_bar,
-            |row_state: &IndicatorState, element| row_state.menu_item(element, &self.state),
+            layout,
         )
     }
 
-    fn placed_rows<'node, Placed>(
+    #[must_use]
+    pub fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: DrawPlacement,
+        placement: DrawPlacement,
         focused_menu_bar: &'node FocusedMenuBar,
-        placed: impl Fn(&IndicatorState, Element<'node, WindowMenuBarSwitchMessage>) -> Placed,
-    ) -> Vec<Placed> {
-        let shown = |pin| row_shown(place, Presence::Listed, pin);
-        let failure_row = self
-            .lookup_failure(focused_menu_bar)
-            .filter(|_lookup_failure| shown(self.lookup_failure.state.effective_pin(&self.state)))
-            .map(|lookup_failure| {
-                placed(
-                    &self.lookup_failure.state,
-                    self.lookup_failure
-                        .view(config, clock, place, lookup_failure, &self.state)
-                        .map(WindowMenuBarSwitchMessage::LookupFailure),
-                )
-            });
-        [
-            shown(self.menu_bar_use.state.effective_pin(&self.state)).then(|| {
-                placed(
-                    &self.menu_bar_use.state,
-                    self.menu_bar_use
-                        .view(config, clock, place, (), &self.state)
-                        .map(WindowMenuBarSwitchMessage::MenuBarUse),
-                )
-            }),
-            shown(self.menu_bar_layout.state.effective_pin(&self.state)).then(|| {
-                placed(
-                    &self.menu_bar_layout.state,
-                    self.menu_bar_layout
-                        .view(config, clock, place, (), &self.state)
-                        .map(WindowMenuBarSwitchMessage::MenuBarLayout),
-                )
-            }),
-            failure_row,
-        ]
-        .into_iter()
-        .flatten()
-        .collect()
+    ) -> Element<'node, WindowMenuBarSwitchMessage> {
+        let look = match self.input(focused_menu_bar).lookup() {
+            MenuLookup::Failed(_) => StatusLook {
+                activity: Activity::Off,
+                severity: Severity::Critical,
+            },
+            MenuLookup::Working => StatusLook::default(),
+        };
+        self.indicators.group_view(
+            GroupHeadline {
+                title: self.to_string(),
+                icon: status_glyph(
+                    Phosphor::CursorClick(Weight::Regular).into(),
+                    look,
+                    config.theme.font.icon_size_px,
+                ),
+                value: HeadlineValue::Absent,
+                gestures: NodeGestures::default(),
+            },
+            self.input(focused_menu_bar),
+            &self.state,
+            config,
+            clock,
+            placement,
+        )
     }
 
     #[must_use]
@@ -185,142 +216,48 @@ impl WindowMenuBarSwitch {
         config: &Config,
         clock: Clock,
         focused_menu_bar: &FocusedMenuBar,
-    ) -> Option<HoverCard> {
-        let lookup_failure = self.lookup_failure(focused_menu_bar);
-        match row {
-            name if *name == NodeName::fixed(MENU_BAR_USE_NAME) => {
-                Some(self.menu_bar_use.hover_card(config, clock, (), &self.state))
-            }
-            name if *name == NodeName::fixed(MENU_BAR_LAYOUT_NAME) => Some(
-                self.menu_bar_layout
-                    .hover_card(config, clock, (), &self.state),
-            ),
-            name if *name == NodeName::fixed(MENU_LOOKUP_NAME) => {
-                lookup_failure.map(|lookup_failure| {
-                    self.lookup_failure
-                        .hover_card(config, clock, lookup_failure, &self.state)
-                })
-            }
-            _ => None,
-        }
+    ) -> CardOffer {
+        self.indicators
+            .named_card(row, self.input(focused_menu_bar), config, clock)
     }
 
-    fn forward_to_rows(
-        &mut self,
-        message: &NodeStateMessage,
-        config: &Config,
-        clock: Clock,
-    ) -> NodeAction<WindowMenuBarSwitchMessage> {
-        NodeAction::Batch(vec![
-            self.menu_bar_use
-                .update(
-                    MenuBarUseMessage::State(message.clone()),
-                    config,
-                    clock,
-                    &self.state,
-                )
-                .map(WindowMenuBarSwitchMessage::MenuBarUse),
-            self.menu_bar_layout
-                .update(
-                    MenuBarLayoutMessage::State(message.clone()),
-                    config,
-                    clock,
-                    &self.state,
-                )
-                .map(WindowMenuBarSwitchMessage::MenuBarLayout),
-            self.lookup_failure
-                .update(message.clone(), config, clock, &self.state)
-                .map(WindowMenuBarSwitchMessage::LookupFailure),
-        ])
-    }
-}
-
-impl PanelNode for WindowMenuBarSwitch {
-    type Message = WindowMenuBarSwitchMessage;
-    type FromParent<'parent> = &'parent FocusedMenuBar;
-    type ParentState<'parent> = ();
-
-    fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, WindowMenuBarSwitchMessage> {
-        match placement {
-            DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config, from_parent))
-                    .value(Row::new())
-                    .toggles(self.state.toggles(config, [])),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => Row::with_children(
-                (self.state.pin == PinState::Pinned)
-                    .then(|| {
-                        PanelItem::new(self.view(
-                            config,
-                            clock,
-                            DrawPlacement::Handle(Engagement::default()),
-                            from_parent,
-                            (),
-                        ))
-                        .group_view(&self.state, config)
-                    })
-                    .into_iter()
-                    .chain(self.placed_rows(
-                        config,
-                        clock,
-                        DrawPlacement::PanelItem,
-                        from_parent,
-                        |_row_state, element| element,
-                    )),
-            )
-            .align_y(Alignment::Center)
-            .into(),
-            DrawPlacement::Handle(_) => row![self.icon_view(config, from_parent)]
-                .align_y(Alignment::Center)
-                .into(),
-        }
-    }
-
-    fn update(
+    pub fn update(
         &mut self,
         message: WindowMenuBarSwitchMessage,
-        config: &Config,
-        clock: Clock,
-        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<WindowMenuBarSwitchMessage> {
         match message {
-            WindowMenuBarSwitchMessage::MenuBarUse(message) => self
-                .menu_bar_use
-                .update(message, config, clock, &self.state)
-                .map(WindowMenuBarSwitchMessage::MenuBarUse),
-            WindowMenuBarSwitchMessage::MenuBarLayout(message) => self
-                .menu_bar_layout
-                .update(message, config, clock, &self.state)
-                .map(WindowMenuBarSwitchMessage::MenuBarLayout),
-            WindowMenuBarSwitchMessage::LookupFailure(message) => self
-                .lookup_failure
-                .update(message, config, clock, &self.state)
-                .map(WindowMenuBarSwitchMessage::LookupFailure),
-            WindowMenuBarSwitchMessage::State(
-                message
-                @ (NodeStateMessage::Restore(_) | NodeStateMessage::BusConnectionChanged(_)),
-            ) => {
-                let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![
-                    restored,
-                    self.forward_to_rows(&message, config, clock),
-                ])
+            WindowMenuBarSwitchMessage::MenuBarUseLoaded(menu_bar_use) => {
+                self.menu_bar_use = menu_bar_use;
+                NodeAction::None
             }
+            WindowMenuBarSwitchMessage::MenuBarLayoutLoaded(menu_bar_layout) => {
+                self.menu_bar_layout = menu_bar_layout;
+                NodeAction::None
+            }
+            WindowMenuBarSwitchMessage::Indicator(KeyedChildEvent { key, event }) => match event {
+                ChildEvent::Node(MenuBarSwitchPress::MenuBarUse) => {
+                    self.menu_bar_use = self.menu_bar_use.toggled();
+                    logged_failure_task(
+                        "singleton flag: save".to_owned(),
+                        sqlite_singleton_flag::save(self.menu_bar_use),
+                    )
+                    .into()
+                }
+                ChildEvent::Node(MenuBarSwitchPress::MenuBarLayout) => {
+                    self.menu_bar_layout = self.menu_bar_layout.toggled();
+                    logged_failure_task(
+                        "singleton flag: save".to_owned(),
+                        sqlite_singleton_flag::save(self.menu_bar_layout),
+                    )
+                    .into()
+                }
+                ChildEvent::State(message) => {
+                    self.indicators
+                        .child_state_changed(key, message, &self.state)
+                }
+            },
             WindowMenuBarSwitchMessage::State(message) => {
-                let changed = self.state.update(message);
-                NodeAction::Batch(vec![
-                    changed,
-                    self.forward_to_rows(&NodeStateMessage::GroupChanged, config, clock),
-                ])
+                self.indicators.state_changed(message, &mut self.state)
             }
         }
     }

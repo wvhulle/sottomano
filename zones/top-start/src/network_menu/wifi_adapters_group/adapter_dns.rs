@@ -88,7 +88,7 @@ impl PanelNode for AdapterDns {
 }
 
 impl IndicatorNode<WifiAdapterGroup> for AdapterDns {
-    fn presence(&self, input: WifiAdapterInput<'_>) -> Presence {
+    fn presence(&self, input: WifiAdapterInput<'_>, _clock: Clock) -> Presence {
         match input.adapter.link_state {
             LinkPhase::Up => Presence::Listed,
             LinkPhase::Switching | LinkPhase::Down => Presence::Unlisted,

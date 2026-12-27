@@ -262,7 +262,7 @@ impl PanelNode for RadioEstimate {
 }
 
 impl IndicatorNode<LocationGroup> for RadioEstimate {
-    fn presence(&self, input: &LatestSourceValue<LocationUpdateSource>) -> Presence {
+    fn presence(&self, input: &LatestSourceValue<LocationUpdateSource>, _clock: Clock) -> Presence {
         NodeValue::from(input)
             .unlisted_while_missing()
             .presence(|fix| match fix.fix.origin {

@@ -2,7 +2,10 @@ use std::borrow::Cow;
 
 use chrono::{DateTime, Locale, Utc};
 use maud::{Markup, html};
-use sottomano_panel_nodes::group_indicators::indicator_alert::{NodeAlert, ToastSource};
+use sottomano_panel_nodes::group_indicators::{
+    indicator_alert::{NodeAlert, ToastSource},
+    node_tree::ChildEvent,
+};
 use sottomano_surfaces::{
     background_runtime::{clock::Clock, terminal_command::TerminalCommand},
     glyph_icons::phosphor::{Phosphor, Weight},
@@ -28,7 +31,8 @@ use sottomano_toml_config::{
 };
 
 use super::{
-    failed_units::{FailedUnitsMessage, TOLERATED_FAILED_UNITS, failed_units_name},
+    SystemdIndicatorMessage,
+    failed_units::{TOLERATED_FAILED_UNITS, failed_units_key},
     unit_toast_key,
 };
 
@@ -36,16 +40,16 @@ pub(super) fn failed_units_alert(
     failed: &FailedUnits,
     config: &Config,
     clock: Clock,
-) -> NodeAlert<FailedUnitsMessage> {
+) -> NodeAlert<ChildEvent<SystemdIndicatorMessage>> {
     let failed_unit_toasts = failed.units.iter().map(|unit| {
-        let open_unit_log = FailedUnitsMessage::OpenLog(TerminalCommand::journal(
-            config,
-            failed.scope.follow_units_log_args([unit.name.as_str()]),
-        ));
-        let inspect_coredump = |crash: &CoredumpEntry, inspection| {
-            FailedUnitsMessage::InspectCoredump(TerminalCommand::running(
+        let open_unit_log =
+            ChildEvent::Node(SystemdIndicatorMessage::OpenLog(TerminalCommand::journal(
                 config,
-                crash.coredumpctl_launch(inspection),
+                failed.scope.follow_units_log_args([unit.name.as_str()]),
+            )));
+        let inspect_coredump = |crash: &CoredumpEntry, inspection| {
+            ChildEvent::Node(SystemdIndicatorMessage::InspectCoredump(
+                TerminalCommand::running(config, crash.coredumpctl_launch(inspection)),
             ))
         };
         let crash = match &unit.ending {
@@ -73,16 +77,16 @@ pub(super) fn failed_units_alert(
                     glyph: Phosphor::Copy(Weight::Regular).into(),
                     button_label: "Copy path".to_owned(),
                     tone: ActionButtonTone::Plain,
-                    on_button_pressed: FailedUnitsMessage::CopyToClipboard(
+                    on_button_pressed: ChildEvent::Node(SystemdIndicatorMessage::CopyToClipboard(
                         file.display().to_string(),
-                    ),
+                    )),
                 }),
                 CoreFileStorage::NotOnDisk => None,
             })
         });
         let failure_toast = OngoingToast::new(
-            failed_units_name(failed),
-            unit_toast_key(failed_units_name(failed), unit.name.clone()),
+            Cow::Borrowed(failed_units_key(failed.scope).title()),
+            unit_toast_key(failed_units_key(failed.scope), unit.name.clone()),
             UNIT_FAILURE_PRIORITY.severity(),
             Cow::Owned(format!("{} failed", unit.name)),
             match unit.at {
@@ -97,10 +101,12 @@ pub(super) fn failed_units_alert(
                 glyph: Phosphor::ArrowClockwise(Weight::Regular).into(),
                 button_label: "Restart".to_owned(),
                 tone: ActionButtonTone::Affirmative,
-                on_button_pressed: FailedUnitsMessage::RestartFailedUnit(FailedUnitRestart {
-                    unit_scope: failed.scope,
-                    unit: unit.name.clone(),
-                }),
+                on_button_pressed: ChildEvent::Node(SystemdIndicatorMessage::RestartFailedUnit(
+                    FailedUnitRestart {
+                        unit_scope: failed.scope,
+                        unit: unit.name.clone(),
+                    },
+                )),
             },
             ToastActionButton {
                 glyph: Phosphor::Scroll(Weight::Regular).into(),
@@ -112,7 +118,9 @@ pub(super) fn failed_units_alert(
                 glyph: Phosphor::Copy(Weight::Regular).into(),
                 button_label: "Copy name".to_owned(),
                 tone: ActionButtonTone::Plain,
-                on_button_pressed: FailedUnitsMessage::CopyToClipboard(unit.name.clone()),
+                on_button_pressed: ChildEvent::Node(SystemdIndicatorMessage::CopyToClipboard(
+                    unit.name.clone(),
+                )),
             },
         ]
         .into_iter()

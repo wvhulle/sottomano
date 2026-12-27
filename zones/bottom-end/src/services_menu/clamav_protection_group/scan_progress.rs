@@ -1,43 +1,41 @@
-use corredo::popovers::{MenuRow, MenuRowContent};
-use iced::{Alignment, Element, widget::row};
+use std::{
+    collections::BTreeMap,
+    convert::Infallible,
+    fmt::{self, Display, Formatter},
+    ops::Index,
+};
+
+use corredo::popovers::ControlledValue;
+use iced::Element;
 use protection_status_proxy::{ManualScan, ManualScanPhase, ScheduledScan, ThreatCount};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, NodeValue,
-    PanelItem, PanelNode,
+    IndicatorNode, IndicatorState, NodeValue, Presence, SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{SectionBody, dictionary_table, shown_hover_card::HoverCard},
-        latest_source_value::LatestSourceValue,
+        hover_card_body::{SectionBody, dictionary_table},
         value_cells::LabeledValue,
     },
-    indicator_group_key::NodeName,
+    indicator_keys::protection_indicators::ProtectionIndicatorKey,
     localized_text::localized_quantities::Quantity,
     shell_theme::{
         engaged_looks::status_glyph,
-        menu_row_metrics::menu_metrics,
         status_look::{Activity, StatusLook},
         themed_text::panel_text,
     },
 };
-use sottomano_system_readings::clamav_protection::{
-    lazaret_dbus_manual_scan::ManualScanSource, lazaret_dbus_scheduled_scan::ScheduledScanSource,
+use sottomano_system_readings::{
+    Source,
+    clamav_protection::{
+        lazaret_dbus_manual_scan::ManualScanSource,
+        lazaret_dbus_scheduled_scan::ScheduledScanSource,
+    },
 };
 use sottomano_toml_config::{Config, severity::Severity};
 
-pub const SCAN_PROGRESS_NAME: &str = "Scan";
-
-#[derive(Clone, Copy)]
-pub struct ScanReadings<'parent> {
-    pub manual_scan: &'parent LatestSourceValue<ManualScanSource>,
-    pub scheduled_scan: &'parent LatestSourceValue<ScheduledScanSource>,
-}
-
-pub struct ScanProgressIndicator {
-    pub state: IndicatorState,
-}
+use super::{ClamavProtectionGroup, ProtectionInput, protection_feeds::ProtectionReadings};
 
 fn threat_severity(threats: ThreatCount) -> Severity {
     match u64::from(threats) {
@@ -46,8 +44,8 @@ fn threat_severity(threats: ThreatCount) -> Severity {
     }
 }
 
-fn scan_look(readings: ScanReadings) -> StatusLook {
-    match NodeValue::from(readings.manual_scan) {
+fn scan_look(readings: &ProtectionReadings) -> StatusLook {
+    match NodeValue::from(&readings.manual_scan) {
         NodeValue::Fresh(manual_scan) | NodeValue::Stale(manual_scan) => match manual_scan.phase {
             ManualScanPhase::Idle => match readings.scheduled_scan.get() {
                 Some(ScheduledScan::Running) => StatusLook::default(),
@@ -72,7 +70,7 @@ fn scan_look(readings: ScanReadings) -> StatusLook {
     }
 }
 
-fn scan_text(manual_scan: &ManualScan, readings: ScanReadings) -> String {
+fn scan_text(manual_scan: &ManualScan, readings: &ProtectionReadings) -> String {
     match manual_scan.phase {
         ManualScanPhase::Idle => match readings.scheduled_scan.get() {
             Some(ScheduledScan::Running) => "scheduled scan".to_owned(),
@@ -117,91 +115,110 @@ fn manual_scan_section(manual_scan: &ManualScan) -> SectionBody {
     }))
 }
 
-impl PanelNode for ScanProgressIndicator {
-    type Message = NodeStateMessage;
-    type FromParent<'parent> = ScanReadings<'parent>;
-    type ParentState<'parent> = &'parent GroupState;
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum ScanProgressIndicatorSection {
+    ManualScan,
+    ScheduledScan,
+}
 
-    fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, NodeStateMessage> {
-        fn value_view<'node>(
-            config: &'node Config,
-            readings: ScanReadings<'node>,
-        ) -> Element<'node, NodeStateMessage> {
-            NodeValue::from(readings.manual_scan).view(config, |manual_scan| {
-                panel_text(&config.theme.font, scan_text(manual_scan, readings))
-                    .style(scan_look(readings).text_style())
-                    .into()
-            })
+pub struct ScanProgressIndicator {
+    pub sections: BTreeMap<ScanProgressIndicatorSection, SectionNode<ScanProgressIndicator>>,
+}
+
+impl Default for ScanProgressIndicator {
+    fn default() -> Self {
+        Self {
+            sections: BTreeMap::from([
+                (
+                    ScanProgressIndicatorSection::ManualScan,
+                    SectionNode::<ScanProgressIndicator>::listed(
+                        ManualScanSource::NAME,
+                        |_node, input, _config, _clock| {
+                            input.readings.manual_scan.section(manual_scan_section)
+                        },
+                    ),
+                ),
+                (
+                    ScanProgressIndicatorSection::ScheduledScan,
+                    SectionNode::<ScanProgressIndicator>::listed(
+                        ScheduledScanSource::NAME,
+                        |_node, input, _config, _clock| {
+                            input.readings.scheduled_scan.section(|scheduled_scan| {
+                                SectionBody::from(dictionary_table([LabeledValue::new(
+                                    "Scheduled scan",
+                                    match scheduled_scan {
+                                        ScheduledScan::Running => "running",
+                                        ScheduledScan::Inactive => "inactive",
+                                    },
+                                )]))
+                            })
+                        },
+                    ),
+                ),
+            ]),
         }
-
-        let look = scan_look(from_parent);
-        let icon_view = move || {
-            status_glyph(
-                Phosphor::FileMagnifyingGlass(Weight::Regular).into(),
-                look,
-                config.theme.font.icon_size_px,
-            )
-        };
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| icon_view())
-                    .value(value_view(config, from_parent))
-                    .toggles(self.state.toggles(config)),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(
-                row![icon_view(), value_view(config, from_parent)]
-                    .spacing(config.theme.spacing.item_gap)
-                    .align_y(Alignment::Center)
-                    .into(),
-            )
-            .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => value_view(config, from_parent),
-        }
-    }
-
-    fn update(
-        &mut self,
-        message: NodeStateMessage,
-        _config: &Config,
-        _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message, parent_state)
     }
 }
 
-impl CardedNode for ScanProgressIndicator {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(SCAN_PROGRESS_NAME)
+impl Display for ScanProgressIndicator {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        ProtectionIndicatorKey::ScanProgress.fmt(formatter)
+    }
+}
+
+impl Index<ScanProgressIndicatorSection> for ScanProgressIndicator {
+    type Output = SectionNode<ScanProgressIndicator>;
+
+    fn index(&self, section: ScanProgressIndicatorSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for ScanProgressIndicator {
+    type ChildKey = ScanProgressIndicatorSection;
+    type Child = SectionNode<ScanProgressIndicator>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = ProtectionInput<'parent>;
+    type Message = Infallible;
+
+    fn child_keys(&self) -> impl Iterator<Item = ScanProgressIndicatorSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<ClamavProtectionGroup> for ScanProgressIndicator {
+    fn presence(&self, input: ProtectionInput<'_>, _clock: Clock) -> Presence {
+        input.readings.presence()
     }
 
-    fn hover_card<'node>(
+    fn icon<'node>(
         &'node self,
+        input: ProtectionInput<'node>,
+        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        self.gestures(config, from_parent).hover_card([
-            from_parent.manual_scan.section(manual_scan_section),
-            from_parent.scheduled_scan.section(|scheduled_scan| {
-                SectionBody::from(dictionary_table([LabeledValue::new(
-                    "Scheduled scan",
-                    match scheduled_scan {
-                        ScheduledScan::Running => "running",
-                        ScheduledScan::Inactive => "inactive",
-                    },
-                )]))
-            }),
-        ])
+    ) -> Element<'node, Infallible> {
+        status_glyph(
+            Phosphor::FileMagnifyingGlass(Weight::Regular).into(),
+            scan_look(input.readings),
+            config.theme.font.icon_size_px,
+        )
+    }
+
+    fn value<'node>(
+        &'node self,
+        input: ProtectionInput<'node>,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> ControlledValue<'node, Infallible> {
+        ControlledValue::Uncontrolled(NodeValue::from(&input.readings.manual_scan).view(
+            config,
+            |manual_scan| {
+                panel_text(&config.theme.font, scan_text(manual_scan, input.readings))
+                    .style(scan_look(input.readings).text_style())
+                    .into()
+            },
+        ))
     }
 }

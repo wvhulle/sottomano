@@ -325,7 +325,7 @@ impl PanelNode for UpcomingEvents {
 }
 
 impl IndicatorNode<CaldavGroup> for UpcomingEvents {
-    fn presence(&self, input: CaldavInput<'_>) -> Presence {
+    fn presence(&self, input: CaldavInput<'_>, _clock: Clock) -> Presence {
         match NodeValue::from(input.events) {
             NodeValue::Missing(cause) => match input.configured {
                 Presence::Unlisted => Presence::Unlisted,

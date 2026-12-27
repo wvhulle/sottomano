@@ -332,7 +332,7 @@ impl PanelNode for FocusSessionRun {
 }
 
 impl IndicatorNode<SessionFocusGroup> for FocusSessionRun {
-    fn presence(&self, _input: SessionFocusInput<'_>) -> Presence {
+    fn presence(&self, _input: SessionFocusInput<'_>, _clock: Clock) -> Presence {
         Presence::Unlisted
     }
 

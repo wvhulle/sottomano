@@ -117,7 +117,7 @@ impl PanelNode for ModemConnection {
 }
 
 impl IndicatorNode<MobileModemGroup> for ModemConnection {
-    fn presence(&self, input: MobileModemInput<'_>) -> Presence {
+    fn presence(&self, input: MobileModemInput<'_>, _clock: Clock) -> Presence {
         match input.modem.radio_power() {
             RadioPower::On => Presence::Listed,
             RadioPower::Off => Presence::Unlisted,

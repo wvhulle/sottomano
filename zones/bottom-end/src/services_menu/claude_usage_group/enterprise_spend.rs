@@ -1,28 +1,31 @@
-use std::iter::once;
+use std::{
+    collections::BTreeMap,
+    convert::Infallible,
+    fmt::{self, Display, Formatter},
+    ops::Index,
+};
 
-use corredo::popovers::{MenuRow, MenuRowContent};
+use corredo::popovers::ControlledValue;
 use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::{
     gauge::Gauge,
     indicator_alert::NodeAlert,
     node_tree::{
-        BusLink, CardedNode, DrawPlacement, GroupState, Liveness, NodeAction, NodeStateMessage,
-        NodeValue, PanelItem, PanelNode, Presence, ToastingState,
+        ChildEvent, ChildState, IndicatorNode, IndicatorState, Liveness, NodeAction, NodeValue,
+        Presence, SectionNode, panel_node::PanelNode,
     },
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{Section, SectionBody, dictionary_table, shown_hover_card::HoverCard},
+        hover_card_body::{SectionBody, dictionary_table},
         latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
-    indicator_group_key::NodeName,
     localized_text::{amount_text::spend_text, localized_quantities::Quantity},
     shell_theme::{
-        alert_recovery::ShownLook, engaged_looks::status_glyph, menu_row_metrics::menu_metrics,
-        status_look::StatusLook, themed_text::panel_figures,
+        engaged_looks::status_glyph, status_look::StatusLook, themed_text::panel_figures,
     },
 };
 use sottomano_system_readings::{
@@ -34,7 +37,6 @@ use sottomano_system_readings::{
         },
         usage_quota::Quota,
     },
-    system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
 use sottomano_toml_config::{
     Config,
@@ -43,6 +45,7 @@ use sottomano_toml_config::{
     severity::{Severity, SeverityLimits},
 };
 
+use super::{ClaudeIndicatorMessage, ClaudeUsageGroup, ClaudeUsageInput};
 use crate::services_menu::spend_to_level::level_from_used;
 
 fn enterprise_severity(
@@ -100,192 +103,208 @@ pub fn claude_organization_section(claude_organization: &ClaudeOrganization) -> 
     ]))
 }
 
-pub struct EnterpriseSpendRow {
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum EnterpriseSpendSection {
+    Spend,
+    Organization,
+}
+
+pub struct EnterpriseSpend {
     pub spend: LatestSourceValue<ClaudeEnterpriseSpendSource>,
     pub organization: LatestSourceValue<ClaudeOrganizationSource>,
-    pub credentials: StoredSecret,
-    pub state: ToastingState,
-    pub system_bus: BusLink<SystemBus>,
+    pub sections: BTreeMap<EnterpriseSpendSection, SectionNode<EnterpriseSpend>>,
 }
 
-#[derive(Debug, Clone)]
-pub enum EnterpriseSpendMessage {
-    Spend(Result<ClaudeEnterpriseSpend, <ClaudeEnterpriseSpendSource as Source>::SourceError>),
-    Organization(Result<ClaudeOrganization, <ClaudeOrganizationSource as Source>::SourceError>),
-    State(NodeStateMessage),
-}
-
-impl From<NodeStateMessage> for EnterpriseSpendMessage {
-    fn from(message: NodeStateMessage) -> Self {
-        EnterpriseSpendMessage::State(message)
-    }
-}
-
-impl EnterpriseSpendRow {
-    pub fn presence(&self) -> Presence {
-        NodeValue::from(&self.spend).presence(enterprise_presence)
-    }
-
-    fn status_look(&self, config: &Config, clock: Clock) -> StatusLook {
-        StatusLook {
-            severity: self.spend.get().map_or(Severity::Normal, |reading| {
-                enterprise_severity(reading, config.panel_menus.services.budget_used, clock)
-            }),
-            ..StatusLook::default()
-        }
-    }
-
-    fn value_view<'node>(
-        &'node self,
-        config: &'node Config,
-        look: ShownLook,
-    ) -> Element<'node, EnterpriseSpendMessage> {
-        NodeValue::from(&self.spend).view(config, |spend| match spend.limit {
-            SpendLimit::Capped(_) => Gauge::new(
-                spend.used_share,
-                look,
-                config.theme.font.icon_size_px,
-                config.theme.line_widths.fill_gauges,
-            )
-            .into(),
-            SpendLimit::Uncapped => panel_figures(
-                &config.theme.font,
-                format!("{} month", spend_text(&spend.used)),
-            )
-            .style(look.text_style())
-            .into(),
-        })
-    }
-}
-
-impl PanelNode for EnterpriseSpendRow {
-    type Message = EnterpriseSpendMessage;
-    type FromParent<'parent> = ();
-    type ParentState<'parent> = &'parent GroupState;
-
-    fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        placement: DrawPlacement,
-        _from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, EnterpriseSpendMessage> {
-        fn icon_view<'node>(
-            config: &Config,
-            look: ShownLook,
-        ) -> Element<'node, EnterpriseSpendMessage> {
-            status_glyph(
-                Phosphor::Buildings(Weight::Regular).into(),
-                look,
-                config.theme.font.icon_size_px,
-            )
-        }
-
-        let look = self
-            .state
-            .indicator
-            .recovery
-            .shown_look(self.status_look(config, clock), clock);
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| icon_view(config, look))
-                    .value(self.value_view(config, look))
-                    .toggles(self.state.toggles(config, parent_state)),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(icon_view(config, look))
-                .value(self.value_view(config, look))
-                .view(&self.state.indicator, parent_state, config),
-            DrawPlacement::Handle(_) => self.value_view(config, look),
-        }
-    }
-
-    fn update(
-        &mut self,
-        message: EnterpriseSpendMessage,
-        config: &Config,
-        clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<EnterpriseSpendMessage> {
-        match message {
-            EnterpriseSpendMessage::Spend(delivery) => {
-                self.spend.receive(delivery, clock);
-                let Some(spend) = self.spend.get() else {
-                    return NodeAction::None;
-                };
-                let alert = NodeAlert::quota_pace(
-                    enterprise_severity(spend, config.panel_menus.services.budget_used, clock),
-                    spend.quotas(clock.utc()),
-                );
-                self.state
-                    .raised(&alert, &self.name(), config, clock, parent_state)
-            }
-            EnterpriseSpendMessage::Organization(delivery) => {
-                self.organization.receive(delivery, clock);
-                NodeAction::None
-            }
-            EnterpriseSpendMessage::State(message) => {
-                self.system_bus.adopt(&message);
-                self.state.update(message, parent_state)
-            }
-        }
-    }
-
-    fn subscription(
-        &self,
-        _config: &Config,
-        parent_state: Self::ParentState<'_>,
-    ) -> Subscription<EnterpriseSpendMessage> {
-        let StoredSecret::Present(credentials) = &self.credentials else {
-            return Subscription::none();
-        };
-        let spend_feed = || {
-            self.system_bus
-                .subscription(|bus| {
-                    source_subscription(ClaudeEnterpriseSpendSource {
-                        system_bus: bus,
-                        key_file: credentials.clone(),
-                    })
-                })
-                .map(EnterpriseSpendMessage::Spend)
-        };
-        match self.state.liveness(parent_state) {
-            Liveness::Closed => Subscription::none(),
-            Liveness::Shown => spend_feed(),
-            Liveness::Open => Subscription::batch([
-                spend_feed(),
-                self.system_bus
-                    .subscription(|bus| {
-                        source_subscription(ClaudeOrganizationSource {
-                            system_bus: bus,
-                            key_file: credentials.clone(),
-                        })
-                    })
-                    .map(EnterpriseSpendMessage::Organization),
+impl From<&StoredSecret> for EnterpriseSpend {
+    fn from(stored_secret: &StoredSecret) -> Self {
+        Self {
+            spend: LatestSourceValue::keyed_by_secret(stored_secret),
+            organization: LatestSourceValue::keyed_by_secret(stored_secret),
+            sections: BTreeMap::from([
+                (
+                    EnterpriseSpendSection::Spend,
+                    SectionNode::<EnterpriseSpend>::listed(
+                        ClaudeEnterpriseSpendSource::NAME,
+                        |node, _input, _config, _clock| {
+                            node.spend.section(claude_enterprise_section)
+                        },
+                    ),
+                ),
+                (
+                    EnterpriseSpendSection::Organization,
+                    SectionNode::<EnterpriseSpend>::listed(
+                        ClaudeOrganizationSource::NAME,
+                        |node, _input, _config, _clock| {
+                            node.organization.section(claude_organization_section)
+                        },
+                    ),
+                ),
             ]),
         }
     }
 }
 
-impl CardedNode for EnterpriseSpendRow {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(ClaudeEnterpriseSpendSource::NAME)
+impl EnterpriseSpend {
+    fn status_look(&self, config: &Config, clock: Clock) -> StatusLook {
+        StatusLook {
+            severity: self.spend.get().map_or(Severity::Normal, |spend| {
+                enterprise_severity(spend, config.panel_menus.services.budget_used, clock)
+            }),
+            ..StatusLook::default()
+        }
+    }
+}
+
+impl Display for EnterpriseSpend {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(ClaudeEnterpriseSpendSource::NAME)
+    }
+}
+
+impl Index<EnterpriseSpendSection> for EnterpriseSpend {
+    type Output = SectionNode<EnterpriseSpend>;
+
+    fn index(&self, section: EnterpriseSpendSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for EnterpriseSpend {
+    type ChildKey = EnterpriseSpendSection;
+    type Child = SectionNode<EnterpriseSpend>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = ClaudeUsageInput<'parent>;
+    type Message = ClaudeIndicatorMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = EnterpriseSpendSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<ClaudeUsageGroup> for EnterpriseSpend {
+    fn presence(&self, _input: ClaudeUsageInput<'_>, _clock: Clock) -> Presence {
+        NodeValue::from(&self.spend).presence(enterprise_presence)
     }
 
-    fn hover_card<'node>(
+    fn icon<'node>(
         &'node self,
+        _input: ClaudeUsageInput<'node>,
+        state: &IndicatorState,
         config: &'node Config,
-        _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        let sections: Vec<Section> = {
-            once(self.spend.section(claude_enterprise_section))
-                .chain(once(self.organization.section(claude_organization_section)))
-                .collect()
+        clock: Clock,
+    ) -> Element<'node, ClaudeIndicatorMessage> {
+        status_glyph(
+            Phosphor::Buildings(Weight::Regular).into(),
+            state
+                .recovery
+                .shown_look(self.status_look(config, clock), clock),
+            config.theme.font.icon_size_px,
+        )
+    }
+
+    fn value<'node>(
+        &'node self,
+        _input: ClaudeUsageInput<'node>,
+        state: &IndicatorState,
+        config: &'node Config,
+        clock: Clock,
+    ) -> ControlledValue<'node, ClaudeIndicatorMessage> {
+        let look = state
+            .recovery
+            .shown_look(self.status_look(config, clock), clock);
+        ControlledValue::Uncontrolled(NodeValue::from(&self.spend).view(config, |spend| {
+            match spend.limit {
+                SpendLimit::Capped(_) => Gauge::new(
+                    spend.used_share,
+                    look,
+                    config.theme.font.icon_size_px,
+                    config.theme.line_widths.fill_gauges,
+                )
+                .into(),
+                SpendLimit::Uncapped => panel_figures(
+                    &config.theme.font,
+                    format!("{} month", spend_text(&spend.used)),
+                )
+                .style(look.text_style())
+                .into(),
+            }
+        }))
+    }
+
+    fn update(
+        &mut self,
+        message: ClaudeIndicatorMessage,
+        input: ClaudeUsageInput<'_>,
+        state: &mut ChildState,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<ChildEvent<ClaudeIndicatorMessage>> {
+        match message {
+            ClaudeIndicatorMessage::EnterpriseSpend(delivery) => {
+                self.spend.receive(delivery, clock);
+                let Some(reading) = self.spend.get() else {
+                    return NodeAction::None;
+                };
+                state.raised(
+                    &NodeAlert::quota_pace(
+                        enterprise_severity(
+                            reading,
+                            config.panel_menus.services.budget_used,
+                            clock,
+                        ),
+                        reading.quotas(clock.utc()),
+                    ),
+                    self.to_string(),
+                    config,
+                    clock,
+                    input.group_state,
+                )
+            }
+            ClaudeIndicatorMessage::Organization(delivery) => {
+                self.organization.receive(delivery, clock);
+                NodeAction::None
+            }
+            ClaudeIndicatorMessage::UsageWindows(_)
+            | ClaudeIndicatorMessage::CcusagePeriods(_)
+            | ClaudeIndicatorMessage::CcusageBlock(_) => NodeAction::None,
+        }
+    }
+
+    fn subscription(
+        &self,
+        input: ClaudeUsageInput<'_>,
+        liveness: Liveness,
+        _config: &Config,
+    ) -> Subscription<ClaudeIndicatorMessage> {
+        let StoredSecret::Present(credentials) = input.credentials else {
+            return Subscription::none();
         };
-        self.gestures(config, from_parent).hover_card(sections)
+        let spend_feed = || {
+            input
+                .system_bus
+                .subscription(|system_bus| {
+                    source_subscription(ClaudeEnterpriseSpendSource {
+                        system_bus,
+                        key_file: credentials.clone(),
+                    })
+                })
+                .map(ClaudeIndicatorMessage::EnterpriseSpend)
+        };
+        match liveness {
+            Liveness::Closed => Subscription::none(),
+            Liveness::Shown => spend_feed(),
+            Liveness::Open => Subscription::batch([
+                spend_feed(),
+                input
+                    .system_bus
+                    .subscription(|system_bus| {
+                        source_subscription(ClaudeOrganizationSource {
+                            system_bus,
+                            key_file: credentials.clone(),
+                        })
+                    })
+                    .map(ClaudeIndicatorMessage::Organization),
+            ]),
+        }
     }
 }

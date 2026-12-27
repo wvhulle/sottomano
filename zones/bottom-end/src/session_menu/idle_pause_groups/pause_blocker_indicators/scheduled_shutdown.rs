@@ -110,7 +110,7 @@ impl PanelNode for ScheduledShutdownIndicator {
 }
 
 impl IndicatorNode<IdlePauseGroups> for ScheduledShutdownIndicator {
-    fn presence(&self, input: &IdleChainState) -> Presence {
+    fn presence(&self, input: &IdleChainState, _clock: Clock) -> Presence {
         match input.scheduled_shutdown() {
             Some(_) => Presence::Listed,
             None => Presence::Unlisted,

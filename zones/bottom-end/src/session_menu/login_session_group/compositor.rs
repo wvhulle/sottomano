@@ -184,7 +184,7 @@ impl PanelNode for CompositorIndicator {
 }
 
 impl IndicatorNode<LoginSessionGroup> for CompositorIndicator {
-    fn presence(&self, input: LoginSessionInput<'_>) -> Presence {
+    fn presence(&self, input: LoginSessionInput<'_>, _clock: Clock) -> Presence {
         input.identity_presence()
     }
 

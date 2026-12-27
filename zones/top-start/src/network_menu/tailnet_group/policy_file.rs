@@ -209,7 +209,7 @@ impl PanelNode for PolicyFile {
 }
 
 impl IndicatorNode<TailnetGroup> for PolicyFile {
-    fn presence(&self, input: TailnetInput<'_>) -> Presence {
+    fn presence(&self, input: TailnetInput<'_>, _clock: Clock) -> Presence {
         running_presence(input.tailscale)
     }
 

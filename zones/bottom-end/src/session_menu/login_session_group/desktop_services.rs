@@ -142,7 +142,7 @@ impl PanelNode for DesktopServicesIndicator {
 }
 
 impl IndicatorNode<LoginSessionGroup> for DesktopServicesIndicator {
-    fn presence(&self, input: LoginSessionInput<'_>) -> Presence {
+    fn presence(&self, input: LoginSessionInput<'_>, _clock: Clock) -> Presence {
         input.identity_presence()
     }
 

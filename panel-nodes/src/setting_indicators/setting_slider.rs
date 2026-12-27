@@ -156,7 +156,7 @@ impl<Group: PanelNode<ChildMessage = SettingMessage> + 'static> PanelNode for Se
 impl<Group: PanelNode<ChildMessage = SettingMessage> + 'static> IndicatorNode<Group>
     for SettingSlider<Group>
 {
-    fn presence(&self, input: Group::ChildInput<'_>) -> Presence {
+    fn presence(&self, input: Group::ChildInput<'_>, _clock: Clock) -> Presence {
         (self.presence)(input)
     }
 

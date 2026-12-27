@@ -4,17 +4,18 @@ use rusty_money::iso;
 use sottomano_bottom_end_zone::{
     BottomEndMessage,
     services_menu::{
-        claude_usage_group::{
-            ClaudeUsageMessage, ccusage_block::CcusageBlockMessage,
-            ccusage_periods::CcusagePeriodsMessage, usage_windows::UsageWindowsMessage,
-        },
+        claude_usage_group::{ClaudeIndicatorMessage, ClaudeUsageMessage},
         menu_routing::ServicesMenuMessage,
     },
 };
 use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
-use sottomano_panel_nodes::group_menus::group_menu_state::GroupMenuTopic;
+use sottomano_panel_nodes::{
+    group_indicators::node_tree::{ChildEvent, KeyedChildEvent},
+    group_menus::group_menu_state::GroupMenuTopic,
+};
 use sottomano_surfaces::{
     background_runtime::clock::Clock, indicator_group_key::IndicatorGroupFamily,
+    indicator_keys::claude_usage_indicators::ClaudeUsageKey,
 };
 use sottomano_system_readings::ai_usage_spend::{
     calendar_spend_forecast::{CalendarSpan, SpendBudget},
@@ -55,12 +56,14 @@ pub fn seed(clock: Clock) -> MenuSeed {
         families: vec![IndicatorGroupFamily::ClaudeUsage],
         messages: [
             usage_windows_delivered(0, clock),
-            ClaudeUsageMessage::CcusagePeriods(CcusagePeriodsMessage::Delivered(Ok(
-                local_log_periods(clock),
-            ))),
-            ClaudeUsageMessage::CcusageBlock(CcusageBlockMessage::Delivered(Ok(
-                active_billing_block(clock),
-            ))),
+            indicator_delivered(
+                ClaudeUsageKey::CcusagePeriods,
+                ClaudeIndicatorMessage::CcusagePeriods(Ok(local_log_periods(clock))),
+            ),
+            indicator_delivered(
+                ClaudeUsageKey::CcusageBlock,
+                ClaudeIndicatorMessage::CcusageBlock(Ok(active_billing_block(clock))),
+            ),
             ClaudeUsageMessage::Models(Ok(subscription_model_ranking())),
         ]
         .into_iter()
@@ -80,10 +83,18 @@ pub fn live(clock: Clock) -> Vec<ShowcaseMessage> {
     ))]
 }
 
+fn indicator_delivered(key: ClaudeUsageKey, message: ClaudeIndicatorMessage) -> ClaudeUsageMessage {
+    ClaudeUsageMessage::Indicator(KeyedChildEvent {
+        key,
+        event: ChildEvent::Node(message),
+    })
+}
+
 fn usage_windows_delivered(tick: u32, clock: Clock) -> ClaudeUsageMessage {
-    ClaudeUsageMessage::UsageWindows(UsageWindowsMessage::Windows(Box::new(Ok(usage_windows(
-        tick, clock,
-    )))))
+    indicator_delivered(
+        ClaudeUsageKey::UsageWindows,
+        ClaudeIndicatorMessage::UsageWindows(Box::new(Ok(usage_windows(tick, clock)))),
+    )
 }
 
 fn window(utilization_percent: f64, resets_in: TimeDelta, clock: Clock) -> WindowUsage {

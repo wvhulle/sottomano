@@ -97,7 +97,7 @@ impl PanelNode for ModemAddress {
 }
 
 impl IndicatorNode<MobileModemGroup> for ModemAddress {
-    fn presence(&self, input: MobileModemInput<'_>) -> Presence {
+    fn presence(&self, input: MobileModemInput<'_>, _clock: Clock) -> Presence {
         match (input.modem.link_state(), self.bearer_address(input.modem)) {
             (LinkPhase::Up, BearerAddress::Assigned(_)) => Presence::Listed,
             (LinkPhase::Up | LinkPhase::Switching | LinkPhase::Down, _) => Presence::Unlisted,

@@ -17,6 +17,15 @@ pub enum CardOffer {
     NoCard,
 }
 
+impl From<CardOffer> for Option<HoverCard> {
+    fn from(offer: CardOffer) -> Self {
+        match offer {
+            CardOffer::Card(hover_card) => Some(hover_card),
+            CardOffer::NoCard => None,
+        }
+    }
+}
+
 #[derive(Debug, Clone)]
 pub enum ChildEvent<ChildMessage> {
     Node(ChildMessage),
@@ -36,7 +45,7 @@ pub struct KeyedChildEvent<ChildKey, ChildMessage> {
 }
 
 pub trait IndicatorNode<Group: PanelNode>: Display + IndexedSections<Group> {
-    fn presence(&self, _input: Group::ChildInput<'_>) -> Presence {
+    fn presence(&self, _input: Group::ChildInput<'_>, _clock: Clock) -> Presence {
         Presence::Listed
     }
 

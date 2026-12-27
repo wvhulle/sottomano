@@ -23,8 +23,7 @@ use crate::group_events::GroupEvent;
 impl WindowMenuBar {
     #[must_use]
     pub fn shows_inline_top_menus(&self) -> bool {
-        self.shows_top_menus()
-            && self.switch.menu_bar_layout.menu_bar_layout == WindowMenuBarLayout::InlineTopMenus
+        self.shows_top_menus() && self.switch.menu_bar_layout == WindowMenuBarLayout::InlineTopMenus
     }
 
     pub(super) fn top_menu_children(

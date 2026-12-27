@@ -128,7 +128,7 @@ impl PanelNode for CpuPowerDraw {
 }
 
 impl IndicatorNode<ComputeGroup> for CpuPowerDraw {
-    fn presence(&self, _input: ComputeInput<'_>) -> Presence {
+    fn presence(&self, _input: ComputeInput<'_>, _clock: Clock) -> Presence {
         match self.power.get().map(package_draw) {
             Some(Some(_)) => Presence::Listed,
             Some(None) | None => Presence::Unlisted,

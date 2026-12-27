@@ -1,16 +1,15 @@
-use std::borrow::Cow;
-
-use corredo::{
-    popovers::{MenuRow, MenuRowContent},
-    theming::text_color,
+use std::{
+    collections::BTreeMap,
+    convert::Infallible,
+    fmt::{self, Display, Formatter},
+    ops::Index,
 };
-use iced::{Element, alignment::Horizontal, widget::Space};
+
+use corredo::{popovers::ControlledValue, theming::text_color};
+use iced::{Element, alignment::Horizontal};
 use sottomano_panel_nodes::group_indicators::{
     gauge::Gauge,
-    node_tree::{
-        CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
-        PanelItem, PanelNode,
-    },
+    node_tree::{IndicatorNode, IndicatorState, Presence, SectionNode, panel_node::PanelNode},
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -19,22 +18,24 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{SectionBody, headed_table, shown_hover_card::HoverCard},
+        hover_card_body::{SectionBody, headed_table},
         keyed_record_table::{ColumnHeading, TableRecord},
-        latest_source_value::LatestSourceValue,
         value_cells::ValueCell,
     },
-    indicator_group_key::NodeName,
+    indicator_keys::llama_server_indicators::LlamaServerKey,
     localized_text::localized_quantities::Quantity,
-    shell_theme::{menu_row_metrics::menu_metrics, status_look::StatusLook},
+    shell_theme::status_look::StatusLook,
 };
-use sottomano_system_readings::ai_usage_spend::llama_server_slots::{
-    LlamaServer, LlamaServerSource, LlamaSlot, SlotAssignment, SlotWork,
+use sottomano_system_readings::{
+    ai_usage_spend::llama_server_slots::{LlamaSlot, SlotAssignment, SlotWork},
+    systemd_units_journal::ScopedSystemdUnit,
 };
 use sottomano_toml_config::Config;
 use uom::si::f64::Ratio;
 
-pub fn fullest_busy_slot(slots: &[LlamaSlot]) -> Option<Ratio> {
+use super::{LlamaServerGroup, ServerSwitchPressed, server_readings::LlamaServerReadings};
+
+fn fullest_busy_slot(slots: &[LlamaSlot]) -> Option<Ratio> {
     slots
         .iter()
         .filter(|slot| slot.work == SlotWork::Processing)
@@ -73,107 +74,107 @@ fn slot_record(slot: &LlamaSlot) -> TableRecord<3> {
     )
 }
 
-pub struct ContextFillRow {
-    pub title: String,
-    pub state: IndicatorState,
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum ContextFillSection {
+    Slots,
 }
 
-impl PanelNode for ContextFillRow {
-    type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<LlamaServerSource>;
-    type ParentState<'parent> = &'parent GroupState;
+pub struct ContextFill {
+    pub title: String,
+    pub unit: ScopedSystemdUnit,
+    pub sections: BTreeMap<ContextFillSection, SectionNode<ContextFill>>,
+}
 
-    fn view<'node>(
+impl From<&LlamaServerKey> for ContextFill {
+    fn from(key: &LlamaServerKey) -> Self {
+        Self {
+            title: key.to_string(),
+            unit: key.unit.clone(),
+            sections: BTreeMap::from([(
+                ContextFillSection::Slots,
+                SectionNode::<ContextFill>::listed("Slots", |node, input, _config, _clock| {
+                    input.servers[&node.unit].server.section(|server| {
+                        SectionBody::from(headed_table(
+                            [
+                                ColumnHeading::titled("State").align_x(Horizontal::Left),
+                                ColumnHeading::titled("Tokens"),
+                                ColumnHeading::titled("Fill"),
+                            ],
+                            server.slots.iter().map(slot_record),
+                        ))
+                    })
+                }),
+            )]),
+        }
+    }
+}
+
+impl Display for ContextFill {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(&self.title)
+    }
+}
+
+impl Index<ContextFillSection> for ContextFill {
+    type Output = SectionNode<ContextFill>;
+
+    fn index(&self, section: ContextFillSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for ContextFill {
+    type ChildKey = ContextFillSection;
+    type Child = SectionNode<ContextFill>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = &'parent LlamaServerReadings;
+    type Message = ServerSwitchPressed;
+
+    fn child_keys(&self) -> impl Iterator<Item = ContextFillSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<LlamaServerGroup> for ContextFill {
+    fn presence(&self, input: &LlamaServerReadings, _clock: Clock) -> Presence {
+        match input.servers[&self.unit].running_server() {
+            Some(server) if fullest_busy_slot(&server.slots).is_some() => Presence::Listed,
+            Some(_) | None => Presence::Unlisted,
+        }
+    }
+
+    fn icon<'node>(
         &'node self,
+        _input: &'node LlamaServerReadings,
+        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, NodeStateMessage> {
-        fn value_view<'node>(
-            config: &'node Config,
-            server: &'node LlamaServer,
-        ) -> Element<'node, NodeStateMessage> {
-            match fullest_busy_slot(&server.slots) {
-                Some(fullest) => Gauge::new(
+    ) -> Element<'node, ServerSwitchPressed> {
+        IconGlyph::from(Phosphor::Scroll(Weight::Regular))
+            .view(config.theme.font.icon_size_px, text_color)
+    }
+
+    fn value<'node>(
+        &'node self,
+        input: &'node LlamaServerReadings,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> ControlledValue<'node, ServerSwitchPressed> {
+        let Some(server) = input.servers[&self.unit].server.get() else {
+            return ControlledValue::Absent;
+        };
+        match fullest_busy_slot(&server.slots) {
+            Some(fullest) => ControlledValue::Uncontrolled(
+                Gauge::new(
                     fullest,
                     StatusLook::default(),
                     config.theme.font.icon_size_px,
                     config.theme.line_widths.fill_gauges,
                 )
                 .into(),
-                None => Space::new().into(),
-            }
+            ),
+            None => ControlledValue::Absent,
         }
-
-        fn icon_view<'node>(
-            config: &Config,
-            _server: &LlamaServer,
-        ) -> Element<'node, NodeStateMessage> {
-            IconGlyph::from(Phosphor::Scroll(Weight::Regular))
-                .view(config.theme.font.icon_size_px, text_color)
-        }
-
-        let Some(server) = from_parent.get() else {
-            return Space::new().into();
-        };
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.title.clone())
-                    .icon(move |_engagement| icon_view(config, server))
-                    .value(value_view(config, server))
-                    .toggles(self.state.toggles(config)),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(icon_view(config, server))
-                .value(value_view(config, server))
-                .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => value_view(config, server),
-        }
-    }
-
-    fn update(
-        &mut self,
-        message: NodeStateMessage,
-        _config: &Config,
-        _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message, parent_state)
-    }
-}
-
-impl CardedNode for ContextFillRow {
-    fn name(&self) -> NodeName {
-        NodeName::Named(Cow::Owned(self.title.clone()))
-    }
-
-    fn hover_card<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        let Some(server) = from_parent.get() else {
-            return self.gestures(config, from_parent).hover_card(Vec::new());
-        };
-        let sections = 'sections: {
-            if server.slots.is_empty() {
-                break 'sections Vec::new();
-            }
-            vec![from_parent.titled_section("Slots", |_| {
-                SectionBody::from(headed_table(
-                    [
-                        ColumnHeading::titled("State").align_x(Horizontal::Left),
-                        ColumnHeading::titled("Tokens"),
-                        ColumnHeading::titled("Fill"),
-                    ],
-                    server.slots.iter().map(slot_record),
-                ))
-            })]
-        };
-        self.gestures(config, from_parent).hover_card(sections)
     }
 }

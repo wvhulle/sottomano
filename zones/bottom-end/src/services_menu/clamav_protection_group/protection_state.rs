@@ -1,47 +1,42 @@
+use std::{
+    collections::BTreeMap,
+    convert::Infallible,
+    fmt::{self, Display, Formatter},
+    ops::Index,
+};
+
 use chrono::{DateTime, Locale, Utc};
-use corredo::popovers::{MenuRow, MenuRowContent};
-use iced::{Alignment, Element, widget::row};
+use corredo::popovers::ControlledValue;
+use iced::Element;
 use protection_status_proxy::{
     DaemonState, ExpiringReduction, OnAccessState, ProtectionReductions, ReductionsReading,
 };
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, NodeValue,
-    PanelItem, PanelNode,
+    ChildEvent, ChildState, IndicatorNode, IndicatorState, NodeAction, NodeValue, Presence,
+    SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{SectionBody, dictionary_table, shown_hover_card::HoverCard},
-        latest_source_value::LatestSourceValue,
+        hover_card_body::{SectionBody, dictionary_table},
         value_cells::{LabeledValue, ValueCell},
     },
-    indicator_group_key::NodeName,
+    indicator_keys::protection_indicators::ProtectionIndicatorKey,
     localized_text::localized_durations::relative_moment_text,
-    shell_theme::{
-        alert_recovery::ShownLook, engaged_looks::status_glyph, menu_row_metrics::menu_metrics,
-        status_look::StatusLook, themed_text::panel_text,
-    },
+    shell_theme::{engaged_looks::status_glyph, status_look::StatusLook, themed_text::panel_text},
 };
-use sottomano_system_readings::clamav_protection::{
-    lazaret_dbus_daemon_state::DaemonStateSource,
-    lazaret_dbus_on_access_state::OnAccessStateSource,
-    lazaret_dbus_protection_reductions::ReductionsReadingSource,
+use sottomano_system_readings::{
+    Source,
+    clamav_protection::{
+        lazaret_dbus_daemon_state::DaemonStateSource,
+        lazaret_dbus_on_access_state::OnAccessStateSource,
+        lazaret_dbus_protection_reductions::ReductionsReadingSource,
+    },
 };
 use sottomano_toml_config::{Config, severity::Severity};
 
-pub const PROTECTION_STATE_NAME: &str = "Protection";
-
-#[derive(Clone, Copy)]
-pub struct ProtectionReadings<'parent> {
-    pub daemon: &'parent LatestSourceValue<DaemonStateSource>,
-    pub on_access: &'parent LatestSourceValue<OnAccessStateSource>,
-    pub reductions: &'parent LatestSourceValue<ReductionsReadingSource>,
-}
-
-pub struct ProtectionStateIndicator {
-    pub state: IndicatorState,
-}
+use super::{ClamavProtectionGroup, ProtectionInput, protection_feeds::ProtectionReadings};
 
 fn daemon_text(daemon_state: DaemonState) -> &'static str {
     match daemon_state {
@@ -90,8 +85,8 @@ fn reductions_severity(reductions_reading: &ReductionsReading) -> Severity {
     }
 }
 
-pub(super) fn protection_look(readings: ProtectionReadings) -> StatusLook {
-    match NodeValue::from(readings.daemon) {
+fn protection_look(readings: &ProtectionReadings) -> StatusLook {
+    match NodeValue::from(&readings.daemon) {
         NodeValue::Fresh(daemon_state) | NodeValue::Stale(daemon_state) => StatusLook {
             severity: [
                 daemon_severity(*daemon_state),
@@ -134,7 +129,7 @@ fn reduced_text(
 
 fn protection_text(
     daemon_state: DaemonState,
-    readings: ProtectionReadings,
+    readings: &ProtectionReadings,
     clock: Clock,
     locale: Locale,
 ) -> String {
@@ -195,104 +190,149 @@ fn reductions_section(reductions_reading: &ReductionsReading) -> SectionBody {
     }
 }
 
-impl PanelNode for ProtectionStateIndicator {
-    type Message = NodeStateMessage;
-    type FromParent<'parent> = ProtectionReadings<'parent>;
-    type ParentState<'parent> = &'parent GroupState;
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum ProtectionStateIndicatorSection {
+    Daemon,
+    OnAccess,
+    Reductions,
+}
 
-    fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, NodeStateMessage> {
-        fn value_view<'node>(
-            config: &'node Config,
-            clock: Clock,
-            readings: ProtectionReadings<'node>,
-            look: ShownLook,
-        ) -> Element<'node, NodeStateMessage> {
-            NodeValue::from(readings.daemon).view(config, move |daemon_state| {
-                panel_text(
-                    &config.theme.font,
-                    protection_text(*daemon_state, readings, clock, config.calendar.locale),
-                )
-                .style(look.text_style())
-                .into()
-            })
+pub struct ProtectionStateIndicator {
+    pub sections: BTreeMap<ProtectionStateIndicatorSection, SectionNode<ProtectionStateIndicator>>,
+}
+
+impl Default for ProtectionStateIndicator {
+    fn default() -> Self {
+        Self {
+            sections: BTreeMap::from([
+                (
+                    ProtectionStateIndicatorSection::Daemon,
+                    SectionNode::<ProtectionStateIndicator>::listed(
+                        DaemonStateSource::NAME,
+                        |_node, input, _config, _clock| {
+                            input.readings.daemon.section(|daemon_state| {
+                                SectionBody::from(dictionary_table([LabeledValue::new(
+                                    "Scanner daemon",
+                                    daemon_text(*daemon_state),
+                                )
+                                .level(daemon_severity(*daemon_state))]))
+                            })
+                        },
+                    ),
+                ),
+                (
+                    ProtectionStateIndicatorSection::OnAccess,
+                    SectionNode::<ProtectionStateIndicator>::listed(
+                        OnAccessStateSource::NAME,
+                        |_node, input, _config, _clock| {
+                            input.readings.on_access.section(|on_access_state| {
+                                SectionBody::from(dictionary_table([LabeledValue::new(
+                                    "On-access scanning",
+                                    on_access_text(*on_access_state),
+                                )
+                                .level(on_access_severity(*on_access_state))]))
+                            })
+                        },
+                    ),
+                ),
+                (
+                    ProtectionStateIndicatorSection::Reductions,
+                    SectionNode::<ProtectionStateIndicator>::listed(
+                        ReductionsReadingSource::NAME,
+                        |_node, input, _config, _clock| {
+                            input.readings.reductions.section(reductions_section)
+                        },
+                    ),
+                ),
+            ]),
         }
-
-        let look = self
-            .state
-            .recovery
-            .shown_look(protection_look(from_parent), clock);
-        let icon_view = move || {
-            status_glyph(
-                Phosphor::ShieldCheck(Weight::Regular).into(),
-                look,
-                config.theme.font.icon_size_px,
-            )
-        };
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| icon_view())
-                    .value(value_view(config, clock, from_parent, look))
-                    .toggles(self.state.toggles(config)),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(
-                row![icon_view(), value_view(config, clock, from_parent, look)]
-                    .spacing(config.theme.spacing.item_gap)
-                    .align_y(Alignment::Center)
-                    .into(),
-            )
-            .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => value_view(config, clock, from_parent, look),
-        }
-    }
-
-    fn update(
-        &mut self,
-        message: NodeStateMessage,
-        _config: &Config,
-        _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message, parent_state)
     }
 }
 
-impl CardedNode for ProtectionStateIndicator {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(PROTECTION_STATE_NAME)
+impl Display for ProtectionStateIndicator {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        ProtectionIndicatorKey::ProtectionState.fmt(formatter)
+    }
+}
+
+impl Index<ProtectionStateIndicatorSection> for ProtectionStateIndicator {
+    type Output = SectionNode<ProtectionStateIndicator>;
+
+    fn index(&self, section: ProtectionStateIndicatorSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for ProtectionStateIndicator {
+    type ChildKey = ProtectionStateIndicatorSection;
+    type Child = SectionNode<ProtectionStateIndicator>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = ProtectionInput<'parent>;
+    type Message = Infallible;
+
+    fn child_keys(&self) -> impl Iterator<Item = ProtectionStateIndicatorSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<ClamavProtectionGroup> for ProtectionStateIndicator {
+    fn presence(&self, input: ProtectionInput<'_>, _clock: Clock) -> Presence {
+        input.readings.presence()
     }
 
-    fn hover_card<'node>(
+    fn icon<'node>(
         &'node self,
+        input: ProtectionInput<'node>,
+        state: &IndicatorState,
         config: &'node Config,
-        _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        self.gestures(config, from_parent).hover_card([
-            from_parent.daemon.section(|daemon_state| {
-                SectionBody::from(dictionary_table([LabeledValue::new(
-                    "Scanner daemon",
-                    daemon_text(*daemon_state),
+        clock: Clock,
+    ) -> Element<'node, Infallible> {
+        status_glyph(
+            Phosphor::ShieldCheck(Weight::Regular).into(),
+            state
+                .recovery
+                .shown_look(protection_look(input.readings), clock),
+            config.theme.font.icon_size_px,
+        )
+    }
+
+    fn value<'node>(
+        &'node self,
+        input: ProtectionInput<'node>,
+        state: &IndicatorState,
+        config: &'node Config,
+        clock: Clock,
+    ) -> ControlledValue<'node, Infallible> {
+        let look = state
+            .recovery
+            .shown_look(protection_look(input.readings), clock);
+        ControlledValue::Uncontrolled(NodeValue::from(&input.readings.daemon).view(
+            config,
+            move |daemon_state| {
+                panel_text(
+                    &config.theme.font,
+                    protection_text(*daemon_state, input.readings, clock, config.calendar.locale),
                 )
-                .level(daemon_severity(*daemon_state))]))
-            }),
-            from_parent.on_access.section(|on_access_state| {
-                SectionBody::from(dictionary_table([LabeledValue::new(
-                    "On-access scanning",
-                    on_access_text(*on_access_state),
-                )
-                .level(on_access_severity(*on_access_state))]))
-            }),
-            from_parent.reductions.section(reductions_section),
-        ])
+                .style(look.text_style())
+                .into()
+            },
+        ))
+    }
+
+    fn reading_changed(
+        &mut self,
+        input: ProtectionInput<'_>,
+        state: &mut ChildState,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<ChildEvent<Infallible>> {
+        match input.readings.daemon.get() {
+            Some(_) => state.indicator_mut().observed(
+                protection_look(input.readings).severity,
+                config,
+                clock,
+            ),
+            None => NodeAction::None,
+        }
     }
 }

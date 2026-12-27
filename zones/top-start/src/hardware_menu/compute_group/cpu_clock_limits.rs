@@ -166,7 +166,7 @@ impl PanelNode for CpuClockLimits {
 }
 
 impl IndicatorNode<ComputeGroup> for CpuClockLimits {
-    fn presence(&self, input: ComputeInput<'_>) -> Presence {
+    fn presence(&self, input: ComputeInput<'_>, _clock: Clock) -> Presence {
         match input.readings.cpu_clock.get() {
             Some(cpu_clock) if cpu_clock.limited_cores() > 0 => Presence::Listed,
             Some(_) | None => Presence::Unlisted,

@@ -218,7 +218,7 @@ impl PanelNode for TrayItemIndicator {
 }
 
 impl IndicatorNode<TrayGroup> for TrayItemIndicator {
-    fn presence(&self, input: TrayInput<'_>) -> Presence {
+    fn presence(&self, input: TrayInput<'_>, _clock: Clock) -> Presence {
         match input.tray_config.rule(&self.item.id).icon {
             ElementVisibility::Shown => Presence::Listed,
             ElementVisibility::Hidden => Presence::Unlisted,

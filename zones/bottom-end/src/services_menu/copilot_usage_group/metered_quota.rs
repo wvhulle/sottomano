@@ -1,32 +1,33 @@
-use corredo::popovers::{MenuRow, MenuRowContent};
+use std::{
+    collections::BTreeMap,
+    convert::Infallible,
+    fmt::{self, Display, Formatter},
+    ops::Index,
+};
+
+use corredo::popovers::ControlledValue;
 use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::{
     gauge::Gauge,
     indicator_alert::NodeAlert,
     node_tree::{
-        BusLink, CardedNode, DrawPlacement, GroupState, Liveness, NodeAction, NodeStateMessage,
-        NodeValue, PanelItem, PanelNode, Presence, ToastingState,
+        ChildEvent, ChildState, IndicatorNode, IndicatorState, Liveness, NodeAction, NodeValue,
+        Presence, SectionNode, panel_node::PanelNode,
     },
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{
-            Caption, SectionBody, SectionContent, dictionary_table, shown_hover_card::HoverCard,
-        },
+        hover_card_body::{Caption, SectionBody, SectionContent, dictionary_table},
         latest_source_value::LatestSourceValue,
         value_cells::{LabeledValue, ValueCell},
     },
-    indicator_group_key::NodeName,
     localized_text::{
         localized_quantities::{DisplayUnit, Quantity},
         localized_time::LocalizedTimeFormat,
     },
-    shell_theme::{
-        alert_recovery::ShownLook, engaged_looks::status_glyph, menu_row_metrics::menu_metrics,
-        status_look::StatusLook,
-    },
+    shell_theme::{engaged_looks::status_glyph, status_look::StatusLook},
 };
 use sottomano_system_readings::{
     Source,
@@ -35,7 +36,6 @@ use sottomano_system_readings::{
         subscription_plan::SubscriptionPlan,
         usage_quota::Quota,
     },
-    system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
 use sottomano_toml_config::{
     Config,
@@ -44,6 +44,7 @@ use sottomano_toml_config::{
     severity::{Severity, SeverityLimits},
 };
 
+use super::{CopilotIndicatorMessage, CopilotUsageGroup, CopilotUsageInput};
 use crate::services_menu::spend_to_level::level_from_used;
 
 fn metered_severity(
@@ -95,30 +96,32 @@ pub fn copilot_metered_section(metered: &CopilotMetered) -> SectionBody {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum CopilotMeteredSection {
+    Quota,
+}
+
 pub struct CopilotMeteredQuota {
     pub metered: LatestSourceValue<CopilotMeteredSource>,
-    pub gh_auth_token: StoredSecret,
-    pub state: ToastingState,
-    pub system_bus: BusLink<SystemBus>,
+    pub sections: BTreeMap<CopilotMeteredSection, SectionNode<CopilotMeteredQuota>>,
 }
 
-#[derive(Debug, Clone)]
-pub enum CopilotMeteredMessage {
-    Metered(Result<CopilotMetered, <CopilotMeteredSource as Source>::SourceError>),
-    State(NodeStateMessage),
-}
-
-impl From<NodeStateMessage> for CopilotMeteredMessage {
-    fn from(message: NodeStateMessage) -> Self {
-        CopilotMeteredMessage::State(message)
+impl From<&StoredSecret> for CopilotMeteredQuota {
+    fn from(stored_secret: &StoredSecret) -> Self {
+        Self {
+            metered: LatestSourceValue::keyed_by_secret(stored_secret),
+            sections: BTreeMap::from([(
+                CopilotMeteredSection::Quota,
+                SectionNode::<CopilotMeteredQuota>::listed(
+                    CopilotMeteredSource::NAME,
+                    |node, _input, _config, _clock| node.metered.section(copilot_metered_section),
+                ),
+            )]),
+        }
     }
 }
 
 impl CopilotMeteredQuota {
-    pub fn presence(&self) -> Presence {
-        NodeValue::from(&self.metered).presence(|_metered| Presence::Listed)
-    }
-
     fn status_look(&self, config: &Config, clock: Clock) -> StatusLook {
         StatusLook {
             severity: self.metered.get().map_or(Severity::Normal, |metered| {
@@ -127,13 +130,66 @@ impl CopilotMeteredQuota {
             ..StatusLook::default()
         }
     }
+}
 
-    fn value_view<'node>(
+impl Display for CopilotMeteredQuota {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(CopilotMeteredSource::NAME)
+    }
+}
+
+impl Index<CopilotMeteredSection> for CopilotMeteredQuota {
+    type Output = SectionNode<CopilotMeteredQuota>;
+
+    fn index(&self, section: CopilotMeteredSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for CopilotMeteredQuota {
+    type ChildKey = CopilotMeteredSection;
+    type Child = SectionNode<CopilotMeteredQuota>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = CopilotUsageInput<'parent>;
+    type Message = CopilotIndicatorMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = CopilotMeteredSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<CopilotUsageGroup> for CopilotMeteredQuota {
+    fn presence(&self, _input: CopilotUsageInput<'_>, _clock: Clock) -> Presence {
+        NodeValue::from(&self.metered).presence(|_metered| Presence::Listed)
+    }
+
+    fn icon<'node>(
         &'node self,
+        _input: CopilotUsageInput<'node>,
+        state: &IndicatorState,
         config: &'node Config,
-        look: ShownLook,
-    ) -> Element<'node, CopilotMeteredMessage> {
-        NodeValue::from(&self.metered).view(config, |metered| {
+        clock: Clock,
+    ) -> Element<'node, CopilotIndicatorMessage> {
+        status_glyph(
+            Phosphor::Gauge(Weight::Regular).into(),
+            state
+                .recovery
+                .shown_look(self.status_look(config, clock), clock),
+            config.theme.font.icon_size_px,
+        )
+    }
+
+    fn value<'node>(
+        &'node self,
+        _input: CopilotUsageInput<'node>,
+        state: &IndicatorState,
+        config: &'node Config,
+        clock: Clock,
+    ) -> ControlledValue<'node, CopilotIndicatorMessage> {
+        let look = state
+            .recovery
+            .shown_look(self.status_look(config, clock), clock);
+        ControlledValue::Uncontrolled(NodeValue::from(&self.metered).view(config, |metered| {
             Gauge::new(
                 metered.used_share,
                 look,
@@ -141,117 +197,56 @@ impl CopilotMeteredQuota {
                 config.theme.line_widths.fill_gauges,
             )
             .into()
-        })
-    }
-}
-
-impl PanelNode for CopilotMeteredQuota {
-    type Message = CopilotMeteredMessage;
-    type FromParent<'parent> = ();
-    type ParentState<'parent> = &'parent GroupState;
-
-    fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        placement: DrawPlacement,
-        _from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, CopilotMeteredMessage> {
-        fn icon_view<'node>(
-            config: &Config,
-            look: ShownLook,
-        ) -> Element<'node, CopilotMeteredMessage> {
-            status_glyph(
-                Phosphor::Gauge(Weight::Regular).into(),
-                look,
-                config.theme.font.icon_size_px,
-            )
-        }
-
-        let look = self
-            .state
-            .indicator
-            .recovery
-            .shown_look(self.status_look(config, clock), clock);
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| icon_view(config, look))
-                    .value(self.value_view(config, look))
-                    .toggles(self.state.toggles(config, parent_state)),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(icon_view(config, look))
-                .value(self.value_view(config, look))
-                .view(&self.state.indicator, parent_state, config),
-            DrawPlacement::Handle(_) => self.value_view(config, look),
-        }
+        }))
     }
 
     fn update(
         &mut self,
-        message: CopilotMeteredMessage,
+        message: CopilotIndicatorMessage,
+        input: CopilotUsageInput<'_>,
+        state: &mut ChildState,
         config: &Config,
         clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<CopilotMeteredMessage> {
-        match message {
-            CopilotMeteredMessage::Metered(delivery) => {
-                self.metered.receive(delivery, clock);
-                let Some(metered) = self.metered.get() else {
-                    return NodeAction::None;
-                };
-                let alert = NodeAlert::quota_pace(
-                    metered_severity(metered, config.panel_menus.services.budget_used, clock),
-                    metered.quotas(clock.utc()),
-                );
-                self.state
-                    .raised(&alert, &self.name(), config, clock, parent_state)
-            }
-            CopilotMeteredMessage::State(message) => {
-                self.system_bus.adopt(&message);
-                self.state.update(message, parent_state)
-            }
-        }
+    ) -> NodeAction<ChildEvent<CopilotIndicatorMessage>> {
+        let CopilotIndicatorMessage::MeteredQuota(delivery) = message else {
+            return NodeAction::None;
+        };
+        self.metered.receive(delivery, clock);
+        let Some(reading) = self.metered.get() else {
+            return NodeAction::None;
+        };
+        state.raised(
+            &NodeAlert::quota_pace(
+                metered_severity(reading, config.panel_menus.services.budget_used, clock),
+                reading.quotas(clock.utc()),
+            ),
+            self.to_string(),
+            config,
+            clock,
+            input.group_state,
+        )
     }
 
     fn subscription(
         &self,
+        input: CopilotUsageInput<'_>,
+        liveness: Liveness,
         _config: &Config,
-        parent_state: Self::ParentState<'_>,
-    ) -> Subscription<CopilotMeteredMessage> {
-        let StoredSecret::Present(gh_auth_token) = &self.gh_auth_token else {
+    ) -> Subscription<CopilotIndicatorMessage> {
+        let StoredSecret::Present(gh_auth_token) = input.gh_auth_token else {
             return Subscription::none();
         };
-        match self.state.liveness(parent_state) {
+        match liveness {
             Liveness::Closed => Subscription::none(),
-            Liveness::Open | Liveness::Shown => self
+            Liveness::Open | Liveness::Shown => input
                 .system_bus
-                .subscription(|bus| {
+                .subscription(|system_bus| {
                     source_subscription(CopilotMeteredSource {
-                        system_bus: bus,
+                        system_bus,
                         key_file: gh_auth_token.clone(),
                     })
                 })
-                .map(CopilotMeteredMessage::Metered),
+                .map(CopilotIndicatorMessage::MeteredQuota),
         }
-    }
-}
-
-impl CardedNode for CopilotMeteredQuota {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(CopilotMeteredSource::NAME)
-    }
-
-    fn hover_card<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        self.gestures(config, from_parent)
-            .hover_card([self.metered.section(copilot_metered_section)])
     }
 }

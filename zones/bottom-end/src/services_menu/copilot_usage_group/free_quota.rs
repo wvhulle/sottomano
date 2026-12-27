@@ -1,24 +1,27 @@
-use corredo::popovers::{MenuRow, MenuRowContent};
+use std::{
+    collections::BTreeMap,
+    convert::Infallible,
+    fmt::{self, Display, Formatter},
+    ops::Index,
+};
+
+use corredo::popovers::ControlledValue;
 use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    BusLink, CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
-    NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
+    ChildEvent, ChildState, IndicatorNode, IndicatorState, Liveness, NodeAction, NodeValue,
+    Presence, SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{
-            Caption, SectionBody, SectionContent, dictionary_table, shown_hover_card::HoverCard,
-        },
+        hover_card_body::{Caption, SectionBody, SectionContent, dictionary_table},
         latest_source_value::LatestSourceValue,
         value_cells::{LabeledValue, ValueCell},
     },
-    indicator_group_key::NodeName,
     localized_text::{localized_quantities::Quantity, localized_time::LocalizedTimeFormat},
     shell_theme::{
-        alert_recovery::ShownLook, engaged_looks::status_glyph, menu_row_metrics::menu_metrics,
-        status_look::StatusLook, themed_text::panel_figures,
+        engaged_looks::status_glyph, status_look::StatusLook, themed_text::panel_figures,
     },
 };
 use sottomano_system_readings::{
@@ -27,9 +30,10 @@ use sottomano_system_readings::{
         copilot_usage::{CopilotFree, CopilotFreeSource, QuotaReset, USER_ENDPOINT},
         subscription_plan::SubscriptionPlan,
     },
-    system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
 use sottomano_toml_config::{Config, secrets::StoredSecret, severity::Severity};
+
+use super::{CopilotIndicatorMessage, CopilotUsageGroup, CopilotUsageInput};
 
 pub fn copilot_free_section(free: &CopilotFree) -> SectionBody {
     let plan_row = match &free.plan {
@@ -70,148 +74,140 @@ fn free_severity(free: &CopilotFree) -> Severity {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum CopilotFreeSection {
+    Quota,
+}
+
 pub struct CopilotFreeQuota {
     pub free: LatestSourceValue<CopilotFreeSource>,
-    pub gh_auth_token: StoredSecret,
-    pub state: IndicatorState,
-    pub system_bus: BusLink<SystemBus>,
+    pub sections: BTreeMap<CopilotFreeSection, SectionNode<CopilotFreeQuota>>,
 }
 
-#[derive(Debug, Clone)]
-pub enum CopilotFreeMessage {
-    Free(Result<CopilotFree, <CopilotFreeSource as Source>::SourceError>),
-    State(NodeStateMessage),
-}
-
-impl From<NodeStateMessage> for CopilotFreeMessage {
-    fn from(message: NodeStateMessage) -> Self {
-        CopilotFreeMessage::State(message)
+impl From<&StoredSecret> for CopilotFreeQuota {
+    fn from(stored_secret: &StoredSecret) -> Self {
+        Self {
+            free: LatestSourceValue::keyed_by_secret(stored_secret),
+            sections: BTreeMap::from([(
+                CopilotFreeSection::Quota,
+                SectionNode::<CopilotFreeQuota>::listed(
+                    CopilotFreeSource::NAME,
+                    |node, _input, _config, _clock| node.free.section(copilot_free_section),
+                ),
+            )]),
+        }
     }
 }
 
 impl CopilotFreeQuota {
-    pub fn presence(&self) -> Presence {
-        NodeValue::from(&self.free).presence(|_free| Presence::Listed)
-    }
-
     fn status_look(&self) -> StatusLook {
         StatusLook {
             severity: self.free.get().map_or(Severity::Normal, free_severity),
             ..StatusLook::default()
         }
     }
+}
 
-    fn value_view<'node>(
-        &'node self,
-        config: &'node Config,
-        look: ShownLook,
-    ) -> Element<'node, CopilotFreeMessage> {
-        NodeValue::from(&self.free).view(config, |free| {
-            panel_figures(&config.theme.font, format!("{} chats", free.chat))
-                .style(look.text_style())
-                .into()
-        })
+impl Display for CopilotFreeQuota {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(CopilotFreeSource::NAME)
+    }
+}
+
+impl Index<CopilotFreeSection> for CopilotFreeQuota {
+    type Output = SectionNode<CopilotFreeQuota>;
+
+    fn index(&self, section: CopilotFreeSection) -> &Self::Output {
+        &self.sections[&section]
     }
 }
 
 impl PanelNode for CopilotFreeQuota {
-    type Message = CopilotFreeMessage;
-    type FromParent<'parent> = ();
-    type ParentState<'parent> = &'parent GroupState;
+    type ChildKey = CopilotFreeSection;
+    type Child = SectionNode<CopilotFreeQuota>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = CopilotUsageInput<'parent>;
+    type Message = CopilotIndicatorMessage;
 
-    fn view<'node>(
+    fn child_keys(&self) -> impl Iterator<Item = CopilotFreeSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<CopilotUsageGroup> for CopilotFreeQuota {
+    fn presence(&self, _input: CopilotUsageInput<'_>, _clock: Clock) -> Presence {
+        NodeValue::from(&self.free).presence(|_free| Presence::Listed)
+    }
+
+    fn icon<'node>(
         &'node self,
+        _input: CopilotUsageInput<'node>,
+        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
-        placement: DrawPlacement,
-        _from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, CopilotFreeMessage> {
-        fn icon_view<'node>(
-            config: &Config,
-            look: ShownLook,
-        ) -> Element<'node, CopilotFreeMessage> {
-            status_glyph(
-                Phosphor::ChatCircleDots(Weight::Regular).into(),
-                look,
-                config.theme.font.icon_size_px,
-            )
-        }
+    ) -> Element<'node, CopilotIndicatorMessage> {
+        status_glyph(
+            Phosphor::ChatCircleDots(Weight::Regular).into(),
+            state.recovery.shown_look(self.status_look(), clock),
+            config.theme.font.icon_size_px,
+        )
+    }
 
-        let look = self.state.recovery.shown_look(self.status_look(), clock);
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| icon_view(config, look))
-                    .value(self.value_view(config, look))
-                    .toggles(self.state.toggles(config)),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(icon_view(config, look))
-                .value(self.value_view(config, look))
-                .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => self.value_view(config, look),
-        }
+    fn value<'node>(
+        &'node self,
+        _input: CopilotUsageInput<'node>,
+        state: &IndicatorState,
+        config: &'node Config,
+        clock: Clock,
+    ) -> ControlledValue<'node, CopilotIndicatorMessage> {
+        let look = state.recovery.shown_look(self.status_look(), clock);
+        ControlledValue::Uncontrolled(NodeValue::from(&self.free).view(config, |free| {
+            panel_figures(&config.theme.font, format!("{} chats", free.chat))
+                .style(look.text_style())
+                .into()
+        }))
     }
 
     fn update(
         &mut self,
-        message: CopilotFreeMessage,
+        message: CopilotIndicatorMessage,
+        _input: CopilotUsageInput<'_>,
+        state: &mut ChildState,
         config: &Config,
         clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<CopilotFreeMessage> {
-        match message {
-            CopilotFreeMessage::Free(delivery) => {
-                self.free.receive(delivery, clock);
-                let Some(free) = self.free.get() else {
-                    return NodeAction::None;
-                };
-                self.state.observed(free_severity(free), config, clock)
-            }
-            CopilotFreeMessage::State(message) => {
-                self.system_bus.adopt(&message);
-                self.state.update(message, parent_state)
-            }
-        }
+    ) -> NodeAction<ChildEvent<CopilotIndicatorMessage>> {
+        let CopilotIndicatorMessage::FreeQuota(delivery) = message else {
+            return NodeAction::None;
+        };
+        self.free.receive(delivery, clock);
+        let Some(reading) = self.free.get() else {
+            return NodeAction::None;
+        };
+        state
+            .indicator_mut()
+            .observed(free_severity(reading), config, clock)
     }
 
     fn subscription(
         &self,
+        input: CopilotUsageInput<'_>,
+        liveness: Liveness,
         _config: &Config,
-        parent_state: Self::ParentState<'_>,
-    ) -> Subscription<CopilotFreeMessage> {
-        let StoredSecret::Present(gh_auth_token) = &self.gh_auth_token else {
+    ) -> Subscription<CopilotIndicatorMessage> {
+        let StoredSecret::Present(gh_auth_token) = input.gh_auth_token else {
             return Subscription::none();
         };
-        match self.state.liveness(parent_state) {
+        match liveness {
             Liveness::Closed => Subscription::none(),
-            Liveness::Open | Liveness::Shown => self
+            Liveness::Open | Liveness::Shown => input
                 .system_bus
-                .subscription(|bus| {
+                .subscription(|system_bus| {
                     source_subscription(CopilotFreeSource {
-                        system_bus: bus,
+                        system_bus,
                         key_file: gh_auth_token.clone(),
                     })
                 })
-                .map(CopilotFreeMessage::Free),
+                .map(CopilotIndicatorMessage::FreeQuota),
         }
-    }
-}
-
-impl CardedNode for CopilotFreeQuota {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(CopilotFreeSource::NAME)
-    }
-
-    fn hover_card<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        self.gestures(config, from_parent)
-            .hover_card([self.free.section(copilot_free_section)])
     }
 }

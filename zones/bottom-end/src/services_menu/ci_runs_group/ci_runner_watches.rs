@@ -6,7 +6,11 @@ use sottomano_surfaces::{
         background_work::{SourceDelivery, source_subscription},
         clock::Clock,
     },
-    hover_cards::latest_source_value::LatestSourceValue,
+    hover_cards::{
+        hover_card_body::{Section, SectionBody},
+        latest_source_value::LatestSourceValue,
+    },
+    indicator_keys::ci_run_indicators::CiRunnerKind,
 };
 use sottomano_system_readings::{
     Source,
@@ -19,18 +23,19 @@ use sottomano_system_readings::{
     systemd_units_journal::{SystemdUnitScope, service_commands::ServiceCommand},
 };
 
-use super::{
-    CiRunnerKind,
-    ci_task::{RunnerSourceValue, WatchedCiRunner},
-    discovered_systemd_services::DiscoveredSystemdServices,
-};
+use crate::services_menu::discovered_systemd_services::DiscoveredSystemdServices;
+
+#[derive(Clone, Copy)]
+pub struct WatchedCiRunner<'snapshot> {
+    pub kind: CiRunnerKind,
+    pub runner_label: &'snapshot str,
+    pub runner: &'snapshot CiRunnerTasks,
+}
 
 pub trait CiRunnerSnapshot: Source<SourceError = JournalFollowError> {
     const KIND: CiRunnerKind;
 
     fn runner(value: &Self::Value) -> &CiRunnerTasks;
-
-    fn runner_source_value(latest: &LatestSourceValue<Self>) -> RunnerSourceValue<'_>;
 
     fn discovered(
         scope: SystemdUnitScope,
@@ -43,10 +48,6 @@ impl CiRunnerSnapshot for WoodpeckerAgentTasksSource {
 
     fn runner(value: &Self::Value) -> &CiRunnerTasks {
         &value.runner
-    }
-
-    fn runner_source_value(latest: &LatestSourceValue<Self>) -> RunnerSourceValue<'_> {
-        RunnerSourceValue::Woodpecker(latest)
     }
 
     fn discovered(
@@ -62,10 +63,6 @@ impl CiRunnerSnapshot for ForgejoRunnerTasksSource {
 
     fn runner(value: &Self::Value) -> &CiRunnerTasks {
         &value.runner
-    }
-
-    fn runner_source_value(latest: &LatestSourceValue<Self>) -> RunnerSourceValue<'_> {
-        RunnerSourceValue::Forgejo(latest)
     }
 
     fn discovered(
@@ -127,8 +124,39 @@ impl<S: CiRunnerSnapshot> CiRunnerWatches<S> {
                 kind: S::KIND,
                 runner_label: discovered.label.as_str(),
                 runner: S::runner(latest.get()?),
-                source: S::runner_source_value(latest),
             })
         })
+    }
+}
+
+#[derive(Default)]
+pub struct CiRunnerReadings {
+    pub woodpecker_watches: CiRunnerWatches<WoodpeckerAgentTasksSource>,
+    pub forgejo_watches: CiRunnerWatches<ForgejoRunnerTasksSource>,
+}
+
+impl CiRunnerReadings {
+    pub fn watched_runners(&self) -> impl Iterator<Item = WatchedCiRunner<'_>> {
+        self.woodpecker_watches
+            .delivered_runners()
+            .chain(self.forgejo_watches.delivered_runners())
+    }
+
+    #[must_use]
+    pub fn runner_section(
+        &self,
+        runner_kind: CiRunnerKind,
+        runner_label: &str,
+        title: &'static str,
+        body: SectionBody,
+    ) -> Section {
+        match runner_kind {
+            CiRunnerKind::Woodpecker => {
+                self.woodpecker_watches.runners[runner_label].titled_section(title, |_tasks| body)
+            }
+            CiRunnerKind::Forgejo => {
+                self.forgejo_watches.runners[runner_label].titled_section(title, |_tasks| body)
+            }
+        }
     }
 }

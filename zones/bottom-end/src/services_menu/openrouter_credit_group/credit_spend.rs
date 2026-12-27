@@ -1,30 +1,32 @@
-use std::iter::once;
+use std::{
+    collections::BTreeMap,
+    convert::Infallible,
+    fmt::{self, Display, Formatter},
+    iter::once,
+    ops::Index,
+};
 
 use chrono::{DateTime, Local};
-use corredo::popovers::{MenuRow, MenuRowContent};
+use corredo::popovers::ControlledValue;
 use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::{
     indicator_alert::NodeAlert,
     node_tree::{
-        CardedNode, DrawPlacement, GroupState, NodeAction, NodeStateMessage, NodeValue, PanelItem,
-        PanelNode, Presence, ToastingState,
+        ChildEvent, ChildState, IndicatorNode, IndicatorState, NodeAction, NodeValue, Presence,
+        SectionNode, panel_node::PanelNode,
     },
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{
-            Caption, Section, SectionBody, dictionary_table, shown_hover_card::HoverCard,
-        },
+        hover_card_body::{Caption, SectionBody, dictionary_table},
         latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
-    indicator_group_key::NodeName,
     localized_text::{amount_text::spend_text, localized_quantities::Quantity},
     shell_theme::{
-        alert_recovery::ShownLook, engaged_looks::status_glyph, menu_row_metrics::menu_metrics,
-        status_look::StatusLook, themed_text::panel_figures,
+        engaged_looks::status_glyph, status_look::StatusLook, themed_text::panel_figures,
     },
 };
 use sottomano_system_readings::{
@@ -39,6 +41,7 @@ use sottomano_system_readings::{
 };
 use sottomano_toml_config::{Config, severity::Severity};
 
+use super::{OpenRouterCreditGroup, OpenRouterCreditInput, OpenRouterIndicatorMessage};
 use crate::services_menu::spend_forecast_basis::{
     MONTH_HEADING_FORMAT, WEEK_HEADING_FORMAT, monthly_budget_entry,
 };
@@ -55,10 +58,6 @@ fn spend_severity(spend: &OpenRouterSpend, clock: Clock) -> Severity {
     Quota::worst_severity(&spend.quotas(clock.utc())).map_or(spend.daily_severity(), |monthly| {
         monthly.max(spend.daily_severity())
     })
-}
-
-pub fn spend_alert(spend: &OpenRouterSpend, clock: Clock) -> NodeAlert<NodeStateMessage> {
-    NodeAlert::quota_pace(spend_severity(spend, clock), spend.quotas(clock.utc()))
 }
 
 fn span_section(
@@ -79,160 +78,201 @@ fn span_section(
     ))
 }
 
-pub fn spend_sections(
-    spend: &LatestSourceValue<OpenRouterSpendSource>,
-    clock: Clock,
-) -> [Section; 3] {
-    let now = clock.local();
-    [
-        spend.titled_section("Spend today", |spend_value| {
-            let today = &OpenRouterSpendToday::from(spend_value);
-            SectionBody {
-                caption: Caption::Captioned(
-                    "From OpenRouter analytics; projected at the cost per hour so far.".into(),
-                ),
-                ..span_section(
-                    &today.spend,
-                    now,
-                    [
-                        LabeledValue::new("Daily Warning", Quantity::spend(today.daily_warning))
-                            .level(today.daily_severity),
-                    ],
-                )
-            }
-        }),
-        spend.titled_section("Spend this week", |spend_value| {
-            let week = &OpenRouterSpendThisWeek::from(spend_value);
-            SectionBody {
-                caption: Caption::Captioned(
-                    week.spend
-                        .span
-                        .since
-                        .format(WEEK_HEADING_FORMAT)
-                        .to_string(),
-                ),
-                ..span_section(&week.spend, now, [])
-            }
-        }),
-        spend.titled_section("Spend this month", |spend_value| {
-            let month = &OpenRouterSpendThisMonth::from(spend_value);
-            SectionBody {
-                caption: Caption::Captioned(
-                    month
-                        .spend
-                        .span
-                        .since
-                        .format(MONTH_HEADING_FORMAT)
-                        .to_string(),
-                ),
-                ..span_section(
-                    &month.spend,
-                    now,
-                    [monthly_budget_entry(
-                        &month.budget,
-                        once(month.spend.models.total()).chain(month.spend.projected_cost(now)),
-                    )],
-                )
-            }
-        }),
-    ]
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum CreditSpendSection {
+    Today,
+    ThisWeek,
+    ThisMonth,
 }
 
 pub struct CreditSpend {
-    pub state: ToastingState,
+    pub sections: BTreeMap<CreditSpendSection, SectionNode<CreditSpend>>,
 }
 
-impl CreditSpend {
-    pub fn presence(spend: &LatestSourceValue<OpenRouterSpendSource>) -> Presence {
-        NodeValue::from(spend).presence(|_spend| Presence::Listed)
+impl Default for CreditSpend {
+    fn default() -> Self {
+        Self {
+            sections: BTreeMap::from([
+                (
+                    CreditSpendSection::Today,
+                    SectionNode::<CreditSpend>::listed(
+                        "Spend today",
+                        |_node, input, _config, clock| {
+                            input.spend.section(|reading| {
+                                let now = clock.local();
+                                let today = OpenRouterSpendToday::from(reading);
+                                SectionBody {
+                                    caption: Caption::Captioned(
+                                        "From OpenRouter analytics; projected at the cost per \
+                                         hour so far."
+                                            .into(),
+                                    ),
+                                    ..span_section(
+                                        &today.spend,
+                                        now,
+                                        [LabeledValue::new(
+                                            "Daily Warning",
+                                            Quantity::spend(today.daily_warning),
+                                        )
+                                        .level(today.daily_severity)],
+                                    )
+                                }
+                            })
+                        },
+                    ),
+                ),
+                (
+                    CreditSpendSection::ThisWeek,
+                    SectionNode::<CreditSpend>::listed(
+                        "Spend this week",
+                        |_node, input, _config, clock| {
+                            input.spend.section(|reading| {
+                                let now = clock.local();
+                                let week = OpenRouterSpendThisWeek::from(reading);
+                                SectionBody {
+                                    caption: Caption::Captioned(
+                                        week.spend
+                                            .span
+                                            .since
+                                            .format(WEEK_HEADING_FORMAT)
+                                            .to_string(),
+                                    ),
+                                    ..span_section(&week.spend, now, [])
+                                }
+                            })
+                        },
+                    ),
+                ),
+                (
+                    CreditSpendSection::ThisMonth,
+                    SectionNode::<CreditSpend>::listed(
+                        "Spend this month",
+                        |_node, input, _config, clock| {
+                            input.spend.section(|reading| {
+                                let now = clock.local();
+                                let month = OpenRouterSpendThisMonth::from(reading);
+                                SectionBody {
+                                    caption: Caption::Captioned(
+                                        month
+                                            .spend
+                                            .span
+                                            .since
+                                            .format(MONTH_HEADING_FORMAT)
+                                            .to_string(),
+                                    ),
+                                    ..span_section(
+                                        &month.spend,
+                                        now,
+                                        [monthly_budget_entry(
+                                            &month.budget,
+                                            once(month.spend.models.total())
+                                                .chain(month.spend.projected_cost(now)),
+                                        )],
+                                    )
+                                }
+                            })
+                        },
+                    ),
+                ),
+            ]),
+        }
+    }
+}
+
+fn spend_look(latest: &LatestSourceValue<OpenRouterSpendSource>, clock: Clock) -> StatusLook {
+    StatusLook {
+        severity: latest
+            .get()
+            .map_or(Severity::Normal, |reading| spend_severity(reading, clock)),
+        ..StatusLook::default()
+    }
+}
+
+impl Display for CreditSpend {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(OpenRouterSpendSource::NAME)
+    }
+}
+
+impl Index<CreditSpendSection> for CreditSpend {
+    type Output = SectionNode<CreditSpend>;
+
+    fn index(&self, section: CreditSpendSection) -> &Self::Output {
+        &self.sections[&section]
     }
 }
 
 impl PanelNode for CreditSpend {
-    type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<OpenRouterSpendSource>;
-    type ParentState<'parent> = &'parent GroupState;
+    type ChildKey = CreditSpendSection;
+    type Child = SectionNode<CreditSpend>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = OpenRouterCreditInput<'parent>;
+    type Message = OpenRouterIndicatorMessage;
 
-    fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, NodeStateMessage> {
-        fn value_view<'node>(
-            config: &'node Config,
-            spend: &'node LatestSourceValue<OpenRouterSpendSource>,
-            look: ShownLook,
-        ) -> Element<'node, NodeStateMessage> {
-            NodeValue::from(spend).view(config, |spend| {
-                let today = spend.today.models.total();
-                if today.is_positive() {
-                    panel_figures(&config.theme.font, format!("{} today", spend_text(&today)))
-                        .style(look.text_style())
-                        .into()
-                } else {
-                    Space::new().into()
-                }
-            })
-        }
-
-        fn icon_view<'node>(config: &Config, look: ShownLook) -> Element<'node, NodeStateMessage> {
-            status_glyph(
-                Phosphor::Coins(Weight::Regular).into(),
-                look,
-                config.theme.font.icon_size_px,
-            )
-        }
-
-        let look = StatusLook {
-            severity: from_parent
-                .get()
-                .map_or(Severity::Normal, |spend| spend_severity(spend, clock)),
-            ..StatusLook::default()
-        };
-        let look = self.state.indicator.recovery.shown_look(look, clock);
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| icon_view(config, look))
-                    .value(value_view(config, from_parent, look))
-                    .toggles(self.state.toggles(config, parent_state)),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(icon_view(config, look))
-                .value(value_view(config, from_parent, look))
-                .view(&self.state.indicator, parent_state, config),
-            DrawPlacement::Handle(_) => value_view(config, from_parent, look),
-        }
-    }
-
-    fn update(
-        &mut self,
-        message: NodeStateMessage,
-        _config: &Config,
-        _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message, parent_state)
+    fn child_keys(&self) -> impl Iterator<Item = CreditSpendSection> {
+        self.sections.keys().copied()
     }
 }
 
-impl CardedNode for CreditSpend {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(OpenRouterSpendSource::NAME)
+impl IndicatorNode<OpenRouterCreditGroup> for CreditSpend {
+    fn presence(&self, input: OpenRouterCreditInput<'_>, _clock: Clock) -> Presence {
+        NodeValue::from(input.spend).presence(|_spend| Presence::Listed)
     }
 
-    fn hover_card<'node>(
+    fn icon<'node>(
         &'node self,
+        input: OpenRouterCreditInput<'node>,
+        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        let spend = from_parent;
-        self.gestures(config, from_parent)
-            .hover_card(spend_sections(spend, clock))
+    ) -> Element<'node, OpenRouterIndicatorMessage> {
+        status_glyph(
+            Phosphor::Coins(Weight::Regular).into(),
+            state
+                .recovery
+                .shown_look(spend_look(input.spend, clock), clock),
+            config.theme.font.icon_size_px,
+        )
+    }
+
+    fn value<'node>(
+        &'node self,
+        input: OpenRouterCreditInput<'node>,
+        state: &IndicatorState,
+        config: &'node Config,
+        clock: Clock,
+    ) -> ControlledValue<'node, OpenRouterIndicatorMessage> {
+        let look = state
+            .recovery
+            .shown_look(spend_look(input.spend, clock), clock);
+        ControlledValue::Uncontrolled(NodeValue::from(input.spend).view(config, |spend| {
+            let today = spend.today.models.total();
+            if today.is_positive() {
+                panel_figures(&config.theme.font, format!("{} today", spend_text(&today)))
+                    .style(look.text_style())
+                    .into()
+            } else {
+                Space::new().into()
+            }
+        }))
+    }
+
+    fn reading_changed(
+        &mut self,
+        input: OpenRouterCreditInput<'_>,
+        state: &mut ChildState,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<ChildEvent<OpenRouterIndicatorMessage>> {
+        let Some(reading) = input.spend.get() else {
+            return NodeAction::None;
+        };
+        state.raised(
+            &NodeAlert::quota_pace(spend_severity(reading, clock), reading.quotas(clock.utc())),
+            self.to_string(),
+            config,
+            clock,
+            input.group_state,
+        )
     }
 }

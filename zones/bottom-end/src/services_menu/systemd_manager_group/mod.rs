@@ -1,97 +1,187 @@
-use corredo::engagement::Engagement;
-use sottomano_panel_nodes::group_indicators::node_tree::BusLink;
-use sottomano_surfaces::background_runtime::background_work::source_subscription;
-use sottomano_system_readings::{
-    system_protocol_clients::dbus_desktop_buses::{SessionBus, SystemBus},
-    systemd_units_journal::{
-        boot_timeline::BootTimelineSource, journal_previous_shutdown::LastShutdownSource,
-    },
+use std::{
+    borrow::Cow,
+    fmt::{self, Display, Formatter},
+    ops::Index,
 };
-mod boot_rows;
-mod boot_timeline;
-mod failed_unit_toasts;
-mod failed_units;
-mod group_rows_view;
-mod last_shutdown;
-mod slow_jobs;
 
-use std::borrow::Cow;
-
-use corredo::popovers::{MenuRow, MenuRowContent};
-use iced::{
-    Alignment, Element, Subscription,
-    widget::{Row, row},
-};
+use corredo::popovers::{MenuItem, MenuRowLayout};
+use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction, NodeStateMessage, PanelItem,
-    PanelNode, PinState, ToastingState, WatchSetting,
+    BusLink, CardOffer, ChildEntry, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
+    HeadlineValue, KeyedChildEvent, Liveness, NodeAction, NodeGestures, NodeStateMessage,
+    panel_node::PanelNode,
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
+    background_runtime::{
+        background_work::source_subscription, clock::Clock, terminal_command::TerminalCommand,
+    },
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         IndicatorKey, hover_card_body::shown_hover_card::AlertWatch,
         latest_source_value::LatestSourceValue,
     },
     indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
+    indicator_keys::systemd_indicators::SystemdIndicatorKey,
     notification_toasts::ongoing_toast::OngoingKey,
     shell_theme::{
         engaged_looks::status_glyph,
-        menu_row_metrics::menu_metrics,
         status_look::{Activity, StatusLook},
     },
 };
 use sottomano_system_readings::{
     Source,
-    systemd_units_journal::{SystemdUnitScope, boot_timeline::BootTimeline},
+    system_protocol_clients::dbus_desktop_buses::{ScopeBus, SessionBus, SystemBus},
+    systemd_units_journal::{
+        SystemdUnitScope,
+        boot_timeline::{BootTimeline, BootTimelineSource},
+        failed_units::{FailedUnitRestart, FailedUnits, FailedUnitsSource},
+        journal_previous_shutdown::{LastShutdown, LastShutdownSource},
+        slow_running_jobs::{SlowJobs, SlowJobsSource},
+    },
 };
 use sottomano_toml_config::Config;
 
 use self::{
-    boot_rows::{
-        BootDuration, STARTUP_UNITS_NAME, StartupUnits, boot_duration_severity,
-        startup_units_severity,
-    },
-    failed_units::{FailedUnitsMessage, FailedUnitsRow},
-    last_shutdown::{LastShutdownMessage, LastShutdownRow},
-    slow_jobs::{SlowJobsMessage, SlowJobsRow},
+    boot_indicators::{BootDuration, StartupUnits},
+    failed_units::FailedUnitsIndicator,
+    last_shutdown::LastShutdownIndicator,
+    slow_jobs::SlowJobsIndicator,
 };
 
-fn unit_toast_key(row_name: Cow<'static, str>, unit_name: String) -> OngoingKey {
+mod boot_indicators;
+mod boot_timeline;
+mod failed_unit_toasts;
+mod failed_units;
+mod last_shutdown;
+mod slow_jobs;
+
+fn unit_toast_key(indicator: SystemdIndicatorKey, unit_name: String) -> OngoingKey {
     OngoingKey::SampleDetail {
         indicator: IndicatorKey {
             group: IndicatorGroupKey::sole(IndicatorGroupFamily::SystemdManager),
-            name: row_name,
+            name: Cow::Borrowed(indicator.title()),
         },
         detail: Cow::Owned(unit_name),
     }
 }
 
-pub struct SystemdManagerGroup {
-    pub boot: LatestSourceValue<BootTimelineSource>,
-    pub boot_duration: BootDuration,
-    pub startup_units: StartupUnits,
-    pub slow_system_jobs: SlowJobsRow,
-    pub slow_user_jobs: SlowJobsRow,
-    pub failed_system: FailedUnitsRow,
-    pub failed_user: FailedUnitsRow,
-    pub last_shutdown: LastShutdownRow,
-    pub state: GroupState,
-    pub session_bus: BusLink<SessionBus>,
-    pub system_bus: BusLink<SystemBus>,
+#[derive(Debug, Clone)]
+pub enum SystemdIndicatorMessage {
+    Failed(Result<FailedUnits, <FailedUnitsSource as Source>::SourceError>),
+    SlowJobs(Result<SlowJobs, <SlowJobsSource as Source>::SourceError>),
+    Shutdown(Result<LastShutdown, <LastShutdownSource as Source>::SourceError>),
+    OpenJournal,
+    OpenLog(TerminalCommand),
+    InspectCoredump(TerminalCommand),
+    RestartFailedUnit(FailedUnitRestart),
+    CopyToClipboard(String),
 }
 
 #[derive(Debug, Clone)]
 pub enum SystemdManagerMessage {
     Boot(Result<BootTimeline, <BootTimelineSource as Source>::SourceError>),
-    BootDuration(NodeStateMessage),
-    StartupUnits(NodeStateMessage),
-    SlowSystemJobs(SlowJobsMessage),
-    SlowUserJobs(SlowJobsMessage),
-    FailedSystem(FailedUnitsMessage),
-    FailedUser(FailedUnitsMessage),
-    LastShutdown(LastShutdownMessage),
+    Indicator(KeyedChildEvent<SystemdIndicatorKey, SystemdIndicatorMessage>),
     State(NodeStateMessage),
+}
+
+#[derive(Clone, Copy)]
+pub struct SystemdInput<'parent> {
+    pub boot: &'parent LatestSourceValue<BootTimelineSource>,
+    pub session_bus: &'parent BusLink<SessionBus>,
+    pub system_bus: &'parent BusLink<SystemBus>,
+    pub group_state: &'parent GroupState,
+}
+
+impl SystemdInput<'_> {
+    fn scope_bus(&self, scope: SystemdUnitScope) -> BusLink<ScopeBus> {
+        BusLink::serving_scope(scope, self.session_bus, self.system_bus)
+    }
+}
+
+pub struct SystemdReadings {
+    pub boot: LatestSourceValue<BootTimelineSource>,
+    pub session_bus: BusLink<SessionBus>,
+    pub system_bus: BusLink<SystemBus>,
+}
+
+impl SystemdReadings {
+    const fn input<'group>(&'group self, group_state: &'group GroupState) -> SystemdInput<'group> {
+        SystemdInput {
+            boot: &self.boot,
+            session_bus: &self.session_bus,
+            system_bus: &self.system_bus,
+            group_state,
+        }
+    }
+}
+
+pub struct SystemdManagerGroup {
+    pub readings: SystemdReadings,
+    pub indicators: ChildNodes<SystemdManagerGroup>,
+    pub state: GroupState,
+}
+
+impl Default for SystemdManagerGroup {
+    fn default() -> Self {
+        let state = GroupState::from(IndicatorGroupKey::sole(
+            IndicatorGroupFamily::SystemdManager,
+        ));
+        let indicators = ChildNodes::default()
+            .quiet(
+                &state,
+                SystemdIndicatorKey::BootDuration,
+                BootDuration::default(),
+            )
+            .quiet(
+                &state,
+                SystemdIndicatorKey::StartupUnits,
+                StartupUnits::default(),
+            )
+            .toasting(
+                &state,
+                SystemdIndicatorKey::SlowSystemJobs,
+                AlertWatch::Unwatched,
+                SlowJobsIndicator::from(SystemdUnitScope::SystemWide),
+            )
+            .toasting(
+                &state,
+                SystemdIndicatorKey::SlowUserJobs,
+                AlertWatch::Unwatched,
+                SlowJobsIndicator::from(SystemdUnitScope::UserSession),
+            )
+            .toasting(
+                &state,
+                SystemdIndicatorKey::FailedSystemUnits,
+                AlertWatch::Watched,
+                FailedUnitsIndicator::from(SystemdUnitScope::SystemWide),
+            )
+            .toasting(
+                &state,
+                SystemdIndicatorKey::FailedUserUnits,
+                AlertWatch::Watched,
+                FailedUnitsIndicator::from(SystemdUnitScope::UserSession),
+            )
+            .quiet(
+                &state,
+                SystemdIndicatorKey::LastShutdown,
+                LastShutdownIndicator::default(),
+            );
+        Self {
+            readings: SystemdReadings {
+                boot: LatestSourceValue::default(),
+                session_bus: BusLink::Connecting,
+                system_bus: BusLink::Connecting,
+            },
+            indicators,
+            state,
+        }
+    }
+}
+
+impl From<KeyedChildEvent<SystemdIndicatorKey, SystemdIndicatorMessage>> for SystemdManagerMessage {
+    fn from(event: KeyedChildEvent<SystemdIndicatorKey, SystemdIndicatorMessage>) -> Self {
+        SystemdManagerMessage::Indicator(event)
+    }
 }
 
 impl From<NodeStateMessage> for SystemdManagerMessage {
@@ -100,309 +190,160 @@ impl From<NodeStateMessage> for SystemdManagerMessage {
     }
 }
 
-impl Default for SystemdManagerGroup {
-    fn default() -> Self {
-        let state = GroupState::from(IndicatorGroupKey::sole(
-            IndicatorGroupFamily::SystemdManager,
-        ));
-        let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
-        let failed_units = |scope, name| FailedUnitsRow {
-            scope_bus: BusLink::Connecting,
-            scope,
-            failed: LatestSourceValue::default(),
-            state: ToastingState {
-                indicator: row_state(name),
-                watch: WatchSetting::Unset,
-                default_watch: AlertWatch::Watched,
-            },
-        };
-        let slow_jobs = |scope, name| SlowJobsRow {
-            scope_bus: BusLink::Connecting,
-            scope,
-            jobs: LatestSourceValue::default(),
-            state: ToastingState {
-                indicator: row_state(name),
-                watch: WatchSetting::Unset,
-                default_watch: AlertWatch::Unwatched,
-            },
-        };
-        Self {
-            session_bus: BusLink::Connecting,
-            system_bus: BusLink::Connecting,
-            boot: LatestSourceValue::default(),
-            boot_duration: BootDuration {
-                state: row_state(BootTimelineSource::NAME),
-            },
-            startup_units: StartupUnits {
-                state: row_state(STARTUP_UNITS_NAME),
-            },
-            slow_system_jobs: slow_jobs(SystemdUnitScope::SystemWide, "Slow system jobs"),
-            slow_user_jobs: slow_jobs(SystemdUnitScope::UserSession, "Slow user jobs"),
-            failed_system: failed_units(SystemdUnitScope::SystemWide, "Failed system units"),
-            failed_user: failed_units(SystemdUnitScope::UserSession, "Failed user units"),
-            last_shutdown: LastShutdownRow {
-                shutdown: LatestSourceValue::default(),
-                state: row_state(LastShutdownSource::NAME),
-            },
-            state,
-        }
-    }
-}
+impl Index<SystemdIndicatorKey> for SystemdManagerGroup {
+    type Output = ChildEntry<SystemdManagerGroup>;
 
-impl SystemdManagerGroup {
-    fn icon_view<'node>(&self, config: &Config) -> Element<'node, SystemdManagerMessage> {
-        let look = match self.boot.get() {
-            Some(_) => StatusLook::default(),
-            None => StatusLook {
-                activity: Activity::Pending,
-                ..StatusLook::default()
-            },
-        };
-        status_glyph(
-            Phosphor::Speedometer(Weight::Regular).into(),
-            look,
-            config.theme.font.icon_size_px,
-        )
-    }
-
-    fn forward_to_rows(
-        &mut self,
-        message: &NodeStateMessage,
-        config: &Config,
-        clock: Clock,
-    ) -> NodeAction<SystemdManagerMessage> {
-        NodeAction::Batch(vec![
-            self.boot_duration
-                .update(message.clone(), config, clock, &self.state)
-                .map(SystemdManagerMessage::BootDuration),
-            self.startup_units
-                .update(message.clone(), config, clock, &self.state)
-                .map(SystemdManagerMessage::StartupUnits),
-            self.slow_system_jobs
-                .update(
-                    SlowJobsMessage::State(message.clone()),
-                    config,
-                    clock,
-                    &self.state,
-                )
-                .map(SystemdManagerMessage::SlowSystemJobs),
-            self.slow_user_jobs
-                .update(
-                    SlowJobsMessage::State(message.clone()),
-                    config,
-                    clock,
-                    &self.state,
-                )
-                .map(SystemdManagerMessage::SlowUserJobs),
-            self.failed_system
-                .update(
-                    FailedUnitsMessage::State(message.clone()),
-                    config,
-                    clock,
-                    &self.state,
-                )
-                .map(SystemdManagerMessage::FailedSystem),
-            self.failed_user
-                .update(
-                    FailedUnitsMessage::State(message.clone()),
-                    config,
-                    clock,
-                    &self.state,
-                )
-                .map(SystemdManagerMessage::FailedUser),
-            self.last_shutdown
-                .update(
-                    LastShutdownMessage::State(message.clone()),
-                    config,
-                    clock,
-                    &self.state,
-                )
-                .map(SystemdManagerMessage::LastShutdown),
-        ])
+    fn index(&self, key: SystemdIndicatorKey) -> &Self::Output {
+        &self.indicators[key]
     }
 }
 
 impl PanelNode for SystemdManagerGroup {
+    type ChildKey = SystemdIndicatorKey;
+    type Child = ChildEntry<SystemdManagerGroup>;
+    type ChildMessage = SystemdIndicatorMessage;
+    type ChildInput<'parent> = SystemdInput<'parent>;
     type Message = SystemdManagerMessage;
-    type FromParent<'parent> = ();
-    type ParentState<'parent> = ();
 
-    fn view<'node>(
+    fn child_keys(&self) -> impl Iterator<Item = SystemdIndicatorKey> {
+        self.indicators.entries.keys().copied()
+    }
+}
+
+impl Display for SystemdManagerGroup {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(IndicatorGroupFamily::SystemdManager.title())
+    }
+}
+
+impl SystemdManagerGroup {
+    #[must_use]
+    pub fn rows_view<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        layout: MenuRowLayout,
+    ) -> Vec<MenuItem<'node, SystemdManagerMessage>> {
+        self.indicators.menu_rows(
+            self.readings.input(&self.state),
+            &self.state,
+            config,
+            clock,
+            layout,
+        )
+    }
+
+    #[must_use]
+    pub fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
         placement: DrawPlacement,
-        _from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, SystemdManagerMessage> {
-        match placement {
-            DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config))
-                    .value(Row::new())
-                    .toggles(self.state.toggles(
-                        config,
-                        [
-                            &self.failed_system.state,
-                            &self.failed_user.state,
-                            &self.slow_system_jobs.state,
-                            &self.slow_user_jobs.state,
-                        ],
-                    )),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => Row::with_children(
-                (self.state.pin == PinState::Pinned)
-                    .then(|| {
-                        PanelItem::new(self.view(
-                            config,
-                            clock,
-                            DrawPlacement::Handle(Engagement::default()),
-                            (),
-                            (),
-                        ))
-                        .group_view(&self.state, config)
-                    })
-                    .into_iter()
-                    .chain(self.placed_rows(
-                        config,
-                        clock,
-                        DrawPlacement::PanelItem,
-                        |_row_state, element| element,
-                    )),
-            )
-            .align_y(Alignment::Center)
-            .into(),
-            DrawPlacement::Handle(_) => row![self.icon_view(config)]
-                .align_y(Alignment::Center)
-                .into(),
-        }
+        self.indicators.group_view(
+            GroupHeadline {
+                title: self.to_string(),
+                icon: status_glyph(
+                    Phosphor::Speedometer(Weight::Regular).into(),
+                    match self.readings.boot.get() {
+                        Some(_) => StatusLook::default(),
+                        None => StatusLook {
+                            activity: Activity::Pending,
+                            ..StatusLook::default()
+                        },
+                    },
+                    config.theme.font.icon_size_px,
+                ),
+                value: HeadlineValue::Absent,
+                gestures: NodeGestures::default(),
+            },
+            self.readings.input(&self.state),
+            &self.state,
+            config,
+            clock,
+            placement,
+        )
     }
 
-    fn update(
+    #[must_use]
+    pub fn card(&self, row: &NodeName, config: &Config, clock: Clock) -> CardOffer {
+        self.indicators
+            .named_card(row, self.readings.input(&self.state), config, clock)
+    }
+
+    pub fn update(
         &mut self,
         message: SystemdManagerMessage,
         config: &Config,
         clock: Clock,
-        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<SystemdManagerMessage> {
         match message {
             SystemdManagerMessage::Boot(delivery) => {
-                self.boot.receive(delivery, clock);
-                let Some(timeline) = self.boot.get() else {
-                    return NodeAction::None;
-                };
-                NodeAction::Batch(vec![
-                    self.boot_duration
-                        .state
-                        .observed(boot_duration_severity(timeline), config, clock)
-                        .map(SystemdManagerMessage::BootDuration),
-                    self.startup_units
-                        .state
-                        .observed(startup_units_severity(timeline), config, clock)
-                        .map(SystemdManagerMessage::StartupUnits),
-                ])
+                self.readings.boot.receive(delivery, clock);
+                [
+                    SystemdIndicatorKey::BootDuration,
+                    SystemdIndicatorKey::StartupUnits,
+                ]
+                .into_iter()
+                .map(|key| {
+                    self.indicators.reading_changed(
+                        key,
+                        self.readings.input(&self.state),
+                        config,
+                        clock,
+                    )
+                })
+                .collect()
             }
-            SystemdManagerMessage::BootDuration(message) => self
-                .boot_duration
-                .update(message, config, clock, &self.state)
-                .map(SystemdManagerMessage::BootDuration),
-            SystemdManagerMessage::StartupUnits(message) => self
-                .startup_units
-                .update(message, config, clock, &self.state)
-                .map(SystemdManagerMessage::StartupUnits),
-            SystemdManagerMessage::SlowSystemJobs(message) => self
-                .slow_system_jobs
-                .update(message, config, clock, &self.state)
-                .map(SystemdManagerMessage::SlowSystemJobs),
-            SystemdManagerMessage::SlowUserJobs(message) => self
-                .slow_user_jobs
-                .update(message, config, clock, &self.state)
-                .map(SystemdManagerMessage::SlowUserJobs),
-            SystemdManagerMessage::FailedSystem(message) => self
-                .failed_system
-                .update(message, config, clock, &self.state)
-                .map(SystemdManagerMessage::FailedSystem),
-            SystemdManagerMessage::FailedUser(message) => self
-                .failed_user
-                .update(message, config, clock, &self.state)
-                .map(SystemdManagerMessage::FailedUser),
-            SystemdManagerMessage::LastShutdown(message) => self
-                .last_shutdown
-                .update(message, config, clock, &self.state)
-                .map(SystemdManagerMessage::LastShutdown),
-            SystemdManagerMessage::State(
-                message
-                @ (NodeStateMessage::Restore(_) | NodeStateMessage::BusConnectionChanged(_)),
-            ) => {
-                self.session_bus.adopt(&message);
-                self.system_bus.adopt(&message);
-
-                let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![
-                    restored,
-                    self.forward_to_rows(&message, config, clock),
-                ])
+            SystemdManagerMessage::Indicator(KeyedChildEvent { key, event }) => {
+                self.indicators.update(
+                    key,
+                    event,
+                    self.readings.input(&self.state),
+                    &self.state,
+                    config,
+                    clock,
+                )
             }
             SystemdManagerMessage::State(message) => {
-                self.session_bus.adopt(&message);
-                self.system_bus.adopt(&message);
-
-                let changed = self.state.update(message);
-                NodeAction::Batch(vec![
-                    changed,
-                    self.forward_to_rows(&NodeStateMessage::GroupChanged, config, clock),
-                ])
+                self.readings.session_bus.adopt(&message);
+                self.readings.system_bus.adopt(&message);
+                self.indicators.state_changed(message, &mut self.state)
             }
         }
     }
 
-    fn subscription(
-        &self,
-        config: &Config,
-        _parent_state: Self::ParentState<'_>,
-    ) -> Subscription<SystemdManagerMessage> {
-        let readers_live = [
-            self.state.liveness(),
-            self.boot_duration.state.liveness(&self.state),
-            self.startup_units.state.liveness(&self.state),
-        ]
-        .iter()
-        .any(|liveness| *liveness != Liveness::Closed);
+    fn boot_subscription(&self, config: &Config) -> Subscription<SystemdManagerMessage> {
         let systemd_config = &config.panel_menus.services.systemd;
-        let shared_readings = if readers_live {
-            self.session_bus
-                .subscription(|session_bus| {
-                    self.system_bus.subscription(|system_bus| {
-                        source_subscription(BootTimelineSource {
-                            session_bus,
-                            system_bus,
-                            slow_unit: systemd_config.slow_unit_after,
-                            slower_boot: systemd_config.slower_boot,
-                        })
+        self.readings
+            .session_bus
+            .subscription(|session_bus| {
+                self.readings.system_bus.subscription(|system_bus| {
+                    source_subscription(BootTimelineSource {
+                        session_bus,
+                        system_bus,
+                        slow_unit: systemd_config.slow_unit_after,
+                        slower_boot: systemd_config.slower_boot,
                     })
                 })
-                .map(SystemdManagerMessage::Boot)
-        } else {
-            Subscription::none()
+            })
+            .map(SystemdManagerMessage::Boot)
+    }
+
+    pub fn subscription(&self, config: &Config) -> Subscription<SystemdManagerMessage> {
+        let boot_readers = [
+            SystemdIndicatorKey::BootDuration,
+            SystemdIndicatorKey::StartupUnits,
+        ];
+        let readers_liveness = self.indicators.liveness_among(boot_readers, &self.state);
+        let boot = match self.state.liveness() {
+            Liveness::Closed if readers_liveness == Liveness::Closed => Subscription::none(),
+            Liveness::Closed | Liveness::Open | Liveness::Shown => self.boot_subscription(config),
         };
         Subscription::batch([
-            shared_readings,
-            self.slow_system_jobs
-                .subscription(config, &self.state)
-                .map(SystemdManagerMessage::SlowSystemJobs),
-            self.slow_user_jobs
-                .subscription(config, &self.state)
-                .map(SystemdManagerMessage::SlowUserJobs),
-            self.failed_system
-                .subscription(config, &self.state)
-                .map(SystemdManagerMessage::FailedSystem),
-            self.failed_user
-                .subscription(config, &self.state)
-                .map(SystemdManagerMessage::FailedUser),
-            self.last_shutdown
-                .subscription(config, &self.state)
-                .map(SystemdManagerMessage::LastShutdown),
+            boot,
+            self.indicators
+                .subscription(self.readings.input(&self.state), &self.state, config),
         ])
     }
 }

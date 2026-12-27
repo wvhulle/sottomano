@@ -213,7 +213,7 @@ impl PanelNode for OwnNode {
 }
 
 impl IndicatorNode<TailnetGroup> for OwnNode {
-    fn presence(&self, input: TailnetInput<'_>) -> Presence {
+    fn presence(&self, input: TailnetInput<'_>, _clock: Clock) -> Presence {
         running_presence(input.tailscale)
     }
 

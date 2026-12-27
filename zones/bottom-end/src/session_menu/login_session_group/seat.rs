@@ -144,7 +144,7 @@ impl PanelNode for SeatIndicator {
 }
 
 impl IndicatorNode<LoginSessionGroup> for SeatIndicator {
-    fn presence(&self, input: LoginSessionInput<'_>) -> Presence {
+    fn presence(&self, input: LoginSessionInput<'_>, _clock: Clock) -> Presence {
         input.identity_presence()
     }
 

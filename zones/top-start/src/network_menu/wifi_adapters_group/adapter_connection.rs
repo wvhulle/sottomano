@@ -142,7 +142,7 @@ impl PanelNode for AdapterConnection {
 }
 
 impl IndicatorNode<WifiAdapterGroup> for AdapterConnection {
-    fn presence(&self, input: WifiAdapterInput<'_>) -> Presence {
+    fn presence(&self, input: WifiAdapterInput<'_>, _clock: Clock) -> Presence {
         match input.radio_power {
             RadioPower::On => Presence::Listed,
             RadioPower::Off => Presence::Unlisted,

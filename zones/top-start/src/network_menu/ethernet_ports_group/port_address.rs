@@ -117,7 +117,7 @@ impl PanelNode for PortAddress {
 }
 
 impl IndicatorNode<EthernetPortGroup> for PortAddress {
-    fn presence(&self, input: EthernetPortInput<'_>) -> Presence {
+    fn presence(&self, input: EthernetPortInput<'_>, _clock: Clock) -> Presence {
         match input.port.link_state {
             LinkPhase::Up => Presence::Listed,
             LinkPhase::Switching | LinkPhase::Down => Presence::Unlisted,

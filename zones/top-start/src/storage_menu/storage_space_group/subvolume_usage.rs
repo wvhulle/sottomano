@@ -312,7 +312,7 @@ impl PanelNode for SubvolumeUsageFailure {
 }
 
 impl IndicatorNode<FilesystemCard> for SubvolumeUsageFailure {
-    fn presence(&self, input: FilesystemInput<'_>) -> Presence {
+    fn presence(&self, input: FilesystemInput<'_>, _clock: Clock) -> Presence {
         match input.subvolume_usage.failure() {
             Some(_) => Presence::Listed,
             None => Presence::Unlisted,

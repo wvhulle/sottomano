@@ -114,7 +114,7 @@ impl PanelNode for SunFollow {
 }
 
 impl IndicatorNode<ColorTemperatureGroup> for SunFollow {
-    fn presence(&self, input: ColorTemperatureInput<'_>) -> Presence {
+    fn presence(&self, input: ColorTemperatureInput<'_>, _clock: Clock) -> Presence {
         match input.readings.sun_follow.activity() {
             Some(_) => Presence::Listed,
             None => Presence::Unlisted,

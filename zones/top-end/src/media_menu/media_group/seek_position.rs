@@ -180,7 +180,7 @@ impl PanelNode for SeekPosition {
 }
 
 impl IndicatorNode<PlayerGroup> for SeekPosition {
-    fn presence(&self, input: PlayerInput<'_>) -> Presence {
+    fn presence(&self, input: PlayerInput<'_>, _clock: Clock) -> Presence {
         match seek_offer(&input.readings.media) {
             CommandOffer::Offered => Presence::Listed,
             CommandOffer::NotOffered => Presence::Unlisted,

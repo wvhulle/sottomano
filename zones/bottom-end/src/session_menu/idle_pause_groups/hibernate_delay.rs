@@ -208,7 +208,7 @@ impl PanelNode for SystemHibernateDelay {
 }
 
 impl IndicatorNode<IdlePauseGroups> for SystemHibernateDelay {
-    fn presence(&self, input: &IdleChainState) -> Presence {
+    fn presence(&self, input: &IdleChainState, _clock: Clock) -> Presence {
         match input.system_delay_shown() {
             SystemDelayShown::Shown { .. } => Presence::Listed,
             SystemDelayShown::Hidden => Presence::Unlisted,
@@ -290,7 +290,7 @@ impl PanelNode for HibernateDelayFailure {
 }
 
 impl IndicatorNode<IdlePauseGroups> for HibernateDelayFailure {
-    fn presence(&self, input: &IdleChainState) -> Presence {
+    fn presence(&self, input: &IdleChainState, _clock: Clock) -> Presence {
         match input.delay_failure_shown() {
             DelayFailureShown::Shown(_) => Presence::Listed,
             DelayFailureShown::Hidden => Presence::Unlisted,

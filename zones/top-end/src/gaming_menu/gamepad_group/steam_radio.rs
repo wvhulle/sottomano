@@ -133,7 +133,7 @@ impl PanelNode for SteamRadioSignal {
 }
 
 impl IndicatorNode<ControllerGroup> for SteamRadioSignal {
-    fn presence(&self, input: ControllerInput<'_>) -> Presence {
+    fn presence(&self, input: ControllerInput<'_>, _clock: Clock) -> Presence {
         match SteamRadio::measured(input.link) {
             Some(_) => Presence::Listed,
             None => Presence::Unlisted,

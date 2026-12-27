@@ -162,7 +162,7 @@ impl PanelNode for UsbCableConnection {
 }
 
 impl IndicatorNode<ControllerGroup> for UsbCableConnection {
-    fn presence(&self, input: ControllerInput<'_>) -> Presence {
+    fn presence(&self, input: ControllerInput<'_>, _clock: Clock) -> Presence {
         match input.link.transport.usb_cable_role() {
             Some(_) => Presence::Listed,
             None => Presence::Unlisted,

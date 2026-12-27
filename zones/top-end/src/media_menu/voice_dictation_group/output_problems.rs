@@ -135,7 +135,7 @@ impl PanelNode for OutputProblems {
 }
 
 impl IndicatorNode<VoiceDictationGroup> for OutputProblems {
-    fn presence(&self, _input: &VoiceDictationReadings) -> Presence {
+    fn presence(&self, _input: &VoiceDictationReadings, _clock: Clock) -> Presence {
         match NodeValue::from(&self.problems) {
             NodeValue::Fresh(output) | NodeValue::Stale(output) if output.problems.is_empty() => {
                 Presence::Unlisted

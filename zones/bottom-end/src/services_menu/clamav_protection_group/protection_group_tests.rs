@@ -4,7 +4,9 @@ use protection_status_proxy::{DetectedFile, OpenDetection, SignatureName};
 use sottomano_panel_nodes::group_indicators::node_tree::{
     AlertRecovery, NodeAction, NodeAlerts, Presence,
 };
-use sottomano_surfaces::background_runtime::clock::Clock;
+use sottomano_surfaces::{
+    background_runtime::clock::Clock, indicator_keys::protection_indicators::ProtectionIndicatorKey,
+};
 use sottomano_system_readings::{
     clamav_protection::lazaret_dbus_open_detections::OpenDetections,
     system_protocol_clients::dbus_desktop_buses::BusReadError,
@@ -33,16 +35,17 @@ fn the_group_is_unlisted_while_lazaret_is_absent() {
     let mut protection_group = ClamavProtectionGroup::default();
     let clock = Clock::real();
     protection_group
+        .readings
         .detections
         .receive(Err(BusReadError::Absent), clock);
-    assert_eq!(protection_group.presence(), Presence::Unlisted);
-    protection_group.detections.receive(
+    assert_eq!(protection_group.readings.presence(), Presence::Unlisted);
+    protection_group.readings.detections.receive(
         Ok(OpenDetections {
             detections: Vec::new(),
         }),
         clock,
     );
-    assert_eq!(protection_group.presence(), Presence::Listed);
+    assert_eq!(protection_group.readings.presence(), Presence::Listed);
 }
 
 #[test]
@@ -51,18 +54,19 @@ fn a_detection_toasts_until_it_is_resolved() {
     let config = Config::default();
     let clock = Clock::real();
     let deliver = |protection_group: &mut ClamavProtectionGroup, detections| {
-        protection_group.receive_delivery(
-            ProtectionDelivery::Detections(Ok(OpenDetections { detections })),
+        protection_group.update(
+            ClamavProtectionMessage::Delivered(ProtectionDelivery::Detections(Ok(
+                OpenDetections { detections },
+            ))),
             &config,
             clock,
         )
     };
     let _healthy_start = deliver(&mut protection_group, Vec::new());
     assert_eq!(
-        protection_group
-            .unresolved_detections
+        protection_group.indicators[ProtectionIndicatorKey::UnresolvedDetections]
             .state
-            .indicator
+            .indicator()
             .recovery,
         AlertRecovery::Untroubled
     );
@@ -75,10 +79,9 @@ fn a_detection_toasts_until_it_is_resolved() {
         }],
     );
     assert_eq!(
-        protection_group
-            .unresolved_detections
+        protection_group.indicators[ProtectionIndicatorKey::UnresolvedDetections]
             .state
-            .indicator
+            .indicator()
             .recovery,
         AlertRecovery::Troubled
     );
@@ -92,10 +95,9 @@ fn a_detection_toasts_until_it_is_resolved() {
     let resolved = deliver(&mut protection_group, Vec::new());
     assert!(reported_alerts(resolved).toasts.ongoing_toasts.is_empty());
     assert_eq!(
-        protection_group
-            .unresolved_detections
+        protection_group.indicators[ProtectionIndicatorKey::UnresolvedDetections]
             .state
-            .indicator
+            .indicator()
             .recovery,
         AlertRecovery::Recovered {
             highlighted_until: clock.instant + config.menus.recovery_highlight

@@ -151,7 +151,7 @@ impl PanelNode for ChannelVolume {
 }
 
 impl IndicatorNode<AudioGroup> for ChannelVolume {
-    fn presence(&self, input: AudioInput<'_>) -> Presence {
+    fn presence(&self, input: AudioInput<'_>, _clock: Clock) -> Presence {
         volume_presence(self.kind, input.graph)
     }
 

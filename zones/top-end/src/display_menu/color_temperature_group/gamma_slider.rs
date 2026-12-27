@@ -148,7 +148,7 @@ impl PanelNode for GammaSlider {
 }
 
 impl IndicatorNode<ColorTemperatureGroup> for GammaSlider {
-    fn presence(&self, input: ColorTemperatureInput<'_>) -> Presence {
+    fn presence(&self, input: ColorTemperatureInput<'_>, _clock: Clock) -> Presence {
         gamma_presence(&input.readings.gamma)
     }
 

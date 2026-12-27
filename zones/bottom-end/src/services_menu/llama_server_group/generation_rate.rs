@@ -1,13 +1,14 @@
-use std::borrow::Cow;
-
-use corredo::{
-    popovers::{MenuRow, MenuRowContent},
-    theming::text_color,
+use std::{
+    collections::BTreeMap,
+    convert::Infallible,
+    fmt::{self, Display, Formatter},
+    ops::Index,
 };
-use iced::{Element, widget::Space};
+
+use corredo::{popovers::ControlledValue, theming::text_color};
+use iced::Element;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, PanelItem,
-    PanelNode,
+    IndicatorNode, IndicatorState, Presence, SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -16,117 +17,126 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{SectionBody, dictionary_table, shown_hover_card::HoverCard},
-        latest_source_value::LatestSourceValue,
+        hover_card_body::{SectionBody, dictionary_table},
         value_cells::LabeledValue,
     },
-    indicator_group_key::NodeName,
+    indicator_keys::llama_server_indicators::LlamaServerKey,
     localized_text::localized_quantities::Quantity,
-    shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_figures},
+    shell_theme::themed_text::panel_figures,
 };
-use sottomano_system_readings::ai_usage_spend::llama_server_slots::{
-    DecodeRate, LlamaServer, LlamaServerSource,
+use sottomano_system_readings::{
+    ai_usage_spend::llama_server_slots::DecodeRate, systemd_units_journal::ScopedSystemdUnit,
 };
 use sottomano_toml_config::Config;
 use uom::si::frequency::hertz;
 
-pub struct GenerationRateRow {
-    pub title: String,
-    pub state: IndicatorState,
+use super::{LlamaServerGroup, ServerSwitchPressed, server_readings::LlamaServerReadings};
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum GenerationRateSection {
+    Throughput,
 }
 
-impl PanelNode for GenerationRateRow {
-    type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<LlamaServerSource>;
-    type ParentState<'parent> = &'parent GroupState;
+pub struct GenerationRate {
+    pub title: String,
+    pub unit: ScopedSystemdUnit,
+    pub sections: BTreeMap<GenerationRateSection, SectionNode<GenerationRate>>,
+}
 
-    fn view<'node>(
+impl From<&LlamaServerKey> for GenerationRate {
+    fn from(key: &LlamaServerKey) -> Self {
+        Self {
+            title: key.to_string(),
+            unit: key.unit.clone(),
+            sections: BTreeMap::from([(
+                GenerationRateSection::Throughput,
+                SectionNode::<GenerationRate>::listed(
+                    "Throughput",
+                    |node, input, _config, _clock| {
+                        input.servers[&node.unit].server.section(|server| {
+                            SectionBody::from(dictionary_table(match server.generation_rate {
+                                DecodeRate::Measured(rate) => {
+                                    Some(LabeledValue::new("Decoding", Quantity::token_rate(rate)))
+                                }
+                                DecodeRate::Unmeasured => None,
+                            }))
+                        })
+                    },
+                ),
+            )]),
+        }
+    }
+}
+
+impl Display for GenerationRate {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(&self.title)
+    }
+}
+
+impl Index<GenerationRateSection> for GenerationRate {
+    type Output = SectionNode<GenerationRate>;
+
+    fn index(&self, section: GenerationRateSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for GenerationRate {
+    type ChildKey = GenerationRateSection;
+    type Child = SectionNode<GenerationRate>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = &'parent LlamaServerReadings;
+    type Message = ServerSwitchPressed;
+
+    fn child_keys(&self) -> impl Iterator<Item = GenerationRateSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<LlamaServerGroup> for GenerationRate {
+    fn presence(&self, input: &LlamaServerReadings, _clock: Clock) -> Presence {
+        match input.servers[&self.unit].running_server() {
+            Some(server)
+                if server.busy_slots().next().is_some()
+                    && matches!(server.generation_rate, DecodeRate::Measured(_)) =>
+            {
+                Presence::Listed
+            }
+            Some(_) | None => Presence::Unlisted,
+        }
+    }
+
+    fn icon<'node>(
         &'node self,
+        _input: &'node LlamaServerReadings,
+        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, NodeStateMessage> {
-        fn value_view<'node>(
-            config: &'node Config,
-            server: &'node LlamaServer,
-        ) -> Element<'node, NodeStateMessage> {
-            match server.generation_rate {
-                DecodeRate::Measured(rate) => panel_figures(
+    ) -> Element<'node, ServerSwitchPressed> {
+        IconGlyph::from(Phosphor::Lightning(Weight::Regular))
+            .view(config.theme.font.icon_size_px, text_color)
+    }
+
+    fn value<'node>(
+        &'node self,
+        input: &'node LlamaServerReadings,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> ControlledValue<'node, ServerSwitchPressed> {
+        let Some(server) = input.servers[&self.unit].server.get() else {
+            return ControlledValue::Absent;
+        };
+        match server.generation_rate {
+            DecodeRate::Measured(rate) => ControlledValue::Uncontrolled(
+                panel_figures(
                     &config.theme.font,
                     format!("{:.0} tok/s", rate.token_frequency.get::<hertz>()),
                 )
                 .into(),
-                DecodeRate::Unmeasured => Space::new().into(),
-            }
+            ),
+            DecodeRate::Unmeasured => ControlledValue::Absent,
         }
-
-        fn icon_view<'node>(
-            config: &Config,
-            _server: &LlamaServer,
-        ) -> Element<'node, NodeStateMessage> {
-            IconGlyph::from(Phosphor::Lightning(Weight::Regular))
-                .view(config.theme.font.icon_size_px, text_color)
-        }
-
-        let Some(server) = from_parent.get() else {
-            return Space::new().into();
-        };
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.title.clone())
-                    .icon(move |_engagement| icon_view(config, server))
-                    .value(value_view(config, server))
-                    .toggles(self.state.toggles(config)),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(icon_view(config, server))
-                .value(value_view(config, server))
-                .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => value_view(config, server),
-        }
-    }
-
-    fn update(
-        &mut self,
-        message: NodeStateMessage,
-        _config: &Config,
-        _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message, parent_state)
-    }
-}
-
-impl CardedNode for GenerationRateRow {
-    fn name(&self) -> NodeName {
-        NodeName::Named(Cow::Owned(self.title.clone()))
-    }
-
-    fn hover_card<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        let Some(server) = from_parent.get() else {
-            return self.gestures(config, from_parent).hover_card(Vec::new());
-        };
-        let sections = {
-            match server.generation_rate {
-                DecodeRate::Measured(rate) => {
-                    vec![from_parent.titled_section("Throughput", |_| {
-                        SectionBody::from(dictionary_table([LabeledValue::new(
-                            "Decoding",
-                            Quantity::token_rate(rate),
-                        )]))
-                    })]
-                }
-                DecodeRate::Unmeasured => Vec::new(),
-            }
-        };
-        self.gestures(config, from_parent).hover_card(sections)
     }
 }

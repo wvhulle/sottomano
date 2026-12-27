@@ -242,7 +242,7 @@ impl PanelNode for PowerFlow {
 }
 
 impl IndicatorNode<PowerGroup> for PowerFlow {
-    fn presence(&self, input: PowerInput<'_>) -> Presence {
+    fn presence(&self, input: PowerInput<'_>, _clock: Clock) -> Presence {
         match input.readings.battery.get() {
             Some(_) => Presence::Listed,
             None => Presence::Unlisted,

@@ -116,7 +116,7 @@ impl PanelNode for StopButton {
 }
 
 impl IndicatorNode<PlayerGroup> for StopButton {
-    fn presence(&self, input: PlayerInput<'_>) -> Presence {
+    fn presence(&self, input: PlayerInput<'_>, _clock: Clock) -> Presence {
         match stop_offer(input) {
             CommandOffer::Offered => Presence::Listed,
             CommandOffer::NotOffered => Presence::Unlisted,
@@ -231,7 +231,7 @@ impl PanelNode for QuitButton {
 }
 
 impl IndicatorNode<PlayerGroup> for QuitButton {
-    fn presence(&self, input: PlayerInput<'_>) -> Presence {
+    fn presence(&self, input: PlayerInput<'_>, _clock: Clock) -> Presence {
         match quit_offer(input) {
             CommandOffer::Offered => Presence::Listed,
             CommandOffer::NotOffered => Presence::Unlisted,

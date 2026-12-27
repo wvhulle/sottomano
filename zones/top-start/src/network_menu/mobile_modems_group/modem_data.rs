@@ -91,7 +91,7 @@ impl PanelNode for ModemData {
 }
 
 impl IndicatorNode<MobileModemGroup> for ModemData {
-    fn presence(&self, input: MobileModemInput<'_>) -> Presence {
+    fn presence(&self, input: MobileModemInput<'_>, _clock: Clock) -> Presence {
         match input.modem.traffic {
             BearerTraffic::Counted { .. } => Presence::Listed,
             BearerTraffic::Uncounted => Presence::Unlisted,

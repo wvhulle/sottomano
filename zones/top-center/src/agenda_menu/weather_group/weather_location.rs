@@ -90,7 +90,7 @@ impl PanelNode for WeatherLocation {
 }
 
 impl IndicatorNode<WeatherGroup> for WeatherLocation {
-    fn presence(&self, input: WeatherInput<'_>) -> Presence {
+    fn presence(&self, input: WeatherInput<'_>, _clock: Clock) -> Presence {
         NodeValue::from(input.location).presence(|_| Presence::Unlisted)
     }
 

@@ -1,8 +1,14 @@
-use std::{borrow::Cow, time::SystemTime};
+use std::{
+    collections::BTreeMap,
+    convert::Infallible,
+    fmt::{self, Display, Formatter},
+    ops::Index,
+    time::SystemTime,
+};
 
 use corredo::{
-    popovers::{MenuRow, MenuRowContent},
-    press_actions::MouseGesture,
+    popovers::ControlledValue,
+    press_actions::{MouseGesture, PressAction},
 };
 use iced::{
     Alignment, Element, Subscription,
@@ -12,9 +18,10 @@ use iced::{
 use sottomano_panel_nodes::group_indicators::{
     indicator_drawing::{ReadoutBadge, badged},
     node_tree::{
-        CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, Liveness,
-        NodeAction, NodeGesture, NodeGestures, NodeStateMessage, NodeValue, PanelItem, PanelNode,
-        Presence,
+        ChildEvent, ChildState, GestureResponse, IndicatorNode, IndicatorState, Liveness,
+        NodeAction, NodeGestures, NodeValue, Presence, PressStates, SectionNode,
+        panel_node::PanelNode,
+        press_states::{PressNode, PressOffer},
     },
 };
 use sottomano_surfaces::{
@@ -23,20 +30,14 @@ use sottomano_surfaces::{
     },
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{
-            Caption, Section, SectionBody, SectionContent, headed_table,
-            shown_hover_card::HoverCard,
-        },
+        hover_card_body::{Caption, Section, SectionBody, SectionContent, headed_table},
         keyed_record_table::{ColumnHeading, TableRecord},
         latest_source_value::LatestSourceValue,
         value_cells::ValueCell,
     },
-    indicator_group_key::NodeName,
+    indicator_keys::journal_indicators::JournalIndicatorKey,
     localized_text::localized_time::LocalizedTimeFormat,
-    shell_theme::{
-        alert_recovery::ShownLook, engaged_looks::status_glyph, menu_row_metrics::menu_metrics,
-        status_look::StatusLook,
-    },
+    shell_theme::{engaged_looks::status_glyph, status_look::StatusLook},
 };
 use sottomano_system_readings::{
     Source,
@@ -48,6 +49,7 @@ use sottomano_system_readings::{
 };
 use sottomano_toml_config::Config;
 
+use super::journal_scope_group::{JournalIndicatorMessage, JournalScopeGroup};
 use crate::services_menu::journal_events_group::{oom_kills_in_scope, shown_while_alerting};
 
 fn oom_kill_entry_table_row(oom_kill_entry: &OomKillEntry) -> TableRecord<2> {
@@ -65,9 +67,9 @@ fn oom_kill_entry_table_row(oom_kill_entry: &OomKillEntry) -> TableRecord<2> {
     .level(oom_kill_entry.severity)
 }
 
-pub(super) const OOM_KILL_LOG_GLYPH: Phosphor = Phosphor::Memory(Weight::Regular);
+const OOM_KILL_LOG_GLYPH: Phosphor = Phosphor::Memory(Weight::Regular);
 
-pub(super) fn live_oom_kills(
+fn live_oom_kills(
     entries: &[OomKillEntry],
     unit_scope: SystemdUnitScope,
     now: SystemTime,
@@ -77,7 +79,7 @@ pub(super) fn live_oom_kills(
         .collect()
 }
 
-pub(super) fn oom_kill_log_state(entries: &[OomKillEntry]) -> StatusLook {
+fn oom_kill_log_state(entries: &[OomKillEntry]) -> StatusLook {
     StatusLook {
         severity: entries
             .iter()
@@ -88,11 +90,11 @@ pub(super) fn oom_kill_log_state(entries: &[OomKillEntry]) -> StatusLook {
     }
 }
 
-pub(super) fn oom_kill_log_panel_visibility(entries: &[OomKillEntry]) -> Presence {
+fn oom_kill_log_panel_visibility(entries: &[OomKillEntry]) -> Presence {
     shown_while_alerting(entries.iter().map(|entry| entry.severity))
 }
 
-pub(super) fn oom_kill_log_section(entries: &[OomKillEntry]) -> SectionBody {
+fn oom_kill_log_section(entries: &[OomKillEntry]) -> SectionBody {
     if entries.is_empty() {
         return SectionBody {
             caption: Caption::Uncaptioned,
@@ -113,33 +115,55 @@ pub(super) fn oom_kill_log_section(entries: &[OomKillEntry]) -> SectionBody {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum OomKillLogSection {
+    Entries,
+}
+
 pub struct OomKillLog {
     pub unit_scope: SystemdUnitScope,
     pub entries: LatestSourceValue<OomKillEntriesSource>,
-    pub state: IndicatorState,
+    pub sections: BTreeMap<OomKillLogSection, SectionNode<OomKillLog>>,
+    pub press_states: PressStates<OomKillLog, ()>,
 }
 
-#[derive(Debug, Clone)]
-pub enum OomKillLogMessage {
-    Entries(Result<Vec<OomKillEntry>, <OomKillEntriesSource as Source>::SourceError>),
-    OpenLog(TerminalCommand),
-    State(NodeStateMessage),
-}
-
-impl From<NodeStateMessage> for OomKillLogMessage {
-    fn from(message: NodeStateMessage) -> Self {
-        OomKillLogMessage::State(message)
+impl From<SystemdUnitScope> for OomKillLog {
+    fn from(unit_scope: SystemdUnitScope) -> Self {
+        Self {
+            unit_scope,
+            entries: LatestSourceValue::default(),
+            sections: BTreeMap::from([(
+                OomKillLogSection::Entries,
+                SectionNode::<OomKillLog>::listed(
+                    OomKillEntriesSource::NAME,
+                    |node, (), _config, clock| node.entries_section(clock.wall),
+                ),
+            )]),
+            press_states: PressStates {
+                current: |_node, ()| PressOffer::Offered(()),
+                presses: BTreeMap::from([(
+                    (),
+                    vec![PressNode {
+                        gesture: MouseGesture::LeftClick,
+                        does: TerminalCommand::JOURNAL_PRESS_HINT,
+                        respond: |_node, (), _input, _config| {
+                            GestureResponse::Sends(JournalIndicatorMessage::OpenJournal)
+                        },
+                    }],
+                )]),
+            },
+        }
     }
 }
 
 impl OomKillLog {
-    pub fn presence(&self, now: SystemTime) -> Presence {
+    fn alerting_presence(&self, now: SystemTime) -> Presence {
         NodeValue::from(&self.entries).presence(|entries| {
             oom_kill_log_panel_visibility(&live_oom_kills(entries, self.unit_scope, now))
         })
     }
 
-    pub fn section(&self, now: SystemTime) -> Section {
+    fn entries_section(&self, now: SystemTime) -> Section {
         self.entries
             .section(|entries| oom_kill_log_section(&live_oom_kills(entries, self.unit_scope, now)))
     }
@@ -162,132 +186,143 @@ impl OomKillLog {
             count => ReadoutBadge::Counted(count),
         }
     }
+}
 
-    fn value_view<'node>(&'node self, config: &'node Config) -> Element<'node, OomKillLogMessage> {
-        NodeValue::from(&self.entries).view(config, |_entries| Space::new().into())
+impl Display for OomKillLog {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        JournalIndicatorKey::OomKills.fmt(formatter)
+    }
+}
+
+impl Index<OomKillLogSection> for OomKillLog {
+    type Output = SectionNode<OomKillLog>;
+
+    fn index(&self, section: OomKillLogSection) -> &Self::Output {
+        &self.sections[&section]
     }
 }
 
 impl PanelNode for OomKillLog {
-    type Message = OomKillLogMessage;
-    type FromParent<'parent> = ();
-    type ParentState<'parent> = &'parent GroupState;
+    type ChildKey = OomKillLogSection;
+    type Child = SectionNode<OomKillLog>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = ();
+    type Message = JournalIndicatorMessage;
 
-    fn view<'node>(
+    fn child_keys(&self) -> impl Iterator<Item = OomKillLogSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<JournalScopeGroup> for OomKillLog {
+    fn presence(&self, _input: (), clock: Clock) -> Presence {
+        self.alerting_presence(clock.wall)
+    }
+
+    fn icon<'node>(
         &'node self,
+        _input: (),
+        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
-        placement: DrawPlacement,
-        _from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, OomKillLogMessage> {
-        fn icon_view<'node>(config: &Config, look: ShownLook) -> Element<'node, OomKillLogMessage> {
-            status_glyph(
-                OOM_KILL_LOG_GLYPH.into(),
-                look,
-                config.theme.font.icon_size_px,
-            )
-        }
+    ) -> Element<'node, JournalIndicatorMessage> {
+        status_glyph(
+            OOM_KILL_LOG_GLYPH.into(),
+            state
+                .recovery
+                .shown_look(self.status_look(clock.wall), clock),
+            config.theme.font.icon_size_px,
+        )
+    }
 
-        let look = self
-            .state
-            .recovery
-            .shown_look(self.status_look(clock.wall), clock);
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => self
-                .gestures(config, ())
-                .menu_row(MenuRow::new(
-                    MenuRowContent::new(self.name().to_string())
-                        .icon(move |_engagement| icon_view(config, look))
-                        .value(self.value_view(config))
-                        .toggles(self.state.toggles(config)),
-                ))
-                .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(badged(
-                config,
-                row![icon_view(config, look), self.value_view(config)]
-                    .spacing(config.theme.spacing.item_gap)
-                    .align_y(Alignment::Center)
-                    .into(),
-                self.badge(clock.wall),
-                look,
-            ))
-            .pressed_by(self.gestures(config, ()))
-            .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => self.value_view(config),
-        }
+    fn value<'node>(
+        &'node self,
+        _input: (),
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> ControlledValue<'node, JournalIndicatorMessage> {
+        ControlledValue::Uncontrolled(
+            NodeValue::from(&self.entries).view(config, |_entries| Space::new().into()),
+        )
+    }
+
+    fn pinned_view<'node>(
+        &'node self,
+        input: (),
+        state: &IndicatorState,
+        config: &'node Config,
+        clock: Clock,
+    ) -> Element<'node, JournalIndicatorMessage> {
+        badged(
+            config,
+            row![
+                self.icon(input, state, config, clock),
+                self.value(input, state, config, clock)
+                    .joined(config.theme.spacing.item_gap)
+            ]
+            .spacing(config.theme.spacing.item_gap)
+            .align_y(Alignment::Center)
+            .into(),
+            self.badge(clock.wall),
+            state
+                .recovery
+                .shown_look(self.status_look(clock.wall), clock),
+        )
     }
 
     fn gestures<'node>(
         &'node self,
+        input: (),
         config: &'node Config,
-        _from_parent: Self::FromParent<'node>,
-    ) -> NodeGestures<'node, OomKillLogMessage> {
-        let journal_args = Some(OomKillEntry::follow_log_args());
-        NodeGestures {
-            gestures: journal_args
-                .into_iter()
-                .map(|journalctl_args| NodeGesture {
-                    gesture: MouseGesture::LeftClick,
-                    does: Cow::Borrowed(TerminalCommand::JOURNAL_PRESS_HINT),
-                    response: GestureResponse::Sends(OomKillLogMessage::OpenLog(
-                        TerminalCommand::journal(config, journalctl_args),
-                    )),
-                })
-                .collect(),
-        }
+    ) -> NodeGestures<'node, JournalIndicatorMessage> {
+        self.press_states.offered(self, input, config)
+    }
+
+    fn press_actions(&self) -> Vec<PressAction> {
+        self.press_states.press_actions()
     }
 
     fn update(
         &mut self,
-        message: OomKillLogMessage,
+        message: JournalIndicatorMessage,
+        _input: (),
+        state: &mut ChildState,
         config: &Config,
         clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<OomKillLogMessage> {
+    ) -> NodeAction<ChildEvent<JournalIndicatorMessage>> {
         match message {
-            OomKillLogMessage::Entries(delivery) => {
+            JournalIndicatorMessage::OomKills(delivery) => {
                 self.entries.receive(delivery, clock);
-                let Some(entries) = self.entries.get() else {
-                    return NodeAction::None;
-                };
-                let now = clock.wall;
-                let severity =
-                    oom_kill_log_state(&live_oom_kills(entries, self.unit_scope, now)).severity;
-                self.state.observed(severity, config, clock)
+                match self.entries.get() {
+                    Some(_) => state.indicator_mut().observed(
+                        self.status_look(clock.wall).severity,
+                        config,
+                        clock,
+                    ),
+                    None => NodeAction::None,
+                }
             }
-            OomKillLogMessage::OpenLog(terminal) => terminal.into(),
-            OomKillLogMessage::State(message) => self.state.update(message, parent_state),
+            JournalIndicatorMessage::OpenJournal => {
+                TerminalCommand::journal(config, OomKillEntry::follow_log_args()).into()
+            }
+            JournalIndicatorMessage::KernelMessages(_)
+            | JournalIndicatorMessage::ServiceErrors(_)
+            | JournalIndicatorMessage::Coredumps(_) => NodeAction::None,
         }
     }
 
     fn subscription(
         &self,
+        _input: (),
+        liveness: Liveness,
         _config: &Config,
-        parent_state: Self::ParentState<'_>,
-    ) -> Subscription<OomKillLogMessage> {
-        match self.state.liveness(parent_state) {
+    ) -> Subscription<JournalIndicatorMessage> {
+        match liveness {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Shown => {
-                source_subscription(OomKillEntriesSource).map(OomKillLogMessage::Entries)
+                source_subscription(OomKillEntriesSource).map(JournalIndicatorMessage::OomKills)
             }
         }
-    }
-}
-
-impl CardedNode for OomKillLog {
-    fn name(&self) -> NodeName {
-        NodeName::fixed("OOM kills")
-    }
-
-    fn hover_card<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        self.gestures(config, from_parent)
-            .hover_card([self.section(clock.wall)])
     }
 }

@@ -286,7 +286,7 @@ impl PanelNode for MountedProperty {
 }
 
 impl IndicatorNode<FilesystemCard> for MountedProperty {
-    fn presence(&self, input: FilesystemInput<'_>) -> Presence {
+    fn presence(&self, input: FilesystemInput<'_>, _clock: Clock) -> Presence {
         match input.usage.get().and_then(|usage| self.property.row(usage)) {
             Some(_) => Presence::Listed,
             None => Presence::Unlisted,

@@ -226,7 +226,7 @@ impl PanelNode for TrackLyricLine {
 }
 
 impl IndicatorNode<PlayerGroup> for TrackLyricLine {
-    fn presence(&self, input: PlayerInput<'_>) -> Presence {
+    fn presence(&self, input: PlayerInput<'_>, _clock: Clock) -> Presence {
         match &input.readings.lyrics {
             TrackLyricsLookup::Queried { lyrics, .. }
                 if input.readings.media.get().is_some() && !lyrics.awaits_first_value() =>

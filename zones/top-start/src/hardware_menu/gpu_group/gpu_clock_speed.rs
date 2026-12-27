@@ -184,7 +184,7 @@ impl PanelNode for GpuCoreClock {
 }
 
 impl IndicatorNode<GpuCard> for GpuCoreClock {
-    fn presence(&self, input: GpuInput<'_>) -> Presence {
+    fn presence(&self, input: GpuInput<'_>, _clock: Clock) -> Presence {
         match input.device.clock_label() {
             Some(_) => Presence::Listed,
             None => Presence::Unlisted,

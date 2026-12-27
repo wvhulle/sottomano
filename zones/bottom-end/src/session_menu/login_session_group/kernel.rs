@@ -122,7 +122,7 @@ impl PanelNode for KernelIndicator {
 }
 
 impl IndicatorNode<LoginSessionGroup> for KernelIndicator {
-    fn presence(&self, _input: LoginSessionInput<'_>) -> Presence {
+    fn presence(&self, _input: LoginSessionInput<'_>, _clock: Clock) -> Presence {
         match self.system.get() {
             Some(_) => Presence::Listed,
             None => Presence::Unlisted,

@@ -42,7 +42,7 @@ use super::{
     reconciled_rows::reconciled_rows,
 };
 use crate::{
-    services_menu::ci_runs_group::discovered_systemd_services::{
+    services_menu::discovered_systemd_services::{
         DiscoveredSystemdServices, ScopedServiceCommands,
     },
     virtualization_menu::engine_containers::EngineSourceValue,

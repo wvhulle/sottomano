@@ -1,187 +1,158 @@
-use std::borrow::Cow;
-
-use corredo::{
-    popovers::{MenuRow, MenuRowContent},
-    press_actions::MouseGesture,
+use std::{
+    collections::BTreeMap,
+    convert::Infallible,
+    fmt::{self, Display, Formatter},
+    ops::Index,
 };
-use iced::{Element, Subscription};
+
+use corredo::{popovers::ControlledValue, press_actions::PressAction};
+use iced::Element;
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{
-        CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeGesture,
-        NodeGestures, NodeStateMessage, PanelItem, PanelNode, Presence,
+        IndicatorNode, IndicatorState, NodeGestures, Presence, PressStates, SectionNode,
+        panel_node::PanelNode, press_states::PressOffer,
     },
-    toggle_control::SwitchPosition,
-    unit_switch::{ServiceReadiness, UnitSwitch, UnitSwitchMessage, unit_switch_response},
+    unit_switch::unit_switch_response,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    glyph_icons::phosphor::Weight,
-    hover_cards::hover_card_body::shown_hover_card::HoverCard,
-    indicator_group_key::NodeName,
-    shell_theme::{
-        engaged_looks::status_glyph, menu_row_metrics::menu_metrics, status_look::StatusLook,
+    indicator_keys::llama_server_indicators::LlamaServerKey,
+    shell_theme::{engaged_looks::status_glyph, status_look::StatusLook},
+};
+use sottomano_system_readings::{
+    Source,
+    systemd_units_journal::{
+        ScopedSystemdUnit,
+        unit_active_state::{UnitActiveStateSource, UnitActivity},
     },
 };
 use sottomano_toml_config::Config;
 
-#[derive(Clone, Copy)]
-pub struct ServerSwitchFromParent {
-    pub readiness: ServiceReadiness,
+use super::{
+    LlamaServerGroup, ServerSwitchPressed,
+    server_readings::{LlamaServerReadings, SERVER_SWITCH},
+};
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum ServerSwitchSection {
+    Service,
 }
 
-pub struct ServerSwitchRow {
-    pub switch: UnitSwitch,
-    pub state: IndicatorState,
+pub struct ServerSwitch {
+    pub title: String,
+    pub unit: ScopedSystemdUnit,
+    pub sections: BTreeMap<ServerSwitchSection, SectionNode<ServerSwitch>>,
+    pub press_states: PressStates<ServerSwitch, UnitActivity>,
 }
 
-#[derive(Debug, Clone)]
-pub enum ServerSwitchMessage {
-    Switch(UnitSwitchMessage),
-    Pressed,
-    State(NodeStateMessage),
-}
-
-impl From<NodeStateMessage> for ServerSwitchMessage {
-    fn from(message: NodeStateMessage) -> Self {
-        ServerSwitchMessage::State(message)
+impl From<&LlamaServerKey> for ServerSwitch {
+    fn from(key: &LlamaServerKey) -> Self {
+        Self {
+            title: key.to_string(),
+            unit: key.unit.clone(),
+            sections: BTreeMap::from([(
+                ServerSwitchSection::Service,
+                SectionNode::<ServerSwitch>::listed(
+                    UnitActiveStateSource::NAME,
+                    |node, input, _config, _clock| {
+                        let reading = &input.servers[&node.unit];
+                        reading.switch.section(reading.readiness())
+                    },
+                ),
+            )]),
+            press_states: PressStates::<ServerSwitch, UnitActivity>::unit_switched(
+                |node, input| match input.servers[&node.unit].switch.activity() {
+                    Some(activity) => PressOffer::Offered(activity),
+                    None => PressOffer::Unoffered,
+                },
+                SERVER_SWITCH.presses,
+                |_node, activity, _input, _config| {
+                    unit_switch_response(activity, ServerSwitchPressed)
+                },
+            ),
+        }
     }
 }
 
-impl ServerSwitchRow {
-    pub fn presence(&self) -> Presence {
-        match self.switch.activity() {
+impl Display for ServerSwitch {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(&self.title)
+    }
+}
+
+impl Index<ServerSwitchSection> for ServerSwitch {
+    type Output = SectionNode<ServerSwitch>;
+
+    fn index(&self, section: ServerSwitchSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for ServerSwitch {
+    type ChildKey = ServerSwitchSection;
+    type Child = SectionNode<ServerSwitch>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = &'parent LlamaServerReadings;
+    type Message = ServerSwitchPressed;
+
+    fn child_keys(&self) -> impl Iterator<Item = ServerSwitchSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<LlamaServerGroup> for ServerSwitch {
+    fn presence(&self, input: &LlamaServerReadings, _clock: Clock) -> Presence {
+        match input.servers[&self.unit].switch.activity() {
             Some(_) => Presence::Listed,
             None => Presence::Unlisted,
         }
     }
 
-    fn icon_view<'node>(
-        &self,
-        config: &Config,
-        readiness: ServiceReadiness,
-    ) -> Element<'node, ServerSwitchMessage> {
-        let look = self
+    fn icon<'node>(
+        &'node self,
+        input: &'node LlamaServerReadings,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> Element<'node, ServerSwitchPressed> {
+        let reading = &input.servers[&self.unit];
+        let look = reading
             .switch
-            .switch_indicator(readiness)
+            .switch_indicator(reading.readiness())
             .map_or_else(StatusLook::default, |indicator| {
                 indicator.shown_status_look()
             });
         status_glyph(
-            self.switch.face.icon.with_weight(Weight::Regular).into(),
+            reading.switch.face.icon.into(),
             look,
             config.theme.font.icon_size_px,
         )
     }
 
-    fn value_view<'node>(
+    fn value<'node>(
         &'node self,
-        config: &'node Config,
-        input: ServerSwitchFromParent,
-    ) -> Element<'node, ServerSwitchMessage> {
-        self.gestures(config, input).power_glyph().view(config)
-    }
-}
-
-impl PanelNode for ServerSwitchRow {
-    type Message = ServerSwitchMessage;
-    type FromParent<'parent> = ServerSwitchFromParent;
-    type ParentState<'parent> = &'parent GroupState;
-
-    fn view<'node>(
-        &'node self,
+        input: &'node LlamaServerReadings,
+        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, ServerSwitchMessage> {
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => self
-                .gestures(config, from_parent)
-                .menu_row(MenuRow::new(
-                    MenuRowContent::new(self.name().to_string())
-                        .icon(move |_engagement| self.icon_view(config, from_parent.readiness))
-                        .value(self.value_view(config, from_parent))
-                        .toggles(self.state.toggles(config)),
-                ))
-                .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => {
-                PanelItem::new(self.icon_view(config, from_parent.readiness))
-                    .value(self.value_view(config, from_parent))
-                    .pressed_by(self.gestures(config, from_parent))
-                    .view(&self.state, parent_state, config)
-            }
-            DrawPlacement::Handle(_) => self.value_view(config, from_parent),
-        }
+    ) -> ControlledValue<'node, ServerSwitchPressed> {
+        ControlledValue::Uncontrolled(
+            self.press_states
+                .offered(self, input, config)
+                .power_glyph()
+                .view(config),
+        )
     }
 
     fn gestures<'node>(
         &'node self,
-        _config: &'node Config,
-        _from_parent: Self::FromParent<'node>,
-    ) -> NodeGestures<'node, ServerSwitchMessage> {
-        let Some(activity) = self.switch.activity() else {
-            return NodeGestures::default();
-        };
-        let position = SwitchPosition::from(activity);
-        let presses = self.switch.face.presses;
-        NodeGestures {
-            gestures: vec![NodeGesture {
-                gesture: MouseGesture::LeftClick,
-                does: Cow::Borrowed(match position {
-                    SwitchPosition::On => presses.turning_off,
-                    SwitchPosition::Off => presses.turning_on,
-                }),
-                response: unit_switch_response(activity, ServerSwitchMessage::Pressed),
-            }],
-        }
-    }
-
-    fn update(
-        &mut self,
-        message: ServerSwitchMessage,
-        _config: &Config,
-        clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<ServerSwitchMessage> {
-        match message {
-            ServerSwitchMessage::Switch(message) => self
-                .switch
-                .update(message, clock)
-                .map(ServerSwitchMessage::Switch)
-                .into(),
-            ServerSwitchMessage::Pressed => {
-                self.switch.press().map(ServerSwitchMessage::Switch).into()
-            }
-            ServerSwitchMessage::State(message) => {
-                self.switch.adopt_buses(&message);
-                self.state.update(message, parent_state)
-            }
-        }
-    }
-
-    fn subscription(
-        &self,
-        _config: &Config,
-        _parent_state: Self::ParentState<'_>,
-    ) -> Subscription<ServerSwitchMessage> {
-        self.switch.subscription().map(ServerSwitchMessage::Switch)
-    }
-}
-
-impl CardedNode for ServerSwitchRow {
-    fn name(&self) -> NodeName {
-        NodeName::Named(self.switch.face.name.clone())
-    }
-
-    fn hover_card<'node>(
-        &'node self,
+        input: &'node LlamaServerReadings,
         config: &'node Config,
-        _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        self.gestures(config, from_parent)
-            .hover_card([self.switch.section(from_parent.readiness)])
+    ) -> NodeGestures<'node, ServerSwitchPressed> {
+        self.press_states.offered(self, input, config)
+    }
+
+    fn press_actions(&self) -> Vec<PressAction> {
+        self.press_states.press_actions()
     }
 }

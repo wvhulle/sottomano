@@ -1,8 +1,14 @@
-use std::{borrow::Cow, time::SystemTime};
+use std::{
+    collections::BTreeMap,
+    convert::Infallible,
+    fmt::{self, Display, Formatter},
+    ops::Index,
+    time::SystemTime,
+};
 
 use corredo::{
-    popovers::{MenuRow, MenuRowContent},
-    press_actions::MouseGesture,
+    popovers::ControlledValue,
+    press_actions::{MouseGesture, PressAction},
 };
 use iced::{
     Alignment, Element, Subscription,
@@ -12,9 +18,10 @@ use iced::{
 use sottomano_panel_nodes::group_indicators::{
     indicator_drawing::{ReadoutBadge, badged},
     node_tree::{
-        CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, Liveness,
-        NodeAction, NodeGesture, NodeGestures, NodeStateMessage, NodeValue, PanelItem, PanelNode,
-        Presence,
+        ChildEvent, ChildState, GestureResponse, IndicatorNode, IndicatorState, Liveness,
+        NodeAction, NodeGestures, NodeValue, Presence, PressStates, SectionNode,
+        panel_node::PanelNode,
+        press_states::{PressNode, PressOffer},
     },
 };
 use sottomano_surfaces::{
@@ -23,20 +30,14 @@ use sottomano_surfaces::{
     },
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{
-            Caption, Section, SectionBody, SectionContent, headed_table,
-            shown_hover_card::HoverCard,
-        },
+        hover_card_body::{Caption, Section, SectionBody, SectionContent, headed_table},
         keyed_record_table::{ColumnHeading, TableRecord},
         latest_source_value::LatestSourceValue,
         value_cells::ValueCell,
     },
-    indicator_group_key::NodeName,
+    indicator_keys::journal_indicators::JournalIndicatorKey,
     localized_text::localized_time::LocalizedTimeFormat,
-    shell_theme::{
-        alert_recovery::ShownLook, engaged_looks::status_glyph, menu_row_metrics::menu_metrics,
-        status_look::StatusLook,
-    },
+    shell_theme::{engaged_looks::status_glyph, status_look::StatusLook},
 };
 use sottomano_system_readings::{
     Source,
@@ -48,6 +49,7 @@ use sottomano_system_readings::{
 };
 use sottomano_toml_config::Config;
 
+use super::journal_scope_group::{JournalIndicatorMessage, JournalScopeGroup};
 use crate::services_menu::journal_events_group::{coredumps_in_scope, shown_while_alerting};
 
 fn coredump_entry_table_row(coredump_entry: &CoredumpEntry) -> TableRecord<4> {
@@ -69,9 +71,9 @@ fn coredump_entry_table_row(coredump_entry: &CoredumpEntry) -> TableRecord<4> {
     .level(coredump_entry.severity)
 }
 
-pub(super) const COREDUMP_LOG_GLYPH: Phosphor = Phosphor::Bug(Weight::Regular);
+const COREDUMP_LOG_GLYPH: Phosphor = Phosphor::Bug(Weight::Regular);
 
-pub(super) fn live_coredumps(
+fn live_coredumps(
     entries: &[CoredumpEntry],
     unit_scope: SystemdUnitScope,
     now: SystemTime,
@@ -81,7 +83,7 @@ pub(super) fn live_coredumps(
         .collect()
 }
 
-pub(super) fn coredump_log_state(entries: &[CoredumpEntry]) -> StatusLook {
+fn coredump_log_state(entries: &[CoredumpEntry]) -> StatusLook {
     StatusLook {
         severity: entries
             .iter()
@@ -92,11 +94,11 @@ pub(super) fn coredump_log_state(entries: &[CoredumpEntry]) -> StatusLook {
     }
 }
 
-pub(super) fn coredump_log_panel_visibility(entries: &[CoredumpEntry]) -> Presence {
+fn coredump_log_panel_visibility(entries: &[CoredumpEntry]) -> Presence {
     shown_while_alerting(entries.iter().map(|entry| entry.severity))
 }
 
-pub(super) fn coredump_log_section(entries: &[CoredumpEntry]) -> SectionBody {
+fn coredump_log_section(entries: &[CoredumpEntry]) -> SectionBody {
     if entries.is_empty() {
         return SectionBody {
             caption: Caption::Uncaptioned,
@@ -119,33 +121,55 @@ pub(super) fn coredump_log_section(entries: &[CoredumpEntry]) -> SectionBody {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum CoredumpLogSection {
+    Entries,
+}
+
 pub struct CoredumpLog {
     pub unit_scope: SystemdUnitScope,
     pub entries: LatestSourceValue<CoredumpEntriesSource>,
-    pub state: IndicatorState,
+    pub sections: BTreeMap<CoredumpLogSection, SectionNode<CoredumpLog>>,
+    pub press_states: PressStates<CoredumpLog, ()>,
 }
 
-#[derive(Debug, Clone)]
-pub enum CoredumpLogMessage {
-    Entries(Result<Vec<CoredumpEntry>, <CoredumpEntriesSource as Source>::SourceError>),
-    OpenLog(TerminalCommand),
-    State(NodeStateMessage),
-}
-
-impl From<NodeStateMessage> for CoredumpLogMessage {
-    fn from(message: NodeStateMessage) -> Self {
-        CoredumpLogMessage::State(message)
+impl From<SystemdUnitScope> for CoredumpLog {
+    fn from(unit_scope: SystemdUnitScope) -> Self {
+        Self {
+            unit_scope,
+            entries: LatestSourceValue::default(),
+            sections: BTreeMap::from([(
+                CoredumpLogSection::Entries,
+                SectionNode::<CoredumpLog>::listed(
+                    CoredumpEntriesSource::NAME,
+                    |node, (), _config, clock| node.entries_section(clock.wall),
+                ),
+            )]),
+            press_states: PressStates {
+                current: |_node, ()| PressOffer::Offered(()),
+                presses: BTreeMap::from([(
+                    (),
+                    vec![PressNode {
+                        gesture: MouseGesture::LeftClick,
+                        does: TerminalCommand::JOURNAL_PRESS_HINT,
+                        respond: |_node, (), _input, _config| {
+                            GestureResponse::Sends(JournalIndicatorMessage::OpenJournal)
+                        },
+                    }],
+                )]),
+            },
+        }
     }
 }
 
 impl CoredumpLog {
-    pub fn presence(&self, now: SystemTime) -> Presence {
+    fn alerting_presence(&self, now: SystemTime) -> Presence {
         NodeValue::from(&self.entries).presence(|entries| {
             coredump_log_panel_visibility(&live_coredumps(entries, self.unit_scope, now))
         })
     }
 
-    pub fn section(&self, now: SystemTime) -> Section {
+    fn entries_section(&self, now: SystemTime) -> Section {
         self.entries
             .section(|entries| coredump_log_section(&live_coredumps(entries, self.unit_scope, now)))
     }
@@ -168,135 +192,143 @@ impl CoredumpLog {
             count => ReadoutBadge::Counted(count),
         }
     }
+}
 
-    fn value_view<'node>(&'node self, config: &'node Config) -> Element<'node, CoredumpLogMessage> {
-        NodeValue::from(&self.entries).view(config, |_entries| Space::new().into())
+impl Display for CoredumpLog {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        JournalIndicatorKey::Coredumps.fmt(formatter)
+    }
+}
+
+impl Index<CoredumpLogSection> for CoredumpLog {
+    type Output = SectionNode<CoredumpLog>;
+
+    fn index(&self, section: CoredumpLogSection) -> &Self::Output {
+        &self.sections[&section]
     }
 }
 
 impl PanelNode for CoredumpLog {
-    type Message = CoredumpLogMessage;
-    type FromParent<'parent> = ();
-    type ParentState<'parent> = &'parent GroupState;
+    type ChildKey = CoredumpLogSection;
+    type Child = SectionNode<CoredumpLog>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = ();
+    type Message = JournalIndicatorMessage;
 
-    fn view<'node>(
+    fn child_keys(&self) -> impl Iterator<Item = CoredumpLogSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<JournalScopeGroup> for CoredumpLog {
+    fn presence(&self, _input: (), clock: Clock) -> Presence {
+        self.alerting_presence(clock.wall)
+    }
+
+    fn icon<'node>(
         &'node self,
+        _input: (),
+        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
-        placement: DrawPlacement,
-        _from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, CoredumpLogMessage> {
-        fn icon_view<'node>(
-            config: &Config,
-            look: ShownLook,
-        ) -> Element<'node, CoredumpLogMessage> {
-            status_glyph(
-                COREDUMP_LOG_GLYPH.into(),
-                look,
-                config.theme.font.icon_size_px,
-            )
-        }
+    ) -> Element<'node, JournalIndicatorMessage> {
+        status_glyph(
+            COREDUMP_LOG_GLYPH.into(),
+            state
+                .recovery
+                .shown_look(self.status_look(clock.wall), clock),
+            config.theme.font.icon_size_px,
+        )
+    }
 
-        let look = self
-            .state
-            .recovery
-            .shown_look(self.status_look(clock.wall), clock);
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => self
-                .gestures(config, ())
-                .menu_row(MenuRow::new(
-                    MenuRowContent::new(self.name().to_string())
-                        .icon(move |_engagement| icon_view(config, look))
-                        .value(self.value_view(config))
-                        .toggles(self.state.toggles(config)),
-                ))
-                .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(badged(
-                config,
-                row![icon_view(config, look), self.value_view(config)]
-                    .spacing(config.theme.spacing.item_gap)
-                    .align_y(Alignment::Center)
-                    .into(),
-                self.badge(clock.wall),
-                look,
-            ))
-            .pressed_by(self.gestures(config, ()))
-            .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => self.value_view(config),
-        }
+    fn value<'node>(
+        &'node self,
+        _input: (),
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> ControlledValue<'node, JournalIndicatorMessage> {
+        ControlledValue::Uncontrolled(
+            NodeValue::from(&self.entries).view(config, |_entries| Space::new().into()),
+        )
+    }
+
+    fn pinned_view<'node>(
+        &'node self,
+        input: (),
+        state: &IndicatorState,
+        config: &'node Config,
+        clock: Clock,
+    ) -> Element<'node, JournalIndicatorMessage> {
+        badged(
+            config,
+            row![
+                self.icon(input, state, config, clock),
+                self.value(input, state, config, clock)
+                    .joined(config.theme.spacing.item_gap)
+            ]
+            .spacing(config.theme.spacing.item_gap)
+            .align_y(Alignment::Center)
+            .into(),
+            self.badge(clock.wall),
+            state
+                .recovery
+                .shown_look(self.status_look(clock.wall), clock),
+        )
     }
 
     fn gestures<'node>(
         &'node self,
+        input: (),
         config: &'node Config,
-        _from_parent: Self::FromParent<'node>,
-    ) -> NodeGestures<'node, CoredumpLogMessage> {
-        let journal_args = Some(CoredumpEntry::follow_log_args());
-        NodeGestures {
-            gestures: journal_args
-                .into_iter()
-                .map(|journalctl_args| NodeGesture {
-                    gesture: MouseGesture::LeftClick,
-                    does: Cow::Borrowed(TerminalCommand::JOURNAL_PRESS_HINT),
-                    response: GestureResponse::Sends(CoredumpLogMessage::OpenLog(
-                        TerminalCommand::journal(config, journalctl_args),
-                    )),
-                })
-                .collect(),
-        }
+    ) -> NodeGestures<'node, JournalIndicatorMessage> {
+        self.press_states.offered(self, input, config)
+    }
+
+    fn press_actions(&self) -> Vec<PressAction> {
+        self.press_states.press_actions()
     }
 
     fn update(
         &mut self,
-        message: CoredumpLogMessage,
+        message: JournalIndicatorMessage,
+        _input: (),
+        state: &mut ChildState,
         config: &Config,
         clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<CoredumpLogMessage> {
+    ) -> NodeAction<ChildEvent<JournalIndicatorMessage>> {
         match message {
-            CoredumpLogMessage::Entries(delivery) => {
+            JournalIndicatorMessage::Coredumps(delivery) => {
                 self.entries.receive(delivery, clock);
-                let Some(entries) = self.entries.get() else {
-                    return NodeAction::None;
-                };
-                let now = clock.wall;
-                let severity =
-                    coredump_log_state(&live_coredumps(entries, self.unit_scope, now)).severity;
-                self.state.observed(severity, config, clock)
+                match self.entries.get() {
+                    Some(_) => state.indicator_mut().observed(
+                        self.status_look(clock.wall).severity,
+                        config,
+                        clock,
+                    ),
+                    None => NodeAction::None,
+                }
             }
-            CoredumpLogMessage::OpenLog(terminal) => terminal.into(),
-            CoredumpLogMessage::State(message) => self.state.update(message, parent_state),
+            JournalIndicatorMessage::OpenJournal => {
+                TerminalCommand::journal(config, CoredumpEntry::follow_log_args()).into()
+            }
+            JournalIndicatorMessage::KernelMessages(_)
+            | JournalIndicatorMessage::ServiceErrors(_)
+            | JournalIndicatorMessage::OomKills(_) => NodeAction::None,
         }
     }
 
     fn subscription(
         &self,
+        _input: (),
+        liveness: Liveness,
         _config: &Config,
-        parent_state: Self::ParentState<'_>,
-    ) -> Subscription<CoredumpLogMessage> {
-        match self.state.liveness(parent_state) {
+    ) -> Subscription<JournalIndicatorMessage> {
+        match liveness {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Shown => {
-                source_subscription(CoredumpEntriesSource).map(CoredumpLogMessage::Entries)
+                source_subscription(CoredumpEntriesSource).map(JournalIndicatorMessage::Coredumps)
             }
         }
-    }
-}
-
-impl CardedNode for CoredumpLog {
-    fn name(&self) -> NodeName {
-        NodeName::fixed("Coredumps")
-    }
-
-    fn hover_card<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        self.gestures(config, from_parent)
-            .hover_card([self.section(clock.wall)])
     }
 }

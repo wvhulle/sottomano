@@ -223,7 +223,7 @@ impl PanelNode for EstimateAccuracy {
 }
 
 impl IndicatorNode<LocationGroup> for EstimateAccuracy {
-    fn presence(&self, input: &LatestSourceValue<LocationUpdateSource>) -> Presence {
+    fn presence(&self, input: &LatestSourceValue<LocationUpdateSource>, _clock: Clock) -> Presence {
         NodeValue::from(input)
             .unlisted_while_missing()
             .presence(|fix| match fix.fix.origin {

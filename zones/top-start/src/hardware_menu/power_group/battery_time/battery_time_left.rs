@@ -135,7 +135,7 @@ impl PanelNode for BatteryTimeLeft {
 }
 
 impl IndicatorNode<PowerGroup> for BatteryTimeLeft {
-    fn presence(&self, input: PowerInput<'_>) -> Presence {
+    fn presence(&self, input: PowerInput<'_>, _clock: Clock) -> Presence {
         match battery_time(input.readings) {
             Some(_) => Presence::Listed,
             None => Presence::Unlisted,

@@ -169,7 +169,7 @@ impl PanelNode for GpuTemperature {
 }
 
 impl IndicatorNode<GpuCard> for GpuTemperature {
-    fn presence(&self, input: GpuInput<'_>) -> Presence {
+    fn presence(&self, input: GpuInput<'_>, _clock: Clock) -> Presence {
         match input.device.temperature_label() {
             Some(_) => Presence::Listed,
             None => Presence::Unlisted,

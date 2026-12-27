@@ -240,7 +240,7 @@ impl PanelNode for DirectionThroughput {
 }
 
 impl IndicatorNode<ReachabilityGroup> for DirectionThroughput {
-    fn presence(&self, input: ReachabilityInput<'_>) -> Presence {
+    fn presence(&self, input: ReachabilityInput<'_>, _clock: Clock) -> Presence {
         self.reading(input.throughput)
             .presence(|_| Presence::Listed)
     }

@@ -1,80 +1,154 @@
-use std::marker::PhantomData;
-
-use corredo::engagement::Engagement;
-use sottomano_panel_nodes::group_indicators::node_tree::{
-    BusLink, CardedNode, NodeValue, ToastingState, WatchSetting,
+use std::{
+    fmt::{self, Display, Formatter},
+    ops::Index,
 };
-use sottomano_surfaces::{
-    background_runtime::background_work::source_subscription,
-    hover_cards::hover_card_body::shown_hover_card::{AlertWatch, HoverCard},
-};
-use sottomano_system_readings::ai_usage_spend::copilot_usage::{
-    CopilotCcusageSource, CopilotFreeSource, CopilotMeteredSource,
-};
-
-use self::cli_spend::copilot_ccusage_panel_visibility;
-mod cli_spend;
-mod free_quota;
-mod metered_quota;
-mod most_used_model;
 
 use corredo::{
-    popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowLayout},
+    popovers::{MenuItem, MenuRowLayout},
     theming::text_color,
 };
-use iced::{
-    Alignment, Element, Subscription,
-    widget::{Row, row},
-};
+use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction, NodeStateMessage, PanelItem,
-    PanelNode, PinState, Presence,
+    BusLink, CardOffer, ChildEntry, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
+    KeyedChildEvent, Liveness, NodeAction, NodeGestures, NodeStateMessage, Presence,
+    panel_node::PanelNode,
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
+    background_runtime::{background_work::source_subscription, clock::Clock},
     glyph_icons::{icon_glyph::IconGlyph, simple_icons::SimpleIcon},
-    hover_cards::latest_source_value::LatestSourceValue,
+    hover_cards::{
+        hover_card_body::{Section, SectionBody, shown_hover_card::AlertWatch},
+        latest_source_value::LatestSourceValue,
+    },
     indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
-    shell_theme::menu_row_metrics::menu_metrics,
+    indicator_keys::copilot_usage_indicators::CopilotUsageKey,
 };
 use sottomano_system_readings::{
     Source,
-    ai_usage_spend::{calendar_spend_forecast::SpendBudget, copilot_usage::CopilotCcusage},
+    ai_usage_spend::{
+        calendar_spend_forecast::SpendBudget,
+        copilot_usage::{
+            CopilotCcusage, CopilotCcusageSource, CopilotFree, CopilotFreeSource, CopilotMetered,
+            CopilotMeteredSource,
+        },
+    },
+    system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
 use sottomano_toml_config::{Config, secrets::StoredSecret};
 
 use self::{
-    cli_spend::{CopilotCliSpend, copilot_ccusage_alert},
-    free_quota::{CopilotFreeMessage, CopilotFreeQuota},
-    metered_quota::{CopilotMeteredMessage, CopilotMeteredQuota},
+    cli_spend::{CopilotCliSpend, copilot_ccusage_panel_visibility},
+    free_quota::CopilotFreeQuota,
+    metered_quota::CopilotMeteredQuota,
 };
 use crate::services_menu::{
-    most_used_model::{
-        MOST_USED_MODEL_NAME, MOST_USED_SPEND_NAME, MostUsedModel, MostUsedSpend,
-        RankingRowFromParent,
-    },
-    row_shown,
+    model_spend_ranking_table::{ModelSpendRanking, RankedSpan},
+    most_used_model::{MostUsedModel, MostUsedSpend},
 };
 
-pub struct CopilotUsageGroup {
-    pub cli: LatestSourceValue<CopilotCcusageSource>,
-    pub metered_quota: CopilotMeteredQuota,
-    pub free_quota: CopilotFreeQuota,
-    pub cli_spend: CopilotCliSpend,
-    pub most_used_model: MostUsedModel<CopilotCcusageSource, 1>,
-    pub most_used_spend: MostUsedSpend<CopilotCcusageSource, 1>,
-    pub state: GroupState,
+mod cli_spend;
+mod free_quota;
+mod metered_quota;
+
+#[derive(Debug, Clone)]
+pub enum CopilotIndicatorMessage {
+    MeteredQuota(Result<CopilotMetered, <CopilotMeteredSource as Source>::SourceError>),
+    FreeQuota(Result<CopilotFree, <CopilotFreeSource as Source>::SourceError>),
 }
 
 #[derive(Debug, Clone)]
 pub enum CopilotUsageMessage {
     Cli(Result<CopilotCcusage, <CopilotCcusageSource as Source>::SourceError>),
-    MeteredQuota(CopilotMeteredMessage),
-    FreeQuota(CopilotFreeMessage),
-    CliSpend(NodeStateMessage),
-    MostUsedModel(NodeStateMessage),
-    MostUsedSpend(NodeStateMessage),
+    Indicator(KeyedChildEvent<CopilotUsageKey, CopilotIndicatorMessage>),
     State(NodeStateMessage),
+}
+
+#[derive(Clone, Copy)]
+pub struct CopilotUsageInput<'parent> {
+    pub cli: &'parent LatestSourceValue<CopilotCcusageSource>,
+    pub gh_auth_token: &'parent StoredSecret,
+    pub system_bus: &'parent BusLink<SystemBus>,
+    pub group_state: &'parent GroupState,
+}
+
+pub struct CopilotUsageGroup {
+    pub cli: LatestSourceValue<CopilotCcusageSource>,
+    pub gh_auth_token: StoredSecret,
+    pub system_bus: BusLink<SystemBus>,
+    pub indicators: ChildNodes<CopilotUsageGroup>,
+    pub state: GroupState,
+}
+
+fn model_ranking(input: CopilotUsageInput<'_>) -> Option<ModelSpendRanking<1>> {
+    let cli = input
+        .cli
+        .get()
+        .filter(|ccusage| copilot_ccusage_panel_visibility(ccusage) == Presence::Listed)?;
+    ModelSpendRanking::new(
+        "ccusage, local Copilot CLI session data",
+        [RankedSpan {
+            heading: "Month",
+            models: cli.period.usage.models.clone(),
+        }],
+    )
+}
+
+fn ranking_section(input: CopilotUsageInput<'_>, body: SectionBody) -> Section {
+    input.cli.section(|_reading| body)
+}
+
+impl From<StoredSecret> for CopilotUsageGroup {
+    fn from(gh_auth_token: StoredSecret) -> Self {
+        let state = GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::CopilotUsage));
+        Self {
+            cli: LatestSourceValue::default(),
+            system_bus: BusLink::Connecting,
+            indicators: ChildNodes::default()
+                .toasting(
+                    &state,
+                    CopilotUsageKey::MeteredQuota,
+                    AlertWatch::Unwatched,
+                    CopilotMeteredQuota::from(&gh_auth_token),
+                )
+                .quiet(
+                    &state,
+                    CopilotUsageKey::FreeQuota,
+                    CopilotFreeQuota::from(&gh_auth_token),
+                )
+                .toasting(
+                    &state,
+                    CopilotUsageKey::CliSpend,
+                    AlertWatch::Unwatched,
+                    CopilotCliSpend::default(),
+                )
+                .quiet(
+                    &state,
+                    CopilotUsageKey::MostUsedModel,
+                    MostUsedModel::<CopilotUsageGroup, 1>::new(
+                        CopilotCcusageSource::NAME,
+                        model_ranking,
+                        ranking_section,
+                    ),
+                )
+                .quiet(
+                    &state,
+                    CopilotUsageKey::MostUsedSpend,
+                    MostUsedSpend::<CopilotUsageGroup, 1>::new(
+                        CopilotCcusageSource::NAME,
+                        model_ranking,
+                        ranking_section,
+                    ),
+                ),
+            gh_auth_token,
+            state,
+        }
+    }
+}
+
+impl From<KeyedChildEvent<CopilotUsageKey, CopilotIndicatorMessage>> for CopilotUsageMessage {
+    fn from(event: KeyedChildEvent<CopilotUsageKey, CopilotIndicatorMessage>) -> Self {
+        CopilotUsageMessage::Indicator(event)
+    }
 }
 
 impl From<NodeStateMessage> for CopilotUsageMessage {
@@ -83,63 +157,40 @@ impl From<NodeStateMessage> for CopilotUsageMessage {
     }
 }
 
-fn cli_budget(config: &Config) -> SpendBudget {
-    SpendBudget {
-        monthly_limit_usd: config.panel_menus.services.copilot_usage.monthly_budget_usd,
+impl Index<CopilotUsageKey> for CopilotUsageGroup {
+    type Output = ChildEntry<CopilotUsageGroup>;
+
+    fn index(&self, key: CopilotUsageKey) -> &Self::Output {
+        &self.indicators[key]
+    }
+}
+
+impl PanelNode for CopilotUsageGroup {
+    type ChildKey = CopilotUsageKey;
+    type Child = ChildEntry<CopilotUsageGroup>;
+    type ChildMessage = CopilotIndicatorMessage;
+    type ChildInput<'parent> = CopilotUsageInput<'parent>;
+    type Message = CopilotUsageMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = CopilotUsageKey> {
+        self.indicators.entries.keys().copied()
+    }
+}
+
+impl Display for CopilotUsageGroup {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(IndicatorGroupFamily::CopilotUsage.title())
     }
 }
 
 impl CopilotUsageGroup {
-    #[must_use]
-    pub fn new(gh_auth_token: StoredSecret) -> Self {
-        let state = GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::CopilotUsage));
-        let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
-        Self {
-            cli: LatestSourceValue::default(),
-            metered_quota: CopilotMeteredQuota {
-                system_bus: BusLink::Connecting,
-                metered: LatestSourceValue::keyed_by_secret(&gh_auth_token),
-                gh_auth_token: gh_auth_token.clone(),
-                state: ToastingState {
-                    indicator: row_state(CopilotMeteredSource::NAME),
-                    watch: WatchSetting::Unset,
-                    default_watch: AlertWatch::Unwatched,
-                },
-            },
-            free_quota: CopilotFreeQuota {
-                system_bus: BusLink::Connecting,
-                free: LatestSourceValue::keyed_by_secret(&gh_auth_token),
-                gh_auth_token,
-                state: row_state(CopilotFreeSource::NAME),
-            },
-            cli_spend: CopilotCliSpend {
-                state: ToastingState {
-                    indicator: row_state(CopilotCcusageSource::NAME),
-                    watch: WatchSetting::Unset,
-                    default_watch: AlertWatch::Unwatched,
-                },
-            },
-            most_used_model: MostUsedModel {
-                state: row_state(MOST_USED_MODEL_NAME),
-                ranked_source: PhantomData,
-            },
-            most_used_spend: MostUsedSpend {
-                state: row_state(MOST_USED_SPEND_NAME),
-                ranked_source: PhantomData,
-            },
-            state,
+    const fn input(&self) -> CopilotUsageInput<'_> {
+        CopilotUsageInput {
+            cli: &self.cli,
+            gh_auth_token: &self.gh_auth_token,
+            system_bus: &self.system_bus,
+            group_state: &self.state,
         }
-    }
-
-    fn headline_view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        place: DrawPlacement,
-    ) -> Element<'node, CopilotUsageMessage> {
-        self.metered_quota
-            .view(config, clock, place, (), &self.state)
-            .map(CopilotUsageMessage::MeteredQuota)
     }
 
     #[must_use]
@@ -149,357 +200,113 @@ impl CopilotUsageGroup {
         clock: Clock,
         layout: MenuRowLayout,
     ) -> Vec<MenuItem<'node, CopilotUsageMessage>> {
-        self.placed_rows(
-            config,
-            clock,
-            DrawPlacement::IndicatorRow(layout),
-            |row_state: &IndicatorState, element| row_state.menu_item(element, &self.state),
-        )
-    }
-
-    fn placed_rows<'node, Placed>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        place: DrawPlacement,
-        placed: impl Fn(&IndicatorState, Element<'node, CopilotUsageMessage>) -> Placed,
-    ) -> Vec<Placed> {
-        let ranking_rows = self.model_ranking().into_iter().flat_map(|ranking| {
-            let input = RankingRowFromParent {
-                ranking,
-                source: &self.cli,
-            };
-            [
-                row_shown(
-                    place,
-                    Presence::Listed,
-                    self.most_used_model.state.effective_pin(&self.state),
-                )
-                .then(|| {
-                    placed(
-                        &self.most_used_model.state,
-                        self.most_used_model
-                            .view(config, clock, place, input, &self.state)
-                            .map(CopilotUsageMessage::MostUsedModel),
-                    )
-                }),
-                row_shown(
-                    place,
-                    Presence::Listed,
-                    self.most_used_spend.state.effective_pin(&self.state),
-                )
-                .then(|| {
-                    placed(
-                        &self.most_used_spend.state,
-                        self.most_used_spend
-                            .view(config, clock, place, input, &self.state)
-                            .map(CopilotUsageMessage::MostUsedSpend),
-                    )
-                }),
-            ]
-        });
-        [
-            row_shown(
-                place,
-                self.metered_quota.presence(),
-                self.metered_quota
-                    .state
-                    .indicator
-                    .effective_pin(&self.state),
-            )
-            .then(|| {
-                placed(
-                    &self.metered_quota.state.indicator,
-                    self.metered_quota
-                        .view(config, clock, place, (), &self.state)
-                        .map(CopilotUsageMessage::MeteredQuota),
-                )
-            }),
-            row_shown(
-                place,
-                self.free_quota.presence(),
-                self.free_quota.state.effective_pin(&self.state),
-            )
-            .then(|| {
-                placed(
-                    &self.free_quota.state,
-                    self.free_quota
-                        .view(config, clock, place, (), &self.state)
-                        .map(CopilotUsageMessage::FreeQuota),
-                )
-            }),
-            row_shown(
-                place,
-                self.presence_of_cli_spend(),
-                self.cli_spend.state.indicator.effective_pin(&self.state),
-            )
-            .then(|| {
-                placed(
-                    &self.cli_spend.state.indicator,
-                    self.cli_spend
-                        .view(config, clock, place, &self.cli, &self.state)
-                        .map(CopilotUsageMessage::CliSpend),
-                )
-            }),
-        ]
-        .into_iter()
-        .flatten()
-        .chain(ranking_rows.flatten())
-        .collect()
-    }
-
-    fn forward_to_rows(
-        &mut self,
-        message: &NodeStateMessage,
-        config: &Config,
-        clock: Clock,
-    ) -> NodeAction<CopilotUsageMessage> {
-        NodeAction::Batch(vec![
-            self.metered_quota
-                .update(
-                    CopilotMeteredMessage::State(message.clone()),
-                    config,
-                    clock,
-                    &self.state,
-                )
-                .map(CopilotUsageMessage::MeteredQuota),
-            self.free_quota
-                .update(
-                    CopilotFreeMessage::State(message.clone()),
-                    config,
-                    clock,
-                    &self.state,
-                )
-                .map(CopilotUsageMessage::FreeQuota),
-            self.cli_spend
-                .update(message.clone(), config, clock, &self.state)
-                .map(CopilotUsageMessage::CliSpend),
-            self.most_used_model
-                .update(message.clone(), config, clock, &self.state)
-                .map(CopilotUsageMessage::MostUsedModel),
-            self.most_used_spend
-                .update(message.clone(), config, clock, &self.state)
-                .map(CopilotUsageMessage::MostUsedSpend),
-        ])
+        self.indicators
+            .menu_rows(self.input(), &self.state, config, clock, layout)
     }
 
     #[must_use]
-    pub fn presence_of_cli_spend(&self) -> Presence {
-        let cli = &self.cli;
-        NodeValue::from(cli).presence(copilot_ccusage_panel_visibility)
-    }
-}
-
-impl PanelNode for CopilotUsageGroup {
-    type Message = CopilotUsageMessage;
-    type FromParent<'parent> = ();
-    type ParentState<'parent> = ();
-
-    fn view<'node>(
+    pub fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
         placement: DrawPlacement,
-        _from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, CopilotUsageMessage> {
-        fn icon_view<'node>(config: &Config) -> Element<'node, CopilotUsageMessage> {
-            IconGlyph::from(SimpleIcon::GitHubCopilot)
-                .view(config.theme.font.icon_size_px, text_color)
-        }
-
-        match placement {
-            DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| icon_view(config))
-                    .value(self.headline_view(
-                        config,
-                        clock,
-                        DrawPlacement::Handle(Engagement::default()),
-                    ))
-                    .toggles(
-                        self.state
-                            .toggles(config, [&self.metered_quota.state, &self.cli_spend.state]),
-                    ),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => Row::with_children(
-                (self.state.pin == PinState::Pinned)
-                    .then(|| {
-                        PanelItem::new(self.view(
-                            config,
-                            clock,
-                            DrawPlacement::Handle(Engagement::default()),
-                            (),
-                            (),
-                        ))
-                        .group_view(&self.state, config)
-                    })
-                    .into_iter()
-                    .chain(self.placed_rows(
-                        config,
-                        clock,
-                        DrawPlacement::PanelItem,
-                        |_row_state, element| element,
-                    )),
-            )
-            .align_y(Alignment::Center)
-            .into(),
-            DrawPlacement::Handle(_) => row![
-                icon_view(config),
-                self.headline_view(config, clock, placement)
-            ]
-            .spacing(config.theme.spacing.item_gap)
-            .align_y(Alignment::Center)
-            .into(),
-        }
+        self.indicators.group_view(
+            GroupHeadline {
+                title: self.to_string(),
+                icon: IconGlyph::from(SimpleIcon::GitHubCopilot)
+                    .view(config.theme.font.icon_size_px, text_color),
+                value: self.indicators.value(
+                    CopilotUsageKey::MeteredQuota,
+                    self.input(),
+                    config,
+                    clock,
+                ),
+                gestures: NodeGestures::default(),
+            },
+            self.input(),
+            &self.state,
+            config,
+            clock,
+            placement,
+        )
     }
 
-    fn update(
+    #[must_use]
+    pub fn card(&self, row: &NodeName, config: &Config, clock: Clock) -> CardOffer {
+        let headline = NodeName::fixed(CopilotUsageKey::MeteredQuota.title());
+        self.indicators.named_card(
+            self.state.headline_row(row, &headline),
+            self.input(),
+            config,
+            clock,
+        )
+    }
+
+    pub fn update(
         &mut self,
         message: CopilotUsageMessage,
         config: &Config,
         clock: Clock,
-        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<CopilotUsageMessage> {
         match message {
             CopilotUsageMessage::Cli(delivery) => {
                 self.cli.receive(delivery, clock);
-                let Some(ccusage) = self.cli.get() else {
-                    return NodeAction::None;
-                };
-                self.cli_spend
-                    .state
-                    .raised(
-                        &copilot_ccusage_alert(ccusage, clock),
-                        &self.cli_spend.name(),
-                        config,
-                        clock,
-                        &self.state,
-                    )
-                    .map(CopilotUsageMessage::CliSpend)
+                self.indicators.reading_changed(
+                    CopilotUsageKey::CliSpend,
+                    CopilotUsageInput {
+                        cli: &self.cli,
+                        gh_auth_token: &self.gh_auth_token,
+                        system_bus: &self.system_bus,
+                        group_state: &self.state,
+                    },
+                    config,
+                    clock,
+                )
             }
-            CopilotUsageMessage::MeteredQuota(message) => self
-                .metered_quota
-                .update(message, config, clock, &self.state)
-                .map(CopilotUsageMessage::MeteredQuota),
-            CopilotUsageMessage::FreeQuota(message) => self
-                .free_quota
-                .update(message, config, clock, &self.state)
-                .map(CopilotUsageMessage::FreeQuota),
-            CopilotUsageMessage::CliSpend(message) => self
-                .cli_spend
-                .update(message, config, clock, &self.state)
-                .map(CopilotUsageMessage::CliSpend),
-            CopilotUsageMessage::MostUsedModel(message) => self
-                .most_used_model
-                .update(message, config, clock, &self.state)
-                .map(CopilotUsageMessage::MostUsedModel),
-            CopilotUsageMessage::MostUsedSpend(message) => self
-                .most_used_spend
-                .update(message, config, clock, &self.state)
-                .map(CopilotUsageMessage::MostUsedSpend),
-            CopilotUsageMessage::State(
-                message
-                @ (NodeStateMessage::Restore(_) | NodeStateMessage::BusConnectionChanged(_)),
-            ) => {
-                let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![
-                    restored,
-                    self.forward_to_rows(&message, config, clock),
-                ])
+            CopilotUsageMessage::Indicator(KeyedChildEvent { key, event }) => {
+                self.indicators.update(
+                    key,
+                    event,
+                    CopilotUsageInput {
+                        cli: &self.cli,
+                        gh_auth_token: &self.gh_auth_token,
+                        system_bus: &self.system_bus,
+                        group_state: &self.state,
+                    },
+                    &self.state,
+                    config,
+                    clock,
+                )
             }
             CopilotUsageMessage::State(message) => {
-                let changed = self.state.update(message);
-                NodeAction::Batch(vec![
-                    changed,
-                    self.forward_to_rows(&NodeStateMessage::GroupChanged, config, clock),
-                ])
+                self.system_bus.adopt(&message);
+                self.indicators.state_changed(message, &mut self.state)
             }
         }
     }
 
-    fn subscription(
-        &self,
-        config: &Config,
-        _parent_state: Self::ParentState<'_>,
-    ) -> Subscription<CopilotUsageMessage> {
-        let readers_live = [
-            self.cli_spend.state.liveness(&self.state),
-            self.most_used_model.state.liveness(&self.state),
-            self.most_used_spend.state.liveness(&self.state),
-        ]
-        .iter()
-        .any(|liveness| *liveness != Liveness::Closed);
-        let shared_readings = if readers_live {
-            source_subscription(CopilotCcusageSource {
-                spend_budget: cli_budget(config),
+    pub fn subscription(&self, config: &Config) -> Subscription<CopilotUsageMessage> {
+        let shared_readings = match self.indicators.liveness_among(
+            [
+                CopilotUsageKey::CliSpend,
+                CopilotUsageKey::MostUsedModel,
+                CopilotUsageKey::MostUsedSpend,
+            ],
+            &self.state,
+        ) {
+            Liveness::Closed => Subscription::none(),
+            Liveness::Open | Liveness::Shown => source_subscription(CopilotCcusageSource {
+                spend_budget: SpendBudget {
+                    monthly_limit_usd: config.panel_menus.services.copilot_usage.monthly_budget_usd,
+                },
             })
-            .map(CopilotUsageMessage::Cli)
-        } else {
-            Subscription::none()
+            .map(CopilotUsageMessage::Cli),
         };
         Subscription::batch([
             shared_readings,
-            self.metered_quota
-                .subscription(config, &self.state)
-                .map(CopilotUsageMessage::MeteredQuota),
-            self.free_quota
-                .subscription(config, &self.state)
-                .map(CopilotUsageMessage::FreeQuota),
+            self.indicators
+                .subscription(self.input(), &self.state, config),
         ])
-    }
-}
-
-impl CopilotUsageGroup {
-    #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(IndicatorGroupFamily::CopilotUsage.title())
-    }
-
-    #[must_use]
-    pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
-        let headline_name = self.metered_quota.name();
-        let row = self.state.headline_row(row, &headline_name);
-        match row {
-            name if *name == self.metered_quota.name() => {
-                Some(
-                    self.metered_quota
-                        .hover_card(config, clock, (), &self.state),
-                )
-            }
-            name if *name == self.free_quota.name() => {
-                Some(self.free_quota.hover_card(config, clock, (), &self.state))
-            }
-            name if *name == self.cli_spend.name() => {
-                Some(
-                    self.cli_spend
-                        .hover_card(config, clock, &self.cli, &self.state),
-                )
-            }
-            name if *name == self.most_used_model.name() => self.model_ranking().map(|ranking| {
-                self.most_used_model.hover_card(
-                    config,
-                    clock,
-                    RankingRowFromParent {
-                        ranking,
-                        source: &self.cli,
-                    },
-                    &self.state,
-                )
-            }),
-            name if *name == self.most_used_spend.name() => self.model_ranking().map(|ranking| {
-                self.most_used_spend.hover_card(
-                    config,
-                    clock,
-                    RankingRowFromParent {
-                        ranking,
-                        source: &self.cli,
-                    },
-                    &self.state,
-                )
-            }),
-            _ => None,
-        }
     }
 }

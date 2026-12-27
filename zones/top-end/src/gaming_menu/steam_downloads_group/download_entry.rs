@@ -175,7 +175,7 @@ impl PanelNode for DownloadEntry {
 }
 
 impl IndicatorNode<SteamDownloadsGroup> for DownloadEntry {
-    fn presence(&self, input: &ContentActivityReading) -> Presence {
+    fn presence(&self, input: &ContentActivityReading, _clock: Clock) -> Presence {
         match self.content_entry(input) {
             Some(SteamContentEntry::Downloading(_)) => Presence::Listed,
             Some(waiting_entry) => {

@@ -289,7 +289,7 @@ impl PanelNode for ControllerLag {
 }
 
 impl IndicatorNode<ControllerGroup> for ControllerLag {
-    fn presence(&self, input: ControllerInput<'_>) -> Presence {
+    fn presence(&self, input: ControllerInput<'_>, _clock: Clock) -> Presence {
         if !matches!(input.link.transport, GamepadTransport::Bluetooth { .. })
             && input.link.input_route == InputRoute::Kernel
         {

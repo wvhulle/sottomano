@@ -178,7 +178,7 @@ impl PanelNode for PipelineStageNow {
 }
 
 impl IndicatorNode<VoiceDictationGroup> for PipelineStageNow {
-    fn presence(&self, input: &VoiceDictationReadings) -> Presence {
+    fn presence(&self, input: &VoiceDictationReadings, _clock: Clock) -> Presence {
         let pipeline_active = input.dictation.get().is_some_and(|dictation| {
             matches!(
                 dictation.phase,

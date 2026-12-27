@@ -1,114 +1,148 @@
-use std::borrow::Cow;
+use std::{
+    collections::BTreeMap,
+    convert::Infallible,
+    fmt::{self, Display, Formatter},
+    ops::Index,
+};
 
-use corredo::popovers::{MenuRow, MenuRowContent};
+use corredo::popovers::ControlledValue;
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, PanelItem,
-    PanelNode,
+    IndicatorNode, IndicatorState, SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    hover_cards::hover_card_body::{Section, shown_hover_card::HoverCard},
-    indicator_group_key::NodeName,
+    hover_cards::hover_card_body::{Caption, SectionBody, SectionContent},
+    indicator_keys::ci_run_indicators::CiRunnerKind,
     shell_theme::{
         engaged_looks::status_glyph,
-        menu_row_metrics::menu_metrics,
         status_look::{Activity, StatusLook},
         themed_text::panel_text,
     },
 };
+use sottomano_system_readings::{
+    ci_runner_tasks::RunnerAccess,
+    podman_container_engine::libpod_running_containers::EngineReadError,
+};
 use sottomano_toml_config::{Config, severity::Severity};
 
-use super::ci_task::{CiRunnerKind, WatchedCiRunner};
+use super::{
+    CiRunMessage, CiRunsGroup,
+    ci_runner_watches::{CiRunnerReadings, WatchedCiRunner},
+};
 
 const FAILED_RUNNER_LOOK: StatusLook = StatusLook {
     severity: Severity::Critical,
     activity: Activity::Off,
 };
 
-#[derive(Clone, Copy)]
-pub struct CiRunnerFromParent<'parent> {
-    pub watched: WatchedCiRunner<'parent>,
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum CiRunnerFailureSection {
+    Error,
 }
 
-pub struct CiRunnerFailureRow {
-    pub kind: CiRunnerKind,
+pub struct CiRunnerFailure {
+    pub runner_kind: CiRunnerKind,
     pub runner_label: String,
-    pub state: IndicatorState,
+    pub status_text: &'static str,
+    pub error_text: String,
+    pub sections: BTreeMap<CiRunnerFailureSection, SectionNode<CiRunnerFailure>>,
 }
 
-impl CiRunnerFailureRow {
-    fn icon_view<'node>(&self, config: &Config) -> Element<'node, NodeStateMessage> {
+impl CiRunnerFailure {
+    #[must_use]
+    pub fn reported(watched: &WatchedCiRunner<'_>) -> Option<Self> {
+        let status_text = match &watched.runner.access {
+            RunnerAccess::Complete => return None,
+            RunnerAccess::EngineUnreadable(EngineReadError::SocketDenied) => {
+                "no access: socket denied"
+            }
+            RunnerAccess::EngineUnreadable(EngineReadError::SocketMissing) => {
+                "engine socket missing"
+            }
+            RunnerAccess::EngineUnreadable(_) => "engine unreadable",
+            RunnerAccess::AgentUnreachable(_) => "agent unreachable",
+        };
+        let error_text = match &watched.runner.access {
+            RunnerAccess::Complete => return None,
+            RunnerAccess::EngineUnreadable(failure) => failure.to_string(),
+            RunnerAccess::AgentUnreachable(failure) => failure.to_string(),
+        };
+        Some(Self {
+            runner_kind: watched.kind,
+            runner_label: watched.runner_label.to_owned(),
+            status_text,
+            error_text,
+            sections: BTreeMap::from([(
+                CiRunnerFailureSection::Error,
+                SectionNode::<CiRunnerFailure>::listed("Error", |node, input, _config, _clock| {
+                    input.runner_section(
+                        node.runner_kind,
+                        &node.runner_label,
+                        "Error",
+                        SectionBody {
+                            caption: Caption::Uncaptioned,
+                            content: SectionContent::Paragraph(node.error_text.clone()),
+                        },
+                    )
+                }),
+            )]),
+        })
+    }
+}
+
+impl Display for CiRunnerFailure {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(&self.runner_label)
+    }
+}
+
+impl Index<CiRunnerFailureSection> for CiRunnerFailure {
+    type Output = SectionNode<CiRunnerFailure>;
+
+    fn index(&self, section: CiRunnerFailureSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for CiRunnerFailure {
+    type ChildKey = CiRunnerFailureSection;
+    type Child = SectionNode<CiRunnerFailure>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = &'parent CiRunnerReadings;
+    type Message = CiRunMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = CiRunnerFailureSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<CiRunsGroup> for CiRunnerFailure {
+    fn icon<'node>(
+        &'node self,
+        _input: &'node CiRunnerReadings,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> Element<'node, CiRunMessage> {
         status_glyph(
-            self.kind.runner_icon(),
+            self.runner_kind.runner_icon(),
             FAILED_RUNNER_LOOK,
             config.theme.font.icon_size_px,
         )
     }
-}
 
-impl PanelNode for CiRunnerFailureRow {
-    type Message = NodeStateMessage;
-    type FromParent<'parent> = CiRunnerFromParent<'parent>;
-    type ParentState<'parent> = &'parent GroupState;
-
-    fn view<'node>(
+    fn value<'node>(
         &'node self,
+        _input: &'node CiRunnerReadings,
+        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, NodeStateMessage> {
-        fn value_view<'node>(
-            config: &'node Config,
-            watched: WatchedCiRunner<'node>,
-        ) -> Element<'node, NodeStateMessage> {
-            panel_text(&config.theme.font, watched.status_text())
+    ) -> ControlledValue<'node, CiRunMessage> {
+        ControlledValue::Uncontrolled(
+            panel_text(&config.theme.font, self.status_text)
                 .style(FAILED_RUNNER_LOOK.text_style())
-                .into()
-        }
-
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config))
-                    .value(value_view(config, from_parent.watched))
-                    .toggles(self.state.toggles(config)),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config))
-                .value(value_view(config, from_parent.watched))
-                .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => value_view(config, from_parent.watched),
-        }
-    }
-
-    fn update(
-        &mut self,
-        message: NodeStateMessage,
-        _config: &Config,
-        _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message, parent_state)
-    }
-}
-
-impl CardedNode for CiRunnerFailureRow {
-    fn name(&self) -> NodeName {
-        NodeName::Named(Cow::Owned(self.runner_label.clone()))
-    }
-
-    fn hover_card<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        let watched = from_parent.watched;
-        let sections: Vec<Section> = { watched.failure_section().into_iter().collect() };
-        self.gestures(config, from_parent).hover_card(sections)
+                .into(),
+        )
     }
 }

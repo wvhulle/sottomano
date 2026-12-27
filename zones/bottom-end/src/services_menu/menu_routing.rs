@@ -57,74 +57,74 @@ impl PanelNode for ServicesMenu {
             DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => {
                 Column::with_children([
                     self.llama_server
-                        .view(config, clock, DrawPlacement::GroupRow(layout), (), ())
+                        .view(config, clock, DrawPlacement::GroupRow(layout))
                         .map(ServicesMenuMessage::LlamaServer),
                     self.ci_runs
-                        .view(config, clock, DrawPlacement::GroupRow(layout), (), ())
+                        .view(config, clock, DrawPlacement::GroupRow(layout))
                         .map(ServicesMenuMessage::CiRuns),
                     self.claude_usage
-                        .view(config, clock, DrawPlacement::GroupRow(layout), (), ())
+                        .view(config, clock, DrawPlacement::GroupRow(layout))
                         .map(ServicesMenuMessage::ClaudeUsage),
                     self.copilot_usage
-                        .view(config, clock, DrawPlacement::GroupRow(layout), (), ())
+                        .view(config, clock, DrawPlacement::GroupRow(layout))
                         .map(ServicesMenuMessage::CopilotUsage),
                     self.openrouter_credit
-                        .view(config, clock, DrawPlacement::GroupRow(layout), (), ())
+                        .view(config, clock, DrawPlacement::GroupRow(layout))
                         .map(ServicesMenuMessage::OpenRouterCredit),
                     self.systemd_manager
-                        .view(config, clock, DrawPlacement::GroupRow(layout), (), ())
+                        .view(config, clock, DrawPlacement::GroupRow(layout))
                         .map(ServicesMenuMessage::SystemdManager),
                     self.system_journal
-                        .view(config, clock, DrawPlacement::GroupRow(layout), (), ())
+                        .view(config, clock, DrawPlacement::GroupRow(layout))
                         .map(ServicesMenuMessage::SystemJournal),
                     self.user_journal
-                        .view(config, clock, DrawPlacement::GroupRow(layout), (), ())
+                        .view(config, clock, DrawPlacement::GroupRow(layout))
                         .map(ServicesMenuMessage::UserJournal),
                     self.clamav_protection
-                        .view(config, clock, DrawPlacement::GroupRow(layout), (), ())
+                        .view(config, clock, DrawPlacement::GroupRow(layout))
                         .map(ServicesMenuMessage::ClamavProtection),
                     self.pending_upgrades
-                        .view(config, clock, DrawPlacement::GroupRow(layout), (), ())
+                        .view(config, clock, DrawPlacement::GroupRow(layout))
                         .map(ServicesMenuMessage::PendingUpgrades),
                     self.message_buses
-                        .view(config, clock, DrawPlacement::GroupRow(layout), (), ())
+                        .view(config, clock, DrawPlacement::GroupRow(layout))
                         .map(ServicesMenuMessage::MessageBuses),
                 ])
                 .into()
             }
             DrawPlacement::PanelItem => Row::with_children([
                 self.llama_server
-                    .view(config, clock, DrawPlacement::PanelItem, (), ())
+                    .view(config, clock, DrawPlacement::PanelItem)
                     .map(ServicesMenuMessage::LlamaServer),
                 self.ci_runs
-                    .view(config, clock, DrawPlacement::PanelItem, (), ())
+                    .view(config, clock, DrawPlacement::PanelItem)
                     .map(ServicesMenuMessage::CiRuns),
                 self.claude_usage
-                    .view(config, clock, DrawPlacement::PanelItem, (), ())
+                    .view(config, clock, DrawPlacement::PanelItem)
                     .map(ServicesMenuMessage::ClaudeUsage),
                 self.copilot_usage
-                    .view(config, clock, DrawPlacement::PanelItem, (), ())
+                    .view(config, clock, DrawPlacement::PanelItem)
                     .map(ServicesMenuMessage::CopilotUsage),
                 self.openrouter_credit
-                    .view(config, clock, DrawPlacement::PanelItem, (), ())
+                    .view(config, clock, DrawPlacement::PanelItem)
                     .map(ServicesMenuMessage::OpenRouterCredit),
                 self.systemd_manager
-                    .view(config, clock, DrawPlacement::PanelItem, (), ())
+                    .view(config, clock, DrawPlacement::PanelItem)
                     .map(ServicesMenuMessage::SystemdManager),
                 self.system_journal
-                    .view(config, clock, DrawPlacement::PanelItem, (), ())
+                    .view(config, clock, DrawPlacement::PanelItem)
                     .map(ServicesMenuMessage::SystemJournal),
                 self.user_journal
-                    .view(config, clock, DrawPlacement::PanelItem, (), ())
+                    .view(config, clock, DrawPlacement::PanelItem)
                     .map(ServicesMenuMessage::UserJournal),
                 self.clamav_protection
-                    .view(config, clock, DrawPlacement::PanelItem, (), ())
+                    .view(config, clock, DrawPlacement::PanelItem)
                     .map(ServicesMenuMessage::ClamavProtection),
                 self.pending_upgrades
-                    .view(config, clock, DrawPlacement::PanelItem, (), ())
+                    .view(config, clock, DrawPlacement::PanelItem)
                     .map(ServicesMenuMessage::PendingUpgrades),
                 self.message_buses
-                    .view(config, clock, DrawPlacement::PanelItem, (), ())
+                    .view(config, clock, DrawPlacement::PanelItem)
                     .map(ServicesMenuMessage::MessageBuses),
             ])
             .align_y(Alignment::Center)
@@ -143,83 +143,83 @@ impl PanelNode for ServicesMenu {
         match message {
             ServicesMenuMessage::LlamaServer(message) => self
                 .llama_server
-                .update(message, config, clock, ())
+                .update(message, config, clock)
                 .map(ServicesMenuMessage::LlamaServer),
             ServicesMenuMessage::CiRuns(message) => self
                 .ci_runs
-                .update(message, config, clock, ())
+                .update(message, config, clock)
                 .map(ServicesMenuMessage::CiRuns),
             ServicesMenuMessage::ClaudeUsage(message) => self
                 .claude_usage
-                .update(message, config, clock, ())
+                .update(message, config, clock)
                 .map(ServicesMenuMessage::ClaudeUsage),
             ServicesMenuMessage::CopilotUsage(message) => self
                 .copilot_usage
-                .update(message, config, clock, ())
+                .update(message, config, clock)
                 .map(ServicesMenuMessage::CopilotUsage),
             ServicesMenuMessage::OpenRouterCredit(message) => self
                 .openrouter_credit
-                .update(message, config, clock, ())
+                .update(message, config, clock)
                 .map(ServicesMenuMessage::OpenRouterCredit),
             ServicesMenuMessage::SystemdManager(message) => self
                 .systemd_manager
-                .update(message, config, clock, ())
+                .update(message, config, clock)
                 .map(ServicesMenuMessage::SystemdManager),
             ServicesMenuMessage::SystemJournal(message) => self
                 .system_journal
-                .update(message, config, clock, ())
+                .update(message, config, clock)
                 .map(ServicesMenuMessage::SystemJournal),
             ServicesMenuMessage::UserJournal(message) => self
                 .user_journal
-                .update(message, config, clock, ())
+                .update(message, config, clock)
                 .map(ServicesMenuMessage::UserJournal),
             ServicesMenuMessage::ClamavProtection(message) => self
                 .clamav_protection
-                .update(message, config, clock, ())
+                .update(message, config, clock)
                 .map(ServicesMenuMessage::ClamavProtection),
             ServicesMenuMessage::PendingUpgrades(message) => self
                 .pending_upgrades
-                .update(message, config, clock, ())
+                .update(message, config, clock)
                 .map(ServicesMenuMessage::PendingUpgrades),
             ServicesMenuMessage::MessageBuses(message) => self
                 .message_buses
-                .update(message, config, clock, ())
+                .update(message, config, clock)
                 .map(ServicesMenuMessage::MessageBuses),
             ServicesMenuMessage::Shared(shared) => {
                 let restore = || shared.clone();
                 NodeAction::Batch(vec![
                     self.llama_server
-                        .update(LlamaServerMessage::State(restore()), config, clock, ())
+                        .update(LlamaServerMessage::State(restore()), config, clock)
                         .map(ServicesMenuMessage::LlamaServer),
                     self.ci_runs
-                        .update(CiRunsMessage::State(restore()), config, clock, ())
+                        .update(CiRunsMessage::State(restore()), config, clock)
                         .map(ServicesMenuMessage::CiRuns),
                     self.claude_usage
-                        .update(ClaudeUsageMessage::State(restore()), config, clock, ())
+                        .update(ClaudeUsageMessage::State(restore()), config, clock)
                         .map(ServicesMenuMessage::ClaudeUsage),
                     self.copilot_usage
-                        .update(CopilotUsageMessage::State(restore()), config, clock, ())
+                        .update(CopilotUsageMessage::State(restore()), config, clock)
                         .map(ServicesMenuMessage::CopilotUsage),
                     self.openrouter_credit
-                        .update(OpenRouterCreditMessage::State(restore()), config, clock, ())
+                        .update(OpenRouterCreditMessage::State(restore()), config, clock)
                         .map(ServicesMenuMessage::OpenRouterCredit),
                     self.systemd_manager
-                        .update(SystemdManagerMessage::State(restore()), config, clock, ())
+                        .update(SystemdManagerMessage::State(restore()), config, clock)
                         .map(ServicesMenuMessage::SystemdManager),
                     self.system_journal
-                        .update(JournalScopeMessage::State(restore()), config, clock, ())
+                        .update(JournalScopeMessage::State(restore()), config, clock)
                         .map(ServicesMenuMessage::SystemJournal),
                     self.user_journal
-                        .update(JournalScopeMessage::State(restore()), config, clock, ())
+                        .update(JournalScopeMessage::State(restore()), config, clock)
                         .map(ServicesMenuMessage::UserJournal),
                     self.clamav_protection
-                        .update(ClamavProtectionMessage::State(restore()), config, clock, ())
+                        .update(ClamavProtectionMessage::State(restore()), config, clock)
                         .map(ServicesMenuMessage::ClamavProtection),
                     self.pending_upgrades
-                        .update(PendingUpgradesMessage::State(restore()), config, clock, ())
+                        .update(PendingUpgradesMessage::State(restore()), config, clock)
                         .map(ServicesMenuMessage::PendingUpgrades),
                     self.message_buses
-                        .update(MessageBusesMessage::State(restore()), config, clock, ())
+                        .update(MessageBusesMessage::State(restore()), config, clock)
                         .map(ServicesMenuMessage::MessageBuses),
                 ])
             }
@@ -233,37 +233,35 @@ impl PanelNode for ServicesMenu {
     ) -> Subscription<ServicesMenuMessage> {
         Subscription::batch([
             self.llama_server
-                .subscription(config, ())
+                .subscription()
                 .map(ServicesMenuMessage::LlamaServer),
-            self.ci_runs
-                .subscription(config, ())
-                .map(ServicesMenuMessage::CiRuns),
+            self.ci_runs.subscription().map(ServicesMenuMessage::CiRuns),
             self.claude_usage
-                .subscription(config, ())
+                .subscription(config)
                 .map(ServicesMenuMessage::ClaudeUsage),
             self.copilot_usage
-                .subscription(config, ())
+                .subscription(config)
                 .map(ServicesMenuMessage::CopilotUsage),
             self.openrouter_credit
-                .subscription(config, ())
+                .subscription(config)
                 .map(ServicesMenuMessage::OpenRouterCredit),
             self.systemd_manager
-                .subscription(config, ())
+                .subscription(config)
                 .map(ServicesMenuMessage::SystemdManager),
             self.system_journal
-                .subscription(config, ())
+                .subscription(config)
                 .map(ServicesMenuMessage::SystemJournal),
             self.user_journal
-                .subscription(config, ())
+                .subscription(config)
                 .map(ServicesMenuMessage::UserJournal),
             self.clamav_protection
-                .subscription(config, ())
+                .subscription()
                 .map(ServicesMenuMessage::ClamavProtection),
             self.pending_upgrades
-                .subscription(config, ())
+                .subscription()
                 .map(ServicesMenuMessage::PendingUpgrades),
             self.message_buses
-                .subscription(config, ())
+                .subscription()
                 .map(ServicesMenuMessage::MessageBuses),
         ])
     }
@@ -274,23 +272,31 @@ impl ServicesMenu {
     pub fn card(&self, key: &IndicatorKey, config: &Config, clock: Clock) -> Option<HoverCard> {
         let row = NodeName::Named(key.name.clone());
         match key.group.family {
-            IndicatorGroupFamily::LlamaServer => self.llama_server.card(config, clock, &row),
-            IndicatorGroupFamily::CiRuns => self.ci_runs.card(config, clock, &row),
-            IndicatorGroupFamily::ClaudeUsage => self.claude_usage.card(config, clock, &row),
-            IndicatorGroupFamily::CopilotUsage => self.copilot_usage.card(config, clock, &row),
-            IndicatorGroupFamily::OpenRouterCredit => {
-                self.openrouter_credit.card(config, clock, &row)
+            IndicatorGroupFamily::LlamaServer => self.llama_server.card(&row, config, clock).into(),
+            IndicatorGroupFamily::CiRuns => self.ci_runs.card(&row, config, clock).into(),
+            IndicatorGroupFamily::ClaudeUsage => self.claude_usage.card(&row, config, clock).into(),
+            IndicatorGroupFamily::CopilotUsage => {
+                self.copilot_usage.card(&row, config, clock).into()
             }
-            IndicatorGroupFamily::SystemdManager => self.systemd_manager.card(config, clock, &row),
-            IndicatorGroupFamily::SystemJournal => self.system_journal.card(config, clock, &row),
-            IndicatorGroupFamily::UserJournal => self.user_journal.card(config, clock, &row),
+            IndicatorGroupFamily::OpenRouterCredit => {
+                self.openrouter_credit.card(&row, config, clock).into()
+            }
+            IndicatorGroupFamily::SystemdManager => {
+                self.systemd_manager.card(&row, config, clock).into()
+            }
+            IndicatorGroupFamily::SystemJournal => {
+                self.system_journal.card(&row, config, clock).into()
+            }
+            IndicatorGroupFamily::UserJournal => self.user_journal.card(&row, config, clock).into(),
             IndicatorGroupFamily::ClamavProtection => {
-                self.clamav_protection.card(config, clock, &row)
+                self.clamav_protection.card(&row, config, clock).into()
             }
             IndicatorGroupFamily::PendingUpgrades => {
-                self.pending_upgrades.card(config, clock, &row)
+                self.pending_upgrades.card(&row, config, clock).into()
             }
-            IndicatorGroupFamily::MessageBuses => self.message_buses.card(config, clock, &row),
+            IndicatorGroupFamily::MessageBuses => {
+                self.message_buses.card(&row, config, clock).into()
+            }
             _ => None,
         }
     }
@@ -308,7 +314,7 @@ impl ServicesMenu {
             CascadeGroup::with_rows_when_open(
                 self.llama_server.state.key.clone(),
                 self.llama_server
-                    .view(config, clock, DrawPlacement::GroupRow(layout), (), ()),
+                    .view(config, clock, DrawPlacement::GroupRow(layout)),
                 open_submenus,
                 || self.llama_server.rows_view(config, clock, layout),
             )
@@ -318,7 +324,7 @@ impl ServicesMenu {
             CascadeGroup::with_rows_when_open(
                 self.ci_runs.state.key.clone(),
                 self.ci_runs
-                    .view(config, clock, DrawPlacement::GroupRow(layout), (), ()),
+                    .view(config, clock, DrawPlacement::GroupRow(layout)),
                 open_submenus,
                 || self.ci_runs.rows_view(config, clock, layout),
             )
@@ -328,7 +334,7 @@ impl ServicesMenu {
             CascadeGroup::with_rows_when_open(
                 self.claude_usage.state.key.clone(),
                 self.claude_usage
-                    .view(config, clock, DrawPlacement::GroupRow(layout), (), ()),
+                    .view(config, clock, DrawPlacement::GroupRow(layout)),
                 open_submenus,
                 || self.claude_usage.rows_view(config, clock, layout),
             )
@@ -338,7 +344,7 @@ impl ServicesMenu {
             CascadeGroup::with_rows_when_open(
                 self.copilot_usage.state.key.clone(),
                 self.copilot_usage
-                    .view(config, clock, DrawPlacement::GroupRow(layout), (), ()),
+                    .view(config, clock, DrawPlacement::GroupRow(layout)),
                 open_submenus,
                 || self.copilot_usage.rows_view(config, clock, layout),
             )
@@ -348,7 +354,7 @@ impl ServicesMenu {
             CascadeGroup::with_rows_when_open(
                 self.openrouter_credit.state.key.clone(),
                 self.openrouter_credit
-                    .view(config, clock, DrawPlacement::GroupRow(layout), (), ()),
+                    .view(config, clock, DrawPlacement::GroupRow(layout)),
                 open_submenus,
                 || self.openrouter_credit.rows_view(config, clock, layout),
             )
@@ -358,7 +364,7 @@ impl ServicesMenu {
             CascadeGroup::with_rows_when_open(
                 self.systemd_manager.state.key.clone(),
                 self.systemd_manager
-                    .view(config, clock, DrawPlacement::GroupRow(layout), (), ()),
+                    .view(config, clock, DrawPlacement::GroupRow(layout)),
                 open_submenus,
                 || self.systemd_manager.rows_view(config, clock, layout),
             )
@@ -368,7 +374,7 @@ impl ServicesMenu {
             CascadeGroup::with_rows_when_open(
                 self.system_journal.state.key.clone(),
                 self.system_journal
-                    .view(config, clock, DrawPlacement::GroupRow(layout), (), ()),
+                    .view(config, clock, DrawPlacement::GroupRow(layout)),
                 open_submenus,
                 || self.system_journal.rows_view(config, clock, layout),
             )
@@ -378,23 +384,18 @@ impl ServicesMenu {
             CascadeGroup::with_rows_when_open(
                 self.user_journal.state.key.clone(),
                 self.user_journal
-                    .view(config, clock, DrawPlacement::GroupRow(layout), (), ()),
+                    .view(config, clock, DrawPlacement::GroupRow(layout)),
                 open_submenus,
                 || self.user_journal.rows_view(config, clock, layout),
             )
             .map(ServicesMenuMessage::UserJournal),
         ))
         .chain(
-            (self.clamav_protection.presence() == Presence::Listed).then(|| {
+            (self.clamav_protection.readings.presence() == Presence::Listed).then(|| {
                 CascadeGroup::with_rows_when_open(
                     self.clamav_protection.state.key.clone(),
-                    self.clamav_protection.view(
-                        config,
-                        clock,
-                        DrawPlacement::GroupRow(layout),
-                        (),
-                        (),
-                    ),
+                    self.clamav_protection
+                        .view(config, clock, DrawPlacement::GroupRow(layout)),
                     open_submenus,
                     || self.clamav_protection.rows_view(config, clock, layout),
                 )
@@ -405,7 +406,7 @@ impl ServicesMenu {
             CascadeGroup::with_rows_when_open(
                 self.pending_upgrades.state.key.clone(),
                 self.pending_upgrades
-                    .view(config, clock, DrawPlacement::GroupRow(layout), (), ()),
+                    .view(config, clock, DrawPlacement::GroupRow(layout)),
                 open_submenus,
                 || self.pending_upgrades.rows_view(config, clock, layout),
             )
@@ -415,7 +416,7 @@ impl ServicesMenu {
             CascadeGroup::with_rows_when_open(
                 self.message_buses.state.key.clone(),
                 self.message_buses
-                    .view(config, clock, DrawPlacement::GroupRow(layout), (), ()),
+                    .view(config, clock, DrawPlacement::GroupRow(layout)),
                 open_submenus,
                 || self.message_buses.rows_view(config, clock, layout),
             )

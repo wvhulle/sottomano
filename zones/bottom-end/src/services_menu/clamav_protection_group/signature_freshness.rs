@@ -1,45 +1,41 @@
+use std::{
+    collections::BTreeMap,
+    convert::Infallible,
+    fmt::{self, Display, Formatter},
+    ops::Index,
+};
+
 use chrono::{DateTime, Utc};
-use corredo::popovers::{MenuRow, MenuRowContent};
-use iced::{Alignment, Element, widget::row};
+use corredo::popovers::ControlledValue;
+use iced::Element;
 use protection_status_proxy::{DatabaseAge, DatabaseBuild, DatabaseReading, UpdaterState};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, NodeValue,
-    PanelItem, PanelNode,
+    ChildEvent, ChildState, IndicatorNode, IndicatorState, NodeAction, NodeValue, Presence,
+    SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{SectionBody, dictionary_table, shown_hover_card::HoverCard},
-        latest_source_value::LatestSourceValue,
+        hover_card_body::{SectionBody, dictionary_table},
         value_cells::{LabeledValue, ValueCell},
     },
-    indicator_group_key::NodeName,
+    indicator_keys::protection_indicators::ProtectionIndicatorKey,
     localized_text::{
         localized_durations::relative_moment_text, localized_time::LocalizedTimeFormat,
     },
-    shell_theme::{
-        alert_recovery::ShownLook, engaged_looks::status_glyph, menu_row_metrics::menu_metrics,
-        status_look::StatusLook, themed_text::panel_text,
-    },
+    shell_theme::{engaged_looks::status_glyph, status_look::StatusLook, themed_text::panel_text},
 };
-use sottomano_system_readings::clamav_protection::{
-    lazaret_dbus_signature_database::DatabaseReadingSource,
-    lazaret_dbus_updater_state::UpdaterStateSource,
+use sottomano_system_readings::{
+    Source,
+    clamav_protection::{
+        lazaret_dbus_signature_database::DatabaseReadingSource,
+        lazaret_dbus_updater_state::UpdaterStateSource,
+    },
 };
 use sottomano_toml_config::{Config, severity::Severity};
 
-pub const SIGNATURE_FRESHNESS_NAME: &str = "Signature freshness";
-
-#[derive(Clone, Copy)]
-pub struct FreshnessReadings<'parent> {
-    pub database: &'parent LatestSourceValue<DatabaseReadingSource>,
-    pub updater: &'parent LatestSourceValue<UpdaterStateSource>,
-}
-
-pub struct SignatureFreshnessIndicator {
-    pub state: IndicatorState,
-}
+use super::{ClamavProtectionGroup, ProtectionInput, protection_feeds::ProtectionReadings};
 
 fn database_text(database_reading: DatabaseReading) -> &'static str {
     match database_reading {
@@ -94,8 +90,8 @@ fn updater_severity(updater_state: UpdaterState) -> Severity {
     }
 }
 
-pub(super) fn freshness_look(readings: FreshnessReadings) -> StatusLook {
-    match NodeValue::from(readings.database) {
+fn freshness_look(readings: &ProtectionReadings) -> StatusLook {
+    match NodeValue::from(&readings.database) {
         NodeValue::Fresh(database_reading) | NodeValue::Stale(database_reading) => StatusLook {
             severity: database_severity(*database_reading).max(
                 readings
@@ -135,26 +131,110 @@ fn database_section(database_reading: &DatabaseReading) -> SectionBody {
     }
 }
 
-impl PanelNode for SignatureFreshnessIndicator {
-    type Message = NodeStateMessage;
-    type FromParent<'parent> = FreshnessReadings<'parent>;
-    type ParentState<'parent> = &'parent GroupState;
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum SignatureFreshnessIndicatorSection {
+    Database,
+    Updater,
+}
 
-    fn view<'node>(
+pub struct SignatureFreshnessIndicator {
+    pub sections:
+        BTreeMap<SignatureFreshnessIndicatorSection, SectionNode<SignatureFreshnessIndicator>>,
+}
+
+impl Default for SignatureFreshnessIndicator {
+    fn default() -> Self {
+        Self {
+            sections: BTreeMap::from([
+                (
+                    SignatureFreshnessIndicatorSection::Database,
+                    SectionNode::<SignatureFreshnessIndicator>::listed(
+                        DatabaseReadingSource::NAME,
+                        |_node, input, _config, _clock| {
+                            input.readings.database.section(database_section)
+                        },
+                    ),
+                ),
+                (
+                    SignatureFreshnessIndicatorSection::Updater,
+                    SectionNode::<SignatureFreshnessIndicator>::listed(
+                        UpdaterStateSource::NAME,
+                        |_node, input, _config, _clock| {
+                            input.readings.updater.section(|updater_state| {
+                                SectionBody::from(dictionary_table([LabeledValue::new(
+                                    "Updater",
+                                    updater_text(*updater_state),
+                                )
+                                .level(updater_severity(*updater_state))]))
+                            })
+                        },
+                    ),
+                ),
+            ]),
+        }
+    }
+}
+
+impl Display for SignatureFreshnessIndicator {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        ProtectionIndicatorKey::SignatureFreshness.fmt(formatter)
+    }
+}
+
+impl Index<SignatureFreshnessIndicatorSection> for SignatureFreshnessIndicator {
+    type Output = SectionNode<SignatureFreshnessIndicator>;
+
+    fn index(&self, section: SignatureFreshnessIndicatorSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for SignatureFreshnessIndicator {
+    type ChildKey = SignatureFreshnessIndicatorSection;
+    type Child = SectionNode<SignatureFreshnessIndicator>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = ProtectionInput<'parent>;
+    type Message = Infallible;
+
+    fn child_keys(&self) -> impl Iterator<Item = SignatureFreshnessIndicatorSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<ClamavProtectionGroup> for SignatureFreshnessIndicator {
+    fn presence(&self, input: ProtectionInput<'_>, _clock: Clock) -> Presence {
+        input.readings.presence()
+    }
+
+    fn icon<'node>(
         &'node self,
+        input: ProtectionInput<'node>,
+        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, NodeStateMessage> {
-        fn value_view<'node>(
-            config: &'node Config,
-            clock: Clock,
-            readings: FreshnessReadings<'node>,
-            look: ShownLook,
-        ) -> Element<'node, NodeStateMessage> {
-            NodeValue::from(readings.database).view(config, move |database_reading| {
+    ) -> Element<'node, Infallible> {
+        status_glyph(
+            Phosphor::Database(Weight::Regular).into(),
+            state
+                .recovery
+                .shown_look(freshness_look(input.readings), clock),
+            config.theme.font.icon_size_px,
+        )
+    }
+
+    fn value<'node>(
+        &'node self,
+        input: ProtectionInput<'node>,
+        state: &IndicatorState,
+        config: &'node Config,
+        clock: Clock,
+    ) -> ControlledValue<'node, Infallible> {
+        let look = state
+            .recovery
+            .shown_look(freshness_look(input.readings), clock);
+        ControlledValue::Uncontrolled(NodeValue::from(&input.readings.database).view(
+            config,
+            move |database_reading| {
                 panel_text(
                     &config.theme.font,
                     match database_reading {
@@ -170,71 +250,24 @@ impl PanelNode for SignatureFreshnessIndicator {
                 )
                 .style(look.text_style())
                 .into()
-            })
-        }
-
-        let look = self
-            .state
-            .recovery
-            .shown_look(freshness_look(from_parent), clock);
-        let icon_view = move || {
-            status_glyph(
-                Phosphor::Database(Weight::Regular).into(),
-                look,
-                config.theme.font.icon_size_px,
-            )
-        };
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| icon_view())
-                    .value(value_view(config, clock, from_parent, look))
-                    .toggles(self.state.toggles(config)),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(
-                row![icon_view(), value_view(config, clock, from_parent, look)]
-                    .spacing(config.theme.spacing.item_gap)
-                    .align_y(Alignment::Center)
-                    .into(),
-            )
-            .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => value_view(config, clock, from_parent, look),
-        }
+            },
+        ))
     }
 
-    fn update(
+    fn reading_changed(
         &mut self,
-        message: NodeStateMessage,
-        _config: &Config,
-        _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message, parent_state)
-    }
-}
-
-impl CardedNode for SignatureFreshnessIndicator {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(SIGNATURE_FRESHNESS_NAME)
-    }
-
-    fn hover_card<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        self.gestures(config, from_parent).hover_card([
-            from_parent.database.section(database_section),
-            from_parent.updater.section(|updater_state| {
-                SectionBody::from(dictionary_table([LabeledValue::new(
-                    "Updater",
-                    updater_text(*updater_state),
-                )
-                .level(updater_severity(*updater_state))]))
-            }),
-        ])
+        input: ProtectionInput<'_>,
+        state: &mut ChildState,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<ChildEvent<Infallible>> {
+        match input.readings.database.get() {
+            Some(_) => state.indicator_mut().observed(
+                freshness_look(input.readings).severity,
+                config,
+                clock,
+            ),
+            None => NodeAction::None,
+        }
     }
 }

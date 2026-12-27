@@ -1,37 +1,34 @@
-use std::borrow::Cow;
-
-use corredo::{
-    popovers::{MenuRow, MenuRowContent},
-    press_actions::MouseGesture,
-    theming::text_color,
+use std::{
+    collections::BTreeMap,
+    convert::Infallible,
+    fmt::{self, Display, Formatter},
+    ops::Index,
 };
+
+use corredo::{popovers::ControlledValue, press_actions::PressAction, theming::text_color};
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{
-        CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction,
-        NodeGesture, NodeGestures, NodeStateMessage, PanelItem, PanelNode,
+        GestureResponse, IndicatorNode, IndicatorState, NodeGestures, PressStates, SectionNode,
+        panel_node::PanelNode,
+        press_states::{PressOffer, SwitchPressTexts},
     },
-    toggle_control::{SwitchPosition, SwitchPresses},
+    toggle_control::SwitchPosition,
 };
 use sottomano_surfaces::{
     background_runtime::{
-        background_work::logged_failure_task,
         clock::Clock,
-        sqlite_singleton_flag::{self, SingletonFlag, SingletonFlagState},
+        sqlite_singleton_flag::{SingletonFlag, SingletonFlagState},
     },
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::hover_card_body::shown_hover_card::HoverCard,
-    indicator_group_key::NodeName,
-    shell_theme::menu_row_metrics::menu_metrics,
+    indicator_keys::menu_bar_switch_indicators::MenuBarSwitchKey,
 };
 use sottomano_toml_config::Config;
 
-pub(super) const MENU_BAR_USE_NAME: &str = "App menus in panel";
-
-pub(super) const MENU_BAR_LAYOUT_NAME: &str = "One panel button per menu";
+use super::menu_bar_switch_group::{MenuBarSwitchInput, MenuBarSwitchPress, WindowMenuBarSwitch};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum WindowMenuBarUse {
@@ -97,251 +94,187 @@ impl From<WindowMenuBarLayout> for SwitchPosition {
     }
 }
 
-fn toggle_row_view<'node, Message: Clone + From<NodeStateMessage> + 'static>(
-    config: &'node Config,
-    name: &'static str,
-    glyph: Phosphor,
-    state: &IndicatorState,
-    group_state: &GroupState,
-    gestures: NodeGestures<'node, Message>,
-    place: DrawPlacement,
-) -> Element<'node, Message> {
-    let icon_view = move || IconGlyph::from(glyph).view(config.theme.font.icon_size_px, text_color);
-    let value_view = gestures.power_glyph().view(config);
-    match place {
-        DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => gestures
-            .menu_row(MenuRow::new(
-                MenuRowContent::new(name)
-                    .icon(move |_engagement| icon_view())
-                    .value(value_view)
-                    .toggles(state.toggles(config)),
-            ))
-            .view(layout, menu_metrics(config)),
-        DrawPlacement::PanelItem => PanelItem::new(icon_view())
-            .value(value_view)
-            .pressed_by(gestures)
-            .view(state, group_state, config),
-        DrawPlacement::Handle(_) => value_view,
-    }
-}
-
-fn switch_gestures<'node, Message>(
-    position: SwitchPosition,
-    presses: SwitchPresses,
-    switch_message: Message,
-) -> NodeGestures<'node, Message> {
-    NodeGestures {
-        gestures: vec![NodeGesture {
-            gesture: MouseGesture::LeftClick,
-            does: Cow::Borrowed(match position {
-                SwitchPosition::On => presses.turning_off,
-                SwitchPosition::Off => presses.turning_on,
-            }),
-            response: GestureResponse::Switches {
-                position,
-                message: switch_message,
-            },
-        }],
-    }
-}
-
-const MENU_BAR_USE_PRESSES: SwitchPresses = SwitchPresses {
-    turning_on: "show the focused window's menus in a panel menu; Qt apps started afterwards hide \
-                 their own menu bar",
-    turning_off: "leave menus inside their windows",
+const MENU_BAR_USE_PRESSES: SwitchPressTexts = SwitchPressTexts {
+    turns_on: "show the focused window's menus in a panel menu; Qt apps started afterwards hide \
+               their own menu bar",
+    turns_off: "leave menus inside their windows",
 };
 
-const MENU_BAR_LAYOUT_PRESSES: SwitchPresses = SwitchPresses {
-    turning_on: "show each top-level menu of the focused window in the panel",
-    turning_off: "gather the top-level menus behind one panel handle",
+const MENU_BAR_LAYOUT_PRESSES: SwitchPressTexts = SwitchPressTexts {
+    turns_on: "show each top-level menu of the focused window in the panel",
+    turns_off: "gather the top-level menus behind one panel handle",
 };
 
-pub struct MenuBarUseRow {
-    pub menu_bar_use: WindowMenuBarUse,
-    pub state: IndicatorState,
+pub struct MenuBarUseSwitch {
+    pub sections: BTreeMap<Infallible, SectionNode<MenuBarUseSwitch>>,
+    pub press_states: PressStates<MenuBarUseSwitch, SwitchPosition>,
 }
 
-#[derive(Debug, Clone)]
-pub enum MenuBarUseMessage {
-    Loaded(WindowMenuBarUse),
-    Pressed,
-    State(NodeStateMessage),
-}
-
-impl From<NodeStateMessage> for MenuBarUseMessage {
-    fn from(message: NodeStateMessage) -> Self {
-        MenuBarUseMessage::State(message)
+impl Default for MenuBarUseSwitch {
+    fn default() -> Self {
+        Self {
+            sections: BTreeMap::new(),
+            press_states: PressStates::<MenuBarUseSwitch, SwitchPosition>::switched(
+                |_node, input| PressOffer::Offered(SwitchPosition::from(input.menu_bar_use)),
+                MENU_BAR_USE_PRESSES,
+                |_node, position, _input, _config| GestureResponse::Switches {
+                    position,
+                    message: MenuBarSwitchPress::MenuBarUse,
+                },
+            ),
+        }
     }
 }
 
-impl PanelNode for MenuBarUseRow {
-    type Message = MenuBarUseMessage;
-    type FromParent<'parent> = ();
-    type ParentState<'parent> = &'parent GroupState;
+impl Display for MenuBarUseSwitch {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(MenuBarSwitchKey::MenuBarUse.title())
+    }
+}
 
-    fn view<'node>(
+impl Index<Infallible> for MenuBarUseSwitch {
+    type Output = SectionNode<MenuBarUseSwitch>;
+
+    fn index(&self, section: Infallible) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for MenuBarUseSwitch {
+    type ChildKey = Infallible;
+    type Child = SectionNode<MenuBarUseSwitch>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = MenuBarSwitchInput<'parent>;
+    type Message = MenuBarSwitchPress;
+
+    fn child_keys(&self) -> impl Iterator<Item = Infallible> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<WindowMenuBarSwitch> for MenuBarUseSwitch {
+    fn icon<'node>(
         &'node self,
+        _input: MenuBarSwitchInput<'node>,
+        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
-        placement: DrawPlacement,
-        _from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, MenuBarUseMessage> {
-        toggle_row_view(
-            config,
-            MENU_BAR_USE_NAME,
-            Phosphor::Browser(Weight::Regular),
-            &self.state,
-            parent_state,
-            self.gestures(config, ()),
-            placement,
+    ) -> Element<'node, MenuBarSwitchPress> {
+        IconGlyph::from(Phosphor::Browser(Weight::Regular))
+            .view(config.theme.font.icon_size_px, text_color)
+    }
+
+    fn value<'node>(
+        &'node self,
+        input: MenuBarSwitchInput<'node>,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> ControlledValue<'node, MenuBarSwitchPress> {
+        ControlledValue::Uncontrolled(
+            self.press_states
+                .offered(self, input, config)
+                .power_glyph()
+                .view(config),
         )
     }
 
     fn gestures<'node>(
         &'node self,
-        _config: &'node Config,
-        _from_parent: Self::FromParent<'node>,
-    ) -> NodeGestures<'node, MenuBarUseMessage> {
-        switch_gestures(
-            SwitchPosition::from(self.menu_bar_use),
-            MENU_BAR_USE_PRESSES,
-            MenuBarUseMessage::Pressed,
-        )
+        input: MenuBarSwitchInput<'node>,
+        config: &'node Config,
+    ) -> NodeGestures<'node, MenuBarSwitchPress> {
+        self.press_states.offered(self, input, config)
     }
 
-    fn update(
-        &mut self,
-        message: MenuBarUseMessage,
-        _config: &Config,
-        _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<MenuBarUseMessage> {
-        match message {
-            MenuBarUseMessage::Loaded(menu_bar_use) => {
-                self.menu_bar_use = menu_bar_use;
-                NodeAction::None
-            }
-            MenuBarUseMessage::Pressed => {
-                self.menu_bar_use = self.menu_bar_use.toggled();
-                logged_failure_task(
-                    "singleton flag: save".to_owned(),
-                    sqlite_singleton_flag::save(self.menu_bar_use),
-                )
-                .into()
-            }
-            MenuBarUseMessage::State(message) => self.state.update(message, parent_state),
+    fn press_actions(&self) -> Vec<PressAction> {
+        self.press_states.press_actions()
+    }
+}
+
+pub struct MenuBarLayoutSwitch {
+    pub sections: BTreeMap<Infallible, SectionNode<MenuBarLayoutSwitch>>,
+    pub press_states: PressStates<MenuBarLayoutSwitch, SwitchPosition>,
+}
+
+impl Default for MenuBarLayoutSwitch {
+    fn default() -> Self {
+        Self {
+            sections: BTreeMap::new(),
+            press_states: PressStates::<MenuBarLayoutSwitch, SwitchPosition>::switched(
+                |_node, input| PressOffer::Offered(SwitchPosition::from(input.menu_bar_layout)),
+                MENU_BAR_LAYOUT_PRESSES,
+                |_node, position, _input, _config| GestureResponse::Switches {
+                    position,
+                    message: MenuBarSwitchPress::MenuBarLayout,
+                },
+            ),
         }
     }
 }
 
-impl CardedNode for MenuBarUseRow {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(MENU_BAR_USE_NAME)
+impl Display for MenuBarLayoutSwitch {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(MenuBarSwitchKey::MenuBarLayout.title())
     }
+}
 
-    fn hover_card<'node>(
+impl Index<Infallible> for MenuBarLayoutSwitch {
+    type Output = SectionNode<MenuBarLayoutSwitch>;
+
+    fn index(&self, section: Infallible) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for MenuBarLayoutSwitch {
+    type ChildKey = Infallible;
+    type Child = SectionNode<MenuBarLayoutSwitch>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = MenuBarSwitchInput<'parent>;
+    type Message = MenuBarSwitchPress;
+
+    fn child_keys(&self) -> impl Iterator<Item = Infallible> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<WindowMenuBarSwitch> for MenuBarLayoutSwitch {
+    fn icon<'node>(
         &'node self,
+        _input: MenuBarSwitchInput<'node>,
+        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        self.gestures(config, from_parent).hover_card(Vec::new())
+    ) -> Element<'node, MenuBarSwitchPress> {
+        IconGlyph::from(Phosphor::Tabs(Weight::Regular))
+            .view(config.theme.font.icon_size_px, text_color)
     }
-}
 
-pub struct MenuBarLayoutRow {
-    pub menu_bar_layout: WindowMenuBarLayout,
-    pub state: IndicatorState,
-}
-
-#[derive(Debug, Clone)]
-pub enum MenuBarLayoutMessage {
-    Loaded(WindowMenuBarLayout),
-    Pressed,
-    State(NodeStateMessage),
-}
-
-impl From<NodeStateMessage> for MenuBarLayoutMessage {
-    fn from(message: NodeStateMessage) -> Self {
-        MenuBarLayoutMessage::State(message)
-    }
-}
-
-impl PanelNode for MenuBarLayoutRow {
-    type Message = MenuBarLayoutMessage;
-    type FromParent<'parent> = ();
-    type ParentState<'parent> = &'parent GroupState;
-
-    fn view<'node>(
+    fn value<'node>(
         &'node self,
+        input: MenuBarSwitchInput<'node>,
+        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
-        placement: DrawPlacement,
-        _from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, MenuBarLayoutMessage> {
-        toggle_row_view(
-            config,
-            MENU_BAR_LAYOUT_NAME,
-            Phosphor::Tabs(Weight::Regular),
-            &self.state,
-            parent_state,
-            self.gestures(config, ()),
-            placement,
+    ) -> ControlledValue<'node, MenuBarSwitchPress> {
+        ControlledValue::Uncontrolled(
+            self.press_states
+                .offered(self, input, config)
+                .power_glyph()
+                .view(config),
         )
     }
 
     fn gestures<'node>(
         &'node self,
-        _config: &'node Config,
-        _from_parent: Self::FromParent<'node>,
-    ) -> NodeGestures<'node, MenuBarLayoutMessage> {
-        switch_gestures(
-            SwitchPosition::from(self.menu_bar_layout),
-            MENU_BAR_LAYOUT_PRESSES,
-            MenuBarLayoutMessage::Pressed,
-        )
-    }
-
-    fn update(
-        &mut self,
-        message: MenuBarLayoutMessage,
-        _config: &Config,
-        _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<MenuBarLayoutMessage> {
-        match message {
-            MenuBarLayoutMessage::Loaded(menu_bar_layout) => {
-                self.menu_bar_layout = menu_bar_layout;
-                NodeAction::None
-            }
-            MenuBarLayoutMessage::Pressed => {
-                self.menu_bar_layout = self.menu_bar_layout.toggled();
-                logged_failure_task(
-                    "singleton flag: save".to_owned(),
-                    sqlite_singleton_flag::save(self.menu_bar_layout),
-                )
-                .into()
-            }
-            MenuBarLayoutMessage::State(message) => self.state.update(message, parent_state),
-        }
-    }
-}
-
-impl CardedNode for MenuBarLayoutRow {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(MENU_BAR_LAYOUT_NAME)
-    }
-
-    fn hover_card<'node>(
-        &'node self,
+        input: MenuBarSwitchInput<'node>,
         config: &'node Config,
-        _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        self.gestures(config, from_parent).hover_card(Vec::new())
+    ) -> NodeGestures<'node, MenuBarSwitchPress> {
+        self.press_states.offered(self, input, config)
+    }
+
+    fn press_actions(&self) -> Vec<PressAction> {
+        self.press_states.press_actions()
     }
 }

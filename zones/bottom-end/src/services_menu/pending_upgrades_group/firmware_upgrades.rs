@@ -1,8 +1,13 @@
-use std::borrow::Cow;
+use std::{
+    collections::BTreeMap,
+    convert::Infallible,
+    fmt::{self, Display, Formatter},
+    ops::Index,
+};
 
 use corredo::{
-    popovers::{MenuRow, MenuRowContent},
-    press_actions::MouseGesture,
+    popovers::ControlledValue,
+    press_actions::{MouseGesture, PressAction},
 };
 use iced::{
     Alignment, Element,
@@ -12,32 +17,30 @@ use iced::{
 use sottomano_compositor_model::program_launches::ProgramLaunch;
 use sottomano_panel_nodes::group_indicators::{
     indicator_alert::{NodeAlert, ToastSource},
-    indicator_drawing::{ReadoutBadge, badged},
+    indicator_drawing::badged,
     node_tree::{
-        CardedNode, DrawPlacement, GestureResponse, GroupState, NodeAction, NodeGesture,
-        NodeGestures, NodeStateMessage, NodeValue, PanelItem, PanelNode, ToastingState,
+        ChildEvent, ChildState, GestureResponse, IndicatorNode, IndicatorState, NodeAction,
+        NodeGestures, NodeValue, Presence, PressStates, SectionNode,
+        panel_node::PanelNode,
+        press_states::{PressNode, PressOffer},
     },
 };
 use sottomano_surfaces::{
     background_runtime::{clock::Clock, terminal_command::TerminalCommand},
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{
-            Caption, SectionBody, SectionContent, headed_table, shown_hover_card::HoverCard,
-        },
+        hover_card_body::{Caption, SectionBody, SectionContent, headed_table},
         keyed_record_table::{ColumnHeading, TableRecord},
         latest_source_value::LatestSourceValue,
         value_cells::ValueCell,
     },
-    indicator_group_key::NodeName,
+    indicator_keys::pending_upgrade_indicators::PendingUpgradeKey,
     localized_text::localized_time::LocalizedTimeFormat,
     notification_toasts::ongoing_toast::{SeverityToast, ToastActionButton},
-    shell_theme::{
-        alert_recovery::ShownLook, engaged_looks::status_glyph, menu_row_metrics::menu_metrics,
-        status_look::StatusLook,
-    },
+    shell_theme::{engaged_looks::status_glyph, status_look::StatusLook},
 };
 use sottomano_system_readings::{
+    Source,
     desktop_notifications::notification_data::ActionButtonTone,
     host_machine_identity::{
         fwupd_firmware_upgrades::{
@@ -51,9 +54,9 @@ use sottomano_toml_config::{
     severity::{Crossing, Severity},
 };
 
-pub const LABEL: &str = "Firmware upgrades";
+use super::{FirmwareInstallMessage, PendingUpgradesGroup, PendingUpgradesInput};
 
-pub(super) fn firmware_upgrades_state(upgrades: &[FirmwareUpgrade]) -> StatusLook {
+fn firmware_upgrades_state(upgrades: &[FirmwareUpgrade]) -> StatusLook {
     StatusLook {
         severity: upgrades
             .iter()
@@ -64,11 +67,7 @@ pub(super) fn firmware_upgrades_state(upgrades: &[FirmwareUpgrade]) -> StatusLoo
     }
 }
 
-pub(super) fn firmware_upgrades_badge(upgrades: &[FirmwareUpgrade]) -> usize {
-    upgrades.len()
-}
-
-pub(super) fn firmware_upgrades_section(upgrades: &[FirmwareUpgrade]) -> SectionBody {
+fn firmware_upgrades_section(upgrades: &[FirmwareUpgrade]) -> SectionBody {
     if upgrades.is_empty() {
         return SectionBody {
             caption: Caption::Uncaptioned,
@@ -118,17 +117,17 @@ fn firmware_upgrade_table_row(firmware_upgrade: &FirmwareUpgrade) -> TableRecord
     .level(firmware_upgrade.severity())
 }
 
-pub fn install_command(config: &Config) -> TerminalCommand {
+fn install_command(config: &Config) -> TerminalCommand {
     TerminalCommand::running(
         config,
         ProgramLaunch::new("fwupdmgr", ["update".to_owned()]),
     )
 }
 
-pub fn firmware_upgrades_alert(
+fn firmware_upgrades_alert(
     upgrades: &[FirmwareUpgrade],
     config: &Config,
-) -> NodeAlert<FirmwareUpgradesMessage> {
+) -> NodeAlert<ChildEvent<FirmwareInstallMessage>> {
     NodeAlert::new(
         firmware_upgrades_state(upgrades),
         ToastSource::State {
@@ -137,7 +136,9 @@ pub fn firmware_upgrades_alert(
                 glyph: Phosphor::DownloadSimple(Weight::Regular).into(),
                 button_label: "Install".to_owned(),
                 tone: ActionButtonTone::Affirmative,
-                on_button_pressed: FirmwareUpgradesMessage::Install(install_command(config)),
+                on_button_pressed: ChildEvent::Node(FirmwareInstallMessage::Install(
+                    install_command(config),
+                )),
             }],
         },
     )
@@ -146,140 +147,184 @@ pub fn firmware_upgrades_alert(
     })
 }
 
+fn firmware_look(firmware: &LatestSourceValue<FirmwareUpgradesSource>) -> StatusLook {
+    firmware.get().map_or_else(StatusLook::default, |upgrades| {
+        firmware_upgrades_state(upgrades)
+    })
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum FirmwareUpgradesSection {
+    Upgrades,
+}
+
 pub struct FirmwareUpgrades {
-    pub state: ToastingState,
+    pub sections: BTreeMap<FirmwareUpgradesSection, SectionNode<FirmwareUpgrades>>,
+    pub press_states: PressStates<FirmwareUpgrades, ()>,
 }
 
-#[derive(Debug, Clone)]
-pub enum FirmwareUpgradesMessage {
-    Install(TerminalCommand),
-    State(NodeStateMessage),
-}
-
-impl From<NodeStateMessage> for FirmwareUpgradesMessage {
-    fn from(message: NodeStateMessage) -> Self {
-        FirmwareUpgradesMessage::State(message)
+impl Default for FirmwareUpgrades {
+    fn default() -> Self {
+        Self {
+            sections: BTreeMap::from([(
+                FirmwareUpgradesSection::Upgrades,
+                SectionNode::<FirmwareUpgrades>::listed(
+                    FirmwareUpgradesSource::NAME,
+                    |_node, input, _config, _clock| {
+                        input
+                            .firmware
+                            .section(|upgrades| firmware_upgrades_section(upgrades))
+                    },
+                ),
+            )]),
+            press_states: PressStates {
+                current: |_node, _input| PressOffer::Offered(()),
+                presses: BTreeMap::from([(
+                    (),
+                    vec![PressNode {
+                        gesture: MouseGesture::LeftClick,
+                        does: "run fwupdmgr update in a terminal",
+                        respond: |_node, (), _input, config| {
+                            GestureResponse::Sends(FirmwareInstallMessage::Install(
+                                install_command(config),
+                            ))
+                        },
+                    }],
+                )]),
+            },
+        }
     }
 }
 
-impl FirmwareUpgrades {
-    fn badge(firmware: &LatestSourceValue<FirmwareUpgradesSource>) -> ReadoutBadge {
-        match firmware
-            .get()
-            .map_or(0, |upgrades| firmware_upgrades_badge(upgrades))
-        {
-            0 => ReadoutBadge::Unbadged,
-            count => ReadoutBadge::Counted(count),
-        }
+impl Display for FirmwareUpgrades {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        PendingUpgradeKey::FirmwareUpgrades.fmt(formatter)
+    }
+}
+
+impl Index<FirmwareUpgradesSection> for FirmwareUpgrades {
+    type Output = SectionNode<FirmwareUpgrades>;
+
+    fn index(&self, section: FirmwareUpgradesSection) -> &Self::Output {
+        &self.sections[&section]
     }
 }
 
 impl PanelNode for FirmwareUpgrades {
-    type Message = FirmwareUpgradesMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<FirmwareUpgradesSource>;
-    type ParentState<'parent> = &'parent GroupState;
+    type ChildKey = FirmwareUpgradesSection;
+    type Child = SectionNode<FirmwareUpgrades>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = PendingUpgradesInput<'parent>;
+    type Message = FirmwareInstallMessage;
 
-    fn view<'node>(
+    fn child_keys(&self) -> impl Iterator<Item = FirmwareUpgradesSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<PendingUpgradesGroup> for FirmwareUpgrades {
+    fn presence(&self, input: PendingUpgradesInput<'_>, _clock: Clock) -> Presence {
+        NodeValue::from(input.firmware).presence(|upgrades| {
+            if upgrades.is_empty() {
+                Presence::Unlisted
+            } else {
+                Presence::Listed
+            }
+        })
+    }
+
+    fn icon<'node>(
         &'node self,
+        input: PendingUpgradesInput<'node>,
+        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, FirmwareUpgradesMessage> {
-        fn value_view<'node>(
-            config: &'node Config,
-            firmware: &'node LatestSourceValue<FirmwareUpgradesSource>,
-        ) -> Element<'node, FirmwareUpgradesMessage> {
-            NodeValue::from(firmware).view(config, |_upgrades| Space::new().into())
-        }
+    ) -> Element<'node, FirmwareInstallMessage> {
+        status_glyph(
+            Phosphor::Circuitry(Weight::Regular).into(),
+            state
+                .recovery
+                .shown_look(firmware_look(input.firmware), clock),
+            config.theme.font.icon_size_px,
+        )
+    }
 
-        fn icon_view<'node>(
-            config: &Config,
-            look: ShownLook,
-        ) -> Element<'node, FirmwareUpgradesMessage> {
-            status_glyph(
-                Phosphor::Circuitry(Weight::Regular).into(),
-                look,
-                config.theme.font.icon_size_px,
-            )
-        }
+    fn value<'node>(
+        &'node self,
+        input: PendingUpgradesInput<'node>,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> ControlledValue<'node, FirmwareInstallMessage> {
+        ControlledValue::Uncontrolled(
+            NodeValue::from(input.firmware).view(config, |_upgrades| Space::new().into()),
+        )
+    }
 
-        let look = from_parent
-            .get()
-            .map_or_else(StatusLook::default, |upgrades| {
-                firmware_upgrades_state(upgrades)
-            });
-        let look = self.state.indicator.recovery.shown_look(look, clock);
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => self
-                .gestures(config, from_parent)
-                .menu_row(MenuRow::new(
-                    MenuRowContent::new(self.name().to_string())
-                        .icon(move |_engagement| icon_view(config, look))
-                        .value(value_view(config, from_parent))
-                        .toggles(self.state.toggles(config, parent_state)),
-                ))
-                .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(badged(
-                config,
-                row![icon_view(config, look), value_view(config, from_parent)]
-                    .spacing(config.theme.spacing.item_gap)
-                    .align_y(Alignment::Center)
-                    .into(),
-                FirmwareUpgrades::badge(from_parent),
-                look,
-            ))
-            .pressed_by(self.gestures(config, from_parent))
-            .view(&self.state.indicator, parent_state, config),
-            DrawPlacement::Handle(_) => value_view(config, from_parent),
-        }
+    fn pinned_view<'node>(
+        &'node self,
+        input: PendingUpgradesInput<'node>,
+        state: &IndicatorState,
+        config: &'node Config,
+        clock: Clock,
+    ) -> Element<'node, FirmwareInstallMessage> {
+        badged(
+            config,
+            row![
+                self.icon(input, state, config, clock),
+                self.value(input, state, config, clock)
+                    .joined(config.theme.spacing.item_gap)
+            ]
+            .spacing(config.theme.spacing.item_gap)
+            .align_y(Alignment::Center)
+            .into(),
+            input.badge(),
+            state
+                .recovery
+                .shown_look(firmware_look(input.firmware), clock),
+        )
     }
 
     fn gestures<'node>(
         &'node self,
+        input: PendingUpgradesInput<'node>,
         config: &'node Config,
-        _from_parent: Self::FromParent<'node>,
-    ) -> NodeGestures<'node, FirmwareUpgradesMessage> {
-        NodeGestures {
-            gestures: vec![NodeGesture {
-                gesture: MouseGesture::LeftClick,
-                does: Cow::Borrowed("run fwupdmgr update in a terminal"),
-                response: GestureResponse::Sends(FirmwareUpgradesMessage::Install(
-                    install_command(config),
-                )),
-            }],
-        }
+    ) -> NodeGestures<'node, FirmwareInstallMessage> {
+        self.press_states.offered(self, input, config)
+    }
+
+    fn press_actions(&self) -> Vec<PressAction> {
+        self.press_states.press_actions()
     }
 
     fn update(
         &mut self,
-        message: FirmwareUpgradesMessage,
+        message: FirmwareInstallMessage,
+        _input: PendingUpgradesInput<'_>,
+        _state: &mut ChildState,
         _config: &Config,
         _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<FirmwareUpgradesMessage> {
-        match message {
-            FirmwareUpgradesMessage::Install(terminal) => terminal.into(),
-            FirmwareUpgradesMessage::State(message) => self.state.update(message, parent_state),
+    ) -> NodeAction<ChildEvent<FirmwareInstallMessage>> {
+        let FirmwareInstallMessage::Install(terminal) = message;
+        terminal.into()
+    }
+
+    fn reading_changed(
+        &mut self,
+        input: PendingUpgradesInput<'_>,
+        state: &mut ChildState,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<ChildEvent<FirmwareInstallMessage>> {
+        match input.firmware.get() {
+            Some(upgrades) => state.raised(
+                &firmware_upgrades_alert(upgrades, config),
+                self.to_string(),
+                config,
+                clock,
+                input.group_state,
+            ),
+            None => NodeAction::None,
         }
-    }
-}
-
-impl CardedNode for FirmwareUpgrades {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(LABEL)
-    }
-
-    fn hover_card<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        let firmware = from_parent;
-        let sections = { firmware.section(|upgrades| firmware_upgrades_section(upgrades)) };
-        self.gestures(config, from_parent).hover_card([sections])
     }
 }
