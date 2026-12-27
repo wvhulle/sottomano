@@ -25,6 +25,7 @@ pub enum SidebarForm {
     Compact,
 }
 
+#[must_use]
 pub fn vertical_view<'view>(
     compositor: &workspace_window_snapshot::Snapshot,
     output: &str,
@@ -49,43 +50,69 @@ pub fn vertical_view<'view>(
         .into_iter()
         .copied()
         .collect();
-    let end_corners = ListEndCorners::new(order.len(), frame_corners);
-    let rows = order
-        .iter()
-        .enumerate()
-        .map(|(position_in_panel, workspace)| {
-            let workspace_slot =
-                WorkspaceSlot::new(workspace, compositor, position_in_panel, slot_context);
-            (
-                workspace_slot.key(),
-                workspace_slot.sidebar_view(end_corners.radius_at(position_in_panel), sidebar_form),
-            )
-        });
-    let pager = reorderable_list(rows, Position::Left, config)
-        .frame_corners(frame_corners)
-        .draggable(PanelSlotList::Workspaces, &drag, dragged)
-        .on_wheel_select(focused_by_wheel);
-    let pager = match active_workspace_key(&order) {
-        Some(active_key) => pager.highlight(active_key, active_highlight_color(&order)),
-        None => pager,
+    let workspace_list = |list_corners: Radius| -> Element<'view, WorkspacesMessage> {
+        let end_corners = ListEndCorners::new(order.len(), list_corners);
+        let rows = order
+            .iter()
+            .enumerate()
+            .map(|(position_in_panel, workspace)| {
+                let workspace_slot =
+                    WorkspaceSlot::new(workspace, compositor, position_in_panel, slot_context);
+                (
+                    workspace_slot.key(),
+                    workspace_slot
+                        .sidebar_view(end_corners.radius_at(position_in_panel), sidebar_form),
+                )
+            });
+        let pager = reorderable_list(rows, Position::Left, config)
+            .frame_corners(list_corners)
+            .draggable(PanelSlotList::Workspaces, &drag, dragged)
+            .on_wheel_select(focused_by_wheel);
+        match active_workspace_key(&order) {
+            Some(active_key) => pager
+                .highlight(active_key, active_highlight_color(&order))
+                .into(),
+            None => pager.into(),
+        }
     };
-    let workspace_column = Column::new()
-        .extend(order_restore(
-            configured_order,
-            workspaces,
-            output,
-            config,
-            Position::Left,
-        ))
-        .push(pager)
-        .extend(empty_workspaces_toggle(
-            compositor,
-            output,
-            empty_workspace_folding,
-            config,
-            Position::Left,
-        ))
-        .spacing(config.theme.spacing.item_gap)
-        .align_x(Alignment::Center);
-    Some(workspace_column.into())
+    let workspace_column = match sidebar_form {
+        SidebarForm::Compact => Column::new().push(workspace_list(frame_corners)),
+        SidebarForm::Named => {
+            let restore_glyph =
+                order_restore(configured_order, workspaces, output, config, Position::Left);
+            let unused_toggle = empty_workspaces_toggle(
+                compositor,
+                output,
+                empty_workspace_folding,
+                config,
+                Position::Left,
+            );
+            let corners_below_restore = match &restore_glyph {
+                Some(_) => Radius {
+                    top_left: 0.0,
+                    top_right: 0.0,
+                    ..frame_corners
+                },
+                None => frame_corners,
+            };
+            let list_corners = match &unused_toggle {
+                Some(_) => Radius {
+                    bottom_left: 0.0,
+                    bottom_right: 0.0,
+                    ..corners_below_restore
+                },
+                None => corners_below_restore,
+            };
+            Column::new()
+                .extend(restore_glyph)
+                .push(workspace_list(list_corners))
+                .extend(unused_toggle)
+        }
+    };
+    Some(
+        workspace_column
+            .spacing(config.theme.spacing.item_gap)
+            .align_x(Alignment::Center)
+            .into(),
+    )
 }

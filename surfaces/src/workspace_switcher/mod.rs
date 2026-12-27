@@ -20,7 +20,7 @@ use iced::Element;
 use sottomano_system_readings::desktop_windows_apps::{
     configured_workspace_order::ConfiguredOrderStatus, workspace_window_snapshot,
 };
-use sottomano_toml_config::{Config, screen_edges::Position};
+use sottomano_toml_config::{Config, screen_edges::Position, theme::font::ResolvedFont};
 
 use self::{
     empty_workspace_folding::{
@@ -89,7 +89,15 @@ fn empty_workspaces_toggle<'view>(
         quiet_look,
         font.icon_size_px,
     );
-    let count_looks = label_looks(format!("+{unused_count}"), font, quiet_look);
+    let superscript_sized_font = ResolvedFont {
+        text_size_px: font.small_text_size_px,
+        ..font.clone()
+    };
+    let count_looks = label_looks(
+        format!("+{unused_count}"),
+        &superscript_sized_font,
+        quiet_look,
+    );
     let reveal = folding.reveal;
     Some(glyph_slot(
         move |engagement| match reveal {

@@ -3,7 +3,7 @@ use core::slice;
 use iced::{
     Element, Event, Rectangle, Size, Vector,
     advanced::{
-        Clipboard, Layout, Renderer as _, Shell, Widget,
+        Clipboard, Layout, Shell, Widget,
         layout::{Limits, Node},
         mouse, overlay, renderer,
         widget::{
@@ -175,19 +175,15 @@ impl<Message: Clone> Widget<Message, iced::Theme, iced::Renderer> for EdgeSlide<
         cursor: Cursor,
         viewport: &Rectangle,
     ) {
-        let child_layout = layout.children().next().unwrap();
-        let visible = self.visible_bounds(layout.bounds(), child_layout.bounds());
-        renderer.with_layer(visible, |renderer| {
-            self.content.as_widget().draw(
-                &tree.children[0],
-                renderer,
-                theme,
-                style,
-                child_layout,
-                cursor,
-                viewport,
-            );
-        });
+        self.content.as_widget().draw(
+            &tree.children[0],
+            renderer,
+            theme,
+            style,
+            layout.children().next().unwrap(),
+            cursor,
+            viewport,
+        );
     }
 
     fn operate(
