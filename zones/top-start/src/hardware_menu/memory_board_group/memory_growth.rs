@@ -1,13 +1,18 @@
-use std::{iter::once, time::Duration};
+use std::{
+    collections::BTreeMap,
+    fmt::{self, Display, Formatter},
+    iter::once,
+    time::Duration,
+};
 
 use chrono::Locale;
-use corredo::popovers::{MenuRow, MenuRowContent};
+use corredo::popovers::ControlledValue;
 use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::{
     indicator_alert::NodeAlert,
     node_tree::{
-        CardedNode, DrawPlacement, GroupState, Liveness, NodeAction, NodeStateMessage, NodeValue,
-        PanelItem, PanelNode, ToastingState,
+        ChildEvent, ChildState, IndexedIndicator, IndicatorNode, IndicatorState, Liveness,
+        NodeAction, NodeValue, PressStates, SectionNode,
     },
 };
 use sottomano_surfaces::{
@@ -18,23 +23,18 @@ use sottomano_surfaces::{
     },
     hover_cards::{
         hover_card_body::{
-            Caption, SectionBody, SectionContent, dictionary_table, headed_table,
-            shown_hover_card::HoverCard,
+            Caption, Section, SectionBody, SectionContent, dictionary_table, headed_table,
         },
         keyed_record_table::{ColumnHeading, TableRecord},
         latest_source_value::LatestSourceValue,
         value_cells::{LabeledValue, ValueCell},
     },
-    indicator_group_key::NodeName,
     localized_text::{localized_durations::duration_text, localized_quantities::Quantity},
     notification_toasts::{
         ongoing_toast::{SeverityToast, ToastBody},
         toast_body::definition_list,
     },
-    shell_theme::{
-        alert_recovery::ShownLook, menu_row_metrics::menu_metrics, status_look::StatusLook,
-        themed_text::panel_figures,
-    },
+    shell_theme::{status_look::StatusLook, themed_text::panel_figures},
 };
 use sottomano_system_readings::{
     Source,
@@ -46,6 +46,8 @@ use sottomano_toml_config::{
     Config,
     severity::{Crossing, Severity},
 };
+
+use super::{MemoryBoardGroup, MemoryIndicatorMessage, MemoryInput};
 
 fn usage_trend_cell(trend: MemoryUsageTrend) -> ValueCell {
     match trend {
@@ -128,165 +130,162 @@ fn memory_growth_section(
     ))
 }
 
+#[derive(Default)]
 pub struct MemoryGrowthTrend {
     pub growth: LatestSourceValue<MemoryGrowthSource>,
-    pub state: ToastingState,
 }
 
-#[derive(Debug, Clone)]
-pub enum MemoryGrowthMessage {
-    Growth(Result<MemoryGrowth, <MemoryGrowthSource as Source>::SourceError>),
-    State(NodeStateMessage),
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum MemoryGrowthSection {
+    Trend,
+    ChangingProcesses,
 }
 
-impl From<NodeStateMessage> for MemoryGrowthMessage {
-    fn from(message: NodeStateMessage) -> Self {
-        MemoryGrowthMessage::State(message)
+pub fn memory_growth_indicator()
+-> IndexedIndicator<MemoryGrowthTrend, MemoryGrowthSection, (), MemoryBoardGroup> {
+    IndexedIndicator {
+        node: MemoryGrowthTrend::default(),
+        sections: BTreeMap::from([
+            (
+                MemoryGrowthSection::Trend,
+                SectionNode::<MemoryGrowthTrend, MemoryBoardGroup>::listed(
+                    MemoryGrowthSource::NAME,
+                    MemoryGrowthTrend::trend_section,
+                ),
+            ),
+            (
+                MemoryGrowthSection::ChangingProcesses,
+                SectionNode::<MemoryGrowthTrend, MemoryBoardGroup>::listed(
+                    "Changing fastest",
+                    MemoryGrowthTrend::changing_processes_section,
+                ),
+            ),
+        ]),
+        press_states: PressStates::default(),
+    }
+}
+
+impl Display for MemoryGrowthTrend {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(MemoryGrowthSource::NAME)
     }
 }
 
 impl MemoryGrowthTrend {
-    fn value_view<'node>(
+    fn trend_section(&self, _input: MemoryInput<'_>, config: &Config, _clock: Clock) -> Section {
+        self.growth.section(|growth| {
+            memory_growth_section(
+                growth,
+                config.panel_menus.hardware.memory.ram_growth.trend_window,
+                config.calendar.locale,
+            )
+        })
+    }
+
+    fn changing_processes_section(
+        &self,
+        _input: MemoryInput<'_>,
+        config: &Config,
+        _clock: Clock,
+    ) -> Section {
+        let trend_window = config.panel_menus.hardware.memory.ram_growth.trend_window;
+        self.growth.section(|growth| {
+            if growth.changing_processes.is_empty() {
+                return SectionBody {
+                    caption: Caption::Uncaptioned,
+                    content: SectionContent::Paragraph("no process is changing".into()),
+                };
+            }
+            SectionBody {
+                caption: Caption::Captioned(format!(
+                    "Over the last {}.",
+                    duration_text(trend_window, config.calendar.locale)
+                )),
+                content: SectionContent::Table(headed_table(
+                    [
+                        ColumnHeading::titled("Resident"),
+                        ColumnHeading::titled("Change"),
+                    ],
+                    growth.changing_processes.iter().map(|process| {
+                        TableRecord::with_cells(
+                            process.name.clone(),
+                            [
+                                Quantity::size(process.resident).into(),
+                                Quantity::size_change_per_minute(process.change_rate).into(),
+                            ],
+                        )
+                    }),
+                )),
+            }
+        })
+    }
+}
+
+impl IndicatorNode<MemoryBoardGroup> for MemoryGrowthTrend {
+    fn icon<'node>(
         &'node self,
+        _input: MemoryInput<'node>,
+        state: &IndicatorState,
         config: &'node Config,
-    ) -> Element<'node, MemoryGrowthMessage> {
-        NodeValue::from(&self.growth).view(config, |growth| {
+        clock: Clock,
+    ) -> Element<'node, MemoryIndicatorMessage> {
+        let look = state.recovery.shown_look(StatusLook::default(), clock);
+        IconGlyph::from(Phosphor::TrendUp(Weight::Regular))
+            .view(config.theme.font.icon_size_px, look.glyph_color())
+    }
+
+    fn value<'node>(
+        &'node self,
+        _input: MemoryInput<'node>,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> ControlledValue<'node, MemoryIndicatorMessage> {
+        ControlledValue::Uncontrolled(NodeValue::from(&self.growth).view(config, |growth| {
             panel_figures(
                 &config.theme.font,
                 usage_trend_text(growth.trend, config.calendar.locale),
             )
             .into()
-        })
-    }
-}
-
-impl PanelNode for MemoryGrowthTrend {
-    type Message = MemoryGrowthMessage;
-    type FromParent<'parent> = ();
-    type ParentState<'parent> = &'parent GroupState;
-
-    fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        placement: DrawPlacement,
-        _from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, MemoryGrowthMessage> {
-        fn icon_view<'node>(
-            config: &Config,
-            look: ShownLook,
-        ) -> Element<'node, MemoryGrowthMessage> {
-            IconGlyph::from(Phosphor::TrendUp(Weight::Regular))
-                .view(config.theme.font.icon_size_px, look.glyph_color())
-        }
-
-        let look = self
-            .state
-            .indicator
-            .recovery
-            .shown_look(StatusLook::default(), clock);
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| icon_view(config, look))
-                    .value(self.value_view(config))
-                    .toggles(self.state.toggles(config, parent_state)),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(icon_view(config, look))
-                .value(self.value_view(config))
-                .view(&self.state.indicator, parent_state, config),
-            DrawPlacement::Handle(_) => self.value_view(config),
-        }
+        }))
     }
 
     fn update(
         &mut self,
-        message: MemoryGrowthMessage,
+        message: MemoryIndicatorMessage,
+        input: MemoryInput<'_>,
+        state: &mut ChildState,
         config: &Config,
         clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<MemoryGrowthMessage> {
-        match message {
-            MemoryGrowthMessage::Growth(delivery) => {
-                self.growth.receive(delivery, clock);
-                let Some(growth) = self.growth.get() else {
-                    return NodeAction::None;
-                };
-                self.state.raised(
-                    &memory_growth_alert(growth, config.calendar.locale),
-                    &self.name(),
-                    config,
-                    clock,
-                    parent_state,
-                )
-            }
-            MemoryGrowthMessage::State(message) => self.state.update(message, parent_state),
+    ) -> NodeAction<ChildEvent<MemoryIndicatorMessage>> {
+        let MemoryIndicatorMessage::Growth(delivery) = message else {
+            return NodeAction::None;
+        };
+        self.growth.receive(delivery, clock);
+        match self.growth.get() {
+            Some(growth) => state.raised(
+                &memory_growth_alert(growth, config.calendar.locale),
+                self.to_string(),
+                config,
+                clock,
+                input.group_state,
+            ),
+            None => NodeAction::None,
         }
     }
 
     fn subscription(
         &self,
+        _input: MemoryInput<'_>,
+        liveness: Liveness,
         config: &Config,
-        parent_state: Self::ParentState<'_>,
-    ) -> Subscription<MemoryGrowthMessage> {
-        match self.state.liveness(parent_state) {
+    ) -> Subscription<MemoryIndicatorMessage> {
+        match liveness {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Shown => source_subscription(MemoryGrowthSource {
                 trend_config: config.panel_menus.hardware.memory.ram_growth.clone(),
             })
-            .map(MemoryGrowthMessage::Growth),
+            .map(MemoryIndicatorMessage::Growth),
         }
-    }
-}
-
-impl CardedNode for MemoryGrowthTrend {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(MemoryGrowthSource::NAME)
-    }
-
-    fn hover_card<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        let trend_window = config.panel_menus.hardware.memory.ram_growth.trend_window;
-        let locale = config.calendar.locale;
-        self.gestures(config, from_parent).hover_card([
-            self.growth
-                .section(|growth| memory_growth_section(growth, trend_window, locale)),
-            self.growth.titled_section("Changing fastest", |growth| {
-                if growth.changing_processes.is_empty() {
-                    return SectionBody {
-                        caption: Caption::Uncaptioned,
-                        content: SectionContent::Paragraph("no process is changing".into()),
-                    };
-                }
-                SectionBody {
-                    caption: Caption::Captioned(format!(
-                        "Over the last {}.",
-                        duration_text(trend_window, locale)
-                    )),
-                    content: SectionContent::Table(headed_table(
-                        [
-                            ColumnHeading::titled("Resident"),
-                            ColumnHeading::titled("Change"),
-                        ],
-                        growth.changing_processes.iter().map(|process| {
-                            TableRecord::with_cells(
-                                process.name.clone(),
-                                [
-                                    Quantity::size(process.resident).into(),
-                                    Quantity::size_change_per_minute(process.change_rate).into(),
-                                ],
-                            )
-                        }),
-                    )),
-                }
-            }),
-        ])
     }
 }

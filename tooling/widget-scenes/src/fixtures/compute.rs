@@ -2,10 +2,15 @@ use std::time::Duration;
 
 use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
 use sottomano_panel_nodes::{
-    group_indicators::toggle_control::ToggleMessage, group_menus::group_menu_state::GroupMenuTopic,
+    group_indicators::{
+        node_tree::{ChildEvent, KeyedChildEvent},
+        toggle_control::ToggleMessage,
+    },
+    group_menus::group_menu_state::GroupMenuTopic,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock, indicator_group_key::IndicatorGroupFamily,
+    indicator_keys::compute_indicators::ComputeIndicatorKey,
 };
 use sottomano_system_ids::ProcessId;
 use sottomano_system_readings::{
@@ -34,11 +39,7 @@ use sottomano_toml_config::{
 use sottomano_top_start_zone::{
     TopStartMessage,
     hardware_menu::{
-        compute_group::{
-            ComputeMessage, cpu_load::CpuLoadMessage, cpu_power_draw::CpuPowerDrawMessage,
-            cpu_process_load::CpuProcessLoadMessage, cpu_temperature::CpuTemperatureMessage,
-            x3d_cache_mode::X3dCacheModeMessage,
-        },
+        compute_group::{ComputeIndicatorMessage, ComputeMessage},
         menu_routing::HardwareMenuMessage,
     },
 };
@@ -79,14 +80,24 @@ fn hardware_message(message: ComputeMessage) -> PanelMenusMessage {
     )))
 }
 
+fn indicator_message(key: ComputeIndicatorKey, message: ComputeIndicatorMessage) -> ComputeMessage {
+    ComputeMessage::Indicator(KeyedChildEvent {
+        key,
+        event: ChildEvent::Node(message),
+    })
+}
+
 #[must_use]
 pub fn seed(_clock: Clock) -> MenuSeed {
     let hardware_identity = PanelMenusMessage::TopStart(TopStartMessage::Hardware(
         HardwareMenuMessage::HostHardware(Box::new(Ok(host_hardware::ryzen_workstation()))),
     ));
-    let cache_preference = ComputeMessage::X3dCacheMode(X3dCacheModeMessage::Toggle(
-        ToggleMessage::Sample(Ok(X3dCachePreference::Cache)),
-    ));
+    let cache_preference = indicator_message(
+        ComputeIndicatorKey::X3dCacheMode,
+        ComputeIndicatorMessage::CachePreference(ToggleMessage::Sample(Ok(
+            X3dCachePreference::Cache,
+        ))),
+    );
     MenuSeed {
         topic: GroupMenuTopic::Hardware,
         position: Position::Top,
@@ -128,9 +139,12 @@ fn latest_snapshot_messages(tick: u32) -> [ComputeMessage; 4] {
     let package = cycled(PACKAGE_WATTS, tick);
     [
         ComputeMessage::CpuClock(Ok(cpu_clock(tick))),
-        ComputeMessage::CpuLoad(CpuLoadMessage::Usage(Ok(CpuUsage {
-            busy: Ratio::new::<percent>(cycled(CPU_BUSY_PERCENT, tick)),
-        }))),
+        indicator_message(
+            ComputeIndicatorKey::CpuLoad,
+            ComputeIndicatorMessage::Usage(Ok(CpuUsage {
+                busy: Ratio::new::<percent>(cycled(CPU_BUSY_PERCENT, tick)),
+            })),
+        ),
         ComputeMessage::CpuTemperature(Ok(Temperature {
             samples: ["Tctl", "Tccd1", "Tccd2"]
                 .into_iter()
@@ -146,18 +160,21 @@ fn latest_snapshot_messages(tick: u32) -> [ComputeMessage; 4] {
             overrides: ThresholdOverrides::default(),
             critical_since: CriticalOnset::BelowCritical,
         })),
-        ComputeMessage::CpuPowerDraw(CpuPowerDrawMessage::Power(Ok(CpuPower {
-            zones: vec![
-                PowerZone {
-                    name: "package".to_owned(),
-                    draw: Power::new::<watt>(package),
-                },
-                PowerZone {
-                    name: "core".to_owned(),
-                    draw: Power::new::<watt>(package * 0.65),
-                },
-            ],
-        }))),
+        indicator_message(
+            ComputeIndicatorKey::CpuPowerDraw,
+            ComputeIndicatorMessage::Power(Ok(CpuPower {
+                zones: vec![
+                    PowerZone {
+                        name: "package".to_owned(),
+                        draw: Power::new::<watt>(package),
+                    },
+                    PowerZone {
+                        name: "core".to_owned(),
+                        draw: Power::new::<watt>(package * 0.65),
+                    },
+                ],
+            })),
+        ),
     ]
 }
 
@@ -166,8 +183,9 @@ const FIXTURE_LOGICAL_CPUS: f64 = 16.0;
 fn hover_fetched_snapshot_messages(tick: u32) -> Vec<ComputeMessage> {
     let busy = cycled(CPU_BUSY_PERCENT, tick);
     vec![
-        ComputeMessage::CpuProcessLoad(CpuProcessLoadMessage::BusyProcesses(Ok(
-            CpuBusyProcesses {
+        indicator_message(
+            ComputeIndicatorKey::CpuProcessLoad,
+            ComputeIndicatorMessage::BusyProcesses(Ok(CpuBusyProcesses {
                 processes: [("cargo", 0.5), ("rust-analyzer", 0.3), ("firefox", 0.15)]
                     .into_iter()
                     .zip([1000, 1001, 1002].map(ProcessId::known))
@@ -178,13 +196,14 @@ fn hover_fetched_snapshot_messages(tick: u32) -> Vec<ComputeMessage> {
                         machine_share: Ratio::new::<percent>(busy * share),
                     })
                     .collect(),
-            },
-        ))),
+            })),
+        ),
         core_loads_fetched(tick),
         ComputeMessage::CacheTraffic(Ok(cache_traffic(tick))),
-        ComputeMessage::CpuTemperatureRow(CpuTemperatureMessage::CoreTemperatures(Ok(
-            core_temperatures(tick),
-        ))),
+        indicator_message(
+            ComputeIndicatorKey::CpuTemperature,
+            ComputeIndicatorMessage::CoreTemperatures(Ok(core_temperatures(tick))),
+        ),
     ]
 }
 

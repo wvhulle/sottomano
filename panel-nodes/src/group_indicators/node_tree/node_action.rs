@@ -70,6 +70,12 @@ impl<Message: Send + 'static> NodeAction<Message> {
     }
 }
 
+impl<Message> FromIterator<NodeAction<Message>> for NodeAction<Message> {
+    fn from_iter<Actions: IntoIterator<Item = NodeAction<Message>>>(actions: Actions) -> Self {
+        NodeAction::Batch(actions.into_iter().collect())
+    }
+}
+
 impl<Message> From<TerminalCommand> for NodeAction<Message> {
     fn from(terminal: TerminalCommand) -> Self {
         NodeAction::Shell(ShellRequest::Compositor(CompositorRequest::from(terminal)))

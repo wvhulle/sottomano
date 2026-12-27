@@ -39,6 +39,29 @@ pub enum GestureResponse<'node, Message> {
     Scrolls(Rc<dyn Fn(ScrollDelta) -> Message + 'node>),
 }
 
+impl<'node, Message: 'node> GestureResponse<'node, Message> {
+    fn map<Lifted: 'node>(
+        self,
+        lift: impl Fn(Message) -> Lifted + 'node,
+    ) -> GestureResponse<'node, Lifted> {
+        match self {
+            GestureResponse::Sends(message) => GestureResponse::Sends(lift(message)),
+            GestureResponse::Switches { position, message } => GestureResponse::Switches {
+                position,
+                message: lift(message),
+            },
+            GestureResponse::Settling { position, message } => GestureResponse::Settling {
+                position,
+                message: lift(message),
+            },
+            GestureResponse::Stops(message) => GestureResponse::Stops(lift(message)),
+            GestureResponse::Scrolls(on_scroll) => {
+                GestureResponse::Scrolls(Rc::new(move |delta| lift(on_scroll(delta))))
+            }
+        }
+    }
+}
+
 pub struct NodeGesture<'node, Message> {
     pub gesture: MouseGesture,
     pub does: Cow<'static, str>,
@@ -73,6 +96,26 @@ impl<Message> Default for NodeGestures<'_, Message> {
     fn default() -> Self {
         Self {
             gestures: Vec::new(),
+        }
+    }
+}
+
+impl<'node, Message: 'node> NodeGestures<'node, Message> {
+    #[must_use]
+    pub fn map<Lifted: 'node>(
+        self,
+        lift: impl Fn(Message) -> Lifted + Clone + 'node,
+    ) -> NodeGestures<'node, Lifted> {
+        NodeGestures {
+            gestures: self
+                .gestures
+                .into_iter()
+                .map(|node_gesture| NodeGesture {
+                    gesture: node_gesture.gesture,
+                    does: node_gesture.does,
+                    response: node_gesture.response.map(lift.clone()),
+                })
+                .collect(),
         }
     }
 }

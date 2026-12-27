@@ -8,13 +8,21 @@ use sottomano_toml_config::Config;
 
 pub mod bus_link;
 pub mod cascade_entries;
+pub mod child_node_views;
+pub mod child_nodes;
+pub mod child_state;
 pub mod hovered_card_key;
+pub mod indexed_indicator;
+pub mod indicator_node;
 pub mod node_action;
 pub mod node_gesture;
 pub mod node_state;
 pub mod node_value;
 pub mod panel_item;
+pub mod panel_node;
+pub mod press_states;
 pub mod restored_states;
+pub mod section_node;
 #[cfg(test)]
 mod toast_bell_tests;
 
@@ -23,7 +31,12 @@ pub use sottomano_surfaces::shell_theme::alert_recovery::{AlertRecovery, Recover
 pub use self::{
     bus_link::{BusConnectionChange, BusLink},
     cascade_entries::CascadeGroup,
+    child_node_views::GroupHeadline,
+    child_nodes::{ChildEntry, ChildNodes},
+    child_state::ChildState,
     hovered_card_key::hovered_card_key,
+    indexed_indicator::IndexedIndicator,
+    indicator_node::{CardOffer, ChildEvent, IndicatorNode, KeyedChildEvent},
     node_action::{NodeAction, NodeAlerts},
     node_gesture::{GestureResponse, NodeGesture, NodeGestures, PowerGlyph},
     node_state::{
@@ -32,7 +45,9 @@ pub use self::{
     },
     node_value::{MissingCause, NodeValue, Presence},
     panel_item::PanelItem,
+    press_states::{PressNode, PressOffer, PressStates},
     restored_states::RestoredStates,
+    section_node::SectionNode,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -1,10 +1,15 @@
-use corredo::popovers::{MenuRow, MenuRowContent};
+use std::{
+    collections::BTreeMap,
+    fmt::{self, Display, Formatter},
+};
+
+use corredo::popovers::ControlledValue;
 use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::{
     gauge::Gauge,
     node_tree::{
-        CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
-        NodeStateMessage, NodeValue, PanelItem, PanelNode,
+        ChildEvent, ChildState, IndexedIndicator, IndicatorNode, IndicatorState, Liveness,
+        NodeAction, NodeValue, PressStates, SectionNode,
     },
 };
 use sottomano_surfaces::{
@@ -14,13 +19,12 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{SectionBody, dictionary_table, shown_hover_card::HoverCard},
+        hover_card_body::{Section, SectionBody, dictionary_table},
         latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
-    indicator_group_key::NodeName,
     localized_text::localized_quantities::Quantity,
-    shell_theme::{menu_row_metrics::menu_metrics, status_look::StatusLook},
+    shell_theme::status_look::StatusLook,
 };
 use sottomano_system_readings::{
     Source,
@@ -33,153 +37,129 @@ use sottomano_toml_config::{
 };
 use uom::si::f64::Ratio;
 
-pub(super) const CPU_LOAD_GLYPH: Phosphor = Phosphor::Cpu(Weight::Regular);
+use super::{ComputeGroup, ComputeIndicatorMessage, ComputeInput};
+
+const CPU_LOAD_GLYPH: Phosphor = Phosphor::Cpu(Weight::Regular);
 
 pub(super) fn busy_level(busy: Ratio, cpu_load: SeverityLimits<Percentage>) -> Severity {
     Crossing::Above.severity(&busy, &cpu_load.converted())
 }
 
+#[derive(Default)]
 pub struct CpuLoad {
     pub usage: LatestSourceValue<CpuUsageSource>,
-    pub state: IndicatorState,
 }
 
-#[derive(Debug, Clone)]
-pub enum CpuLoadMessage {
-    Usage(Result<CpuUsage, <CpuUsageSource as Source>::SourceError>),
-    State(NodeStateMessage),
+fn load_look(usage: &CpuUsage, config: &Config) -> StatusLook {
+    StatusLook {
+        severity: busy_level(usage.busy, config.panel_menus.hardware.compute.cpu_load),
+        ..StatusLook::default()
+    }
 }
 
-impl From<NodeStateMessage> for CpuLoadMessage {
-    fn from(message: NodeStateMessage) -> Self {
-        CpuLoadMessage::State(message)
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum CpuLoadSection {
+    Usage,
+}
+
+pub fn cpu_load_indicator() -> IndexedIndicator<CpuLoad, CpuLoadSection, (), ComputeGroup> {
+    IndexedIndicator {
+        node: CpuLoad::default(),
+        sections: BTreeMap::from([(
+            CpuLoadSection::Usage,
+            SectionNode::<CpuLoad, ComputeGroup>::listed(
+                CpuUsageSource::NAME,
+                CpuLoad::usage_section,
+            ),
+        )]),
+        press_states: PressStates::default(),
+    }
+}
+
+impl Display for CpuLoad {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(CpuUsageSource::NAME)
     }
 }
 
 impl CpuLoad {
-    fn icon_view<'node>(&self, config: &Config, clock: Clock) -> Element<'node, CpuLoadMessage> {
-        let look = match self.usage.get() {
-            Some(usage) => StatusLook {
-                severity: busy_level(usage.busy, config.panel_menus.hardware.compute.cpu_load),
-                ..StatusLook::default()
-            },
-            None => StatusLook::default(),
-        };
-        let look = self.state.recovery.shown_look(look, clock);
-
-        IconGlyph::from(CPU_LOAD_GLYPH).view(config.theme.font.icon_size_px, look.glyph_color())
-    }
-
-    fn value_view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-    ) -> Element<'node, CpuLoadMessage> {
-        NodeValue::from(&self.usage).view(config, move |usage| {
-            Gauge::new(
-                usage.busy,
-                self.state.recovery.shown_look(
-                    StatusLook {
-                        severity: busy_level(
-                            usage.busy,
-                            config.panel_menus.hardware.compute.cpu_load,
-                        ),
-                        ..StatusLook::default()
-                    },
-                    clock,
-                ),
-                config.theme.font.icon_size_px,
-                config.theme.line_widths.fill_gauges,
-            )
-            .into()
+    fn usage_section(&self, _input: ComputeInput<'_>, _config: &Config, _clock: Clock) -> Section {
+        self.usage.section(|usage| {
+            SectionBody::from(dictionary_table([LabeledValue::new(
+                "CPU load",
+                Quantity::share(usage.busy),
+            )]))
         })
     }
 }
 
-impl PanelNode for CpuLoad {
-    type Message = CpuLoadMessage;
-    type FromParent<'parent> = ();
-    type ParentState<'parent> = &'parent GroupState;
-
-    fn view<'node>(
+impl IndicatorNode<ComputeGroup> for CpuLoad {
+    fn icon<'node>(
         &'node self,
+        _input: ComputeInput<'node>,
+        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
-        placement: DrawPlacement,
-        (): Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, CpuLoadMessage> {
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config, clock))
-                    .value(self.value_view(config, clock))
-                    .toggles(self.state.toggles(config)),
+    ) -> Element<'node, ComputeIndicatorMessage> {
+        let look = match self.usage.get() {
+            Some(usage) => load_look(usage, config),
+            None => StatusLook::default(),
+        };
+        let look = state.recovery.shown_look(look, clock);
+        IconGlyph::from(CPU_LOAD_GLYPH).view(config.theme.font.icon_size_px, look.glyph_color())
+    }
+
+    fn value<'node>(
+        &'node self,
+        _input: ComputeInput<'node>,
+        state: &IndicatorState,
+        config: &'node Config,
+        clock: Clock,
+    ) -> ControlledValue<'node, ComputeIndicatorMessage> {
+        ControlledValue::Uncontrolled(NodeValue::from(&self.usage).view(config, |usage| {
+            Gauge::new(
+                usage.busy,
+                state.recovery.shown_look(load_look(usage, config), clock),
+                config.theme.font.icon_size_px,
+                config.theme.line_widths.fill_gauges,
             )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config, clock))
-                .value(self.value_view(config, clock))
-                .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => self.value_view(config, clock),
-        }
+            .into()
+        }))
     }
 
     fn update(
         &mut self,
-        message: CpuLoadMessage,
+        message: ComputeIndicatorMessage,
+        _input: ComputeInput<'_>,
+        state: &mut ChildState,
         config: &Config,
         clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<CpuLoadMessage> {
-        match message {
-            CpuLoadMessage::Usage(delivery) => {
-                self.usage.receive(delivery, clock);
-                let Some(usage) = self.usage.get() else {
-                    return NodeAction::None;
-                };
-                self.state.observed(
-                    busy_level(usage.busy, config.panel_menus.hardware.compute.cpu_load),
-                    config,
-                    clock,
-                )
+    ) -> NodeAction<ChildEvent<ComputeIndicatorMessage>> {
+        let ComputeIndicatorMessage::Usage(delivery) = message else {
+            return NodeAction::None;
+        };
+        self.usage.receive(delivery, clock);
+        match self.usage.get() {
+            Some(usage) => {
+                let severity = load_look(usage, config).severity;
+                state.indicator_mut().observed(severity, config, clock)
             }
-            CpuLoadMessage::State(message) => self.state.update(message, parent_state),
+            None => NodeAction::None,
         }
     }
 
     fn subscription(
         &self,
+        _input: ComputeInput<'_>,
+        liveness: Liveness,
         _config: &Config,
-        parent_state: Self::ParentState<'_>,
-    ) -> Subscription<CpuLoadMessage> {
-        match self.state.liveness(parent_state) {
+    ) -> Subscription<ComputeIndicatorMessage> {
+        match liveness {
             Liveness::Closed => Subscription::none(),
-            Liveness::Shown | Liveness::Open => {
-                source_subscription(CpuUsageSource).map(CpuLoadMessage::Usage)
+            Liveness::Open | Liveness::Shown => {
+                source_subscription(CpuUsageSource).map(ComputeIndicatorMessage::Usage)
             }
         }
-    }
-}
-
-impl CardedNode for CpuLoad {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(CpuUsageSource::NAME)
-    }
-
-    fn hover_card<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        (): Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        let usage_section = self.usage.section(|usage| {
-            SectionBody::from(dictionary_table([LabeledValue::new(
-                "CPU load",
-                Quantity::share(usage.busy),
-            )]))
-        });
-        self.gestures(config, ()).hover_card(vec![usage_section])
     }
 }
 
@@ -191,7 +171,7 @@ mod busy_level_tests {
     };
     use uom::si::f64::Ratio;
 
-    use super::busy_level;
+    use super::{ComputeGroup, ComputeIndicatorMessage, ComputeInput, busy_level};
 
     #[test]
     fn configured_limits_decide_the_level() {

@@ -47,8 +47,6 @@ use crate::hardware_menu::power_group::{
 const MIN_SAMPLE_W: f64 = 0.5;
 const FULL_CHARGE_PERCENT: f64 = 100.0;
 
-pub const TIME_LEFT_INDICATOR_NAME: &str = "Time left";
-
 #[derive(Default)]
 pub enum BatteryTimeIndicator {
     #[default]

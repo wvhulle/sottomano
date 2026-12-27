@@ -1,10 +1,14 @@
-use std::cmp::Reverse;
+use std::{
+    cmp::Reverse,
+    collections::BTreeMap,
+    fmt::{self, Display, Formatter},
+};
 
-use corredo::popovers::{MenuRow, MenuRowContent};
+use corredo::popovers::ControlledValue;
 use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, NodeValue,
-    PanelItem, PanelNode,
+    ChildEvent, ChildState, IndexedIndicator, IndicatorNode, IndicatorState, NodeAction, NodeValue,
+    Presence, PressStates, SectionNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -13,24 +17,21 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{
-            Caption, SectionBody, SectionContent, dictionary_table, shown_hover_card::HoverCard,
-        },
-        latest_source_value::LatestSourceValue,
+        hover_card_body::{Caption, Section, SectionBody, SectionContent, dictionary_table},
         value_cells::LabeledValue,
     },
-    indicator_group_key::NodeName,
-    shell_theme::{
-        menu_row_metrics::menu_metrics, status_look::StatusLook, themed_text::panel_text,
-    },
+    shell_theme::{status_look::StatusLook, themed_text::panel_text},
 };
-use sottomano_system_readings::cpu_memory_compute::{
-    cpu_clock_frequency::{ClockLimitKind, CpuClock, CpuClockSource},
-    kernel_frequency_limit_causes::FrequencyLimitCause,
+use sottomano_system_readings::{
+    Source,
+    cpu_memory_compute::{
+        cpu_clock_frequency::{ClockLimitKind, CpuClock, CpuClockSource},
+        kernel_frequency_limit_causes::FrequencyLimitCause,
+    },
 };
 use sottomano_toml_config::{Config, severity::Severity};
 
-use super::core_grid_sections::cpu_ranges;
+use super::{ComputeGroup, ComputeIndicatorMessage, ComputeInput, core_grid_sections::cpu_ranges};
 
 pub(super) fn cause_text(cause: FrequencyLimitCause) -> String {
     match cause {
@@ -83,39 +84,104 @@ fn cause_spreads(clock: &CpuClock) -> Vec<CauseSpread> {
     spreads
 }
 
-pub const CPU_CLOCK_LIMITS_NAME: &str = "CPU clock limits";
+pub struct CpuClockLimits;
 
-pub struct CpuClockLimits {
-    pub state: IndicatorState,
-}
-
-impl CpuClockLimits {
-    pub fn limits_severity(cpu_clock: &CpuClock) -> Severity {
-        match cpu_clock.limit_kind() {
-            ClockLimitKind::Thermal => Severity::Critical,
-            ClockLimitKind::NonThermal => Severity::Warning,
-        }
+fn limits_severity(cpu_clock: &CpuClock) -> Severity {
+    match cpu_clock.limit_kind() {
+        ClockLimitKind::Thermal => Severity::Critical,
+        ClockLimitKind::NonThermal => Severity::Warning,
     }
 }
 
-impl PanelNode for CpuClockLimits {
-    type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<CpuClockSource>;
-    type ParentState<'parent> = &'parent GroupState;
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum CpuClockLimitsSection {
+    LimitCauses,
+}
 
-    fn view<'node>(
+pub fn cpu_clock_limits_indicator()
+-> IndexedIndicator<CpuClockLimits, CpuClockLimitsSection, (), ComputeGroup> {
+    IndexedIndicator {
+        node: CpuClockLimits,
+        sections: BTreeMap::from([(
+            CpuClockLimitsSection::LimitCauses,
+            SectionNode::<CpuClockLimits, ComputeGroup>::listed(
+                CpuClockSource::NAME,
+                limit_causes_section,
+            ),
+        )]),
+        press_states: PressStates::default(),
+    }
+}
+
+impl Display for CpuClockLimits {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str("CPU clock limits")
+    }
+}
+
+fn limit_causes_section(
+    _node: &CpuClockLimits,
+    input: ComputeInput<'_>,
+    _config: &Config,
+    _clock: Clock,
+) -> Section {
+    input.readings.cpu_clock.section(|cpu_clock| {
+        let spreads = cause_spreads(cpu_clock);
+        if spreads.is_empty() {
+            return SectionBody {
+                caption: Caption::Uncaptioned,
+                content: SectionContent::Paragraph("no clock limits published".into()),
+            };
+        }
+        SectionBody::from(dictionary_table(spreads.iter().map(|spread| {
+            let spread_text = if spread.cpus.len() == cpu_clock.limit_causes.len() {
+                "all CPUs".to_owned()
+            } else {
+                format!("CPUs {}", cpu_ranges(spread.cpus.iter().copied()))
+            };
+            LabeledValue::new(cause_text(spread.cause), spread_text)
+                .level(cause_level(spread.cause))
+        })))
+    })
+}
+
+impl IndicatorNode<ComputeGroup> for CpuClockLimits {
+    fn presence(&self, input: ComputeInput<'_>) -> Presence {
+        match input.readings.cpu_clock.get() {
+            Some(cpu_clock) if cpu_clock.limited_cores() > 0 => Presence::Listed,
+            Some(_) | None => Presence::Unlisted,
+        }
+    }
+
+    fn icon<'node>(
         &'node self,
+        input: ComputeInput<'node>,
+        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, NodeStateMessage> {
-        fn value_view<'node>(
-            config: &'node Config,
-            cpu_clock: &'node LatestSourceValue<CpuClockSource>,
-        ) -> Element<'node, NodeStateMessage> {
-            NodeValue::from(cpu_clock).view(config, |cpu_clock| {
+    ) -> Element<'node, ComputeIndicatorMessage> {
+        let look = match input.readings.cpu_clock.get() {
+            Some(cpu_clock) if cpu_clock.limited_cores() > 0 => StatusLook {
+                severity: limits_severity(cpu_clock),
+                ..StatusLook::default()
+            },
+            Some(_) | None => StatusLook::default(),
+        };
+        let look = state.recovery.shown_look(look, clock);
+        IconGlyph::from(Phosphor::Gauge(Weight::Regular))
+            .view(config.theme.font.icon_size_px, look.glyph_color())
+    }
+
+    fn value<'node>(
+        &'node self,
+        input: ComputeInput<'node>,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> ControlledValue<'node, ComputeIndicatorMessage> {
+        ControlledValue::Uncontrolled(NodeValue::from(&input.readings.cpu_clock).view(
+            config,
+            |cpu_clock| {
                 let spreads = cause_spreads(cpu_clock);
                 match spreads.first() {
                     Some(most_severe) => panel_text(
@@ -128,92 +194,24 @@ impl PanelNode for CpuClockLimits {
                     .into(),
                     None => Space::new().into(),
                 }
-            })
-        }
-
-        fn icon_view<'node>(
-            config: &Config,
-            cpu_clock: &LatestSourceValue<CpuClockSource>,
-            state: &IndicatorState,
-            clock: Clock,
-        ) -> Element<'node, NodeStateMessage> {
-            let look = match cpu_clock.get() {
-                Some(cpu_clock) if cpu_clock.limited_cores() > 0 => StatusLook {
-                    severity: match cpu_clock.limit_kind() {
-                        ClockLimitKind::Thermal => Severity::Critical,
-                        ClockLimitKind::NonThermal => Severity::Warning,
-                    },
-                    ..StatusLook::default()
-                },
-                Some(_) | None => StatusLook::default(),
-            };
-            let look = state.recovery.shown_look(look, clock);
-
-            IconGlyph::from(Phosphor::Gauge(Weight::Regular))
-                .view(config.theme.font.icon_size_px, look.glyph_color())
-        }
-
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| icon_view(config, from_parent, &self.state, clock))
-                    .value(value_view(config, from_parent))
-                    .toggles(self.state.toggles(config)),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => {
-                PanelItem::new(icon_view(config, from_parent, &self.state, clock))
-                    .value(value_view(config, from_parent))
-                    .view(&self.state, parent_state, config)
-            }
-            DrawPlacement::Handle(_) => value_view(config, from_parent),
-        }
+            },
+        ))
     }
 
-    fn update(
+    fn reading_changed(
         &mut self,
-        message: NodeStateMessage,
-        _config: &Config,
-        _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message, parent_state)
-    }
-}
-
-impl CardedNode for CpuClockLimits {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(CPU_CLOCK_LIMITS_NAME)
-    }
-
-    fn hover_card<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        let cpu_clock = from_parent;
-        let sections = {
-            cpu_clock.section(|cpu_clock| {
-                let spreads = cause_spreads(cpu_clock);
-                if spreads.is_empty() {
-                    return SectionBody {
-                        caption: Caption::Uncaptioned,
-                        content: SectionContent::Paragraph("no clock limits published".into()),
-                    };
-                }
-                SectionBody::from(dictionary_table(spreads.iter().map(|spread| {
-                    let spread_text = if spread.cpus.len() == cpu_clock.limit_causes.len() {
-                        "all CPUs".to_owned()
-                    } else {
-                        format!("CPUs {}", cpu_ranges(spread.cpus.iter().copied()))
-                    };
-                    LabeledValue::new(cause_text(spread.cause), spread_text)
-                        .level(cause_level(spread.cause))
-                })))
-            })
-        };
-        self.gestures(config, from_parent).hover_card([sections])
+        input: ComputeInput<'_>,
+        state: &mut ChildState,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<ChildEvent<ComputeIndicatorMessage>> {
+        match input.readings.cpu_clock.get() {
+            Some(cpu_clock) => {
+                state
+                    .indicator_mut()
+                    .observed(limits_severity(cpu_clock), config, clock)
+            }
+            None => NodeAction::None,
+        }
     }
 }

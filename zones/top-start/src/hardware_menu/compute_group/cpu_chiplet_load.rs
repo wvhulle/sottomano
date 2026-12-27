@@ -1,10 +1,14 @@
-use corredo::popovers::{MenuRow, MenuRowContent};
+use std::{
+    collections::BTreeMap,
+    fmt::{self, Display, Formatter},
+};
+
+use corredo::popovers::ControlledValue;
 use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::{
     gauge::Gauge,
     node_tree::{
-        CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
-        NodeValue, PanelItem, PanelNode,
+        IndexedIndicator, IndicatorNode, IndicatorState, NodeValue, PressStates, SectionNode,
     },
 };
 use sottomano_surfaces::{
@@ -14,15 +18,11 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{
-            Caption, SectionBody, hover_card_figure_payloads::ThreadCell,
-            shown_hover_card::HoverCard,
-        },
+        hover_card_body::{Caption, Section, SectionBody, hover_card_figure_payloads::ThreadCell},
         value_cells::LabeledValue,
     },
-    indicator_group_key::NodeName,
     localized_text::localized_quantities::Quantity,
-    shell_theme::{menu_row_metrics::menu_metrics, status_look::StatusLook},
+    shell_theme::status_look::StatusLook,
 };
 use sottomano_system_readings::{
     Source,
@@ -36,7 +36,8 @@ use sottomano_toml_config::{
 use uom::si::f64::Ratio;
 
 use super::{
-    chiplet_live_state::{ChipletLiveState, CoreLoadsFromParent},
+    ComputeGroup, ComputeIndicatorMessage, ComputeInput,
+    chiplet_live_state::ChipletLiveState,
     core_grid_sections::{CoreGridSection, PerCoreSample},
     cpu_load::busy_level,
 };
@@ -138,122 +139,114 @@ impl PerCoreSample for CoreLoadSample {
     }
 }
 
-pub struct CpuChipletLoad {
-    pub state: IndicatorState,
+pub struct CpuChipletLoad;
+
+fn busiest_chiplet_load(loads: &CpuCoreLoads) -> Option<Ratio> {
+    loads
+        .topology
+        .core_groups
+        .iter()
+        .filter_map(|group| {
+            mean_share(
+                loads
+                    .cores
+                    .iter()
+                    .filter(|load| group.contains(load.core))
+                    .map(|load| load.busy),
+            )
+        })
+        .max_by(|first, second| first.value.total_cmp(&second.value))
 }
 
-impl CpuChipletLoad {
-    fn busiest_chiplet_load(loads: &CpuCoreLoads) -> Option<Ratio> {
-        loads
-            .topology
-            .core_groups
-            .iter()
-            .filter_map(|group| {
-                mean_share(
-                    loads
-                        .cores
-                        .iter()
-                        .filter(|load| group.contains(load.core))
-                        .map(|load| load.busy),
-                )
-            })
-            .max_by(|first, second| first.value.total_cmp(&second.value))
+fn chiplet_look(busiest_load: Ratio, config: &Config) -> StatusLook {
+    StatusLook {
+        severity: busy_level(busiest_load, config.panel_menus.hardware.compute.cpu_load),
+        ..StatusLook::default()
     }
 }
 
-impl PanelNode for CpuChipletLoad {
-    type Message = NodeStateMessage;
-    type FromParent<'parent> = CoreLoadsFromParent<'parent>;
-    type ParentState<'parent> = &'parent GroupState;
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum CpuChipletLoadSection {
+    CoreLoads,
+}
 
-    fn view<'node>(
+pub fn cpu_chiplet_load_indicator()
+-> IndexedIndicator<CpuChipletLoad, CpuChipletLoadSection, (), ComputeGroup> {
+    IndexedIndicator {
+        node: CpuChipletLoad,
+        sections: BTreeMap::from([(
+            CpuChipletLoadSection::CoreLoads,
+            SectionNode::<CpuChipletLoad, ComputeGroup>::listed(
+                CpuCoreLoadsSource::NAME,
+                core_loads_section,
+            ),
+        )]),
+        press_states: PressStates::default(),
+    }
+}
+
+impl Display for CpuChipletLoad {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(CpuCoreLoadsSource::NAME)
+    }
+}
+
+fn core_loads_section(
+    _node: &CpuChipletLoad,
+    input: ComputeInput<'_>,
+    config: &Config,
+    _clock: Clock,
+) -> Section {
+    input.readings.core_loads.section(|loads| {
+        input
+            .readings
+            .live()
+            .core_load_section(loads, config.panel_menus.hardware.compute.cpu_load)
+    })
+}
+
+impl IndicatorNode<ComputeGroup> for CpuChipletLoad {
+    fn icon<'node>(
         &'node self,
+        input: ComputeInput<'node>,
+        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, NodeStateMessage> {
-        let busiest_load = from_parent
+    ) -> Element<'node, ComputeIndicatorMessage> {
+        let look = match input
+            .readings
             .core_loads
             .get()
-            .and_then(Self::busiest_chiplet_load);
-        let look = match busiest_load {
-            Some(busy) => StatusLook {
-                severity: busy_level(busy, config.panel_menus.hardware.compute.cpu_load),
-                ..StatusLook::default()
-            },
+            .and_then(busiest_chiplet_load)
+        {
+            Some(busiest_load) => chiplet_look(busiest_load, config),
             None => StatusLook::default(),
         };
-        let icon_view = move || {
-            IconGlyph::from(CPU_CHIPLET_LOAD_GLYPH)
-                .view(config.theme.font.icon_size_px, look.glyph_color())
-        };
-        let value_view = || {
-            NodeValue::from(from_parent.core_loads).view(config, |loads| {
-                match Self::busiest_chiplet_load(loads) {
-                    Some(busy) => Gauge::new(
-                        busy,
-                        StatusLook {
-                            severity: busy_level(
-                                busy,
-                                config.panel_menus.hardware.compute.cpu_load,
-                            ),
-                            ..StatusLook::default()
-                        },
+        IconGlyph::from(CPU_CHIPLET_LOAD_GLYPH)
+            .view(config.theme.font.icon_size_px, look.glyph_color())
+    }
+
+    fn value<'node>(
+        &'node self,
+        input: ComputeInput<'node>,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> ControlledValue<'node, ComputeIndicatorMessage> {
+        ControlledValue::Uncontrolled(NodeValue::from(&input.readings.core_loads).view(
+            config,
+            |loads| {
+                match busiest_chiplet_load(loads) {
+                    Some(busiest_load) => Gauge::new(
+                        busiest_load,
+                        chiplet_look(busiest_load, config),
                         config.theme.font.icon_size_px,
                         config.theme.line_widths.fill_gauges,
                     )
                     .into(),
                     None => Space::new().into(),
                 }
-            })
-        };
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| icon_view())
-                    .value(value_view())
-                    .toggles(self.state.toggles(config)),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(icon_view()).value(value_view()).view(
-                &self.state,
-                parent_state,
-                config,
-            ),
-            DrawPlacement::Handle(_) => value_view(),
-        }
-    }
-
-    fn update(
-        &mut self,
-        message: NodeStateMessage,
-        _config: &Config,
-        _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message, parent_state)
-    }
-}
-
-impl CardedNode for CpuChipletLoad {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(CpuCoreLoadsSource::NAME)
-    }
-
-    fn hover_card<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        let live = from_parent.live;
-        let per_chiplet = from_parent.core_loads.section(|loads| {
-            live.core_load_section(loads, config.panel_menus.hardware.compute.cpu_load)
-        });
-        self.gestures(config, from_parent)
-            .hover_card(vec![per_chiplet])
+            },
+        ))
     }
 }

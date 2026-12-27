@@ -1,8 +1,13 @@
-use corredo::popovers::{MenuRow, MenuRowContent};
+use std::{
+    collections::BTreeMap,
+    fmt::{self, Display, Formatter},
+};
+
+use corredo::popovers::ControlledValue;
 use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction, NodeStateMessage,
-    NodeValue, PanelItem, PanelNode,
+    ChildEvent, ChildState, IndexedIndicator, IndicatorNode, IndicatorState, Liveness, NodeAction,
+    NodeValue, PressStates, SectionNode,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -11,15 +16,12 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{SectionBody, headed_table, shown_hover_card::HoverCard},
+        hover_card_body::{SectionBody, headed_table},
         keyed_record_table::{ColumnHeading, TableRecord},
         latest_source_value::LatestSourceValue,
     },
-    indicator_group_key::NodeName,
     localized_text::localized_quantities::Quantity,
-    shell_theme::{
-        menu_row_metrics::menu_metrics, status_look::StatusLook, themed_text::panel_figures,
-    },
+    shell_theme::{status_look::StatusLook, themed_text::panel_figures},
 };
 use sottomano_system_readings::{
     Source,
@@ -29,6 +31,8 @@ use sottomano_system_readings::{
 };
 use sottomano_toml_config::{Config, severity::Severity};
 use uom::si::ratio::percent;
+
+use super::{MemoryBoardGroup, MemoryIndicatorMessage, MemoryInput};
 
 const STALL_WARNING_PERCENT: f64 = 20.0;
 const STALL_CRITICAL_PERCENT: f64 = 40.0;
@@ -81,29 +85,45 @@ fn stall_level(pressure: &MemoryStallPressure) -> Severity {
     }
 }
 
+#[derive(Default)]
 pub struct StallPressure {
     pub pressure: LatestSourceValue<MemoryStallPressureSource>,
-    pub state: IndicatorState,
 }
 
-#[derive(Debug, Clone)]
-pub enum StallPressureMessage {
-    Pressure(Result<MemoryStallPressure, <MemoryStallPressureSource as Source>::SourceError>),
-    State(NodeStateMessage),
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum StallPressureSection {
+    StalledTasks,
 }
 
-impl From<NodeStateMessage> for StallPressureMessage {
-    fn from(message: NodeStateMessage) -> Self {
-        StallPressureMessage::State(message)
+pub fn stall_pressure_indicator()
+-> IndexedIndicator<StallPressure, StallPressureSection, (), MemoryBoardGroup> {
+    IndexedIndicator {
+        node: StallPressure::default(),
+        sections: BTreeMap::from([(
+            StallPressureSection::StalledTasks,
+            SectionNode::<StallPressure, MemoryBoardGroup>::listed(
+                MemoryStallPressureSource::NAME,
+                |node, _input, _config, _clock| node.pressure.section(memory_stall_section),
+            ),
+        )]),
+        press_states: PressStates::default(),
     }
 }
 
-impl StallPressure {
-    fn icon_view<'node>(
-        &self,
-        config: &Config,
+impl Display for StallPressure {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(MemoryStallPressureSource::NAME)
+    }
+}
+
+impl IndicatorNode<MemoryBoardGroup> for StallPressure {
+    fn icon<'node>(
+        &'node self,
+        _input: MemoryInput<'node>,
+        state: &IndicatorState,
+        config: &'node Config,
         clock: Clock,
-    ) -> Element<'node, StallPressureMessage> {
+    ) -> Element<'node, MemoryIndicatorMessage> {
         let look = match self.pressure.get() {
             Some(pressure) => StatusLook {
                 severity: stall_level(pressure),
@@ -111,100 +131,57 @@ impl StallPressure {
             },
             None => StatusLook::default(),
         };
-        let look = self.state.recovery.shown_look(look, clock);
-
+        let look = state.recovery.shown_look(look, clock);
         IconGlyph::from(Phosphor::Gauge(Weight::Regular))
             .view(config.theme.font.icon_size_px, look.glyph_color())
     }
 
-    fn value_view<'node>(
+    fn value<'node>(
         &'node self,
+        _input: MemoryInput<'node>,
+        _state: &IndicatorState,
         config: &'node Config,
-    ) -> Element<'node, StallPressureMessage> {
-        NodeValue::from(&self.pressure).view(config, |pressure| {
+        _clock: Clock,
+    ) -> ControlledValue<'node, MemoryIndicatorMessage> {
+        ControlledValue::Uncontrolled(NodeValue::from(&self.pressure).view(config, |pressure| {
             panel_figures(
                 &config.theme.font,
                 Quantity::share(pressure.some.last_minute).localized_text(config.calendar.locale),
             )
             .into()
-        })
-    }
-}
-
-impl PanelNode for StallPressure {
-    type Message = StallPressureMessage;
-    type FromParent<'parent> = ();
-    type ParentState<'parent> = &'parent GroupState;
-
-    fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        placement: DrawPlacement,
-        _from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, StallPressureMessage> {
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config, clock))
-                    .value(self.value_view(config))
-                    .toggles(self.state.toggles(config)),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config, clock))
-                .value(self.value_view(config))
-                .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => self.value_view(config),
-        }
+        }))
     }
 
     fn update(
         &mut self,
-        message: StallPressureMessage,
+        message: MemoryIndicatorMessage,
+        _input: MemoryInput<'_>,
+        state: &mut ChildState,
         config: &Config,
         clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<StallPressureMessage> {
-        match message {
-            StallPressureMessage::Pressure(delivery) => {
-                self.pressure.receive(delivery, clock);
-                let Some(pressure) = self.pressure.get() else {
-                    return NodeAction::None;
-                };
-                self.state.observed(stall_level(pressure), config, clock)
-            }
-            StallPressureMessage::State(message) => self.state.update(message, parent_state),
+    ) -> NodeAction<ChildEvent<MemoryIndicatorMessage>> {
+        let MemoryIndicatorMessage::StallPressure(delivery) = message else {
+            return NodeAction::None;
+        };
+        self.pressure.receive(delivery, clock);
+        match self.pressure.get() {
+            Some(pressure) => state
+                .indicator_mut()
+                .observed(stall_level(pressure), config, clock),
+            None => NodeAction::None,
         }
     }
 
     fn subscription(
         &self,
+        _input: MemoryInput<'_>,
+        liveness: Liveness,
         _config: &Config,
-        parent_state: Self::ParentState<'_>,
-    ) -> Subscription<StallPressureMessage> {
-        match self.state.liveness(parent_state) {
+    ) -> Subscription<MemoryIndicatorMessage> {
+        match liveness {
             Liveness::Closed => Subscription::none(),
-            Liveness::Open | Liveness::Shown => {
-                source_subscription(MemoryStallPressureSource).map(StallPressureMessage::Pressure)
-            }
+            Liveness::Open | Liveness::Shown => source_subscription(MemoryStallPressureSource)
+                .map(MemoryIndicatorMessage::StallPressure),
         }
-    }
-}
-
-impl CardedNode for StallPressure {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(MemoryStallPressureSource::NAME)
-    }
-
-    fn hover_card<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        let sections = { self.pressure.section(memory_stall_section) };
-        self.gestures(config, from_parent).hover_card([sections])
     }
 }

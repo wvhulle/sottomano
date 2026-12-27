@@ -1,34 +1,33 @@
-use corredo::{
-    popovers::{MenuRow, MenuRowContent},
-    theming::text_color,
+use std::{
+    collections::BTreeMap,
+    fmt::{self, Display, Formatter},
 };
-use iced::{Element, widget::Space};
+
+use corredo::{popovers::ControlledValue, theming::text_color};
+use iced::{Element, Subscription, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, PanelItem,
-    PanelNode,
+    ChildEvent, ChildState, IndexedIndicator, IndicatorNode, IndicatorState, Liveness, NodeAction,
+    Presence, PressStates, SectionNode,
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
+    background_runtime::{background_work::source_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{
-            Caption, SectionBody, SectionContent, dictionary_table, shown_hover_card::HoverCard,
-        },
+        hover_card_body::{Caption, Section, SectionBody, SectionContent, dictionary_table},
         latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
-    indicator_group_key::NodeName,
     localized_text::localized_quantities::Quantity,
-    shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_figures},
+    shell_theme::themed_text::panel_figures,
 };
 use sottomano_system_readings::{
     Source,
     cpu_memory_compute::pci_gpu_samples::{
         GpuClockSpeed, GpuClocks, GpuClocksSource, GpuFanDuty, GpuPerformanceState,
-        GpuThrottleReason,
+        GpuSnapshotSource, GpuThrottleReason,
     },
 };
 use sottomano_toml_config::Config;
@@ -37,7 +36,7 @@ use uom::{
     si::{f64::Frequency, frequency::megahertz},
 };
 
-use super::gpu_device_access::GpuDevice;
+use super::gpu_card::{GpuCard, GpuIndicatorMessage, GpuInput};
 
 fn megahertz_text(frequency: Frequency) -> String {
     format!("{:.0}", frequency.into_format_args(megahertz, Abbreviation))
@@ -104,114 +103,130 @@ fn throttle_reason_text(reason: GpuThrottleReason) -> &'static str {
     }
 }
 
+#[derive(Default)]
 pub struct GpuCoreClock {
     pub clocks: LatestSourceValue<GpuClocksSource>,
-    pub state: IndicatorState,
 }
 
-#[derive(Debug, Clone)]
-pub enum GpuCoreClockMessage {
-    Clocks(Result<GpuClocks, <GpuClocksSource as Source>::SourceError>),
-    State(NodeStateMessage),
+fn graphics_clock_section(
+    _node: &GpuCoreClock,
+    input: GpuInput<'_>,
+    _config: &Config,
+    _clock: Clock,
+) -> Section {
+    input
+        .device
+        .snapshot_section(|gpu_snapshot| match gpu_snapshot.graphics_clock {
+            GpuClockSpeed::Reported(current) => SectionBody::from(&GpuClockLabel { current }),
+            GpuClockSpeed::NotExposed => SectionBody {
+                caption: Caption::Uncaptioned,
+                content: SectionContent::Paragraph("the driver reports no graphics clock".into()),
+            },
+        })
 }
 
-impl From<NodeStateMessage> for GpuCoreClockMessage {
-    fn from(message: NodeStateMessage) -> Self {
-        GpuCoreClockMessage::State(message)
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum GpuCoreClockSection {
+    GraphicsClock,
+    ClockLimits,
+}
+
+pub fn gpu_core_clock_indicator() -> IndexedIndicator<GpuCoreClock, GpuCoreClockSection, (), GpuCard>
+{
+    IndexedIndicator {
+        node: GpuCoreClock::default(),
+        sections: BTreeMap::from([
+            (
+                GpuCoreClockSection::GraphicsClock,
+                SectionNode::<GpuCoreClock, GpuCard>::listed(
+                    GpuSnapshotSource::NAME,
+                    graphics_clock_section,
+                ),
+            ),
+            (
+                GpuCoreClockSection::ClockLimits,
+                SectionNode::<GpuCoreClock, GpuCard>::listed(
+                    GpuClocksSource::NAME,
+                    |node, _input, _config, _clock| node.clocks.section(gpu_clocks_section),
+                ),
+            ),
+        ]),
+        press_states: PressStates::default(),
     }
 }
 
-impl PanelNode for GpuCoreClock {
-    type Message = GpuCoreClockMessage;
-    type FromParent<'parent> = &'parent GpuDevice;
-    type ParentState<'parent> = &'parent GroupState;
+impl Display for GpuCoreClock {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str("GPU clock")
+    }
+}
 
-    fn view<'node>(
+impl IndicatorNode<GpuCard> for GpuCoreClock {
+    fn presence(&self, input: GpuInput<'_>) -> Presence {
+        match input.device.clock_label() {
+            Some(_) => Presence::Listed,
+            None => Presence::Unlisted,
+        }
+    }
+
+    fn icon<'node>(
         &'node self,
+        _input: GpuInput<'node>,
+        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, GpuCoreClockMessage> {
-        fn value_view<'node>(
-            config: &'node Config,
-            device: &'node GpuDevice,
-        ) -> Element<'node, GpuCoreClockMessage> {
-            device
-                .snapshot_value()
-                .unlisted_while_missing()
-                .view(config, |_snapshot| match device.clock_label() {
-                    Some(clock_label) => {
-                        panel_figures(&config.theme.font, megahertz_text(clock_label.current))
-                            .into()
-                    }
-                    None => Space::new().into(),
-                })
-        }
+    ) -> Element<'node, GpuIndicatorMessage> {
+        IconGlyph::from(Phosphor::WaveSine(Weight::Regular))
+            .view(config.theme.font.icon_size_px, text_color)
+    }
 
-        fn icon_view<'node>(config: &Config) -> Element<'node, GpuCoreClockMessage> {
-            IconGlyph::from(Phosphor::WaveSine(Weight::Regular))
-                .view(config.theme.font.icon_size_px, text_color)
-        }
-
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| icon_view(config))
-                    .value(value_view(config, from_parent))
-                    .toggles(self.state.toggles(config)),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(icon_view(config))
-                .value(value_view(config, from_parent))
-                .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => value_view(config, from_parent),
-        }
+    fn value<'node>(
+        &'node self,
+        input: GpuInput<'node>,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> ControlledValue<'node, GpuIndicatorMessage> {
+        ControlledValue::Uncontrolled(input.device.snapshot_value().unlisted_while_missing().view(
+            config,
+            |_snapshot| match input.device.clock_label() {
+                Some(label) => {
+                    panel_figures(&config.theme.font, megahertz_text(label.current)).into()
+                }
+                None => Space::new().into(),
+            },
+        ))
     }
 
     fn update(
         &mut self,
-        message: GpuCoreClockMessage,
+        message: GpuIndicatorMessage,
+        _input: GpuInput<'_>,
+        _state: &mut ChildState,
         _config: &Config,
         clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<GpuCoreClockMessage> {
-        match message {
-            GpuCoreClockMessage::Clocks(delivery) => {
-                self.clocks.receive(delivery, clock);
-                NodeAction::None
-            }
-            GpuCoreClockMessage::State(message) => self.state.update(message, parent_state),
+    ) -> NodeAction<ChildEvent<GpuIndicatorMessage>> {
+        if let GpuIndicatorMessage::Clocks(delivery) = message {
+            self.clocks.receive(delivery, clock);
         }
-    }
-}
-
-impl CardedNode for GpuCoreClock {
-    fn name(&self) -> NodeName {
-        NodeName::fixed("GPU clock")
+        NodeAction::None
     }
 
-    fn hover_card<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        let device = from_parent;
-        let sections = [
-            device.snapshot_section(|gpu_snapshot| match gpu_snapshot.graphics_clock {
-                GpuClockSpeed::Reported(current) => SectionBody::from(&GpuClockLabel { current }),
-                GpuClockSpeed::NotExposed => SectionBody {
-                    caption: Caption::Uncaptioned,
-                    content: SectionContent::Paragraph(
-                        "the driver reports no graphics clock".into(),
-                    ),
-                },
-            }),
-            self.clocks.section(gpu_clocks_section),
-        ];
-        self.gestures(config, from_parent).hover_card(sections)
+    fn subscription(
+        &self,
+        input: GpuInput<'_>,
+        liveness: Liveness,
+        _config: &Config,
+    ) -> Subscription<GpuIndicatorMessage> {
+        let Some(gpu_handle) = input.device.awake_handle() else {
+            return Subscription::none();
+        };
+        match liveness {
+            Liveness::Open => source_subscription(GpuClocksSource {
+                gpu_handle: gpu_handle.clone(),
+            })
+            .map(GpuIndicatorMessage::Clocks),
+            Liveness::Shown | Liveness::Closed => Subscription::none(),
+        }
     }
 }

@@ -30,10 +30,10 @@ pub struct GpuDevice {
 }
 
 impl GpuDevice {
-    pub fn readable_handle(&self) -> Option<&GpuHandle> {
-        match &self.access {
-            GpuDeviceAccess::Readable { handle, .. } => Some(handle),
-            GpuDeviceAccess::Unreadable { .. } => None,
+    pub fn awake_handle(&self) -> Option<&GpuHandle> {
+        match (self.runtime_power, &self.access) {
+            (GpuRuntimePower::Awake, GpuDeviceAccess::Readable { handle, .. }) => Some(handle),
+            _ => None,
         }
     }
 

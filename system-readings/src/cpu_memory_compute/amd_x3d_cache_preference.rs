@@ -17,7 +17,7 @@ use crate::{
 const X3D_VCACHE_DRIVER: &str = "amd_x3d_vcache";
 pub const MODE_ATTRIBUTE: &str = "amd_x3d_mode";
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum X3dCachePreference {
     Cache,
     Frequency,

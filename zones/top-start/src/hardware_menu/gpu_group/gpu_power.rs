@@ -1,11 +1,12 @@
-use corredo::{
-    popovers::{MenuRow, MenuRowContent},
-    theming::text_color,
+use std::{
+    collections::BTreeMap,
+    fmt::{self, Display, Formatter},
 };
+
+use corredo::{popovers::ControlledValue, theming::text_color};
 use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, PanelItem,
-    PanelNode,
+    IndexedIndicator, IndicatorNode, IndicatorState, Presence, PressStates, SectionNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -14,17 +15,17 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{
-            Caption, SectionBody, SectionContent, dictionary_table, shown_hover_card::HoverCard,
-        },
+        hover_card_body::{Caption, Section, SectionBody, SectionContent, dictionary_table},
         value_cells::LabeledValue,
     },
-    indicator_group_key::NodeName,
     localized_text::localized_quantities::Quantity,
-    shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_figures},
+    shell_theme::themed_text::panel_figures,
 };
-use sottomano_system_readings::cpu_memory_compute::pci_gpu_samples::{
-    GpuPowerDraw, GpuPowerLimit, GpuPowerReading,
+use sottomano_system_readings::{
+    Source,
+    cpu_memory_compute::pci_gpu_samples::{
+        GpuPowerDraw, GpuPowerLimit, GpuPowerReading, GpuSnapshotSource,
+    },
 };
 use sottomano_toml_config::Config;
 use uom::{
@@ -32,7 +33,7 @@ use uom::{
     si::{f64::Power, power::watt},
 };
 
-use super::gpu_device_access::GpuDevice;
+use super::gpu_card::{GpuCard, GpuIndicatorMessage, GpuInput};
 
 fn watt_text(power: Power) -> String {
     format!("{:.0}", power.into_format_args(watt, Abbreviation))
@@ -58,94 +59,82 @@ pub fn gpu_power_section(power: &GpuPowerDraw) -> SectionBody {
     ))
 }
 
-pub struct GpuPower {
-    pub state: IndicatorState,
-}
+pub struct GpuPower;
 
-impl PanelNode for GpuPower {
-    type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent GpuDevice;
-    type ParentState<'parent> = &'parent GroupState;
-
-    fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, NodeStateMessage> {
-        fn value_view<'node>(
-            config: &'node Config,
-            device: &'node GpuDevice,
-        ) -> Element<'node, NodeStateMessage> {
-            device
-                .snapshot_value()
-                .unlisted_while_missing()
-                .view(config, |_snapshot| match device.power_label() {
-                    Some(power_label) => {
-                        panel_figures(&config.theme.font, watt_text(power_label.draw)).into()
-                    }
-                    None => Space::new().into(),
-                })
-        }
-
-        fn icon_view<'node>(config: &Config) -> Element<'node, NodeStateMessage> {
-            IconGlyph::from(Phosphor::Lightning(Weight::Regular))
-                .view(config.theme.font.icon_size_px, text_color)
-        }
-
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| icon_view(config))
-                    .value(value_view(config, from_parent))
-                    .toggles(self.state.toggles(config)),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(icon_view(config))
-                .value(value_view(config, from_parent))
-                .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => value_view(config, from_parent),
-        }
-    }
-
-    fn update(
-        &mut self,
-        message: NodeStateMessage,
-        _config: &Config,
-        _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message, parent_state)
-    }
-}
-
-impl CardedNode for GpuPower {
-    fn name(&self) -> NodeName {
-        NodeName::fixed("GPU power")
-    }
-
-    fn hover_card<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        let device = from_parent;
-        let sections = [
-            device.snapshot_section(|gpu_snapshot| match gpu_snapshot.power_draw {
-                GpuPowerReading::Drawing(draw) => gpu_power_section(&GpuPowerDraw {
-                    draw,
-                    limit: device.model.power_limit,
-                }),
-                GpuPowerReading::NotExposed => SectionBody {
-                    caption: Caption::Uncaptioned,
-                    content: SectionContent::Paragraph("the driver reports no power draw".into()),
-                },
+fn power_draw_section(
+    _node: &GpuPower,
+    input: GpuInput<'_>,
+    _config: &Config,
+    _clock: Clock,
+) -> Section {
+    input
+        .device
+        .snapshot_section(|gpu_snapshot| match gpu_snapshot.power_draw {
+            GpuPowerReading::Drawing(draw) => gpu_power_section(&GpuPowerDraw {
+                draw,
+                limit: input.device.model.power_limit,
             }),
-        ];
-        self.gestures(config, from_parent).hover_card(sections)
+            GpuPowerReading::NotExposed => SectionBody {
+                caption: Caption::Uncaptioned,
+                content: SectionContent::Paragraph("the driver reports no power draw".into()),
+            },
+        })
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum GpuPowerSection {
+    PowerDraw,
+}
+
+pub fn gpu_power_indicator() -> IndexedIndicator<GpuPower, GpuPowerSection, (), GpuCard> {
+    IndexedIndicator {
+        node: GpuPower,
+        sections: BTreeMap::from([(
+            GpuPowerSection::PowerDraw,
+            SectionNode::<GpuPower, GpuCard>::listed(GpuSnapshotSource::NAME, power_draw_section),
+        )]),
+        press_states: PressStates::default(),
+    }
+}
+
+impl Display for GpuPower {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str("GPU power")
+    }
+}
+
+impl IndicatorNode<GpuCard> for GpuPower {
+    fn presence(&self, input: GpuInput<'_>) -> Presence {
+        match input.device.power_label() {
+            Some(_) => Presence::Listed,
+            None => Presence::Unlisted,
+        }
+    }
+
+    fn icon<'node>(
+        &'node self,
+        _input: GpuInput<'node>,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> Element<'node, GpuIndicatorMessage> {
+        IconGlyph::from(Phosphor::Lightning(Weight::Regular))
+            .view(config.theme.font.icon_size_px, text_color)
+    }
+
+    fn value<'node>(
+        &'node self,
+        input: GpuInput<'node>,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> ControlledValue<'node, GpuIndicatorMessage> {
+        ControlledValue::Uncontrolled(input.device.snapshot_value().unlisted_while_missing().view(
+            config,
+            |_snapshot| match input.device.power_label() {
+                Some(label) => panel_figures(&config.theme.font, watt_text(label.draw)).into(),
+                None => Space::new().into(),
+            },
+        ))
     }
 }

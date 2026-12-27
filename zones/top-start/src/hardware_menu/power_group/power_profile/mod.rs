@@ -1,269 +1,223 @@
-use std::{borrow::Cow, iter::once, rc::Rc};
-
-use corredo::{
-    popovers::{MenuRow, MenuRowContent},
-    press_actions::MouseGesture,
-    theming::text_color,
+use std::{
+    collections::BTreeMap,
+    fmt::{self, Display, Formatter},
+    rc::Rc,
 };
-use iced::{Element, Subscription, widget::Space};
+
+use corredo::{popovers::ControlledValue, press_actions::MouseGesture, theming::text_color};
+use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::{
     indicator_alert::{NodeAlert, ToastSource},
     node_tree::{
-        BusLink, CardedNode, DrawPlacement, GestureResponse, GroupState, Liveness, NodeAction,
-        NodeGesture, NodeGestures, NodeOpening, NodeStateMessage, NodeValue, PanelItem, PanelNode,
-        ToastingState,
+        ChildEvent, ChildState, GestureResponse, IndexedIndicator, IndicatorNode, IndicatorState,
+        Liveness, NodeAction, NodeValue, Presence, PressNode, PressOffer, PressStates, SectionNode,
     },
-    slider_control::{ControlMessage, SliderShownIndicator},
+    slider_control::{ControlMessage, SliderControl, SliderShownIndicator},
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
-    hover_cards::{
-        hover_card_body::{Section, shown_hover_card::HoverCard},
-        latest_source_value::LatestSourceValue,
-    },
-    indicator_group_key::NodeName,
-    shell_theme::menu_row_metrics::menu_metrics,
+    hover_cards::latest_source_value::LatestSourceValue,
 };
 use sottomano_system_readings::{
     Source,
     battery_power_profiles::{
-        cpu_tuning_platform_profile::{CpuTuning, CpuTuningSource},
-        power_profiles_daemon::{ConditionsSource, Profile, ProfileStatusSource},
-        upower_battery_state::BatterySource,
+        cpu_tuning_platform_profile::CpuTuningSource, power_profiles_daemon::ProfileStatusSource,
     },
-    system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
 use sottomano_toml_config::Config;
 
-use self::{
-    cpu_tuning_section::cpu_tuning_section,
-    power_profile_control::{PowerProfileControl, ProfileControlMessage, commit_profile_switch},
-};
+use self::cpu_tuning_section::cpu_tuning_section;
+use super::{PowerGroup, PowerIndicatorMessage, PowerInput};
 
 mod cpu_tuning_section;
 pub(super) mod power_profile_control;
 mod profile_status_sections;
 
-pub const POWER_PROFILE_NAME: &str = "Power profile";
-
+#[derive(Default)]
 pub struct PowerProfile {
-    pub profile: PowerProfileControl,
     pub cpu_tuning: LatestSourceValue<CpuTuningSource>,
-    pub state: ToastingState,
-    pub system_bus: BusLink<SystemBus>,
 }
 
-#[derive(Debug, Clone)]
-pub enum PowerProfileMessage {
-    Control(ProfileControlMessage),
-    Slider(ControlMessage),
-    SwitchToProfile(Profile),
-    CpuTuning(Result<CpuTuning, <CpuTuningSource as Source>::SourceError>),
-    State(NodeStateMessage),
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum PowerProfileSection {
+    Status,
+    BatteryLife,
+    CpuTuning,
 }
 
-impl From<NodeStateMessage> for PowerProfileMessage {
-    fn from(message: NodeStateMessage) -> Self {
-        PowerProfileMessage::State(message)
+pub fn power_profile_indicator()
+-> IndexedIndicator<PowerProfile, PowerProfileSection, (), PowerGroup> {
+    IndexedIndicator {
+        node: PowerProfile::default(),
+        sections: BTreeMap::from([
+            (
+                PowerProfileSection::Status,
+                SectionNode::<PowerProfile, PowerGroup>::listed(
+                    ProfileStatusSource::NAME,
+                    |_node, input, _config, _clock| input.readings.profile.status_section(),
+                ),
+            ),
+            (
+                PowerProfileSection::BatteryLife,
+                SectionNode::<PowerProfile, PowerGroup> {
+                    title: "Battery life",
+                    presence: battery_life_presence,
+                    draw: |_node, input, _config, _clock| {
+                        input
+                            .readings
+                            .profile
+                            .battery_life_section(&input.readings.battery)
+                    },
+                },
+            ),
+            (
+                PowerProfileSection::CpuTuning,
+                SectionNode::<PowerProfile, PowerGroup>::listed(
+                    CpuTuningSource::NAME,
+                    |node, _input, _config, _clock| node.cpu_tuning.section(cpu_tuning_section),
+                ),
+            ),
+        ]),
+        press_states: PressStates {
+            current: |_node, _input| PressOffer::Offered(()),
+            presses: BTreeMap::from([(
+                (),
+                vec![PressNode {
+                    gesture: MouseGesture::Scroll,
+                    does: "change the value",
+                    respond: |_node, (), _input, _config| {
+                        GestureResponse::Scrolls(Rc::new(|delta| {
+                            PowerIndicatorMessage::ProfileSlider(ControlMessage::Scroll(delta))
+                        }))
+                    },
+                }],
+            )]),
+        },
     }
 }
 
-impl PowerProfile {
-    pub fn status_feeds(system_bus: &BusLink<SystemBus>) -> Subscription<PowerProfileMessage> {
-        Subscription::batch([
-            system_bus
-                .subscription(|system_bus| source_subscription(ProfileStatusSource { system_bus }))
-                .map(|delivery| {
-                    PowerProfileMessage::Control(ProfileControlMessage::Status(delivery))
-                }),
-            system_bus
-                .subscription(|system_bus| source_subscription(ConditionsSource { system_bus }))
-                .map(|delivery| {
-                    PowerProfileMessage::Control(ProfileControlMessage::Conditions(delivery))
-                }),
-        ])
+fn battery_life_presence(_node: &PowerProfile, input: PowerInput<'_>) -> Presence {
+    match input
+        .readings
+        .profile
+        .drain_estimates(&input.readings.battery)
+    {
+        Some(_) => Presence::Listed,
+        None => Presence::Unlisted,
     }
+}
 
-    pub fn icon_view<'node, Message: 'node>(&self, config: &Config) -> Element<'node, Message> {
-        self.profile
+fn profile_alert<Message>(control: &SliderControl, config: &Config) -> NodeAlert<Message> {
+    NodeAlert::new(
+        control.shown_status_look(config),
+        ToastSource::Change(control.change_notice(config)),
+    )
+    .without_recovery_highlight()
+}
+
+impl Display for PowerProfile {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str("Power profile")
+    }
+}
+
+impl IndicatorNode<PowerGroup> for PowerProfile {
+    fn icon<'node>(
+        &'node self,
+        input: PowerInput<'node>,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> Element<'node, PowerIndicatorMessage> {
+        input
+            .readings
+            .profile
             .control
             .effective_icon()
             .view(config.theme.font.icon_size_px, text_color)
     }
 
-    pub fn panel_view<'node>(
+    fn value<'node>(
         &'node self,
+        input: PowerInput<'node>,
+        _state: &IndicatorState,
         config: &'node Config,
-    ) -> Element<'node, PowerProfileMessage> {
-        NodeValue::from(&self.profile.status).view(config, |_status| {
-            self.profile
+        _clock: Clock,
+    ) -> ControlledValue<'node, PowerIndicatorMessage> {
+        let profile = &input.readings.profile;
+        ControlledValue::Uncontrolled(NodeValue::from(&profile.status).view(config, |_status| {
+            profile
+                .control
+                .menu_view(config)
+                .map(PowerIndicatorMessage::ProfileSlider)
+        }))
+    }
+
+    fn pinned_view<'node>(
+        &'node self,
+        input: PowerInput<'node>,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> Element<'node, PowerIndicatorMessage> {
+        let profile = &input.readings.profile;
+        NodeValue::from(&profile.status).view(config, |_status| {
+            profile
                 .control
                 .view(
                     config,
                     SliderShownIndicator {
-                        face: self.profile.control.indicator_face(config),
-                        readout: self
-                            .profile
-                            .control
-                            .indicator_readout(config.calendar.locale),
+                        face: profile.control.indicator_face(config),
+                        readout: profile.control.indicator_readout(config.calendar.locale),
                     },
                 )
-                .map(PowerProfileMessage::Slider)
+                .map(PowerIndicatorMessage::ProfileSlider)
         })
-    }
-
-    fn profile_alert<Message>(&self, config: &Config) -> NodeAlert<Message> {
-        NodeAlert::new(
-            self.profile.control.shown_status_look(config),
-            ToastSource::Change(self.profile.control.change_notice(config)),
-        )
-        .without_recovery_highlight()
-    }
-}
-
-impl PanelNode for PowerProfile {
-    type Message = PowerProfileMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<BatterySource>;
-    type ParentState<'parent> = &'parent GroupState;
-
-    fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, PowerProfileMessage> {
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => self
-                .gestures(config, from_parent)
-                .menu_row(MenuRow::new(
-                    MenuRowContent::new(self.name().to_string())
-                        .icon(move |_engagement| self.icon_view(config))
-                        .value(
-                            NodeValue::from(&self.profile.status).view(config, |_status| {
-                                self.profile
-                                    .control
-                                    .menu_view(config)
-                                    .map(PowerProfileMessage::Slider)
-                            }),
-                        )
-                        .toggles(self.state.toggles(config, parent_state)),
-                ))
-                .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(self.panel_view(config)).view(
-                &self.state.indicator,
-                parent_state,
-                config,
-            ),
-            DrawPlacement::Handle(_) => Space::new().into(),
-        }
-    }
-
-    fn gestures<'node>(
-        &'node self,
-        _config: &'node Config,
-        _from_parent: Self::FromParent<'node>,
-    ) -> NodeGestures<'node, PowerProfileMessage> {
-        NodeGestures {
-            gestures: vec![NodeGesture {
-                gesture: MouseGesture::Scroll,
-                does: Cow::Borrowed("change the value"),
-                response: GestureResponse::Scrolls(Rc::new(|delta| {
-                    PowerProfileMessage::Slider(ControlMessage::Scroll(delta))
-                })),
-            }],
-        }
     }
 
     fn update(
         &mut self,
-        message: PowerProfileMessage,
+        message: PowerIndicatorMessage,
+        _input: PowerInput<'_>,
+        _state: &mut ChildState,
+        _config: &Config,
+        clock: Clock,
+    ) -> NodeAction<ChildEvent<PowerIndicatorMessage>> {
+        if let PowerIndicatorMessage::CpuTuning(delivery) = message {
+            self.cpu_tuning.receive(delivery, clock);
+        }
+        NodeAction::None
+    }
+
+    fn reading_changed(
+        &mut self,
+        input: PowerInput<'_>,
+        state: &mut ChildState,
         config: &Config,
         clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<PowerProfileMessage> {
-        match message {
-            PowerProfileMessage::Control(control_message) => {
-                let task = self
-                    .profile
-                    .update(&self.system_bus, control_message, clock)
-                    .map(PowerProfileMessage::Control);
-                NodeAction::Batch(vec![
-                    task.into(),
-                    self.state.raised(
-                        &self.profile_alert(config),
-                        &self.name(),
-                        config,
-                        clock,
-                        parent_state,
-                    ),
-                ])
-            }
-            PowerProfileMessage::Slider(slider_message) => self
-                .profile
-                .update_control(&self.system_bus, slider_message)
-                .map(PowerProfileMessage::Control)
-                .into(),
-            PowerProfileMessage::SwitchToProfile(profile) => {
-                commit_profile_switch(&self.system_bus, profile)
-                    .map(PowerProfileMessage::Control)
-                    .into()
-            }
-            PowerProfileMessage::CpuTuning(delivery) => {
-                self.cpu_tuning.receive(delivery, clock);
-                NodeAction::None
-            }
-            PowerProfileMessage::State(message @ NodeStateMessage::GroupChanged) => {
-                if self.state.indicator.opening(parent_state) == NodeOpening::Closed {
-                    self.profile.close();
-                }
-                self.state.update(message, parent_state)
-            }
-            PowerProfileMessage::State(message) => {
-                self.system_bus.adopt(&message);
-                self.state.update(message, parent_state)
-            }
-        }
+    ) -> NodeAction<ChildEvent<PowerIndicatorMessage>> {
+        state.raised(
+            &profile_alert(&input.readings.profile.control, config),
+            self.to_string(),
+            config,
+            clock,
+            input.group_state,
+        )
     }
 
     fn subscription(
         &self,
+        input: PowerInput<'_>,
+        liveness: Liveness,
         _config: &Config,
-        parent_state: Self::ParentState<'_>,
-    ) -> Subscription<PowerProfileMessage> {
-        match self.state.liveness(parent_state) {
-            Liveness::Closed => Subscription::none(),
-            Liveness::Shown => Self::status_feeds(&self.system_bus),
-            Liveness::Open => Subscription::batch([
-                Self::status_feeds(&self.system_bus),
-                self.system_bus
-                    .subscription(|system_bus| source_subscription(CpuTuningSource { system_bus }))
-                    .map(PowerProfileMessage::CpuTuning),
-            ]),
+    ) -> Subscription<PowerIndicatorMessage> {
+        match liveness {
+            Liveness::Open => input
+                .readings
+                .system_bus
+                .subscription(|system_bus| source_subscription(CpuTuningSource { system_bus }))
+                .map(PowerIndicatorMessage::CpuTuning),
+            Liveness::Shown | Liveness::Closed => Subscription::none(),
         }
-    }
-}
-
-impl CardedNode for PowerProfile {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(POWER_PROFILE_NAME)
-    }
-
-    fn hover_card<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        let sections: Vec<Section> = {
-            self.profile
-                .sections(from_parent)
-                .into_iter()
-                .chain(once(self.cpu_tuning.section(cpu_tuning_section)))
-                .collect()
-        };
-        self.gestures(config, from_parent).hover_card(sections)
     }
 }

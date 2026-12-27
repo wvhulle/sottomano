@@ -1,15 +1,19 @@
-use std::{iter::once, num::NonZeroUsize};
+use std::{
+    collections::BTreeMap,
+    fmt::{self, Display, Formatter},
+    num::NonZeroUsize,
+};
 
 use bytesize::ByteSize;
 use chrono::Locale;
-use corredo::popovers::{MenuRow, MenuRowContent};
+use corredo::popovers::ControlledValue;
 use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::{
     gauge::{Gauge, percent_fill, percent_text},
     indicator_alert::NodeAlert,
     node_tree::{
-        CardedNode, DrawPlacement, GroupState, Liveness, NodeAction, NodeStateMessage, NodeValue,
-        PanelItem, PanelNode, ToastingState,
+        ChildEvent, ChildState, IndexedIndicator, IndicatorNode, IndicatorState, Liveness,
+        NodeAction, NodeValue, PressStates, SectionNode,
     },
 };
 use sottomano_surfaces::{
@@ -19,20 +23,16 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{
-            Caption, Section, SectionBody, SectionContent, dictionary_table,
-            shown_hover_card::HoverCard,
-        },
+        hover_card_body::{Caption, SectionBody, SectionContent, dictionary_table},
         latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
-    indicator_group_key::NodeName,
     localized_text::localized_quantities::Quantity,
     notification_toasts::{
         ongoing_toast::{NotificationProgress, SeverityToast},
         toast_body::definition_list,
     },
-    shell_theme::{menu_row_metrics::menu_metrics, status_look::StatusLook},
+    shell_theme::status_look::StatusLook,
 };
 use sottomano_system_readings::{
     Source,
@@ -45,6 +45,8 @@ use sottomano_toml_config::{
     percentage::Percentage,
     severity::{Crossing, Severity, SeverityLimits},
 };
+
+use super::{MemoryBoardGroup, MemoryIndicatorMessage, MemoryInput};
 
 fn memory_processes_section(
     memory_processes: &MemoryProcesses,
@@ -101,174 +103,149 @@ fn memory_section(memory: &Memory) -> SectionBody {
     ]))
 }
 
-pub struct MemoryUsage {
-    pub memory: LatestSourceValue<MemorySource>,
-    pub memory_processes: LatestSourceValue<MemoryProcessesSource>,
-    pub state: ToastingState,
-}
-
-#[derive(Debug, Clone)]
-pub enum MemoryUsageMessage {
-    Memory(Result<Memory, <MemorySource as Source>::SourceError>),
-    MemoryProcesses(Result<MemoryProcesses, <MemoryProcessesSource as Source>::SourceError>),
-    State(NodeStateMessage),
-}
-
-impl From<NodeStateMessage> for MemoryUsageMessage {
-    fn from(message: NodeStateMessage) -> Self {
-        MemoryUsageMessage::State(message)
+fn usage_look(memory: &Memory, config: &Config) -> StatusLook {
+    StatusLook {
+        severity: Crossing::Above.severity(
+            &percent_fill(memory.percent()),
+            &config.panel_menus.hardware.memory.ram_used.converted(),
+        ),
+        ..StatusLook::default()
     }
 }
 
-impl MemoryUsage {
-    fn icon_view<'node>(
-        &self,
-        config: &Config,
-        clock: Clock,
-    ) -> Element<'node, MemoryUsageMessage> {
-        let look = match self.memory.get() {
-            Some(memory) => StatusLook {
-                severity: Crossing::Above.severity(
-                    &percent_fill(memory.percent()),
-                    &config.panel_menus.hardware.memory.ram_used.converted(),
+#[derive(Default)]
+pub struct MemoryUsage {
+    pub memory: LatestSourceValue<MemorySource>,
+    pub memory_processes: LatestSourceValue<MemoryProcessesSource>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum MemoryUsageSection {
+    Usage,
+    Processes,
+}
+
+pub fn memory_usage_indicator()
+-> IndexedIndicator<MemoryUsage, MemoryUsageSection, (), MemoryBoardGroup> {
+    IndexedIndicator {
+        node: MemoryUsage::default(),
+        sections: BTreeMap::from([
+            (
+                MemoryUsageSection::Usage,
+                SectionNode::<MemoryUsage, MemoryBoardGroup>::listed(
+                    MemorySource::NAME,
+                    |node, _input, _config, _clock| node.memory.section(memory_section),
                 ),
-                ..StatusLook::default()
-            },
+            ),
+            (
+                MemoryUsageSection::Processes,
+                SectionNode::<MemoryUsage, MemoryBoardGroup>::listed(
+                    MemoryProcessesSource::NAME,
+                    |node, _input, config, _clock| {
+                        node.memory_processes.section(|memory_processes| {
+                            memory_processes_section(
+                                memory_processes,
+                                config.hover_cards.maximum_table_rows,
+                            )
+                        })
+                    },
+                ),
+            ),
+        ]),
+        press_states: PressStates::default(),
+    }
+}
+
+impl Display for MemoryUsage {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(MemorySource::NAME)
+    }
+}
+
+impl IndicatorNode<MemoryBoardGroup> for MemoryUsage {
+    fn icon<'node>(
+        &'node self,
+        _input: MemoryInput<'node>,
+        state: &IndicatorState,
+        config: &'node Config,
+        clock: Clock,
+    ) -> Element<'node, MemoryIndicatorMessage> {
+        let look = match self.memory.get() {
+            Some(memory) => usage_look(memory, config),
             None => StatusLook::default(),
         };
-        let look = self.state.indicator.recovery.shown_look(look, clock);
-
+        let look = state.recovery.shown_look(look, clock);
         IconGlyph::from(Phosphor::Memory(Weight::Regular))
             .view(config.theme.font.icon_size_px, look.glyph_color())
     }
 
-    #[must_use]
-    pub fn value_view<'node, Message: 'node>(
+    fn value<'node>(
         &'node self,
+        _input: MemoryInput<'node>,
+        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
-    ) -> Element<'node, Message> {
-        NodeValue::from(&self.memory).view(config, move |memory| {
+    ) -> ControlledValue<'node, MemoryIndicatorMessage> {
+        ControlledValue::Uncontrolled(NodeValue::from(&self.memory).view(config, |memory| {
             Gauge::new(
                 percent_fill(memory.percent()),
-                self.state.indicator.recovery.shown_look(
-                    StatusLook {
-                        severity: Crossing::Above.severity(
-                            &percent_fill(memory.percent()),
-                            &config.panel_menus.hardware.memory.ram_used.converted(),
-                        ),
-                        ..StatusLook::default()
-                    },
-                    clock,
-                ),
+                state.recovery.shown_look(usage_look(memory, config), clock),
                 config.theme.font.icon_size_px,
                 config.theme.line_widths.fill_gauges,
             )
             .into()
-        })
-    }
-}
-
-impl PanelNode for MemoryUsage {
-    type Message = MemoryUsageMessage;
-    type FromParent<'parent> = ();
-    type ParentState<'parent> = &'parent GroupState;
-
-    fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        placement: DrawPlacement,
-        _from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, MemoryUsageMessage> {
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config, clock))
-                    .value(self.value_view(config, clock))
-                    .toggles(self.state.toggles(config, parent_state)),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config, clock))
-                .value(self.value_view(config, clock))
-                .view(&self.state.indicator, parent_state, config),
-            DrawPlacement::Handle(_) => self.value_view(config, clock),
-        }
+        }))
     }
 
     fn update(
         &mut self,
-        message: MemoryUsageMessage,
+        message: MemoryIndicatorMessage,
+        input: MemoryInput<'_>,
+        state: &mut ChildState,
         config: &Config,
         clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<MemoryUsageMessage> {
+    ) -> NodeAction<ChildEvent<MemoryIndicatorMessage>> {
         match message {
-            MemoryUsageMessage::Memory(delivery) => {
+            MemoryIndicatorMessage::Memory(delivery) => {
                 self.memory.receive(delivery, clock);
-                let Some(memory) = self.memory.get() else {
-                    return NodeAction::None;
-                };
-                self.state.raised(
-                    &memory_alert(
-                        memory,
-                        config.panel_menus.hardware.memory.ram_used,
-                        config.calendar.locale,
+                match self.memory.get() {
+                    Some(memory) => state.raised(
+                        &memory_alert(
+                            memory,
+                            config.panel_menus.hardware.memory.ram_used,
+                            config.calendar.locale,
+                        ),
+                        self.to_string(),
+                        config,
+                        clock,
+                        input.group_state,
                     ),
-                    &self.name(),
-                    config,
-                    clock,
-                    parent_state,
-                )
+                    None => NodeAction::None,
+                }
             }
-            MemoryUsageMessage::MemoryProcesses(delivery) => {
+            MemoryIndicatorMessage::MemoryProcesses(delivery) => {
                 self.memory_processes.receive(delivery, clock);
                 NodeAction::None
             }
-            MemoryUsageMessage::State(message) => self.state.update(message, parent_state),
+            _ => NodeAction::None,
         }
     }
 
     fn subscription(
         &self,
+        _input: MemoryInput<'_>,
+        liveness: Liveness,
         _config: &Config,
-        parent_state: Self::ParentState<'_>,
-    ) -> Subscription<MemoryUsageMessage> {
-        let memory = || source_subscription(MemorySource).map(MemoryUsageMessage::Memory);
-        match self.state.liveness(parent_state) {
+    ) -> Subscription<MemoryIndicatorMessage> {
+        let memory = || source_subscription(MemorySource).map(MemoryIndicatorMessage::Memory);
+        match liveness {
             Liveness::Closed => Subscription::none(),
             Liveness::Shown => memory(),
             Liveness::Open => Subscription::batch([
                 memory(),
-                source_subscription(MemoryProcessesSource).map(MemoryUsageMessage::MemoryProcesses),
+                source_subscription(MemoryProcessesSource)
+                    .map(MemoryIndicatorMessage::MemoryProcesses),
             ]),
         }
-    }
-}
-
-impl CardedNode for MemoryUsage {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(MemorySource::NAME)
-    }
-
-    fn hover_card<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        let sections: Vec<Section> = {
-            once(self.memory.section(memory_section))
-                .chain(once(self.memory_processes.section(|memory_processes| {
-                    memory_processes_section(
-                        memory_processes,
-                        config.hover_cards.maximum_table_rows,
-                    )
-                })))
-                .collect()
-        };
-        self.gestures(config, from_parent).hover_card(sections)
     }
 }

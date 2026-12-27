@@ -1,4 +1,4 @@
-use std::{collections::HashMap, iter::once, ops::RangeInclusive, time::Instant};
+use std::{collections::HashMap, ops::RangeInclusive, time::Instant};
 
 use iced::Task;
 use sottomano_panel_nodes::group_indicators::{
@@ -226,7 +226,7 @@ impl PowerProfileControl {
         Task::future(load_power_regressions(serial.to_string())).map(ProfileControlMessage::Loaded)
     }
 
-    fn drain_estimates(
+    pub fn drain_estimates(
         &self,
         battery: &LatestSourceValue<BatterySource>,
     ) -> Option<HashMap<Profile, Option<Estimate>>> {
@@ -276,25 +276,25 @@ impl PowerProfileControl {
             .flatten()
     }
 
-    pub fn sections(&self, battery: &LatestSourceValue<BatterySource>) -> Vec<Section> {
-        let active = LabeledValue::new("Active", self.control.readout_cell());
-        let battery_life = self.drain_estimates(battery).map(|estimates| {
-            combined_section(
-                "Battery life",
-                battery,
-                &self.conditions,
-                |_battery, _conditions| self.battery_life_section(&estimates),
-            )
-        });
-        once(
-            self.status
-                .section(|profile_status| profile_status_section(profile_status, active)),
-        )
-        .chain(battery_life)
-        .collect()
+    pub fn status_section(&self) -> Section {
+        self.status.section(|profile_status| {
+            let active = LabeledValue::new("Active", self.control.readout_cell());
+            profile_status_section(profile_status, active)
+        })
     }
 
-    fn battery_life_section(&self, estimates: &HashMap<Profile, Option<Estimate>>) -> SectionBody {
+    pub fn battery_life_section(&self, battery: &LatestSourceValue<BatterySource>) -> Section {
+        combined_section(
+            "Battery life",
+            battery,
+            &self.conditions,
+            |_battery, _conditions| {
+                self.battery_life_table(&self.drain_estimates(battery).unwrap_or_default())
+            },
+        )
+    }
+
+    fn battery_life_table(&self, estimates: &HashMap<Profile, Option<Estimate>>) -> SectionBody {
         let active_profile = Profile::nearest_position_profile(
             self.control.expanding_slider.synced_value.shown_value(),
         );

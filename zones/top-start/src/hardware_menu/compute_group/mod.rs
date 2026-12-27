@@ -1,18 +1,16 @@
+use std::{
+    fmt::{self, Display, Formatter},
+    ops::Index,
+};
+
 use corredo::{
-    engagement::Engagement,
-    popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowLayout},
+    popovers::{MenuItem, MenuRowLayout},
     theming::text_color,
 };
-use iced::{
-    Alignment, Element, Subscription,
-    widget::{Row, row},
-};
-use sottomano_panel_nodes::group_indicators::{
-    node_tree::{
-        CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
-        NodeStateMessage, PanelItem, PanelNode, PinState, Presence, ToastingState, WatchSetting,
-    },
-    toggle_control::ToggleControl,
+use iced::{Element, Subscription};
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    CardOffer, ChildEntry, ChildNodes, DrawPlacement, GroupHeadline, GroupState, KeyedChildEvent,
+    Liveness, NodeAction, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -21,176 +19,156 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::shown_hover_card::{AlertWatch, HoverCard},
-        latest_source_value::LatestSourceValue,
+        hover_card_body::shown_hover_card::AlertWatch, latest_source_value::LatestSourceValue,
     },
     indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
-    shell_theme::menu_row_metrics::menu_metrics,
+    indicator_keys::compute_indicators::ComputeIndicatorKey,
 };
 use sottomano_system_readings::{
-    Source,
     cpu_memory_compute::{
-        amd_l3_pmu_cache_traffic::{L3CacheTraffic, L3CacheTrafficSource},
-        amd_x3d_cache_preference::X3dCachePreferenceSource,
-        cpu_busy_processes::CpuBusyProcessesSource,
+        amd_l3_pmu_cache_traffic::L3CacheTrafficSource,
         cpu_clock_frequency::{CpuClock, CpuClockSource},
-        cpu_core_loads::{CpuCoreLoads, CpuCoreLoadsSource, CpuUsageSource},
-        cpu_temperature::{CpuTemperatureSource, Temperature},
+        cpu_core_loads::CpuCoreLoadsSource,
+        cpu_temperature::CpuTemperatureSource,
     },
     host_machine_identity::udev_hardware_identity::HostHardwareSource,
 };
 use sottomano_toml_config::Config;
 
+pub use self::{
+    compute_messages::{ComputeIndicatorMessage, ComputeMessage},
+    compute_readings::{ComputeInput, ComputeReadings},
+};
 use self::{
-    chiplet_live_state::{ChipletLiveState, CoreLoadsFromParent, CpuTemperatureFromParent},
-    cpu_chiplet_load::CpuChipletLoad,
-    cpu_clock_limits::CpuClockLimits,
-    cpu_frequency::CpuFrequency,
-    cpu_identity::{CpuIdentity, CpuIdentityMessage},
-    cpu_load::{CpuLoad, CpuLoadMessage},
-    cpu_power_draw::{CpuPowerDraw, CpuPowerDrawMessage},
-    cpu_process_load::{CpuProcessLoad, CpuProcessLoadMessage},
-    cpu_temperature::{CpuTemperature, CpuTemperatureMessage},
-    x3d_cache_mode::{X3dCacheMode, X3dCacheModeMessage},
+    cpu_chiplet_load::cpu_chiplet_load_indicator, cpu_clock_limits::cpu_clock_limits_indicator,
+    cpu_frequency::cpu_frequency_indicator, cpu_identity::cpu_identity_indicator,
+    cpu_load::cpu_load_indicator, cpu_power_draw::cpu_power_draw_indicator,
+    cpu_process_load::cpu_process_load_indicator, cpu_temperature::cpu_temperature_indicator,
+    x3d_cache_mode::x3d_cache_mode_indicator,
 };
 
 mod chiplet_clock_table;
 mod chiplet_live_state;
+mod compute_messages;
+mod compute_readings;
 mod core_grid_sections;
 mod cpu_chiplet_load;
 mod cpu_clock_limits;
 mod cpu_frequency;
-pub mod cpu_identity;
-pub mod cpu_load;
-pub mod cpu_power_draw;
-pub mod cpu_process_load;
-pub mod cpu_temperature;
-pub mod x3d_cache_mode;
+mod cpu_identity;
+mod cpu_load;
+mod cpu_power_draw;
+mod cpu_process_load;
+mod cpu_temperature;
+mod temperature_card_tables;
+mod x3d_cache_mode;
 
 impl Default for ComputeGroup {
     fn default() -> Self {
         let state = GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::Compute));
-        let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
+        let indicators = ChildNodes::default()
+            .quiet(&state, ComputeIndicatorKey::CpuLoad, cpu_load_indicator())
+            .quiet(
+                &state,
+                ComputeIndicatorKey::CpuProcessLoad,
+                cpu_process_load_indicator(),
+            )
+            .quiet(
+                &state,
+                ComputeIndicatorKey::CpuChipletLoad,
+                cpu_chiplet_load_indicator(),
+            )
+            .quiet(
+                &state,
+                ComputeIndicatorKey::CpuFrequency,
+                cpu_frequency_indicator(),
+            )
+            .quiet(
+                &state,
+                ComputeIndicatorKey::CpuClockLimits,
+                cpu_clock_limits_indicator(),
+            )
+            .toasting(
+                &state,
+                ComputeIndicatorKey::CpuTemperature,
+                AlertWatch::Watched,
+                cpu_temperature_indicator(),
+            )
+            .quiet(
+                &state,
+                ComputeIndicatorKey::CpuPowerDraw,
+                cpu_power_draw_indicator(),
+            )
+            .quiet(
+                &state,
+                ComputeIndicatorKey::CpuIdentity,
+                cpu_identity_indicator(),
+            )
+            .quiet(
+                &state,
+                ComputeIndicatorKey::X3dCacheMode,
+                x3d_cache_mode_indicator(),
+            );
         Self {
-            cpu_clock: LatestSourceValue::default(),
-            temperature: LatestSourceValue::default(),
-            core_loads: LatestSourceValue::default(),
-            cache_traffic: LatestSourceValue::default(),
-            cpu_load: CpuLoad {
-                usage: LatestSourceValue::default(),
-                state: row_state(CpuUsageSource::NAME),
-            },
-            cpu_process_load: CpuProcessLoad {
-                busy_processes: LatestSourceValue::default(),
-                state: row_state(CpuBusyProcessesSource::NAME),
-            },
-            cpu_chiplet_load: CpuChipletLoad {
-                state: row_state(CpuCoreLoadsSource::NAME),
-            },
-            cpu_frequency: CpuFrequency {
-                state: row_state(CpuClockSource::NAME),
-            },
-            cpu_clock_limits: CpuClockLimits {
-                state: row_state(cpu_clock_limits::CPU_CLOCK_LIMITS_NAME),
-            },
-            cpu_temperature: CpuTemperature {
-                core_temperatures: LatestSourceValue::default(),
-                state: ToastingState {
-                    indicator: row_state(CpuTemperatureSource::NAME),
-                    watch: WatchSetting::Unset,
-                    default_watch: AlertWatch::Watched,
-                },
-            },
-            cpu_power_draw: CpuPowerDraw {
-                power: LatestSourceValue::default(),
-                state: row_state(cpu_power_draw::CPU_POWER_DRAW_NAME),
-            },
-            cpu_identity: CpuIdentity {
-                state: row_state(cpu_identity::CPU_IDENTITY_NAME),
-            },
-            x3d_cache_mode: X3dCacheMode {
-                preference: ToggleControl::default(),
-                state: row_state(X3dCachePreferenceSource::NAME),
-            },
+            readings: ComputeReadings::default(),
+            indicators,
             state,
         }
     }
 }
 
-impl ComputeGroup {
-    fn live(&self) -> ChipletLiveState<'_> {
-        ChipletLiveState {
-            clock: &self.cpu_clock,
-            cache_traffic: &self.cache_traffic,
-        }
-    }
+impl Index<ComputeIndicatorKey> for ComputeGroup {
+    type Output = ChildEntry<ComputeGroup>;
 
-    fn core_loads_input(&self) -> CoreLoadsFromParent<'_> {
-        CoreLoadsFromParent {
-            core_loads: &self.core_loads,
-            live: self.live(),
-        }
+    fn index(&self, key: ComputeIndicatorKey) -> &Self::Output {
+        &self.indicators[key]
     }
+}
 
-    fn temperature_input(&self) -> CpuTemperatureFromParent<'_> {
-        CpuTemperatureFromParent {
-            temperature: &self.temperature,
-            live: self.live(),
-        }
+impl PanelNode for ComputeGroup {
+    type ChildKey = ComputeIndicatorKey;
+    type Child = ChildEntry<ComputeGroup>;
+    type ChildMessage = ComputeIndicatorMessage;
+    type ChildInput<'parent> = ComputeInput<'parent>;
+    type Message = ComputeMessage;
+}
+
+impl Display for ComputeGroup {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(IndicatorGroupFamily::Compute.title())
     }
 }
 
 pub struct ComputeGroup {
-    pub cpu_clock: LatestSourceValue<CpuClockSource>,
-    pub temperature: LatestSourceValue<CpuTemperatureSource>,
-    pub core_loads: LatestSourceValue<CpuCoreLoadsSource>,
-    pub cache_traffic: LatestSourceValue<L3CacheTrafficSource>,
-    pub cpu_load: CpuLoad,
-    pub cpu_process_load: CpuProcessLoad,
-    pub cpu_chiplet_load: CpuChipletLoad,
-    pub cpu_frequency: CpuFrequency,
-    pub cpu_clock_limits: CpuClockLimits,
-    pub cpu_temperature: CpuTemperature,
-    pub cpu_power_draw: CpuPowerDraw,
-    pub cpu_identity: CpuIdentity,
-    pub x3d_cache_mode: X3dCacheMode,
+    pub readings: ComputeReadings,
+    pub indicators: ChildNodes<ComputeGroup>,
     pub state: GroupState,
-}
-
-#[derive(Debug, Clone)]
-pub enum ComputeMessage {
-    CpuClock(Result<CpuClock, <CpuClockSource as Source>::SourceError>),
-    CpuTemperature(Result<Temperature, <CpuTemperatureSource as Source>::SourceError>),
-    CoreLoads(Result<CpuCoreLoads, <CpuCoreLoadsSource as Source>::SourceError>),
-    CacheTraffic(Result<L3CacheTraffic, <L3CacheTrafficSource as Source>::SourceError>),
-    CpuLoad(CpuLoadMessage),
-    CpuProcessLoad(CpuProcessLoadMessage),
-    CpuChipletLoad(NodeStateMessage),
-    CpuFrequency(NodeStateMessage),
-    CpuClockLimits(NodeStateMessage),
-    CpuTemperatureRow(CpuTemperatureMessage),
-    CpuPowerDraw(CpuPowerDrawMessage),
-    CpuIdentity(CpuIdentityMessage),
-    X3dCacheMode(X3dCacheModeMessage),
-    State(NodeStateMessage),
-}
-
-impl From<NodeStateMessage> for ComputeMessage {
-    fn from(message: NodeStateMessage) -> Self {
-        ComputeMessage::State(message)
-    }
 }
 
 impl ComputeGroup {
     fn headline_view<'node>(
         &'node self,
+        hardware: &'node LatestSourceValue<HostHardwareSource>,
         config: &'node Config,
         clock: Clock,
-        place: DrawPlacement,
     ) -> Element<'node, ComputeMessage> {
-        self.cpu_load
-            .view(config, clock, place, (), &self.state)
-            .map(ComputeMessage::CpuLoad)
+        self.indicators.value(
+            ComputeIndicatorKey::CpuLoad,
+            self.input(hardware),
+            config,
+            clock,
+        )
+    }
+
+    fn input<'group>(
+        &'group self,
+        hardware: &'group LatestSourceValue<HostHardwareSource>,
+    ) -> ComputeInput<'group> {
+        ComputeInput {
+            readings: &self.readings,
+            hardware,
+            group_state: &self.state,
+        }
     }
 
     #[must_use]
@@ -201,367 +179,107 @@ impl ComputeGroup {
         clock: Clock,
         layout: MenuRowLayout,
     ) -> Vec<MenuItem<'node, ComputeMessage>> {
-        self.placed_rows(
-            hardware,
-            config,
-            clock,
-            DrawPlacement::IndicatorRow(layout),
-            |_row_state| true,
-            |row_state: &IndicatorState, element| row_state.menu_item(element, &self.state),
-        )
+        self.indicators
+            .menu_rows(self.input(hardware), &self.state, config, clock, layout)
     }
 
-    fn placed_rows<'node, Placed>(
-        &'node self,
-        hardware: &'node LatestSourceValue<HostHardwareSource>,
-        config: &'node Config,
-        clock: Clock,
-        place: DrawPlacement,
-        shown: impl Fn(&IndicatorState) -> bool,
-        placed: impl Fn(&IndicatorState, Element<'node, ComputeMessage>) -> Placed,
-    ) -> Vec<Placed> {
-        [
-            shown(&self.cpu_load.state).then(|| {
-                placed(
-                    &self.cpu_load.state,
-                    self.cpu_load
-                        .view(config, clock, place, (), &self.state)
-                        .map(ComputeMessage::CpuLoad),
-                )
-            }),
-            shown(&self.cpu_process_load.state).then(|| {
-                placed(
-                    &self.cpu_process_load.state,
-                    self.cpu_process_load
-                        .view(config, clock, place, (), &self.state)
-                        .map(ComputeMessage::CpuProcessLoad),
-                )
-            }),
-            shown(&self.cpu_chiplet_load.state).then(|| {
-                placed(
-                    &self.cpu_chiplet_load.state,
-                    self.cpu_chiplet_load
-                        .view(config, clock, place, self.core_loads_input(), &self.state)
-                        .map(ComputeMessage::CpuChipletLoad),
-                )
-            }),
-            shown(&self.cpu_frequency.state).then(|| {
-                placed(
-                    &self.cpu_frequency.state,
-                    self.cpu_frequency
-                        .view(config, clock, place, self.core_loads_input(), &self.state)
-                        .map(ComputeMessage::CpuFrequency),
-                )
-            }),
-            (self.presence_of_cpu_clock_limits() == Presence::Listed
-                && shown(&self.cpu_clock_limits.state))
-            .then(|| {
-                placed(
-                    &self.cpu_clock_limits.state,
-                    self.cpu_clock_limits
-                        .view(config, clock, place, &self.cpu_clock, &self.state)
-                        .map(ComputeMessage::CpuClockLimits),
-                )
-            }),
-            shown(&self.cpu_temperature.state.indicator).then(|| {
-                placed(
-                    &self.cpu_temperature.state.indicator,
-                    self.cpu_temperature
-                        .view(config, clock, place, self.temperature_input(), &self.state)
-                        .map(ComputeMessage::CpuTemperatureRow),
-                )
-            }),
-            (self.cpu_power_draw.presence() == Presence::Listed
-                && shown(&self.cpu_power_draw.state))
-            .then(|| {
-                placed(
-                    &self.cpu_power_draw.state,
-                    self.cpu_power_draw
-                        .view(config, clock, place, (), &self.state)
-                        .map(ComputeMessage::CpuPowerDraw),
-                )
-            }),
-            (CpuIdentity::presence(hardware) == Presence::Listed
-                && shown(&self.cpu_identity.state))
-            .then(|| {
-                placed(
-                    &self.cpu_identity.state,
-                    self.cpu_identity
-                        .view(config, clock, place, hardware, &self.state)
-                        .map(ComputeMessage::CpuIdentity),
-                )
-            }),
-            shown(&self.x3d_cache_mode.state).then(|| {
-                placed(
-                    &self.x3d_cache_mode.state,
-                    self.x3d_cache_mode
-                        .view(config, clock, place, &self.cpu_clock, &self.state)
-                        .map(ComputeMessage::X3dCacheMode),
-                )
-            }),
-        ]
-        .into_iter()
-        .flatten()
-        .collect()
-    }
-
-    fn forward_to_rows(
+    fn reading_changed(
         &mut self,
-        message: &NodeStateMessage,
+        key: ComputeIndicatorKey,
+        hardware: &LatestSourceValue<HostHardwareSource>,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<ComputeMessage> {
-        NodeAction::Batch(vec![
-            self.cpu_load
-                .update(
-                    CpuLoadMessage::State(message.clone()),
-                    config,
-                    clock,
-                    &self.state,
-                )
-                .map(ComputeMessage::CpuLoad),
-            self.cpu_process_load
-                .update(
-                    CpuProcessLoadMessage::State(message.clone()),
-                    config,
-                    clock,
-                    &self.state,
-                )
-                .map(ComputeMessage::CpuProcessLoad),
-            self.cpu_chiplet_load
-                .update(message.clone(), config, clock, &self.state)
-                .map(ComputeMessage::CpuChipletLoad),
-            self.cpu_frequency
-                .update(message.clone(), config, clock, &self.state)
-                .map(ComputeMessage::CpuFrequency),
-            self.cpu_clock_limits
-                .update(message.clone(), config, clock, &self.state)
-                .map(ComputeMessage::CpuClockLimits),
-            self.cpu_temperature
-                .update(
-                    CpuTemperatureMessage::State(message.clone()),
-                    config,
-                    clock,
-                    &self.state,
-                )
-                .map(ComputeMessage::CpuTemperatureRow),
-            self.cpu_power_draw
-                .update(
-                    CpuPowerDrawMessage::State(message.clone()),
-                    config,
-                    clock,
-                    &self.state,
-                )
-                .map(ComputeMessage::CpuPowerDraw),
-            self.cpu_identity
-                .update(
-                    CpuIdentityMessage::State(message.clone()),
-                    config,
-                    clock,
-                    &self.state,
-                )
-                .map(ComputeMessage::CpuIdentity),
-            self.x3d_cache_mode
-                .update(
-                    X3dCacheModeMessage::State(message.clone()),
-                    config,
-                    clock,
-                    &self.state,
-                )
-                .map(ComputeMessage::X3dCacheMode),
-        ])
-    }
-
-    #[must_use]
-    pub fn presence_of_cpu_clock_limits(&self) -> Presence {
-        match self.cpu_clock.get() {
-            Some(cpu_clock) if cpu_clock.limited_cores() > 0 => Presence::Listed,
-            Some(_) | None => Presence::Unlisted,
-        }
+        let input = ComputeInput {
+            readings: &self.readings,
+            hardware,
+            group_state: &self.state,
+        };
+        self.indicators.reading_changed(key, input, config, clock)
     }
 }
 
-impl PanelNode for ComputeGroup {
-    type Message = ComputeMessage;
-    type FromParent<'parent> = ();
-    type ParentState<'parent> = &'parent LatestSourceValue<HostHardwareSource>;
-
-    fn view<'node>(
+impl ComputeGroup {
+    #[must_use]
+    pub fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
         placement: DrawPlacement,
-        _from_parent: Self::FromParent<'node>,
-        hardware: Self::ParentState<'node>,
+        hardware: &'node LatestSourceValue<HostHardwareSource>,
     ) -> Element<'node, ComputeMessage> {
-        fn icon_view<'node>(config: &Config) -> Element<'node, ComputeMessage> {
-            IconGlyph::from(Phosphor::Circuitry(Weight::Regular))
-                .view(config.theme.font.icon_size_px, text_color)
-        }
-
-        match placement {
-            DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| icon_view(config))
-                    .value(self.headline_view(
-                        config,
-                        clock,
-                        DrawPlacement::Handle(Engagement::default()),
-                    ))
-                    .toggles(self.state.toggles(config, [&self.cpu_temperature.state])),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => Row::with_children(
-                (self.state.pin == PinState::Pinned)
-                    .then(|| {
-                        PanelItem::new(self.view(
-                            config,
-                            clock,
-                            DrawPlacement::Handle(Engagement::default()),
-                            (),
-                            hardware,
-                        ))
-                        .group_view(&self.state, config)
-                    })
-                    .into_iter()
-                    .chain(self.placed_rows(
-                        hardware,
-                        config,
-                        clock,
-                        DrawPlacement::PanelItem,
-                        |row_state| row_state.effective_pin(&self.state) == PinState::Pinned,
-                        |_row_state, element| element,
-                    )),
-            )
-            .align_y(Alignment::Center)
-            .into(),
-            DrawPlacement::Handle(_) => row![
-                icon_view(config),
-                self.headline_view(config, clock, placement)
-            ]
-            .spacing(config.theme.spacing.item_gap)
-            .align_y(Alignment::Center)
-            .into(),
-        }
+        self.indicators.group_view(
+            GroupHeadline {
+                title: self.to_string(),
+                icon: IconGlyph::from(Phosphor::Circuitry(Weight::Regular))
+                    .view(config.theme.font.icon_size_px, text_color),
+                value: self.headline_view(hardware, config, clock),
+            },
+            self.input(hardware),
+            &self.state,
+            config,
+            clock,
+            placement,
+        )
     }
 
-    fn update(
+    pub fn update(
         &mut self,
         message: ComputeMessage,
         config: &Config,
         clock: Clock,
-        _parent_state: Self::ParentState<'_>,
+        hardware: &LatestSourceValue<HostHardwareSource>,
     ) -> NodeAction<ComputeMessage> {
         match message {
             ComputeMessage::CpuClock(delivery) => {
-                self.cpu_clock.receive(delivery, clock);
-                match self.cpu_clock.get() {
-                    Some(cpu_clock) => self
-                        .cpu_clock_limits
-                        .state
-                        .observed(CpuClockLimits::limits_severity(cpu_clock), config, clock)
-                        .map(ComputeMessage::CpuClockLimits),
-                    None => NodeAction::None,
-                }
+                self.readings.cpu_clock.receive(delivery, clock);
+                self.reading_changed(ComputeIndicatorKey::CpuClockLimits, hardware, config, clock)
             }
             ComputeMessage::CpuTemperature(delivery) => {
-                self.temperature.receive(delivery, clock);
-                match self.temperature.get() {
-                    Some(temperature) => self
-                        .cpu_temperature
-                        .state
-                        .raised(
-                            &self
-                                .cpu_temperature
-                                .temperature_alert(temperature, config, clock),
-                            &self.cpu_temperature.name(),
-                            config,
-                            clock,
-                            &self.state,
-                        )
-                        .map(ComputeMessage::CpuTemperatureRow),
-                    None => NodeAction::None,
-                }
+                self.readings.temperature.receive(delivery, clock);
+                self.reading_changed(ComputeIndicatorKey::CpuTemperature, hardware, config, clock)
             }
             ComputeMessage::CoreLoads(delivery) => {
-                self.core_loads.receive(delivery, clock);
+                self.readings.core_loads.receive(delivery, clock);
                 NodeAction::None
             }
             ComputeMessage::CacheTraffic(delivery) => {
-                self.cache_traffic.receive(delivery, clock);
+                self.readings.cache_traffic.receive(delivery, clock);
                 NodeAction::None
             }
-            ComputeMessage::CpuLoad(message) => self
-                .cpu_load
-                .update(message, config, clock, &self.state)
-                .map(ComputeMessage::CpuLoad),
-            ComputeMessage::CpuProcessLoad(message) => self
-                .cpu_process_load
-                .update(message, config, clock, &self.state)
-                .map(ComputeMessage::CpuProcessLoad),
-            ComputeMessage::CpuChipletLoad(message) => self
-                .cpu_chiplet_load
-                .update(message, config, clock, &self.state)
-                .map(ComputeMessage::CpuChipletLoad),
-            ComputeMessage::CpuFrequency(message) => self
-                .cpu_frequency
-                .update(message, config, clock, &self.state)
-                .map(ComputeMessage::CpuFrequency),
-            ComputeMessage::CpuClockLimits(message) => self
-                .cpu_clock_limits
-                .update(message, config, clock, &self.state)
-                .map(ComputeMessage::CpuClockLimits),
-            ComputeMessage::CpuTemperatureRow(message) => self
-                .cpu_temperature
-                .update(message, config, clock, &self.state)
-                .map(ComputeMessage::CpuTemperatureRow),
-            ComputeMessage::CpuPowerDraw(message) => self
-                .cpu_power_draw
-                .update(message, config, clock, &self.state)
-                .map(ComputeMessage::CpuPowerDraw),
-            ComputeMessage::CpuIdentity(message) => self
-                .cpu_identity
-                .update(message, config, clock, &self.state)
-                .map(ComputeMessage::CpuIdentity),
-            ComputeMessage::X3dCacheMode(message) => self
-                .x3d_cache_mode
-                .update(message, config, clock, &self.state)
-                .map(ComputeMessage::X3dCacheMode),
-            ComputeMessage::State(
-                message
-                @ (NodeStateMessage::Restore(_) | NodeStateMessage::BusConnectionChanged(_)),
-            ) => {
-                let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![
-                    restored,
-                    self.forward_to_rows(&message, config, clock),
-                ])
-            }
             ComputeMessage::State(message) => {
-                let changed = self.state.update(message);
-                NodeAction::Batch(vec![
-                    changed,
-                    self.forward_to_rows(&NodeStateMessage::GroupChanged, config, clock),
-                ])
+                self.indicators.state_changed(message, &mut self.state)
+            }
+            ComputeMessage::Indicator(KeyedChildEvent { key, event }) => {
+                let input = ComputeInput {
+                    readings: &self.readings,
+                    hardware,
+                    group_state: &self.state,
+                };
+                self.indicators
+                    .update(key, event, input, &self.state, config, clock)
             }
         }
     }
 
-    fn subscription(
+    pub fn subscription(
         &self,
         config: &Config,
-        _parent_state: Self::ParentState<'_>,
+        hardware: &LatestSourceValue<HostHardwareSource>,
     ) -> Subscription<ComputeMessage> {
-        let readers_live = [
-            self.cpu_chiplet_load.state.liveness(&self.state),
-            self.cpu_frequency.state.liveness(&self.state),
-            self.cpu_clock_limits.state.liveness(&self.state),
-            self.cpu_temperature.state.liveness(&self.state),
-            self.x3d_cache_mode.state.liveness(&self.state),
-        ]
-        .iter()
-        .any(|liveness| *liveness != Liveness::Closed);
-        let shared_readings = if readers_live {
+        let readers = self.indicators.liveness_among(
+            [
+                ComputeIndicatorKey::CpuChipletLoad,
+                ComputeIndicatorKey::CpuFrequency,
+                ComputeIndicatorKey::CpuClockLimits,
+                ComputeIndicatorKey::CpuTemperature,
+                ComputeIndicatorKey::X3dCacheMode,
+            ],
+            &self.state,
+        );
+        let shared_readings = if readers == Liveness::Closed {
+            Subscription::none()
+        } else {
             Subscription::batch([
                 source_subscription(CpuClockSource).map(ComputeMessage::CpuClock),
                 source_subscription(CpuTemperatureSource {
@@ -576,36 +294,16 @@ impl PanelNode for ComputeGroup {
                 source_subscription(CpuCoreLoadsSource).map(ComputeMessage::CoreLoads),
                 source_subscription(L3CacheTrafficSource).map(ComputeMessage::CacheTraffic),
             ])
-        } else {
-            Subscription::none()
         };
         Subscription::batch([
             shared_readings,
-            self.cpu_load
-                .subscription(config, &self.state)
-                .map(ComputeMessage::CpuLoad),
-            self.cpu_process_load
-                .subscription(config, &self.state)
-                .map(ComputeMessage::CpuProcessLoad),
-            self.cpu_temperature
-                .subscription(config, &self.state)
-                .map(ComputeMessage::CpuTemperatureRow),
-            self.cpu_power_draw
-                .subscription(config, &self.state)
-                .map(ComputeMessage::CpuPowerDraw),
-            self.x3d_cache_mode
-                .subscription(config, &self.state)
-                .map(ComputeMessage::X3dCacheMode),
+            self.indicators
+                .subscription(self.input(hardware), &self.state, config),
         ])
     }
 }
 
 impl ComputeGroup {
-    #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(IndicatorGroupFamily::Compute.title())
-    }
-
     #[must_use]
     pub fn card(
         &self,
@@ -613,60 +311,12 @@ impl ComputeGroup {
         config: &Config,
         clock: Clock,
         row: &NodeName,
-    ) -> Option<HoverCard> {
-        let headline_name = self.cpu_load.name();
-        let row = self.state.headline_row(row, &headline_name);
-        match row {
-            name if *name == self.cpu_load.name() => {
-                Some(self.cpu_load.hover_card(config, clock, (), &self.state))
-            }
-            name if *name == self.cpu_process_load.name() => Some(
-                self.cpu_process_load
-                    .hover_card(config, clock, (), &self.state),
-            ),
-            name if *name == self.cpu_chiplet_load.name() => {
-                Some(self.cpu_chiplet_load.hover_card(
-                    config,
-                    clock,
-                    self.core_loads_input(),
-                    &self.state,
-                ))
-            }
-            name if *name == self.cpu_frequency.name() => Some(self.cpu_frequency.hover_card(
-                config,
-                clock,
-                self.core_loads_input(),
-                &self.state,
-            )),
-            name if *name == self.cpu_clock_limits.name() => Some(
-                self.cpu_clock_limits
-                    .hover_card(config, clock, &self.cpu_clock, &self.state),
-            ),
-            name if *name == self.cpu_temperature.name() => Some(self.cpu_temperature.hover_card(
-                config,
-                clock,
-                self.temperature_input(),
-                &self.state,
-            )),
-            name if *name == self.cpu_power_draw.name() => {
-                Some(
-                    self.cpu_power_draw
-                        .hover_card(config, clock, (), &self.state),
-                )
-            }
-            name if *name == self.cpu_identity.name() => {
-                Some(
-                    self.cpu_identity
-                        .hover_card(config, clock, hardware, &self.state),
-                )
-            }
-            name if *name == self.x3d_cache_mode.name() => {
-                Some(
-                    self.x3d_cache_mode
-                        .hover_card(config, clock, &self.cpu_clock, &self.state),
-                )
-            }
-            _ => None,
+    ) -> CardOffer {
+        let input = self.input(hardware);
+        if row.to_string() == self.to_string() {
+            self[ComputeIndicatorKey::CpuLoad].hover_card(input, config, clock)
+        } else {
+            self.indicators.named_card(row, input, config, clock)
         }
     }
 }

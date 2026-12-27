@@ -1,12 +1,15 @@
-use std::iter::once;
+use std::{
+    collections::BTreeMap,
+    fmt::{self, Display, Formatter},
+};
 
-use corredo::popovers::{MenuRow, MenuRowContent};
+use corredo::popovers::ControlledValue;
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::{
     gauge::Gauge,
     node_tree::{
-        CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
-        NodeValue, PanelItem, PanelNode,
+        ChildEvent, ChildState, IndexedIndicator, IndicatorNode, IndicatorState, NodeAction,
+        NodeValue, Presence, PressStates, SectionNode,
     },
 };
 use sottomano_surfaces::{
@@ -17,16 +20,15 @@ use sottomano_surfaces::{
     },
     hover_cards::{
         hardware_identity_sections::HardwareIdentity,
-        hover_card_body::{Section, SectionBody, dictionary_table, shown_hover_card::HoverCard},
-        latest_source_value::LatestSourceValue,
+        hover_card_body::{Section, SectionBody, dictionary_table},
         value_cells::LabeledValue,
     },
-    indicator_group_key::NodeName,
     localized_text::localized_quantities::Quantity,
-    shell_theme::{menu_row_metrics::menu_metrics, status_look::StatusLook},
+    shell_theme::status_look::StatusLook,
 };
-use sottomano_system_readings::battery_power_profiles::upower_battery_state::{
-    Battery, BatterySource, ChargeStatus,
+use sottomano_system_readings::{
+    Source,
+    battery_power_profiles::upower_battery_state::{Battery, BatterySource, ChargeStatus},
 };
 use sottomano_toml_config::{
     Config,
@@ -34,9 +36,7 @@ use sottomano_toml_config::{
     severity::{Crossing, SeverityLimits},
 };
 
-use super::{PowerRowFromParent, charger_connection::ChargerConnection};
-
-pub const CHARGE_INDICATOR_NAME: &str = "Charge";
+use super::{PowerGroup, PowerIndicatorMessage, PowerInput, charger_connection::ChargerConnection};
 
 pub(super) const BATTERY_CHARGE_GLYPH: Phosphor = Phosphor::BatteryFull(Weight::Regular);
 
@@ -59,10 +59,6 @@ pub fn battery_section(battery: &Battery) -> SectionBody {
     ))
 }
 
-pub struct BatteryCharge {
-    pub state: IndicatorState,
-}
-
 pub(super) fn battery_look(battery: &Battery, charge: SeverityLimits<Percentage>) -> StatusLook {
     ChargerConnection::from(battery).status_look(StatusLook {
         severity: Crossing::Below.severity(&battery.capacity, &charge.converted()),
@@ -70,110 +66,130 @@ pub(super) fn battery_look(battery: &Battery, charge: SeverityLimits<Percentage>
     })
 }
 
-impl BatteryCharge {
-    pub fn icon_view<'node, Message: 'node>(
-        &self,
-        config: &Config,
-        battery: &LatestSourceValue<BatterySource>,
-        clock: Clock,
-    ) -> Element<'node, Message> {
-        let look = match battery.get() {
-            Some(battery) => battery_look(battery, config.panel_menus.hardware.power.charge),
-            None => StatusLook::default(),
-        };
-        let look = self.state.recovery.shown_look(look, clock);
+pub struct BatteryCharge;
 
-        match battery.get() {
-            Some(battery) => ChargerConnection::from(battery).battery_glyph(battery.capacity),
-            None => IconGlyph::from(BATTERY_CHARGE_GLYPH),
-        }
-        .view(config.theme.font.icon_size_px, look.glyph_color())
-    }
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum BatteryChargeSection {
+    Level,
+    Hardware,
+}
 
-    pub fn value_view<'node, Message: 'node>(
-        &'node self,
-        config: &'node Config,
-        battery: &'node LatestSourceValue<BatterySource>,
-        clock: Clock,
-    ) -> Element<'node, Message> {
-        NodeValue::from(battery).view(config, move |battery| {
-            Gauge::new(
-                battery.capacity,
-                self.state.recovery.shown_look(
-                    battery_look(battery, config.panel_menus.hardware.power.charge),
-                    clock,
+pub fn battery_charge_indicator()
+-> IndexedIndicator<BatteryCharge, BatteryChargeSection, (), PowerGroup> {
+    IndexedIndicator {
+        node: BatteryCharge,
+        sections: BTreeMap::from([
+            (
+                BatteryChargeSection::Level,
+                SectionNode::<BatteryCharge, PowerGroup>::listed(
+                    BatterySource::NAME,
+                    level_section,
                 ),
-                config.theme.font.icon_size_px,
-                config.theme.line_widths.fill_gauges,
-            )
-            .into()
-        })
+            ),
+            (
+                BatteryChargeSection::Hardware,
+                SectionNode::<BatteryCharge, PowerGroup> {
+                    title: "Hardware",
+                    presence: hardware_presence,
+                    draw: hardware_section,
+                },
+            ),
+        ]),
+        press_states: PressStates::default(),
     }
 }
 
-impl PanelNode for BatteryCharge {
-    type Message = NodeStateMessage;
-    type FromParent<'parent> = PowerRowFromParent<'parent>;
-    type ParentState<'parent> = &'parent GroupState;
+fn level_section(
+    _node: &BatteryCharge,
+    input: PowerInput<'_>,
+    _config: &Config,
+    _clock: Clock,
+) -> Section {
+    input.readings.battery.section(battery_section)
+}
 
-    fn view<'node>(
+fn hardware_presence(_node: &BatteryCharge, input: PowerInput<'_>) -> Presence {
+    match input.readings.battery.get().map(HardwareIdentity::from) {
+        Some(identity) if !identity.identity_rows.is_empty() => Presence::Listed,
+        Some(_) | None => Presence::Unlisted,
+    }
+}
+
+fn hardware_section(
+    _node: &BatteryCharge,
+    input: PowerInput<'_>,
+    _config: &Config,
+    _clock: Clock,
+) -> Section {
+    input.readings.battery.section(|battery| {
+        SectionBody::from(dictionary_table(
+            HardwareIdentity::from(battery).identity_rows,
+        ))
+    })
+}
+
+impl Display for BatteryCharge {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str("Charge")
+    }
+}
+
+impl IndicatorNode<PowerGroup> for BatteryCharge {
+    fn icon<'node>(
         &'node self,
+        input: PowerInput<'node>,
+        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, NodeStateMessage> {
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config, from_parent.battery, clock))
-                    .value(self.value_view(config, from_parent.battery, clock))
-                    .toggles(self.state.toggles(config)),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => {
-                PanelItem::new(self.icon_view(config, from_parent.battery, clock))
-                    .value(self.value_view(config, from_parent.battery, clock))
-                    .view(&self.state, parent_state, config)
-            }
-            DrawPlacement::Handle(_) => self.value_view(config, from_parent.battery, clock),
-        }
+    ) -> Element<'node, PowerIndicatorMessage> {
+        let (glyph, look) = match input.readings.battery.get() {
+            Some(battery) => (
+                ChargerConnection::from(battery).battery_glyph(battery.capacity),
+                battery_look(battery, config.panel_menus.hardware.power.charge),
+            ),
+            None => (IconGlyph::from(BATTERY_CHARGE_GLYPH), StatusLook::default()),
+        };
+        let look = state.recovery.shown_look(look, clock);
+        glyph.view(config.theme.font.icon_size_px, look.glyph_color())
     }
 
-    fn update(
-        &mut self,
-        message: NodeStateMessage,
-        _config: &Config,
-        _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message, parent_state)
-    }
-}
-
-impl CardedNode for BatteryCharge {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(CHARGE_INDICATOR_NAME)
-    }
-
-    fn hover_card<'node>(
+    fn value<'node>(
         &'node self,
+        input: PowerInput<'node>,
+        state: &IndicatorState,
         config: &'node Config,
-        _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        let battery = from_parent.battery;
-        let sections: Vec<Section> = once(battery.section(battery_section))
-            .chain(
-                battery
-                    .get()
-                    .into_iter()
-                    .flat_map(HardwareIdentity::from)
-                    .map(|identity_body| battery.titled_section("Hardware", |_| identity_body)),
-            )
-            .collect();
-        self.gestures(config, from_parent).hover_card(sections)
+        clock: Clock,
+    ) -> ControlledValue<'node, PowerIndicatorMessage> {
+        ControlledValue::Uncontrolled(NodeValue::from(&input.readings.battery).view(
+            config,
+            |battery| {
+                Gauge::new(
+                    battery.capacity,
+                    state.recovery.shown_look(
+                        battery_look(battery, config.panel_menus.hardware.power.charge),
+                        clock,
+                    ),
+                    config.theme.font.icon_size_px,
+                    config.theme.line_widths.fill_gauges,
+                )
+                .into()
+            },
+        ))
+    }
+
+    fn reading_changed(
+        &mut self,
+        input: PowerInput<'_>,
+        state: &mut ChildState,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<ChildEvent<PowerIndicatorMessage>> {
+        match input.readings.battery.get() {
+            Some(battery) => {
+                let look = battery_look(battery, config.panel_menus.hardware.power.charge);
+                state.indicator_mut().observed(look.severity, config, clock)
+            }
+            None => NodeAction::None,
+        }
     }
 }

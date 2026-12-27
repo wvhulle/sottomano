@@ -5,8 +5,6 @@ use sottomano_surfaces::{
 use sottomano_system_readings::cpu_memory_compute::{
     amd_l3_pmu_cache_traffic::L3CacheTrafficSource,
     cpu_clock_frequency::{CpuClock, CpuClockSource, PreferredCoreRank},
-    cpu_core_loads::CpuCoreLoadsSource,
-    cpu_temperature::CpuTemperatureSource,
     cpu_topology::CoreGroup,
 };
 
@@ -86,16 +84,4 @@ fn highest_preference_rank(clock: &CpuClock, group: &CoreGroup) -> Option<u32> {
 enum SchedulerPreference {
     Preferred,
     Ordinary,
-}
-
-#[derive(Clone, Copy)]
-pub struct CoreLoadsFromParent<'group> {
-    pub core_loads: &'group LatestSourceValue<CpuCoreLoadsSource>,
-    pub live: ChipletLiveState<'group>,
-}
-
-#[derive(Clone, Copy)]
-pub struct CpuTemperatureFromParent<'group> {
-    pub temperature: &'group LatestSourceValue<CpuTemperatureSource>,
-    pub live: ChipletLiveState<'group>,
 }

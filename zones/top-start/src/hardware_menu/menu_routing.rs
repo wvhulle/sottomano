@@ -10,6 +10,7 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
+    indicator_keys::compute_indicators::ComputeIndicatorKey,
     menu_handles::node_key::NodeKey,
 };
 use sottomano_system_readings::{
@@ -55,16 +56,16 @@ impl PanelNode for HardwareMenu {
         };
         let children = [
             self.power_group
-                .view(config, clock, child_place, (), ())
+                .view(config, clock, child_place)
                 .map(HardwareMenuMessage::Power),
             self.compute_group
-                .view(config, clock, child_place, (), &self.host_hardware)
+                .view(config, clock, child_place, &self.host_hardware)
                 .map(HardwareMenuMessage::Compute),
             self.memory_board_group
-                .view(config, clock, child_place, (), &self.host_hardware)
+                .view(config, clock, child_place, &self.host_hardware)
                 .map(HardwareMenuMessage::MemoryBoard),
             self.gpu_group
-                .view(config, clock, child_place, (), ())
+                .view(config, clock, child_place)
                 .map(HardwareMenuMessage::Gpu),
         ];
         match child_place {
@@ -103,11 +104,11 @@ impl PanelNode for HardwareMenu {
                 .map(HardwareMenuMessage::MemoryBoard),
             HardwareMenuMessage::Gpu(message) => self
                 .gpu_group
-                .update(message, config, clock, ())
+                .update(message, config, clock)
                 .map(HardwareMenuMessage::Gpu),
             HardwareMenuMessage::Power(message) => self
                 .power_group
-                .update(message, config, clock, ())
+                .update(message, config, clock)
                 .map(HardwareMenuMessage::Power),
             HardwareMenuMessage::Shared(shared) => {
                 self.system_bus.adopt(&shared);
@@ -129,10 +130,10 @@ impl PanelNode for HardwareMenu {
                         )
                         .map(HardwareMenuMessage::MemoryBoard),
                     self.power_group
-                        .update(PowerMessage::State(shared.clone()), config, clock, ())
+                        .update(PowerMessage::State(shared.clone()), config, clock)
                         .map(HardwareMenuMessage::Power),
                     self.gpu_group
-                        .update(GpuMessage::Shared(shared), config, clock, ())
+                        .update(GpuMessage::Shared(shared), config, clock)
                         .map(HardwareMenuMessage::Gpu),
                 ])
             }
@@ -145,8 +146,7 @@ impl PanelNode for HardwareMenu {
         _parent_state: Self::ParentState<'_>,
     ) -> Subscription<HardwareMenuMessage> {
         let host_hardware_live = iter::once(
-            self.compute_group
-                .cpu_identity
+            self.compute_group[ComputeIndicatorKey::CpuIdentity]
                 .state
                 .liveness(&self.compute_group.state),
         )
@@ -168,10 +168,10 @@ impl PanelNode for HardwareMenu {
                 .subscription(config, &self.host_hardware)
                 .map(HardwareMenuMessage::MemoryBoard),
             self.power_group
-                .subscription(config, ())
+                .subscription(config)
                 .map(HardwareMenuMessage::Power),
             self.gpu_group
-                .subscription(config, ())
+                .subscription(config)
                 .map(HardwareMenuMessage::Gpu),
         ])
     }
@@ -189,7 +189,7 @@ impl HardwareMenu {
             CascadeGroup::with_rows_when_open(
                 self.power_group.state.key.clone(),
                 self.power_group
-                    .view(config, clock, DrawPlacement::GroupRow(layout), (), ()),
+                    .view(config, clock, DrawPlacement::GroupRow(layout)),
                 open_submenus,
                 || self.power_group.rows_view(config, clock, layout),
             )
@@ -202,7 +202,6 @@ impl HardwareMenu {
                     config,
                     clock,
                     DrawPlacement::GroupRow(layout),
-                    (),
                     &self.host_hardware,
                 ),
                 open_submenus,
@@ -220,7 +219,6 @@ impl HardwareMenu {
                     config,
                     clock,
                     DrawPlacement::GroupRow(layout),
-                    (),
                     &self.host_hardware,
                 ),
                 open_submenus,

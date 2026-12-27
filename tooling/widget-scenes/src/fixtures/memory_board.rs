@@ -2,9 +2,13 @@ use std::time::Duration;
 
 use bytesize::ByteSize;
 use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
-use sottomano_panel_nodes::group_menus::group_menu_state::GroupMenuTopic;
+use sottomano_panel_nodes::{
+    group_indicators::node_tree::{ChildEvent, KeyedChildEvent},
+    group_menus::group_menu_state::GroupMenuTopic,
+};
 use sottomano_surfaces::{
     background_runtime::clock::Clock, indicator_group_key::IndicatorGroupFamily,
+    indicator_keys::memory_indicators::MemoryIndicatorKey,
 };
 use sottomano_system_ids::ProcessId;
 use sottomano_system_readings::{
@@ -25,11 +29,7 @@ use sottomano_toml_config::{
 use sottomano_top_start_zone::{
     TopStartMessage,
     hardware_menu::{
-        memory_board_group::{
-            MemoryBoardMessage, memory_growth::MemoryGrowthMessage,
-            memory_usage::MemoryUsageMessage, stall_pressure::StallPressureMessage,
-            swap_activity::SwapPagingMessage,
-        },
+        memory_board_group::{MemoryBoardMessage, MemoryIndicatorMessage},
         menu_routing::HardwareMenuMessage,
     },
 };
@@ -56,6 +56,16 @@ fn hardware_message(message: MemoryBoardMessage) -> PanelMenusMessage {
     PanelMenusMessage::TopStart(TopStartMessage::Hardware(HardwareMenuMessage::MemoryBoard(
         message,
     )))
+}
+
+fn indicator_message(
+    key: MemoryIndicatorKey,
+    message: MemoryIndicatorMessage,
+) -> MemoryBoardMessage {
+    MemoryBoardMessage::Indicator(KeyedChildEvent {
+        key,
+        event: ChildEvent::Node(message),
+    })
 }
 
 #[must_use]
@@ -101,20 +111,32 @@ pub fn on_hover() -> Vec<PanelMenusMessage> {
 
 fn memory_indicators(tick: u32, growth: MemoryGrowth) -> Vec<MemoryBoardMessage> {
     vec![
-        MemoryBoardMessage::MemoryUsage(MemoryUsageMessage::Memory(Ok(Memory {
-            used: ByteSize::mib(cycled(MEMORY_USED_MEBIBYTES, tick)),
-            total: ByteSize::gib(64),
-        }))),
-        MemoryBoardMessage::MemoryGrowth(MemoryGrowthMessage::Growth(Ok(growth))),
-        MemoryBoardMessage::StallPressure(StallPressureMessage::Pressure(Ok(stall_pressure(tick)))),
-        MemoryBoardMessage::SwapPaging(SwapPagingMessage::Activity(Ok(SwapActivity {
-            swap: Swap::Configured {
-                used: ByteSize::mib(512),
-                total: ByteSize::gib(8),
-            },
-            paged_in_per_second: ByteSize::kib(cycled(PAGED_IN_KIBIBYTES_PER_SECOND, tick)),
-            paged_out_per_second: ByteSize::b(0),
-        }))),
+        indicator_message(
+            MemoryIndicatorKey::MemoryUsage,
+            MemoryIndicatorMessage::Memory(Ok(Memory {
+                used: ByteSize::mib(cycled(MEMORY_USED_MEBIBYTES, tick)),
+                total: ByteSize::gib(64),
+            })),
+        ),
+        indicator_message(
+            MemoryIndicatorKey::MemoryGrowth,
+            MemoryIndicatorMessage::Growth(Ok(growth)),
+        ),
+        indicator_message(
+            MemoryIndicatorKey::StallPressure,
+            MemoryIndicatorMessage::StallPressure(Ok(stall_pressure(tick))),
+        ),
+        indicator_message(
+            MemoryIndicatorKey::SwapPaging,
+            MemoryIndicatorMessage::SwapActivity(Ok(SwapActivity {
+                swap: Swap::Configured {
+                    used: ByteSize::mib(512),
+                    total: ByteSize::gib(8),
+                },
+                paged_in_per_second: ByteSize::kib(cycled(PAGED_IN_KIBIBYTES_PER_SECOND, tick)),
+                paged_out_per_second: ByteSize::b(0),
+            })),
+        ),
         MemoryBoardMessage::ModuleTemperatures(Ok(module_temperatures(tick))),
     ]
 }
@@ -222,36 +244,42 @@ fn stall_pressure(tick: u32) -> MemoryStallPressure {
 
 fn hover_fetched_snapshot_messages(tick: u32) -> Vec<MemoryBoardMessage> {
     vec![
-        MemoryBoardMessage::MemoryUsage(MemoryUsageMessage::MemoryProcesses(Ok(MemoryProcesses {
-            processes: [
-                ("firefox", 5_800 + u64::from(tick % 4) * 120),
-                ("rust-analyzer", 3_100 + u64::from(tick % 3) * 90),
-                ("sottomano", 180),
-            ]
-            .into_iter()
-            .zip([1000, 1001, 1002].map(ProcessId::known))
-            .map(|((name, mebibytes), pid)| MemoryProcess {
-                pid,
-                name: name.to_owned(),
-                resident: ByteSize::mib(mebibytes),
-            })
-            .collect(),
-        }))),
-        MemoryBoardMessage::SwapPaging(SwapPagingMessage::SwappedProcesses(Ok(SwappedProcesses {
-            processes: [
-                ("firefox", 1_400 + u64::from(tick % 4) * 60),
-                ("rust-analyzer", 620 + u64::from(tick % 3) * 40),
-                ("Xwayland", 85),
-            ]
-            .into_iter()
-            .zip([3000, 3001, 3002].map(ProcessId::known))
-            .map(|((name, mebibytes), pid)| SwappedProcess {
-                pid,
-                name: name.to_owned(),
-                swapped: ByteSize::mib(mebibytes),
-            })
-            .collect(),
-        }))),
+        indicator_message(
+            MemoryIndicatorKey::MemoryUsage,
+            MemoryIndicatorMessage::MemoryProcesses(Ok(MemoryProcesses {
+                processes: [
+                    ("firefox", 5_800 + u64::from(tick % 4) * 120),
+                    ("rust-analyzer", 3_100 + u64::from(tick % 3) * 90),
+                    ("sottomano", 180),
+                ]
+                .into_iter()
+                .zip([1000, 1001, 1002].map(ProcessId::known))
+                .map(|((name, mebibytes), pid)| MemoryProcess {
+                    pid,
+                    name: name.to_owned(),
+                    resident: ByteSize::mib(mebibytes),
+                })
+                .collect(),
+            })),
+        ),
+        indicator_message(
+            MemoryIndicatorKey::SwapPaging,
+            MemoryIndicatorMessage::SwappedProcesses(Ok(SwappedProcesses {
+                processes: [
+                    ("firefox", 1_400 + u64::from(tick % 4) * 60),
+                    ("rust-analyzer", 620 + u64::from(tick % 3) * 40),
+                    ("Xwayland", 85),
+                ]
+                .into_iter()
+                .zip([3000, 3001, 3002].map(ProcessId::known))
+                .map(|((name, mebibytes), pid)| SwappedProcess {
+                    pid,
+                    name: name.to_owned(),
+                    swapped: ByteSize::mib(mebibytes),
+                })
+                .collect(),
+            })),
+        ),
     ]
 }
 

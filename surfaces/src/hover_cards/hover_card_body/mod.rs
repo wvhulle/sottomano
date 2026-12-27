@@ -117,6 +117,11 @@ pub struct Section {
 }
 
 impl Section {
+    #[must_use]
+    pub fn titled(self, title: &'static str) -> Self {
+        Section { title, ..self }
+    }
+
     pub(crate) fn sourced(title: &'static str, badge: SectionBadge, body: SectionBody) -> Self {
         Section { title, badge, body }
     }

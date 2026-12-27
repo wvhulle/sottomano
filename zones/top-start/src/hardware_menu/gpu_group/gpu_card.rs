@@ -1,18 +1,19 @@
+use std::{
+    fmt::{self, Display, Formatter},
+    ops::Index,
+};
+
 use corredo::{
-    engagement::Engagement,
-    popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowLayout},
+    popovers::{MenuItem, MenuRowLayout},
     theming::text_color,
 };
-use iced::{
-    Alignment, Element,
-    widget::{Row, row},
-};
+use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction, NodeStateMessage,
-    PanelItem, PanelNode, PinState, Presence, ToastingState, WatchSetting,
+    CardOffer, ChildEntry, ChildNodes, DrawPlacement, GroupHeadline, GroupState, KeyedChildEvent,
+    Liveness, NodeAction, NodeStateMessage, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
+    background_runtime::{background_work::source_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -21,48 +22,58 @@ use sottomano_surfaces::{
         hover_card_body::shown_hover_card::AlertWatch, latest_source_value::LatestSourceValue,
     },
     indicator_group_key::{IndicatorGroupKey, NodeName},
-    shell_theme::menu_row_metrics::menu_metrics,
+    indicator_keys::gpu_indicators::GpuIndicatorKey,
 };
 use sottomano_system_readings::{
     Source,
     cpu_memory_compute::pci_gpu_samples::{
-        GpuDiscoverySource, GpuRuntimePower, GpuRuntimePowerSource, GpuSnapshot, GpuSnapshotSource,
-        PciBusId,
+        GpuClocks, GpuClocksSource, GpuDiscoverySource, GpuProcesses, GpuProcessesSource,
+        GpuRuntimePower, GpuRuntimePowerSource, GpuSnapshot, GpuSnapshotSource, PciBusId,
     },
 };
 use sottomano_toml_config::Config;
 
 use super::{
-    gpu_clock_speed::{GpuCoreClock, GpuCoreClockMessage},
+    gpu_clock_speed::gpu_core_clock_indicator,
     gpu_device_access::{GpuDevice, GpuDeviceAccess},
-    gpu_load::{GpuLoad, GpuLoadFromParent},
-    gpu_memory_use::{GPU_MEMORY_NAME, GpuMemoryUse, GpuMemoryUseMessage},
-    gpu_power::GpuPower,
-    gpu_temperature::{GPU_TEMPERATURE_NAME, GpuTemperature},
+    gpu_load::gpu_load_indicator,
+    gpu_memory_use::gpu_memory_use_indicator,
+    gpu_power::gpu_power_indicator,
+    gpu_temperature::gpu_temperature_indicator,
 };
 
 pub struct GpuCard {
-    pub bus: PciBusId,
     pub name: NodeName,
     pub device: GpuDevice,
-    pub gpu_load: GpuLoad,
-    pub gpu_core_clock: GpuCoreClock,
-    pub gpu_memory_use: GpuMemoryUse,
-    pub gpu_temperature: GpuTemperature,
-    pub gpu_power: GpuPower,
+    pub indicators: ChildNodes<GpuCard>,
     pub state: GroupState,
+}
+
+#[derive(Clone, Copy)]
+pub struct GpuInput<'card> {
+    pub device: &'card GpuDevice,
+    pub discovery: &'card LatestSourceValue<GpuDiscoverySource>,
+    pub group_state: &'card GroupState,
 }
 
 #[derive(Debug, Clone)]
 pub enum GpuCardMessage {
     RuntimePower(Result<GpuRuntimePower, <GpuRuntimePowerSource as Source>::SourceError>),
     Snapshot(Result<GpuSnapshot, <GpuSnapshotSource as Source>::SourceError>),
-    GpuLoad(NodeStateMessage),
-    GpuCoreClock(GpuCoreClockMessage),
-    GpuMemoryUse(GpuMemoryUseMessage),
-    GpuTemperature(NodeStateMessage),
-    GpuPower(NodeStateMessage),
+    Indicator(KeyedChildEvent<GpuIndicatorKey, GpuIndicatorMessage>),
     State(NodeStateMessage),
+}
+
+#[derive(Debug, Clone)]
+pub enum GpuIndicatorMessage {
+    Clocks(Result<GpuClocks, <GpuClocksSource as Source>::SourceError>),
+    Processes(Result<GpuProcesses, <GpuProcessesSource as Source>::SourceError>),
+}
+
+impl From<KeyedChildEvent<GpuIndicatorKey, GpuIndicatorMessage>> for GpuCardMessage {
+    fn from(event: KeyedChildEvent<GpuIndicatorKey, GpuIndicatorMessage>) -> Self {
+        GpuCardMessage::Indicator(event)
+    }
 }
 
 impl From<NodeStateMessage> for GpuCardMessage {
@@ -71,50 +82,71 @@ impl From<NodeStateMessage> for GpuCardMessage {
     }
 }
 
+impl Index<GpuIndicatorKey> for GpuCard {
+    type Output = ChildEntry<GpuCard>;
+
+    fn index(&self, key: GpuIndicatorKey) -> &Self::Output {
+        &self.indicators[key]
+    }
+}
+
+impl PanelNode for GpuCard {
+    type ChildKey = GpuIndicatorKey;
+    type Child = ChildEntry<GpuCard>;
+    type ChildMessage = GpuIndicatorMessage;
+    type ChildInput<'parent> = GpuInput<'parent>;
+    type Message = GpuCardMessage;
+}
+
+impl Display for GpuCard {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        self.name.fmt(formatter)
+    }
+}
+
+pub fn gpu_indicators(state: &GroupState) -> ChildNodes<GpuCard> {
+    ChildNodes::default()
+        .quiet(state, GpuIndicatorKey::GpuLoad, gpu_load_indicator())
+        .quiet(
+            state,
+            GpuIndicatorKey::GpuCoreClock,
+            gpu_core_clock_indicator(),
+        )
+        .quiet(
+            state,
+            GpuIndicatorKey::GpuMemoryUse,
+            gpu_memory_use_indicator(),
+        )
+        .toasting(
+            state,
+            GpuIndicatorKey::GpuTemperature,
+            AlertWatch::Watched,
+            gpu_temperature_indicator(),
+        )
+        .quiet(state, GpuIndicatorKey::GpuPower, gpu_power_indicator())
+}
+
 impl GpuCard {
     #[must_use]
-    pub fn new(bus: PciBusId, group_key: IndicatorGroupKey, device: GpuDevice) -> Self {
+    pub fn new(group_key: IndicatorGroupKey, device: GpuDevice) -> Self {
         let state = GroupState::from(group_key);
-        let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
         Self {
-            bus,
             name: NodeName::Named(device.model.names.preferred_name().to_owned().into()),
             device,
-            gpu_load: GpuLoad {
-                state: row_state(GpuSnapshotSource::NAME),
-            },
-            gpu_core_clock: GpuCoreClock {
-                clocks: LatestSourceValue::default(),
-                state: row_state("GPU clock"),
-            },
-            gpu_memory_use: GpuMemoryUse {
-                processes: LatestSourceValue::default(),
-                state: row_state(GPU_MEMORY_NAME),
-            },
-            gpu_temperature: GpuTemperature {
-                state: ToastingState {
-                    indicator: row_state(GPU_TEMPERATURE_NAME),
-                    watch: WatchSetting::Unset,
-                    default_watch: AlertWatch::Watched,
-                },
-            },
-            gpu_power: GpuPower {
-                state: row_state("GPU power"),
-            },
+            indicators: gpu_indicators(&state),
             state,
         }
     }
 
-    pub fn snapshot_readers_live(&self) -> bool {
-        [
-            self.gpu_load.state.liveness(&self.state),
-            self.gpu_core_clock.state.liveness(&self.state),
-            self.gpu_memory_use.state.liveness(&self.state),
-            self.gpu_temperature.state.liveness(&self.state),
-            self.gpu_power.state.liveness(&self.state),
-        ]
-        .iter()
-        .any(|liveness| *liveness != Liveness::Closed)
+    fn input<'card>(
+        &'card self,
+        discovery: &'card LatestSourceValue<GpuDiscoverySource>,
+    ) -> GpuInput<'card> {
+        GpuInput {
+            device: &self.device,
+            discovery,
+            group_state: &self.state,
+        }
     }
 
     pub fn rows_view<'node>(
@@ -124,211 +156,41 @@ impl GpuCard {
         clock: Clock,
         layout: MenuRowLayout,
     ) -> Vec<MenuItem<'node, GpuCardMessage>> {
-        self.placed_rows(
-            discovery,
-            config,
-            clock,
-            DrawPlacement::IndicatorRow(layout),
-            |_row_state| true,
-            |row_state: &IndicatorState, element| row_state.menu_item(element, &self.state),
-        )
+        self.indicators
+            .menu_rows(self.input(discovery), &self.state, config, clock, layout)
     }
 
-    fn placed_rows<'node, Placed>(
-        &'node self,
-        discovery: &'node LatestSourceValue<GpuDiscoverySource>,
-        config: &'node Config,
-        clock: Clock,
-        place: DrawPlacement,
-        shown: impl Fn(&IndicatorState) -> bool,
-        placed: impl Fn(&IndicatorState, Element<'node, GpuCardMessage>) -> Placed,
-    ) -> Vec<Placed> {
-        [
-            shown(&self.gpu_load.state).then(|| {
-                placed(
-                    &self.gpu_load.state,
-                    self.gpu_load
-                        .view(
-                            config,
-                            clock,
-                            place,
-                            GpuLoadFromParent {
-                                device: &self.device,
-                                discovery,
-                            },
-                            &self.state,
-                        )
-                        .map(GpuCardMessage::GpuLoad),
-                )
-            }),
-            (self.presence_of_gpu_core_clock() == Presence::Listed
-                && shown(&self.gpu_core_clock.state))
-            .then(|| {
-                placed(
-                    &self.gpu_core_clock.state,
-                    self.gpu_core_clock
-                        .view(config, clock, place, &self.device, &self.state)
-                        .map(GpuCardMessage::GpuCoreClock),
-                )
-            }),
-            shown(&self.gpu_memory_use.state).then(|| {
-                placed(
-                    &self.gpu_memory_use.state,
-                    self.gpu_memory_use
-                        .view(config, clock, place, &self.device, &self.state)
-                        .map(GpuCardMessage::GpuMemoryUse),
-                )
-            }),
-            (self.presence_of_gpu_temperature() == Presence::Listed
-                && shown(&self.gpu_temperature.state.indicator))
-            .then(|| {
-                placed(
-                    &self.gpu_temperature.state.indicator,
-                    self.gpu_temperature
-                        .view(config, clock, place, &self.device, &self.state)
-                        .map(GpuCardMessage::GpuTemperature),
-                )
-            }),
-            (self.presence_of_gpu_power() == Presence::Listed && shown(&self.gpu_power.state))
-                .then(|| {
-                    placed(
-                        &self.gpu_power.state,
-                        self.gpu_power
-                            .view(config, clock, place, &self.device, &self.state)
-                            .map(GpuCardMessage::GpuPower),
-                    )
-                }),
-        ]
-        .into_iter()
-        .flatten()
-        .collect()
-    }
-
-    fn forward_to_rows(
-        &mut self,
-        message: &NodeStateMessage,
-        config: &Config,
-        clock: Clock,
-    ) -> NodeAction<GpuCardMessage> {
-        NodeAction::Batch(vec![
-            self.gpu_load
-                .update(message.clone(), config, clock, &self.state)
-                .map(GpuCardMessage::GpuLoad),
-            self.gpu_core_clock
-                .update(
-                    GpuCoreClockMessage::State(message.clone()),
-                    config,
-                    clock,
-                    &self.state,
-                )
-                .map(GpuCardMessage::GpuCoreClock),
-            self.gpu_memory_use
-                .update(
-                    GpuMemoryUseMessage::State(message.clone()),
-                    config,
-                    clock,
-                    &self.state,
-                )
-                .map(GpuCardMessage::GpuMemoryUse),
-            self.gpu_temperature
-                .update(message.clone(), config, clock, &self.state)
-                .map(GpuCardMessage::GpuTemperature),
-            self.gpu_power
-                .update(message.clone(), config, clock, &self.state)
-                .map(GpuCardMessage::GpuPower),
-        ])
-    }
-
-    pub fn presence_of_gpu_core_clock(&self) -> Presence {
-        let device = &self.device;
-        match device.clock_label() {
-            Some(_) => Presence::Listed,
-            None => Presence::Unlisted,
-        }
-    }
-
-    pub fn presence_of_gpu_temperature(&self) -> Presence {
-        let device = &self.device;
-        match device.temperature_label() {
-            Some(_) => Presence::Listed,
-            None => Presence::Unlisted,
-        }
-    }
-
-    pub fn presence_of_gpu_power(&self) -> Presence {
-        let device = &self.device;
-        match device.power_label() {
-            Some(_) => Presence::Listed,
-            None => Presence::Unlisted,
-        }
-    }
-}
-
-impl PanelNode for GpuCard {
-    type Message = GpuCardMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<GpuDiscoverySource>;
-    type ParentState<'parent> = ();
-
-    fn view<'node>(
+    pub fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
         placement: DrawPlacement,
-        discovery: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
+        discovery: &'node LatestSourceValue<GpuDiscoverySource>,
     ) -> Element<'node, GpuCardMessage> {
-        fn icon_view<'node>(config: &Config) -> Element<'node, GpuCardMessage> {
-            IconGlyph::from(Phosphor::CubeTransparent(Weight::Regular))
-                .view(config.theme.font.icon_size_px, text_color)
-        }
-
-        match placement {
-            DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name.to_string())
-                    .icon(move |_engagement| icon_view(config))
-                    .value(GpuLoad::value_view(config, &self.device))
-                    .toggles(self.state.toggles(config, [&self.gpu_temperature.state])),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => Row::with_children(
-                (self.state.pin == PinState::Pinned)
-                    .then(|| {
-                        PanelItem::new(self.view(
-                            config,
-                            clock,
-                            DrawPlacement::Handle(Engagement::default()),
-                            discovery,
-                            (),
-                        ))
-                        .group_view(&self.state, config)
-                    })
-                    .into_iter()
-                    .chain(self.placed_rows(
-                        discovery,
-                        config,
-                        clock,
-                        DrawPlacement::PanelItem,
-                        |row_state| row_state.effective_pin(&self.state) == PinState::Pinned,
-                        |_row_state, element| element,
-                    )),
-            )
-            .align_y(Alignment::Center)
-            .into(),
-            DrawPlacement::Handle(_) => {
-                row![icon_view(config), GpuLoad::value_view(config, &self.device)]
-                    .spacing(config.theme.spacing.item_gap)
-                    .align_y(Alignment::Center)
-                    .into()
-            }
-        }
+        let input = self.input(discovery);
+        self.indicators.group_view(
+            GroupHeadline {
+                title: self.to_string(),
+                icon: IconGlyph::from(Phosphor::CubeTransparent(Weight::Regular))
+                    .view(config.theme.font.icon_size_px, text_color),
+                value: self
+                    .indicators
+                    .value(GpuIndicatorKey::GpuLoad, input, config, clock),
+            },
+            input,
+            &self.state,
+            config,
+            clock,
+            placement,
+        )
     }
 
-    fn update(
+    pub fn update(
         &mut self,
         message: GpuCardMessage,
+        discovery: &LatestSourceValue<GpuDiscoverySource>,
         config: &Config,
         clock: Clock,
-        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<GpuCardMessage> {
         match message {
             GpuCardMessage::RuntimePower(Ok(power)) => {
@@ -341,57 +203,77 @@ impl PanelNode for GpuCard {
                     return NodeAction::None;
                 };
                 snapshot.receive(delivery, clock);
-                let Some(temperature_label) = self.device.temperature_label() else {
-                    return NodeAction::None;
+                let input = GpuInput {
+                    device: &self.device,
+                    discovery,
+                    group_state: &self.state,
                 };
-                self.gpu_temperature
-                    .state
-                    .raised(
-                        &temperature_label.alert(),
-                        &self.gpu_temperature.name(),
-                        config,
-                        clock,
-                        &self.state,
-                    )
-                    .map(GpuCardMessage::GpuTemperature)
+                [
+                    GpuIndicatorKey::GpuMemoryUse,
+                    GpuIndicatorKey::GpuTemperature,
+                ]
+                .into_iter()
+                .map(|key| self.indicators.reading_changed(key, input, config, clock))
+                .collect()
             }
-            GpuCardMessage::GpuLoad(message) => self
-                .gpu_load
-                .update(message, config, clock, &self.state)
-                .map(GpuCardMessage::GpuLoad),
-            GpuCardMessage::GpuCoreClock(message) => self
-                .gpu_core_clock
-                .update(message, config, clock, &self.state)
-                .map(GpuCardMessage::GpuCoreClock),
-            GpuCardMessage::GpuMemoryUse(message) => self
-                .gpu_memory_use
-                .update(message, config, clock, &self.state)
-                .map(GpuCardMessage::GpuMemoryUse),
-            GpuCardMessage::GpuTemperature(message) => self
-                .gpu_temperature
-                .update(message, config, clock, &self.state)
-                .map(GpuCardMessage::GpuTemperature),
-            GpuCardMessage::GpuPower(message) => self
-                .gpu_power
-                .update(message, config, clock, &self.state)
-                .map(GpuCardMessage::GpuPower),
-            GpuCardMessage::State(
-                message
-                @ (NodeStateMessage::Restore(_) | NodeStateMessage::BusConnectionChanged(_)),
-            ) => {
-                let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![
-                    restored,
-                    self.forward_to_rows(&message, config, clock),
-                ])
+            GpuCardMessage::Indicator(KeyedChildEvent { key, event }) => {
+                let input = GpuInput {
+                    device: &self.device,
+                    discovery,
+                    group_state: &self.state,
+                };
+                self.indicators
+                    .update(key, event, input, &self.state, config, clock)
             }
             GpuCardMessage::State(message) => {
-                let changed = self.state.update(message);
-                NodeAction::Batch(vec![
-                    changed,
-                    self.forward_to_rows(&NodeStateMessage::GroupChanged, config, clock),
-                ])
+                self.indicators.state_changed(message, &mut self.state)
             }
         }
+    }
+
+    pub fn subscription(
+        &self,
+        bus: &PciBusId,
+        discovery: &LatestSourceValue<GpuDiscoverySource>,
+        config: &Config,
+    ) -> Subscription<GpuCardMessage> {
+        let runtime_power = source_subscription(GpuRuntimePowerSource {
+            pci_bus_id: bus.clone(),
+        })
+        .map(GpuCardMessage::RuntimePower);
+        let snapshot_readers = self
+            .indicators
+            .liveness_among(self.indicators.entries.keys().copied(), &self.state);
+        let snapshot = match self.device.awake_handle() {
+            Some(gpu_handle) if snapshot_readers != Liveness::Closed => {
+                source_subscription(GpuSnapshotSource {
+                    gpu_handle: gpu_handle.clone(),
+                })
+                .map(GpuCardMessage::Snapshot)
+            }
+            Some(_) | None => Subscription::none(),
+        };
+        Subscription::batch([
+            runtime_power,
+            snapshot,
+            self.indicators
+                .subscription(self.input(discovery), &self.state, config),
+        ])
+    }
+
+    pub fn card(
+        &self,
+        discovery: &LatestSourceValue<GpuDiscoverySource>,
+        row: &NodeName,
+        config: &Config,
+        clock: Clock,
+    ) -> CardOffer {
+        let headline = NodeName::Named(GpuIndicatorKey::GpuLoad.to_string().into());
+        self.indicators.named_card(
+            self.state.headline_row(row, &headline),
+            self.input(discovery),
+            config,
+            clock,
+        )
     }
 }

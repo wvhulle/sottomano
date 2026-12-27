@@ -1,11 +1,12 @@
-use corredo::{
-    popovers::{MenuRow, MenuRowContent},
-    theming::text_color,
+use std::{
+    collections::BTreeMap,
+    fmt::{self, Display, Formatter},
 };
+
+use corredo::{popovers::ControlledValue, theming::text_color};
 use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, NodeValue,
-    PanelItem, PanelNode, Presence,
+    IndexedIndicator, IndicatorNode, IndicatorState, NodeValue, Presence, PressStates, SectionNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -14,50 +15,80 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{SectionBody, shown_hover_card::HoverCard},
-        latest_source_value::LatestSourceValue,
+        hover_card_body::{Section, SectionBody},
         vendor_logo::VendorLogo,
     },
-    indicator_group_key::NodeName,
-    shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_text},
+    shell_theme::themed_text::panel_text,
 };
-use sottomano_system_readings::host_machine_identity::udev_hardware_identity::{
-    HardwareText, HostHardwareSource,
+use sottomano_system_readings::{
+    Source,
+    host_machine_identity::udev_hardware_identity::{HardwareText, HostHardwareSource},
 };
 use sottomano_toml_config::Config;
 
-pub const CPU_IDENTITY_NAME: &str = "CPU model";
+use super::{ComputeGroup, ComputeIndicatorMessage, ComputeInput};
 
-pub struct CpuIdentity {
-    pub state: IndicatorState,
+pub struct CpuIdentity;
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum CpuIdentitySection {
+    Hardware,
 }
 
-#[derive(Debug, Clone)]
-pub enum CpuIdentityMessage {
-    State(NodeStateMessage),
-}
-
-impl From<NodeStateMessage> for CpuIdentityMessage {
-    fn from(message: NodeStateMessage) -> Self {
-        CpuIdentityMessage::State(message)
+pub fn cpu_identity_indicator()
+-> IndexedIndicator<CpuIdentity, CpuIdentitySection, (), ComputeGroup> {
+    IndexedIndicator {
+        node: CpuIdentity,
+        sections: BTreeMap::from([(
+            CpuIdentitySection::Hardware,
+            SectionNode::<CpuIdentity, ComputeGroup>::listed(
+                HostHardwareSource::NAME,
+                hardware_section,
+            ),
+        )]),
+        press_states: PressStates::default(),
     }
 }
 
-impl CpuIdentity {
-    #[must_use]
-    pub fn presence(hardware: &LatestSourceValue<HostHardwareSource>) -> Presence {
-        match hardware.get().map(|hardware| &hardware.cpu.identity.name) {
+impl Display for CpuIdentity {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str("CPU model")
+    }
+}
+
+fn hardware_section(
+    _node: &CpuIdentity,
+    input: ComputeInput<'_>,
+    _config: &Config,
+    _clock: Clock,
+) -> Section {
+    input
+        .hardware
+        .section(|hardware| SectionBody::from(&hardware.cpu))
+}
+
+impl IndicatorNode<ComputeGroup> for CpuIdentity {
+    fn presence(&self, input: ComputeInput<'_>) -> Presence {
+        match input
+            .hardware
+            .get()
+            .map(|hardware| &hardware.cpu.identity.name)
+        {
             Some(HardwareText::Reported(_)) => Presence::Listed,
             Some(HardwareText::Unreported) | None => Presence::Unlisted,
         }
     }
 
-    fn icon_view<'node>(
-        hardware: &LatestSourceValue<HostHardwareSource>,
-        config: &Config,
-    ) -> Element<'node, CpuIdentityMessage> {
+    fn icon<'node>(
+        &'node self,
+        input: ComputeInput<'node>,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> Element<'node, ComputeIndicatorMessage> {
         let unbranded_glyph = IconGlyph::from(Phosphor::IdentificationCard(Weight::Regular));
-        hardware
+        input
+            .hardware
             .get()
             .map_or(unbranded_glyph, |hardware| {
                 hardware
@@ -70,75 +101,20 @@ impl CpuIdentity {
             .view(config.theme.font.icon_size_px, text_color)
     }
 
-    fn value_view<'node>(
-        hardware: &'node LatestSourceValue<HostHardwareSource>,
+    fn value<'node>(
+        &'node self,
+        input: ComputeInput<'node>,
+        _state: &IndicatorState,
         config: &'node Config,
-    ) -> Element<'node, CpuIdentityMessage> {
-        NodeValue::from(hardware).view(config, |hardware| {
+        _clock: Clock,
+    ) -> ControlledValue<'node, ComputeIndicatorMessage> {
+        ControlledValue::Uncontrolled(NodeValue::from(input.hardware).view(config, |hardware| {
             match &hardware.cpu.architecture.microarchitecture {
                 HardwareText::Reported(microarchitecture) => {
                     panel_text(&config.theme.font, microarchitecture.clone()).into()
                 }
                 HardwareText::Unreported => Space::new().into(),
             }
-        })
-    }
-}
-
-impl PanelNode for CpuIdentity {
-    type Message = CpuIdentityMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<HostHardwareSource>;
-    type ParentState<'parent> = &'parent GroupState;
-
-    fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        placement: DrawPlacement,
-        hardware: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, CpuIdentityMessage> {
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| Self::icon_view(hardware, config))
-                    .value(Self::value_view(hardware, config))
-                    .toggles(self.state.toggles(config)),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(Self::icon_view(hardware, config))
-                .value(Self::value_view(hardware, config))
-                .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => Self::value_view(hardware, config),
-        }
-    }
-
-    fn update(
-        &mut self,
-        message: CpuIdentityMessage,
-        _config: &Config,
-        _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<CpuIdentityMessage> {
-        match message {
-            CpuIdentityMessage::State(message) => self.state.update(message, parent_state),
-        }
-    }
-}
-
-impl CardedNode for CpuIdentity {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(CPU_IDENTITY_NAME)
-    }
-
-    fn hover_card<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        self.gestures(config, from_parent)
-            .hover_card([from_parent.section(|hardware| SectionBody::from(&hardware.cpu))])
+        }))
     }
 }

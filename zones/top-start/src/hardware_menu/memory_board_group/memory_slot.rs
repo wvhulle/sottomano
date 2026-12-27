@@ -1,12 +1,13 @@
-use bytesize::ByteSize;
-use corredo::{
-    popovers::{MenuRow, MenuRowContent},
-    theming::text_color,
+use std::{
+    collections::BTreeMap,
+    fmt::{self, Display, Formatter},
 };
+
+use bytesize::ByteSize;
+use corredo::{popovers::ControlledValue, theming::text_color};
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, NodeValue,
-    PanelItem, PanelNode,
+    IndexedIndicator, IndicatorNode, IndicatorState, NodeValue, Presence, PressStates, SectionNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -15,8 +16,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, SectionBody, dictionary_table, shown_hover_card::HoverCard},
-        latest_source_value::LatestSourceValue,
+        hover_card_body::{SectionBody, dictionary_table},
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_key::NodeName,
@@ -24,16 +24,21 @@ use sottomano_surfaces::{
         localized_quantities::{DisplayUnit, Quantity},
         localized_time::LocalizedTimeFormat,
     },
-    shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_figures},
+    shell_theme::themed_text::panel_figures,
 };
-use sottomano_system_readings::host_machine_identity::{
-    fwupd_firmware_upgrades::FirmwareReleaseDate,
-    hostname1_os_identity::MachineInfo,
-    udev_hardware_identity::{
-        HardwareText, HostHardwareSource, MemoryModule, MemorySlotModule, MemoryTransferRate,
+use sottomano_system_readings::{
+    Source,
+    host_machine_identity::{
+        fwupd_firmware_upgrades::FirmwareReleaseDate,
+        hostname1_os_identity::MachineInfo,
+        udev_hardware_identity::{
+            HardwareText, HostHardwareSource, MemoryModule, MemorySlotModule, MemoryTransferRate,
+        },
     },
 };
 use sottomano_toml_config::Config;
+
+use super::{MemoryBoardGroup, MemoryIndicatorMessage, MemoryInput};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MatchingModuleBank {
@@ -75,14 +80,11 @@ pub fn matching_module_banks(slots: &[MemorySlotModule]) -> Vec<MatchingModuleBa
     })
 }
 
-fn board_section(
-    hardware: &LatestSourceValue<HostHardwareSource>,
-    machine: &MachineInfo,
-) -> Option<Section> {
+fn board_entries(machine: &MachineInfo) -> Vec<LabeledValue> {
     if machine.hardware_vendor == HardwareText::Unreported
         && machine.hardware_model == HardwareText::Unreported
     {
-        return None;
+        return Vec::new();
     }
     let mut board_entries = Vec::new();
     if let HardwareText::Reported(hardware_vendor) = &machine.hardware_vendor {
@@ -110,12 +112,7 @@ fn board_section(
             },
         ));
     }
-    if board_entries.is_empty() {
-        return None;
-    }
-    Some(hardware.titled_section("Board", |_| {
-        SectionBody::from(dictionary_table(board_entries))
-    }))
+    board_entries
 }
 
 impl From<&MatchingModuleBank> for SectionBody {
@@ -169,100 +166,106 @@ pub enum SlotBoard {
     Undescribed,
 }
 
+impl SlotBoard {
+    fn entries(&self) -> Vec<LabeledValue> {
+        match self {
+            SlotBoard::Described(machine) => board_entries(machine),
+            SlotBoard::Undescribed => Vec::new(),
+        }
+    }
+}
+
 pub struct MemorySlot {
     pub name: NodeName,
     pub bank: MatchingModuleBank,
     pub board: SlotBoard,
-    pub state: IndicatorState,
 }
 
-impl MemorySlot {
-    pub fn sections(&self, hardware: &LatestSourceValue<HostHardwareSource>) -> Vec<Section> {
-        let board = match &self.board {
-            SlotBoard::Described(machine) => board_section(hardware, machine),
-            SlotBoard::Undescribed => None,
-        };
-        [
-            hardware.section(|_| SectionBody::from(&self.bank)),
-            hardware.titled_section("Slots", |_| slots_section(&self.bank)),
-        ]
-        .into_iter()
-        .chain(board)
-        .collect()
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum MemorySlotSection {
+    Module,
+    Slots,
+    Board,
+}
+
+pub fn memory_slot_indicator(
+    slot: MemorySlot,
+) -> IndexedIndicator<MemorySlot, MemorySlotSection, (), MemoryBoardGroup> {
+    IndexedIndicator {
+        node: slot,
+        sections: BTreeMap::from([
+            (
+                MemorySlotSection::Module,
+                SectionNode::<MemorySlot, MemoryBoardGroup>::listed(
+                    HostHardwareSource::NAME,
+                    |node, input, _config, _clock| {
+                        input.hardware.section(|_| SectionBody::from(&node.bank))
+                    },
+                ),
+            ),
+            (
+                MemorySlotSection::Slots,
+                SectionNode::<MemorySlot, MemoryBoardGroup>::listed(
+                    "Slots",
+                    |node, input, _config, _clock| {
+                        input.hardware.section(|_| slots_section(&node.bank))
+                    },
+                ),
+            ),
+            (
+                MemorySlotSection::Board,
+                SectionNode::<MemorySlot, MemoryBoardGroup> {
+                    title: "Board",
+                    presence: |node, _input| {
+                        if node.board.entries().is_empty() {
+                            Presence::Unlisted
+                        } else {
+                            Presence::Listed
+                        }
+                    },
+                    draw: |node, input, _config, _clock| {
+                        input
+                            .hardware
+                            .section(|_| SectionBody::from(dictionary_table(node.board.entries())))
+                    },
+                },
+            ),
+        ]),
+        press_states: PressStates::default(),
+    }
+}
+
+impl Display for MemorySlot {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        self.name.fmt(formatter)
+    }
+}
+
+impl IndicatorNode<MemoryBoardGroup> for MemorySlot {
+    fn icon<'node>(
+        &'node self,
+        _input: MemoryInput<'node>,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> Element<'node, MemoryIndicatorMessage> {
+        IconGlyph::from(Phosphor::Memory(Weight::Regular))
+            .view(config.theme.font.icon_size_px, text_color)
     }
 
-    fn value_view<'node>(
+    fn value<'node>(
         &'node self,
+        input: MemoryInput<'node>,
+        _state: &IndicatorState,
         config: &'node Config,
-        hardware: &'node LatestSourceValue<HostHardwareSource>,
-    ) -> Element<'node, NodeStateMessage> {
-        NodeValue::from(hardware).view(config, |_hardware| {
+        _clock: Clock,
+    ) -> ControlledValue<'node, MemoryIndicatorMessage> {
+        ControlledValue::Uncontrolled(NodeValue::from(input.hardware).view(config, |_hardware| {
             panel_figures(
                 &config.theme.font,
                 Quantity::size(self.bank.total_size()).localized_text(config.calendar.locale),
             )
             .into()
-        })
-    }
-}
-
-impl PanelNode for MemorySlot {
-    type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<HostHardwareSource>;
-    type ParentState<'parent> = &'parent GroupState;
-
-    fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, NodeStateMessage> {
-        fn icon_view<'node>(config: &Config) -> Element<'node, NodeStateMessage> {
-            IconGlyph::from(Phosphor::Memory(Weight::Regular))
-                .view(config.theme.font.icon_size_px, text_color)
-        }
-
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name.to_string())
-                    .icon(move |_engagement| icon_view(config))
-                    .value(self.value_view(config, from_parent))
-                    .toggles(self.state.toggles(config)),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(icon_view(config))
-                .value(self.value_view(config, from_parent))
-                .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => self.value_view(config, from_parent),
-        }
-    }
-
-    fn update(
-        &mut self,
-        message: NodeStateMessage,
-        _config: &Config,
-        _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message, parent_state)
-    }
-}
-
-impl CardedNode for MemorySlot {
-    fn name(&self) -> NodeName {
-        self.name.clone()
-    }
-
-    fn hover_card<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        self.gestures(config, from_parent)
-            .hover_card(self.sections(from_parent))
+        }))
     }
 }

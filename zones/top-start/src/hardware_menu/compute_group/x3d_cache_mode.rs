@@ -1,15 +1,15 @@
-use std::borrow::Cow;
-
-use corredo::{
-    popovers::{ControlledValue, MenuRow, MenuRowContent},
-    press_actions::MouseGesture,
-    theming::text_color,
+use std::{
+    collections::BTreeMap,
+    fmt::{self, Display, Formatter},
 };
+
+use corredo::{popovers::ControlledValue, press_actions::MouseGesture, theming::text_color};
 use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{
-        CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, Liveness,
-        NodeAction, NodeGesture, NodeGestures, NodeStateMessage, NodeValue, PanelItem, PanelNode,
+        ChildEvent, ChildState, GestureResponse, IndexedIndicator, IndicatorNode, IndicatorState,
+        Liveness, NodeAction, NodeValue, PowerGlyph, PressNode, PressOffer, PressStates,
+        SectionNode,
     },
     toggle_control::{ToggleControl, ToggleMessage, ToggleableSource},
 };
@@ -20,27 +20,21 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{
-            Caption, Section, SectionBody, SectionContent, dictionary_table,
-            shown_hover_card::HoverCard,
-        },
-        latest_source_value::LatestSourceValue,
+        hover_card_body::{Caption, Section, SectionBody, SectionContent, dictionary_table},
         value_cells::LabeledValue,
     },
-    indicator_group_key::NodeName,
-    shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_text},
+    shell_theme::themed_text::panel_text,
 };
 use sottomano_system_readings::{
     Source,
     cpu_memory_compute::{
         amd_x3d_cache_preference::{X3dCachePreference, X3dCachePreferenceSource},
-        cpu_clock_frequency::CpuClockSource,
         cpu_topology::{CoreRole, CpuTopology},
     },
 };
 use sottomano_toml_config::Config;
 
-use super::core_grid_sections::cpu_ranges;
+use super::{ComputeGroup, ComputeIndicatorMessage, ComputeInput, core_grid_sections::cpu_ranges};
 use crate::hardware_menu::compute_group::CpuClock;
 
 const X3D_CACHE_PREFERENCE_GLYPH: Phosphor = Phosphor::Warehouse(Weight::Regular);
@@ -107,26 +101,100 @@ fn chiplet_roles_section(roles: &ChipletRoles) -> SectionBody {
     }
 }
 
+#[derive(Default)]
 pub struct X3dCacheMode {
     pub preference: ToggleControl<X3dCachePreferenceSource>,
-    pub state: IndicatorState,
 }
 
-#[derive(Debug, Clone)]
-pub enum X3dCacheModeMessage {
-    Toggle(ToggleMessage<X3dCachePreferenceSource>),
-    Pressed,
-    State(NodeStateMessage),
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum X3dCacheModeSection {
+    Preference,
+    ChipletRoles,
 }
 
-impl From<NodeStateMessage> for X3dCacheModeMessage {
-    fn from(message: NodeStateMessage) -> Self {
-        X3dCacheModeMessage::State(message)
+fn preference_press(
+    preference: X3dCachePreference,
+) -> PressNode<X3dCacheMode, X3dCachePreference, ComputeGroup> {
+    PressNode {
+        gesture: MouseGesture::LeftClick,
+        does: X3dCachePreferenceSource::press_action_text(&preference),
+        respond: |_node, preference, _input, _config| GestureResponse::Switches {
+            position: X3dCachePreferenceSource::switch_position(&preference),
+            message: ComputeIndicatorMessage::CachePreferencePressed,
+        },
+    }
+}
+
+pub fn x3d_cache_mode_indicator()
+-> IndexedIndicator<X3dCacheMode, X3dCacheModeSection, X3dCachePreference, ComputeGroup> {
+    IndexedIndicator {
+        node: X3dCacheMode::default(),
+        sections: BTreeMap::from([
+            (
+                X3dCacheModeSection::Preference,
+                SectionNode::<X3dCacheMode, ComputeGroup>::listed(
+                    X3dCachePreferenceSource::NAME,
+                    X3dCacheMode::preference_section,
+                ),
+            ),
+            (
+                X3dCacheModeSection::ChipletRoles,
+                SectionNode::<X3dCacheMode, ComputeGroup>::listed(
+                    "Chiplet roles",
+                    drawn_roles_section,
+                ),
+            ),
+        ]),
+        press_states: PressStates {
+            current: |node, _input| match node.preference.sample.get() {
+                Some(preference) => PressOffer::Offered(*preference),
+                None => PressOffer::Unoffered,
+            },
+            presses: BTreeMap::from(
+                [X3dCachePreference::Cache, X3dCachePreference::Frequency]
+                    .map(|preference| (preference, vec![preference_press(preference)])),
+            ),
+        },
+    }
+}
+
+impl Display for X3dCacheMode {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(X3dCachePreferenceSource::NAME)
     }
 }
 
 impl X3dCacheMode {
-    fn icon_view<'node>(&self, config: &Config) -> Element<'node, X3dCacheModeMessage> {
+    fn preference_section(
+        &self,
+        _input: ComputeInput<'_>,
+        _config: &Config,
+        _clock: Clock,
+    ) -> Section {
+        Section::from(&self.preference)
+    }
+}
+
+fn drawn_roles_section(
+    _node: &X3dCacheMode,
+    input: ComputeInput<'_>,
+    _config: &Config,
+    _clock: Clock,
+) -> Section {
+    input
+        .readings
+        .cpu_clock
+        .section(|cpu_clock| chiplet_roles_section(&ChipletRoles::from(cpu_clock)))
+}
+
+impl IndicatorNode<ComputeGroup> for X3dCacheMode {
+    fn icon<'node>(
+        &'node self,
+        _input: ComputeInput<'node>,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> Element<'node, ComputeIndicatorMessage> {
         IconGlyph::from(match self.preference.sample.get() {
             Some(X3dCachePreference::Frequency) => Phosphor::Speedometer(Weight::Regular),
             Some(X3dCachePreference::Cache) | None => X3D_CACHE_PREFERENCE_GLYPH,
@@ -134,11 +202,13 @@ impl X3dCacheMode {
         .view(config.theme.font.icon_size_px, text_color)
     }
 
-    fn value_view<'node>(
+    fn value<'node>(
         &'node self,
+        _input: ComputeInput<'node>,
+        _state: &IndicatorState,
         config: &'node Config,
-        input: &'node LatestSourceValue<CpuClockSource>,
-    ) -> ControlledValue<'node, X3dCacheModeMessage> {
+        _clock: Clock,
+    ) -> ControlledValue<'node, ComputeIndicatorMessage> {
         NodeValue::from(&self.preference.sample).controlled_view(config, |preference| {
             ControlledValue::Controlled {
                 reading: panel_text(
@@ -149,124 +219,46 @@ impl X3dCacheMode {
                     },
                 )
                 .into(),
-                control: self.gestures(config, input).power_glyph().view(config),
+                control: PowerGlyph::Switch(X3dCachePreferenceSource::switch_position(preference))
+                    .view(config),
             }
         })
-    }
-}
-
-impl PanelNode for X3dCacheMode {
-    type Message = X3dCacheModeMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<CpuClockSource>;
-    type ParentState<'parent> = &'parent GroupState;
-
-    fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, X3dCacheModeMessage> {
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => self
-                .gestures(config, from_parent)
-                .menu_row(MenuRow::new(
-                    MenuRowContent::new(self.name().to_string())
-                        .icon(move |_engagement| self.icon_view(config))
-                        .controlled_value(self.value_view(config, from_parent))
-                        .toggles(self.state.toggles(config)),
-                ))
-                .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config))
-                .value(
-                    self.value_view(config, from_parent)
-                        .joined(config.theme.spacing.item_gap),
-                )
-                .pressed_by(self.gestures(config, from_parent))
-                .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => self
-                .value_view(config, from_parent)
-                .joined(config.theme.spacing.item_gap),
-        }
-    }
-
-    fn gestures<'node>(
-        &'node self,
-        _config: &'node Config,
-        _from_parent: Self::FromParent<'node>,
-    ) -> NodeGestures<'node, X3dCacheModeMessage> {
-        let Some(preference) = self.preference.sample.get() else {
-            return NodeGestures::default();
-        };
-        NodeGestures {
-            gestures: vec![NodeGesture {
-                gesture: MouseGesture::LeftClick,
-                does: Cow::Borrowed(X3dCachePreferenceSource::press_action_text(preference)),
-                response: GestureResponse::Switches {
-                    position: X3dCachePreferenceSource::switch_position(preference),
-                    message: X3dCacheModeMessage::Pressed,
-                },
-            }],
-        }
     }
 
     fn update(
         &mut self,
-        message: X3dCacheModeMessage,
+        message: ComputeIndicatorMessage,
+        _input: ComputeInput<'_>,
+        _state: &mut ChildState,
         _config: &Config,
         clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<X3dCacheModeMessage> {
+    ) -> NodeAction<ChildEvent<ComputeIndicatorMessage>> {
         match message {
-            X3dCacheModeMessage::Toggle(toggle_message) => self
-                .preference
-                .update(toggle_message, clock)
-                .map(X3dCacheModeMessage::Toggle)
-                .into(),
-            X3dCacheModeMessage::Pressed => self
-                .preference
-                .press(&X3dCachePreferenceSource)
-                .map(X3dCacheModeMessage::Toggle)
-                .into(),
-            X3dCacheModeMessage::State(message) => self.state.update(message, parent_state),
+            ComputeIndicatorMessage::CachePreference(toggle_message) => {
+                self.preference.update(toggle_message, clock)
+            }
+            ComputeIndicatorMessage::CachePreferencePressed => {
+                self.preference.press(&X3dCachePreferenceSource)
+            }
+            _ => return NodeAction::None,
         }
+        .map(|toggled| ChildEvent::Node(ComputeIndicatorMessage::CachePreference(toggled)))
+        .into()
     }
 
     fn subscription(
         &self,
+        _input: ComputeInput<'_>,
+        liveness: Liveness,
         _config: &Config,
-        parent_state: Self::ParentState<'_>,
-    ) -> Subscription<X3dCacheModeMessage> {
-        match self.state.liveness(parent_state) {
+    ) -> Subscription<ComputeIndicatorMessage> {
+        match liveness {
             Liveness::Closed => Subscription::none(),
-            Liveness::Open | Liveness::Shown => source_subscription(X3dCachePreferenceSource)
-                .map(|delivery| X3dCacheModeMessage::Toggle(ToggleMessage::Sample(delivery))),
+            Liveness::Open | Liveness::Shown => {
+                source_subscription(X3dCachePreferenceSource).map(|delivery| {
+                    ComputeIndicatorMessage::CachePreference(ToggleMessage::Sample(delivery))
+                })
+            }
         }
-    }
-}
-
-impl CardedNode for X3dCacheMode {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(X3dCachePreferenceSource::NAME)
-    }
-
-    fn hover_card<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        let cpu_clock = from_parent;
-        let sections: Vec<Section> = {
-            vec![
-                Section::from(&self.preference),
-                cpu_clock.titled_section("Chiplet roles", |cpu_clock_value| {
-                    chiplet_roles_section(&ChipletRoles::from(cpu_clock_value))
-                }),
-            ]
-        };
-        self.gestures(config, from_parent).hover_card(sections)
     }
 }

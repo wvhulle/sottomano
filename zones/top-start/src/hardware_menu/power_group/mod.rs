@@ -1,15 +1,16 @@
+use std::{
+    fmt::{self, Display, Formatter},
+    ops::Index,
+};
+
 use corredo::{
-    engagement::Engagement,
-    popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowLayout},
+    popovers::{MenuItem, MenuRowLayout},
     theming::text_color,
 };
-use iced::{
-    Alignment, Element, Subscription,
-    widget::{Row, Space, row},
-};
+use iced::{Element, Subscription, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    BusLink, CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
-    NodeStateMessage, PanelItem, PanelNode, PinState, Presence, ToastingState, WatchSetting,
+    CardOffer, ChildEntry, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
+    KeyedChildEvent, Liveness, NodeAction, NodeOpening, NodeStateMessage, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -17,35 +18,29 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::{
-        hover_card_body::shown_hover_card::{AlertWatch, HoverCard},
-        latest_source_value::LatestSourceValue,
-    },
+    hover_cards::hover_card_body::shown_hover_card::AlertWatch,
     indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
-    shell_theme::menu_row_metrics::menu_metrics,
+    indicator_keys::power_indicators::PowerIndicatorKey,
 };
-use sottomano_system_readings::{
-    Source,
-    battery_power_profiles::{
-        battery_time_forecast::ChargeCurve,
-        upower_battery_state::{Battery, BatterySource},
-    },
-    system_protocol_clients::dbus_desktop_buses::SystemBus,
+use sottomano_system_readings::battery_power_profiles::{
+    power_profiles_daemon::{ConditionsSource, ProfileStatusSource},
+    upower_battery_state::BatterySource,
 };
 use sottomano_toml_config::Config;
 
 use self::{
-    battery_charge::{BatteryCharge, CHARGE_INDICATOR_NAME},
-    battery_time::{
-        BatteryTimeIndicator, TIME_LEFT_INDICATOR_NAME,
-        battery_time_left::{BatteryTimeLeft, BatteryTimeLeftMessage},
-    },
+    battery_charge::battery_charge_indicator,
+    battery_time::battery_time_left::battery_time_left_indicator,
     charger_connection::ChargerConnection,
-    power_flow::{POWER_FLOW_INDICATOR_NAME, PowerFlow, PowerFlowMessage},
+    power_flow::power_flow_indicator,
     power_profile::{
-        POWER_PROFILE_NAME, PowerProfile, PowerProfileMessage,
-        power_profile_control::PowerProfileControl,
+        power_profile_control::{ProfileControlMessage, commit_profile_switch},
+        power_profile_indicator,
     },
+};
+pub use self::{
+    power_messages::{PowerIndicatorMessage, PowerMessage},
+    power_readings::{PowerInput, PowerReadings},
 };
 
 mod battery_charge;
@@ -55,89 +50,79 @@ mod charger_connection;
 mod charger_notices;
 mod estimate_columns;
 mod power_flow;
+mod power_messages;
 mod power_profile;
+mod power_readings;
 mod sample_spacing;
 
-#[derive(Clone, Copy)]
-pub struct PowerRowFromParent<'parent> {
-    pub battery: &'parent LatestSourceValue<BatterySource>,
-    pub charge_curve: &'parent BatteryTimeIndicator,
-    pub profile: &'parent PowerProfileControl,
-}
-
 pub struct PowerGroup {
-    pub battery: LatestSourceValue<BatterySource>,
-    pub charge_curve: BatteryTimeIndicator,
-    pub power_profile: PowerProfile,
-    pub battery_charge: BatteryCharge,
-    pub power_flow: PowerFlow,
-    pub battery_time_left: BatteryTimeLeft,
+    pub readings: PowerReadings,
+    pub indicators: ChildNodes<PowerGroup>,
     pub state: GroupState,
-    pub system_bus: BusLink<SystemBus>,
-}
-
-#[derive(Debug, Clone)]
-pub enum PowerMessage {
-    Battery(Result<Battery, <BatterySource as Source>::SourceError>),
-    ChargeCurveLoaded(Box<ChargeCurve>),
-    PowerProfile(PowerProfileMessage),
-    BatteryCharge(NodeStateMessage),
-    PowerFlow(PowerFlowMessage),
-    BatteryTimeLeft(BatteryTimeLeftMessage),
-    State(NodeStateMessage),
-}
-
-impl From<NodeStateMessage> for PowerMessage {
-    fn from(message: NodeStateMessage) -> Self {
-        PowerMessage::State(message)
-    }
 }
 
 impl Default for PowerGroup {
     fn default() -> Self {
         let state = GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::Power));
-        let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
-        let watched_state = |name| ToastingState {
-            indicator: row_state(name),
-            watch: WatchSetting::Unset,
-            default_watch: AlertWatch::Watched,
-        };
+        let indicators = ChildNodes::default()
+            .toasting(
+                &state,
+                PowerIndicatorKey::PowerProfile,
+                AlertWatch::Watched,
+                power_profile_indicator(),
+            )
+            .quiet(
+                &state,
+                PowerIndicatorKey::BatteryCharge,
+                battery_charge_indicator(),
+            )
+            .quiet(&state, PowerIndicatorKey::PowerFlow, power_flow_indicator())
+            .toasting(
+                &state,
+                PowerIndicatorKey::BatteryTimeLeft,
+                AlertWatch::Watched,
+                battery_time_left_indicator(),
+            );
         Self {
-            system_bus: BusLink::Connecting,
-            battery: LatestSourceValue::default(),
-            charge_curve: BatteryTimeIndicator::default(),
-            power_profile: PowerProfile {
-                system_bus: BusLink::Connecting,
-                profile: PowerProfileControl::default(),
-                cpu_tuning: LatestSourceValue::default(),
-                state: watched_state(POWER_PROFILE_NAME),
-            },
-            battery_charge: BatteryCharge {
-                state: row_state(CHARGE_INDICATOR_NAME),
-            },
-            power_flow: PowerFlow {
-                charger: LatestSourceValue::default(),
-                state: row_state(POWER_FLOW_INDICATOR_NAME),
-            },
-            battery_time_left: BatteryTimeLeft {
-                state: watched_state(TIME_LEFT_INDICATOR_NAME),
-            },
+            readings: PowerReadings::default(),
+            indicators,
             state,
         }
     }
 }
 
+impl Index<PowerIndicatorKey> for PowerGroup {
+    type Output = ChildEntry<PowerGroup>;
+
+    fn index(&self, key: PowerIndicatorKey) -> &Self::Output {
+        &self.indicators[key]
+    }
+}
+
+impl PanelNode for PowerGroup {
+    type ChildKey = PowerIndicatorKey;
+    type Child = ChildEntry<PowerGroup>;
+    type ChildMessage = PowerIndicatorMessage;
+    type ChildInput<'parent> = PowerInput<'parent>;
+    type Message = PowerMessage;
+}
+
+impl Display for PowerGroup {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(IndicatorGroupFamily::Power.title())
+    }
+}
+
 impl PowerGroup {
-    fn row_input(&self) -> PowerRowFromParent<'_> {
-        PowerRowFromParent {
-            battery: &self.battery,
-            charge_curve: &self.charge_curve,
-            profile: &self.power_profile.profile,
+    fn input(&self) -> PowerInput<'_> {
+        PowerInput {
+            readings: &self.readings,
+            group_state: &self.state,
         }
     }
 
     fn icon_view<'node>(&self, config: &Config) -> Element<'node, PowerMessage> {
-        match self.battery.get() {
+        match self.readings.battery.get() {
             Some(battery) => ChargerConnection::from(battery).battery_glyph(battery.capacity),
             None => IconGlyph::from(Phosphor::Plug(Weight::Regular)),
         }
@@ -148,29 +133,15 @@ impl PowerGroup {
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: DrawPlacement,
     ) -> Element<'node, PowerMessage> {
-        match (&self.battery, place) {
-            (LatestSourceValue::Current { .. } | LatestSourceValue::Stale { .. }, _) => {
-                self.battery_charge.value_view(config, &self.battery, clock)
-            }
-            (
-                LatestSourceValue::Awaiting
-                | LatestSourceValue::InputsMissing
-                | LatestSourceValue::Absent(_)
-                | LatestSourceValue::Failed(_),
-                DrawPlacement::PanelItem,
-            ) => self
-                .power_profile
-                .panel_view(config)
-                .map(PowerMessage::PowerProfile),
-            (
-                LatestSourceValue::Awaiting
-                | LatestSourceValue::InputsMissing
-                | LatestSourceValue::Absent(_)
-                | LatestSourceValue::Failed(_),
-                _,
-            ) => Space::new().into(),
+        match self.readings.battery.get() {
+            Some(_) => self.indicators.value(
+                PowerIndicatorKey::BatteryCharge,
+                self.input(),
+                config,
+                clock,
+            ),
+            None => Space::new().into(),
         }
     }
 
@@ -181,309 +152,152 @@ impl PowerGroup {
         clock: Clock,
         layout: MenuRowLayout,
     ) -> Vec<MenuItem<'node, PowerMessage>> {
-        self.placed_rows(
-            config,
-            clock,
-            DrawPlacement::IndicatorRow(layout),
-            |_row_state| true,
-            |row_state: &IndicatorState, element| row_state.menu_item(element, &self.state),
-        )
-    }
-
-    fn placed_rows<'node, Placed>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        place: DrawPlacement,
-        shown: impl Fn(&IndicatorState) -> bool,
-        placed: impl Fn(&IndicatorState, Element<'node, PowerMessage>) -> Placed,
-    ) -> Vec<Placed> {
-        [
-            shown(&self.power_profile.state.indicator).then(|| {
-                placed(
-                    &self.power_profile.state.indicator,
-                    self.power_profile
-                        .view(config, clock, place, &self.battery, &self.state)
-                        .map(PowerMessage::PowerProfile),
-                )
-            }),
-            shown(&self.battery_charge.state).then(|| {
-                placed(
-                    &self.battery_charge.state,
-                    self.battery_charge
-                        .view(config, clock, place, self.row_input(), &self.state)
-                        .map(PowerMessage::BatteryCharge),
-                )
-            }),
-            (self.presence_of_power_flow() == Presence::Listed && shown(&self.power_flow.state))
-                .then(|| {
-                    placed(
-                        &self.power_flow.state,
-                        self.power_flow
-                            .view(config, clock, place, self.row_input(), &self.state)
-                            .map(PowerMessage::PowerFlow),
-                    )
-                }),
-            (BatteryTimeLeft::presence(
-                &self.battery,
-                &self.charge_curve,
-                &self.power_profile.profile,
-            ) == Presence::Listed
-                && shown(&self.battery_time_left.state.indicator))
-            .then(|| {
-                placed(
-                    &self.battery_time_left.state.indicator,
-                    self.battery_time_left
-                        .view(config, clock, place, self.row_input(), &self.state)
-                        .map(PowerMessage::BatteryTimeLeft),
-                )
-            }),
-        ]
-        .into_iter()
-        .flatten()
-        .collect()
-    }
-
-    fn forward_to_rows(
-        &mut self,
-        message: &NodeStateMessage,
-        config: &Config,
-        clock: Clock,
-    ) -> NodeAction<PowerMessage> {
-        NodeAction::Batch(vec![
-            self.power_profile
-                .update(
-                    PowerProfileMessage::State(message.clone()),
-                    config,
-                    clock,
-                    &self.state,
-                )
-                .map(PowerMessage::PowerProfile),
-            self.battery_charge
-                .update(message.clone(), config, clock, &self.state)
-                .map(PowerMessage::BatteryCharge),
-            self.power_flow
-                .update(
-                    PowerFlowMessage::State(message.clone()),
-                    config,
-                    clock,
-                    &self.state,
-                )
-                .map(PowerMessage::PowerFlow),
-            self.battery_time_left
-                .update(
-                    BatteryTimeLeftMessage::State(message.clone()),
-                    config,
-                    clock,
-                    &self.state,
-                )
-                .map(PowerMessage::BatteryTimeLeft),
-        ])
+        self.indicators
+            .menu_rows(self.input(), &self.state, config, clock, layout)
     }
 
     #[must_use]
-    pub fn presence_of_power_flow(&self) -> Presence {
-        match self.battery.get() {
-            Some(_) => Presence::Listed,
-            None => Presence::Unlisted,
-        }
-    }
-}
-
-impl PanelNode for PowerGroup {
-    type Message = PowerMessage;
-    type FromParent<'parent> = ();
-    type ParentState<'parent> = ();
-
-    fn view<'node>(
+    pub fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
         placement: DrawPlacement,
-        _from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, PowerMessage> {
-        match placement {
-            DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config))
-                    .value(self.headline_view(config, clock, placement))
-                    .toggles(self.state.toggles(
-                        config,
-                        [&self.battery_time_left.state, &self.power_profile.state],
-                    )),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => Row::with_children(
-                (self.state.pin == PinState::Pinned)
-                    .then(|| {
-                        PanelItem::new(self.view(
-                            config,
-                            clock,
-                            DrawPlacement::Handle(Engagement::default()),
-                            (),
-                            (),
-                        ))
-                        .group_view(&self.state, config)
-                    })
-                    .into_iter()
-                    .chain(self.placed_rows(
-                        config,
-                        clock,
-                        DrawPlacement::PanelItem,
-                        |row_state| row_state.effective_pin(&self.state) == PinState::Pinned,
-                        |_row_state, element| element,
-                    )),
-            )
-            .align_y(Alignment::Center)
-            .into(),
-            DrawPlacement::Handle(_) => row![
-                self.icon_view(config),
-                self.headline_view(config, clock, placement)
-            ]
-            .spacing(config.theme.spacing.item_gap)
-            .align_y(Alignment::Center)
-            .into(),
-        }
+        self.indicators.group_view(
+            GroupHeadline {
+                title: self.to_string(),
+                icon: self.icon_view(config),
+                value: self.headline_view(config, clock),
+            },
+            self.input(),
+            &self.state,
+            config,
+            clock,
+            placement,
+        )
     }
 
-    fn update(
+    fn reading_changed(
+        &mut self,
+        key: PowerIndicatorKey,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<PowerMessage> {
+        let input = PowerInput {
+            readings: &self.readings,
+            group_state: &self.state,
+        };
+        self.indicators.reading_changed(key, input, config, clock)
+    }
+
+    fn state_changed(&mut self, message: NodeStateMessage) -> NodeAction<PowerMessage> {
+        self.readings.system_bus.adopt(&message);
+        let changed = self.indicators.state_changed(message, &mut self.state);
+        let profile_opening = self[PowerIndicatorKey::PowerProfile]
+            .state
+            .indicator()
+            .opening(&self.state);
+        if profile_opening == NodeOpening::Closed {
+            self.readings.profile.close();
+        }
+        changed
+    }
+
+    pub fn update(
         &mut self,
         message: PowerMessage,
         config: &Config,
         clock: Clock,
-        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<PowerMessage> {
         match message {
             PowerMessage::Battery(delivery) => self.receive_battery(delivery, config, clock),
             PowerMessage::ChargeCurveLoaded(curve) => {
-                self.charge_curve.loaded(curve);
+                self.readings.charge_curve.loaded(curve);
                 NodeAction::None
             }
-            PowerMessage::PowerProfile(message) => self
-                .power_profile
-                .update(message, config, clock, &self.state)
-                .map(PowerMessage::PowerProfile),
-            PowerMessage::BatteryCharge(message) => self
-                .battery_charge
-                .update(message, config, clock, &self.state)
-                .map(PowerMessage::BatteryCharge),
-            PowerMessage::PowerFlow(message) => self
-                .power_flow
-                .update(message, config, clock, &self.state)
-                .map(PowerMessage::PowerFlow),
-            PowerMessage::BatteryTimeLeft(BatteryTimeLeftMessage::SwitchToProfile(profile)) => self
-                .power_profile
-                .update(
-                    PowerProfileMessage::SwitchToProfile(profile),
-                    config,
-                    clock,
-                    &self.state,
-                )
-                .map(PowerMessage::PowerProfile),
-            PowerMessage::BatteryTimeLeft(message) => self
-                .battery_time_left
-                .update(message, config, clock, &self.state)
-                .map(PowerMessage::BatteryTimeLeft),
-            PowerMessage::State(
-                message
-                @ (NodeStateMessage::Restore(_) | NodeStateMessage::BusConnectionChanged(_)),
-            ) => {
-                self.system_bus.adopt(&message);
-
-                let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![
-                    restored,
-                    self.forward_to_rows(&message, config, clock),
-                ])
+            PowerMessage::ProfileControl(control_message) => {
+                let committed = self
+                    .readings
+                    .profile
+                    .update(&self.readings.system_bus, control_message, clock)
+                    .map(PowerMessage::ProfileControl);
+                [
+                    committed.into(),
+                    self.reading_changed(PowerIndicatorKey::PowerProfile, config, clock),
+                ]
+                .into_iter()
+                .collect()
             }
-            PowerMessage::State(message) => {
-                self.system_bus.adopt(&message);
-
-                let changed = self.state.update(message);
-                NodeAction::Batch(vec![
-                    changed,
-                    self.forward_to_rows(&NodeStateMessage::GroupChanged, config, clock),
-                ])
-            }
+            PowerMessage::Indicator(KeyedChildEvent { key, event }) => match event {
+                ChildEvent::Node(PowerIndicatorMessage::ProfileSlider(slider_message)) => self
+                    .readings
+                    .profile
+                    .update_control(&self.readings.system_bus, slider_message)
+                    .map(PowerMessage::ProfileControl)
+                    .into(),
+                ChildEvent::Node(PowerIndicatorMessage::SwitchToProfile(profile)) => {
+                    commit_profile_switch(&self.readings.system_bus, profile)
+                        .map(PowerMessage::ProfileControl)
+                        .into()
+                }
+                event => {
+                    let input = PowerInput {
+                        readings: &self.readings,
+                        group_state: &self.state,
+                    };
+                    self.indicators
+                        .update(key, event, input, &self.state, config, clock)
+                }
+            },
+            PowerMessage::State(message) => self.state_changed(message),
         }
     }
 
-    fn subscription(
-        &self,
-        config: &Config,
-        _parent_state: Self::ParentState<'_>,
-    ) -> Subscription<PowerMessage> {
-        let estimate_readers_live = [
-            self.power_flow.state.liveness(&self.state),
-            self.battery_time_left.state.liveness(&self.state),
-        ]
-        .iter()
-        .any(|liveness| *liveness != Liveness::Closed);
-        let battery_readers_live = estimate_readers_live
-            || [
-                self.power_profile.state.liveness(&self.state),
-                self.battery_charge.state.liveness(&self.state),
-            ]
-            .iter()
-            .any(|liveness| *liveness != Liveness::Closed);
-        let battery = if battery_readers_live {
-            self.system_bus
+    pub fn subscription(&self, config: &Config) -> Subscription<PowerMessage> {
+        let system_bus = &self.readings.system_bus;
+        let battery_readers = self
+            .indicators
+            .liveness_among(self.indicators.entries.keys().copied(), &self.state);
+        let battery = if battery_readers == Liveness::Closed {
+            Subscription::none()
+        } else {
+            system_bus
                 .subscription(|system_bus| source_subscription(BatterySource { system_bus }))
                 .map(PowerMessage::Battery)
-        } else {
-            Subscription::none()
         };
-        let profile_estimates = if estimate_readers_live {
-            PowerProfile::status_feeds(&self.system_bus).map(PowerMessage::PowerProfile)
-        } else {
+        let profile_readers = self.indicators.liveness_among(
+            [
+                PowerIndicatorKey::PowerProfile,
+                PowerIndicatorKey::PowerFlow,
+                PowerIndicatorKey::BatteryTimeLeft,
+            ],
+            &self.state,
+        );
+        let profile_feeds = if profile_readers == Liveness::Closed {
             Subscription::none()
+        } else {
+            Subscription::batch([
+                system_bus
+                    .subscription(|system_bus| {
+                        source_subscription(ProfileStatusSource { system_bus })
+                    })
+                    .map(ProfileControlMessage::Status),
+                system_bus
+                    .subscription(|system_bus| source_subscription(ConditionsSource { system_bus }))
+                    .map(ProfileControlMessage::Conditions),
+            ])
+            .map(PowerMessage::ProfileControl)
         };
         Subscription::batch([
             battery,
-            profile_estimates,
-            self.power_profile
-                .subscription(config, &self.state)
-                .map(PowerMessage::PowerProfile),
-            self.power_flow
-                .subscription(config, &self.state)
-                .map(PowerMessage::PowerFlow),
+            profile_feeds,
+            self.indicators
+                .subscription(self.input(), &self.state, config),
         ])
     }
-}
-
-impl PowerGroup {
-    #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(IndicatorGroupFamily::Power.title())
-    }
 
     #[must_use]
-    pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
-        match row {
-            name if *name == self.power_profile.name() => {
-                Some(
-                    self.power_profile
-                        .hover_card(config, clock, &self.battery, &self.state),
-                )
-            }
-            name if *name == self.battery_charge.name() => {
-                Some(
-                    self.battery_charge
-                        .hover_card(config, clock, self.row_input(), &self.state),
-                )
-            }
-            name if *name == self.power_flow.name() => {
-                Some(
-                    self.power_flow
-                        .hover_card(config, clock, self.row_input(), &self.state),
-                )
-            }
-            name if *name == self.battery_time_left.name() => Some(
-                self.battery_time_left
-                    .hover_card(config, clock, self.row_input(), &self.state),
-            ),
-            _ => None,
-        }
+    pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> CardOffer {
+        self.indicators.named_card(row, self.input(), config, clock)
     }
 }
