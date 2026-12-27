@@ -225,7 +225,6 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                     .panel_menus
                     .top_end
                     .gaming
-                    .steam_games_group
                     .icon_requests(),
             );
         self.icon_catalog

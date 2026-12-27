@@ -45,7 +45,7 @@ pub enum SteamManifestFailure {
     },
 }
 
-fn keyvalues_file(path: &Path) -> Result<KeyValuesBlock, SteamManifestFailure> {
+pub(super) fn keyvalues_file(path: &Path) -> Result<KeyValuesBlock, SteamManifestFailure> {
     let text = fs::read_to_string(path).map_err(|read_failure| SteamManifestFailure::Read {
         path: path.to_owned(),
         read_failure: read_failure.kind(),

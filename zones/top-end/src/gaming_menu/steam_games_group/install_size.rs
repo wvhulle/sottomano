@@ -28,7 +28,7 @@ use sottomano_surfaces::{
 };
 use sottomano_toml_config::Config;
 
-use super::{GameActivity, GameRowFromParent};
+use super::{GameRowFromParent, RunningGameActivity};
 
 pub(super) const INSTALL_SIZE_NAME: &str = "Install size";
 
@@ -43,9 +43,9 @@ pub struct InstallSizeRow {
 impl InstallSizeRow {
     pub fn value_view<'node>(
         config: &Config,
-        activity: GameActivity<'_>,
+        activity: RunningGameActivity<'_>,
     ) -> Element<'node, NodeStateMessage> {
-        let share = activity.installed_game().library_share;
+        let share = activity.installed_game.library_share;
         Gauge::new(
             share,
             StatusLook::default(),
@@ -116,7 +116,7 @@ impl CardedNode for InstallSizeRow {
         let activity = from_parent.activity;
         let sections = {
             let locale = config.calendar.locale;
-            let installed_game = activity.installed_game();
+            let installed_game = activity.installed_game;
             let installed_app = installed_game.installed_app;
             vec![installed_game.library.titled_section("Installed", |_| {
                 SectionBody::from(dictionary_table([

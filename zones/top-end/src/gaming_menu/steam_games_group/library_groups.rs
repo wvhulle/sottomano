@@ -23,18 +23,18 @@ use sottomano_system_readings::steam_client_files::steam_log_lines::SteamAppId;
 use sottomano_toml_config::Config;
 
 use super::{
-    GameActivity, GameRowFromParent,
+    super::steam_library_entries::steam_game_icon_request,
+    GameRowFromParent, RunningGameActivity,
     game_processes::{GAME_PROCESSES_NAME, GameProcessesRow},
     install_size::{INSTALL_SIZE_NAME, InstallSizeRow},
     protondb_rating::{PROTONDB_NAME, ProtonDbMessage, ProtonDbRow},
     running_game::{RUNNING_GAME_NAME, RunningGameRow},
-    steam_game_icon_request,
     steam_pages::{PageLinkMessage, SteamPageLink, SteamPageLinkRow},
 };
 
 #[derive(Clone, Copy)]
 pub struct SteamGameFromParent<'parent> {
-    pub activity: GameActivity<'parent>,
+    pub activity: RunningGameActivity<'parent>,
     pub icon_catalog: &'parent IconCatalog,
 }
 
@@ -44,7 +44,6 @@ pub struct SteamGame {
     pub running_game: RunningGameRow,
     pub processes: GameProcessesRow,
     pub install_size: InstallSizeRow,
-    pub launch: SteamPageLinkRow,
     pub protondb: ProtonDbRow,
     pub controller_config: SteamPageLinkRow,
     pub store_page: SteamPageLinkRow,
@@ -56,7 +55,6 @@ pub enum SteamGameMessage {
     RunningGame(NodeStateMessage),
     Processes(NodeStateMessage),
     InstallSize(NodeStateMessage),
-    Launch(PageLinkMessage),
     ProtonDb(ProtonDbMessage),
     ControllerConfig(PageLinkMessage),
     StorePage(PageLinkMessage),
@@ -97,7 +95,6 @@ impl SteamGame {
             install_size: InstallSizeRow {
                 state: row_state(INSTALL_SIZE_NAME),
             },
-            launch: link_row(SteamPageLink::launch(app_id)),
             protondb: ProtonDbRow {
                 app_id,
                 compatibility: LatestSourceValue::default(),
@@ -122,16 +119,9 @@ impl SteamGame {
 
     fn headline_view<'node>(
         config: &Config,
-        activity: GameActivity<'_>,
+        activity: RunningGameActivity<'_>,
     ) -> Element<'node, SteamGameMessage> {
-        match activity {
-            GameActivity::Running { .. } => {
-                RunningGameRow::value_view(config, activity).map(SteamGameMessage::RunningGame)
-            }
-            GameActivity::Installed(_) => {
-                InstallSizeRow::value_view(config, activity).map(SteamGameMessage::InstallSize)
-            }
-        }
+        RunningGameRow::value_view(config, activity).map(SteamGameMessage::RunningGame)
     }
 
     #[must_use]
@@ -139,7 +129,7 @@ impl SteamGame {
         &'node self,
         config: &'node Config,
         clock: Clock,
-        activity: GameActivity<'node>,
+        activity: RunningGameActivity<'node>,
         layout: MenuRowLayout,
     ) -> Vec<MenuItem<'node, SteamGameMessage>> {
         self.placed_rows(
@@ -161,34 +151,28 @@ impl SteamGame {
         selection: RowSelection,
         placed: impl Fn(&IndicatorState, Element<'node, SteamGameMessage>) -> Placed,
     ) -> Vec<Placed> {
-        let running = match row_input.activity {
-            GameActivity::Running { .. } => [
-                selection
-                    .admits(self.running_game.state.effective_pin(&self.state))
-                    .then(|| {
-                        placed(
-                            &self.running_game.state,
-                            self.running_game
-                                .view(config, clock, place, row_input, &self.state)
-                                .map(SteamGameMessage::RunningGame),
-                        )
-                    }),
-                selection
-                    .admits(self.processes.state.effective_pin(&self.state))
-                    .then(|| {
-                        placed(
-                            &self.processes.state,
-                            self.processes
-                                .view(config, clock, place, row_input, &self.state)
-                                .map(SteamGameMessage::Processes),
-                        )
-                    }),
-            ]
-            .into_iter()
-            .flatten()
-            .collect(),
-            GameActivity::Installed(_) => Vec::new(),
-        };
+        let running = [
+            selection
+                .admits(self.running_game.state.effective_pin(&self.state))
+                .then(|| {
+                    placed(
+                        &self.running_game.state,
+                        self.running_game
+                            .view(config, clock, place, row_input, &self.state)
+                            .map(SteamGameMessage::RunningGame),
+                    )
+                }),
+            selection
+                .admits(self.processes.state.effective_pin(&self.state))
+                .then(|| {
+                    placed(
+                        &self.processes.state,
+                        self.processes
+                            .view(config, clock, place, row_input, &self.state)
+                            .map(SteamGameMessage::Processes),
+                    )
+                }),
+        ];
         let install_size = selection
             .admits(self.install_size.state.effective_pin(&self.state))
             .then(|| {
@@ -199,19 +183,6 @@ impl SteamGame {
                         .map(SteamGameMessage::InstallSize),
                 )
             });
-        let launch = match row_input.activity {
-            GameActivity::Installed(_)
-                if selection.admits(self.launch.state.effective_pin(&self.state)) =>
-            {
-                vec![placed(
-                    &self.launch.state,
-                    self.launch
-                        .view(config, clock, place, (), &self.state)
-                        .map(SteamGameMessage::Launch),
-                )]
-            }
-            GameActivity::Installed(_) | GameActivity::Running { .. } => Vec::new(),
-        };
         let links = [
             selection
                 .admits(self.protondb.state.effective_pin(&self.state))
@@ -246,8 +217,8 @@ impl SteamGame {
         ];
         running
             .into_iter()
+            .flatten()
             .chain(install_size)
-            .chain(launch)
             .chain(links.into_iter().flatten())
             .collect()
     }
@@ -268,14 +239,6 @@ impl SteamGame {
             self.install_size
                 .update(message.clone(), config, clock, &self.state)
                 .map(SteamGameMessage::InstallSize),
-            self.launch
-                .update(
-                    PageLinkMessage::State(message.clone()),
-                    config,
-                    clock,
-                    &self.state,
-                )
-                .map(SteamGameMessage::Launch),
             self.protondb
                 .update(
                     ProtonDbMessage::State(message.clone()),
@@ -362,7 +325,6 @@ impl PanelNode for SteamGame {
         _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<SteamGameMessage> {
         match message {
-            SteamGameMessage::Launch(PageLinkMessage::Open) => opened_page(self.launch.link.page),
             SteamGameMessage::ControllerConfig(PageLinkMessage::Open) => {
                 opened_page(self.controller_config.link.page)
             }
@@ -381,10 +343,6 @@ impl PanelNode for SteamGame {
                 .install_size
                 .update(message, config, clock, &self.state)
                 .map(SteamGameMessage::InstallSize),
-            SteamGameMessage::Launch(message) => self
-                .launch
-                .update(message, config, clock, &self.state)
-                .map(SteamGameMessage::Launch),
             SteamGameMessage::ProtonDb(message) => self
                 .protondb
                 .update(message, config, clock, &self.state)

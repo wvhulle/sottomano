@@ -7,16 +7,25 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
     CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, PanelNode, Presence,
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
+    background_runtime::{background_work::source_subscription, clock::Clock},
     hover_cards::{IndicatorKey, hover_card_body::shown_hover_card::HoverCard},
     icon_catalog::drawable_icon_catalog::IconCatalog,
     indicator_group_key::{IndicatorGroupFamily, NodeName},
     menu_handles::node_key::NodeKey,
 };
+use sottomano_system_readings::{
+    Source,
+    steam_client_files::steam_library_usage::{SteamLibraryUsage, SteamLibraryUsageSource},
+};
 use sottomano_toml_config::Config;
 
 use super::{
-    GamingMenu, gamepad_group::GamepadMessage, steam_downloads_group::SteamDownloadsMessage,
+    GamingMenu,
+    gamepad_group::GamepadMessage,
+    steam_collections_group::{
+        SteamCollectionsMessage, hand_picked_collection::CollectionFromParent,
+    },
+    steam_downloads_group::SteamDownloadsMessage,
     steam_games_group::SteamGamesMessage,
 };
 
@@ -30,21 +39,39 @@ pub enum GamingMenuMessage {
     Gamepad(GamepadMessage),
     SteamDownloads(SteamDownloadsMessage),
     SteamGames(SteamGamesMessage),
+    SteamCollections(SteamCollectionsMessage),
+    LibraryUsage(Result<SteamLibraryUsage, <SteamLibraryUsageSource as Source>::SourceError>),
     Shared(NodeStateMessage),
 }
 
 impl GamingMenu {
     #[must_use]
-    pub fn card(&self, key: &IndicatorKey, config: &Config, clock: Clock) -> Option<HoverCard> {
+    pub fn card(
+        &self,
+        key: &IndicatorKey,
+        icon_catalog: &IconCatalog,
+        config: &Config,
+        clock: Clock,
+    ) -> Option<HoverCard> {
         match key.group.family {
             IndicatorGroupFamily::Gamepad => self.gamepad_group.card(key, config, clock),
             IndicatorGroupFamily::SteamDownloads => {
                 self.steam_downloads_group
                     .card(config, clock, &NodeName::Named(key.name.clone()))
             }
-            IndicatorGroupFamily::SteamGame | IndicatorGroupFamily::SteamTools => {
-                self.steam_games_group.card(key, config, clock)
-            }
+            IndicatorGroupFamily::SteamGame | IndicatorGroupFamily::SteamTools => self
+                .steam_games_group
+                .card(key, &self.library_usage, config, clock),
+            IndicatorGroupFamily::SteamCollection
+            | IndicatorGroupFamily::SteamFilteredCollections => self.steam_collections_group.card(
+                key,
+                CollectionFromParent {
+                    library: &self.library_usage,
+                    icon_catalog,
+                },
+                config,
+                clock,
+            ),
             _ => None,
         }
     }
@@ -81,10 +108,29 @@ impl PanelNode for GamingMenu {
             .map(GamingMenuMessage::Gamepad)]
         .into_iter()
         .chain(downloads)
-        .chain([self
-            .steam_games_group
-            .view(config, clock, place, from_parent.icon_catalog, ())
-            .map(GamingMenuMessage::SteamGames)])
+        .chain([
+            self.steam_games_group
+                .view(
+                    config,
+                    clock,
+                    place,
+                    from_parent.icon_catalog,
+                    &self.library_usage,
+                )
+                .map(GamingMenuMessage::SteamGames),
+            self.steam_collections_group
+                .view(
+                    config,
+                    clock,
+                    place,
+                    CollectionFromParent {
+                        library: &self.library_usage,
+                        icon_catalog: from_parent.icon_catalog,
+                    },
+                    &self.library_usage,
+                )
+                .map(GamingMenuMessage::SteamCollections),
+        ])
         .collect();
         match placement {
             DrawPlacement::PanelItem | DrawPlacement::Handle(_) => {
@@ -114,8 +160,23 @@ impl PanelNode for GamingMenu {
                 .map(GamingMenuMessage::SteamDownloads),
             GamingMenuMessage::SteamGames(message) => self
                 .steam_games_group
-                .update(message, config, clock, ())
+                .update(message, config, clock, &self.library_usage)
                 .map(GamingMenuMessage::SteamGames),
+            GamingMenuMessage::SteamCollections(message) => self
+                .steam_collections_group
+                .update(message, config, clock, &self.library_usage)
+                .map(GamingMenuMessage::SteamCollections),
+            GamingMenuMessage::LibraryUsage(delivery) => {
+                self.library_usage.receive(delivery, clock);
+                NodeAction::Batch(vec![
+                    self.steam_games_group
+                        .reconciled_games(&self.library_usage, config, clock)
+                        .map(GamingMenuMessage::SteamGames),
+                    self.steam_collections_group
+                        .reconciled_collections(&self.library_usage, config, clock)
+                        .map(GamingMenuMessage::SteamCollections),
+                ])
+            }
             GamingMenuMessage::Shared(shared) => NodeAction::Batch(vec![
                 self.gamepad_group
                     .update(GamepadMessage::Shared(shared.clone()), config, clock, ())
@@ -129,8 +190,21 @@ impl PanelNode for GamingMenu {
                     )
                     .map(GamingMenuMessage::SteamDownloads),
                 self.steam_games_group
-                    .update(SteamGamesMessage::Shared(shared), config, clock, ())
+                    .update(
+                        SteamGamesMessage::Shared(shared.clone()),
+                        config,
+                        clock,
+                        &self.library_usage,
+                    )
                     .map(GamingMenuMessage::SteamGames),
+                self.steam_collections_group
+                    .update(
+                        SteamCollectionsMessage::Shared(shared),
+                        config,
+                        clock,
+                        &self.library_usage,
+                    )
+                    .map(GamingMenuMessage::SteamCollections),
             ]),
         }
     }
@@ -148,8 +222,12 @@ impl PanelNode for GamingMenu {
                 .subscription(config, ())
                 .map(GamingMenuMessage::SteamDownloads),
             self.steam_games_group
-                .subscription(config, ())
+                .subscription(config, &self.library_usage)
                 .map(GamingMenuMessage::SteamGames),
+            self.steam_collections_group
+                .subscription(config, &self.library_usage)
+                .map(GamingMenuMessage::SteamCollections),
+            source_subscription(SteamLibraryUsageSource).map(GamingMenuMessage::LibraryUsage),
         ])
     }
 }
@@ -193,10 +271,26 @@ impl GamingMenu {
                         clock,
                         from_parent.icon_catalog,
                         layout,
+                        &self.library_usage,
                         open_submenus,
                     )
                     .into_iter()
                     .map(|group| group.map(GamingMenuMessage::SteamGames)),
+            )
+            .chain(
+                self.steam_collections_group
+                    .cascade_groups(
+                        config,
+                        clock,
+                        CollectionFromParent {
+                            library: &self.library_usage,
+                            icon_catalog: from_parent.icon_catalog,
+                        },
+                        layout,
+                        open_submenus,
+                    )
+                    .into_iter()
+                    .map(|group| group.map(GamingMenuMessage::SteamCollections)),
             )
             .collect()
     }

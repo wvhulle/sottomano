@@ -2,7 +2,7 @@ use corredo::{
     popovers::{MenuRow, MenuRowContent},
     theming::text_color,
 };
-use iced::{Element, widget::Space};
+use iced::Element;
 use sottomano_panel_nodes::group_indicators::node_tree::{
     CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, PanelItem,
     PanelNode,
@@ -23,7 +23,7 @@ use sottomano_surfaces::{
 use sottomano_system_readings::steam_client_files::running_steam_games::RunningSteamGame;
 use sottomano_toml_config::Config;
 
-use super::{GameActivity, GameRowFromParent};
+use super::{GameRowFromParent, RunningGameActivity};
 
 pub(super) const RUNNING_GAME_NAME: &str = "Running game";
 
@@ -38,16 +38,13 @@ pub struct RunningGameRow {
 impl RunningGameRow {
     pub fn value_view<'node>(
         config: &Config,
-        activity: GameActivity<'_>,
+        activity: RunningGameActivity<'_>,
     ) -> Element<'node, NodeStateMessage> {
-        match activity {
-            GameActivity::Running { running_game, .. } => panel_text(
-                &config.theme.font,
-                format!("since {}", launched_at(running_game)),
-            )
-            .into(),
-            GameActivity::Installed(_) => Space::new().into(),
-        }
+        panel_text(
+            &config.theme.font,
+            format!("since {}", launched_at(activity.running_game)),
+        )
+        .into()
     }
 }
 
@@ -108,16 +105,9 @@ impl CardedNode for RunningGameRow {
         _parent_state: Self::ParentState<'node>,
     ) -> HoverCard {
         let activity = from_parent.activity;
-        let sections = 'sections: {
-            let GameActivity::Running {
-                running_game,
-                running_games,
-                ..
-            } = activity
-            else {
-                break 'sections Vec::new();
-            };
-            vec![running_games.titled_section("Game", |_| {
+        let running_game = activity.running_game;
+        let sections = {
+            vec![activity.running_games.titled_section("Game", |_| {
                 SectionBody::from(dictionary_table([
                     LabeledValue::new("Name", running_game.installed_app.name.clone()),
                     LabeledValue::new("App id", running_game.app_id.number.to_string()),

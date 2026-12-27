@@ -305,7 +305,12 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                     .media
                     .card(key, config, clock, &self.desktop_entries)
             }
-            GroupMenuTopic::Gaming => menus.top_end.gaming.card(key, config, clock),
+            GroupMenuTopic::Gaming => {
+                menus
+                    .top_end
+                    .gaming
+                    .card(key, &self.icon_catalog, config, clock)
+            }
             GroupMenuTopic::Home => menus
                 .top_end
                 .home

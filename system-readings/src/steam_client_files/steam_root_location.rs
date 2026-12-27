@@ -10,6 +10,7 @@ use crate::{
 
 const STEAM_ROOT_CANDIDATES: [&str; 2] = [".local/share/Steam", ".steam/steam"];
 const STEAM_PID_FILE: &str = ".steam/steam.pid";
+const STEAM_REGISTRY_FILE: &str = ".steam/registry.vdf";
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct SteamRoot {
@@ -52,6 +53,11 @@ impl SteamRoot {
             .map(|candidate| home.join(candidate))
             .find(|root_directory| root_directory.join("config").is_dir())
             .map(|root_directory| SteamRoot { root_directory })
+    }
+
+    #[must_use]
+    pub fn registry_file() -> Option<PathBuf> {
+        Some(home_directory()?.join(STEAM_REGISTRY_FILE))
     }
 
     #[must_use]

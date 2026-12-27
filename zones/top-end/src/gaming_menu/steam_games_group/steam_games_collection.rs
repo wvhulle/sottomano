@@ -8,7 +8,10 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
-    hover_cards::{IndicatorKey, hover_card_body::shown_hover_card::HoverCard},
+    hover_cards::{
+        IndicatorKey, hover_card_body::shown_hover_card::HoverCard,
+        latest_source_value::LatestSourceValue,
+    },
     icon_catalog::drawable_icon_catalog::IconCatalog,
     indicator_group_key::NodeName,
     menu_handles::node_key::NodeKey,
@@ -32,29 +35,26 @@ impl SteamGamesGroup {
         clock: Clock,
         icon_catalog: &'node IconCatalog,
         layout: MenuRowLayout,
+        library: &'node LatestSourceValue<SteamLibraryUsageSource>,
         open_submenus: &[NodeKey],
     ) -> Vec<CascadeGroup<'node, SteamGamesMessage>> {
-        let Some(library_usage) = self.library_usage.get() else {
+        let Some(library_usage) = library.get() else {
             return Vec::new();
         };
         let place = DrawPlacement::GroupRow(layout);
         let tools = (!sorted_tools(library_usage).is_empty()).then(|| {
             CascadeGroup::with_rows_when_open(
                 self.tools.state.key.clone(),
-                self.tools
-                    .view(config, clock, place, &self.library_usage, ()),
+                self.tools.view(config, clock, place, library, ()),
                 open_submenus,
-                || {
-                    self.tools
-                        .rows_view(config, clock, &self.library_usage, layout)
-                },
+                || self.tools.rows_view(config, clock, library, layout),
             )
             .map(SteamGamesMessage::Tools)
         });
-        game_activities(&self.running_games, &self.library_usage, library_usage)
+        game_activities(&self.running_games, library, library_usage)
             .into_iter()
             .filter_map(|activity| {
-                let app_id = activity.installed_game().installed_app.app_id;
+                let app_id = activity.installed_game.installed_app.app_id;
                 let game = self.games.get(&app_id)?;
                 Some(
                     CascadeGroup::with_rows_when_open(
@@ -79,19 +79,24 @@ impl SteamGamesGroup {
             .collect()
     }
 
-    fn reconciled_games(&mut self, config: &Config, clock: Clock) -> NodeAction<SteamGamesMessage> {
-        let Some(library_usage) = self.library_usage.get() else {
+    pub fn reconciled_games(
+        &mut self,
+        library: &LatestSourceValue<SteamLibraryUsageSource>,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<SteamGamesMessage> {
+        let Some(library_usage) = library.get() else {
             return NodeAction::None;
         };
-        let activities = game_activities(&self.running_games, &self.library_usage, library_usage);
+        let activities = game_activities(&self.running_games, library, library_usage);
         let app_ids: Vec<SteamAppId> = activities
             .iter()
-            .map(|activity| activity.installed_game().installed_app.app_id)
+            .map(|activity| activity.installed_game.installed_app.app_id)
             .collect();
         let names = NodeName::numbered_namesakes(
             activities
                 .iter()
-                .map(|activity| activity.installed_game().installed_app.name.clone()),
+                .map(|activity| activity.installed_game.installed_app.name.clone()),
         );
         self.tools.reconcile_rows(library_usage);
         self.games.retain(|app_id, _| app_ids.contains(app_id));
@@ -122,18 +127,24 @@ impl SteamGamesGroup {
     }
 
     #[must_use]
-    pub fn card(&self, key: &IndicatorKey, config: &Config, clock: Clock) -> Option<HoverCard> {
+    pub fn card(
+        &self,
+        key: &IndicatorKey,
+        library: &LatestSourceValue<SteamLibraryUsageSource>,
+        config: &Config,
+        clock: Clock,
+    ) -> Option<HoverCard> {
         let row = NodeName::Named(key.name.clone());
-        let library_usage = self.library_usage.get()?;
+        let library_usage = library.get()?;
         if key.group == self.tools.state.key {
-            return self.tools.card(config, clock, &self.library_usage, &row);
+            return self.tools.card(config, clock, library, &row);
         }
-        game_activities(&self.running_games, &self.library_usage, library_usage)
+        game_activities(&self.running_games, library, library_usage)
             .into_iter()
             .find_map(|activity| {
                 let game = self
                     .games
-                    .get(&activity.installed_game().installed_app.app_id)?;
+                    .get(&activity.installed_game.installed_app.app_id)?;
                 (game.state.key == key.group).then(|| game.card(config, activity, &row, clock))
             })
             .unwrap_or_default()
@@ -143,7 +154,7 @@ impl SteamGamesGroup {
 impl PanelNode for SteamGamesGroup {
     type Message = SteamGamesMessage;
     type FromParent<'parent> = &'parent IconCatalog;
-    type ParentState<'parent> = ();
+    type ParentState<'parent> = &'parent LatestSourceValue<SteamLibraryUsageSource>;
 
     fn view<'node>(
         &'node self,
@@ -151,23 +162,24 @@ impl PanelNode for SteamGamesGroup {
         clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, SteamGamesMessage> {
-        let Some(library_usage) = self.library_usage.get() else {
+        let library = parent_state;
+        let Some(library_usage) = library.get() else {
             return Column::new().into();
         };
         let icon_catalog = from_parent;
         let place = placement;
         let tools = (!sorted_tools(library_usage).is_empty()).then(|| {
             self.tools
-                .view(config, clock, place, &self.library_usage, ())
+                .view(config, clock, place, library, ())
                 .map(SteamGamesMessage::Tools)
         });
         let game_headers: Vec<Element<'node, SteamGamesMessage>> =
-            game_activities(&self.running_games, &self.library_usage, library_usage)
+            game_activities(&self.running_games, library, library_usage)
                 .into_iter()
                 .filter_map(|activity| {
-                    let app_id = activity.installed_game().installed_app.app_id;
+                    let app_id = activity.installed_game.installed_app.app_id;
                     let game = self.games.get(&app_id)?;
                     Some(
                         game.view(
@@ -200,16 +212,12 @@ impl PanelNode for SteamGamesGroup {
         message: SteamGamesMessage,
         config: &Config,
         clock: Clock,
-        _parent_state: Self::ParentState<'_>,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<SteamGamesMessage> {
         match message {
             SteamGamesMessage::RunningGames(delivery) => {
                 self.running_games.receive(delivery, clock);
-                self.reconciled_games(config, clock)
-            }
-            SteamGamesMessage::LibraryUsage(delivery) => {
-                self.library_usage.receive(delivery, clock);
-                self.reconciled_games(config, clock)
+                self.reconciled_games(parent_state, config, clock)
             }
             SteamGamesMessage::Game(app_id, message) => {
                 let Some(game) = self.games.get_mut(&app_id) else {
@@ -248,16 +256,13 @@ impl PanelNode for SteamGamesGroup {
         _parent_state: Self::ParentState<'_>,
     ) -> Subscription<SteamGamesMessage> {
         Subscription::batch(
-            [
-                source_subscription(RunningSteamGamesSource).map(SteamGamesMessage::RunningGames),
-                source_subscription(SteamLibraryUsageSource).map(SteamGamesMessage::LibraryUsage),
-            ]
-            .into_iter()
-            .chain(self.games.iter().map(|(app_id, game)| {
-                game.subscription(config, ())
-                    .with(*app_id)
-                    .map(|(app_id, message)| SteamGamesMessage::Game(app_id, message))
-            })),
+            [source_subscription(RunningSteamGamesSource).map(SteamGamesMessage::RunningGames)]
+                .into_iter()
+                .chain(self.games.iter().map(|(app_id, game)| {
+                    game.subscription(config, ())
+                        .with(*app_id)
+                        .map(|(app_id, message)| SteamGamesMessage::Game(app_id, message))
+                })),
         )
     }
 }

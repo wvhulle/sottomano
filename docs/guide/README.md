@@ -77,7 +77,7 @@ Pins are remembered across restarts. The Menus group in the [Settings](settings.
 | [Agenda](agenda.md) | top | middle | clock, calendar, weather, location, quiet schedule, notifications, focus session |
 | [Display](display.md) | top | right | monitors, dark mode, colour temperature, wallpaper |
 | [Media](media.md) | top | right | players, audio, voice dictation |
-| [Gaming](gaming.md) | top | right | game controllers, Steam downloads, Steam games, Steam tools |
+| [Gaming](gaming.md) | top | right | game controllers, Steam downloads, running Steam games, Steam collections, Steam tools |
 | [Home](home.md) | top | right | Home Assistant entities by area |
 | [Power](power.md) | top | right | lock, sleep, shutdown and session actions |
 | [Applications](applications.md) | bottom | left | installed applications |

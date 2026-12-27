@@ -34,15 +34,6 @@ pub struct SteamPageLink {
 }
 
 impl SteamPageLink {
-    pub(super) fn launch(app_id: SteamAppId) -> Self {
-        Self {
-            name: "Launch",
-            glyph: Phosphor::Play(Weight::Regular),
-            page: SteamClientPage::GameLaunch(app_id),
-            does: "launch this game through Steam",
-        }
-    }
-
     pub(super) fn controller_config(app_id: SteamAppId) -> Self {
         Self {
             name: "Controller config",

@@ -28,7 +28,7 @@ Pressing the group opens Steam's downloads page.
 
 ## Steam game
 
-One group per installed game.
+One group per running game.
 
 | Indicator | Press | Popup |
 |---|---|---|
@@ -36,9 +36,24 @@ One group per installed game.
 | Processes | | processes Steam tracks |
 | Install size | | install |
 | ProtonDB | | Proton compatibility |
-| Launch | launch the game through Steam | |
 | Controller config | open Steam's controller configuration for the game | |
 | Steam page | open the game's page in Steam | guides |
+
+## Steam collection
+
+One group per collection filled by hand in Steam, such as Favorites, listing its installed games.
+
+| Indicator | Press | Popup |
+|---|---|---|
+| One row per installed game | open the game's page in Steam | install |
+
+## Steam filtered collections
+
+Dynamic collections, whose games only Steam knows.
+
+| Indicator | Press | Popup |
+|---|---|---|
+| One row per dynamic collection | open the collection in Steam | |
 
 ## Steam tools
 

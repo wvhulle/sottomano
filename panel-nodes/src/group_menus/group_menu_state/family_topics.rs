@@ -19,7 +19,9 @@ pub const fn family_topic(family: IndicatorGroupFamily) -> GroupMenuTopic {
         IndicatorGroupFamily::Gamepad
         | IndicatorGroupFamily::SteamDownloads
         | IndicatorGroupFamily::SteamGame
-        | IndicatorGroupFamily::SteamTools => GroupMenuTopic::Gaming,
+        | IndicatorGroupFamily::SteamTools
+        | IndicatorGroupFamily::SteamCollection
+        | IndicatorGroupFamily::SteamFilteredCollections => GroupMenuTopic::Gaming,
         IndicatorGroupFamily::HomeArea | IndicatorGroupFamily::HomeAssistant => {
             GroupMenuTopic::Home
         }

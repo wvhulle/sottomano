@@ -34,7 +34,7 @@ use sottomano_system_readings::steam_client_files::{
 use sottomano_toml_config::Config;
 
 use super::{
-    LibraryEntry, entries_in_role,
+    super::steam_library_entries::{LibraryEntry, entries_in_role},
     install_size::size_text,
     steam_tool_row::{SteamToolRow, ToolRowFromParent},
 };

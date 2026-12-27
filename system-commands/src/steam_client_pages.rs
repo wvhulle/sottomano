@@ -1,5 +1,7 @@
 use sottomano_compositor_model::program_launches::ProgramLaunch;
-use sottomano_system_readings::steam_client_files::steam_log_lines::SteamAppId;
+use sottomano_system_readings::steam_client_files::{
+    steam_collections::SteamCollectionId, steam_log_lines::SteamAppId,
+};
 
 const STEAM_LAUNCHER: &str = "steam";
 
@@ -7,7 +9,6 @@ const STEAM_LAUNCHER: &str = "steam";
 pub enum SteamClientPage {
     Downloads,
     GameDetails(SteamAppId),
-    GameLaunch(SteamAppId),
     ControllerConfiguration(SteamAppId),
 }
 
@@ -18,13 +19,27 @@ impl SteamClientPage {
             SteamClientPage::GameDetails(app_id) => {
                 format!("steam://nav/games/details/{}", app_id.number)
             }
-            SteamClientPage::GameLaunch(app_id) => {
-                format!("steam://rungameid/{}", app_id.number)
-            }
             SteamClientPage::ControllerConfiguration(app_id) => {
                 format!("steam://controllerconfig/{}", app_id.number)
             }
         }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SteamCollectionPage {
+    pub collection_id: SteamCollectionId,
+}
+
+impl From<SteamCollectionPage> for ProgramLaunch {
+    fn from(page: SteamCollectionPage) -> Self {
+        ProgramLaunch::new(
+            STEAM_LAUNCHER,
+            [format!(
+                "steam://open/library/collection/{}",
+                page.collection_id
+            )],
+        )
     }
 }
 

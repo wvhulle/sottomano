@@ -4,6 +4,7 @@ pub mod protondb_compatibility_summary;
 pub mod running_steam_games;
 pub mod steam_app_kinds;
 pub mod steam_app_manifests;
+pub mod steam_collections;
 pub mod steam_content_activity;
 pub mod steam_library_usage;
 pub mod steam_log_lines;

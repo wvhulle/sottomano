@@ -5,14 +5,14 @@ use sottomano_surfaces::{
 };
 use sottomano_toml_config::Config;
 
-use super::{GameActivity, GameRowFromParent, SteamGame};
+use super::{GameRowFromParent, RunningGameActivity, SteamGame};
 
 impl SteamGame {
     #[must_use]
     pub fn card(
         &self,
         config: &Config,
-        activity: GameActivity<'_>,
+        activity: RunningGameActivity<'_>,
         row: &NodeName,
         clock: Clock,
     ) -> Option<HoverCard> {
@@ -38,9 +38,6 @@ impl SteamGame {
             }
             name if *name == self.protondb.name() => {
                 Some(self.protondb.hover_card(config, clock, (), &self.state))
-            }
-            name if *name == self.launch.name() => {
-                Some(self.launch.hover_card(config, clock, (), &self.state))
             }
             name if *name == self.controller_config.name() => Some(
                 self.controller_config

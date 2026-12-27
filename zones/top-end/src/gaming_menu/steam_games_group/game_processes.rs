@@ -2,7 +2,7 @@ use corredo::{
     popovers::{MenuRow, MenuRowContent},
     theming::text_color,
 };
-use iced::{Element, widget::Space};
+use iced::Element;
 use sottomano_panel_nodes::group_indicators::node_tree::{
     CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, PanelItem,
     PanelNode,
@@ -22,7 +22,7 @@ use sottomano_surfaces::{
 };
 use sottomano_toml_config::Config;
 
-use super::{GameActivity, GameRowFromParent};
+use super::{GameRowFromParent, RunningGameActivity};
 
 pub(super) const GAME_PROCESSES_NAME: &str = "Processes";
 
@@ -45,16 +45,16 @@ impl PanelNode for GameProcessesRow {
     ) -> Element<'node, NodeStateMessage> {
         fn value_view<'node>(
             config: &Config,
-            activity: GameActivity<'_>,
+            activity: RunningGameActivity<'_>,
         ) -> Element<'node, NodeStateMessage> {
-            match activity {
-                GameActivity::Running { running_game, .. } => panel_text(
-                    &config.theme.font,
-                    format!("{} processes", running_game.tracked_processes.len()),
-                )
-                .into(),
-                GameActivity::Installed(_) => Space::new().into(),
-            }
+            panel_text(
+                &config.theme.font,
+                format!(
+                    "{} processes",
+                    activity.running_game.tracked_processes.len()
+                ),
+            )
+            .into()
         }
 
         fn icon_view<'node>(config: &Config) -> Element<'node, NodeStateMessage> {
@@ -102,14 +102,8 @@ impl CardedNode for GameProcessesRow {
     ) -> HoverCard {
         let activity = from_parent.activity;
         let sections = 'sections: {
-            let GameActivity::Running {
-                running_game,
-                running_games,
-                ..
-            } = activity
-            else {
-                break 'sections Vec::new();
-            };
+            let running_game = activity.running_game;
+            let running_games = activity.running_games;
             if running_game.tracked_processes.is_empty() {
                 break 'sections Vec::new();
             }
