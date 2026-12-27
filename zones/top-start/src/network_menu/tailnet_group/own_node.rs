@@ -142,7 +142,7 @@ impl PanelNode for OwnNode {
         ) -> Element<'node, NodeStateMessage> {
             NodeValue::from(tailscale).view(config, |tailscale| match tailscale {
                 Tailscale::Running(tailnet) => {
-                    panel_text(&config.theme.font, own_tags_text(tailnet)).into()
+                    panel_text(&config.theme.font, tailnet.own_node.name.as_str()).into()
                 }
                 Tailscale::Stopped | Tailscale::Starting => Space::new().into(),
             })
