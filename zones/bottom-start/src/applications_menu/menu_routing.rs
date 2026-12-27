@@ -4,17 +4,16 @@ use iced::{
     widget::{Column, Row, Space},
 };
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CascadeGroup, DrawPlacement, MenuFocus, NodeAction, NodeStateMessage, PanelNode,
+    CardOffer, CascadeGroup, DrawPlacement, MenuFocus, NodeAction, NodeStateMessage, PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        IndicatorKey,
-        hover_card_body::shown_hover_card::HoverCard,
+        IndicatorKey, hover_card_body::shown_hover_card::HoverCard,
         hover_source_value::HoverReadStage,
-        installed_package_sections::{installed_nix_facts_section, installed_package_section},
     },
+    indicator_group_key::NodeName,
     menu_handles::{menu_pins::GroupMenuPin, node_key::NodeKey},
     shell_theme::{
         engaged_looks::glyph_looks, menu_row_metrics::menu_metrics, status_look::StatusLook,
@@ -47,7 +46,7 @@ pub enum ApplicationsMenuMessage {
 impl ApplicationsMenu {
     fn listed_category_groups(&self) -> impl Iterator<Item = &CategoryGroup> {
         self.category_groups
-            .iter()
+            .values()
             .filter(|group| !group.apps.is_empty())
     }
 
@@ -62,7 +61,7 @@ impl ApplicationsMenu {
             .map(|group| {
                 let category = group.category;
                 group
-                    .view(config, clock, placement, self.category_input(input), ())
+                    .view(self.category_input(input), config, clock, placement)
                     .map(move |message| ApplicationsMenuMessage::Category(category, message))
             })
             .collect()
@@ -84,14 +83,13 @@ impl ApplicationsMenu {
             CascadeGroup::with_rows_when_open(
                 group.state.key.clone(),
                 group.view(
+                    category_input,
                     config,
                     clock,
                     DrawPlacement::GroupRow(layout),
-                    category_input,
-                    (),
                 ),
                 open_submenus,
-                || group.rows_view(config, layout, category_input),
+                || group.rows_view(category_input, config, clock, layout),
             )
             .map(move |message| ApplicationsMenuMessage::Category(category, message))
         });
@@ -116,18 +114,19 @@ impl ApplicationsMenu {
                     )
                     .view(layout, menu_metrics(config)),
                     open_submenus,
-                    || self.frequent_rows(config, layout, input, output),
+                    || self.frequent_rows(input, output, config, clock, layout),
                 )
             });
         category_groups.chain(frequent_group).collect()
     }
 
     fn frequent_rows<'node>(
-        &self,
-        config: &Config,
-        layout: MenuRowLayout,
-        input: ApplicationsFromParent<'_>,
+        &'node self,
+        input: ApplicationsFromParent<'node>,
         output: &str,
+        config: &'node Config,
+        clock: Clock,
+        layout: MenuRowLayout,
     ) -> Vec<MenuItem<'node, ApplicationsMenuMessage>> {
         let category_input = self.category_input(input);
         self.frequent_apps_on(
@@ -135,33 +134,46 @@ impl ApplicationsMenu {
             input.open_app_listing,
             config.app_launcher.maximum_frequent_apps,
         )
-        .filter_map(|app| {
+        .flat_map(|app| {
             let category = app.category;
-            let group = self
-                .category_groups
-                .iter()
-                .find(|group| group.category == category)?;
-            let row = group.named_app_menu_item(&app.app_id, config, layout, category_input)?;
-            Some(row.map(move |message| ApplicationsMenuMessage::Category(category, message)))
+            let group = &self.category_groups[&category];
+            group
+                .indicators
+                .chosen_menu_rows(
+                    [app.app_id.clone()],
+                    category_input,
+                    &group.state,
+                    config,
+                    clock,
+                    layout,
+                )
+                .map(move |row| {
+                    row.map(move |message| ApplicationsMenuMessage::Category(category, message))
+                })
         })
         .collect()
     }
 
     #[must_use]
-    pub fn card(&self, key: &IndicatorKey, config: &Config, clock: Clock) -> Option<HoverCard> {
-        let package_sections = match &self.installed_package.hover_read {
-            HoverReadStage::Reading { source, .. } if source.app_program.app_id == *key.name => {
-                vec![
-                    self.installed_package.section(installed_package_section),
-                    self.package_facts.section(installed_nix_facts_section),
-                ]
-            }
-            HoverReadStage::Reading { .. } | HoverReadStage::Idle => Vec::new(),
-        };
-        self.category_groups
-            .iter()
-            .find(|group| group.state.key == key.group)?
-            .card(&key.name, config, clock, &self.usage, package_sections)
+    pub fn card(
+        &self,
+        key: &IndicatorKey,
+        input: ApplicationsFromParent<'_>,
+        config: &Config,
+        clock: Clock,
+    ) -> Option<HoverCard> {
+        let group = self
+            .category_groups
+            .values()
+            .find(|group| group.state.key == key.group)?;
+        let row = NodeName::Named(key.name.clone());
+        match group
+            .indicators
+            .named_card(&row, self.category_input(input), config, clock)
+        {
+            CardOffer::Card(app_card) => Some(app_card),
+            CardOffer::NoCard => None,
+        }
     }
 
     fn focused_app_program(&self, focus: &MenuFocus) -> Option<AppProgram> {
@@ -170,7 +182,7 @@ impl ApplicationsMenu {
         };
         let app = self
             .category_groups
-            .iter()
+            .values()
             .find(|group| group.state.key == key.group)?
             .apps
             .iter()
@@ -258,19 +270,14 @@ impl PanelNode for ApplicationsMenu {
         _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<ApplicationsMenuMessage> {
         match message {
-            ApplicationsMenuMessage::Category(category, message) => NodeAction::Batch(
-                self.category_groups
-                    .iter_mut()
-                    .filter(|group| group.category == category)
-                    .map(|group| {
-                        group
-                            .update(message.clone(), config, clock, ())
-                            .map(move |message| {
-                                ApplicationsMenuMessage::Category(category, message)
-                            })
-                    })
-                    .collect(),
-            ),
+            ApplicationsMenuMessage::Category(category, message) => {
+                match self.category_groups.get_mut(&category) {
+                    Some(group) => group
+                        .update(message, config)
+                        .map(move |message| ApplicationsMenuMessage::Category(category, message)),
+                    None => NodeAction::None,
+                }
+            }
             ApplicationsMenuMessage::InstalledPackageRead(received) => {
                 self.installed_package.receive(*received, clock);
                 NodeAction::None
@@ -284,18 +291,13 @@ impl PanelNode for ApplicationsMenu {
                     NodeStateMessage::Focus(focus) => self.follow_focused_app(focus, config),
                     _ => NodeAction::None,
                 };
-                let group_actions = self.category_groups.iter_mut().map(|group| {
-                    let category = group.category;
+                let group_actions = self.category_groups.iter_mut().map(|(category, group)| {
+                    let category = *category;
                     group
-                        .update(
-                            CategoryGroupMessage::State(shared.clone()),
-                            config,
-                            clock,
-                            (),
-                        )
+                        .update(CategoryGroupMessage::State(shared.clone()), config)
                         .map(move |message| ApplicationsMenuMessage::Category(category, message))
                 });
-                NodeAction::Batch([followed_app].into_iter().chain(group_actions).collect())
+                [followed_app].into_iter().chain(group_actions).collect()
             }
         }
     }

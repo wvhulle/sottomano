@@ -328,10 +328,7 @@ pub fn group(config: &Config, clock: Clock) -> ShowcasedGroup {
             topic: GroupMenuTopic::Applications,
             position: Position::Bottom,
             families: vec![IndicatorGroupFamily::AppLaunchers],
-            messages: vec![PanelMenusMessage::Shared(NodeStateMessage::Addressed(
-                NodeTarget::Row(pinned_launcher),
-                NodeStateChange::TogglePin,
-            ))],
+            messages: Vec::new(),
         },
         config,
         clock,
@@ -354,6 +351,14 @@ pub fn group(config: &Config, clock: Clock) -> ShowcasedGroup {
         most_used_app_ids: MOST_LAUNCHED_APP_IDS.map(str::to_owned).to_vec(),
         open_windows,
     };
+    let _unsaved_pin = menus.menus.update(
+        PanelMenusMessage::Shared(NodeStateMessage::Addressed(
+            NodeTarget::Row(pinned_launcher),
+            NodeStateChange::TogglePin,
+        )),
+        config,
+        clock,
+    );
     menus.icon_catalog = CATALOG
         .iter()
         .map(|app| app.app_id)

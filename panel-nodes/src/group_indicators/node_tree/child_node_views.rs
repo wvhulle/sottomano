@@ -153,13 +153,34 @@ where
         clock: Clock,
         layout: MenuRowLayout,
     ) -> Vec<MenuItem<'node, Group::Message>> {
-        self.entries
-            .iter()
-            .filter(|(_key, entry)| entry.node.presence(input) == Presence::Listed)
-            .map(|(key, entry)| {
-                entry.menu_item(key.clone(), input, group_state, config, clock, layout)
+        self.chosen_menu_rows(
+            self.entries.keys().cloned(),
+            input,
+            group_state,
+            config,
+            clock,
+            layout,
+        )
+        .collect()
+    }
+
+    pub fn chosen_menu_rows<'node>(
+        &'node self,
+        chosen_keys: impl IntoIterator<Item = Group::ChildKey>,
+        input: Group::ChildInput<'node>,
+        group_state: &'node GroupState,
+        config: &'node Config,
+        clock: Clock,
+        layout: MenuRowLayout,
+    ) -> impl Iterator<Item = MenuItem<'node, Group::Message>> {
+        chosen_keys
+            .into_iter()
+            .map(|key| (self.entries.get(&key), key))
+            .filter_map(move |(entry, key)| {
+                let entry = entry?;
+                (entry.node.presence(input) == Presence::Listed)
+                    .then(|| entry.menu_item(key, input, group_state, config, clock, layout))
             })
-            .collect()
     }
 
     pub fn pinned_items<'node>(

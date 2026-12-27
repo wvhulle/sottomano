@@ -346,9 +346,12 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                     .chain_state
                     .idle_chain(),
             ),
-            GroupMenuTopic::Applications => {
-                menus.bottom_start.applications.card(key, config, clock)
-            }
+            GroupMenuTopic::Applications => menus.bottom_start.applications.card(
+                key,
+                menus.bottom_start.applications_input(&self.icon_catalog),
+                config,
+                clock,
+            ),
             GroupMenuTopic::WindowMenuBar => None,
         }
     }

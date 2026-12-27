@@ -8,7 +8,7 @@ use sottomano_compositor_model::{
 
 use super::desktop_entries::DesktopEntries;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum AppCategory {
     Development,
     Education,

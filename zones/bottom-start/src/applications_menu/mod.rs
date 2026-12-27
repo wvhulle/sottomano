@@ -4,7 +4,7 @@ mod launch_usage;
 pub mod menu_routing;
 mod sqlite_app_launches;
 
-use std::borrow::Cow;
+use std::{borrow::Cow, collections::BTreeMap};
 
 use sottomano_surfaces::{
     hover_cards::hover_source_value::HoverSourceValue,
@@ -20,7 +20,7 @@ use sottomano_system_readings::desktop_windows_apps::{
 
 use self::{
     app_ranking::{AppLaunchUsage, FrequentAppScope, frequent_apps_shown},
-    category_group::{CategoryFromParent, CategoryGroup},
+    category_group::{CategoryGroup, CategoryInput},
 };
 use crate::settings_menu::launcher_settings_group::launcher_options::{
     CategoryAppOrder, OpenAppListing,
@@ -36,7 +36,7 @@ pub struct ApplicationsFromParent<'parent> {
 }
 
 pub struct ApplicationsMenu {
-    pub category_groups: Vec<CategoryGroup>,
+    pub category_groups: BTreeMap<AppCategory, CategoryGroup>,
     launch_tracker: LaunchTracker,
     pub usage: AppLaunchUsage,
     pub installed_package: HoverSourceValue<InstalledAppPackageSource>,
@@ -61,7 +61,7 @@ impl Default for ApplicationsMenu {
                 AppCategory::Other,
             ]
             .into_iter()
-            .map(CategoryGroup::from)
+            .map(|category| (category, CategoryGroup::from(category)))
             .collect(),
             launch_tracker: LaunchTracker::default(),
             usage: AppLaunchUsage::default(),
@@ -81,19 +81,23 @@ impl ApplicationsMenu {
     }
 
     pub fn adopt_catalog(&mut self, catalog: &[LaunchableApp]) {
-        self.category_groups.iter_mut().for_each(|group| {
-            group.apps = catalog
-                .iter()
-                .filter(|app| app.category == group.category)
-                .cloned()
-                .collect();
-        });
+        self.category_groups
+            .iter_mut()
+            .for_each(|(category, group)| {
+                group.adopt_apps(
+                    catalog
+                        .iter()
+                        .filter(|app| app.category == *category)
+                        .cloned()
+                        .collect(),
+                );
+            });
     }
 
     #[must_use]
     pub fn app_ids(&self) -> Vec<String> {
         self.category_groups
-            .iter()
+            .values()
             .flat_map(|group| group.apps.iter().map(|app| app.app_id.clone()))
             .collect()
     }
@@ -101,8 +105,10 @@ impl ApplicationsMenu {
     fn category_input<'menu>(
         &'menu self,
         input: ApplicationsFromParent<'menu>,
-    ) -> CategoryFromParent<'menu> {
-        CategoryFromParent {
+    ) -> CategoryInput<'menu> {
+        CategoryInput {
+            installed_package: &self.installed_package,
+            package_facts: &self.package_facts,
             usage: &self.usage,
             category_app_order: input.category_app_order,
             icon_catalog: input.icon_catalog,

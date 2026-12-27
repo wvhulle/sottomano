@@ -1,15 +1,22 @@
-use std::{borrow::Cow, iter};
+use std::{
+    collections::BTreeMap,
+    convert::Infallible,
+    fmt::{self, Display, Formatter},
+    ops::Index,
+};
 
 use corredo::{
-    popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowLayout},
-    press_actions::MouseGesture,
+    popovers::ControlledValue,
+    press_actions::{MouseGesture, PressAction},
     theming::primary_color,
 };
 use iced::Element;
 use sottomano_compositor_model::compositor_ids::WindowId;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    GestureResponse, GroupState, IndicatorState, NodeGesture, NodeGestures, NodeStateMessage,
-    PanelItem,
+    GestureResponse, IndicatorNode, IndicatorState, NodeGestures, Presence, PressStates,
+    SectionNode,
+    panel_node::PanelNode,
+    press_states::{PressNode, PressOffer},
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -18,60 +25,62 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Section, SectionBody, dictionary_table, shown_hover_card::HoverCard},
+        hover_card_body::{Section, SectionBody, dictionary_table},
+        hover_source_value::HoverReadStage,
+        installed_package_sections::{installed_nix_facts_section, installed_package_section},
         value_cells::LabeledValue,
     },
-    icon_catalog::drawable_icon_catalog::{IconCatalog, ShownIcon},
-    shell_theme::{engaged_looks::shown_icon_looks, menu_row_metrics::menu_metrics},
 };
 use sottomano_system_readings::{
-    ShellSource,
-    desktop_windows_apps::desktop_entry_app_catalog::{
-        AppDescription, LaunchSurface, LaunchableApp, OpenAppWindows,
+    ShellSource, Source,
+    desktop_windows_apps::{
+        desktop_entry_app_catalog::{AppDescription, LaunchSurface, LaunchableApp, OpenAppWindows},
+        installed_app_package::InstalledAppPackageSource,
+        nix_package_facts::NixPackageFactsSource,
     },
     theme_icons::icon_requests::app_icon_request,
 };
 use sottomano_toml_config::Config;
 
+use super::{CategoryGroup, CategoryInput};
+
 #[derive(Debug, Clone)]
 pub enum LauncherAppMessage {
     Launch,
     JumpToWindow(WindowId),
-    State(NodeStateMessage),
 }
 
-impl From<NodeStateMessage> for LauncherAppMessage {
-    fn from(message: NodeStateMessage) -> Self {
-        LauncherAppMessage::State(message)
-    }
-}
-
-pub enum AppWindowsShown<'group> {
+enum AppWindowsShown<'group> {
     Open(&'group OpenAppWindows),
     NoneOpen,
 }
 
-pub struct AppLauncherIndicator<'group> {
-    pub state: IndicatorState,
-    pub app: &'group LaunchableApp,
-    pub open_windows: AppWindowsShown<'group>,
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum AppWindowPresence {
+    NoneOpen,
+    Open,
 }
 
-impl ShellSource for AppLauncherIndicator<'_> {}
+struct ShownDesktopEntry<'group> {
+    app: &'group LaunchableApp,
+    open_windows: AppWindowsShown<'group>,
+}
+
+impl ShellSource for ShownDesktopEntry<'_> {}
 
 fn desktop_entry_body(
-    indicator: &AppLauncherIndicator<'_>,
+    entry: &ShownDesktopEntry<'_>,
     _config: &Config,
     _clock: Clock,
 ) -> SectionBody {
-    let app = indicator.app;
+    let app = entry.app;
     let description_row = match &app.description {
         AppDescription::Described(description) => {
             vec![LabeledValue::new("Description", description.clone())]
         }
         AppDescription::Undescribed => Vec::new(),
     };
-    let open_windows_row = match indicator.open_windows {
+    let open_windows_row = match entry.open_windows {
         AppWindowsShown::Open(open_windows) => vec![LabeledValue::new(
             "Open windows",
             open_windows.window_count.to_string(),
@@ -91,95 +100,201 @@ fn desktop_entry_body(
     ))
 }
 
-impl AppLauncherIndicator<'_> {
-    fn gestures<'node>(&self) -> NodeGestures<'node, LauncherAppMessage> {
-        let launch = NodeGesture {
-            gesture: MouseGesture::LeftClick,
-            does: Cow::Borrowed("launch the app"),
-            response: GestureResponse::Sends(LauncherAppMessage::Launch),
-        };
-        let jump_to_window = match self.open_windows {
-            AppWindowsShown::Open(open_windows) => vec![NodeGesture {
-                gesture: MouseGesture::RightClick,
-                does: Cow::Borrowed("focus its latest window"),
-                response: GestureResponse::Sends(LauncherAppMessage::JumpToWindow(
-                    open_windows.latest_focused_window,
-                )),
-            }],
-            AppWindowsShown::NoneOpen => Vec::new(),
-        };
-        NodeGestures {
-            gestures: iter::once(launch).chain(jump_to_window).collect(),
+pub struct AppLauncher {
+    pub app: LaunchableApp,
+    pub sections: BTreeMap<AppLauncherSection, SectionNode<AppLauncher>>,
+    pub press_states: PressStates<AppLauncher, AppWindowPresence>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum AppLauncherSection {
+    DesktopEntry,
+    InstalledPackage,
+    PackageFacts,
+}
+
+fn launch_press() -> PressNode<AppLauncher, AppWindowPresence> {
+    PressNode {
+        gesture: MouseGesture::LeftClick,
+        does: "launch the app",
+        respond: |_node, _windows, _input, _config| {
+            GestureResponse::Sends(LauncherAppMessage::Launch)
+        },
+    }
+}
+
+fn focus_press() -> PressNode<AppLauncher, AppWindowPresence> {
+    PressNode {
+        gesture: MouseGesture::RightClick,
+        does: "focus its latest window",
+        respond: |node: &AppLauncher, _windows, input, _config| {
+            GestureResponse::Sends(match node.open_windows(input) {
+                AppWindowsShown::Open(open_windows) => {
+                    LauncherAppMessage::JumpToWindow(open_windows.latest_focused_window)
+                }
+                AppWindowsShown::NoneOpen => LauncherAppMessage::Launch,
+            })
+        },
+    }
+}
+
+impl From<LaunchableApp> for AppLauncher {
+    fn from(app: LaunchableApp) -> Self {
+        Self {
+            app,
+            sections: BTreeMap::from([
+                (
+                    AppLauncherSection::DesktopEntry,
+                    SectionNode::<AppLauncher>::listed(
+                        "Desktop entry",
+                        |node, input, config, clock| {
+                            Section::shell(
+                                "Desktop entry",
+                                &ShownDesktopEntry {
+                                    app: &node.app,
+                                    open_windows: node.open_windows(input),
+                                },
+                                config,
+                                clock,
+                                desktop_entry_body,
+                            )
+                        },
+                    ),
+                ),
+                (
+                    AppLauncherSection::InstalledPackage,
+                    SectionNode::<AppLauncher> {
+                        title: InstalledAppPackageSource::NAME,
+                        presence: AppLauncher::package_presence,
+                        draw: |_node, input, _config, _clock| {
+                            input.installed_package.section(installed_package_section)
+                        },
+                    },
+                ),
+                (
+                    AppLauncherSection::PackageFacts,
+                    SectionNode::<AppLauncher> {
+                        title: NixPackageFactsSource::NAME,
+                        presence: AppLauncher::package_presence,
+                        draw: |_node, input, _config, _clock| {
+                            input.package_facts.section(installed_nix_facts_section)
+                        },
+                    },
+                ),
+            ]),
+            press_states: PressStates {
+                current: |node, input| {
+                    PressOffer::Offered(match node.open_windows(input) {
+                        AppWindowsShown::Open(_) => AppWindowPresence::Open,
+                        AppWindowsShown::NoneOpen => AppWindowPresence::NoneOpen,
+                    })
+                },
+                presses: BTreeMap::from([
+                    (AppWindowPresence::NoneOpen, vec![launch_press()]),
+                    (AppWindowPresence::Open, vec![launch_press(), focus_press()]),
+                ]),
+            },
+        }
+    }
+}
+
+impl AppLauncher {
+    fn open_windows<'node>(&self, input: CategoryInput<'node>) -> AppWindowsShown<'node> {
+        match input.usage.open_windows.get(&self.app.app_id) {
+            Some(open_windows) => AppWindowsShown::Open(open_windows),
+            None => AppWindowsShown::NoneOpen,
         }
     }
 
-    fn shown_icon(&self, icon_catalog: &IconCatalog, config: &Config) -> ShownIcon {
-        icon_catalog
+    fn package_presence(&self, input: CategoryInput<'_>) -> Presence {
+        match &input.installed_package.hover_read {
+            HoverReadStage::Reading { source, .. }
+                if source.app_program.app_id == self.app.app_id =>
+            {
+                Presence::Listed
+            }
+            HoverReadStage::Reading { .. } | HoverReadStage::Idle => Presence::Unlisted,
+        }
+    }
+}
+
+impl Display for AppLauncher {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(&self.app.name)
+    }
+}
+
+impl Index<AppLauncherSection> for AppLauncher {
+    type Output = SectionNode<AppLauncher>;
+
+    fn index(&self, section: AppLauncherSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for AppLauncher {
+    type ChildKey = AppLauncherSection;
+    type Child = SectionNode<AppLauncher>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = CategoryInput<'parent>;
+    type Message = LauncherAppMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = AppLauncherSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<CategoryGroup> for AppLauncher {
+    fn icon<'node>(
+        &'node self,
+        input: CategoryInput<'node>,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> Element<'node, LauncherAppMessage> {
+        input
+            .icon_catalog
             .drawable_icon(&app_icon_request(&self.app.app_id))
             .shown(config)
+            .view(config.theme.font.icon_size_px)
     }
-
-    #[must_use]
-    pub fn menu_item<'node>(
-        &self,
-        config: &Config,
-        layout: MenuRowLayout,
-        icon_catalog: &IconCatalog,
-        group: &GroupState,
-    ) -> MenuItem<'node, LauncherAppMessage> {
-        let icon_size_px = config.theme.font.icon_size_px;
-        let content = MenuRowContent::new(self.app.name.clone()).icon(shown_icon_looks(
-            self.shown_icon(icon_catalog, config),
-            icon_size_px,
-        ));
-        let content = match self.open_windows {
-            AppWindowsShown::Open(open_windows) => content.value(glyph_button(
+    fn value<'node>(
+        &'node self,
+        input: CategoryInput<'node>,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> ControlledValue<'node, LauncherAppMessage> {
+        match self.open_windows(input) {
+            AppWindowsShown::Open(open_windows) => ControlledValue::Uncontrolled(glyph_button(
                 Phosphor::ArrowSquareOut(Weight::Regular),
-                icon_size_px,
+                config.theme.font.icon_size_px,
                 primary_color,
                 LauncherAppMessage::JumpToWindow(open_windows.latest_focused_window),
             )),
-            AppWindowsShown::NoneOpen => content,
-        };
-        let row = self
-            .gestures()
-            .menu_row(MenuRow::new(content.toggles(self.state.toggles(config))))
-            .view(layout, menu_metrics(config));
-        self.state.menu_item(row, group)
+            AppWindowsShown::NoneOpen => ControlledValue::Absent,
+        }
     }
 
-    #[must_use]
-    pub fn panel_item<'node>(
-        &self,
-        config: &Config,
-        icon_catalog: &IconCatalog,
-        group: &GroupState,
-    ) -> Element<'node, LauncherAppMessage> {
-        PanelItem::new(
-            self.shown_icon(icon_catalog, config)
-                .view(config.theme.font.icon_size_px),
-        )
-        .pressed_by(self.gestures())
-        .view(&self.state, group, config)
-    }
-
-    #[must_use]
-    pub fn hover_card(
-        &self,
-        config: &Config,
+    fn pinned_view<'node>(
+        &'node self,
+        input: CategoryInput<'node>,
+        state: &IndicatorState,
+        config: &'node Config,
         clock: Clock,
-        package_sections: Vec<Section>,
-    ) -> HoverCard {
-        self.gestures().hover_card(
-            [Section::shell(
-                "Desktop entry",
-                self,
-                config,
-                clock,
-                desktop_entry_body,
-            )]
-            .into_iter()
-            .chain(package_sections),
-        )
+    ) -> Element<'node, LauncherAppMessage> {
+        self.icon(input, state, config, clock)
+    }
+
+    fn gestures<'node>(
+        &'node self,
+        input: CategoryInput<'node>,
+        config: &'node Config,
+    ) -> NodeGestures<'node, LauncherAppMessage> {
+        self.press_states.offered(self, input, config)
+    }
+
+    fn press_actions(&self) -> Vec<PressAction> {
+        self.press_states.press_actions()
     }
 }

@@ -1,22 +1,23 @@
 pub mod app_launcher_indicator;
 
-use std::{borrow::Cow, collections::BTreeSet};
+use std::{
+    borrow::Cow,
+    fmt::{self, Display, Formatter},
+    ops::Index,
+};
 
 use corredo::{
-    popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowLayout},
+    popovers::{MenuItem, MenuRowLayout},
     theming::text_color,
 };
-use iced::{Alignment, Element, widget::Row};
+use iced::Element;
 use sottomano_compositor_model::compositor_requests::CompositorRequest;
 use sottomano_panel_nodes::{
-    group_indicators::{
-        node_tree::{
-            DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, NodeTarget,
-            PanelItem, PanelNode, PinState,
-        },
-        row_selection::RowSelection,
+    group_indicators::node_tree::{
+        ChildEntry, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
+        HeadlineValue, KeyedChildEvent, NodeAction, NodeGestures, NodeStateMessage,
+        panel_node::PanelNode,
     },
-    group_menus::group_menu_state::sqlite_panel_pins::{StoredGroupInstance, StoredIndicatorName},
     menu_update::ShellRequest,
 };
 use sottomano_surfaces::{
@@ -25,21 +26,18 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::hover_card_body::{Section, shown_hover_card::HoverCard},
+    hover_cards::hover_source_value::HoverSourceValue,
     icon_catalog::drawable_icon_catalog::IconCatalog,
-    indicator_group_key::{
-        IndicatorGroupFamily, IndicatorGroupInstance, IndicatorGroupKey, NodeName,
-    },
-    shell_theme::{
-        engaged_looks::glyph_looks, menu_row_metrics::menu_metrics, status_look::StatusLook,
-    },
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupInstance, IndicatorGroupKey},
 };
-use sottomano_system_readings::desktop_windows_apps::desktop_entry_app_catalog::{
-    AppCategory, LaunchSurface, LaunchableApp,
+use sottomano_system_readings::desktop_windows_apps::{
+    desktop_entry_app_catalog::{AppCategory, LaunchSurface, LaunchableApp},
+    installed_app_package::InstalledAppPackageSource,
+    nix_package_facts::NixPackageFactsSource,
 };
 use sottomano_toml_config::Config;
 
-use self::app_launcher_indicator::{AppLauncherIndicator, AppWindowsShown, LauncherAppMessage};
+use self::app_launcher_indicator::{AppLauncher, LauncherAppMessage};
 use super::app_ranking::{AppLaunchUsage, apps_in_order};
 use crate::settings_menu::launcher_settings_group::launcher_options::CategoryAppOrder;
 
@@ -70,8 +68,30 @@ fn launch_request(app: &LaunchableApp, config: &Config) -> CompositorRequest {
 
 #[derive(Debug, Clone)]
 pub enum CategoryGroupMessage {
-    App(String, LauncherAppMessage),
+    Indicator(KeyedChildEvent<String, LauncherAppMessage>),
     State(NodeStateMessage),
+}
+
+#[derive(Clone, Copy)]
+pub struct CategoryInput<'parent> {
+    pub usage: &'parent AppLaunchUsage,
+    pub category_app_order: CategoryAppOrder,
+    pub icon_catalog: &'parent IconCatalog,
+    pub installed_package: &'parent HoverSourceValue<InstalledAppPackageSource>,
+    pub package_facts: &'parent HoverSourceValue<NixPackageFactsSource>,
+}
+
+pub struct CategoryGroup {
+    pub category: AppCategory,
+    pub state: GroupState,
+    pub apps: Vec<LaunchableApp>,
+    pub indicators: ChildNodes<CategoryGroup>,
+}
+
+impl From<KeyedChildEvent<String, LauncherAppMessage>> for CategoryGroupMessage {
+    fn from(event: KeyedChildEvent<String, LauncherAppMessage>) -> Self {
+        CategoryGroupMessage::Indicator(event)
+    }
 }
 
 impl From<NodeStateMessage> for CategoryGroupMessage {
@@ -80,18 +100,30 @@ impl From<NodeStateMessage> for CategoryGroupMessage {
     }
 }
 
-#[derive(Clone, Copy)]
-pub struct CategoryFromParent<'parent> {
-    pub usage: &'parent AppLaunchUsage,
-    pub category_app_order: CategoryAppOrder,
-    pub icon_catalog: &'parent IconCatalog,
+impl Index<String> for CategoryGroup {
+    type Output = ChildEntry<CategoryGroup>;
+
+    fn index(&self, key: String) -> &Self::Output {
+        &self.indicators[key]
+    }
 }
 
-pub struct CategoryGroup {
-    pub category: AppCategory,
-    pub state: GroupState,
-    pub apps: Vec<LaunchableApp>,
-    pub pinned: BTreeSet<String>,
+impl PanelNode for CategoryGroup {
+    type ChildKey = String;
+    type Child = ChildEntry<CategoryGroup>;
+    type ChildMessage = LauncherAppMessage;
+    type ChildInput<'parent> = CategoryInput<'parent>;
+    type Message = CategoryGroupMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = String> {
+        self.indicators.entries.keys().cloned()
+    }
+}
+
+impl Display for CategoryGroup {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(self.category.title())
+    }
 }
 
 impl From<AppCategory> for CategoryGroup {
@@ -103,228 +135,101 @@ impl From<AppCategory> for CategoryGroup {
                 instance: IndicatorGroupInstance::Durable(Cow::Borrowed(category.stored_name())),
             }),
             apps: Vec::new(),
-            pinned: BTreeSet::new(),
+            indicators: ChildNodes::default(),
         }
     }
 }
 
 impl CategoryGroup {
-    fn app_state(&self, app_id: &str) -> IndicatorState {
-        IndicatorState {
-            pin: if self.pinned.contains(app_id) {
-                PinState::Pinned
-            } else {
-                PinState::Unpinned
-            },
-            ..IndicatorState::from(
-                self.state
-                    .row_key(&NodeName::Named(Cow::Owned(app_id.to_owned()))),
-            )
-        }
-    }
-
-    fn indicator<'group>(
-        &'group self,
-        app: &'group LaunchableApp,
-        usage: &'group AppLaunchUsage,
-    ) -> AppLauncherIndicator<'group> {
-        AppLauncherIndicator {
-            state: self.app_state(&app.app_id),
-            app,
-            open_windows: match usage.open_windows.get(&app.app_id) {
-                Some(open_windows) => AppWindowsShown::Open(open_windows),
-                None => AppWindowsShown::NoneOpen,
-            },
-        }
-    }
-
-    fn app_menu_item<'node>(
-        &self,
-        app: &LaunchableApp,
-        config: &Config,
-        layout: MenuRowLayout,
-        input: CategoryFromParent<'_>,
-    ) -> MenuItem<'node, CategoryGroupMessage> {
-        let app_id = app.app_id.clone();
-        self.indicator(app, input.usage)
-            .menu_item(config, layout, input.icon_catalog, &self.state)
-            .map(move |message| CategoryGroupMessage::App(app_id.clone(), message))
+    pub fn adopt_apps(&mut self, apps: Vec<LaunchableApp>) {
+        self.indicators
+            .entries
+            .retain(|app_id, _entry| apps.iter().any(|app| app.app_id == *app_id));
+        apps.iter().for_each(|app| {
+            self.indicators.renew_quiet(
+                &self.state,
+                app.app_id.clone(),
+                AppLauncher::from(app.clone()),
+            );
+        });
+        self.apps = apps;
     }
 
     #[must_use]
     pub fn rows_view<'node>(
-        &self,
-        config: &Config,
+        &'node self,
+        input: CategoryInput<'node>,
+        config: &'node Config,
+        clock: Clock,
         layout: MenuRowLayout,
-        input: CategoryFromParent<'_>,
     ) -> Vec<MenuItem<'node, CategoryGroupMessage>> {
-        apps_in_order(
+        let ordered_apps = apps_in_order(
             &self.apps,
             input.category_app_order,
             &input.usage.most_used_app_ids,
         )
         .into_iter()
-        .map(|app| self.app_menu_item(app, config, layout, input))
-        .collect()
-    }
-
-    #[must_use]
-    pub fn named_app_menu_item<'node>(
-        &self,
-        app_id: &str,
-        config: &Config,
-        layout: MenuRowLayout,
-        input: CategoryFromParent<'_>,
-    ) -> Option<MenuItem<'node, CategoryGroupMessage>> {
-        let app = self.apps.iter().find(|app| app.app_id == app_id)?;
-        Some(self.app_menu_item(app, config, layout, input))
-    }
-
-    #[must_use]
-    pub fn card(
-        &self,
-        app_id: &str,
-        config: &Config,
-        clock: Clock,
-        usage: &AppLaunchUsage,
-        package_sections: Vec<Section>,
-    ) -> Option<HoverCard> {
-        let app = self.apps.iter().find(|app| app.app_id == app_id)?;
-        Some(
-            self.indicator(app, usage)
-                .hover_card(config, clock, package_sections),
-        )
-    }
-
-    fn pinned_app_views<'node>(
-        &self,
-        config: &Config,
-        input: CategoryFromParent<'_>,
-    ) -> Vec<Element<'node, CategoryGroupMessage>> {
-        self.apps
-            .iter()
-            .map(|app| self.indicator(app, input.usage))
-            .filter(|indicator| {
-                RowSelection::Pinned.admits(indicator.state.effective_pin(&self.state))
-            })
-            .map(|indicator| {
-                let app_id = indicator.app.app_id.clone();
-                indicator
-                    .panel_item(config, input.icon_catalog, &self.state)
-                    .map(move |message| CategoryGroupMessage::App(app_id.clone(), message))
-            })
+        .map(|app| app.app_id.clone());
+        self.indicators
+            .chosen_menu_rows(ordered_apps, input, &self.state, config, clock, layout)
             .collect()
     }
 
-    fn update_app_state(
-        &mut self,
-        app_id: String,
-        message: NodeStateMessage,
-    ) -> NodeAction<CategoryGroupMessage> {
-        let mut app_state = self.app_state(&app_id);
-        let action = app_state.update(message, &self.state);
-        match app_state.pin {
-            PinState::Pinned => {
-                self.pinned.insert(app_id);
-            }
-            PinState::Unpinned => {
-                self.pinned.remove(&app_id);
-            }
-        }
-        action
-    }
-}
-
-impl PanelNode for CategoryGroup {
-    type Message = CategoryGroupMessage;
-    type FromParent<'parent> = CategoryFromParent<'parent>;
-    type ParentState<'parent> = ();
-
-    fn view<'node>(
+    #[must_use]
+    pub fn view<'node>(
         &'node self,
+        input: CategoryInput<'node>,
         config: &'node Config,
-        _clock: Clock,
+        clock: Clock,
         placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, CategoryGroupMessage> {
-        let icon_size_px = config.theme.font.icon_size_px;
-        let glyph = IconGlyph::from(category_glyph(self.category));
-        match placement {
-            DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.category.title())
-                    .icon(glyph_looks(glyph, StatusLook::default(), icon_size_px))
-                    .toggles(self.state.toggles(config, [])),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => {
-                let headline = (self.state.pin == PinState::Pinned).then(|| {
-                    PanelItem::new(glyph.view(icon_size_px, text_color))
-                        .group_view(&self.state, config)
-                });
-                Row::with_children(
-                    headline
-                        .into_iter()
-                        .chain(self.pinned_app_views(config, from_parent)),
-                )
-                .align_y(Alignment::Center)
-                .into()
-            }
-            DrawPlacement::Handle(_) => glyph.view(icon_size_px, text_color),
-        }
+        self.indicators.group_view(
+            GroupHeadline {
+                title: self.to_string(),
+                icon: IconGlyph::from(category_glyph(self.category))
+                    .view(config.theme.font.icon_size_px, text_color),
+                value: HeadlineValue::Absent,
+                gestures: NodeGestures::default(),
+            },
+            input,
+            &self.state,
+            config,
+            clock,
+            placement,
+        )
     }
 
-    fn update(
+    pub fn update(
         &mut self,
         message: CategoryGroupMessage,
         config: &Config,
-        _clock: Clock,
-        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<CategoryGroupMessage> {
         match message {
-            CategoryGroupMessage::App(app_id, LauncherAppMessage::Launch) => {
-                match self.apps.iter().find(|app| app.app_id == app_id) {
-                    Some(app) => NodeAction::Batch(vec![
-                        NodeAction::Shell(ShellRequest::DismissMenu),
-                        NodeAction::Shell(ShellRequest::Compositor(launch_request(app, config))),
-                    ]),
-                    None => NodeAction::None,
+            CategoryGroupMessage::Indicator(KeyedChildEvent { key, event }) => match event {
+                ChildEvent::Node(LauncherAppMessage::Launch) => {
+                    match self.apps.iter().find(|app| app.app_id == key) {
+                        Some(app) => dismissed_menu_for(launch_request(app, config)),
+                        None => NodeAction::None,
+                    }
                 }
+                ChildEvent::Node(LauncherAppMessage::JumpToWindow(window)) => {
+                    dismissed_menu_for(CompositorRequest::FocusWindow(window))
+                }
+                ChildEvent::State(message) => {
+                    self.indicators
+                        .child_state_changed(key, message, &self.state)
+                }
+            },
+            CategoryGroupMessage::State(message) => {
+                self.indicators.state_changed(message, &mut self.state)
             }
-            CategoryGroupMessage::App(_, LauncherAppMessage::JumpToWindow(window)) => {
-                NodeAction::Batch(vec![
-                    NodeAction::Shell(ShellRequest::DismissMenu),
-                    NodeAction::Shell(ShellRequest::Compositor(CompositorRequest::FocusWindow(
-                        window,
-                    ))),
-                ])
-            }
-            CategoryGroupMessage::App(app_id, LauncherAppMessage::State(message)) => {
-                self.update_app_state(app_id, message)
-            }
-            CategoryGroupMessage::State(NodeStateMessage::Addressed(
-                NodeTarget::Row(key),
-                change,
-            )) if key.group == self.state.key => {
-                self.update_app_state(key.name.into_owned(), NodeStateMessage::Change(change))
-            }
-            CategoryGroupMessage::State(NodeStateMessage::Restore(stored)) => {
-                let own_instance = StoredGroupInstance::from(&self.state.key.instance);
-                self.pinned = stored
-                    .pins
-                    .iter()
-                    .filter(|pin| {
-                        pin.group_family == self.state.key.family
-                            && pin.group_instance == own_instance
-                    })
-                    .filter_map(|pin| match &pin.indicator_name {
-                        StoredIndicatorName::Indicator(app_id) => Some(app_id.clone()),
-                        StoredIndicatorName::WholeGroup => None,
-                    })
-                    .collect();
-                self.state.update(NodeStateMessage::Restore(stored))
-            }
-            CategoryGroupMessage::State(message) => self.state.update(message),
         }
     }
+}
+
+fn dismissed_menu_for(request: CompositorRequest) -> NodeAction<CategoryGroupMessage> {
+    [ShellRequest::DismissMenu, ShellRequest::Compositor(request)]
+        .into_iter()
+        .map(NodeAction::Shell)
+        .collect()
 }
