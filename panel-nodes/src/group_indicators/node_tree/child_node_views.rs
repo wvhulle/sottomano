@@ -12,8 +12,8 @@ use sottomano_surfaces::{
 use sottomano_toml_config::Config;
 
 use super::{
-    CardOffer, ChildEvent, DrawPlacement, GroupState, KeyedChildEvent, NodeStateMessage, PanelItem,
-    PinState, Presence,
+    CardOffer, ChildEvent, DrawPlacement, GroupState, KeyedChildEvent, NodeGestures,
+    NodeStateMessage, PanelItem, PinState, Presence,
     child_nodes::{ChildEntry, ChildNodes},
     panel_node::PanelNode,
 };
@@ -22,6 +22,7 @@ pub struct GroupHeadline<'node, Message> {
     pub title: String,
     pub icon: Element<'node, Message>,
     pub value: HeadlineValue<'node, Message>,
+    pub gestures: NodeGestures<'node, Message>,
 }
 
 pub enum HeadlineValue<'node, Message> {
@@ -188,22 +189,33 @@ where
         clock: Clock,
         placement: DrawPlacement,
     ) -> Element<'node, Group::Message> {
-        let GroupHeadline { title, icon, value } = headline;
+        let GroupHeadline {
+            title,
+            icon,
+            value,
+            gestures,
+        } = headline;
         match placement {
             DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => {
                 let content = MenuRowContent::new(title)
                     .glyph(icon)
                     .toggles(group_state.toggles(config, self.toasting_states()));
-                MenuRow::new(match value {
+                let row = MenuRow::new(match value {
                     HeadlineValue::Absent => content,
                     HeadlineValue::Shown(value) => content.value(value),
-                })
-                .view(layout, menu_metrics(config))
+                });
+                let row = if gestures.gestures.is_empty() {
+                    row
+                } else {
+                    gestures.menu_row(row)
+                };
+                row.view(layout, menu_metrics(config))
             }
             DrawPlacement::PanelItem => Row::with_children(
                 (group_state.pin == PinState::Pinned)
                     .then(|| {
                         PanelItem::new(headline_handle(icon, value, config))
+                            .pressed_by(gestures)
                             .group_view(group_state, config)
                     })
                     .into_iter()
@@ -211,7 +223,10 @@ where
             )
             .align_y(Alignment::Center)
             .into(),
-            DrawPlacement::Handle(_) => headline_handle(icon, value, config),
+            DrawPlacement::Handle(_) if gestures.gestures.is_empty() => {
+                headline_handle(icon, value, config)
+            }
+            DrawPlacement::Handle(_) => gestures.panel_item(headline_handle(icon, value, config)),
         }
     }
 

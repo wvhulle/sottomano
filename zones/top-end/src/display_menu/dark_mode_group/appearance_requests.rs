@@ -54,7 +54,7 @@ impl DarkModeGroup {
             AutoSwitchState::On => AutoSwitchArming::Armed,
             AutoSwitchState::Off => AutoSwitchArming::Disarmed,
         };
-        let schedule = &mut self.auto_switch.schedule;
+        let schedule = &mut self.readings.auto_switch;
         if schedule.saved_schedule.auto_switch_arming == wanted_arming {
             return NodeAction::None;
         }
@@ -74,11 +74,11 @@ impl DarkModeGroup {
     }
 
     pub(super) fn appearance_status(&self, clock: Clock) -> AppearanceStatus {
-        let schedule = &self.auto_switch.schedule;
+        let schedule = &self.readings.auto_switch;
         AppearanceStatus {
             scheme: self
+                .readings
                 .color_mode
-                .mode_toggle
                 .sample
                 .get()
                 .map_or(SchemeReading::Unread, |dark_mode| {

@@ -3,7 +3,9 @@ use iced::{Task, task};
 use sottomano_surfaces::background_runtime::clock::Clock;
 use tokio::time::sleep;
 
-use super::{DarkModeGroup, DarkModeMessage, SWITCH_TIMER_MARGIN, auto_switch::ScheduleStatus};
+use super::{
+    DarkModeGroup, DarkModeMessage, SWITCH_TIMER_MARGIN, auto_switch_schedule::ScheduleStatus,
+};
 
 pub(super) enum SwitchTimer {
     Unarmed,
@@ -17,7 +19,7 @@ pub(super) struct ArmedSwitch {
 
 impl DarkModeGroup {
     fn upcoming_switch(&self, clock: Clock) -> Option<DateTime<Utc>> {
-        match self.auto_switch.schedule.status_at(clock.utc()) {
+        match self.readings.auto_switch.status_at(clock.utc()) {
             ScheduleStatus::Following { upcoming, .. } => Some(upcoming.switch_time),
             ScheduleStatus::Disarmed
             | ScheduleStatus::AwaitingLocationFix

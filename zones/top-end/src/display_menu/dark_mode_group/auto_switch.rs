@@ -1,338 +1,182 @@
-use std::borrow::Cow;
+use std::{
+    collections::BTreeMap,
+    convert::Infallible,
+    fmt::{self, Display, Formatter},
+    ops::Index,
+};
 
-use chrono::{DateTime, Utc};
-use corredo::{
-    popovers::{ControlledValue, MenuRow, MenuRowContent},
-    press_actions::MouseGesture,
-};
-use iced::{
-    Alignment, Element,
-    widget::{Space, row},
-};
-use situo_location_proxy::GeoCoordinates;
-use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction,
-    NodeGesture, NodeGestures, NodeStateMessage, PanelItem, PanelNode,
+use corredo::{popovers::ControlledValue, press_actions::PressAction};
+use iced::{Element, widget::Space};
+use sottomano_panel_nodes::group_indicators::{
+    node_tree::{
+        GestureResponse, IndicatorNode, IndicatorState, NodeGestures, PowerGlyph, Presence,
+        PressStates, SectionNode,
+        panel_node::PanelNode,
+        press_states::{PressOffer, SwitchPressTexts},
+    },
+    toggle_control::SwitchPosition,
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::logged_failure_task, clock::Clock},
+    background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
-    hover_cards::{
-        hover_card_body::{Section, SectionBody, dictionary_table, shown_hover_card::HoverCard},
-        value_cells::{LabeledValue, ValueCell},
-    },
-    indicator_group_key::NodeName,
-    localized_text::{localized_durations::duration_text, localized_time::LocalizedTimeFormat},
-    shell_theme::{
-        engaged_looks::status_glyph, menu_row_metrics::menu_metrics, status_look::StatusLook,
-        themed_text::panel_text,
-    },
-};
-use sottomano_system_readings::{
-    ShellSource,
-    screen_brightness_color::solar_switch_schedule::{
-        ColorMode, ModeSwitch, SolarSwitchSchedule, SunEventOffsets, SunOutlook,
-    },
+    hover_cards::hover_card_body::Section,
+    localized_text::localized_durations::duration_text,
+    shell_theme::{engaged_looks::status_glyph, status_look::StatusLook, themed_text::panel_text},
 };
 use sottomano_toml_config::Config;
 
-use super::sqlite_dark_mode_schedule::{self, AutoSwitchArming, DarkModeSchedule};
+use super::{
+    DarkModeGroup, DarkModeIndicatorMessage, DarkModeInput,
+    auto_switch_schedule::{ScheduleStatus, next_switch_body},
+};
 
-pub(super) const AUTO_SWITCH_NAME: &str = "Dark mode auto-switch";
-
-pub struct AutoSwitchToggle {
-    pub saved_schedule: DarkModeSchedule,
-    observer: Observer,
-    last_switch_check: DateTime<Utc>,
-}
-
-enum Observer {
-    AwaitingLocationFix,
-    Located(GeoCoordinates),
-}
-
-pub enum ScheduleStatus {
-    Disarmed,
-    AwaitingLocationFix,
-    NoSunEvents,
-    Following {
-        latest: ModeSwitch,
-        upcoming: ModeSwitch,
-    },
-}
-
-pub enum SwitchDecision {
-    Apply(ColorMode),
-    Hold,
-}
-
-impl ShellSource for AutoSwitchToggle {}
-
-impl AutoSwitchToggle {
-    #[must_use]
-    pub fn new(clock: Clock) -> Self {
-        Self {
-            saved_schedule: DarkModeSchedule::default(),
-            observer: Observer::AwaitingLocationFix,
-            last_switch_check: clock.utc(),
-        }
-    }
-
-    #[must_use]
-    pub fn schedule_hover_card(&self, config: &Config, clock: Clock) -> Vec<Section> {
-        match self.status_at(clock.utc()) {
-            ScheduleStatus::Disarmed => Vec::new(),
-            ScheduleStatus::AwaitingLocationFix
-            | ScheduleStatus::NoSunEvents
-            | ScheduleStatus::Following { .. } => vec![Section::shell(
-                "Next switch",
-                self,
-                config,
-                clock,
-                next_switch_body,
-            )],
-        }
-    }
-
-    pub fn update_location(&mut self, observer_location: GeoCoordinates) {
-        self.observer = Observer::Located(observer_location);
-    }
-
-    pub fn toggle_auto_switch(&mut self) {
-        self.saved_schedule.auto_switch_arming = self.saved_schedule.auto_switch_arming.toggled();
-    }
-
-    pub fn change_sun_event_offsets(&mut self, offsets: SunEventOffsets) {
-        self.saved_schedule.sun_event_offsets = offsets;
-    }
-
-    pub fn mark_checked(&mut self, now: DateTime<Utc>) {
-        self.last_switch_check = now;
-    }
-
-    #[must_use]
-    pub fn status_at(&self, now: DateTime<Utc>) -> ScheduleStatus {
-        let saved = self.saved_schedule;
-        if saved.auto_switch_arming == AutoSwitchArming::Disarmed {
-            return ScheduleStatus::Disarmed;
-        }
-        let Observer::Located(observer_location) = self.observer else {
-            return ScheduleStatus::AwaitingLocationFix;
-        };
-        let schedule = SolarSwitchSchedule {
-            observer_location,
-            sun_event_offsets: saved.sun_event_offsets,
-        };
-        match schedule.outlook_at(now) {
-            SunOutlook::NoSunEvents => ScheduleStatus::NoSunEvents,
-            SunOutlook::Alternating { latest, upcoming } => {
-                ScheduleStatus::Following { latest, upcoming }
-            }
-        }
-    }
-
-    #[must_use]
-    pub fn switch_decision_at(&self, now: DateTime<Utc>) -> SwitchDecision {
-        match self.status_at(now) {
-            ScheduleStatus::Following { latest, .. }
-                if self.last_switch_check < latest.switch_time =>
-            {
-                SwitchDecision::Apply(latest.target_mode)
-            }
-            ScheduleStatus::Following { .. }
-            | ScheduleStatus::Disarmed
-            | ScheduleStatus::AwaitingLocationFix
-            | ScheduleStatus::NoSunEvents => SwitchDecision::Hold,
-        }
-    }
-}
+const NEXT_SWITCH_TITLE: &str = "Next switch";
 
 pub struct AutoSwitch {
-    pub schedule: AutoSwitchToggle,
-    pub state: IndicatorState,
+    pub sections: BTreeMap<AutoSwitchSection, SectionNode<AutoSwitch>>,
+    pub press_states: PressStates<AutoSwitch, SwitchPosition>,
 }
 
-#[derive(Debug, Clone)]
-pub enum AutoSwitchMessage {
-    Pressed,
-    State(NodeStateMessage),
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum AutoSwitchSection {
+    NextSwitch,
 }
 
-impl From<NodeStateMessage> for AutoSwitchMessage {
-    fn from(message: NodeStateMessage) -> Self {
-        AutoSwitchMessage::State(message)
-    }
-}
-
-impl AutoSwitch {
-    fn icon_view<'node>(&self, config: &Config) -> Element<'node, AutoSwitchMessage> {
-        status_glyph(
-            Phosphor::Clock(Weight::Regular).into(),
-            StatusLook::from(self.schedule.saved_schedule.auto_switch_arming),
-            config.theme.font.icon_size_px,
-        )
-    }
-
-    fn value_view<'node>(
-        &self,
-        config: &Config,
-        clock: Clock,
-    ) -> Element<'node, AutoSwitchMessage> {
-        let now = clock.utc();
-        match self.schedule.status_at(now) {
-            ScheduleStatus::Following { upcoming, .. } => panel_text(
-                &config.theme.font,
-                duration_text(upcoming.switch_time - now, config.calendar.locale),
-            )
-            .into(),
-            ScheduleStatus::Disarmed
-            | ScheduleStatus::AwaitingLocationFix
-            | ScheduleStatus::NoSunEvents => Space::new().into(),
+impl Default for AutoSwitch {
+    fn default() -> Self {
+        Self {
+            sections: BTreeMap::from([(
+                AutoSwitchSection::NextSwitch,
+                SectionNode::<AutoSwitch> {
+                    title: NEXT_SWITCH_TITLE,
+                    presence: |_node, input| match input
+                        .readings
+                        .auto_switch
+                        .saved_schedule
+                        .auto_switch_arming
+                        .into()
+                    {
+                        SwitchPosition::On => Presence::Listed,
+                        SwitchPosition::Off => Presence::Unlisted,
+                    },
+                    draw: |_node, input, config, clock| {
+                        Section::shell(
+                            NEXT_SWITCH_TITLE,
+                            &input.readings.auto_switch,
+                            config,
+                            clock,
+                            next_switch_body,
+                        )
+                    },
+                },
+            )]),
+            press_states: PressStates::<AutoSwitch, SwitchPosition>::switched(
+                |_node, input| {
+                    PressOffer::Offered(
+                        input
+                            .readings
+                            .auto_switch
+                            .saved_schedule
+                            .auto_switch_arming
+                            .into(),
+                    )
+                },
+                SwitchPressTexts {
+                    turns_on: "switch to light at sunrise and to dark at sunset",
+                    turns_off: "stop switching between light and dark at sunrise and sunset",
+                },
+                |_node, position, _input, _config| GestureResponse::Switches {
+                    position,
+                    message: DarkModeIndicatorMessage::AutoSwitchPressed,
+                },
+            ),
         }
+    }
+}
+
+impl Display for AutoSwitch {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str("Dark mode auto-switch")
+    }
+}
+
+impl Index<AutoSwitchSection> for AutoSwitch {
+    type Output = SectionNode<AutoSwitch>;
+
+    fn index(&self, section: AutoSwitchSection) -> &Self::Output {
+        &self.sections[&section]
     }
 }
 
 impl PanelNode for AutoSwitch {
-    type Message = AutoSwitchMessage;
-    type FromParent<'parent> = ();
-    type ParentState<'parent> = &'parent GroupState;
+    type ChildKey = AutoSwitchSection;
+    type Child = SectionNode<AutoSwitch>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = DarkModeInput<'parent>;
+    type Message = DarkModeIndicatorMessage;
 
-    fn view<'node>(
+    fn child_keys(&self) -> impl Iterator<Item = AutoSwitchSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<DarkModeGroup> for AutoSwitch {
+    fn presence(&self, input: DarkModeInput<'_>) -> Presence {
+        input.readings.schedule_presence()
+    }
+
+    fn icon<'node>(
         &'node self,
+        input: DarkModeInput<'node>,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> Element<'node, DarkModeIndicatorMessage> {
+        status_glyph(
+            Phosphor::Clock(Weight::Regular).into(),
+            StatusLook::from(input.readings.auto_switch.saved_schedule.auto_switch_arming),
+            config.theme.font.icon_size_px,
+        )
+    }
+
+    fn value<'node>(
+        &'node self,
+        input: DarkModeInput<'node>,
+        _state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
-        placement: DrawPlacement,
-        _from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, AutoSwitchMessage> {
-        let gestures = self.gestures(config, ());
-        let value = ControlledValue::Controlled {
-            reading: self.value_view(config, clock),
-            control: gestures.power_glyph().view(config),
-        };
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => gestures
-                .menu_row(MenuRow::new(
-                    MenuRowContent::new(self.name().to_string())
-                        .icon(move |_engagement| self.icon_view(config))
-                        .controlled_value(value)
-                        .toggles(self.state.toggles(config)),
-                ))
-                .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(
-                row![
-                    self.icon_view(config),
-                    value.joined(config.theme.spacing.item_gap)
-                ]
-                .spacing(config.theme.spacing.item_gap)
-                .align_y(Alignment::Center)
+    ) -> ControlledValue<'node, DarkModeIndicatorMessage> {
+        let now = clock.utc();
+        let schedule = &input.readings.auto_switch;
+        let control =
+            PowerGlyph::Switch(schedule.saved_schedule.auto_switch_arming.into()).view(config);
+        match schedule.status_at(now) {
+            ScheduleStatus::Following { upcoming, .. } => ControlledValue::Controlled {
+                reading: panel_text(
+                    &config.theme.font,
+                    duration_text(upcoming.switch_time - now, config.calendar.locale),
+                )
                 .into(),
-            )
-            .pressed_by(gestures)
-            .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => value.joined(config.theme.spacing.item_gap),
+                control,
+            },
+            ScheduleStatus::Disarmed
+            | ScheduleStatus::AwaitingLocationFix
+            | ScheduleStatus::NoSunEvents => ControlledValue::Controlled {
+                reading: Space::new().into(),
+                control,
+            },
         }
     }
 
     fn gestures<'node>(
         &'node self,
-        _config: &'node Config,
-        _from_parent: Self::FromParent<'node>,
-    ) -> NodeGestures<'node, AutoSwitchMessage> {
-        let arming = self.schedule.saved_schedule.auto_switch_arming;
-        NodeGestures {
-            gestures: vec![NodeGesture {
-                gesture: MouseGesture::LeftClick,
-                does: Cow::Borrowed(match arming {
-                    AutoSwitchArming::Armed => {
-                        "stop switching between light and dark at sunrise and sunset"
-                    }
-                    AutoSwitchArming::Disarmed => {
-                        "switch to light at sunrise and to dark at sunset"
-                    }
-                }),
-                response: GestureResponse::Switches {
-                    position: arming.into(),
-                    message: AutoSwitchMessage::Pressed,
-                },
-            }],
-        }
-    }
-
-    fn update(
-        &mut self,
-        message: AutoSwitchMessage,
-        _config: &Config,
-        _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<AutoSwitchMessage> {
-        match message {
-            AutoSwitchMessage::Pressed => {
-                self.schedule.toggle_auto_switch();
-                logged_failure_task(
-                    "dark mode schedule: save".to_owned(),
-                    sqlite_dark_mode_schedule::save(self.schedule.saved_schedule),
-                )
-                .into()
-            }
-            AutoSwitchMessage::State(message) => self.state.update(message, parent_state),
-        }
-    }
-}
-
-impl CardedNode for AutoSwitch {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(AUTO_SWITCH_NAME)
-    }
-
-    fn hover_card<'node>(
-        &'node self,
+        input: DarkModeInput<'node>,
         config: &'node Config,
-        clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        self.gestures(config, from_parent)
-            .hover_card(self.schedule.schedule_hover_card(config, clock))
+    ) -> NodeGestures<'node, DarkModeIndicatorMessage> {
+        self.press_states.offered(self, input, config)
     }
-}
 
-fn next_switch_body(schedule: &AutoSwitchToggle, _config: &Config, clock: Clock) -> SectionBody {
-    let upcoming = match schedule.status_at(clock.utc()) {
-        ScheduleStatus::Disarmed => return SectionBody::from(dictionary_table([])),
-        ScheduleStatus::AwaitingLocationFix => {
-            return SectionBody::from(dictionary_table([LabeledValue::new(
-                "Next",
-                "waiting for a location fix",
-            )]));
-        }
-        ScheduleStatus::NoSunEvents => {
-            return SectionBody::from(dictionary_table([LabeledValue::new(
-                "Next",
-                "no sunrise or sunset soon",
-            )]));
-        }
-        ScheduleStatus::Following { upcoming, .. } => upcoming,
-    };
-    let offset = schedule
-        .saved_schedule
-        .sun_event_offsets
-        .offset_for_mode(upcoming.target_mode);
-    SectionBody::from(dictionary_table([
-        LabeledValue::new(
-            upcoming.target_mode.sun_event_label().to_owned(),
-            ValueCell::Time {
-                at: upcoming.switch_time - offset,
-                format: LocalizedTimeFormat::TimeOfDay,
-            },
-        ),
-        LabeledValue::new("Offset".to_owned(), ValueCell::SignedDuration(offset)),
-        LabeledValue::new(
-            format!("Switch to {}", upcoming.target_mode.umbra_name()),
-            ValueCell::Time {
-                at: upcoming.switch_time,
-                format: LocalizedTimeFormat::TimeOfDay,
-            },
-        ),
-    ]))
+    fn press_actions(&self) -> Vec<PressAction> {
+        self.press_states.press_actions()
+    }
 }

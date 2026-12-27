@@ -125,6 +125,31 @@ where
         }
     }
 
+    pub fn renew_toasting(
+        &mut self,
+        group_state: &GroupState,
+        key: Group::ChildKey,
+        default_watch: AlertWatch,
+        node: impl IndicatorNode<Group> + 'static,
+    ) {
+        let node = Box::new(node);
+        match self.entries.entry(key) {
+            Entry::Occupied(mut present) => present.get_mut().node = node,
+            Entry::Vacant(vacant) => {
+                let mut state = ToastingState {
+                    indicator: fresh_state(group_state, vacant.key()),
+                    watch: WatchSetting::Unset,
+                    default_watch,
+                };
+                self.stored.prepare_toasting(&mut state);
+                vacant.insert(ChildEntry {
+                    state: ChildState::Toasting(state),
+                    node,
+                });
+            }
+        }
+    }
+
     pub fn update(
         &mut self,
         key: Group::ChildKey,

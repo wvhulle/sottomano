@@ -1,10 +1,11 @@
 use std::{borrow::Cow, collections::BTreeMap};
 
 use corredo::press_actions::{MouseGesture, PressAction};
+use sottomano_system_readings::systemd_units_journal::unit_active_state::UnitActivity;
 use sottomano_toml_config::Config;
 
 use super::{GestureResponse, NodeGesture, NodeGestures, panel_node::PanelNode};
-use crate::group_indicators::toggle_control::SwitchPosition;
+use crate::group_indicators::toggle_control::{SwitchPosition, SwitchPresses};
 
 pub enum PressOffer<State> {
     Offered(State),
@@ -69,6 +70,42 @@ impl<Node: PanelNode> PressStates<Node, SwitchPosition> {
                 (SwitchPosition::Off, press(texts.turns_on)),
                 (SwitchPosition::On, press(texts.turns_off)),
             ]),
+        }
+    }
+}
+
+impl<Node: PanelNode> PressStates<Node, UnitActivity> {
+    #[must_use]
+    pub fn unit_switched(
+        current: for<'node> fn(
+            &'node Node,
+            <Node as PanelNode>::ChildInput<'node>,
+        ) -> PressOffer<UnitActivity>,
+        texts: SwitchPresses,
+        respond: PressResponse<Node, UnitActivity>,
+    ) -> Self {
+        Self {
+            current,
+            presses: [
+                UnitActivity::Stopped,
+                UnitActivity::Stopping,
+                UnitActivity::Starting,
+                UnitActivity::Running,
+            ]
+            .into_iter()
+            .map(|activity| {
+                let does = match SwitchPosition::from(activity) {
+                    SwitchPosition::On => texts.turning_off,
+                    SwitchPosition::Off => texts.turning_on,
+                };
+                let press = PressNode {
+                    gesture: MouseGesture::LeftClick,
+                    does,
+                    respond,
+                };
+                (activity, vec![press])
+            })
+            .collect(),
         }
     }
 }

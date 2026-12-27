@@ -1,31 +1,39 @@
-use std::rc::Rc;
+use std::{
+    collections::BTreeMap,
+    convert::Infallible,
+    fmt::{self, Display, Formatter},
+    ops::{Index, IndexMut},
+    rc::Rc,
+};
 
 use chrono::TimeDelta;
 use corredo::{
-    popovers::{MenuRow, MenuRowContent},
-    press_actions::MouseGesture,
+    popovers::ControlledValue,
+    press_actions::{MouseGesture, PressAction},
 };
-use iced::{Element, widget::Space};
+use iced::Element;
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{
-        CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction,
-        NodeGesture, NodeGestures, NodeStateMessage, PanelItem, PanelNode,
+        GestureResponse, IndicatorNode, IndicatorState, NodeGestures, Presence, PressStates,
+        SectionNode,
+        panel_node::PanelNode,
+        press_states::{PressNode, PressOffer},
     },
-    slider_control::{ControlMessage, SliderControl, SliderShownIndicator},
+    slider_control::{ControlMessage, SLIDER_READOUT_TITLE, SliderControl, SliderShownIndicator},
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
-    glyph_icons::weather_icons::WeatherIcon,
-    hover_cards::hover_card_body::shown_hover_card::HoverCard,
-    indicator_group_key::NodeName,
+    background_runtime::clock::Clock, glyph_icons::weather_icons::WeatherIcon,
     localized_text::localized_durations::signed_duration_text,
-    shell_theme::{engaged_looks::status_glyph, menu_row_metrics::menu_metrics},
+    shell_theme::engaged_looks::status_glyph,
 };
+use sottomano_system_readings::screen_brightness_color::solar_switch_schedule::ColorMode;
 use sottomano_toml_config::Config;
 
-use super::{OFFSET_MINUTES, OFFSET_STEP_MINUTES};
+use super::{
+    DarkModeGroup, DarkModeIndicatorMessage, DarkModeInput, OFFSET_MINUTES, OFFSET_STEP_MINUTES,
+};
 
-pub(super) fn new_offset_slider(name: &'static str, icon: WeatherIcon) -> SliderControl {
+fn new_offset_slider(name: &'static str, icon: WeatherIcon) -> SliderControl {
     SliderControl::new(name, OFFSET_MINUTES, icon)
         .scroll_step(OFFSET_STEP_MINUTES)
         .slider_step(OFFSET_STEP_MINUTES)
@@ -40,129 +48,186 @@ pub(super) fn time_delta_to_minutes(offset: TimeDelta) -> f32 {
     offset.num_minutes() as f32
 }
 
+const fn offset_title(edge: ColorMode) -> &'static str {
+    match edge {
+        ColorMode::Light => "Sunrise offset",
+        ColorMode::Dark => "Sunset offset",
+    }
+}
+
+pub struct OffsetSliders {
+    pub sunrise: SliderControl,
+    pub sunset: SliderControl,
+}
+
+impl Default for OffsetSliders {
+    fn default() -> Self {
+        Self {
+            sunrise: new_offset_slider(offset_title(ColorMode::Light), WeatherIcon::Sunrise),
+            sunset: new_offset_slider(offset_title(ColorMode::Dark), WeatherIcon::Sunset),
+        }
+    }
+}
+
+impl Index<ColorMode> for OffsetSliders {
+    type Output = SliderControl;
+
+    fn index(&self, edge: ColorMode) -> &SliderControl {
+        match edge {
+            ColorMode::Light => &self.sunrise,
+            ColorMode::Dark => &self.sunset,
+        }
+    }
+}
+
+impl IndexMut<ColorMode> for OffsetSliders {
+    fn index_mut(&mut self, edge: ColorMode) -> &mut SliderControl {
+        match edge {
+            ColorMode::Light => &mut self.sunrise,
+            ColorMode::Dark => &mut self.sunset,
+        }
+    }
+}
+
 pub struct OffsetSlider {
-    pub slider: SliderControl,
-    pub state: IndicatorState,
+    pub edge: ColorMode,
+    pub sections: BTreeMap<OffsetSection, SectionNode<OffsetSlider>>,
+    pub press_states: PressStates<OffsetSlider, ()>,
 }
 
-#[derive(Debug, Clone)]
-pub enum OffsetSliderMessage {
-    Control(ControlMessage),
-    State(NodeStateMessage),
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum OffsetSection {
+    Readout,
 }
 
-impl From<NodeStateMessage> for OffsetSliderMessage {
-    fn from(message: NodeStateMessage) -> Self {
-        OffsetSliderMessage::State(message)
+impl From<ColorMode> for OffsetSlider {
+    fn from(edge: ColorMode) -> Self {
+        Self {
+            edge,
+            sections: BTreeMap::from([(
+                OffsetSection::Readout,
+                SectionNode::<OffsetSlider>::listed(
+                    SLIDER_READOUT_TITLE,
+                    |node, input, config, clock| {
+                        input.readings.offsets[node.edge].readout_section(config, clock)
+                    },
+                ),
+            )]),
+            press_states: PressStates {
+                current: |_node, _input| PressOffer::Offered(()),
+                presses: BTreeMap::from([(
+                    (),
+                    vec![PressNode {
+                        gesture: MouseGesture::Scroll,
+                        does: "change the value",
+                        respond: |node: &OffsetSlider, (), _input, _config| {
+                            let changed = node.changed();
+                            GestureResponse::Scrolls(Rc::new(move |delta| {
+                                changed(ControlMessage::Scroll(delta))
+                            }))
+                        },
+                    }],
+                )]),
+            },
+        }
     }
 }
 
 impl OffsetSlider {
-    fn icon_view<'node>(&self, config: &Config) -> Element<'node, OffsetSliderMessage> {
-        status_glyph(
-            self.slider.effective_icon(),
-            self.slider.shown_status_look(config),
-            config.theme.font.icon_size_px,
-        )
+    fn changed(&self) -> impl Fn(ControlMessage) -> DarkModeIndicatorMessage + 'static {
+        let edge = self.edge;
+        move |control| DarkModeIndicatorMessage::OffsetControlled { edge, control }
+    }
+}
+
+impl Display for OffsetSlider {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(offset_title(self.edge))
+    }
+}
+
+impl Index<OffsetSection> for OffsetSlider {
+    type Output = SectionNode<OffsetSlider>;
+
+    fn index(&self, section: OffsetSection) -> &Self::Output {
+        &self.sections[&section]
     }
 }
 
 impl PanelNode for OffsetSlider {
-    type Message = OffsetSliderMessage;
-    type FromParent<'parent> = ();
-    type ParentState<'parent> = &'parent GroupState;
+    type ChildKey = OffsetSection;
+    type Child = SectionNode<OffsetSlider>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = DarkModeInput<'parent>;
+    type Message = DarkModeIndicatorMessage;
 
-    fn view<'node>(
+    fn child_keys(&self) -> impl Iterator<Item = OffsetSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<DarkModeGroup> for OffsetSlider {
+    fn presence(&self, input: DarkModeInput<'_>) -> Presence {
+        input.readings.schedule_presence()
+    }
+
+    fn icon<'node>(
         &'node self,
+        input: DarkModeInput<'node>,
+        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
-        placement: DrawPlacement,
-        _from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, OffsetSliderMessage> {
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => self
-                .gestures(config, ())
-                .menu_row(MenuRow::new(
-                    MenuRowContent::new(self.name().to_string())
-                        .icon(move |_engagement| self.icon_view(config))
-                        .value(
-                            self.slider
-                                .menu_view(config)
-                                .map(OffsetSliderMessage::Control),
-                        )
-                        .toggles(self.state.toggles(config)),
-                ))
-                .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(
-                self.slider
-                    .view(
-                        config,
-                        SliderShownIndicator {
-                            face: self.slider.indicator_face(config),
-                            readout: self.slider.indicator_readout(config.calendar.locale),
-                        },
-                    )
-                    .map(OffsetSliderMessage::Control),
+    ) -> Element<'node, DarkModeIndicatorMessage> {
+        let slider = &input.readings.offsets[self.edge];
+        status_glyph(
+            slider.effective_icon(),
+            slider.shown_status_look(config),
+            config.theme.font.icon_size_px,
+        )
+    }
+
+    fn value<'node>(
+        &'node self,
+        input: DarkModeInput<'node>,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> ControlledValue<'node, DarkModeIndicatorMessage> {
+        ControlledValue::Uncontrolled(
+            input.readings.offsets[self.edge]
+                .menu_view(config)
+                .map(self.changed()),
+        )
+    }
+
+    fn pinned_view<'node>(
+        &'node self,
+        input: DarkModeInput<'node>,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> Element<'node, DarkModeIndicatorMessage> {
+        let slider = &input.readings.offsets[self.edge];
+        slider
+            .view(
+                config,
+                SliderShownIndicator {
+                    face: slider.indicator_face(config),
+                    readout: slider.indicator_readout(config.calendar.locale),
+                },
             )
-            .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => Space::new().into(),
-        }
+            .map(self.changed())
     }
 
     fn gestures<'node>(
         &'node self,
-        _config: &'node Config,
-        _from_parent: Self::FromParent<'node>,
-    ) -> NodeGestures<'node, OffsetSliderMessage> {
-        NodeGestures {
-            gestures: self
-                .slider
-                .expanding_slider
-                .press_actions()
-                .into_iter()
-                .filter(|press_action| press_action.gesture == MouseGesture::Scroll)
-                .map(|press_action| NodeGesture {
-                    gesture: press_action.gesture,
-                    does: press_action.does,
-                    response: GestureResponse::Scrolls(Rc::new(|delta| {
-                        OffsetSliderMessage::Control(ControlMessage::Scroll(delta))
-                    })),
-                })
-                .collect(),
-        }
-    }
-
-    fn update(
-        &mut self,
-        message: OffsetSliderMessage,
-        _config: &Config,
-        _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<OffsetSliderMessage> {
-        match message {
-            OffsetSliderMessage::Control(control) => {
-                self.slider.update(control);
-                NodeAction::None
-            }
-            OffsetSliderMessage::State(message) => self.state.update(message, parent_state),
-        }
-    }
-}
-
-impl CardedNode for OffsetSlider {
-    fn name(&self) -> NodeName {
-        NodeName::Named(self.slider.name.clone())
-    }
-
-    fn hover_card<'node>(
-        &'node self,
+        input: DarkModeInput<'node>,
         config: &'node Config,
-        clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        self.gestures(config, from_parent)
-            .hover_card(self.slider.readout_hover_card(config, clock))
+    ) -> NodeGestures<'node, DarkModeIndicatorMessage> {
+        self.press_states.offered(self, input, config)
+    }
+
+    fn press_actions(&self) -> Vec<PressAction> {
+        self.press_states.press_actions()
     }
 }

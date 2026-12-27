@@ -17,7 +17,7 @@ use crate::{
 
 const JOB_DONE: &str = "done";
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum UnitActivity {
     Running,
     Starting,

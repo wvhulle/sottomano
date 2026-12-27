@@ -12,7 +12,8 @@ use sottomano_panel_nodes::group_indicators::{
     indicator_drawing::superscripted,
     node_tree::{
         CardOffer, ChildEntry, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
-        KeyedChildEvent, Liveness, NodeAction, NodeStateMessage, panel_node::PanelNode,
+        KeyedChildEvent, Liveness, NodeAction, NodeGestures, NodeStateMessage,
+        panel_node::PanelNode,
     },
 };
 use sottomano_surfaces::{
@@ -214,6 +215,7 @@ impl DiskDriveCard {
                 value: self
                     .indicators
                     .value(DriveIndicatorKey::DiskSpace, input, config, clock),
+                gestures: NodeGestures::default(),
             },
             input,
             &self.state,

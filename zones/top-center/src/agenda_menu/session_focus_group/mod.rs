@@ -11,7 +11,7 @@ use corredo::{
 use iced::{Element, Subscription, Task};
 use sottomano_panel_nodes::group_indicators::node_tree::{
     CardOffer, ChildEntry, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
-    KeyedChildEvent, NodeAction, NodeStateMessage, panel_node::PanelNode,
+    KeyedChildEvent, NodeAction, NodeGestures, NodeStateMessage, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -214,6 +214,7 @@ impl SessionFocusGroup {
                 value: self
                     .indicators
                     .value(FocusIndicatorKey::CurrentFocus, input, config, clock),
+                gestures: NodeGestures::default(),
             },
             input,
             &self.state,

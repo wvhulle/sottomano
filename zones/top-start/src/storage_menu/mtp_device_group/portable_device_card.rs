@@ -10,7 +10,7 @@ use corredo::{
 use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
     CardOffer, ChildEntry, ChildNodes, DrawPlacement, GroupHeadline, GroupState, HeadlineValue,
-    KeyedChildEvent, NodeAction, NodeStateMessage, panel_node::PanelNode,
+    KeyedChildEvent, NodeAction, NodeGestures, NodeStateMessage, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -180,6 +180,7 @@ impl PortableDeviceCard {
                         Space::new().into()
                     }
                 }),
+                gestures: NodeGestures::default(),
             },
             self.input(devices),
             &self.state,

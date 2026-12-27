@@ -1,41 +1,43 @@
-use std::{collections::HashMap, iter::once, rc::Rc};
+use std::{
+    collections::BTreeMap,
+    convert::Infallible,
+    fmt::{self, Display, Formatter},
+    ops::Index,
+    rc::Rc,
+};
 
 use corredo::{
-    popovers::{MenuRow, MenuRowContent},
-    press_actions::MouseGesture,
+    popovers::ControlledValue,
+    press_actions::{MouseGesture, PressAction},
 };
-use iced::{Element, widget::Space};
-use sottomano_compositor_model::compositor_output_facts::OutputInfo;
+use iced::Element;
 use sottomano_panel_nodes::group_indicators::{
     indicator_alert::{NodeAlert, ToastSource},
-    indicator_drawing::readout_view,
     node_tree::{
-        CardedNode, DrawPlacement, GestureResponse, GroupState, NodeAction, NodeGesture,
-        NodeGestures, NodeStateMessage, PanelItem, PanelNode, ToastingState,
+        ChildEvent, ChildState, GestureResponse, IndicatorNode, IndicatorState, NodeAction,
+        NodeGestures, Presence, PressStates, SectionNode,
+        panel_node::PanelNode,
+        press_states::{PressNode, PressOffer},
     },
-    slider_control::{ControlMessage, SliderControl, SliderShownIndicator},
+    slider_control::{ControlMessage, SliderShownIndicator},
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         hardware_identity_sections::HardwareIdentity,
-        hover_card_body::{
-            Caption, Section, SectionBody, SectionContent, dictionary_table,
-            shown_hover_card::HoverCard,
-        },
-        latest_source_value::LatestSourceValue,
+        hover_card_body::{Caption, Section, SectionBody, SectionContent, dictionary_table},
         value_cells::{LabeledValue, ValueCell},
     },
-    indicator_group_key::NodeName,
-    shell_theme::{engaged_looks::status_glyph, menu_row_metrics::menu_metrics},
+    shell_theme::engaged_looks::status_glyph,
 };
-use sottomano_system_readings::screen_brightness_color::clightd_backlight::{
-    Backlight, BacklightKind, BacklightsSource,
+use sottomano_system_readings::{
+    Source,
+    screen_brightness_color::clightd_backlight::{Backlight, BacklightKind, BacklightsSource},
 };
 use sottomano_toml_config::Config;
 
-use super::output_details::ConnectedOutput;
+use super::{MonitorGroup, MonitorIndicatorMessage, MonitorInput, output_details::ConnectedOutput};
 
 pub fn face(backlight: &Backlight) -> Phosphor {
     match backlight.kind {
@@ -63,222 +65,225 @@ fn backlight_section(
     ))
 }
 
+pub fn known_backlight_section(serial: &str, input: MonitorInput<'_>) -> Section {
+    input.readings.backlights.section(|known_backlights| {
+        match known_backlights
+            .iter()
+            .find(|known_backlight| known_backlight.serial == serial)
+        {
+            Some(backlight) => backlight_section(
+                backlight,
+                input.readings.sliders[serial].readout_cell(),
+                ConnectedOutput::driving(backlight, input.outputs)
+                    .iter()
+                    .flat_map(ConnectedOutput::entries),
+            ),
+            None => SectionBody {
+                caption: Caption::Uncaptioned,
+                content: SectionContent::Paragraph("this backlight is no longer reported".into()),
+            },
+        }
+    })
+}
+
 pub struct BacklightSlider {
     pub serial: String,
-    pub slider: SliderControl,
-    pub state: ToastingState,
+    pub sections: BTreeMap<BacklightSection, SectionNode<BacklightSlider>>,
+    pub press_states: PressStates<BacklightSlider, ()>,
 }
 
-#[derive(Debug, Clone)]
-pub enum BacklightMessage {
-    Control(ControlMessage),
-    State(NodeStateMessage),
-}
-
-impl From<NodeStateMessage> for BacklightMessage {
-    fn from(message: NodeStateMessage) -> Self {
-        BacklightMessage::State(message)
-    }
-}
-
-#[derive(Clone, Copy)]
-pub struct BacklightFromParent<'parent> {
-    pub backlights: &'parent LatestSourceValue<BacklightsSource>,
-    pub outputs: &'parent HashMap<String, OutputInfo>,
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum BacklightSection {
+    Reading,
+    Hardware,
 }
 
 impl BacklightSlider {
-    pub fn section(
-        &self,
-        backlights: &LatestSourceValue<BacklightsSource>,
-        outputs: &HashMap<String, OutputInfo>,
-    ) -> Section {
-        backlights.section(|known_backlights| {
-            match known_backlights
-                .iter()
-                .find(|known_backlight| known_backlight.serial == self.serial)
-            {
-                Some(backlight) => backlight_section(
-                    backlight,
-                    self.slider.readout_cell(),
-                    ConnectedOutput::driving(backlight, outputs)
-                        .iter()
-                        .flat_map(ConnectedOutput::entries),
-                ),
-                None => SectionBody {
-                    caption: Caption::Uncaptioned,
-                    content: SectionContent::Paragraph(
-                        "this backlight is no longer reported".into(),
+    #[must_use]
+    pub fn new(serial: String) -> Self {
+        Self {
+            serial,
+            sections: BTreeMap::from([
+                (
+                    BacklightSection::Reading,
+                    SectionNode::<BacklightSlider>::listed(
+                        BacklightsSource::NAME,
+                        |node, input, _config, _clock| known_backlight_section(&node.serial, input),
                     ),
-                },
-            }
-        })
+                ),
+                (
+                    BacklightSection::Hardware,
+                    SectionNode::<BacklightSlider> {
+                        title: "Hardware",
+                        presence: |node, input| {
+                            if node.output_identity(input).identity_rows.is_empty() {
+                                Presence::Unlisted
+                            } else {
+                                Presence::Listed
+                            }
+                        },
+                        draw: |node, input, _config, _clock| {
+                            input.readings.backlights.section(|_backlights| {
+                                SectionBody::from(dictionary_table(
+                                    node.output_identity(input).identity_rows,
+                                ))
+                            })
+                        },
+                    },
+                ),
+            ]),
+            press_states: PressStates {
+                current: |_node, _input| PressOffer::Offered(()),
+                presses: BTreeMap::from([(
+                    (),
+                    vec![PressNode {
+                        gesture: MouseGesture::Scroll,
+                        does: "change the value",
+                        respond: |node: &BacklightSlider, (), _input, _config| {
+                            let changed = node.changed();
+                            GestureResponse::Scrolls(Rc::new(move |delta| {
+                                changed(ControlMessage::Scroll(delta))
+                            }))
+                        },
+                    }],
+                )]),
+            },
+        }
     }
 
-    fn output_identity(
-        &self,
-        backlights: &LatestSourceValue<BacklightsSource>,
-        outputs: &HashMap<String, OutputInfo>,
-    ) -> HardwareIdentity {
-        let output = backlights.get().and_then(|known_backlights| {
-            known_backlights
-                .iter()
-                .find(|known_backlight| known_backlight.serial == self.serial)
-                .and_then(|backlight| ConnectedOutput::driving(backlight, outputs))
-        });
+    fn changed(&self) -> impl Fn(ControlMessage) -> MonitorIndicatorMessage + 'static {
+        let serial = self.serial.clone();
+        move |control| MonitorIndicatorMessage::BacklightControlled {
+            serial: serial.clone(),
+            control,
+        }
+    }
+
+    fn output_identity(&self, input: MonitorInput<'_>) -> HardwareIdentity {
+        let output = input
+            .readings
+            .backlights
+            .get()
+            .and_then(|known_backlights| {
+                known_backlights
+                    .iter()
+                    .find(|known_backlight| known_backlight.serial == self.serial)
+                    .and_then(|backlight| ConnectedOutput::driving(backlight, input.outputs))
+            });
         HardwareIdentity {
             identity_rows: output
                 .iter()
-                .flat_map(super::output_details::ConnectedOutput::hardware_entries)
+                .flat_map(ConnectedOutput::hardware_entries)
                 .collect(),
         }
     }
+}
 
-    pub fn level_announced(
-        &mut self,
-        config: &Config,
-        clock: Clock,
-        parent_state: &GroupState,
-    ) -> NodeAction<BacklightMessage> {
-        self.state.raised(
-            &NodeAlert::new(
-                self.slider.shown_status_look(config),
-                ToastSource::Change(self.slider.change_notice(config)),
-            )
-            .without_recovery_highlight(),
-            &self.name(),
-            config,
-            clock,
-            parent_state,
-        )
+impl Display for BacklightSlider {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        write!(formatter, "Backlight {}", self.serial)
     }
+}
 
-    pub fn readout_view<'node, Message: 'node>(&self, config: &Config) -> Element<'node, Message> {
-        match readout_view(
-            config,
-            &self.slider.indicator_face(config),
-            &self.slider.indicator_readout(config.calendar.locale),
-        ) {
-            Some(readout) => readout,
-            None => Space::new().into(),
-        }
-    }
+impl Index<BacklightSection> for BacklightSlider {
+    type Output = SectionNode<BacklightSlider>;
 
-    fn slider_view<'node>(&'node self, config: &'node Config) -> Element<'node, BacklightMessage> {
-        self.slider
-            .view(
-                config,
-                SliderShownIndicator {
-                    face: self.slider.indicator_face(config),
-                    readout: self.slider.indicator_readout(config.calendar.locale),
-                },
-            )
-            .map(BacklightMessage::Control)
-    }
-
-    fn icon_view<'node>(&self, config: &Config) -> Element<'node, BacklightMessage> {
-        status_glyph(
-            self.slider.effective_icon(),
-            self.slider.shown_status_look(config),
-            config.theme.font.icon_size_px,
-        )
+    fn index(&self, section: BacklightSection) -> &Self::Output {
+        &self.sections[&section]
     }
 }
 
 impl PanelNode for BacklightSlider {
-    type Message = BacklightMessage;
-    type FromParent<'parent> = BacklightFromParent<'parent>;
-    type ParentState<'parent> = &'parent GroupState;
+    type ChildKey = BacklightSection;
+    type Child = SectionNode<BacklightSlider>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = MonitorInput<'parent>;
+    type Message = MonitorIndicatorMessage;
 
-    fn view<'node>(
+    fn child_keys(&self) -> impl Iterator<Item = BacklightSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<MonitorGroup> for BacklightSlider {
+    fn icon<'node>(
         &'node self,
+        input: MonitorInput<'node>,
+        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, BacklightMessage> {
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => self
-                .gestures(config, from_parent)
-                .menu_row(MenuRow::new(
-                    MenuRowContent::new(self.name().to_string())
-                        .icon(move |_engagement| self.icon_view(config))
-                        .value(self.slider.menu_view(config).map(BacklightMessage::Control))
-                        .toggles(self.state.toggles(config, parent_state)),
-                ))
-                .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(self.slider_view(config)).view(
-                &self.state.indicator,
-                parent_state,
+    ) -> Element<'node, MonitorIndicatorMessage> {
+        let slider = &input.readings.sliders[&self.serial];
+        status_glyph(
+            slider.effective_icon(),
+            slider.shown_status_look(config),
+            config.theme.font.icon_size_px,
+        )
+    }
+
+    fn value<'node>(
+        &'node self,
+        input: MonitorInput<'node>,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> ControlledValue<'node, MonitorIndicatorMessage> {
+        ControlledValue::Uncontrolled(
+            input.readings.sliders[&self.serial]
+                .menu_view(config)
+                .map(self.changed()),
+        )
+    }
+
+    fn pinned_view<'node>(
+        &'node self,
+        input: MonitorInput<'node>,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> Element<'node, MonitorIndicatorMessage> {
+        let slider = &input.readings.sliders[&self.serial];
+        slider
+            .view(
                 config,
-            ),
-            DrawPlacement::Handle(_) => Space::new().into(),
-        }
+                SliderShownIndicator {
+                    face: slider.indicator_face(config),
+                    readout: slider.indicator_readout(config.calendar.locale),
+                },
+            )
+            .map(self.changed())
     }
 
     fn gestures<'node>(
         &'node self,
-        _config: &'node Config,
-        _from_parent: Self::FromParent<'node>,
-    ) -> NodeGestures<'node, BacklightMessage> {
-        NodeGestures {
-            gestures: self
-                .slider
-                .expanding_slider
-                .press_actions()
-                .into_iter()
-                .filter(|press_action| press_action.gesture == MouseGesture::Scroll)
-                .map(|press_action| NodeGesture {
-                    gesture: press_action.gesture,
-                    does: press_action.does,
-                    response: GestureResponse::Scrolls(Rc::new(|delta| {
-                        BacklightMessage::Control(ControlMessage::Scroll(delta))
-                    })),
-                })
-                .collect(),
-        }
-    }
-
-    fn update(
-        &mut self,
-        message: BacklightMessage,
-        _config: &Config,
-        _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<BacklightMessage> {
-        match message {
-            BacklightMessage::Control(control) => {
-                self.slider.update(control);
-                NodeAction::None
-            }
-            BacklightMessage::State(message) => self.state.update(message, parent_state),
-        }
-    }
-}
-
-impl CardedNode for BacklightSlider {
-    fn name(&self) -> NodeName {
-        NodeName::Named(self.slider.name.clone())
-    }
-
-    fn hover_card<'node>(
-        &'node self,
+        input: MonitorInput<'node>,
         config: &'node Config,
-        _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        self.gestures(config, from_parent).hover_card(
-            once(self.section(from_parent.backlights, from_parent.outputs)).chain(
-                self.output_identity(from_parent.backlights, from_parent.outputs)
-                    .into_iter()
-                    .map(|identity_body| {
-                        from_parent
-                            .backlights
-                            .titled_section("Hardware", |_| identity_body)
-                    }),
-            ),
+    ) -> NodeGestures<'node, MonitorIndicatorMessage> {
+        self.press_states.offered(self, input, config)
+    }
+
+    fn press_actions(&self) -> Vec<PressAction> {
+        self.press_states.press_actions()
+    }
+
+    fn reading_changed(
+        &mut self,
+        input: MonitorInput<'_>,
+        state: &mut ChildState,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<ChildEvent<MonitorIndicatorMessage>> {
+        let slider = &input.readings.sliders[&self.serial];
+        state.raised(
+            &NodeAlert::new(
+                slider.shown_status_look(config),
+                ToastSource::Change(slider.change_notice(config)),
+            )
+            .without_recovery_highlight(),
+            self.to_string(),
+            config,
+            clock,
+            input.group_state,
         )
     }
 }

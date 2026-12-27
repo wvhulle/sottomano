@@ -12,7 +12,8 @@ use iced::{Element, Task};
 use sottomano_panel_nodes::{
     group_indicators::node_tree::{
         CardOffer, ChildEntry, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
-        HeadlineValue, KeyedChildEvent, NodeAction, NodeStateMessage, panel_node::PanelNode,
+        HeadlineValue, KeyedChildEvent, NodeAction, NodeGestures, NodeStateMessage,
+        panel_node::PanelNode,
     },
     idle_chain::relative_idle_chain::{ResolvedIdleChain, ScheduledAfterIdle},
     menu_update::ShellRequest,
@@ -217,6 +218,7 @@ impl ActionFamilyGroup {
                 title: self.to_string(),
                 icon,
                 value: self.headline_value(config, readings),
+                gestures: NodeGestures::default(),
             },
             readings,
             &self.state,

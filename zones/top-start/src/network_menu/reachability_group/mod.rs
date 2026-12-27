@@ -10,7 +10,7 @@ use corredo::{
 use iced::{Element, Subscription, Task};
 use sottomano_panel_nodes::group_indicators::node_tree::{
     BusLink, CardOffer, ChildEntry, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
-    KeyedChildEvent, NodeAction, NodeStateMessage, panel_node::PanelNode,
+    KeyedChildEvent, NodeAction, NodeGestures, NodeStateMessage, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -207,6 +207,7 @@ impl ReachabilityGroup {
                     config,
                     clock,
                 ),
+                gestures: NodeGestures::default(),
             },
             input,
             &self.state,

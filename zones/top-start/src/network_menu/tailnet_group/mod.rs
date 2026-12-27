@@ -11,8 +11,8 @@ use corredo::{
 use iced::{Element, Subscription, Task};
 use sottomano_panel_nodes::group_indicators::node_tree::{
     BusLink, CardOffer, ChildEntry, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline,
-    GroupState, HeadlineValue, KeyedChildEvent, Liveness, NodeAction, NodeStateMessage, NodeValue,
-    Presence, panel_node::PanelNode,
+    GroupState, HeadlineValue, KeyedChildEvent, Liveness, NodeAction, NodeGestures,
+    NodeStateMessage, NodeValue, Presence, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{
@@ -228,6 +228,7 @@ impl TailnetGroup {
                 title: self.to_string(),
                 icon,
                 value: HeadlineValue::Absent,
+                gestures: NodeGestures::default(),
             },
             input,
             &self.state,

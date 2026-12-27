@@ -10,7 +10,7 @@ use corredo::{
 use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::node_tree::{
     CardOffer, ChildEntry, ChildNodes, DrawPlacement, GroupHeadline, GroupState, HeadlineValue,
-    KeyedChildEvent, Liveness, NodeAction, panel_node::PanelNode,
+    KeyedChildEvent, Liveness, NodeAction, NodeGestures, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -217,6 +217,7 @@ impl ComputeGroup {
                 icon: IconGlyph::from(Phosphor::Circuitry(Weight::Regular))
                     .view(config.theme.font.icon_size_px, text_color),
                 value: self.headline_view(hardware, config, clock),
+                gestures: NodeGestures::default(),
             },
             self.input(hardware),
             &self.state,

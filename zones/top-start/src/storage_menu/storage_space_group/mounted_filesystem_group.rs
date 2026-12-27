@@ -11,7 +11,7 @@ use corredo::{
 use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::node_tree::{
     CardOffer, ChildEntry, ChildNodes, DrawPlacement, GroupHeadline, GroupState, KeyedChildEvent,
-    Liveness, NodeAction, NodeStateMessage, panel_node::PanelNode,
+    Liveness, NodeAction, NodeGestures, NodeStateMessage, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -223,6 +223,7 @@ impl FilesystemCard {
                     config,
                     clock,
                 ),
+                gestures: NodeGestures::default(),
             },
             input,
             &self.state,

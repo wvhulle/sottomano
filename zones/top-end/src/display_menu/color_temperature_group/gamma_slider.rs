@@ -1,182 +1,214 @@
-use std::rc::Rc;
+use std::{
+    collections::BTreeMap,
+    convert::Infallible,
+    fmt::{self, Display, Formatter},
+    ops::Index,
+    rc::Rc,
+};
 
 use corredo::{
-    popovers::{MenuRow, MenuRowContent},
-    press_actions::MouseGesture,
+    popovers::ControlledValue,
+    press_actions::{MouseGesture, PressAction},
 };
-use iced::{Element, widget::Space};
+use iced::Element;
 use sottomano_panel_nodes::group_indicators::{
-    indicator_drawing::readout_view,
     node_tree::{
-        CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction,
-        NodeGesture, NodeGestures, NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
+        GestureResponse, IndicatorNode, IndicatorState, NodeGestures, NodeValue, Presence,
+        PressStates, SectionNode,
+        panel_node::PanelNode,
+        press_states::{PressNode, PressOffer},
     },
-    slider_control::{ControlMessage, SliderControl, SliderShownIndicator},
+    slider_control::{ControlMessage, SliderShownIndicator},
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     hover_cards::{
-        hover_card_body::{Section, SectionBody, dictionary_table, shown_hover_card::HoverCard},
+        hover_card_body::{SectionBody, dictionary_table},
         latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
-    indicator_group_key::NodeName,
-    shell_theme::{engaged_looks::status_glyph, menu_row_metrics::menu_metrics},
+    shell_theme::engaged_looks::status_glyph,
 };
-use sottomano_system_readings::screen_brightness_color::gammarelay_color_temperature::ColorTemperatureSource;
+use sottomano_system_readings::{
+    Source, screen_brightness_color::gammarelay_color_temperature::ColorTemperatureSource,
+};
 use sottomano_toml_config::Config;
 
+use super::{ColorTemperatureGroup, ColorTemperatureIndicatorMessage, ColorTemperatureInput};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GammaSetting {
+    Warmth,
+    Dimming,
+}
+
+impl GammaSetting {
+    pub(super) const fn title(self) -> &'static str {
+        match self {
+            GammaSetting::Warmth => "Warmth",
+            GammaSetting::Dimming => "Screen dimming",
+        }
+    }
+
+    const fn reading_label(self) -> &'static str {
+        match self {
+            GammaSetting::Warmth => "Temperature",
+            GammaSetting::Dimming => "Dim",
+        }
+    }
+}
+
+pub fn gamma_presence(gamma: &LatestSourceValue<ColorTemperatureSource>) -> Presence {
+    match NodeValue::from(gamma) {
+        NodeValue::Fresh(_) | NodeValue::Stale(_) => Presence::Listed,
+        NodeValue::Missing(_) => Presence::Unlisted,
+    }
+}
+
 pub struct GammaSlider {
-    pub setting_label: &'static str,
-    pub slider: SliderControl,
-    pub state: IndicatorState,
+    pub setting: GammaSetting,
+    pub sections: BTreeMap<GammaSection, SectionNode<GammaSlider>>,
+    pub press_states: PressStates<GammaSlider, ()>,
 }
 
-#[derive(Debug, Clone)]
-pub enum GammaSliderMessage {
-    Control(ControlMessage),
-    State(NodeStateMessage),
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum GammaSection {
+    Reading,
 }
 
-impl From<NodeStateMessage> for GammaSliderMessage {
-    fn from(message: NodeStateMessage) -> Self {
-        GammaSliderMessage::State(message)
+impl From<GammaSetting> for GammaSlider {
+    fn from(setting: GammaSetting) -> Self {
+        Self {
+            setting,
+            sections: BTreeMap::from([(
+                GammaSection::Reading,
+                SectionNode::<GammaSlider>::listed(
+                    ColorTemperatureSource::NAME,
+                    |node, input, _config, _clock| {
+                        input.readings.gamma.section(|_gamma| {
+                            SectionBody::from(dictionary_table([LabeledValue::new(
+                                node.setting.reading_label(),
+                                input.readings[node.setting].readout_cell(),
+                            )]))
+                        })
+                    },
+                ),
+            )]),
+            press_states: PressStates {
+                current: |_node, _input| PressOffer::Offered(()),
+                presses: BTreeMap::from([(
+                    (),
+                    vec![PressNode {
+                        gesture: MouseGesture::Scroll,
+                        does: "change the value",
+                        respond: |node: &GammaSlider, (), _input, _config| {
+                            let changed = node.changed();
+                            GestureResponse::Scrolls(Rc::new(move |delta| {
+                                changed(ControlMessage::Scroll(delta))
+                            }))
+                        },
+                    }],
+                )]),
+            },
+        }
     }
 }
 
 impl GammaSlider {
-    pub fn presence(gamma: &LatestSourceValue<ColorTemperatureSource>) -> Presence {
-        match NodeValue::from(gamma) {
-            NodeValue::Fresh(_) | NodeValue::Stale(_) => Presence::Listed,
-            NodeValue::Missing(_) => Presence::Unlisted,
-        }
+    fn changed(&self) -> impl Fn(ControlMessage) -> ColorTemperatureIndicatorMessage + 'static {
+        let setting = self.setting;
+        move |control| ColorTemperatureIndicatorMessage::GammaControlled { setting, control }
     }
+}
 
-    pub fn section(&self, gamma: &LatestSourceValue<ColorTemperatureSource>) -> Section {
-        gamma.section(|_| {
-            SectionBody::from(dictionary_table([LabeledValue::new(
-                self.setting_label,
-                self.slider.readout_cell(),
-            )]))
-        })
+impl Display for GammaSlider {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(self.setting.title())
     }
+}
 
-    fn icon_view<'node>(&self, config: &Config) -> Element<'node, GammaSliderMessage> {
-        status_glyph(
-            self.slider.effective_icon(),
-            self.slider.shown_status_look(config),
-            config.theme.font.icon_size_px,
-        )
-    }
+impl Index<GammaSection> for GammaSlider {
+    type Output = SectionNode<GammaSlider>;
 
-    pub fn readout_view<'node, Message: 'node>(&self, config: &Config) -> Element<'node, Message> {
-        match readout_view(
-            config,
-            &self.slider.indicator_face(config),
-            &self.slider.indicator_readout(config.calendar.locale),
-        ) {
-            Some(readout) => readout,
-            None => Space::new().into(),
-        }
+    fn index(&self, section: GammaSection) -> &Self::Output {
+        &self.sections[&section]
     }
 }
 
 impl PanelNode for GammaSlider {
-    type Message = GammaSliderMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<ColorTemperatureSource>;
-    type ParentState<'parent> = &'parent GroupState;
+    type ChildKey = GammaSection;
+    type Child = SectionNode<GammaSlider>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = ColorTemperatureInput<'parent>;
+    type Message = ColorTemperatureIndicatorMessage;
 
-    fn view<'node>(
+    fn child_keys(&self) -> impl Iterator<Item = GammaSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<ColorTemperatureGroup> for GammaSlider {
+    fn presence(&self, input: ColorTemperatureInput<'_>) -> Presence {
+        gamma_presence(&input.readings.gamma)
+    }
+
+    fn icon<'node>(
         &'node self,
+        input: ColorTemperatureInput<'node>,
+        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, GammaSliderMessage> {
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => self
-                .gestures(config, from_parent)
-                .menu_row(MenuRow::new(
-                    MenuRowContent::new(self.name().to_string())
-                        .icon(move |_engagement| self.icon_view(config))
-                        .value(
-                            self.slider
-                                .menu_view(config)
-                                .map(GammaSliderMessage::Control),
-                        )
-                        .toggles(self.state.toggles(config)),
-                ))
-                .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(
-                self.slider
-                    .view(
-                        config,
-                        SliderShownIndicator {
-                            face: self.slider.indicator_face(config),
-                            readout: self.slider.indicator_readout(config.calendar.locale),
-                        },
-                    )
-                    .map(GammaSliderMessage::Control),
+    ) -> Element<'node, ColorTemperatureIndicatorMessage> {
+        let slider = &input.readings[self.setting];
+        status_glyph(
+            slider.effective_icon(),
+            slider.shown_status_look(config),
+            config.theme.font.icon_size_px,
+        )
+    }
+
+    fn value<'node>(
+        &'node self,
+        input: ColorTemperatureInput<'node>,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> ControlledValue<'node, ColorTemperatureIndicatorMessage> {
+        ControlledValue::Uncontrolled(
+            input.readings[self.setting]
+                .menu_view(config)
+                .map(self.changed()),
+        )
+    }
+
+    fn pinned_view<'node>(
+        &'node self,
+        input: ColorTemperatureInput<'node>,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> Element<'node, ColorTemperatureIndicatorMessage> {
+        let slider = &input.readings[self.setting];
+        slider
+            .view(
+                config,
+                SliderShownIndicator {
+                    face: slider.indicator_face(config),
+                    readout: slider.indicator_readout(config.calendar.locale),
+                },
             )
-            .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => Space::new().into(),
-        }
+            .map(self.changed())
     }
 
     fn gestures<'node>(
         &'node self,
-        _config: &'node Config,
-        _from_parent: Self::FromParent<'node>,
-    ) -> NodeGestures<'node, GammaSliderMessage> {
-        NodeGestures {
-            gestures: self
-                .slider
-                .expanding_slider
-                .press_actions()
-                .into_iter()
-                .filter(|press_action| press_action.gesture == MouseGesture::Scroll)
-                .map(|press_action| NodeGesture {
-                    gesture: press_action.gesture,
-                    does: press_action.does,
-                    response: GestureResponse::Scrolls(Rc::new(|delta| {
-                        GammaSliderMessage::Control(ControlMessage::Scroll(delta))
-                    })),
-                })
-                .collect(),
-        }
-    }
-
-    fn update(
-        &mut self,
-        message: GammaSliderMessage,
-        _config: &Config,
-        _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<GammaSliderMessage> {
-        match message {
-            GammaSliderMessage::Control(control) => {
-                self.slider.update(control);
-                NodeAction::None
-            }
-            GammaSliderMessage::State(message) => self.state.update(message, parent_state),
-        }
-    }
-}
-
-impl CardedNode for GammaSlider {
-    fn name(&self) -> NodeName {
-        NodeName::Named(self.slider.name.clone())
-    }
-
-    fn hover_card<'node>(
-        &'node self,
+        input: ColorTemperatureInput<'node>,
         config: &'node Config,
-        _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        self.gestures(config, from_parent)
-            .hover_card([self.section(from_parent)])
+    ) -> NodeGestures<'node, ColorTemperatureIndicatorMessage> {
+        self.press_states.offered(self, input, config)
+    }
+
+    fn press_actions(&self) -> Vec<PressAction> {
+        self.press_states.press_actions()
     }
 }

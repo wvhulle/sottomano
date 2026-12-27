@@ -12,7 +12,7 @@ use iced::Element;
 use sottomano_panel_nodes::{
     group_indicators::node_tree::{
         CardOffer, ChildEntry, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
-        KeyedChildEvent, NodeAction, NodeStateMessage, panel_node::PanelNode,
+        KeyedChildEvent, NodeAction, NodeGestures, NodeStateMessage, panel_node::PanelNode,
     },
     menu_update::ShellRequest,
 };
@@ -174,6 +174,7 @@ impl NotificationGroup {
                     config,
                     clock,
                 ),
+                gestures: NodeGestures::default(),
             },
             input,
             &self.state,

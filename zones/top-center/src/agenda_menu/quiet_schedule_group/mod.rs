@@ -12,8 +12,8 @@ use sottomano_panel_nodes::{
     group_indicators::{
         node_tree::{
             CardOffer, ChildEntry, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline,
-            GroupState, HeadlineValue, KeyedChildEvent, NodeAction, NodeOpening, NodeStateMessage,
-            panel_node::PanelNode,
+            GroupState, HeadlineValue, KeyedChildEvent, NodeAction, NodeGestures, NodeOpening,
+            NodeStateMessage, panel_node::PanelNode,
         },
         slider_control::ControlMessage,
     },
@@ -276,6 +276,7 @@ impl QuietScheduleGroup {
                 title: self.to_string(),
                 icon,
                 value: HeadlineValue::Absent,
+                gestures: NodeGestures::default(),
             },
             input,
             &self.state,

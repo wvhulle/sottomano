@@ -1,11 +1,14 @@
-use corredo::{
-    popovers::{MenuRow, MenuRowContent},
-    theming::text_color,
+use std::{
+    collections::BTreeMap,
+    convert::Infallible,
+    fmt::{self, Display, Formatter},
+    ops::Index,
 };
+
+use corredo::{popovers::ControlledValue, theming::text_color};
 use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, NodeValue,
-    PanelItem, PanelNode,
+    IndicatorNode, IndicatorState, NodeValue, Presence, SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -14,24 +17,21 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{
-            Caption, SectionBody, SectionContent, dictionary_table, shown_hover_card::HoverCard,
-        },
-        latest_source_value::LatestSourceValue,
+        hover_card_body::{Caption, SectionBody, SectionContent, dictionary_table},
         value_cells::LabeledValue,
     },
-    indicator_group_key::NodeName,
     localized_text::localized_quantities::Quantity,
-    shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_text},
+    shell_theme::themed_text::panel_text,
 };
-use sottomano_system_readings::wallpaper_place_article::unsplash_photo_article::{
-    PhotoPlaceName, PhotoPosition, Wallpaper,
+use sottomano_system_readings::{
+    Source,
+    wallpaper_place_article::unsplash_photo_article::{PhotoPlaceName, PhotoPosition, Wallpaper},
 };
 use sottomano_toml_config::Config;
 
-use super::wallpaper_lookup::WallpaperLookupSource;
+use super::{UnsplashWallpaperGroup, WallpaperInput, wallpaper_lookup::WallpaperLookupSource};
 
-pub(super) const WALLPAPER_PLACE_NAME: &str = "Wallpaper place";
+const WALLPAPER_PLACE_NAME: &str = "Wallpaper place";
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Place {
@@ -78,87 +78,100 @@ impl From<&Wallpaper> for WallpaperPlace {
 }
 
 pub struct WallpaperPlaceName {
-    pub state: IndicatorState,
+    pub sections: BTreeMap<PlaceSection, SectionNode<WallpaperPlaceName>>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum PlaceSection {
+    Place,
+}
+
+impl Default for WallpaperPlaceName {
+    fn default() -> Self {
+        Self {
+            sections: BTreeMap::from([(
+                PlaceSection::Place,
+                SectionNode::<WallpaperPlaceName>::listed(
+                    WallpaperLookupSource::NAME,
+                    |_node, input, _config, _clock| {
+                        input.lookup.section(|found| match &found.place {
+                            WallpaperPlace::Named(place) => SectionBody::from(place),
+                            WallpaperPlace::Unnamed => SectionBody {
+                                caption: Caption::Uncaptioned,
+                                content: SectionContent::Paragraph(
+                                    "the photo names no place".into(),
+                                ),
+                            },
+                        })
+                    },
+                ),
+            )]),
+        }
+    }
+}
+
+impl Display for WallpaperPlaceName {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(WALLPAPER_PLACE_NAME)
+    }
+}
+
+impl Index<PlaceSection> for WallpaperPlaceName {
+    type Output = SectionNode<WallpaperPlaceName>;
+
+    fn index(&self, section: PlaceSection) -> &Self::Output {
+        &self.sections[&section]
+    }
 }
 
 impl PanelNode for WallpaperPlaceName {
-    type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<WallpaperLookupSource>;
-    type ParentState<'parent> = &'parent GroupState;
+    type ChildKey = PlaceSection;
+    type Child = SectionNode<WallpaperPlaceName>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = WallpaperInput<'parent>;
+    type Message = Infallible;
 
-    fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, NodeStateMessage> {
-        fn value_view<'node>(
-            config: &'node Config,
-            lookup: &'node LatestSourceValue<WallpaperLookupSource>,
-        ) -> Element<'node, NodeStateMessage> {
-            NodeValue::from(lookup)
-                .unlisted_while_missing()
-                .view(config, |found| match &found.place {
-                    WallpaperPlace::Named(place) if !place.name.is_empty() => {
-                        panel_text(&config.theme.font, place.name.clone()).into()
-                    }
-                    WallpaperPlace::Named(_) | WallpaperPlace::Unnamed => Space::new().into(),
-                })
-        }
-
-        fn icon_view<'node>(config: &Config) -> Element<'node, NodeStateMessage> {
-            IconGlyph::from(Phosphor::MapPin(Weight::Regular))
-                .view(config.theme.font.icon_size_px, text_color)
-        }
-
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| icon_view(config))
-                    .value(value_view(config, from_parent))
-                    .toggles(self.state.toggles(config)),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(icon_view(config))
-                .value(value_view(config, from_parent))
-                .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => value_view(config, from_parent),
-        }
-    }
-
-    fn update(
-        &mut self,
-        message: NodeStateMessage,
-        _config: &Config,
-        _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message, parent_state)
+    fn child_keys(&self) -> impl Iterator<Item = PlaceSection> {
+        self.sections.keys().copied()
     }
 }
 
-impl CardedNode for WallpaperPlaceName {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(WALLPAPER_PLACE_NAME)
+impl IndicatorNode<UnsplashWallpaperGroup> for WallpaperPlaceName {
+    fn presence(&self, input: WallpaperInput<'_>) -> Presence {
+        NodeValue::from(input.lookup)
+            .unlisted_while_missing()
+            .presence(|found| match found.place {
+                WallpaperPlace::Named(_) => Presence::Listed,
+                WallpaperPlace::Unnamed => Presence::Unlisted,
+            })
     }
 
-    fn hover_card<'node>(
+    fn icon<'node>(
         &'node self,
+        _input: WallpaperInput<'node>,
+        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        let lookup = from_parent;
-        let sections = [lookup.section(|found| match &found.place {
-            WallpaperPlace::Named(place) => SectionBody::from(place),
-            WallpaperPlace::Unnamed => SectionBody {
-                caption: Caption::Uncaptioned,
-                content: SectionContent::Paragraph("the photo names no place".into()),
+    ) -> Element<'node, Infallible> {
+        IconGlyph::from(Phosphor::MapPin(Weight::Regular))
+            .view(config.theme.font.icon_size_px, text_color)
+    }
+
+    fn value<'node>(
+        &'node self,
+        input: WallpaperInput<'node>,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> ControlledValue<'node, Infallible> {
+        ControlledValue::Uncontrolled(NodeValue::from(input.lookup).unlisted_while_missing().view(
+            config,
+            |found| match &found.place {
+                WallpaperPlace::Named(place) if !place.name.is_empty() => {
+                    panel_text(&config.theme.font, place.name.clone()).into()
+                }
+                WallpaperPlace::Named(_) | WallpaperPlace::Unnamed => Space::new().into(),
             },
-        })];
-        self.gestures(config, from_parent).hover_card(sections)
+        ))
     }
 }

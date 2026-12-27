@@ -11,10 +11,7 @@ use sottomano_system_readings::screen_brightness_color::{
 use sottomano_toml_config::screen_edges::Position;
 use sottomano_top_end_zone::{
     TopEndMessage,
-    display_menu::{
-        dark_mode_group::{DarkModeMessage, color_mode_switch::ColorModeSwitchMessage},
-        menu_routing::DisplayMenuMessage,
-    },
+    display_menu::{dark_mode_group::DarkModeMessage, menu_routing::DisplayMenuMessage},
 };
 
 use crate::showcased_group::MenuSeed;
@@ -32,8 +29,6 @@ pub fn seed(_clock: Clock) -> MenuSeed {
 #[must_use]
 pub fn color_mode_sample(color_mode: ColorMode) -> PanelMenusMessage {
     PanelMenusMessage::TopEnd(TopEndMessage::Display(DisplayMenuMessage::DarkMode(
-        DarkModeMessage::ColorMode(ColorModeSwitchMessage::Toggle(ToggleMessage::Sample(Ok(
-            DarkMode { color_mode },
-        )))),
+        DarkModeMessage::ColorMode(ToggleMessage::Sample(Ok(DarkMode { color_mode }))),
     )))
 }

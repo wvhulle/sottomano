@@ -1,170 +1,166 @@
-use std::borrow::Cow;
-
-use corredo::{
-    popovers::{MenuRow, MenuRowContent},
-    press_actions::MouseGesture,
-    theming::text_color,
+use std::{
+    collections::BTreeMap,
+    convert::Infallible,
+    fmt::{self, Display, Formatter},
+    ops::Index,
 };
-use iced::{Alignment, Element, Subscription, widget::row};
+
+use corredo::{popovers::ControlledValue, press_actions::PressAction, theming::text_color};
+use iced::Element;
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{
-        CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction,
-        NodeGesture, NodeGestures, NodeStateMessage, NodeValue, PanelItem, PanelNode,
+        GestureResponse, IndicatorNode, IndicatorState, NodeGestures, NodeValue, PowerGlyph,
+        PressStates, SectionNode,
+        panel_node::PanelNode,
+        press_states::{PressOffer, SwitchPressTexts},
     },
-    toggle_control::{ToggleControl, ToggleMessage, ToggleableSource},
+    toggle_control::{SwitchPosition, ToggleableSource},
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::source_subscription, clock::Clock},
+    background_runtime::clock::Clock,
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::hover_card_body::{Section, shown_hover_card::HoverCard},
-    indicator_group_key::NodeName,
-    shell_theme::menu_row_metrics::menu_metrics,
+    hover_cards::hover_card_body::Section,
 };
 use sottomano_system_readings::{
     Source,
-    screen_brightness_color::{solar_switch_schedule::ColorMode, umbra_dark_mode::DarkModeSource},
+    screen_brightness_color::{
+        solar_switch_schedule::ColorMode,
+        umbra_dark_mode::{DarkMode, DarkModeSource},
+    },
 };
 use sottomano_toml_config::Config;
+
+use super::{DarkModeGroup, DarkModeIndicatorMessage, DarkModeInput};
 
 const MODE_RESOLUTION_NOTE: &str = "Dark or light mode picks the colour palette from the config \
                                     file and the dark or light look of the selected theme.";
 
 pub struct ColorModeSwitch {
-    pub mode_toggle: ToggleControl<DarkModeSource>,
-    pub state: IndicatorState,
+    pub sections: BTreeMap<ColorModeSection, SectionNode<ColorModeSwitch>>,
+    pub press_states: PressStates<ColorModeSwitch, SwitchPosition>,
 }
 
-#[derive(Debug, Clone)]
-pub enum ColorModeSwitchMessage {
-    Toggle(ToggleMessage<DarkModeSource>),
-    Pressed,
-    State(NodeStateMessage),
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum ColorModeSection {
+    Scheme,
+    ModeResolution,
 }
 
-impl From<NodeStateMessage> for ColorModeSwitchMessage {
-    fn from(message: NodeStateMessage) -> Self {
-        ColorModeSwitchMessage::State(message)
+impl Default for ColorModeSwitch {
+    fn default() -> Self {
+        let press_text = |color_mode| DarkModeSource::press_action_text(&DarkMode { color_mode });
+        Self {
+            sections: BTreeMap::from([
+                (
+                    ColorModeSection::Scheme,
+                    SectionNode::<ColorModeSwitch>::listed(
+                        DarkModeSource::NAME,
+                        |_node, input, _config, _clock| Section::from(&input.readings.color_mode),
+                    ),
+                ),
+                (
+                    ColorModeSection::ModeResolution,
+                    SectionNode::<ColorModeSwitch>::listed(
+                        "What the mode decides",
+                        |_node, _input, _config, _clock| {
+                            Section::note("What the mode decides", MODE_RESOLUTION_NOTE)
+                        },
+                    ),
+                ),
+            ]),
+            press_states: PressStates::<ColorModeSwitch, SwitchPosition>::switched(
+                |_node, input| match input.readings.color_mode.sample.get() {
+                    Some(dark_mode) => {
+                        PressOffer::Offered(DarkModeSource::switch_position(dark_mode))
+                    }
+                    None => PressOffer::Unoffered,
+                },
+                SwitchPressTexts {
+                    turns_on: press_text(ColorMode::Light),
+                    turns_off: press_text(ColorMode::Dark),
+                },
+                |_node, position, _input, _config| GestureResponse::Switches {
+                    position,
+                    message: DarkModeIndicatorMessage::ColorModePressed,
+                },
+            ),
+        }
     }
 }
 
-impl ColorModeSwitch {
-    fn icon_view<'node>(&self, config: &Config) -> Element<'node, ColorModeSwitchMessage> {
-        let glyph = match self.mode_toggle.sample.get().map(|mode| mode.color_mode) {
+impl Display for ColorModeSwitch {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(DarkModeSource::NAME)
+    }
+}
+
+impl Index<ColorModeSection> for ColorModeSwitch {
+    type Output = SectionNode<ColorModeSwitch>;
+
+    fn index(&self, section: ColorModeSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for ColorModeSwitch {
+    type ChildKey = ColorModeSection;
+    type Child = SectionNode<ColorModeSwitch>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = DarkModeInput<'parent>;
+    type Message = DarkModeIndicatorMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = ColorModeSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<DarkModeGroup> for ColorModeSwitch {
+    fn icon<'node>(
+        &'node self,
+        input: DarkModeInput<'node>,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> Element<'node, DarkModeIndicatorMessage> {
+        let glyph = match input
+            .readings
+            .color_mode
+            .sample
+            .get()
+            .map(|dark_mode| dark_mode.color_mode)
+        {
             Some(ColorMode::Light) => Phosphor::Sun(Weight::Regular),
             Some(ColorMode::Dark) | None => Phosphor::Moon(Weight::Regular),
         };
         IconGlyph::from(glyph).view(config.theme.font.icon_size_px, text_color)
     }
-}
 
-impl PanelNode for ColorModeSwitch {
-    type Message = ColorModeSwitchMessage;
-    type FromParent<'parent> = ();
-    type ParentState<'parent> = &'parent GroupState;
-
-    fn view<'node>(
+    fn value<'node>(
         &'node self,
+        input: DarkModeInput<'node>,
+        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
-        placement: DrawPlacement,
-        _from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, ColorModeSwitchMessage> {
-        let gestures = self.gestures(config, ());
-        let value: Element<'node, ColorModeSwitchMessage> =
-            NodeValue::from(&self.mode_toggle.sample)
-                .view(config, |_| gestures.power_glyph().view(config));
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => gestures
-                .menu_row(MenuRow::new(
-                    MenuRowContent::new(self.name().to_string())
-                        .icon(move |_engagement| self.icon_view(config))
-                        .value(value)
-                        .toggles(self.state.toggles(config)),
-                ))
-                .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(
-                row![self.icon_view(config), value]
-                    .spacing(config.theme.spacing.item_gap)
-                    .align_y(Alignment::Center)
-                    .into(),
-            )
-            .pressed_by(gestures)
-            .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => value,
-        }
+    ) -> ControlledValue<'node, DarkModeIndicatorMessage> {
+        ControlledValue::Uncontrolled(
+            NodeValue::from(&input.readings.color_mode.sample).view(config, |dark_mode| {
+                PowerGlyph::Switch(DarkModeSource::switch_position(dark_mode)).view(config)
+            }),
+        )
     }
 
     fn gestures<'node>(
         &'node self,
-        _config: &'node Config,
-        _from_parent: Self::FromParent<'node>,
-    ) -> NodeGestures<'node, ColorModeSwitchMessage> {
-        let Some(mode) = self.mode_toggle.sample.get() else {
-            return NodeGestures::default();
-        };
-        NodeGestures {
-            gestures: vec![NodeGesture {
-                gesture: MouseGesture::LeftClick,
-                does: Cow::Borrowed(DarkModeSource::press_action_text(mode)),
-                response: GestureResponse::Switches {
-                    position: DarkModeSource::switch_position(mode),
-                    message: ColorModeSwitchMessage::Pressed,
-                },
-            }],
-        }
-    }
-
-    fn update(
-        &mut self,
-        message: ColorModeSwitchMessage,
-        _config: &Config,
-        clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<ColorModeSwitchMessage> {
-        match message {
-            ColorModeSwitchMessage::Toggle(toggle_message) => self
-                .mode_toggle
-                .update(toggle_message, clock)
-                .map(ColorModeSwitchMessage::Toggle)
-                .into(),
-            ColorModeSwitchMessage::Pressed => self
-                .mode_toggle
-                .press(&DarkModeSource)
-                .map(ColorModeSwitchMessage::Toggle)
-                .into(),
-            ColorModeSwitchMessage::State(message) => self.state.update(message, parent_state),
-        }
-    }
-
-    fn subscription(
-        &self,
-        _config: &Config,
-        _parent_state: Self::ParentState<'_>,
-    ) -> Subscription<ColorModeSwitchMessage> {
-        source_subscription(DarkModeSource)
-            .map(|delivery| ColorModeSwitchMessage::Toggle(ToggleMessage::Sample(delivery)))
-    }
-}
-
-impl CardedNode for ColorModeSwitch {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(DarkModeSource::NAME)
-    }
-
-    fn hover_card<'node>(
-        &'node self,
+        input: DarkModeInput<'node>,
         config: &'node Config,
-        _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        self.gestures(config, from_parent).hover_card([
-            Section::from(&self.mode_toggle),
-            Section::note("What the mode decides", MODE_RESOLUTION_NOTE),
-        ])
+    ) -> NodeGestures<'node, DarkModeIndicatorMessage> {
+        self.press_states.offered(self, input, config)
+    }
+
+    fn press_actions(&self) -> Vec<PressAction> {
+        self.press_states.press_actions()
     }
 }

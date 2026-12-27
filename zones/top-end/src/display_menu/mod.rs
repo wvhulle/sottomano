@@ -26,7 +26,7 @@ impl DisplayMenu {
             monitor_group: MonitorGroup::default(),
             dark_mode_group: DarkModeGroup::new(clock),
             color_temperature_group: ColorTemperatureGroup::new(config),
-            unsplash_wallpaper_group: UnsplashWallpaperGroup::new(secrets),
+            unsplash_wallpaper_group: UnsplashWallpaperGroup::from(secrets),
         }
     }
 }

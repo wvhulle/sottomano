@@ -7,7 +7,7 @@ use iced::{
 };
 use sottomano_compositor_model::compositor_output_facts::OutputInfo;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, PanelNode,
+    CardOffer, CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -58,7 +58,7 @@ impl DisplayMenu {
         outputs: &HashMap<String, OutputInfo>,
     ) -> Option<HoverCard> {
         let row = NodeName::Named(key.name.clone());
-        match key.group.family {
+        let offered = match key.group.family {
             IndicatorGroupFamily::Monitor => self.monitor_group.card(&row, config, clock, outputs),
             IndicatorGroupFamily::DarkMode => self.dark_mode_group.card(config, clock, &row),
             IndicatorGroupFamily::ColorTemperature => {
@@ -67,7 +67,11 @@ impl DisplayMenu {
             IndicatorGroupFamily::UnsplashWallpaper => {
                 self.unsplash_wallpaper_group.card(config, clock, &row)
             }
-            _ => None,
+            _ => CardOffer::NoCard,
+        };
+        match offered {
+            CardOffer::Card(hover_card) => Some(hover_card),
+            CardOffer::NoCard => None,
         }
     }
 }
@@ -88,16 +92,16 @@ impl PanelNode for DisplayMenu {
         let groups_at = |place| {
             [
                 self.monitor_group
-                    .view(config, clock, place, from_parent.outputs, ())
+                    .view(config, clock, place, from_parent.outputs)
                     .map(DisplayMenuMessage::Monitor),
                 self.dark_mode_group
-                    .view(config, clock, place, (), ())
+                    .view(config, clock, place)
                     .map(DisplayMenuMessage::DarkMode),
                 self.color_temperature_group
-                    .view(config, clock, place, (), ())
+                    .view(config, clock, place)
                     .map(DisplayMenuMessage::ColorTemperature),
                 self.unsplash_wallpaper_group
-                    .view(config, clock, place, (), ())
+                    .view(config, clock, place)
                     .map(DisplayMenuMessage::Wallpaper),
             ]
         };
@@ -122,39 +126,38 @@ impl PanelNode for DisplayMenu {
         match message {
             DisplayMenuMessage::Monitor(message) => self
                 .monitor_group
-                .update(message, config, clock, ())
+                .update(message, config, clock)
                 .map(DisplayMenuMessage::Monitor),
             DisplayMenuMessage::DarkMode(message) => self
                 .dark_mode_group
-                .update(message, config, clock, ())
+                .update(message, clock)
                 .map(DisplayMenuMessage::DarkMode),
             DisplayMenuMessage::ColorTemperature(message) => self
                 .color_temperature_group
-                .update(message, config, clock, ())
+                .update(message, config, clock)
                 .map(DisplayMenuMessage::ColorTemperature),
             DisplayMenuMessage::Wallpaper(message) => self
                 .unsplash_wallpaper_group
-                .update(message, config, clock, ())
+                .update(message, clock)
                 .map(DisplayMenuMessage::Wallpaper),
             DisplayMenuMessage::Shared(shared) => {
                 let restore = shared;
                 NodeAction::Batch(vec![
                     self.monitor_group
-                        .update(MonitorMessage::State(restore.clone()), config, clock, ())
+                        .update(MonitorMessage::State(restore.clone()), config, clock)
                         .map(DisplayMenuMessage::Monitor),
                     self.dark_mode_group
-                        .update(DarkModeMessage::State(restore.clone()), config, clock, ())
+                        .update(DarkModeMessage::State(restore.clone()), clock)
                         .map(DisplayMenuMessage::DarkMode),
                     self.color_temperature_group
                         .update(
                             ColorTemperatureMessage::State(restore.clone()),
                             config,
                             clock,
-                            (),
                         )
                         .map(DisplayMenuMessage::ColorTemperature),
                     self.unsplash_wallpaper_group
-                        .update(WallpaperMessage::State(restore), config, clock, ())
+                        .update(WallpaperMessage::State(restore), clock)
                         .map(DisplayMenuMessage::Wallpaper),
                 ])
             }
@@ -168,16 +171,16 @@ impl PanelNode for DisplayMenu {
     ) -> Subscription<DisplayMenuMessage> {
         Subscription::batch([
             self.monitor_group
-                .subscription(config, ())
+                .subscription(config)
                 .map(DisplayMenuMessage::Monitor),
             self.dark_mode_group
-                .subscription(config, ())
+                .subscription(config)
                 .map(DisplayMenuMessage::DarkMode),
             self.color_temperature_group
-                .subscription(config, ())
+                .subscription(config)
                 .map(DisplayMenuMessage::ColorTemperature),
             self.unsplash_wallpaper_group
-                .subscription(config, ())
+                .subscription()
                 .map(DisplayMenuMessage::Wallpaper),
         ])
     }
@@ -195,13 +198,8 @@ impl DisplayMenu {
         iter::once(
             CascadeGroup::with_rows_when_open(
                 self.monitor_group.state.key.clone(),
-                self.monitor_group.view(
-                    config,
-                    clock,
-                    DrawPlacement::GroupRow(layout),
-                    outputs,
-                    (),
-                ),
+                self.monitor_group
+                    .view(config, clock, DrawPlacement::GroupRow(layout), outputs),
                 open_submenus,
                 || self.monitor_group.rows_view(config, clock, outputs, layout),
             )
@@ -211,7 +209,7 @@ impl DisplayMenu {
             CascadeGroup::with_rows_when_open(
                 self.dark_mode_group.state.key.clone(),
                 self.dark_mode_group
-                    .view(config, clock, DrawPlacement::GroupRow(layout), (), ()),
+                    .view(config, clock, DrawPlacement::GroupRow(layout)),
                 open_submenus,
                 || self.dark_mode_group.rows_view(config, clock, layout),
             )
@@ -220,13 +218,8 @@ impl DisplayMenu {
         .chain(iter::once(
             CascadeGroup::with_rows_when_open(
                 self.color_temperature_group.state.key.clone(),
-                self.color_temperature_group.view(
-                    config,
-                    clock,
-                    DrawPlacement::GroupRow(layout),
-                    (),
-                    (),
-                ),
+                self.color_temperature_group
+                    .view(config, clock, DrawPlacement::GroupRow(layout)),
                 open_submenus,
                 || {
                     self.color_temperature_group
@@ -238,13 +231,8 @@ impl DisplayMenu {
         .chain(iter::once(
             CascadeGroup::with_rows_when_open(
                 self.unsplash_wallpaper_group.state.key.clone(),
-                self.unsplash_wallpaper_group.view(
-                    config,
-                    clock,
-                    DrawPlacement::GroupRow(layout),
-                    (),
-                    (),
-                ),
+                self.unsplash_wallpaper_group
+                    .view(config, clock, DrawPlacement::GroupRow(layout)),
                 open_submenus,
                 || {
                     self.unsplash_wallpaper_group

@@ -11,7 +11,7 @@ use corredo::{
 use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::node_tree::{
     BusLink, CardOffer, ChildEntry, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
-    HeadlineValue, KeyedChildEvent, Liveness, NodeAction, NodeStateMessage, Presence,
+    HeadlineValue, KeyedChildEvent, Liveness, NodeAction, NodeGestures, NodeStateMessage, Presence,
     panel_node::PanelNode,
 };
 use sottomano_surfaces::{
@@ -201,6 +201,7 @@ impl CaldavGroup {
                 title: self.to_string(),
                 icon,
                 value: HeadlineValue::Absent,
+                gestures: NodeGestures::default(),
             },
             input,
             &self.state,

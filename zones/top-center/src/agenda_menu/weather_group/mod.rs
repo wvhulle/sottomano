@@ -10,7 +10,7 @@ use corredo::{
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::node_tree::{
     BusLink, CardOffer, ChildEntry, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
-    KeyedChildEvent, NodeAction, NodeStateMessage, Presence, panel_node::PanelNode,
+    KeyedChildEvent, NodeAction, NodeGestures, NodeStateMessage, Presence, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -257,6 +257,7 @@ impl WeatherGroup {
                     config,
                     clock,
                 ),
+                gestures: NodeGestures::default(),
             },
             input,
             &self.state,

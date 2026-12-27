@@ -10,8 +10,8 @@ use corredo::{
 use iced::{Element, Subscription, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
     CardOffer, ChildEntry, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
-    HeadlineValue, KeyedChildEvent, Liveness, NodeAction, NodeOpening, NodeStateMessage,
-    panel_node::PanelNode,
+    HeadlineValue, KeyedChildEvent, Liveness, NodeAction, NodeGestures, NodeOpening,
+    NodeStateMessage, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -173,6 +173,7 @@ impl PowerGroup {
                 title: self.to_string(),
                 icon: self.icon_view(config),
                 value: self.headline_view(config, clock),
+                gestures: NodeGestures::default(),
             },
             self.input(),
             &self.state,

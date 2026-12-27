@@ -1,74 +1,103 @@
-use sottomano_panel_nodes::group_indicators::node_tree::BusLink;
-use sottomano_surfaces::background_runtime::background_work::source_subscription;
-use sottomano_system_readings::{
-    Source, screen_brightness_color::gammarelay_color_temperature::ColorTemperatureSource,
-    system_protocol_clients::dbus_desktop_buses::SessionBus,
+use std::{
+    collections::BTreeMap,
+    fmt::{self, Display, Formatter},
+    ops::{Index, RangeInclusive},
+    rc::Rc,
 };
-mod color_temperature_card;
-mod color_temperature_rows;
-mod gamma_slider;
-mod gamma_writes;
-mod sun_follow;
-
-use std::{borrow::Cow, ops::RangeInclusive, rc::Rc};
 
 use corredo::{
-    popovers::{MenuRow, MenuRowContent},
+    popovers::{MenuItem, MenuRowLayout},
     press_actions::MouseGesture,
     theming::text_color,
 };
-use iced::{
-    Alignment, Element, Subscription,
-    widget::{Space, row},
-};
+use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::{
+    indicator_drawing::readout_view,
     node_tree::{
-        DrawPlacement, GestureResponse, GroupState, IndicatorState, Liveness, NodeAction,
-        NodeGesture, NodeGestures, NodeOpening, NodeStateMessage, PanelItem, PanelNode, PinState,
-        Presence,
+        BusLink, CardOffer, ChildEntry, ChildEvent, ChildNodes, DrawPlacement, GestureResponse,
+        GroupHeadline, GroupState, HeadlineValue, KeyedChildEvent, Liveness, NodeAction,
+        NodeOpening, NodeStateMessage, Presence, PressStates,
+        panel_node::PanelNode,
+        press_states::{PressNode, PressOffer},
     },
     slider_control::{ControlMessage, SliderControl, as_percent, percent_f},
-    unit_switch::UnitSwitch,
+    unit_switch::{UnitSwitch, UnitSwitchMessage},
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
+    background_runtime::{background_work::source_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
     hover_cards::latest_source_value::LatestSourceValue,
     indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
-    shell_theme::menu_row_metrics::menu_metrics,
+    indicator_keys::color_temperature_indicators::ColorTemperatureIndicatorKey,
 };
-use sottomano_system_readings::screen_brightness_color::gammarelay_color_temperature::ColorTemperature;
+use sottomano_system_readings::{
+    Source,
+    screen_brightness_color::gammarelay_color_temperature::{
+        ColorTemperature, ColorTemperatureSource,
+    },
+};
 use sottomano_toml_config::Config;
 use uom::si::thermodynamic_temperature::kelvin;
 
 use self::{
-    gamma_slider::{GammaSlider, GammaSliderMessage},
-    sun_follow::{SUN_FOLLOW, SunFollow, SunFollowMessage, user_service},
+    gamma_slider::{GammaSetting, GammaSlider, gamma_presence},
+    gamma_writes::ColorTemperatureReadings,
+    sun_follow::{SUN_FOLLOW, SunFollow, user_service},
 };
+
+mod gamma_slider;
+mod gamma_writes;
+mod sun_follow;
 
 const PERCENT: RangeInclusive<f32> = 0.0..=100.0;
 const WARMTH_RANGE: RangeInclusive<f32> = 3000.0..=6500.0;
 const WARMTH_STEP: f32 = 100.0;
 
 pub struct ColorTemperatureGroup {
-    pub gamma: LatestSourceValue<ColorTemperatureSource>,
-    pub warmth: GammaSlider,
-    pub dimming: GammaSlider,
-    pub sun_follow: SunFollow,
+    pub readings: ColorTemperatureReadings,
+    pub indicators: ChildNodes<ColorTemperatureGroup>,
+    pub press_states: PressStates<ColorTemperatureGroup, ()>,
     pub state: GroupState,
-    pub session_bus: BusLink<SessionBus>,
+}
+
+#[derive(Clone, Copy)]
+pub struct ColorTemperatureInput<'parent> {
+    pub readings: &'parent ColorTemperatureReadings,
+}
+
+#[derive(Debug, Clone)]
+pub enum ColorTemperatureIndicatorMessage {
+    GammaControlled {
+        setting: GammaSetting,
+        control: ControlMessage,
+    },
+    SunFollow(UnitSwitchMessage),
+    SunFollowPressed,
 }
 
 #[derive(Debug, Clone)]
 pub enum ColorTemperatureMessage {
     Gamma(Result<ColorTemperature, <ColorTemperatureSource as Source>::SourceError>),
-    Warmth(GammaSliderMessage),
-    Dimming(GammaSliderMessage),
-    SunFollow(SunFollowMessage),
+    GammaControlled {
+        setting: GammaSetting,
+        control: ControlMessage,
+    },
+    SunFollow(UnitSwitchMessage),
+    Indicator(KeyedChildEvent<ColorTemperatureIndicatorKey, ColorTemperatureIndicatorMessage>),
     State(NodeStateMessage),
+}
+
+impl From<KeyedChildEvent<ColorTemperatureIndicatorKey, ColorTemperatureIndicatorMessage>>
+    for ColorTemperatureMessage
+{
+    fn from(
+        event: KeyedChildEvent<ColorTemperatureIndicatorKey, ColorTemperatureIndicatorMessage>,
+    ) -> Self {
+        ColorTemperatureMessage::Indicator(event)
+    }
 }
 
 impl From<NodeStateMessage> for ColorTemperatureMessage {
@@ -77,9 +106,47 @@ impl From<NodeStateMessage> for ColorTemperatureMessage {
     }
 }
 
+impl Index<ColorTemperatureIndicatorKey> for ColorTemperatureGroup {
+    type Output = ChildEntry<ColorTemperatureGroup>;
+
+    fn index(&self, key: ColorTemperatureIndicatorKey) -> &Self::Output {
+        &self.indicators[key]
+    }
+}
+
+impl PanelNode for ColorTemperatureGroup {
+    type ChildKey = ColorTemperatureIndicatorKey;
+    type Child = ChildEntry<ColorTemperatureGroup>;
+    type ChildMessage = ColorTemperatureIndicatorMessage;
+    type ChildInput<'parent> = ColorTemperatureInput<'parent>;
+    type Message = ColorTemperatureMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = ColorTemperatureIndicatorKey> {
+        self.indicators.entries.keys().copied()
+    }
+}
+
+impl Display for ColorTemperatureGroup {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(IndicatorGroupFamily::ColorTemperature.title())
+    }
+}
+
 #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
 fn as_kelvin(value: f32) -> u16 {
     value.round() as u16
+}
+
+fn warmth_slider() -> SliderControl {
+    SliderControl::new(
+        GammaSetting::Warmth.title(),
+        WARMTH_RANGE,
+        Phosphor::ThermometerSimple(Weight::Regular),
+    )
+    .scroll_step(WARMTH_STEP)
+    .slider_step(WARMTH_STEP)
+    .readout(|value, _| format!("{}K", as_kelvin(value)))
+    .label_with_gauge(|value, _| Some(format!("{}K", as_kelvin(value))))
 }
 
 impl ColorTemperatureGroup {
@@ -88,292 +155,232 @@ impl ColorTemperatureGroup {
         let state = GroupState::from(IndicatorGroupKey::sole(
             IndicatorGroupFamily::ColorTemperature,
         ));
-        let warmth_slider = SliderControl::new(
-            "Warmth",
-            WARMTH_RANGE,
-            Phosphor::ThermometerSimple(Weight::Regular),
-        )
-        .scroll_step(WARMTH_STEP)
-        .slider_step(WARMTH_STEP)
-        .readout(|value, _| format!("{}K", as_kelvin(value)))
-        .label_with_gauge(|value, _| Some(format!("{}K", as_kelvin(value))));
-        let dimming_slider = SliderControl::new(
-            "Screen dimming",
-            PERCENT,
-            Phosphor::CircleHalf(Weight::Regular),
-        )
-        .readout(|value, _| format!("{}%", as_percent(value)));
-        let service_unit = user_service(config.launched_programs.color_temperature_service.clone());
         Self {
-            session_bus: BusLink::Connecting,
-            gamma: LatestSourceValue::default(),
-            warmth: GammaSlider {
-                setting_label: "Temperature",
-                state: IndicatorState::from(
-                    state.row_key(&NodeName::Named(warmth_slider.name.clone())),
+            readings: ColorTemperatureReadings {
+                gamma: LatestSourceValue::default(),
+                warmth: warmth_slider(),
+                dimming: SliderControl::new(
+                    GammaSetting::Dimming.title(),
+                    PERCENT,
+                    Phosphor::CircleHalf(Weight::Regular),
+                )
+                .readout(|value, _| format!("{}%", as_percent(value))),
+                sun_follow: UnitSwitch::new(
+                    user_service(config.launched_programs.color_temperature_service.clone()),
+                    SUN_FOLLOW,
+                    BusLink::Connecting,
                 ),
-                slider: warmth_slider,
+                session_bus: BusLink::Connecting,
             },
-            dimming: GammaSlider {
-                setting_label: "Dim",
-                state: IndicatorState::from(
-                    state.row_key(&NodeName::Named(dimming_slider.name.clone())),
+            indicators: ChildNodes::default()
+                .quiet(
+                    &state,
+                    ColorTemperatureIndicatorKey::Warmth,
+                    GammaSlider::from(GammaSetting::Warmth),
+                )
+                .quiet(
+                    &state,
+                    ColorTemperatureIndicatorKey::Dimming,
+                    GammaSlider::from(GammaSetting::Dimming),
+                )
+                .quiet(
+                    &state,
+                    ColorTemperatureIndicatorKey::SunFollow,
+                    SunFollow::default(),
                 ),
-                slider: dimming_slider,
-            },
-            sun_follow: SunFollow {
-                switch: UnitSwitch::new(service_unit, SUN_FOLLOW, BusLink::Connecting),
-                state: IndicatorState::from(state.row_key(&NodeName::Named(SUN_FOLLOW.name))),
+            press_states: PressStates {
+                current: |group, _input| match gamma_presence(&group.readings.gamma) {
+                    Presence::Listed => PressOffer::Offered(()),
+                    Presence::Unlisted => PressOffer::Unoffered,
+                },
+                presses: BTreeMap::from([(
+                    (),
+                    vec![PressNode {
+                        gesture: MouseGesture::Scroll,
+                        does: "change the screen warmth",
+                        respond: |_group: &ColorTemperatureGroup, (), _input, _config| {
+                            GestureResponse::Scrolls(Rc::new(|delta| {
+                                ColorTemperatureMessage::GammaControlled {
+                                    setting: GammaSetting::Warmth,
+                                    control: ControlMessage::Scroll(delta),
+                                }
+                            }))
+                        },
+                    }],
+                )]),
             },
             state,
         }
     }
 
-    fn headline_view<'node>(&self, config: &Config) -> Element<'node, ColorTemperatureMessage> {
-        match GammaSlider::presence(&self.gamma) {
-            Presence::Listed => self.warmth.readout_view(config),
-            Presence::Unlisted => Space::new().into(),
+    fn input(&self) -> ColorTemperatureInput<'_> {
+        ColorTemperatureInput {
+            readings: &self.readings,
         }
     }
 
-    fn forward_to_rows(
-        &mut self,
-        message: &NodeStateMessage,
+    fn headline_value<'node>(
+        &self,
         config: &Config,
-        clock: Clock,
-    ) -> NodeAction<ColorTemperatureMessage> {
-        NodeAction::Batch(vec![
-            self.warmth
-                .update(
-                    GammaSliderMessage::State(message.clone()),
-                    config,
-                    clock,
-                    &self.state,
-                )
-                .map(ColorTemperatureMessage::Warmth),
-            self.dimming
-                .update(
-                    GammaSliderMessage::State(message.clone()),
-                    config,
-                    clock,
-                    &self.state,
-                )
-                .map(ColorTemperatureMessage::Dimming),
-            self.sun_follow
-                .update(
-                    SunFollowMessage::State(message.clone()),
-                    config,
-                    clock,
-                    &self.state,
-                )
-                .map(ColorTemperatureMessage::SunFollow),
-        ])
-    }
-
-    fn closed_controls(&mut self, opening_before: NodeOpening) {
-        if opening_before == NodeOpening::Opened && self.state.opening() == NodeOpening::Closed {
-            self.warmth.slider.close();
-            self.dimming.slider.close();
+    ) -> HeadlineValue<'node, ColorTemperatureMessage> {
+        let warmth = &self.readings.warmth;
+        match gamma_presence(&self.readings.gamma) {
+            Presence::Listed => match readout_view(
+                config,
+                &warmth.indicator_face(config),
+                &warmth.indicator_readout(config.calendar.locale),
+            ) {
+                Some(readout) => HeadlineValue::Shown(readout),
+                None => HeadlineValue::Absent,
+            },
+            Presence::Unlisted => HeadlineValue::Absent,
         }
     }
-}
 
-impl PanelNode for ColorTemperatureGroup {
-    type Message = ColorTemperatureMessage;
-    type FromParent<'parent> = ();
-    type ParentState<'parent> = ();
+    #[must_use]
+    pub fn rows_view<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        layout: MenuRowLayout,
+    ) -> Vec<MenuItem<'node, ColorTemperatureMessage>> {
+        self.indicators
+            .menu_rows(self.input(), &self.state, config, clock, layout)
+    }
 
-    fn view<'node>(
+    #[must_use]
+    pub fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
         placement: DrawPlacement,
-        _from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, ColorTemperatureMessage> {
-        fn icon_view<'node>(config: &Config) -> Element<'node, ColorTemperatureMessage> {
-            IconGlyph::from(Phosphor::ThermometerHot(Weight::Regular))
-                .view(config.theme.font.icon_size_px, text_color)
-        }
-
-        match placement {
-            DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => self
-                .gestures(config, ())
-                .menu_row(MenuRow::new(
-                    MenuRowContent::new(self.name().to_string())
-                        .icon(move |_engagement| icon_view(config))
-                        .value(self.headline_view(config))
-                        .toggles(self.state.toggles(config, [])),
-                ))
-                .view(layout, menu_metrics(config)),
-            DrawPlacement::Handle(_) => self.gestures(config, ()).panel_item(
-                row![icon_view(config), self.headline_view(config)]
-                    .spacing(config.theme.spacing.item_gap)
-                    .align_y(Alignment::Center)
-                    .into(),
-            ),
-            DrawPlacement::PanelItem => row((self.state.pin == PinState::Pinned)
-                .then(|| {
-                    PanelItem::new(icon_view(config))
-                        .value(self.headline_view(config))
-                        .pressed_by(self.gestures(config, ()))
-                        .group_view(&self.state, config)
-                })
-                .into_iter()
-                .chain(
-                    [
-                        (self.warmth.state.effective_pin(&self.state) == PinState::Pinned
-                            && GammaSlider::presence(&self.gamma) == Presence::Listed)
-                            .then(|| {
-                                self.warmth
-                                    .view(
-                                        config,
-                                        clock,
-                                        DrawPlacement::PanelItem,
-                                        &self.gamma,
-                                        &self.state,
-                                    )
-                                    .map(ColorTemperatureMessage::Warmth)
-                            }),
-                        (self.dimming.state.effective_pin(&self.state) == PinState::Pinned
-                            && GammaSlider::presence(&self.gamma) == Presence::Listed)
-                            .then(|| {
-                                self.dimming
-                                    .view(
-                                        config,
-                                        clock,
-                                        DrawPlacement::PanelItem,
-                                        &self.gamma,
-                                        &self.state,
-                                    )
-                                    .map(ColorTemperatureMessage::Dimming)
-                            }),
-                        (self.sun_follow.state.effective_pin(&self.state) == PinState::Pinned
-                            && self.sun_follow.presence() == Presence::Listed)
-                            .then(|| {
-                                self.sun_follow
-                                    .view(config, clock, DrawPlacement::PanelItem, (), &self.state)
-                                    .map(ColorTemperatureMessage::SunFollow)
-                            }),
-                    ]
-                    .into_iter()
-                    .flatten(),
-                ))
-            .align_y(Alignment::Center)
-            .into(),
-        }
-    }
-
-    fn gestures<'node>(
-        &'node self,
-        _config: &'node Config,
-        _from_parent: Self::FromParent<'node>,
-    ) -> NodeGestures<'node, ColorTemperatureMessage> {
-        match GammaSlider::presence(&self.gamma) {
-            Presence::Listed => NodeGestures {
-                gestures: vec![NodeGesture {
-                    gesture: MouseGesture::Scroll,
-                    does: Cow::Borrowed("change the screen warmth"),
-                    response: GestureResponse::Scrolls(Rc::new(|delta| {
-                        ColorTemperatureMessage::Warmth(GammaSliderMessage::Control(
-                            ControlMessage::Scroll(delta),
-                        ))
-                    })),
-                }],
+        self.indicators.group_view(
+            GroupHeadline {
+                title: self.to_string(),
+                icon: IconGlyph::from(Phosphor::ThermometerHot(Weight::Regular))
+                    .view(config.theme.font.icon_size_px, text_color),
+                value: self.headline_value(config),
+                gestures: self.press_states.offered(self, self.input(), config),
             },
-            Presence::Unlisted => NodeGestures::default(),
+            self.input(),
+            &self.state,
+            config,
+            clock,
+            placement,
+        )
+    }
+
+    #[must_use]
+    pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> CardOffer {
+        self.indicators.named_card(row, self.input(), config, clock)
+    }
+
+    fn controlled(
+        &mut self,
+        setting: GammaSetting,
+        control: ControlMessage,
+        config: &Config,
+    ) -> NodeAction<ColorTemperatureMessage> {
+        match setting {
+            GammaSetting::Warmth => self.readings.control_warmth(control),
+            GammaSetting::Dimming => self
+                .readings
+                .control_dimming(control, config.sliders.scroll_step),
         }
     }
 
-    fn update(
+    fn sun_follow_changed(
+        &mut self,
+        message: UnitSwitchMessage,
+        clock: Clock,
+    ) -> NodeAction<ColorTemperatureMessage> {
+        self.readings
+            .sun_follow
+            .update(message, clock)
+            .map(ColorTemperatureMessage::SunFollow)
+            .into()
+    }
+
+    pub fn update(
         &mut self,
         message: ColorTemperatureMessage,
         config: &Config,
         clock: Clock,
-        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<ColorTemperatureMessage> {
+        self.readings.sun_follow.adopt_unit(user_service(
+            config.launched_programs.color_temperature_service.clone(),
+        ));
         match message {
             ColorTemperatureMessage::Gamma(delivery) => {
-                self.gamma.receive(delivery, clock);
-                if let Some(gamma) = self.gamma.get() {
-                    self.dimming
-                        .slider
+                self.readings.gamma.receive(delivery, clock);
+                if let Some(gamma) = self.readings.gamma.get() {
+                    self.readings
+                        .dimming
                         .update(ControlMessage::Sample(percent_f(gamma.brightness)));
-                    self.warmth.slider.update(ControlMessage::Sample(
+                    self.readings.warmth.update(ControlMessage::Sample(
                         gamma.temperature.get::<kelvin>() as f32,
                     ));
                 }
                 NodeAction::None
             }
-            ColorTemperatureMessage::Warmth(GammaSliderMessage::Control(control)) => {
-                self.control_warmth(control)
+            ColorTemperatureMessage::GammaControlled { setting, control } => {
+                self.controlled(setting, control, config)
             }
-            ColorTemperatureMessage::Dimming(GammaSliderMessage::Control(control)) => {
-                self.control_dimming(control, config.sliders.scroll_step)
-            }
-            ColorTemperatureMessage::Warmth(message) => self
-                .warmth
-                .update(message, config, clock, &self.state)
-                .map(ColorTemperatureMessage::Warmth),
-            ColorTemperatureMessage::Dimming(message) => self
-                .dimming
-                .update(message, config, clock, &self.state)
-                .map(ColorTemperatureMessage::Dimming),
-            ColorTemperatureMessage::SunFollow(message) => self
-                .sun_follow
-                .update(message, config, clock, &self.state)
-                .map(ColorTemperatureMessage::SunFollow),
-            ColorTemperatureMessage::State(
-                message
-                @ (NodeStateMessage::Restore(_) | NodeStateMessage::BusConnectionChanged(_)),
-            ) => {
-                self.session_bus.adopt(&message);
-
-                let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![
-                    restored,
-                    self.forward_to_rows(&message, config, clock),
-                ])
-            }
+            ColorTemperatureMessage::SunFollow(message) => self.sun_follow_changed(message, clock),
+            ColorTemperatureMessage::Indicator(KeyedChildEvent { key, event }) => match event {
+                ChildEvent::Node(ColorTemperatureIndicatorMessage::GammaControlled {
+                    setting,
+                    control,
+                }) => self.controlled(setting, control, config),
+                ChildEvent::Node(ColorTemperatureIndicatorMessage::SunFollow(message)) => {
+                    self.sun_follow_changed(message, clock)
+                }
+                ChildEvent::Node(ColorTemperatureIndicatorMessage::SunFollowPressed) => self
+                    .readings
+                    .sun_follow
+                    .press()
+                    .map(ColorTemperatureMessage::SunFollow)
+                    .into(),
+                ChildEvent::State(message) => {
+                    self.indicators
+                        .child_state_changed(key, message, &self.state)
+                }
+            },
             ColorTemperatureMessage::State(message) => {
-                self.session_bus.adopt(&message);
-
-                let opening_before = self.state.opening();
-                let changed = self.state.update(message);
-                self.closed_controls(opening_before);
-                NodeAction::Batch(vec![
-                    changed,
-                    self.forward_to_rows(&NodeStateMessage::GroupChanged, config, clock),
-                ])
+                self.readings.session_bus.adopt(&message);
+                self.readings.sun_follow.adopt_buses(&message);
+                let changed = self.indicators.state_changed(message, &mut self.state);
+                if self.state.opening() == NodeOpening::Closed {
+                    self.readings.warmth.close();
+                    self.readings.dimming.close();
+                }
+                changed
             }
         }
     }
 
-    fn subscription(
-        &self,
-        config: &Config,
-        _parent_state: Self::ParentState<'_>,
-    ) -> Subscription<ColorTemperatureMessage> {
-        let readers_live = [
-            self.warmth.state.liveness(&self.state),
-            self.dimming.state.liveness(&self.state),
-        ]
-        .iter()
-        .any(|liveness| *liveness != Liveness::Closed);
-        let gamma_feed = if readers_live {
-            self.session_bus
+    pub fn subscription(&self, config: &Config) -> Subscription<ColorTemperatureMessage> {
+        let gamma_feed = match self.indicators.liveness_among(
+            [
+                ColorTemperatureIndicatorKey::Warmth,
+                ColorTemperatureIndicatorKey::Dimming,
+            ],
+            &self.state,
+        ) {
+            Liveness::Closed => Subscription::none(),
+            Liveness::Open | Liveness::Shown => self
+                .readings
+                .session_bus
                 .subscription(|session_bus| {
                     source_subscription(ColorTemperatureSource { session_bus })
                 })
-                .map(ColorTemperatureMessage::Gamma)
-        } else {
-            Subscription::none()
+                .map(ColorTemperatureMessage::Gamma),
         };
         Subscription::batch([
             gamma_feed,
-            self.sun_follow
-                .subscription(config, &self.state)
-                .map(ColorTemperatureMessage::SunFollow),
+            self.indicators
+                .subscription(self.input(), &self.state, config),
         ])
     }
 }

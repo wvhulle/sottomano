@@ -1,26 +1,50 @@
+use std::ops::Index;
+
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{BusLink, NodeAction},
-    slider_control::{Action, ControlMessage, as_percent},
+    slider_control::{Action, ControlMessage, SliderControl, as_percent},
+    unit_switch::UnitSwitch,
 };
+use sottomano_surfaces::hover_cards::latest_source_value::LatestSourceValue;
 use sottomano_system_commands::screen_brightness_color::gammarelay_color_writes;
-use sottomano_system_readings::container_run_state::RunChange;
+use sottomano_system_readings::{
+    container_run_state::RunChange,
+    screen_brightness_color::gammarelay_color_temperature::ColorTemperatureSource,
+    system_protocol_clients::dbus_desktop_buses::SessionBus,
+};
 use sottomano_toml_config::percentage::Percentage;
 
-use super::{
-    ColorTemperatureGroup, ColorTemperatureMessage, as_kelvin, gamma_slider::GammaSliderMessage,
-    sun_follow::SunFollowMessage,
-};
+use super::{ColorTemperatureMessage, as_kelvin, gamma_slider::GammaSetting};
 
-impl ColorTemperatureGroup {
+pub struct ColorTemperatureReadings {
+    pub gamma: LatestSourceValue<ColorTemperatureSource>,
+    pub warmth: SliderControl,
+    pub dimming: SliderControl,
+    pub sun_follow: UnitSwitch,
+    pub session_bus: BusLink<SessionBus>,
+}
+
+impl Index<GammaSetting> for ColorTemperatureReadings {
+    type Output = SliderControl;
+
+    fn index(&self, setting: GammaSetting) -> &SliderControl {
+        match setting {
+            GammaSetting::Warmth => &self.warmth,
+            GammaSetting::Dimming => &self.dimming,
+        }
+    }
+}
+
+impl ColorTemperatureReadings {
     pub(super) fn control_dimming(
         &mut self,
         control_message: ControlMessage,
         scroll_step: Percentage,
     ) -> NodeAction<ColorTemperatureMessage> {
-        self.dimming.slider.scroll_by(scroll_step);
-        match self.dimming.slider.update(control_message) {
+        self.dimming.scroll_by(scroll_step);
+        match self.dimming.update(control_message) {
             Action::Opened => {
-                self.warmth.slider.close();
+                self.warmth.close();
                 NodeAction::None
             }
             Action::Commit(value) => {
@@ -32,8 +56,9 @@ impl ColorTemperatureGroup {
                     value,
                     gammarelay_color_writes::set_brightness(session_bus.clone(), as_percent(value)),
                 )
-                .map(|control| {
-                    ColorTemperatureMessage::Dimming(GammaSliderMessage::Control(control))
+                .map(|control| ColorTemperatureMessage::GammaControlled {
+                    setting: GammaSetting::Dimming,
+                    control,
                 })
                 .into()
             }
@@ -45,9 +70,9 @@ impl ColorTemperatureGroup {
         &mut self,
         control_message: ControlMessage,
     ) -> NodeAction<ColorTemperatureMessage> {
-        match self.warmth.slider.update(control_message) {
+        match self.warmth.update(control_message) {
             Action::Opened => {
-                self.dimming.slider.close();
+                self.dimming.close();
                 NodeAction::None
             }
             Action::Commit(value) => {
@@ -57,17 +82,13 @@ impl ColorTemperatureGroup {
                 let temperature_write =
                     gammarelay_color_writes::set_temperature(session_bus.clone(), as_kelvin(value));
                 self.sun_follow
-                    .switch
                     .request(RunChange::Stop)
-                    .map(|switch_message| {
-                        ColorTemperatureMessage::SunFollow(SunFollowMessage::Switch(switch_message))
-                    })
+                    .map(ColorTemperatureMessage::SunFollow)
                     .chain(
                         ControlMessage::commit("gamma temperature", value, temperature_write).map(
-                            |control| {
-                                ColorTemperatureMessage::Warmth(GammaSliderMessage::Control(
-                                    control,
-                                ))
+                            |control| ColorTemperatureMessage::GammaControlled {
+                                setting: GammaSetting::Warmth,
+                                control,
                             },
                         ),
                     )

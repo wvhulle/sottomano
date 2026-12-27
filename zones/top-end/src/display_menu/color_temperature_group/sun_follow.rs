@@ -1,31 +1,36 @@
-use std::borrow::Cow;
-
-use corredo::{
-    popovers::{MenuRow, MenuRowContent},
-    press_actions::MouseGesture,
+use std::{
+    borrow::Cow,
+    collections::BTreeMap,
+    convert::Infallible,
+    fmt::{self, Display, Formatter},
+    ops::Index,
 };
-use iced::{Alignment, Element, Subscription, widget::row};
+
+use corredo::{popovers::ControlledValue, press_actions::PressAction};
+use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{
-        CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction, NodeGesture,
-        NodeGestures, NodeStateMessage, PanelItem, PanelNode, Presence,
+        IndicatorNode, IndicatorState, Liveness, NodeGestures, Presence, PressStates, SectionNode,
+        panel_node::PanelNode, press_states::PressOffer,
     },
-    toggle_control::{IconToggle, SwitchPresses},
-    unit_switch::{
-        ServiceReadiness, UnitSwitch, UnitSwitchFace, UnitSwitchMessage, unit_switch_response,
-    },
+    toggle_control::SwitchPresses,
+    unit_switch::{ServiceReadiness, UnitSwitchFace, unit_switch_response},
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
-    hover_cards::hover_card_body::shown_hover_card::HoverCard,
-    indicator_group_key::NodeName,
-    shell_theme::{
-        engaged_looks::status_glyph, menu_row_metrics::menu_metrics, status_look::StatusLook,
+    shell_theme::{engaged_looks::status_glyph, status_look::StatusLook},
+};
+use sottomano_system_readings::{
+    Source,
+    systemd_units_journal::{
+        ScopedSystemdUnit, SystemdUnitScope,
+        unit_active_state::{UnitActiveStateSource, UnitActivity},
     },
 };
-use sottomano_system_readings::systemd_units_journal::{ScopedSystemdUnit, SystemdUnitScope};
 use sottomano_toml_config::Config;
+
+use super::{ColorTemperatureGroup, ColorTemperatureIndicatorMessage, ColorTemperatureInput};
 
 pub const SUN_FOLLOW: UnitSwitchFace = UnitSwitchFace {
     name: Cow::Borrowed("Sun follow"),
@@ -44,150 +49,136 @@ pub fn user_service(unit_name: String) -> ScopedSystemdUnit {
 }
 
 pub struct SunFollow {
-    pub switch: UnitSwitch,
-    pub state: IndicatorState,
+    pub sections: BTreeMap<SunFollowSection, SectionNode<SunFollow>>,
+    pub press_states: PressStates<SunFollow, UnitActivity>,
 }
 
-#[derive(Debug, Clone)]
-pub enum SunFollowMessage {
-    Switch(UnitSwitchMessage),
-    Pressed,
-    State(NodeStateMessage),
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum SunFollowSection {
+    Service,
 }
 
-impl From<NodeStateMessage> for SunFollowMessage {
-    fn from(message: NodeStateMessage) -> Self {
-        SunFollowMessage::State(message)
+impl Default for SunFollow {
+    fn default() -> Self {
+        Self {
+            sections: BTreeMap::from([(
+                SunFollowSection::Service,
+                SectionNode::<SunFollow>::listed(
+                    UnitActiveStateSource::NAME,
+                    |_node, input, _config, _clock| {
+                        input.readings.sun_follow.section(ServiceReadiness::Serving)
+                    },
+                ),
+            )]),
+            press_states: PressStates::<SunFollow, UnitActivity>::unit_switched(
+                |_node, input| match input.readings.sun_follow.activity() {
+                    Some(activity) => PressOffer::Offered(activity),
+                    None => PressOffer::Unoffered,
+                },
+                SUN_FOLLOW.presses,
+                |_node, activity, _input, _config| {
+                    unit_switch_response(
+                        activity,
+                        ColorTemperatureIndicatorMessage::SunFollowPressed,
+                    )
+                },
+            ),
+        }
     }
 }
 
-impl SunFollow {
-    pub fn presence(&self) -> Presence {
-        match self.switch.activity() {
+impl Display for SunFollow {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(&SUN_FOLLOW.name)
+    }
+}
+
+impl Index<SunFollowSection> for SunFollow {
+    type Output = SectionNode<SunFollow>;
+
+    fn index(&self, section: SunFollowSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for SunFollow {
+    type ChildKey = SunFollowSection;
+    type Child = SectionNode<SunFollow>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = ColorTemperatureInput<'parent>;
+    type Message = ColorTemperatureIndicatorMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = SunFollowSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<ColorTemperatureGroup> for SunFollow {
+    fn presence(&self, input: ColorTemperatureInput<'_>) -> Presence {
+        match input.readings.sun_follow.activity() {
             Some(_) => Presence::Listed,
             None => Presence::Unlisted,
         }
     }
 
-    fn icon_view<'node>(&self, config: &Config) -> Element<'node, SunFollowMessage> {
-        let look = match self.switch.switch_indicator(ServiceReadiness::Serving) {
+    fn icon<'node>(
+        &'node self,
+        input: ColorTemperatureInput<'node>,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> Element<'node, ColorTemperatureIndicatorMessage> {
+        let look = match input
+            .readings
+            .sun_follow
+            .switch_indicator(ServiceReadiness::Serving)
+        {
             Some(indicator) => indicator.shown_status_look(),
             None => StatusLook::default(),
         };
         status_glyph(SUN_FOLLOW.icon.into(), look, config.theme.font.icon_size_px)
     }
-}
 
-impl PanelNode for SunFollow {
-    type Message = SunFollowMessage;
-    type FromParent<'parent> = ();
-    type ParentState<'parent> = &'parent GroupState;
-
-    fn view<'node>(
+    fn value<'node>(
         &'node self,
+        input: ColorTemperatureInput<'node>,
+        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
-        placement: DrawPlacement,
-        _from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, SunFollowMessage> {
-        let gestures = self.gestures(config, ());
-        let value: Element<'node, SunFollowMessage> = gestures.power_glyph().view(config);
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => gestures
-                .menu_row(MenuRow::new(
-                    MenuRowContent::new(self.name().to_string())
-                        .icon(move |_engagement| self.icon_view(config))
-                        .value(value)
-                        .toggles(self.state.toggles(config)),
-                ))
-                .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(
-                row![self.icon_view(config), value]
-                    .spacing(config.theme.spacing.item_gap)
-                    .align_y(Alignment::Center)
-                    .into(),
-            )
-            .pressed_by(gestures)
-            .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => value,
-        }
+    ) -> ControlledValue<'node, ColorTemperatureIndicatorMessage> {
+        ControlledValue::Uncontrolled(
+            self.press_states
+                .offered(self, input, config)
+                .power_glyph()
+                .view(config),
+        )
     }
 
     fn gestures<'node>(
         &'node self,
-        _config: &'node Config,
-        _from_parent: Self::FromParent<'node>,
-    ) -> NodeGestures<'node, SunFollowMessage> {
-        let Some(activity) = self.switch.activity() else {
-            return NodeGestures::default();
-        };
-        let toggle = IconToggle::new(
-            SUN_FOLLOW.name,
-            SUN_FOLLOW.icon,
-            activity,
-            SUN_FOLLOW.presses,
-        );
-        NodeGestures {
-            gestures: vec![NodeGesture {
-                gesture: MouseGesture::LeftClick,
-                does: Cow::Borrowed(toggle.press_does()),
-                response: unit_switch_response(activity, SunFollowMessage::Pressed),
-            }],
-        }
+        input: ColorTemperatureInput<'node>,
+        config: &'node Config,
+    ) -> NodeGestures<'node, ColorTemperatureIndicatorMessage> {
+        self.press_states.offered(self, input, config)
     }
 
-    fn update(
-        &mut self,
-        message: SunFollowMessage,
-        config: &Config,
-        clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<SunFollowMessage> {
-        self.switch.adopt_unit(user_service(
-            config.launched_programs.color_temperature_service.clone(),
-        ));
-        match message {
-            SunFollowMessage::Switch(switch_message) => self
-                .switch
-                .update(switch_message, clock)
-                .map(SunFollowMessage::Switch)
-                .into(),
-            SunFollowMessage::Pressed => self.switch.press().map(SunFollowMessage::Switch).into(),
-            SunFollowMessage::State(message) => {
-                self.switch.adopt_buses(&message);
-                self.state.update(message, parent_state)
-            }
-        }
+    fn press_actions(&self) -> Vec<PressAction> {
+        self.press_states.press_actions()
     }
 
     fn subscription(
         &self,
+        input: ColorTemperatureInput<'_>,
+        liveness: Liveness,
         _config: &Config,
-        parent_state: Self::ParentState<'_>,
-    ) -> Subscription<SunFollowMessage> {
-        match self.state.liveness(parent_state) {
+    ) -> Subscription<ColorTemperatureIndicatorMessage> {
+        match liveness {
             Liveness::Closed => Subscription::none(),
-            Liveness::Open | Liveness::Shown => {
-                self.switch.subscription().map(SunFollowMessage::Switch)
-            }
+            Liveness::Open | Liveness::Shown => input
+                .readings
+                .sun_follow
+                .subscription()
+                .map(ColorTemperatureIndicatorMessage::SunFollow),
         }
-    }
-}
-
-impl CardedNode for SunFollow {
-    fn name(&self) -> NodeName {
-        NodeName::Named(SUN_FOLLOW.name)
-    }
-
-    fn hover_card<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        let sections = { self.switch.section(ServiceReadiness::Serving) };
-        self.gestures(config, from_parent).hover_card([sections])
     }
 }

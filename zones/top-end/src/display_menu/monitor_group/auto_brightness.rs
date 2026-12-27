@@ -1,59 +1,118 @@
-use std::borrow::Cow;
-
-use corredo::{
-    popovers::{MenuRow, MenuRowContent},
-    press_actions::MouseGesture,
+use std::{
+    collections::BTreeMap,
+    convert::Infallible,
+    fmt::{self, Display, Formatter},
+    ops::Index,
 };
-use iced::{Alignment, Element, Subscription, widget::row};
+
+use corredo::{popovers::ControlledValue, press_actions::PressAction};
+use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{
-        BusLink, CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, Liveness,
-        NodeAction, NodeGesture, NodeGestures, NodeStateMessage, NodeValue, PanelItem, PanelNode,
+        BusLink, ChildEvent, ChildState, GestureResponse, IndicatorNode, IndicatorState, Liveness,
+        NodeAction, NodeGestures, NodeValue, PowerGlyph, PressStates, SectionNode,
+        panel_node::PanelNode,
+        press_states::{PressOffer, SwitchPressTexts},
     },
-    toggle_control::{ToggleControl, ToggleMessage, ToggleableSource},
+    toggle_control::{SwitchPosition, ToggleControl, ToggleMessage, ToggleableSource},
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
     glyph_icons::phosphor::{Phosphor, Weight},
-    hover_cards::hover_card_body::{Section, shown_hover_card::HoverCard},
-    indicator_group_key::NodeName,
+    hover_cards::hover_card_body::Section,
     shell_theme::{
         engaged_looks::status_glyph,
-        menu_row_metrics::menu_metrics,
         status_look::{Activity, StatusLook},
     },
 };
 use sottomano_system_readings::{
     Source,
     screen_brightness_color::clight_auto_brightness::{
-        AutoBrightnessSource, BrightnessCalibration,
+        AutoBrightness, AutoBrightnessSource, BrightnessCalibration,
     },
-    system_protocol_clients::dbus_desktop_buses::{SessionBus, SystemBus},
 };
 use sottomano_toml_config::Config;
 
+use super::{MonitorGroup, MonitorIndicatorMessage, MonitorInput};
+
 pub struct AutoBrightnessSwitch {
     pub toggle: ToggleControl<AutoBrightnessSource>,
-    pub state: IndicatorState,
-    pub session_bus: BusLink<SessionBus>,
-    pub system_bus: BusLink<SystemBus>,
+    pub sections: BTreeMap<AutoBrightnessSection, SectionNode<AutoBrightnessSwitch>>,
+    pub press_states: PressStates<AutoBrightnessSwitch, SwitchPosition>,
 }
 
-#[derive(Debug, Clone)]
-pub enum AutoBrightnessMessage {
-    Toggle(ToggleMessage<AutoBrightnessSource>),
-    Pressed,
-    State(NodeStateMessage),
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum AutoBrightnessSection {
+    Switch,
 }
 
-impl From<NodeStateMessage> for AutoBrightnessMessage {
-    fn from(message: NodeStateMessage) -> Self {
-        AutoBrightnessMessage::State(message)
+impl Default for AutoBrightnessSwitch {
+    fn default() -> Self {
+        let press_text =
+            |calibration| AutoBrightnessSource::press_action_text(&AutoBrightness { calibration });
+        Self {
+            toggle: ToggleControl::default(),
+            sections: BTreeMap::from([(
+                AutoBrightnessSection::Switch,
+                SectionNode::<AutoBrightnessSwitch>::listed(
+                    AutoBrightnessSource::NAME,
+                    |node, _input, _config, _clock| Section::from(&node.toggle),
+                ),
+            )]),
+            press_states: PressStates::<AutoBrightnessSwitch, SwitchPosition>::switched(
+                |node, _input| match node.toggle.sample.get() {
+                    Some(brightness) => {
+                        PressOffer::Offered(AutoBrightnessSource::switch_position(brightness))
+                    }
+                    None => PressOffer::Unoffered,
+                },
+                SwitchPressTexts {
+                    turns_on: press_text(BrightnessCalibration::Fixed),
+                    turns_off: press_text(BrightnessCalibration::FromWebcam),
+                },
+                |_node, position, _input, _config| GestureResponse::Switches {
+                    position,
+                    message: MonitorIndicatorMessage::AutoBrightnessPressed,
+                },
+            ),
+        }
     }
 }
 
-impl AutoBrightnessSwitch {
-    fn icon_view<'node>(&self, config: &Config) -> Element<'node, AutoBrightnessMessage> {
+impl Display for AutoBrightnessSwitch {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(AutoBrightnessSource::NAME)
+    }
+}
+
+impl Index<AutoBrightnessSection> for AutoBrightnessSwitch {
+    type Output = SectionNode<AutoBrightnessSwitch>;
+
+    fn index(&self, section: AutoBrightnessSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for AutoBrightnessSwitch {
+    type ChildKey = AutoBrightnessSection;
+    type Child = SectionNode<AutoBrightnessSwitch>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = MonitorInput<'parent>;
+    type Message = MonitorIndicatorMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = AutoBrightnessSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<MonitorGroup> for AutoBrightnessSwitch {
+    fn icon<'node>(
+        &'node self,
+        _input: MonitorInput<'node>,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> Element<'node, MonitorIndicatorMessage> {
         let calibration = self
             .toggle
             .sample
@@ -72,136 +131,89 @@ impl AutoBrightnessSwitch {
         };
         status_glyph(glyph.into(), look, config.theme.font.icon_size_px)
     }
-}
 
-impl PanelNode for AutoBrightnessSwitch {
-    type Message = AutoBrightnessMessage;
-    type FromParent<'parent> = ();
-    type ParentState<'parent> = &'parent GroupState;
-
-    fn view<'node>(
+    fn value<'node>(
         &'node self,
+        _input: MonitorInput<'node>,
+        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
-        placement: DrawPlacement,
-        _from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, AutoBrightnessMessage> {
-        let gestures = self.gestures(config, ());
-        let value: Element<'node, AutoBrightnessMessage> = NodeValue::from(&self.toggle.sample)
-            .view(config, |_| gestures.power_glyph().view(config));
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => gestures
-                .menu_row(MenuRow::new(
-                    MenuRowContent::new(self.name().to_string())
-                        .icon(move |_engagement| self.icon_view(config))
-                        .value(value)
-                        .toggles(self.state.toggles(config)),
-                ))
-                .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(
-                row![self.icon_view(config), value]
-                    .spacing(config.theme.spacing.item_gap)
-                    .align_y(Alignment::Center)
-                    .into(),
-            )
-            .pressed_by(gestures)
-            .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => value,
-        }
+    ) -> ControlledValue<'node, MonitorIndicatorMessage> {
+        ControlledValue::Uncontrolled(NodeValue::from(&self.toggle.sample).view(
+            config,
+            |brightness| {
+                PowerGlyph::Switch(AutoBrightnessSource::switch_position(brightness)).view(config)
+            },
+        ))
     }
 
     fn gestures<'node>(
         &'node self,
-        _config: &'node Config,
-        _from_parent: Self::FromParent<'node>,
-    ) -> NodeGestures<'node, AutoBrightnessMessage> {
-        let Some(brightness) = self.toggle.sample.get() else {
-            return NodeGestures::default();
-        };
-        NodeGestures {
-            gestures: vec![NodeGesture {
-                gesture: MouseGesture::LeftClick,
-                does: Cow::Borrowed(AutoBrightnessSource::press_action_text(brightness)),
-                response: GestureResponse::Switches {
-                    position: AutoBrightnessSource::switch_position(brightness),
-                    message: AutoBrightnessMessage::Pressed,
-                },
-            }],
-        }
+        input: MonitorInput<'node>,
+        config: &'node Config,
+    ) -> NodeGestures<'node, MonitorIndicatorMessage> {
+        self.press_states.offered(self, input, config)
+    }
+
+    fn press_actions(&self) -> Vec<PressAction> {
+        self.press_states.press_actions()
     }
 
     fn update(
         &mut self,
-        message: AutoBrightnessMessage,
+        message: MonitorIndicatorMessage,
+        input: MonitorInput<'_>,
+        _state: &mut ChildState,
         _config: &Config,
         clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<AutoBrightnessMessage> {
-        match message {
-            AutoBrightnessMessage::Toggle(toggle_message) => self
-                .toggle
-                .update(toggle_message, clock)
-                .map(AutoBrightnessMessage::Toggle)
-                .into(),
-            AutoBrightnessMessage::Pressed => {
-                let BusLink::Connected(session_bus) = &self.session_bus else {
+    ) -> NodeAction<ChildEvent<MonitorIndicatorMessage>> {
+        let toggled = match message {
+            MonitorIndicatorMessage::AutoBrightness(toggle_message) => {
+                self.toggle.update(toggle_message, clock)
+            }
+            MonitorIndicatorMessage::AutoBrightnessPressed => {
+                let BusLink::Connected(session_bus) = &input.readings.session_bus else {
                     return NodeAction::None;
                 };
-                let BusLink::Connected(system_bus) = &self.system_bus else {
+                let BusLink::Connected(system_bus) = &input.readings.system_bus else {
                     return NodeAction::None;
                 };
-                self.toggle
-                    .press(&AutoBrightnessSource {
-                        session_bus: session_bus.clone(),
-                        system_bus: system_bus.clone(),
-                    })
-                    .map(AutoBrightnessMessage::Toggle)
-                    .into()
+                self.toggle.press(&AutoBrightnessSource {
+                    session_bus: session_bus.clone(),
+                    system_bus: system_bus.clone(),
+                })
             }
-            AutoBrightnessMessage::State(message) => {
-                self.session_bus.adopt(&message);
-                self.system_bus.adopt(&message);
-                self.state.update(message, parent_state)
-            }
-        }
+            MonitorIndicatorMessage::BacklightControlled { .. } => return NodeAction::None,
+        };
+        toggled
+            .map(|toggle_message| {
+                ChildEvent::Node(MonitorIndicatorMessage::AutoBrightness(toggle_message))
+            })
+            .into()
     }
 
     fn subscription(
         &self,
+        input: MonitorInput<'_>,
+        liveness: Liveness,
         _config: &Config,
-        parent_state: Self::ParentState<'_>,
-    ) -> Subscription<AutoBrightnessMessage> {
-        match self.state.liveness(parent_state) {
+    ) -> Subscription<MonitorIndicatorMessage> {
+        match liveness {
             Liveness::Closed => Subscription::none(),
-            Liveness::Open | Liveness::Shown => self
+            Liveness::Open | Liveness::Shown => input
+                .readings
                 .session_bus
                 .subscription(|session_bus| {
-                    self.system_bus.subscription(|system_bus| {
+                    input.readings.system_bus.subscription(|system_bus| {
                         source_subscription(AutoBrightnessSource {
                             session_bus,
                             system_bus,
                         })
                     })
                 })
-                .map(|delivery| AutoBrightnessMessage::Toggle(ToggleMessage::Sample(delivery))),
+                .map(|delivery| {
+                    MonitorIndicatorMessage::AutoBrightness(ToggleMessage::Sample(delivery))
+                }),
         }
-    }
-}
-
-impl CardedNode for AutoBrightnessSwitch {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(AutoBrightnessSource::NAME)
-    }
-
-    fn hover_card<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        self.gestures(config, from_parent)
-            .hover_card([Section::from(&self.toggle)])
     }
 }

@@ -1,13 +1,13 @@
 use std::{
-    fmt::{Display, Formatter, Result as FmtResult},
+    collections::BTreeMap,
+    convert::Infallible,
+    fmt::{self, Display, Formatter, Result as FmtResult},
     future::ready,
+    ops::Index,
     path::PathBuf,
 };
 
-use corredo::{
-    popovers::{MenuRow, MenuRowContent},
-    theming::text_color,
-};
+use corredo::{popovers::ControlledValue, theming::text_color};
 use futures_rx::RxExt;
 use iced::{
     Element,
@@ -16,8 +16,7 @@ use iced::{
 };
 use sottomano_app_integration::finished_commands::{self};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, NodeValue,
-    PanelItem, PanelNode,
+    IndicatorNode, IndicatorState, NodeValue, Presence, SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -26,12 +25,9 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{SectionBody, dictionary_table, shown_hover_card::HoverCard},
-        latest_source_value::LatestSourceValue,
+        hover_card_body::{SectionBody, dictionary_table},
         value_cells::LabeledValue,
     },
-    indicator_group_key::NodeName,
-    shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
     ReadCadence, Source, SourcePresence,
@@ -49,11 +45,12 @@ use sottomano_system_readings::{
 };
 use sottomano_toml_config::Config;
 
+use super::{UnsplashWallpaperGroup, WallpaperInput};
 use crate::display_menu::unsplash_wallpaper_group::{
     article::WallpaperArticle, photo_credit::Photo, place::WallpaperPlace,
 };
 
-pub(super) const WALLPAPER_LOOKUP_NAME: &str = "Wallpaper lookup";
+const WALLPAPER_LOOKUP_NAME: &str = "Wallpaper lookup";
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Lookup {
@@ -185,75 +182,82 @@ impl From<&Lookup> for SectionBody {
 }
 
 pub struct WallpaperLookup {
-    pub state: IndicatorState,
+    pub sections: BTreeMap<LookupSection, SectionNode<WallpaperLookup>>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum LookupSection {
+    File,
+}
+
+impl Default for WallpaperLookup {
+    fn default() -> Self {
+        Self {
+            sections: BTreeMap::from([(
+                LookupSection::File,
+                SectionNode::<WallpaperLookup>::listed(
+                    WallpaperLookupSource::NAME,
+                    |_node, input, _config, _clock| {
+                        input.lookup.section(|found| SectionBody::from(found))
+                    },
+                ),
+            )]),
+        }
+    }
+}
+
+impl Display for WallpaperLookup {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(WALLPAPER_LOOKUP_NAME)
+    }
+}
+
+impl Index<LookupSection> for WallpaperLookup {
+    type Output = SectionNode<WallpaperLookup>;
+
+    fn index(&self, section: LookupSection) -> &Self::Output {
+        &self.sections[&section]
+    }
 }
 
 impl PanelNode for WallpaperLookup {
-    type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<WallpaperLookupSource>;
-    type ParentState<'parent> = &'parent GroupState;
+    type ChildKey = LookupSection;
+    type Child = SectionNode<WallpaperLookup>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = WallpaperInput<'parent>;
+    type Message = Infallible;
 
-    fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, NodeStateMessage> {
-        fn value_view<'node>(
-            config: &'node Config,
-            lookup: &'node LatestSourceValue<WallpaperLookupSource>,
-        ) -> Element<'node, NodeStateMessage> {
-            NodeValue::from(lookup).view(config, |_| Space::new().into())
-        }
-
-        fn icon_view<'node>(config: &Config) -> Element<'node, NodeStateMessage> {
-            IconGlyph::from(Phosphor::Image(Weight::Regular))
-                .view(config.theme.font.icon_size_px, text_color)
-        }
-
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| icon_view(config))
-                    .value(value_view(config, from_parent))
-                    .toggles(self.state.toggles(config)),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(icon_view(config))
-                .value(value_view(config, from_parent))
-                .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => value_view(config, from_parent),
-        }
-    }
-
-    fn update(
-        &mut self,
-        message: NodeStateMessage,
-        _config: &Config,
-        _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message, parent_state)
+    fn child_keys(&self) -> impl Iterator<Item = LookupSection> {
+        self.sections.keys().copied()
     }
 }
 
-impl CardedNode for WallpaperLookup {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(WALLPAPER_LOOKUP_NAME)
+impl IndicatorNode<UnsplashWallpaperGroup> for WallpaperLookup {
+    fn presence(&self, input: WallpaperInput<'_>) -> Presence {
+        NodeValue::from(input.lookup).presence(|_found| Presence::Listed)
     }
 
-    fn hover_card<'node>(
+    fn icon<'node>(
         &'node self,
+        _input: WallpaperInput<'node>,
+        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        let lookup = from_parent;
-        let sections = lookup.section(|snapshot| SectionBody::from(snapshot));
-        self.gestures(config, from_parent).hover_card([sections])
+    ) -> Element<'node, Infallible> {
+        IconGlyph::from(Phosphor::Image(Weight::Regular))
+            .view(config.theme.font.icon_size_px, text_color)
+    }
+
+    fn value<'node>(
+        &'node self,
+        input: WallpaperInput<'node>,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> ControlledValue<'node, Infallible> {
+        ControlledValue::Uncontrolled(
+            NodeValue::from(input.lookup).view(config, |_found| Space::new().into()),
+        )
     }
 }
 

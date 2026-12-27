@@ -1,38 +1,30 @@
-use corredo::engagement::Engagement;
-use sottomano_panel_nodes::group_indicators::node_tree::{BusLink, CardedNode, NodeValue};
-use sottomano_surfaces::{
-    background_runtime::background_work::source_subscription,
-    hover_cards::hover_card_body::shown_hover_card::HoverCard,
+use std::{
+    convert::Infallible,
+    fmt::{self, Display, Formatter},
+    ops::Index,
 };
-use sottomano_system_readings::{Source, system_protocol_clients::dbus_desktop_buses::SystemBus};
-
-use crate::display_menu::unsplash_wallpaper_group::{
-    article::WallpaperArticle, place::WallpaperPlace,
-};
-mod article;
-mod photo_credit;
-mod place;
-pub mod wallpaper_lookup;
 
 use corredo::{
-    popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowLayout},
+    popovers::{MenuItem, MenuRowLayout},
     theming::text_color,
 };
-use iced::{Alignment, Element, Subscription, widget::row};
+use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction, NodeStateMessage, PanelItem,
-    PanelNode, PinState, Presence,
+    BusLink, CardOffer, ChildEntry, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline,
+    GroupState, KeyedChildEvent, Liveness, NodeAction, NodeGestures, NodeStateMessage,
+    panel_node::PanelNode,
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
+    background_runtime::{background_work::source_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
     hover_cards::latest_source_value::LatestSourceValue,
     indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
-    shell_theme::menu_row_metrics::menu_metrics,
+    indicator_keys::wallpaper_indicators::WallpaperIndicatorKey,
 };
+use sottomano_system_readings::{Source, system_protocol_clients::dbus_desktop_buses::SystemBus};
 use sottomano_toml_config::{Config, SecretPaths, secrets::StoredSecret};
 
 use self::{
@@ -42,25 +34,35 @@ use self::{
     wallpaper_lookup::{Lookup, WallpaperLookup, WallpaperLookupSource},
 };
 
+mod article;
+mod photo_credit;
+mod place;
+pub mod wallpaper_lookup;
+
 pub struct UnsplashWallpaperGroup {
     pub lookup: LatestSourceValue<WallpaperLookupSource>,
     pub unsplash_key: StoredSecret,
-    pub wallpaper_lookup: WallpaperLookup,
-    pub wallpaper_place: WallpaperPlaceName,
-    pub wallpaper_article: WallpaperArticleLink,
-    pub wallpaper_photo: WallpaperPhoto,
+    pub indicators: ChildNodes<UnsplashWallpaperGroup>,
     pub state: GroupState,
     pub system_bus: BusLink<SystemBus>,
+}
+
+#[derive(Clone, Copy)]
+pub struct WallpaperInput<'parent> {
+    pub lookup: &'parent LatestSourceValue<WallpaperLookupSource>,
 }
 
 #[derive(Debug, Clone)]
 pub enum WallpaperMessage {
     Lookup(Box<Result<Lookup, <WallpaperLookupSource as Source>::SourceError>>),
-    WallpaperLookup(NodeStateMessage),
-    WallpaperPlace(NodeStateMessage),
-    WallpaperArticle(NodeStateMessage),
-    WallpaperPhoto(NodeStateMessage),
+    Indicator(KeyedChildEvent<WallpaperIndicatorKey, Infallible>),
     State(NodeStateMessage),
+}
+
+impl From<KeyedChildEvent<WallpaperIndicatorKey, Infallible>> for WallpaperMessage {
+    fn from(event: KeyedChildEvent<WallpaperIndicatorKey, Infallible>) -> Self {
+        WallpaperMessage::Indicator(event)
+    }
 }
 
 impl From<NodeStateMessage> for WallpaperMessage {
@@ -69,42 +71,72 @@ impl From<NodeStateMessage> for WallpaperMessage {
     }
 }
 
-impl UnsplashWallpaperGroup {
-    #[must_use]
-    pub fn new(secrets: &SecretPaths) -> Self {
+impl Index<WallpaperIndicatorKey> for UnsplashWallpaperGroup {
+    type Output = ChildEntry<UnsplashWallpaperGroup>;
+
+    fn index(&self, key: WallpaperIndicatorKey) -> &Self::Output {
+        &self.indicators[key]
+    }
+}
+
+impl PanelNode for UnsplashWallpaperGroup {
+    type ChildKey = WallpaperIndicatorKey;
+    type Child = ChildEntry<UnsplashWallpaperGroup>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = WallpaperInput<'parent>;
+    type Message = WallpaperMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = WallpaperIndicatorKey> {
+        self.indicators.entries.keys().copied()
+    }
+}
+
+impl Display for UnsplashWallpaperGroup {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(IndicatorGroupFamily::UnsplashWallpaper.title())
+    }
+}
+
+impl From<&SecretPaths> for UnsplashWallpaperGroup {
+    fn from(secrets: &SecretPaths) -> Self {
         let state = GroupState::from(IndicatorGroupKey::sole(
             IndicatorGroupFamily::UnsplashWallpaper,
         ));
-        let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
         Self {
-            system_bus: BusLink::Connecting,
             lookup: LatestSourceValue::keyed_by_secret(&secrets.unsplash_access_key),
             unsplash_key: secrets.unsplash_access_key.clone(),
-            wallpaper_lookup: WallpaperLookup {
-                state: row_state(wallpaper_lookup::WALLPAPER_LOOKUP_NAME),
-            },
-            wallpaper_place: WallpaperPlaceName {
-                state: row_state(place::WALLPAPER_PLACE_NAME),
-            },
-            wallpaper_article: WallpaperArticleLink {
-                state: row_state(article::WALLPAPER_ARTICLE_NAME),
-            },
-            wallpaper_photo: WallpaperPhoto {
-                state: row_state(photo_credit::WALLPAPER_PHOTO_NAME),
-            },
+            indicators: ChildNodes::default()
+                .quiet(
+                    &state,
+                    WallpaperIndicatorKey::Lookup,
+                    WallpaperLookup::default(),
+                )
+                .quiet(
+                    &state,
+                    WallpaperIndicatorKey::Place,
+                    WallpaperPlaceName::default(),
+                )
+                .quiet(
+                    &state,
+                    WallpaperIndicatorKey::Article,
+                    WallpaperArticleLink::default(),
+                )
+                .quiet(
+                    &state,
+                    WallpaperIndicatorKey::Photo,
+                    WallpaperPhoto::default(),
+                ),
             state,
+            system_bus: BusLink::Connecting,
         }
     }
+}
 
-    fn headline_view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        place: DrawPlacement,
-    ) -> Element<'node, WallpaperMessage> {
-        self.wallpaper_lookup
-            .view(config, clock, place, &self.lookup, &self.state)
-            .map(WallpaperMessage::WallpaperLookup)
+impl UnsplashWallpaperGroup {
+    fn input(&self) -> WallpaperInput<'_> {
+        WallpaperInput {
+            lookup: &self.lookup,
+        }
     }
 
     #[must_use]
@@ -114,329 +146,90 @@ impl UnsplashWallpaperGroup {
         clock: Clock,
         layout: MenuRowLayout,
     ) -> Vec<MenuItem<'node, WallpaperMessage>> {
-        let place = DrawPlacement::IndicatorRow(layout);
-        [
-            (self.presence_of_wallpaper_lookup() == Presence::Listed).then(|| {
-                self.wallpaper_lookup.state.menu_item(
-                    self.wallpaper_lookup
-                        .view(config, clock, place, &self.lookup, &self.state)
-                        .map(WallpaperMessage::WallpaperLookup),
-                    &self.state,
-                )
-            }),
-            (self.presence_of_wallpaper_place() == Presence::Listed).then(|| {
-                self.wallpaper_place.state.menu_item(
-                    self.wallpaper_place
-                        .view(config, clock, place, &self.lookup, &self.state)
-                        .map(WallpaperMessage::WallpaperPlace),
-                    &self.state,
-                )
-            }),
-            (self.presence_of_wallpaper_article() == Presence::Listed).then(|| {
-                self.wallpaper_article.state.menu_item(
-                    self.wallpaper_article
-                        .view(config, clock, place, &self.lookup, &self.state)
-                        .map(WallpaperMessage::WallpaperArticle),
-                    &self.state,
-                )
-            }),
-            (self.presence_of_wallpaper_photo() == Presence::Listed).then(|| {
-                self.wallpaper_photo.state.menu_item(
-                    self.wallpaper_photo
-                        .view(config, clock, place, &self.lookup, &self.state)
-                        .map(WallpaperMessage::WallpaperPhoto),
-                    &self.state,
-                )
-            }),
-        ]
-        .into_iter()
-        .flatten()
-        .collect()
-    }
-
-    fn forward_to_rows(
-        &mut self,
-        message: &NodeStateMessage,
-        config: &Config,
-        clock: Clock,
-    ) -> NodeAction<WallpaperMessage> {
-        NodeAction::Batch(vec![
-            self.wallpaper_lookup
-                .update(message.clone(), config, clock, &self.state)
-                .map(WallpaperMessage::WallpaperLookup),
-            self.wallpaper_place
-                .update(message.clone(), config, clock, &self.state)
-                .map(WallpaperMessage::WallpaperPlace),
-            self.wallpaper_article
-                .update(message.clone(), config, clock, &self.state)
-                .map(WallpaperMessage::WallpaperArticle),
-            self.wallpaper_photo
-                .update(message.clone(), config, clock, &self.state)
-                .map(WallpaperMessage::WallpaperPhoto),
-        ])
+        self.indicators
+            .menu_rows(self.input(), &self.state, config, clock, layout)
     }
 
     #[must_use]
-    pub fn presence_of_wallpaper_photo(&self) -> Presence {
-        let lookup = &self.lookup;
-        NodeValue::from(lookup)
-            .unlisted_while_missing()
-            .presence(|_| Presence::Listed)
-    }
-
-    #[must_use]
-    pub fn presence_of_wallpaper_lookup(&self) -> Presence {
-        let lookup = &self.lookup;
-        NodeValue::from(lookup).presence(|_| Presence::Listed)
-    }
-
-    #[must_use]
-    pub fn presence_of_wallpaper_place(&self) -> Presence {
-        let lookup = &self.lookup;
-        NodeValue::from(lookup)
-            .unlisted_while_missing()
-            .presence(|found| match found.place {
-                WallpaperPlace::Named(_) => Presence::Listed,
-                WallpaperPlace::Unnamed => Presence::Unlisted,
-            })
-    }
-
-    #[must_use]
-    pub fn presence_of_wallpaper_article(&self) -> Presence {
-        let lookup = &self.lookup;
-        NodeValue::from(lookup)
-            .unlisted_while_missing()
-            .presence(|found| match found.article {
-                WallpaperArticle::Found(_) => Presence::Listed,
-                WallpaperArticle::Unmatched => Presence::Unlisted,
-            })
-    }
-}
-
-impl PanelNode for UnsplashWallpaperGroup {
-    type Message = WallpaperMessage;
-    type FromParent<'parent> = ();
-    type ParentState<'parent> = ();
-
-    fn view<'node>(
+    pub fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
         placement: DrawPlacement,
-        _from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, WallpaperMessage> {
-        fn icon_view<'node>(config: &Config) -> Element<'node, WallpaperMessage> {
-            IconGlyph::from(Phosphor::Mountains(Weight::Regular))
-                .view(config.theme.font.icon_size_px, text_color)
-        }
-
-        match placement {
-            DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| icon_view(config))
-                    .value(self.headline_view(
-                        config,
-                        clock,
-                        DrawPlacement::Handle(Engagement::default()),
-                    ))
-                    .toggles(self.state.toggles(config, [])),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::Handle(_) => row![
-                icon_view(config),
-                self.headline_view(config, clock, placement)
-            ]
-            .spacing(config.theme.spacing.item_gap)
-            .align_y(Alignment::Center)
-            .into(),
-            DrawPlacement::PanelItem => row((self.state.pin == PinState::Pinned)
-                .then(|| {
-                    PanelItem::new(icon_view(config))
-                        .value(self.headline_view(config, clock, placement))
-                        .group_view(&self.state, config)
-                })
-                .into_iter()
-                .chain(
-                    [
-                        (self.wallpaper_lookup.state.effective_pin(&self.state)
-                            == PinState::Pinned
-                            && self.presence_of_wallpaper_lookup() == Presence::Listed)
-                            .then(|| {
-                                self.wallpaper_lookup
-                                    .view(
-                                        config,
-                                        clock,
-                                        DrawPlacement::PanelItem,
-                                        &self.lookup,
-                                        &self.state,
-                                    )
-                                    .map(WallpaperMessage::WallpaperLookup)
-                            }),
-                        (self.wallpaper_place.state.effective_pin(&self.state) == PinState::Pinned
-                            && self.presence_of_wallpaper_place() == Presence::Listed)
-                            .then(|| {
-                                self.wallpaper_place
-                                    .view(
-                                        config,
-                                        clock,
-                                        DrawPlacement::PanelItem,
-                                        &self.lookup,
-                                        &self.state,
-                                    )
-                                    .map(WallpaperMessage::WallpaperPlace)
-                            }),
-                        (self.wallpaper_article.state.effective_pin(&self.state)
-                            == PinState::Pinned
-                            && self.presence_of_wallpaper_article() == Presence::Listed)
-                            .then(|| {
-                                self.wallpaper_article
-                                    .view(
-                                        config,
-                                        clock,
-                                        DrawPlacement::PanelItem,
-                                        &self.lookup,
-                                        &self.state,
-                                    )
-                                    .map(WallpaperMessage::WallpaperArticle)
-                            }),
-                        (self.wallpaper_photo.state.effective_pin(&self.state) == PinState::Pinned
-                            && self.presence_of_wallpaper_photo() == Presence::Listed)
-                            .then(|| {
-                                self.wallpaper_photo
-                                    .view(
-                                        config,
-                                        clock,
-                                        DrawPlacement::PanelItem,
-                                        &self.lookup,
-                                        &self.state,
-                                    )
-                                    .map(WallpaperMessage::WallpaperPhoto)
-                            }),
-                    ]
-                    .into_iter()
-                    .flatten(),
-                ))
-            .align_y(Alignment::Center)
-            .into(),
-        }
+        self.indicators.group_view(
+            GroupHeadline {
+                title: self.to_string(),
+                icon: IconGlyph::from(Phosphor::Mountains(Weight::Regular))
+                    .view(config.theme.font.icon_size_px, text_color),
+                value: self.indicators.value(
+                    WallpaperIndicatorKey::Lookup,
+                    self.input(),
+                    config,
+                    clock,
+                ),
+                gestures: NodeGestures::default(),
+            },
+            self.input(),
+            &self.state,
+            config,
+            clock,
+            placement,
+        )
     }
 
-    fn update(
+    #[must_use]
+    pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> CardOffer {
+        let headline = NodeName::Named(WallpaperIndicatorKey::Lookup.to_string().into());
+        self.indicators.named_card(
+            self.state.headline_row(row, &headline),
+            self.input(),
+            config,
+            clock,
+        )
+    }
+
+    pub fn update(
         &mut self,
         message: WallpaperMessage,
-        config: &Config,
         clock: Clock,
-        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<WallpaperMessage> {
         match message {
             WallpaperMessage::Lookup(delivery) => {
                 self.lookup.receive(*delivery, clock);
                 NodeAction::None
             }
-            WallpaperMessage::WallpaperLookup(message) => self
-                .wallpaper_lookup
-                .update(message, config, clock, &self.state)
-                .map(WallpaperMessage::WallpaperLookup),
-            WallpaperMessage::WallpaperPlace(message) => self
-                .wallpaper_place
-                .update(message, config, clock, &self.state)
-                .map(WallpaperMessage::WallpaperPlace),
-            WallpaperMessage::WallpaperArticle(message) => self
-                .wallpaper_article
-                .update(message, config, clock, &self.state)
-                .map(WallpaperMessage::WallpaperArticle),
-            WallpaperMessage::WallpaperPhoto(message) => self
-                .wallpaper_photo
-                .update(message, config, clock, &self.state)
-                .map(WallpaperMessage::WallpaperPhoto),
-            WallpaperMessage::State(
-                message
-                @ (NodeStateMessage::Restore(_) | NodeStateMessage::BusConnectionChanged(_)),
-            ) => {
-                self.system_bus.adopt(&message);
-
-                let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![
-                    restored,
-                    self.forward_to_rows(&message, config, clock),
-                ])
-            }
+            WallpaperMessage::Indicator(KeyedChildEvent {
+                key,
+                event: ChildEvent::State(message),
+            }) => self
+                .indicators
+                .child_state_changed(key, message, &self.state),
             WallpaperMessage::State(message) => {
                 self.system_bus.adopt(&message);
-
-                let changed = self.state.update(message);
-                NodeAction::Batch(vec![
-                    changed,
-                    self.forward_to_rows(&NodeStateMessage::GroupChanged, config, clock),
-                ])
+                self.indicators.state_changed(message, &mut self.state)
             }
         }
     }
 
-    fn subscription(
-        &self,
-        _config: &Config,
-        _parent_state: Self::ParentState<'_>,
-    ) -> Subscription<WallpaperMessage> {
+    pub fn subscription(&self) -> Subscription<WallpaperMessage> {
         let StoredSecret::Present(unsplash_key) = &self.unsplash_key else {
             return Subscription::none();
         };
-        let readers_live = [
-            self.wallpaper_lookup.state.liveness(&self.state),
-            self.wallpaper_place.state.liveness(&self.state),
-            self.wallpaper_article.state.liveness(&self.state),
-            self.wallpaper_photo.state.liveness(&self.state),
-        ]
-        .iter()
-        .any(|liveness| *liveness != Liveness::Closed);
-        if readers_live {
-            self.system_bus
-                .subscription(|bus| {
+        match self
+            .indicators
+            .liveness_among(self.child_keys(), &self.state)
+        {
+            Liveness::Closed => Subscription::none(),
+            Liveness::Open | Liveness::Shown => self
+                .system_bus
+                .subscription(|system_bus| {
                     source_subscription(WallpaperLookupSource {
-                        system_bus: bus,
+                        system_bus,
                         key_file: unsplash_key.clone(),
                     })
                 })
-                .map(|delivery| WallpaperMessage::Lookup(Box::new(delivery)))
-        } else {
-            Subscription::none()
-        }
-    }
-}
-
-impl UnsplashWallpaperGroup {
-    #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(IndicatorGroupFamily::UnsplashWallpaper.title())
-    }
-
-    #[must_use]
-    pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
-        let headline_name = self.wallpaper_lookup.name();
-        let row = self.state.headline_row(row, &headline_name);
-        match row {
-            name if *name == self.wallpaper_lookup.name() => Some(
-                self.wallpaper_lookup
-                    .hover_card(config, clock, &self.lookup, &self.state),
-            ),
-            name if *name == self.wallpaper_place.name() => {
-                Some(
-                    self.wallpaper_place
-                        .hover_card(config, clock, &self.lookup, &self.state),
-                )
-            }
-            name if *name == self.wallpaper_article.name() => Some(
-                self.wallpaper_article
-                    .hover_card(config, clock, &self.lookup, &self.state),
-            ),
-            name if *name == self.wallpaper_photo.name() => {
-                Some(
-                    self.wallpaper_photo
-                        .hover_card(config, clock, &self.lookup, &self.state),
-                )
-            }
-            _ => None,
+                .map(|delivery| WallpaperMessage::Lookup(Box::new(delivery))),
         }
     }
 }
