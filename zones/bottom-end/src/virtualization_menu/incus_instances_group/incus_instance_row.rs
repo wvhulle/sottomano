@@ -1,6 +1,6 @@
 use std::borrow::Cow;
 
-use corredo::popovers::{MenuRow, MenuRowContent};
+use corredo::popovers::{ControlledValue, MenuRow, MenuRowContent};
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{
@@ -273,7 +273,10 @@ impl IncusInstanceRow {
     }
 
     #[must_use]
-    pub fn value_view<'node>(&self, config: &Config) -> Element<'node, IncusInstanceMessage> {
+    pub fn value_view<'node>(
+        &self,
+        config: &Config,
+    ) -> ControlledValue<'node, IncusInstanceMessage> {
         let power_glyph = self.gestures(config, ()).power_glyph();
         match self.record.label() {
             Some(label) => power_switched(
@@ -281,7 +284,7 @@ impl IncusInstanceRow {
                 panel_text(&config.theme.font, label).into(),
                 power_glyph,
             ),
-            None => power_glyph.view(config),
+            None => ControlledValue::Uncontrolled(power_glyph.view(config)),
         }
     }
 }
@@ -309,15 +312,20 @@ impl PanelNode for IncusInstanceRow {
                             self.record.look(),
                             config.theme.font.icon_size_px,
                         ))
-                        .value(self.value_view(config))
+                        .controlled_value(self.value_view(config))
                         .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config))
-                .value(self.value_view(config))
+                .value(
+                    self.value_view(config)
+                        .joined(config.theme.spacing.item_gap),
+                )
                 .pressed_by(self.gestures(config, ()))
                 .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => self.value_view(config),
+            DrawPlacement::Handle(_) => self
+                .value_view(config)
+                .joined(config.theme.spacing.item_gap),
         }
     }
 

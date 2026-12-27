@@ -1,4 +1,4 @@
-use corredo::popovers::{MenuRow, MenuRowContent};
+use corredo::popovers::{ControlledValue, MenuRow, MenuRowContent};
 use iced::{Alignment, Element, widget::row};
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{
@@ -111,17 +111,13 @@ impl PanelNode for AdapterPowerControl {
             config: &'node Config,
             row_input: BluetoothAdapterRowFromParent<'node>,
             gestures: &NodeGestures<'node, AdapterPowerMessage>,
-        ) -> Element<'node, AdapterPowerMessage> {
+        ) -> ControlledValue<'node, AdapterPowerMessage> {
             DiscoveryFreshness::from(row_input.discovery)
                 .value(row_input.adapter)
-                .view(config, |adapter| {
-                    row![
-                        panel_text(&config.theme.font, power_description(&adapter.power)),
-                        gestures.power_glyph().view(config),
-                    ]
-                    .spacing(config.theme.spacing.item_gap)
-                    .align_y(Alignment::Center)
-                    .into()
+                .controlled_view(config, |adapter| ControlledValue::Controlled {
+                    reading: panel_text(&config.theme.font, power_description(&adapter.power))
+                        .into(),
+                    control: gestures.power_glyph().view(config),
                 })
         }
 
@@ -142,7 +138,7 @@ impl PanelNode for AdapterPowerControl {
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
                         .icon(move |_engagement| icon_view(config, from_parent))
-                        .value(value_view(config, from_parent, &gestures))
+                        .controlled_value(value_view(config, from_parent, &gestures))
                         .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
@@ -150,6 +146,7 @@ impl PanelNode for AdapterPowerControl {
                 row![
                     icon_view(config, from_parent),
                     value_view(config, from_parent, &gestures)
+                        .joined(config.theme.spacing.item_gap)
                 ]
                 .spacing(config.theme.spacing.item_gap)
                 .align_y(Alignment::Center)
@@ -157,7 +154,9 @@ impl PanelNode for AdapterPowerControl {
             )
             .pressed_by(gestures)
             .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => value_view(config, from_parent, &gestures),
+            DrawPlacement::Handle(_) => {
+                value_view(config, from_parent, &gestures).joined(config.theme.spacing.item_gap)
+            }
         }
     }
 

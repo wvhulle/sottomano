@@ -2,7 +2,7 @@ use std::borrow::Cow;
 
 use chrono::{DateTime, Utc};
 use corredo::{
-    popovers::{MenuRow, MenuRowContent},
+    popovers::{ControlledValue, MenuRow, MenuRowContent},
     press_actions::MouseGesture,
 };
 use iced::{
@@ -206,31 +206,31 @@ impl PanelNode for AutoSwitch {
         parent_state: Self::ParentState<'node>,
     ) -> Element<'node, AutoSwitchMessage> {
         let gestures = self.gestures(config, ());
-        let value: Element<'node, AutoSwitchMessage> = row![
-            self.value_view(config, clock),
-            gestures.power_glyph().view(config)
-        ]
-        .spacing(config.theme.spacing.item_gap)
-        .align_y(Alignment::Center)
-        .into();
+        let value = ControlledValue::Controlled {
+            reading: self.value_view(config, clock),
+            control: gestures.power_glyph().view(config),
+        };
         match placement {
             DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => gestures
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
                         .icon(move |_engagement| self.icon_view(config))
-                        .value(value)
+                        .controlled_value(value)
                         .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(
-                row![self.icon_view(config), value]
-                    .spacing(config.theme.spacing.item_gap)
-                    .align_y(Alignment::Center)
-                    .into(),
+                row![
+                    self.icon_view(config),
+                    value.joined(config.theme.spacing.item_gap)
+                ]
+                .spacing(config.theme.spacing.item_gap)
+                .align_y(Alignment::Center)
+                .into(),
             )
             .pressed_by(gestures)
             .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => value,
+            DrawPlacement::Handle(_) => value.joined(config.theme.spacing.item_gap),
         }
     }
 

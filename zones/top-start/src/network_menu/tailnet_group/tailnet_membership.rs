@@ -1,9 +1,8 @@
 use bytesize::ByteSize;
 use chrono::TimeDelta;
-use corredo::popovers::{MenuRow, MenuRowContent};
+use corredo::popovers::{ControlledValue, MenuRow, MenuRowContent};
 use iced::{Alignment, Element, alignment::Horizontal, widget::row};
 use sottomano_panel_nodes::group_indicators::{
-    indicator_drawing::{ReadoutBadge, badged},
     node_tree::{
         CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction,
         NodeGesture, NodeGestures, NodeValue, PanelItem, PanelNode,
@@ -32,6 +31,7 @@ use sottomano_surfaces::{
         engaged_looks::status_glyph,
         menu_row_metrics::menu_metrics,
         status_look::{Activity, StatusLook},
+        themed_text::panel_text,
     },
 };
 use sottomano_system_readings::{
@@ -278,24 +278,25 @@ impl PanelNode for TailscaleMembership {
         fn value_view<'node>(
             config: &'node Config,
             tailscale: &'node LatestSourceValue<TailscaleSource>,
-            clock: Clock,
             gestures: &NodeGestures<'node, TailnetRowMessage>,
-        ) -> Element<'node, TailnetRowMessage> {
-            NodeValue::from(tailscale).view(config, |tailscale_status| {
-                let badge = match tailscale_status {
+        ) -> ControlledValue<'node, TailnetRowMessage> {
+            NodeValue::from(tailscale).controlled_view(config, |tailscale_status| {
+                let switch = gestures.power_glyph().view(config);
+                match tailscale_status {
                     Tailscale::Running(tailnet) if !tailnet.online.is_empty() => {
-                        ReadoutBadge::Counted(tailnet.online.len())
+                        ControlledValue::Controlled {
+                            reading: panel_text(
+                                &config.theme.font,
+                                format!("{} online", tailnet.online.len()),
+                            )
+                            .into(),
+                            control: switch,
+                        }
                     }
                     Tailscale::Running(_) | Tailscale::Stopped | Tailscale::Starting => {
-                        ReadoutBadge::Unbadged
+                        ControlledValue::Uncontrolled(switch)
                     }
-                };
-                badged(
-                    config,
-                    gestures.power_glyph().view(config),
-                    badge,
-                    membership_status_look(tailscale, clock),
-                )
+                }
             })
         }
 
@@ -317,14 +318,15 @@ impl PanelNode for TailscaleMembership {
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
                         .icon(move |_engagement| icon_view(config, from_parent, clock))
-                        .value(value_view(config, from_parent, clock, &gestures))
+                        .controlled_value(value_view(config, from_parent, &gestures))
                         .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(
                 row![
                     icon_view(config, from_parent, clock),
-                    value_view(config, from_parent, clock, &gestures)
+                    value_view(config, from_parent, &gestures)
+                        .joined(config.theme.spacing.item_gap)
                 ]
                 .spacing(config.theme.spacing.item_gap)
                 .align_y(Alignment::Center)
@@ -332,7 +334,9 @@ impl PanelNode for TailscaleMembership {
             )
             .pressed_by(gestures)
             .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => value_view(config, from_parent, clock, &gestures),
+            DrawPlacement::Handle(_) => {
+                value_view(config, from_parent, &gestures).joined(config.theme.spacing.item_gap)
+            }
         }
     }
 

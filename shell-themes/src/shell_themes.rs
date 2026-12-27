@@ -67,12 +67,11 @@ impl ShellTheme {
     #[must_use]
     pub const fn description(self) -> &'static str {
         match self {
-            ShellTheme::Clear => {
-                "see-through panels without outline, blur or shadow; a frosted, outlined sidebar \
-                 with shadow"
+            ShellTheme::Clear => "see-through panels; blurred glass sidebar, menus and popups",
+            ShellTheme::Office => {
+                "opaque panels, menus and popups with a hairline outline, no blur"
             }
-            ShellTheme::Office => "nearly opaque panels without blur, blurred tooltips and sidebar",
-            ShellTheme::Frosted => "translucent panels frosted with blur",
+            ShellTheme::Frosted => "translucent panels, menus and popups frosted with blur",
             ShellTheme::FloatingGlass => {
                 "glassy blurred panels and notifications floating off the screen edge, outlined \
                  disconnected groups, no screen edge shadow"
@@ -138,35 +137,22 @@ impl FromSql<Text, Sqlite> for ShellTheme {
 }
 
 fn base_appearance() -> ShellAppearance {
+    let unframed_glass = FrameStyle {
+        shadow_casting: ShadowCasting::Omitted,
+        outline_tracing: OutlineTracing::Omitted,
+        ..FrameStyle::default()
+    };
     let notifications = LayerAppearance {
         frame: FrameStyle {
             opacity: 0.85,
-            corner_radius_px: 12.0,
-            shadow_casting: ShadowCasting::Cast,
-            shadow_softness_px: 16.0,
-            shadow_opacity: 0.35,
-            outline_tracing: OutlineTracing::Drawn,
-            outline_opacity: 1.0,
-            ..FrameStyle::default()
+            ..unframed_glass
         },
         ..LayerAppearance::default()
-    };
-    let tooltips = LayerAppearance {
-        frame: FrameStyle {
-            corner_radius_px: 4.0,
-            ..notifications.frame
-        },
-        ..notifications
-    };
-    let edge_framed = FrameStyle {
-        shadow_opacity: 0.2,
-        outline_opacity: 0.7,
-        ..FrameStyle::default()
     };
     ShellAppearance {
         panels: PanelsAppearance {
             look: LayerAppearance {
-                frame: edge_framed,
+                frame: unframed_glass,
                 ..LayerAppearance::default()
             },
             framing: PanelFraming {
@@ -178,18 +164,18 @@ fn base_appearance() -> ShellAppearance {
         sidebar: LayerAppearance {
             frame: FrameStyle {
                 opacity: 0.9,
-                ..edge_framed
+                ..unframed_glass
             },
             ..LayerAppearance::default()
         },
         notifications,
-        tooltips,
+        tooltips: notifications,
         menus: LayerAppearance {
             frame: FrameStyle {
                 background: FrameBackground::Weak,
-                ..tooltips.frame
+                ..notifications.frame
             },
-            ..tooltips
+            ..notifications
         },
         screen_edge_shadow: ScreenEdgeShadow::default(),
     }
@@ -199,15 +185,11 @@ fn clear_looks() -> SchemeLooks {
     let base = base_appearance();
     let dark = ShellAppearance {
         panels: PanelsAppearance {
-            look: LayerAppearance {
-                frame: FrameStyle {
-                    opacity: 0.0,
-                    shadow_casting: ShadowCasting::Omitted,
-                    outline_tracing: OutlineTracing::Omitted,
-                    ..base.panels.look.frame
-                },
-                backdrop_blur: BackdropBlur::Clear,
-            },
+            look: base
+                .panels
+                .look
+                .opacity(0.0)
+                .backdrop_blur(BackdropBlur::Clear),
             ..base.panels
         },
         sidebar: base
@@ -225,8 +207,7 @@ fn clear_looks() -> SchemeLooks {
         menus: base
             .menus
             .opacity(0.75)
-            .backdrop_blur(BackdropBlur::Blurred)
-            .outline_tracing(OutlineTracing::Omitted),
+            .backdrop_blur(BackdropBlur::Blurred),
         ..base
     };
     let light = ShellAppearance {
@@ -241,32 +222,21 @@ fn clear_looks() -> SchemeLooks {
 
 fn office_looks() -> SchemeLooks {
     let base = base_appearance();
+    let solid_outlined = |layer: LayerAppearance| {
+        layer
+            .opacity(1.0)
+            .backdrop_blur(BackdropBlur::Clear)
+            .outline_tracing(OutlineTracing::Drawn)
+    };
     let light = ShellAppearance {
         panels: PanelsAppearance {
-            look: base
-                .panels
-                .look
-                .opacity(0.95)
-                .backdrop_blur(BackdropBlur::Clear),
+            look: solid_outlined(base.panels.look),
             ..base.panels
         },
-        sidebar: base
-            .sidebar
-            .opacity(0.95)
-            .backdrop_blur(BackdropBlur::Blurred),
-        notifications: base
-            .notifications
-            .opacity(0.95)
-            .backdrop_blur(BackdropBlur::Blurred),
-        tooltips: base
-            .tooltips
-            .opacity(0.95)
-            .backdrop_blur(BackdropBlur::Blurred),
-        menus: base
-            .menus
-            .opacity(0.95)
-            .backdrop_blur(BackdropBlur::Blurred)
-            .outline_tracing(OutlineTracing::Omitted),
+        sidebar: solid_outlined(base.sidebar),
+        notifications: solid_outlined(base.notifications),
+        tooltips: solid_outlined(base.tooltips),
+        menus: solid_outlined(base.menus),
         ..base
     };
     SchemeLooks { dark: light, light }
@@ -295,11 +265,7 @@ fn frosted_looks() -> SchemeLooks {
             .tooltips
             .opacity(0.7)
             .backdrop_blur(BackdropBlur::Blurred),
-        menus: base
-            .menus
-            .opacity(0.7)
-            .backdrop_blur(BackdropBlur::Blurred)
-            .outline_tracing(OutlineTracing::Omitted),
+        menus: base.menus.opacity(0.7).backdrop_blur(BackdropBlur::Blurred),
         ..base
     };
     SchemeLooks { dark, light: dark }
@@ -307,20 +273,14 @@ fn frosted_looks() -> SchemeLooks {
 
 fn floating_glass_looks() -> SchemeLooks {
     let base = base_appearance();
-    let glass_panels = base
-        .panels
-        .look
-        .opacity(0.3)
-        .backdrop_blur(BackdropBlur::Blurred);
     let dark = ShellAppearance {
         panels: PanelsAppearance {
-            look: LayerAppearance {
-                frame: FrameStyle {
-                    outline_tracing: OutlineTracing::Drawn,
-                    ..glass_panels.frame
-                },
-                ..glass_panels
-            },
+            look: base
+                .panels
+                .look
+                .opacity(0.3)
+                .backdrop_blur(BackdropBlur::Blurred)
+                .outline_tracing(OutlineTracing::Drawn),
             framing: PanelFraming {
                 group_framing: PanelGroupFraming::Disconnected,
                 float_offset_px: 12.0,
@@ -339,11 +299,7 @@ fn floating_glass_looks() -> SchemeLooks {
             .tooltips
             .opacity(0.8)
             .backdrop_blur(BackdropBlur::Blurred),
-        menus: base
-            .menus
-            .opacity(0.8)
-            .backdrop_blur(BackdropBlur::Blurred)
-            .outline_tracing(OutlineTracing::Omitted),
+        menus: base.menus.opacity(0.8).backdrop_blur(BackdropBlur::Blurred),
         screen_edge_shadow: ScreenEdgeShadow {
             visibility: EdgeShadowVisibility::Hidden,
             ..base.screen_edge_shadow

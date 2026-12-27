@@ -8,7 +8,6 @@ use super::{
     submenu_header::SubmenuContents,
 };
 use crate::{
-    drag_reorder::ListEndCorners,
     popovers::{
         CascadeDirection, NestedMenuAction, NotchRowAnchor, NotchedPanel, NotchedPanelRegions,
         PublishedRegions, SatelliteRole,
@@ -84,7 +83,6 @@ where
         ancestors: &[SubmenuKey],
     ) -> BuiltPanel<'view, SubmenuKey, Message> {
         let entries = without_redundant_dividers(entries);
-        let corners = ListEndCorners::new(entries.len(), self.chrome.style.frame_corners());
         let satellite_reach = self.satellite_reach(&entries);
         let item_hover_reaction = self.item_hover_reaction(satellite_reach, ancestors);
         let caret_column = match self.chrome.orientation.direction {
@@ -105,14 +103,13 @@ where
                 Some(row_offset_px)
             })
             .collect();
-        entries.into_iter().zip(row_offsets).enumerate().fold(
+        entries.into_iter().zip(row_offsets).fold(
             BuiltPanel {
                 rows: Vec::new(),
                 open_submenu: OpenSubmenu::Closed,
                 side_card: SideCard::Absent,
             },
-            |mut panel, (position, (entry, row_offset_px))| {
-                let row_corners = corners.radius_at(position);
+            |mut panel, (entry, row_offset_px)| {
                 let row = match entry {
                     MenuEntry::Divider => self.divider(),
                     MenuEntry::Item(MenuItem {
@@ -132,16 +129,13 @@ where
                             IconColumn::Reserved => vec![self.blank_slot()],
                             IconColumn::Omitted => Vec::new(),
                         };
-                        wrapping.applied(self.tracked_row(
-                            TrackedRow {
-                                body: activated_by_keyboard(body, emphasis),
-                                emphasis,
-                                leading,
-                                trailing: Vec::new(),
-                                hover_reaction: item_hover_reaction.clone(),
-                            },
-                            row_corners,
-                        ))
+                        wrapping.applied(self.tracked_row(TrackedRow {
+                            body: activated_by_keyboard(body, emphasis),
+                            emphasis,
+                            leading,
+                            trailing: Vec::new(),
+                            hover_reaction: item_hover_reaction.clone(),
+                        }))
                     }
                     MenuEntry::Submenu(submenu) => {
                         let submenu_contents = SubmenuContents::from(&submenu);
@@ -157,16 +151,13 @@ where
                             SubmenuContents::Entries => self.submenu_expansion(&key),
                             SubmenuContents::Nothing => ExpansionState::Collapsed,
                         };
-                        let row = self.tracked_row(
-                            self.header_row(
-                                header,
-                                &path,
-                                expansion_state,
-                                satellite_reach,
-                                submenu_contents,
-                            ),
-                            row_corners,
-                        );
+                        let row = self.tracked_row(self.header_row(
+                            header,
+                            &path,
+                            expansion_state,
+                            satellite_reach,
+                            submenu_contents,
+                        ));
                         if expansion_state == ExpansionState::Expanded {
                             panel.open_submenu = OpenSubmenu::Open {
                                 row_offset_px,

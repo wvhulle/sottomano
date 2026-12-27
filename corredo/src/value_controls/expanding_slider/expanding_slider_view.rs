@@ -54,13 +54,13 @@ impl ExpandingSlider {
         let on_message: Rc<dyn Fn(SliderGesture) -> Message + 'view> = Rc::new(on_message);
         let scrolled = Rc::clone(&on_message);
         let row = Row::with_children([
+            readout,
             slider_element(
                 self.range.clone(),
                 self.position(),
                 look,
                 Rc::clone(&on_message),
             ),
-            readout,
         ])
         .spacing(gap_px)
         .align_y(Alignment::Center);

@@ -159,16 +159,13 @@ where
                             };
                         }
                         section_row(
-                            wrapping.applied(self.tracked_row(
-                                TrackedRow {
-                                    body: activated_by_keyboard(body, emphasis),
-                                    emphasis,
-                                    leading: self.indent(depth),
-                                    trailing: Vec::new(),
-                                    hover_reaction: RowHoverReaction::Highlights,
-                                },
-                                row_corners,
-                            )),
+                            wrapping.applied(self.tracked_row(TrackedRow {
+                                body: activated_by_keyboard(body, emphasis),
+                                emphasis,
+                                leading: self.indent(depth),
+                                trailing: Vec::new(),
+                                hover_reaction: RowHoverReaction::Highlights,
+                            })),
                             section_backing(depth),
                             row_corners,
                             SectionDivider::Absent,
@@ -248,7 +245,7 @@ where
             ..header_line
         };
         section_row(
-            self.tracked_row(indented_header, row_corners),
+            self.tracked_row(indented_header),
             backing,
             row_corners,
             section_divider,

@@ -2,7 +2,7 @@ use std::{borrow::Cow, sync::Arc};
 
 use corredo::{
     popovers::{MenuItem, MenuRowEmphasis, NestedMenuOpenTrigger, anchor_marker},
-    theming::{secondary_text_color, text_color},
+    theming::{outline_color, secondary_text_color, text_color},
     transitions::ExpansionState,
 };
 use iced::{
@@ -260,13 +260,13 @@ fn toggle_slots<'node, Message: From<NodeStateMessage> + Clone + 'node>(
         BellSlot::Shown(AlertWatch::Watched) => glyph_button(
             Phosphor::BellRinging(Weight::Fill),
             icon_size_px,
-            text_color,
+            secondary_text_color,
             toggle_watch(AlertWatch::Watched),
         ),
         BellSlot::Shown(AlertWatch::Unwatched) => glyph_button(
             Phosphor::Bell(Weight::Regular),
             icon_size_px,
-            secondary_text_color,
+            outline_color,
             toggle_watch(AlertWatch::Unwatched),
         ),
     };
@@ -279,7 +279,7 @@ fn toggle_slots<'node, Message: From<NodeStateMessage> + Clone + 'node>(
             glyph_button(
                 Phosphor::PushPin(Weight::Fill),
                 icon_size_px,
-                text_color,
+                secondary_text_color,
                 Message::from(NodeStateMessage::Change(NodeStateChange::TogglePin)),
             ),
             pin_entry,
@@ -288,7 +288,7 @@ fn toggle_slots<'node, Message: From<NodeStateMessage> + Clone + 'node>(
             glyph_button(
                 Phosphor::PushPin(Weight::Regular),
                 icon_size_px,
-                secondary_text_color,
+                outline_color,
                 Message::from(NodeStateMessage::Change(NodeStateChange::TogglePin)),
             ),
             pin_entry,

@@ -4,6 +4,7 @@ pub use expanding_slider::{
     SliderGesture, SliderLook, SliderMessage, WriteOutcome,
 };
 mod inline_slider;
+pub(crate) use inline_slider::INLINE_SLIDER_WIDTH_PX;
 pub use inline_slider::{InlineSlider, SliderAccents, inline_slider};
 mod radio_mark;
 pub use radio_mark::{RadioMark, radio_mark};

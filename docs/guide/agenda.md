@@ -2,8 +2,6 @@
 
 Top panel, middle.
 
-<img src="https://sottomano.work/recordings/dark/tour_agenda.webp" srcset="https://sottomano.work/recordings/dark/tour_agenda.webp 2x" alt="Opening the Agenda menu, hovering the calendar events, the rain and the location estimate">
-
 ## Clock
 
 The local time is pinned on the panel by default (`panel_menus.agenda.clock.local_time.pin`).

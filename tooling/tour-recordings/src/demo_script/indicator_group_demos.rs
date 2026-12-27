@@ -12,18 +12,6 @@ use sottomano_widget_scenes::{
 
 use crate::demo_script::Demo;
 
-pub(super) const APP_LAUNCHER_FREQUENT: Demo = Demo {
-    name: "app_launcher_frequent",
-    scene: &indicator_group_scenes::APP_LAUNCHER_FREQUENT,
-    script: &[
-        Step::Press(HoverTarget::Node(NodeKey::Menu(
-            GroupMenuTopic::Applications,
-        ))),
-        Step::PressText("Frequently launched on this workspace"),
-        Step::HoverText("Firefox"),
-    ],
-};
-
 pub(super) const APPEARANCE_LOOKS: Demo = Demo {
     name: "appearance_looks",
     scene: &indicator_group_scenes::APPEARANCE_LOOKS,

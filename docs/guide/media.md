@@ -2,8 +2,6 @@
 
 Top panel, right.
 
-<img src="https://sottomano.work/recordings/dark/tour_media.webp" srcset="https://sottomano.work/recordings/dark/tour_media.webp 2x" alt="Opening the Media menu, hovering the playing track, the microphone volume and the speech model">
-
 ## Player
 
 One group per MPRIS player. Scrolling on the group seeks.

@@ -67,9 +67,7 @@ impl<Key: Clone + Eq + Hash> KeyedPointDrifts<Key> {
             .values_mut()
             .for_each(|drift| drift.advance(frame));
         combined_motion(
-            self.by_key
-                .values()
-                .flat_map(|drift| [&drift.x, &drift.y]),
+            self.by_key.values().flat_map(|drift| [&drift.x, &drift.y]),
             frame,
         )
     }

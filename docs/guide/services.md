@@ -2,8 +2,6 @@
 
 Bottom panel, right.
 
-<img src="https://sottomano.work/recordings/dark/tour_services.webp" srcset="https://sottomano.work/recordings/dark/tour_services.webp 2x" alt="Opening the Services menu, hovering a CI run and the Claude usage windows">
-
 ## Llama server
 
 | Indicator | Press | Popup |

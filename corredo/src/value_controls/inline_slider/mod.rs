@@ -14,7 +14,7 @@ use crate::{
     value_controls::SourceLag,
 };
 
-const SLIDER_WIDTH_PX: f32 = 60.0;
+pub(crate) const INLINE_SLIDER_WIDTH_PX: f32 = 60.0;
 
 const DEFAULT_ICON_SIZE_PX: f32 = 14.0;
 const DEFAULT_STEP: f32 = 1.0;
@@ -112,7 +112,10 @@ impl<'view, Message: Clone + 'view> From<InlineSlider<'view, Message>> for Eleme
             source_lag: inline.source_lag,
             accents: inline.accents,
             geometry,
-            face_size: Size::new(SLIDER_WIDTH_PX, Slider::<f32, Message>::DEFAULT_HEIGHT),
+            face_size: Size::new(
+                INLINE_SLIDER_WIDTH_PX,
+                Slider::<f32, Message>::DEFAULT_HEIGHT,
+            ),
         };
         let interaction = interaction_slider(
             geometry,
@@ -140,7 +143,7 @@ fn interaction_slider<'view, Message: Clone + 'view>(
 ) -> Slider<'view, f32, Message> {
     let styled = slider(range, value, on_change)
         .step(step)
-        .width(SLIDER_WIDTH_PX)
+        .width(INLINE_SLIDER_WIDTH_PX)
         .style(move |_theme, _status| slider::Style {
             rail: slider::Rail {
                 backgrounds: (Color::TRANSPARENT.into(), Color::TRANSPARENT.into()),

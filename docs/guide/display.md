@@ -2,8 +2,6 @@
 
 Top panel, right.
 
-<img src="https://sottomano.work/recordings/dark/tour_display.webp" srcset="https://sottomano.work/recordings/dark/tour_display.webp 2x" alt="Switching the colour scheme from dark to light and back over a photo">
-
 This recording is drawn over a photo by Anastase Maragos on Unsplash.
 
 ## Monitor

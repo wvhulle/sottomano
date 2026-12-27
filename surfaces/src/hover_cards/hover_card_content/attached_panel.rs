@@ -3,8 +3,8 @@ use std::iter;
 use corredo::{
     data_tables::{SpannableRow, auto_width_spanning_grid},
     theming::{
-        FrameBackground, FrameStyle, background_color, danger_color, outline_color, text_color,
-        warning_color,
+        FrameBackground, FrameStyle, background_color, background_strong_color, danger_color,
+        text_color, warning_color,
     },
     width_layout::equal_width_column,
 };
@@ -312,7 +312,7 @@ impl HoverCardContent<'_> {
         let edge_width = self.config.theme.line_widths.outlines_and_dividers;
         equal_width_column([
             rule::horizontal(edge_width).style(|theme| rule::Style {
-                color: outline_color(theme),
+                color: background_strong_color(theme),
                 ..rule::default(theme)
             }),
             rule::horizontal(edge_width).style(|theme| rule::Style {

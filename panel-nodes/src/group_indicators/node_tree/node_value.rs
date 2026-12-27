@@ -1,4 +1,4 @@
-use corredo::theming::secondary_text_color;
+use corredo::{popovers::ControlledValue, theming::secondary_text_color};
 use iced::{
     Element,
     widget::{Space, container},
@@ -79,12 +79,7 @@ impl<'node, Value> NodeValue<'node, Value> {
     ) -> Element<'node, Message> {
         match self {
             NodeValue::Fresh(value) => present(value),
-            NodeValue::Stale(value) => container(present(value))
-                .style(|theme| container::Style {
-                    text_color: Some(secondary_text_color(theme)),
-                    ..container::Style::default()
-                })
-                .into(),
+            NodeValue::Stale(value) => stale_dimmed(present(value)),
             NodeValue::Missing(MissingCause::Awaiting) => {
                 IconGlyph::from(Phosphor::HourglassMedium(Weight::Thin))
                     .view(config.theme.font.icon_size_px, secondary_text_color)
@@ -97,7 +92,40 @@ impl<'node, Value> NodeValue<'node, Value> {
     }
 }
 
+fn stale_dimmed<'node, Message: 'node>(
+    shown_value: Element<'node, Message>,
+) -> Element<'node, Message> {
+    container(shown_value)
+        .style(|theme| container::Style {
+            text_color: Some(secondary_text_color(theme)),
+            ..container::Style::default()
+        })
+        .into()
+}
+
 impl<'node, Value> NodeValue<'node, Value> {
+    pub fn controlled_view<Message: 'node>(
+        self,
+        config: &'node Config,
+        present: impl FnOnce(&'node Value) -> ControlledValue<'node, Message>,
+    ) -> ControlledValue<'node, Message> {
+        match self {
+            NodeValue::Fresh(value) => present(value),
+            NodeValue::Stale(value) => match present(value) {
+                ControlledValue::Uncontrolled(reading) => {
+                    ControlledValue::Uncontrolled(stale_dimmed(reading))
+                }
+                ControlledValue::Controlled { reading, control } => ControlledValue::Controlled {
+                    reading: stale_dimmed(reading),
+                    control: stale_dimmed(control),
+                },
+            },
+            missing @ NodeValue::Missing(_) => {
+                ControlledValue::Uncontrolled(missing.view(config, |_| Space::new().into()))
+            }
+        }
+    }
+
     pub fn presence(self, listed: impl FnOnce(&'node Value) -> Presence) -> Presence {
         match self {
             NodeValue::Fresh(value) | NodeValue::Stale(value) => listed(value),

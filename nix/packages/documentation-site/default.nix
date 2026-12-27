@@ -46,6 +46,7 @@
             xtask documentation-site --book-sources $src \
               --recordings ${config.packages.showcase-recordings}/recordings \
               --lilex-fonts ${pkgs.lilex}/share/fonts/truetype \
+              --plex-sans-fonts ${pkgs.ibm-plex}/share/fonts/truetype \
               --output $out
           '';
     in

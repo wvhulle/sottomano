@@ -1,11 +1,11 @@
 use std::borrow::Cow;
 
 use corredo::{
-    popovers::{MenuRow, MenuRowContent},
+    popovers::{ControlledValue, MenuRow, MenuRowContent},
     press_actions::MouseGesture,
     theming::text_color,
 };
-use iced::{Alignment, Element, Subscription, widget::row};
+use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{
         CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, Liveness,
@@ -138,21 +138,19 @@ impl X3dCacheMode {
         &'node self,
         config: &'node Config,
         input: &'node LatestSourceValue<CpuClockSource>,
-    ) -> Element<'node, X3dCacheModeMessage> {
-        NodeValue::from(&self.preference.sample).view(config, |preference| {
-            row![
-                panel_text(
+    ) -> ControlledValue<'node, X3dCacheModeMessage> {
+        NodeValue::from(&self.preference.sample).controlled_view(config, |preference| {
+            ControlledValue::Controlled {
+                reading: panel_text(
                     &config.theme.font,
                     match preference {
                         X3dCachePreference::Cache => "cache first",
                         X3dCachePreference::Frequency => "clock first",
                     },
-                ),
-                self.gestures(config, input).power_glyph().view(config),
-            ]
-            .spacing(config.theme.spacing.item_gap)
-            .align_y(Alignment::Center)
-            .into()
+                )
+                .into(),
+                control: self.gestures(config, input).power_glyph().view(config),
+            }
         })
     }
 }
@@ -176,15 +174,20 @@ impl PanelNode for X3dCacheMode {
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
                         .icon(move |_engagement| self.icon_view(config))
-                        .value(self.value_view(config, from_parent))
+                        .controlled_value(self.value_view(config, from_parent))
                         .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config))
-                .value(self.value_view(config, from_parent))
+                .value(
+                    self.value_view(config, from_parent)
+                        .joined(config.theme.spacing.item_gap),
+                )
                 .pressed_by(self.gestures(config, from_parent))
                 .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => self.value_view(config, from_parent),
+            DrawPlacement::Handle(_) => self
+                .value_view(config, from_parent)
+                .joined(config.theme.spacing.item_gap),
         }
     }
 

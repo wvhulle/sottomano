@@ -1,6 +1,6 @@
 use std::borrow::Cow;
 
-use corredo::popovers::{MenuRow, MenuRowContent};
+use corredo::popovers::{ControlledValue, MenuRow, MenuRowContent};
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::node_tree::{
     CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeGestures,
@@ -70,7 +70,10 @@ impl EngineContainerRow {
     }
 
     #[must_use]
-    pub fn value_view<'node>(&self, config: &Config) -> Element<'node, EngineContainerMessage> {
+    pub fn value_view<'node>(
+        &self,
+        config: &Config,
+    ) -> ControlledValue<'node, EngineContainerMessage> {
         power_switched(
             config,
             panel_text(&config.theme.font, self.record.label()).into(),
@@ -102,15 +105,20 @@ impl PanelNode for EngineContainerRow {
                             self.record.look(),
                             config.theme.font.icon_size_px,
                         ))
-                        .value(self.value_view(config))
+                        .controlled_value(self.value_view(config))
                         .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config))
-                .value(self.value_view(config))
+                .value(
+                    self.value_view(config)
+                        .joined(config.theme.spacing.item_gap),
+                )
                 .pressed_by(self.gestures(config, ()))
                 .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => self.value_view(config),
+            DrawPlacement::Handle(_) => self
+                .value_view(config)
+                .joined(config.theme.spacing.item_gap),
         }
     }
 

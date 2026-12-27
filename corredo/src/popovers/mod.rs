@@ -24,7 +24,8 @@ pub use nested_menu_state::{
 };
 mod menu_row;
 pub use menu_row::{
-    IconColumn, MenuRow, MenuRowContent, MenuRowEmphasis, MenuRowLayout, MenuRowMetrics,
+    ControlledValue, IconColumn, MenuRow, MenuRowContent, MenuRowEmphasis, MenuRowLayout,
+    MenuRowMetrics,
 };
 mod cascade_row;
 pub use cascade_row::{CascadeRow, cascade_row};

@@ -1,7 +1,7 @@
 use std::borrow::Cow;
 
 use corredo::{
-    popovers::{MenuRow, MenuRowContent},
+    popovers::{ControlledValue, MenuRow, MenuRowContent},
     press_actions::MouseGesture,
 };
 use iced::{Element, widget::Space};
@@ -87,7 +87,7 @@ impl WaydroidSessionRow {
         config: &'node Config,
         input: WaydroidRowFromParent<'node>,
         state: &WaydroidState,
-    ) -> Element<'node, WaydroidSessionMessage> {
+    ) -> ControlledValue<'node, WaydroidSessionMessage> {
         let label = match state {
             WaydroidState::Session { session_state, .. } => session_state.to_lowercase(),
             WaydroidState::ContainerOnly | WaydroidState::Absent => "no session".to_owned(),
@@ -138,15 +138,20 @@ impl PanelNode for WaydroidSessionRow {
                             Self::look(state),
                             config.theme.font.icon_size_px,
                         ))
-                        .value(self.value_view(config, from_parent, state))
+                        .controlled_value(self.value_view(config, from_parent, state))
                         .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(icon_view(config, state))
-                .value(self.value_view(config, from_parent, state))
+                .value(
+                    self.value_view(config, from_parent, state)
+                        .joined(config.theme.spacing.item_gap),
+                )
                 .pressed_by(self.gestures(config, from_parent))
                 .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => self.value_view(config, from_parent, state),
+            DrawPlacement::Handle(_) => self
+                .value_view(config, from_parent, state)
+                .joined(config.theme.spacing.item_gap),
         }
     }
 

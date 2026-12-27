@@ -1,7 +1,7 @@
 use std::borrow::Cow;
 
 use corredo::{
-    popovers::{MenuRow, MenuRowContent},
+    popovers::{ControlledValue, MenuRow, MenuRowContent},
     press_actions::MouseGesture,
 };
 use iced::{Element, Subscription};
@@ -239,7 +239,7 @@ impl MicrovmGuestRow {
         &self,
         config: &Config,
         group_readings: MicrovmGroupReadings<'_>,
-    ) -> Element<'node, MicrovmGuestMessage> {
+    ) -> ControlledValue<'node, MicrovmGuestMessage> {
         power_switched(
             config,
             panel_text(&config.theme.font, self.label()).into(),
@@ -271,15 +271,20 @@ impl PanelNode for MicrovmGuestRow {
                             self.look(),
                             config.theme.font.icon_size_px,
                         ))
-                        .value(self.value_view(config, from_parent))
+                        .controlled_value(self.value_view(config, from_parent))
                         .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config))
-                .value(self.value_view(config, from_parent))
+                .value(
+                    self.value_view(config, from_parent)
+                        .joined(config.theme.spacing.item_gap),
+                )
                 .pressed_by(self.gestures(config, from_parent))
                 .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => self.value_view(config, from_parent),
+            DrawPlacement::Handle(_) => self
+                .value_view(config, from_parent)
+                .joined(config.theme.spacing.item_gap),
         }
     }
 

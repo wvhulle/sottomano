@@ -15,7 +15,10 @@ mod row_emphasis;
 use pointer_tracked_row::PointerTrackedRow;
 pub use row_emphasis::MenuRowEmphasis;
 
-use crate::{engagement::Engagement, popovers::CascadeDirection, theming::TextFace};
+use crate::{
+    engagement::Engagement, popovers::CascadeDirection, theming::TextFace,
+    value_controls::INLINE_SLIDER_WIDTH_PX,
+};
 
 pub(crate) enum RowGesture<Payload> {
     Inert,
@@ -160,7 +163,8 @@ impl<'view, Message: Clone + 'view> MenuRow<'view, Message> {
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct MenuRowLook {
     pub emphasis: MenuRowEmphasis,
-    pub frame_corners: Radius,
+    pub highlight_corners: Radius,
+    pub highlight_inset_px: f32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -170,6 +174,7 @@ pub struct MenuRowMetrics {
     pub icon_slot_px: f32,
     pub item_spacing_px: f32,
     pub side_inset_px: f32,
+    pub highlight_inset_px: f32,
     pub indent_step_px: f32,
     pub outline_width_px: f32,
 }
@@ -182,6 +187,7 @@ impl Default for MenuRowMetrics {
             icon_slot_px: 24.0,
             item_spacing_px: 8.0,
             side_inset_px: 8.0,
+            highlight_inset_px: 4.0,
             indent_step_px: 14.0,
             outline_width_px: 1.0,
         }
@@ -258,7 +264,36 @@ pub struct MenuRowContent<'view, Message> {
     icon: RowIcon<'view, Message>,
     label: Cow<'view, str>,
     value: Element<'view, Message>,
+    control: RowControl<'view, Message>,
     toggles: Vec<Element<'view, Message>>,
+}
+
+enum RowControl<'view, Message> {
+    Absent,
+    Shown(Element<'view, Message>),
+}
+
+pub enum ControlledValue<'view, Message> {
+    Uncontrolled(Element<'view, Message>),
+    Controlled {
+        reading: Element<'view, Message>,
+        control: Element<'view, Message>,
+    },
+}
+
+impl<'view, Message: 'view> ControlledValue<'view, Message> {
+    #[must_use]
+    pub fn joined(self, gap_px: f32) -> Element<'view, Message> {
+        match self {
+            ControlledValue::Uncontrolled(reading) => reading,
+            ControlledValue::Controlled { reading, control } => {
+                Row::with_children([reading, control])
+                    .spacing(gap_px)
+                    .align_y(Alignment::Center)
+                    .into()
+            }
+        }
+    }
 }
 
 impl<'view, Message: 'view> MenuRowContent<'view, Message> {
@@ -268,6 +303,7 @@ impl<'view, Message: 'view> MenuRowContent<'view, Message> {
             icon: RowIcon::Absent,
             label: label.into(),
             value: Space::new().into(),
+            control: RowControl::Absent,
             toggles: Vec::new(),
         }
     }
@@ -305,6 +341,24 @@ impl<'view, Message: 'view> MenuRowContent<'view, Message> {
     }
 
     #[must_use]
+    pub fn controlled_value(self, controlled_value: ControlledValue<'view, Message>) -> Self {
+        match controlled_value {
+            ControlledValue::Uncontrolled(reading) => self.value(reading),
+            ControlledValue::Controlled { reading, control } => {
+                self.value(reading).control(control)
+            }
+        }
+    }
+
+    #[must_use]
+    pub fn control(self, control: impl Into<Element<'view, Message>>) -> Self {
+        Self {
+            control: RowControl::Shown(control.into()),
+            ..self
+        }
+    }
+
+    #[must_use]
     pub fn toggles(self, toggles: impl IntoIterator<Item = Element<'view, Message>>) -> Self {
         Self {
             toggles: toggles.into_iter().collect(),
@@ -323,14 +377,24 @@ fn drawn_menu_row<'view, Message: Clone + 'view>(
         icon,
         label,
         value,
+        control,
         toggles,
     } = content;
+    let control_slot = match control {
+        RowControl::Absent => None,
+        RowControl::Shown(shown_control) => Some(
+            container(shown_control)
+                .align_right(INLINE_SLIDER_WIDTH_PX)
+                .into(),
+        ),
+    };
     let label_text = metrics.face.text(label).wrapping(Wrapping::None);
     let icon_slot = icon.slot_view(layout.icon_column, metrics.icon_slot_px, Engagement::AtRest);
     let line = Row::new()
         .extend(icon_slot)
         .push(container(label_text).width(Length::Fill).clip(true))
         .push(value)
+        .extend(control_slot)
         .extend(toggles)
         .spacing(metrics.item_spacing_px)
         .height(Length::Fill)

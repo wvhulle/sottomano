@@ -52,11 +52,7 @@ where
         }
     }
 
-    pub(super) fn tracked_row(
-        &self,
-        row: TrackedRow<'view, Message>,
-        row_corners: Radius,
-    ) -> Element<'view, Message> {
+    pub(super) fn tracked_row(&self, row: TrackedRow<'view, Message>) -> Element<'view, Message> {
         let TrackedRow {
             body,
             emphasis,
@@ -71,7 +67,12 @@ where
                 trailing,
                 look: MenuRowLook {
                     emphasis,
-                    frame_corners: row_corners,
+                    highlight_corners: Radius::from(
+                        (self.chrome.style.submenu_frame.corner_radius_px
+                            - self.chrome.metrics.highlight_inset_px)
+                            .max(0.0),
+                    ),
+                    highlight_inset_px: self.chrome.metrics.highlight_inset_px,
                 },
                 hover_reaction,
             },

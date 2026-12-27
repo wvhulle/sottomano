@@ -1,7 +1,7 @@
 use std::{borrow::Cow, future::Future};
 
-use corredo::press_actions::MouseGesture;
-use iced::{Alignment, Element, Task, widget::row};
+use corredo::{popovers::ControlledValue, press_actions::MouseGesture};
+use iced::{Element, Task};
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{GestureResponse, NodeGesture, NodeGestures, PowerGlyph},
     toggle_control::SwitchPosition,
@@ -65,13 +65,13 @@ pub fn power_switched<'node, Message: 'node>(
     config: &Config,
     value: Element<'node, Message>,
     power_glyph: PowerGlyph,
-) -> Element<'node, Message> {
+) -> ControlledValue<'node, Message> {
     match power_glyph {
-        PowerGlyph::Absent => value,
-        PowerGlyph::Switch(_) | PowerGlyph::Stop => row![value, power_glyph.view(config)]
-            .spacing(config.theme.spacing.item_gap)
-            .align_y(Alignment::Center)
-            .into(),
+        PowerGlyph::Absent => ControlledValue::Uncontrolled(value),
+        PowerGlyph::Switch(_) | PowerGlyph::Stop => ControlledValue::Controlled {
+            reading: value,
+            control: power_glyph.view(config),
+        },
     }
 }
 

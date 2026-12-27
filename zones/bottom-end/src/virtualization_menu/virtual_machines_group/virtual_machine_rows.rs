@@ -1,7 +1,7 @@
 use std::borrow::Cow;
 
 use corredo::{
-    popovers::{MenuRow, MenuRowContent},
+    popovers::{ControlledValue, MenuRow, MenuRowContent},
     press_actions::MouseGesture,
 };
 use iced::{Element, Task};
@@ -96,7 +96,7 @@ impl VirtualMachineRow {
         &self,
         config: &Config,
         readout: &LatestSourceValue<VirtualMachinesReadoutSource>,
-    ) -> Element<'node, VirtualMachineMessage> {
+    ) -> ControlledValue<'node, VirtualMachineMessage> {
         let power_glyph = self.gestures(config, readout).power_glyph();
         let label = match &self.record {
             MachineRecord::Running(machine) => run_state_text(machine.run_state),
@@ -108,7 +108,7 @@ impl VirtualMachineRow {
                 panel_text(&config.theme.font, text.to_owned()).into(),
                 power_glyph,
             ),
-            None => power_glyph.view(config),
+            None => ControlledValue::Uncontrolled(power_glyph.view(config)),
         }
     }
 }
@@ -136,15 +136,20 @@ impl PanelNode for VirtualMachineRow {
                             self.record.look(),
                             config.theme.font.icon_size_px,
                         ))
-                        .value(self.value_view(config, from_parent))
+                        .controlled_value(self.value_view(config, from_parent))
                         .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config))
-                .value(self.value_view(config, from_parent))
+                .value(
+                    self.value_view(config, from_parent)
+                        .joined(config.theme.spacing.item_gap),
+                )
                 .pressed_by(self.gestures(config, from_parent))
                 .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => self.value_view(config, from_parent),
+            DrawPlacement::Handle(_) => self
+                .value_view(config, from_parent)
+                .joined(config.theme.spacing.item_gap),
         }
     }
 

@@ -1,9 +1,9 @@
 use std::iter::once;
 
-use corredo::popovers::{MenuRow, MenuRowContent};
+use corredo::popovers::{ControlledValue, MenuRow, MenuRowContent};
 use iced::{Alignment, Element, Subscription, widget::row};
 use sottomano_panel_nodes::group_indicators::{
-    indicator_drawing::badged,
+    indicator_drawing::ReadoutBadge,
     node_tree::{
         BusLink, CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, Liveness,
         NodeAction, NodeGesture, NodeGestures, NodeStateMessage, NodeValue, PanelItem, PanelNode,
@@ -21,7 +21,9 @@ use sottomano_surfaces::{
         latest_source_value::LatestSourceValue,
     },
     indicator_group_key::NodeName,
-    shell_theme::{engaged_looks::status_glyph, menu_row_metrics::menu_metrics},
+    shell_theme::{
+        engaged_looks::status_glyph, menu_row_metrics::menu_metrics, themed_text::panel_text,
+    },
 };
 use sottomano_system_commands::network_connectivity::network_manager_activations::switch_nm_connection;
 use sottomano_system_readings::{
@@ -78,14 +80,17 @@ impl WireguardTunnel {
         config: &'node Config,
         wireguard: &'node LatestSourceValue<WireguardSource>,
         gestures: &NodeGestures<'node, WireguardTunnelMessage>,
-    ) -> Element<'node, WireguardTunnelMessage> {
-        NodeValue::from(wireguard).view(config, |_| {
-            badged(
-                config,
-                gestures.power_glyph().view(config),
-                tunnel_badge(&self.tunnel),
-                tunnel_state(&self.tunnel),
-            )
+    ) -> ControlledValue<'node, WireguardTunnelMessage> {
+        NodeValue::from(wireguard).controlled_view(config, |_| {
+            let switch = gestures.power_glyph().view(config);
+            match tunnel_badge(&self.tunnel) {
+                ReadoutBadge::Counted(connected_peers) => ControlledValue::Controlled {
+                    reading: panel_text(&config.theme.font, format!("{connected_peers} connected"))
+                        .into(),
+                    control: switch,
+                },
+                ReadoutBadge::Unbadged => ControlledValue::Uncontrolled(switch),
+            }
         })
     }
 }
@@ -137,7 +142,7 @@ impl PanelNode for WireguardTunnel {
                 .menu_row(MenuRow::new(
                     MenuRowContent::new(self.name().to_string())
                         .icon(move |_engagement| self.icon_view(config))
-                        .value(self.value_view(config, from_parent, &gestures))
+                        .controlled_value(self.value_view(config, from_parent, &gestures))
                         .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
@@ -145,6 +150,7 @@ impl PanelNode for WireguardTunnel {
                 row![
                     self.icon_view(config),
                     self.value_view(config, from_parent, &gestures)
+                        .joined(config.theme.spacing.item_gap)
                 ]
                 .spacing(config.theme.spacing.item_gap)
                 .align_y(Alignment::Center)
@@ -152,7 +158,9 @@ impl PanelNode for WireguardTunnel {
             )
             .pressed_by(gestures)
             .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => self.value_view(config, from_parent, &gestures),
+            DrawPlacement::Handle(_) => self
+                .value_view(config, from_parent, &gestures)
+                .joined(config.theme.spacing.item_gap),
         }
     }
 

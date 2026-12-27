@@ -1,6 +1,6 @@
 use std::borrow::Cow;
 
-use corredo::popovers::{MenuRow, MenuRowContent};
+use corredo::popovers::{ControlledValue, MenuRow, MenuRowContent};
 use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{
@@ -88,7 +88,7 @@ impl WaydroidContainerRow {
         &'node self,
         config: &'node Config,
         input: WaydroidRowFromParent<'node>,
-    ) -> Element<'node, WaydroidContainerMessage> {
+    ) -> ControlledValue<'node, WaydroidContainerMessage> {
         let row_input = input;
         let label = NodeValue::from(row_input.listing).view(config, |listing| {
             let text = match row_input.detail.get() {
@@ -141,15 +141,20 @@ impl PanelNode for WaydroidContainerRow {
                             Self::look(from_parent),
                             config.theme.font.icon_size_px,
                         ))
-                        .value(self.value_view(config, from_parent))
+                        .controlled_value(self.value_view(config, from_parent))
                         .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(icon_view(config, from_parent))
-                .value(self.value_view(config, from_parent))
+                .value(
+                    self.value_view(config, from_parent)
+                        .joined(config.theme.spacing.item_gap),
+                )
                 .pressed_by(self.gestures(config, from_parent))
                 .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => self.value_view(config, from_parent),
+            DrawPlacement::Handle(_) => self
+                .value_view(config, from_parent)
+                .joined(config.theme.spacing.item_gap),
         }
     }
 

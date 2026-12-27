@@ -14,18 +14,7 @@ pub struct Demo {
 
 pub const DEMOS: &[Demo] = &[
     guided_tour_demos::TOUR_HARDWARE,
-    guided_tour_demos::TOUR_NETWORK,
-    guided_tour_demos::TOUR_AGENDA,
-    guided_tour_demos::TOUR_DISPLAY,
-    guided_tour_demos::TOUR_MEDIA,
-    guided_tour_demos::TOUR_VIRTUALIZATION,
-    guided_tour_demos::TOUR_SERVICES,
-    guided_tour_demos::TOUR_SESSION,
-    guided_tour_demos::TOUR_GAMING,
-    guided_tour_demos::MENU_BAR_INLINE,
-    indicator_group_demos::APP_LAUNCHER_FREQUENT,
     indicator_group_demos::APPEARANCE_LOOKS,
-    desktop_session_demos::BOTTOM_WORKSPACES,
     desktop_session_demos::BOTTOM_FIREFOX_WINDOWS,
     desktop_session_demos::TOAST_ARRIVAL,
 ];

@@ -29,7 +29,7 @@ struct SubsetFont {
     subset_file: &'static str,
 }
 
-const SUBSET_FONTS: [SubsetFont; 2] = [
+const LILEX_SUBSET_FONTS: [SubsetFont; 2] = [
     SubsetFont {
         source_file: "Lilex[wght].ttf",
         subset_file: "lilex-variable.woff2",
@@ -37,6 +37,21 @@ const SUBSET_FONTS: [SubsetFont; 2] = [
     SubsetFont {
         source_file: "Lilex-Italic.ttf",
         subset_file: "lilex-italic.woff2",
+    },
+];
+
+const PLEX_SANS_SUBSET_FONTS: [SubsetFont; 3] = [
+    SubsetFont {
+        source_file: "IBMPlexSans-Regular.ttf",
+        subset_file: "plex-sans-regular.woff2",
+    },
+    SubsetFont {
+        source_file: "IBMPlexSans-SemiBold.ttf",
+        subset_file: "plex-sans-semibold.woff2",
+    },
+    SubsetFont {
+        source_file: "IBMPlexSans-Italic.ttf",
+        subset_file: "plex-sans-italic.woff2",
     },
 ];
 
@@ -55,6 +70,11 @@ pub struct DocumentationSiteSources {
     recordings: PathBuf,
     #[arg(long, help = "Directory with the Lilex TrueType fonts to subset.")]
     lilex_fonts: PathBuf,
+    #[arg(
+        long,
+        help = "Directory with the IBM Plex Sans TrueType fonts to subset."
+    )]
+    plex_sans_fonts: PathBuf,
     #[arg(long, help = "Where to write the site; it must not exist yet.")]
     output: PathBuf,
 }
@@ -136,7 +156,16 @@ pub fn build_documentation_site(
     MDBOOK_THEME_LEFTOVERS
         .iter()
         .try_for_each(|leftover_file| fs::remove_file(output_directory.join(leftover_file)))?;
-    subset_lilex_fonts(&site_sources.lilex_fonts, &output_directory)?;
+    subset_site_fonts(
+        &site_sources.lilex_fonts,
+        &LILEX_SUBSET_FONTS,
+        &output_directory,
+    )?;
+    subset_site_fonts(
+        &site_sources.plex_sans_fonts,
+        &PLEX_SANS_SUBSET_FONTS,
+        &output_directory,
+    )?;
     copy_dereferenced(
         &site_sources.recordings,
         &output_directory.join("recordings"),
@@ -209,17 +238,18 @@ fn rewrite_site_links(
     Ok(())
 }
 
-fn subset_lilex_fonts(
-    lilex_fonts_directory: &Path,
+fn subset_site_fonts(
+    source_fonts_directory: &Path,
+    subset_fonts: &[SubsetFont],
     output_directory: &Path,
 ) -> Result<(), DocumentationSiteError> {
     let subset_fonts_directory = output_directory.join(SUBSET_FONTS_DIRECTORY);
     fs::create_dir_all(&subset_fonts_directory)?;
-    SUBSET_FONTS.iter().try_for_each(|subset_font| {
+    subset_fonts.iter().try_for_each(|subset_font| {
         run_tool(
             "pyftsubset",
             Command::new("pyftsubset")
-                .arg(lilex_fonts_directory.join(subset_font.source_file))
+                .arg(source_fonts_directory.join(subset_font.source_file))
                 .arg(format!("--unicodes={LATIN_UNICODES}"))
                 .arg("--layout-features=*")
                 .arg("--flavor=woff2")

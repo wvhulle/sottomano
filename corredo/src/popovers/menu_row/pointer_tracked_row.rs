@@ -218,9 +218,9 @@ impl<Message: Clone> Widget<Message, Theme, iced::Renderer> for PointerTrackedRo
         if let Some(background) = self.look.emphasis.background(theme, state.pointer_presence) {
             renderer.fill_quad(
                 renderer::Quad {
-                    bounds: layout.bounds(),
+                    bounds: layout.bounds().shrink(self.look.highlight_inset_px),
                     border: Border {
-                        radius: self.look.frame_corners,
+                        radius: self.look.highlight_corners,
                         ..Border::default()
                     },
                     ..renderer::Quad::default()

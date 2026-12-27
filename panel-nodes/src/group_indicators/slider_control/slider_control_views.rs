@@ -38,7 +38,7 @@ impl SliderControl {
                     SliderLabelFormat::Unlabeled => indicator_drawing(config, &face, &readout),
                 }),
                 face: Box::new(move || self.state_glyph(config)),
-                readout: Box::new(move || self.readout_view(config)),
+                readout: Box::new(move || self.readout_view(config, Horizontal::Center)),
                 look: Box::new(move || slider_look(config, self.severity(config))),
                 decorate: Box::new(|content, _| content),
                 gap_px: config.theme.spacing.item_gap,
@@ -52,8 +52,8 @@ impl SliderControl {
     pub fn menu_view<'view>(&self, config: &Config) -> Element<'view, ControlMessage> {
         let open_row = self.expanding_slider.open_row(
             slider_look(config, self.severity(config)),
-            self.readout_view(config),
-            config.theme.spacing.item_gap,
+            self.readout_view(config, Horizontal::Right),
+            config.theme.spacing.group_gap,
             ControlMessage::from,
         );
         match &self.caption {
@@ -80,7 +80,11 @@ impl SliderControl {
             .view(config.theme.font.icon_size_px, state.glyph_color())
     }
 
-    fn readout_view<'view>(&self, config: &Config) -> Element<'view, ControlMessage> {
+    fn readout_view<'view>(
+        &self,
+        config: &Config,
+        text_alignment: Horizontal,
+    ) -> Element<'view, ControlMessage> {
         steady_width_text(
             MeasuredReadout::new(
                 ReadoutLabels {
@@ -98,7 +102,7 @@ impl SliderControl {
             )
             .wrapping(Wrapping::None)
             .width(Length::Fill)
-            .align_x(Horizontal::Center)
+            .align_x(text_alignment)
             .style(StatusLook::default().text_style()),
         )
         .into()

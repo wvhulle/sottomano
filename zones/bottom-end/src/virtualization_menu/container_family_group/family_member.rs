@@ -1,6 +1,6 @@
 use std::borrow::Cow;
 
-use corredo::popovers::{MenuRow, MenuRowContent};
+use corredo::popovers::{ControlledValue, MenuRow, MenuRowContent};
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::node_tree::{
     CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeGestures,
@@ -68,7 +68,7 @@ impl<Family: ContainerFamily> FamilyMemberRow<Family> {
         &self,
         config: &Config,
         family_readings: FamilyReadings<'_, Family>,
-    ) -> Element<'node, FamilyMemberMessage> {
+    ) -> ControlledValue<'node, FamilyMemberMessage> {
         let power_glyph = self.gestures(config, family_readings).power_glyph();
         match Family::member_label(&self.member) {
             MemberLabel::Labeled(label) => power_switched(
@@ -76,7 +76,7 @@ impl<Family: ContainerFamily> FamilyMemberRow<Family> {
                 panel_text(&config.theme.font, label).into(),
                 power_glyph,
             ),
-            MemberLabel::Unlabeled => power_glyph.view(config),
+            MemberLabel::Unlabeled => ControlledValue::Uncontrolled(power_glyph.view(config)),
         }
     }
 }
@@ -104,15 +104,20 @@ impl<Family: ContainerFamily> PanelNode for FamilyMemberRow<Family> {
                             Family::member_look(&self.member),
                             config.theme.font.icon_size_px,
                         ))
-                        .value(self.value_view(config, from_parent))
+                        .controlled_value(self.value_view(config, from_parent))
                         .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config))
-                .value(self.value_view(config, from_parent))
+                .value(
+                    self.value_view(config, from_parent)
+                        .joined(config.theme.spacing.item_gap),
+                )
                 .pressed_by(self.gestures(config, from_parent))
                 .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => self.value_view(config, from_parent),
+            DrawPlacement::Handle(_) => self
+                .value_view(config, from_parent)
+                .joined(config.theme.spacing.item_gap),
         }
     }
 

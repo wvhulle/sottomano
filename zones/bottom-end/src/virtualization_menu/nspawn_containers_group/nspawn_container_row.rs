@@ -1,6 +1,6 @@
 use std::{borrow::Cow, net::IpAddr};
 
-use corredo::popovers::{MenuRow, MenuRowContent};
+use corredo::popovers::{ControlledValue, MenuRow, MenuRowContent};
 use iced::{Element, Subscription, widget::Space};
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{
@@ -174,7 +174,7 @@ impl NspawnContainerRow {
         &self,
         config: &Config,
         readout: &LatestSourceValue<NspawnContainersReadoutSource>,
-    ) -> Element<'node, NspawnContainerMessage> {
+    ) -> ControlledValue<'node, NspawnContainerMessage> {
         let label: Element<'node, NspawnContainerMessage> = match self.label() {
             Some(text) if !text.is_empty() => panel_text(&config.theme.font, text).into(),
             Some(_) | None => Space::new().into(),
@@ -206,15 +206,20 @@ impl PanelNode for NspawnContainerRow {
                             self.look(),
                             config.theme.font.icon_size_px,
                         ))
-                        .value(self.value_view(config, from_parent))
+                        .controlled_value(self.value_view(config, from_parent))
                         .toggles(self.state.toggles(config)),
                 ))
                 .view(layout, menu_metrics(config)),
             DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config))
-                .value(self.value_view(config, from_parent))
+                .value(
+                    self.value_view(config, from_parent)
+                        .joined(config.theme.spacing.item_gap),
+                )
                 .pressed_by(self.gestures(config, from_parent))
                 .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => self.value_view(config, from_parent),
+            DrawPlacement::Handle(_) => self
+                .value_view(config, from_parent)
+                .joined(config.theme.spacing.item_gap),
         }
     }
 
