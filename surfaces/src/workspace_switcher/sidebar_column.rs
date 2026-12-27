@@ -1,5 +1,16 @@
-use corredo::drag_reorder::ListEndCorners;
-use iced::{Alignment, Element, border::Radius, widget::Column};
+use core::time::Duration;
+
+use corredo::{
+    drag_reorder::ListEndCorners,
+    orientation::Axis,
+    transitions::{eased_animation, reveal, transition},
+};
+use iced::{
+    Alignment, Animation, Element, Padding,
+    animation::Easing,
+    border::Radius,
+    widget::{Column, container},
+};
 use sottomano_system_readings::desktop_windows_apps::workspace_window_snapshot;
 use sottomano_toml_config::screen_edges::Position;
 
@@ -75,18 +86,17 @@ pub fn vertical_view<'view>(
             None => pager.into(),
         }
     };
-    let workspace_column = match sidebar_form {
-        SidebarForm::Compact => Column::new().push(workspace_list(frame_corners)),
+    let restore_glyph = order_restore(configured_order, workspaces, output, config, Position::Left);
+    let unused_toggle = empty_workspaces_toggle(
+        compositor,
+        output,
+        empty_workspace_folding,
+        config,
+        Position::Left,
+    );
+    let list_corners = match sidebar_form {
+        SidebarForm::Compact => frame_corners,
         SidebarForm::Named => {
-            let restore_glyph =
-                order_restore(configured_order, workspaces, output, config, Position::Left);
-            let unused_toggle = empty_workspaces_toggle(
-                compositor,
-                output,
-                empty_workspace_folding,
-                config,
-                Position::Left,
-            );
             let corners_below_restore = match &restore_glyph {
                 Some(_) => Radius {
                     top_left: 0.0,
@@ -95,24 +105,60 @@ pub fn vertical_view<'view>(
                 },
                 None => frame_corners,
             };
-            let list_corners = match &unused_toggle {
+            match &unused_toggle {
                 Some(_) => Radius {
                     bottom_left: 0.0,
                     bottom_right: 0.0,
                     ..corners_below_restore
                 },
                 None => corners_below_restore,
-            };
-            Column::new()
-                .extend(restore_glyph)
-                .push(workspace_list(list_corners))
-                .extend(unused_toggle)
+            }
         }
     };
+    let item_gap = config.theme.spacing.item_gap;
+    let morph_duration = config.theme.transition_duration;
     Some(
-        workspace_column
-            .spacing(config.theme.spacing.item_gap)
+        Column::new()
+            .extend(restore_glyph.map(|restore_glyph| {
+                revealed_when_named(
+                    restore_glyph,
+                    sidebar_form,
+                    Padding::ZERO.bottom(item_gap),
+                    morph_duration,
+                )
+            }))
+            .push(workspace_list(list_corners))
+            .extend(unused_toggle.map(|unused_toggle| {
+                revealed_when_named(
+                    unused_toggle,
+                    sidebar_form,
+                    Padding::ZERO.top(item_gap),
+                    morph_duration,
+                )
+            }))
             .align_x(Alignment::Center)
             .into(),
     )
+}
+
+fn revealed_when_named<'view>(
+    glyph_slot: impl Fn() -> Element<'view, WorkspacesMessage> + 'view,
+    sidebar_form: SidebarForm,
+    gap_toward_list: Padding,
+    morph_duration: Duration,
+) -> Element<'view, WorkspacesMessage> {
+    let named = sidebar_form == SidebarForm::Named;
+    transition(
+        named,
+        move || eased_animation(named, morph_duration).easing(Easing::EaseInOutCubic),
+        move |animation: &Animation<bool>, now| -> Element<'view, WorkspacesMessage> {
+            reveal(
+                container(glyph_slot()).padding(gap_toward_list),
+                animation.interpolate(0.0, 1.0, now),
+                Axis::Vertical,
+            )
+            .into()
+        },
+    )
+    .into()
 }

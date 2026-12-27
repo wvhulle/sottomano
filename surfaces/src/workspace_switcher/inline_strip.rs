@@ -55,20 +55,14 @@ pub fn inline_view<'view>(
     Some(
         Row::new()
             .push(pager)
-            .extend(empty_workspaces_toggle(
-                compositor,
-                output,
-                empty_workspace_folding,
-                config,
-                edge,
-            ))
-            .extend(order_restore(
-                configured_order,
-                workspaces,
-                output,
-                config,
-                edge,
-            ))
+            .extend(
+                empty_workspaces_toggle(compositor, output, empty_workspace_folding, config, edge)
+                    .map(|unused_toggle| unused_toggle()),
+            )
+            .extend(
+                order_restore(configured_order, workspaces, output, config, edge)
+                    .map(|restore_glyph| restore_glyph()),
+            )
             .spacing(config.theme.spacing.item_gap)
             .height(Length::Fill)
             .align_y(Alignment::Center)

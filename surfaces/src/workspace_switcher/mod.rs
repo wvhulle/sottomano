@@ -67,7 +67,7 @@ fn empty_workspaces_toggle<'view>(
     folding: &EmptyWorkspaceFolding,
     config: &Config,
     edge: Position,
-) -> Option<Element<'view, WorkspacesMessage>> {
+) -> Option<impl Fn() -> Element<'view, WorkspacesMessage> + 'view> {
     if folding.mode == EmptyWorkspaces::Shown {
         return None;
     }
@@ -84,30 +84,35 @@ fn empty_workspaces_toggle<'view>(
         severity: Severity::Quiet,
         ..StatusLook::default()
     };
-    let caret_looks = glyph_looks(
-        Phosphor::CaretUp(Weight::Regular).into(),
-        quiet_look,
-        font.icon_size_px,
-    );
+    let icon_size_px = font.icon_size_px;
     let superscript_sized_font = ResolvedFont {
         text_size_px: font.small_text_size_px,
         ..font.clone()
     };
-    let count_looks = label_looks(
-        format!("+{unused_count}"),
-        &superscript_sized_font,
-        quiet_look,
-    );
     let reveal = folding.reveal;
-    Some(glyph_slot(
-        move |engagement| match reveal {
-            EmptyWorkspaceReveal::TemporarilyRevealed => caret_looks(engagement),
-            EmptyWorkspaceReveal::Hidden => count_looks(engagement),
-        },
-        folding.toggle_gesture().handler,
-        HoverTarget::WorkspaceFolding,
-        edge,
-    ))
+    let toggle_press = folding.toggle_gesture().handler;
+    Some(move || match reveal {
+        EmptyWorkspaceReveal::TemporarilyRevealed => glyph_slot(
+            glyph_looks(
+                Phosphor::CaretUp(Weight::Regular).into(),
+                quiet_look,
+                icon_size_px,
+            ),
+            toggle_press.clone(),
+            HoverTarget::WorkspaceFolding,
+            edge,
+        ),
+        EmptyWorkspaceReveal::Hidden => glyph_slot(
+            label_looks(
+                format!("+{unused_count}"),
+                &superscript_sized_font,
+                quiet_look,
+            ),
+            toggle_press.clone(),
+            HoverTarget::WorkspaceFolding,
+            edge,
+        ),
+    })
 }
 
 fn glyph_slot<'view>(
@@ -176,24 +181,28 @@ fn order_restore<'view>(
     output: &str,
     config: &Config,
     edge: Position,
-) -> Option<Element<'view, WorkspacesMessage>> {
+) -> Option<impl Fn() -> Element<'view, WorkspacesMessage> + 'view> {
     let ConfiguredWorkspaceOrder::Read(configured) = configured_order else {
         return None;
     };
     if configured.order_status_on(workspaces) != ConfiguredOrderStatus::Diverged {
         return None;
     }
-    Some(glyph_slot(
-        glyph_looks(
-            Phosphor::ArrowCounterClockwise(Weight::Regular).into(),
-            StatusLook {
-                severity: Severity::Quiet,
-                ..StatusLook::default()
-            },
-            config.theme.font.icon_size_px,
-        ),
-        (workspace_order_gesture().handler)(output.to_owned()),
-        HoverTarget::WorkspaceOrder,
-        edge,
-    ))
+    let restore_looks = glyph_looks(
+        Phosphor::ArrowCounterClockwise(Weight::Regular).into(),
+        StatusLook {
+            severity: Severity::Quiet,
+            ..StatusLook::default()
+        },
+        config.theme.font.icon_size_px,
+    );
+    let restore_press = (workspace_order_gesture().handler)(output.to_owned());
+    Some(move || {
+        glyph_slot(
+            &restore_looks,
+            restore_press.clone(),
+            HoverTarget::WorkspaceOrder,
+            edge,
+        )
+    })
 }
