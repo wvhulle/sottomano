@@ -10,11 +10,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::{
-        hover_card_body::{Section, SectionBody, dictionary_table},
-        latest_source_value::LatestSourceValue,
-        value_cells::LabeledValue,
-    },
+    hover_cards::{latest_source_value::LatestSourceValue, value_cells::LabeledValue},
     indicator_group_key::IndicatorGroupFamily,
 };
 use sottomano_system_commands::{
@@ -31,9 +27,9 @@ use sottomano_system_readings::{
 
 use crate::virtualization_menu::{
     container_family_group::{
-        ContainerFamily, ContainerFamilyGroup, ContainerFamilyMessage, MemberLabel,
+        ContainerFamily, ContainerFamilyGroup, ContainerFamilyMessage, MemberLabel, MemberReading,
     },
-    row_power::{PowerHints, RowPower},
+    guest_power::{GuestPower, PowerPress, PowerPressText},
 };
 
 #[derive(Debug, Clone)]
@@ -57,11 +53,7 @@ impl VmwareMember {
     }
 }
 
-fn detailed_sections<Detail: Source>(
-    detail: &LatestSourceValue<Detail>,
-    machine: &VmwareMachine,
-    clock: Clock,
-) -> Vec<Section> {
+fn detailed_entries(machine: &VmwareMachine, clock: Clock) -> Vec<LabeledValue> {
     let mut detail_entries = vec![LabeledValue::new(
         "Memory use",
         approximate_memory_text(machine.memory_in_use),
@@ -83,9 +75,7 @@ fn detailed_sections<Detail: Source>(
         ),
         LabeledValue::new("PID", machine.listing.pid.to_string()),
     ]);
-    vec![detail.titled_section("Machine", |_| {
-        SectionBody::from(dictionary_table(detail_entries))
-    })]
+    detail_entries
 }
 
 impl ContainerFamily for VmwareFamily {
@@ -96,10 +86,11 @@ impl ContainerFamily for VmwareFamily {
     type PowerRequest = PathBuf;
 
     const FAMILY: IndicatorGroupFamily = IndicatorGroupFamily::VmwareMachines;
-    const POWER_HINTS: PowerHints = PowerHints {
-        stopping: "shut the machine down",
-        starting: "start",
-    };
+    const DETAIL_TITLE: &'static str = "Machine";
+    const POWER_PRESSES: &'static [PowerPressText] = &[PowerPressText {
+        press: PowerPress::Stops,
+        does: "shut the machine down",
+    }];
 
     fn group_glyph() -> IconGlyph {
         Phosphor::Desktop(Weight::Regular).into()
@@ -168,25 +159,25 @@ impl ContainerFamily for VmwareFamily {
         })
     }
 
-    fn member_sections(
-        member: &VmwareMember,
-        listings: &LatestSourceValue<Self::Listings>,
-        detail: &LatestSourceValue<Self::Detail>,
-        clock: Clock,
-    ) -> Vec<Section> {
+    fn member_reading(member: &VmwareMember) -> MemberReading {
         match member {
-            VmwareMember::Listed(listing) => vec![listings.titled_section("Status", |_| {
-                SectionBody::from(dictionary_table([
-                    LabeledValue::new("State", "running"),
-                    LabeledValue::new("PID", listing.pid.to_string()),
-                ]))
-            })],
-            VmwareMember::Detailed(machine) => detailed_sections(detail, machine, clock),
+            VmwareMember::Listed(_) => MemberReading::Listed,
+            VmwareMember::Detailed(_) => MemberReading::Detailed,
         }
     }
 
-    fn member_power(member: &VmwareMember) -> RowPower<PathBuf> {
-        RowPower::Stoppable(member.listing().configuration_file.clone())
+    fn member_entries(member: &VmwareMember, clock: Clock) -> Vec<LabeledValue> {
+        match member {
+            VmwareMember::Listed(listing) => vec![
+                LabeledValue::new("State", "running"),
+                LabeledValue::new("PID", listing.pid.to_string()),
+            ],
+            VmwareMember::Detailed(machine) => detailed_entries(machine, clock),
+        }
+    }
+
+    fn member_power(member: &VmwareMember) -> GuestPower<PathBuf> {
+        GuestPower::Stoppable(member.listing().configuration_file.clone())
     }
 
     async fn stop(configuration_file: PathBuf) -> Result<(), GuestPowerError> {

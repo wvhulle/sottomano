@@ -2,24 +2,24 @@ pub mod apptainer_containers_group;
 pub mod cgroup_memory_limits_group;
 pub mod container_family_group;
 pub mod docker_engines_group;
-pub mod engine_container_row;
+pub mod engine_container_indicator;
 pub mod engine_containers;
 pub mod flatpak_sandboxes_group;
+pub mod guest_power;
+pub mod guest_switches;
 pub mod incus_instances_group;
 pub mod lxc_containers_group;
 pub mod menu_routing;
 pub mod microvm_guests_group;
 pub mod nspawn_containers_group;
 pub mod podman_engines_group;
-pub mod reconciled_rows;
-pub mod row_power;
 pub mod virtual_machines_group;
 pub mod virtualbox_machines_group;
 pub mod vmware_machines_group;
 pub mod waydroid_container_group;
 
 use iced::Element;
-use sottomano_panel_nodes::group_indicators::node_tree::{DrawPlacement, PanelNode};
+use sottomano_panel_nodes::group_indicators::node_tree::DrawPlacement;
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     hover_cards::{IndicatorKey, hover_card_body::shown_hover_card::HoverCard},
@@ -64,43 +64,43 @@ impl VirtualizationMenu {
     ) -> Vec<Element<'node, VirtualizationMenuMessage>> {
         vec![
             self.virtual_machines_group
-                .view(config, clock, place, (), ())
+                .view(config, clock, place)
                 .map(VirtualizationMenuMessage::VirtualMachines),
             self.virtualbox_machines_group
-                .view(config, clock, place, (), ())
+                .view(config, clock, place)
                 .map(VirtualizationMenuMessage::VirtualBoxMachines),
             self.vmware_machines_group
-                .view(config, clock, place, (), ())
+                .view(config, clock, place)
                 .map(VirtualizationMenuMessage::VmwareMachines),
             self.microvm_guests_group
-                .view(config, clock, place, (), ())
+                .view(config, clock, place)
                 .map(VirtualizationMenuMessage::MicrovmGuests),
             self.incus_instances_group
-                .view(config, clock, place, (), ())
+                .view(config, clock, place)
                 .map(VirtualizationMenuMessage::IncusInstances),
             self.nspawn_containers_group
-                .view(config, clock, place, (), ())
+                .view(config, clock, place)
                 .map(VirtualizationMenuMessage::NspawnContainers),
             self.lxc_containers_group
-                .view(config, clock, place, (), ())
+                .view(config, clock, place)
                 .map(VirtualizationMenuMessage::LxcContainers),
             self.podman_engines_group
-                .view(config, clock, place, (), ())
+                .view(config, clock, place)
                 .map(VirtualizationMenuMessage::PodmanEngines),
             self.docker_engines_group
-                .view(config, clock, place, (), ())
+                .view(config, clock, place)
                 .map(VirtualizationMenuMessage::DockerEngines),
             self.apptainer_containers_group
-                .view(config, clock, place, (), ())
+                .view(config, clock, place)
                 .map(VirtualizationMenuMessage::ApptainerContainers),
             self.waydroid_container_group
-                .view(config, clock, place, (), ())
+                .view(config, clock, place)
                 .map(VirtualizationMenuMessage::WaydroidContainer),
             self.flatpak_sandboxes_group
-                .view(config, clock, place, (), ())
+                .view(config, clock, place)
                 .map(VirtualizationMenuMessage::FlatpakSandboxes),
             self.cgroup_memory_limits_group
-                .view(config, clock, place, (), ())
+                .view(config, clock, place)
                 .map(VirtualizationMenuMessage::CgroupMemoryLimits),
         ]
     }
@@ -110,44 +110,48 @@ impl VirtualizationMenu {
         let row = &NodeName::Named(key.name.clone());
         match key.group.family {
             IndicatorGroupFamily::VirtualMachines => {
-                self.virtual_machines_group.card(config, clock, row)
+                self.virtual_machines_group.card(row, config, clock).into()
             }
-            IndicatorGroupFamily::VirtualBoxMachines => {
-                self.virtualbox_machines_group.card(config, clock, row)
-            }
+            IndicatorGroupFamily::VirtualBoxMachines => self
+                .virtualbox_machines_group
+                .card(row, config, clock)
+                .into(),
             IndicatorGroupFamily::VmwareMachines => {
-                self.vmware_machines_group.card(config, clock, row)
+                self.vmware_machines_group.card(row, config, clock).into()
             }
             IndicatorGroupFamily::MicrovmGuests => {
-                self.microvm_guests_group.card(config, clock, row)
+                self.microvm_guests_group.card(row, config, clock).into()
             }
             IndicatorGroupFamily::IncusInstances => {
-                self.incus_instances_group.card(config, clock, row)
+                self.incus_instances_group.card(row, config, clock).into()
             }
             IndicatorGroupFamily::NspawnContainers => {
-                self.nspawn_containers_group.card(config, clock, row)
+                self.nspawn_containers_group.card(row, config, clock).into()
             }
             IndicatorGroupFamily::LxcContainers => {
-                self.lxc_containers_group.card(config, clock, row)
+                self.lxc_containers_group.card(row, config, clock).into()
             }
             IndicatorGroupFamily::PodmanEngines => {
-                self.podman_engines_group.card(config, clock, row)
+                self.podman_engines_group.card(row, config, clock).into()
             }
             IndicatorGroupFamily::DockerEngines => {
-                self.docker_engines_group.card(config, clock, row)
+                self.docker_engines_group.card(row, config, clock).into()
             }
-            IndicatorGroupFamily::ApptainerContainers => {
-                self.apptainer_containers_group.card(config, clock, row)
-            }
-            IndicatorGroupFamily::WaydroidContainer => {
-                self.waydroid_container_group.card(config, clock, row)
-            }
+            IndicatorGroupFamily::ApptainerContainers => self
+                .apptainer_containers_group
+                .card(row, config, clock)
+                .into(),
+            IndicatorGroupFamily::WaydroidContainer => self
+                .waydroid_container_group
+                .card(row, config, clock)
+                .into(),
             IndicatorGroupFamily::FlatpakSandboxes => {
-                self.flatpak_sandboxes_group.card(config, clock, row)
+                self.flatpak_sandboxes_group.card(row, config, clock).into()
             }
-            IndicatorGroupFamily::CgroupMemoryLimits => {
-                self.cgroup_memory_limits_group.card(config, clock, row)
-            }
+            IndicatorGroupFamily::CgroupMemoryLimits => self
+                .cgroup_memory_limits_group
+                .card(row, config, clock)
+                .into(),
             _ => None,
         }
     }

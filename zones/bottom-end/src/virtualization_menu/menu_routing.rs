@@ -79,55 +79,55 @@ impl PanelNode for VirtualizationMenu {
         match message {
             VirtualizationMenuMessage::VirtualMachines(message) => self
                 .virtual_machines_group
-                .update(message, config, clock, ())
+                .update(message, config, clock)
                 .map(VirtualizationMenuMessage::VirtualMachines),
             VirtualizationMenuMessage::VirtualBoxMachines(message) => self
                 .virtualbox_machines_group
-                .update(message, config, clock, ())
+                .update(message, config, clock)
                 .map(VirtualizationMenuMessage::VirtualBoxMachines),
             VirtualizationMenuMessage::VmwareMachines(message) => self
                 .vmware_machines_group
-                .update(message, config, clock, ())
+                .update(message, config, clock)
                 .map(VirtualizationMenuMessage::VmwareMachines),
             VirtualizationMenuMessage::MicrovmGuests(message) => self
                 .microvm_guests_group
-                .update(message, config, clock, ())
+                .update(message, config, clock)
                 .map(VirtualizationMenuMessage::MicrovmGuests),
             VirtualizationMenuMessage::IncusInstances(message) => self
                 .incus_instances_group
-                .update(message, config, clock, ())
+                .update(message, config, clock)
                 .map(VirtualizationMenuMessage::IncusInstances),
             VirtualizationMenuMessage::NspawnContainers(message) => self
                 .nspawn_containers_group
-                .update(message, config, clock, ())
+                .update(message, config, clock)
                 .map(VirtualizationMenuMessage::NspawnContainers),
             VirtualizationMenuMessage::LxcContainers(message) => self
                 .lxc_containers_group
-                .update(message, config, clock, ())
+                .update(message, config, clock)
                 .map(VirtualizationMenuMessage::LxcContainers),
             VirtualizationMenuMessage::PodmanEngines(message) => self
                 .podman_engines_group
-                .update(message, config, clock, ())
+                .update(message, config, clock)
                 .map(VirtualizationMenuMessage::PodmanEngines),
             VirtualizationMenuMessage::DockerEngines(message) => self
                 .docker_engines_group
-                .update(message, config, clock, ())
+                .update(message, config, clock)
                 .map(VirtualizationMenuMessage::DockerEngines),
             VirtualizationMenuMessage::ApptainerContainers(message) => self
                 .apptainer_containers_group
-                .update(message, config, clock, ())
+                .update(message, config, clock)
                 .map(VirtualizationMenuMessage::ApptainerContainers),
             VirtualizationMenuMessage::WaydroidContainer(message) => self
                 .waydroid_container_group
-                .update(message, config, clock, ())
+                .update(message, config, clock)
                 .map(VirtualizationMenuMessage::WaydroidContainer),
             VirtualizationMenuMessage::FlatpakSandboxes(message) => self
                 .flatpak_sandboxes_group
-                .update(message, config, clock, ())
+                .update(message, config, clock)
                 .map(VirtualizationMenuMessage::FlatpakSandboxes),
             VirtualizationMenuMessage::CgroupMemoryLimits(message) => self
                 .cgroup_memory_limits_group
-                .update(message, config, clock, ())
+                .update(message, config, clock)
                 .map(VirtualizationMenuMessage::CgroupMemoryLimits),
             VirtualizationMenuMessage::Shared(shared) => NodeAction::Batch(
                 [
@@ -180,48 +180,48 @@ impl PanelNode for VirtualizationMenu {
 
     fn subscription(
         &self,
-        config: &Config,
+        _config: &Config,
         _parent_state: Self::ParentState<'_>,
     ) -> Subscription<VirtualizationMenuMessage> {
         Subscription::batch([
             self.virtual_machines_group
-                .subscription(config, ())
+                .subscription()
                 .map(VirtualizationMenuMessage::VirtualMachines),
             self.virtualbox_machines_group
-                .subscription(config, ())
+                .subscription()
                 .map(VirtualizationMenuMessage::VirtualBoxMachines),
             self.vmware_machines_group
-                .subscription(config, ())
+                .subscription()
                 .map(VirtualizationMenuMessage::VmwareMachines),
             self.microvm_guests_group
-                .subscription(config, ())
+                .subscription()
                 .map(VirtualizationMenuMessage::MicrovmGuests),
             self.incus_instances_group
-                .subscription(config, ())
+                .subscription()
                 .map(VirtualizationMenuMessage::IncusInstances),
             self.nspawn_containers_group
-                .subscription(config, ())
+                .subscription()
                 .map(VirtualizationMenuMessage::NspawnContainers),
             self.lxc_containers_group
-                .subscription(config, ())
+                .subscription()
                 .map(VirtualizationMenuMessage::LxcContainers),
             self.podman_engines_group
-                .subscription(config, ())
+                .subscription()
                 .map(VirtualizationMenuMessage::PodmanEngines),
             self.docker_engines_group
-                .subscription(config, ())
+                .subscription()
                 .map(VirtualizationMenuMessage::DockerEngines),
             self.apptainer_containers_group
-                .subscription(config, ())
+                .subscription()
                 .map(VirtualizationMenuMessage::ApptainerContainers),
             self.waydroid_container_group
-                .subscription(config, ())
+                .subscription()
                 .map(VirtualizationMenuMessage::WaydroidContainer),
             self.flatpak_sandboxes_group
-                .subscription(config, ())
+                .subscription()
                 .map(VirtualizationMenuMessage::FlatpakSandboxes),
             self.cgroup_memory_limits_group
-                .subscription(config, ())
+                .subscription()
                 .map(VirtualizationMenuMessage::CgroupMemoryLimits),
         ])
     }
@@ -238,13 +238,8 @@ impl VirtualizationMenu {
         iter::once(
             CascadeGroup::with_rows_when_open(
                 self.virtual_machines_group.state.key.clone(),
-                self.virtual_machines_group.view(
-                    config,
-                    clock,
-                    DrawPlacement::GroupRow(layout),
-                    (),
-                    (),
-                ),
+                self.virtual_machines_group
+                    .view(config, clock, DrawPlacement::GroupRow(layout)),
                 open_submenus,
                 || self.virtual_machines_group.rows_view(config, clock, layout),
             )
@@ -253,13 +248,8 @@ impl VirtualizationMenu {
         .chain(iter::once(
             CascadeGroup::with_rows_when_open(
                 self.virtualbox_machines_group.state.key.clone(),
-                self.virtualbox_machines_group.view(
-                    config,
-                    clock,
-                    DrawPlacement::GroupRow(layout),
-                    (),
-                    (),
-                ),
+                self.virtualbox_machines_group
+                    .view(config, clock, DrawPlacement::GroupRow(layout)),
                 open_submenus,
                 || {
                     self.virtualbox_machines_group
@@ -271,13 +261,8 @@ impl VirtualizationMenu {
         .chain(iter::once(
             CascadeGroup::with_rows_when_open(
                 self.vmware_machines_group.state.key.clone(),
-                self.vmware_machines_group.view(
-                    config,
-                    clock,
-                    DrawPlacement::GroupRow(layout),
-                    (),
-                    (),
-                ),
+                self.vmware_machines_group
+                    .view(config, clock, DrawPlacement::GroupRow(layout)),
                 open_submenus,
                 || self.vmware_machines_group.rows_view(config, clock, layout),
             )
@@ -286,13 +271,8 @@ impl VirtualizationMenu {
         .chain(iter::once(
             CascadeGroup::with_rows_when_open(
                 self.microvm_guests_group.state.key.clone(),
-                self.microvm_guests_group.view(
-                    config,
-                    clock,
-                    DrawPlacement::GroupRow(layout),
-                    (),
-                    (),
-                ),
+                self.microvm_guests_group
+                    .view(config, clock, DrawPlacement::GroupRow(layout)),
                 open_submenus,
                 || self.microvm_guests_group.rows_view(config, clock, layout),
             )
@@ -301,13 +281,8 @@ impl VirtualizationMenu {
         .chain(iter::once(
             CascadeGroup::with_rows_when_open(
                 self.incus_instances_group.state.key.clone(),
-                self.incus_instances_group.view(
-                    config,
-                    clock,
-                    DrawPlacement::GroupRow(layout),
-                    (),
-                    (),
-                ),
+                self.incus_instances_group
+                    .view(config, clock, DrawPlacement::GroupRow(layout)),
                 open_submenus,
                 || self.incus_instances_group.rows_view(config, clock, layout),
             )
@@ -316,13 +291,8 @@ impl VirtualizationMenu {
         .chain(iter::once(
             CascadeGroup::with_rows_when_open(
                 self.nspawn_containers_group.state.key.clone(),
-                self.nspawn_containers_group.view(
-                    config,
-                    clock,
-                    DrawPlacement::GroupRow(layout),
-                    (),
-                    (),
-                ),
+                self.nspawn_containers_group
+                    .view(config, clock, DrawPlacement::GroupRow(layout)),
                 open_submenus,
                 || {
                     self.nspawn_containers_group
@@ -334,13 +304,8 @@ impl VirtualizationMenu {
         .chain(iter::once(
             CascadeGroup::with_rows_when_open(
                 self.lxc_containers_group.state.key.clone(),
-                self.lxc_containers_group.view(
-                    config,
-                    clock,
-                    DrawPlacement::GroupRow(layout),
-                    (),
-                    (),
-                ),
+                self.lxc_containers_group
+                    .view(config, clock, DrawPlacement::GroupRow(layout)),
                 open_submenus,
                 || self.lxc_containers_group.rows_view(config, clock, layout),
             )
@@ -349,13 +314,8 @@ impl VirtualizationMenu {
         .chain(iter::once(
             CascadeGroup::with_rows_when_open(
                 self.podman_engines_group.state.key.clone(),
-                self.podman_engines_group.view(
-                    config,
-                    clock,
-                    DrawPlacement::GroupRow(layout),
-                    (),
-                    (),
-                ),
+                self.podman_engines_group
+                    .view(config, clock, DrawPlacement::GroupRow(layout)),
                 open_submenus,
                 || self.podman_engines_group.rows_view(config, clock, layout),
             )
@@ -364,13 +324,8 @@ impl VirtualizationMenu {
         .chain(iter::once(
             CascadeGroup::with_rows_when_open(
                 self.docker_engines_group.state.key.clone(),
-                self.docker_engines_group.view(
-                    config,
-                    clock,
-                    DrawPlacement::GroupRow(layout),
-                    (),
-                    (),
-                ),
+                self.docker_engines_group
+                    .view(config, clock, DrawPlacement::GroupRow(layout)),
                 open_submenus,
                 || self.docker_engines_group.rows_view(config, clock, layout),
             )
@@ -383,8 +338,6 @@ impl VirtualizationMenu {
                     config,
                     clock,
                     DrawPlacement::GroupRow(layout),
-                    (),
-                    (),
                 ),
                 open_submenus,
                 || {
@@ -397,13 +350,8 @@ impl VirtualizationMenu {
         .chain(iter::once(
             CascadeGroup::with_rows_when_open(
                 self.waydroid_container_group.state.key.clone(),
-                self.waydroid_container_group.view(
-                    config,
-                    clock,
-                    DrawPlacement::GroupRow(layout),
-                    (),
-                    (),
-                ),
+                self.waydroid_container_group
+                    .view(config, clock, DrawPlacement::GroupRow(layout)),
                 open_submenus,
                 || {
                     self.waydroid_container_group
@@ -415,13 +363,8 @@ impl VirtualizationMenu {
         .chain(iter::once(
             CascadeGroup::with_rows_when_open(
                 self.flatpak_sandboxes_group.state.key.clone(),
-                self.flatpak_sandboxes_group.view(
-                    config,
-                    clock,
-                    DrawPlacement::GroupRow(layout),
-                    (),
-                    (),
-                ),
+                self.flatpak_sandboxes_group
+                    .view(config, clock, DrawPlacement::GroupRow(layout)),
                 open_submenus,
                 || {
                     self.flatpak_sandboxes_group
@@ -437,8 +380,6 @@ impl VirtualizationMenu {
                     config,
                     clock,
                     DrawPlacement::GroupRow(layout),
-                    (),
-                    (),
                 ),
                 open_submenus,
                 || {

@@ -1,6 +1,7 @@
 use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::{
-    node_tree::NodeAction, process_usage_cells::approximate_memory_text,
+    node_tree::{ChildEvent, NodeAction},
+    process_usage_cells::approximate_memory_text,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -8,11 +9,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::{
-        hover_card_body::{Section, SectionBody, dictionary_table},
-        latest_source_value::LatestSourceValue,
-        value_cells::LabeledValue,
-    },
+    hover_cards::{latest_source_value::LatestSourceValue, value_cells::LabeledValue},
     indicator_group_key::IndicatorGroupFamily,
     shell_theme::status_look::StatusLook,
 };
@@ -31,10 +28,9 @@ use sottomano_system_readings::{
 
 use crate::virtualization_menu::{
     container_family_group::{
-        ContainerFamily, ContainerFamilyGroup, ContainerFamilyMessage, FamilyMemberMessage,
-        MemberLabel,
+        ContainerFamily, ContainerFamilyGroup, ContainerFamilyMessage, MemberLabel, MemberReading,
     },
-    row_power::{PowerHints, RowPower, power_change_task},
+    guest_power::{GuestPower, GuestPowerMessage, PowerPress, PowerPressText, power_change_task},
 };
 
 #[derive(Debug, Clone)]
@@ -58,10 +54,7 @@ impl LxcMember {
     }
 }
 
-fn detailed_sections<Detail: Source>(
-    detail: &LatestSourceValue<Detail>,
-    container: &LxcContainer,
-) -> Vec<Section> {
+fn detailed_entries(container: &LxcContainer) -> Vec<LabeledValue> {
     let memory_entry = match container.memory_in_use {
         ContainerMemoryUse::Measured(memory_in_use) => vec![LabeledValue::new(
             "Memory use",
@@ -76,7 +69,7 @@ fn detailed_sections<Detail: Source>(
         )],
         LxcConfigFile::OutsideLxcPath => Vec::new(),
     };
-    let detail_entries = [LabeledValue::new(
+    [LabeledValue::new(
         "State",
         container.listing.run_state.label(),
     )]
@@ -88,10 +81,8 @@ fn detailed_sections<Detail: Source>(
             .iter()
             .map(|configured_address| LabeledValue::new("Address", configured_address.clone())),
     )
-    .chain(config_entry);
-    vec![detail.titled_section("Container", |_| {
-        SectionBody::from(dictionary_table(detail_entries))
-    })]
+    .chain(config_entry)
+    .collect()
 }
 
 impl ContainerFamily for LxcFamily {
@@ -102,10 +93,17 @@ impl ContainerFamily for LxcFamily {
     type PowerRequest = String;
 
     const FAMILY: IndicatorGroupFamily = IndicatorGroupFamily::LxcContainers;
-    const POWER_HINTS: PowerHints = PowerHints {
-        stopping: "stop the container",
-        starting: "start the container",
-    };
+    const DETAIL_TITLE: &'static str = "Container";
+    const POWER_PRESSES: &'static [PowerPressText] = &[
+        PowerPressText {
+            press: PowerPress::SwitchesOff,
+            does: "stop the container",
+        },
+        PowerPressText {
+            press: PowerPress::SwitchesOn,
+            does: "start the container",
+        },
+    ];
 
     fn group_glyph() -> IconGlyph {
         Phosphor::Package(Weight::Regular).into()
@@ -188,28 +186,27 @@ impl ContainerFamily for LxcFamily {
         })
     }
 
-    fn member_sections(
-        member: &LxcMember,
-        listings: &LatestSourceValue<Self::Listings>,
-        detail: &LatestSourceValue<Self::Detail>,
-        _clock: Clock,
-    ) -> Vec<Section> {
+    fn member_reading(member: &LxcMember) -> MemberReading {
         match member {
-            LxcMember::Listed(listing) => vec![listings.titled_section("Status", |_| {
-                SectionBody::from(dictionary_table([LabeledValue::new(
-                    "State",
-                    listing.run_state.label(),
-                )]))
-            })],
-            LxcMember::Detailed(container) => detailed_sections(detail, container),
+            LxcMember::Listed(_) => MemberReading::Listed,
+            LxcMember::Detailed(_) => MemberReading::Detailed,
         }
     }
 
-    fn member_power(member: &LxcMember) -> RowPower<String> {
+    fn member_entries(member: &LxcMember, _clock: Clock) -> Vec<LabeledValue> {
+        match member {
+            LxcMember::Listed(listing) => {
+                vec![LabeledValue::new("State", listing.run_state.label())]
+            }
+            LxcMember::Detailed(container) => detailed_entries(container),
+        }
+    }
+
+    fn member_power(member: &LxcMember) -> GuestPower<String> {
         let listing = member.listing();
         match listing.run_state {
-            ContainerRunState::Running => RowPower::SwitchedOn(listing.container_name.clone()),
-            ContainerRunState::Stopped => RowPower::SwitchedOff(listing.container_name.clone()),
+            ContainerRunState::Running => GuestPower::SwitchedOn(listing.container_name.clone()),
+            ContainerRunState::Stopped => GuestPower::SwitchedOff(listing.container_name.clone()),
         }
     }
 
@@ -217,10 +214,10 @@ impl ContainerFamily for LxcFamily {
         change_lxc_container(&container_name, RunChange::Stop).await
     }
 
-    fn start(container_name: String) -> NodeAction<FamilyMemberMessage> {
+    fn start(container_name: String) -> NodeAction<ChildEvent<GuestPowerMessage>> {
         NodeAction::Run(power_change_task(
             async move { change_lxc_container(&container_name, RunChange::Start).await },
-            FamilyMemberMessage::PowerRefused,
+            |refusal| ChildEvent::Node(GuestPowerMessage::PowerRefused(refusal)),
         ))
     }
 }

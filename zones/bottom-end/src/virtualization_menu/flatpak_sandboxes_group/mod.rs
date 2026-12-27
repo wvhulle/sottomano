@@ -4,7 +4,6 @@ use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
     glyph_icons::{icon_glyph::IconGlyph, simple_icons::SimpleIcon},
     hover_cards::{
-        hover_card_body::{Section, SectionBody, dictionary_table},
         latest_source_value::LatestSourceValue,
         value_cells::{LabeledValue, ValueCell},
     },
@@ -25,9 +24,9 @@ use sottomano_system_readings::{
 
 use crate::virtualization_menu::{
     container_family_group::{
-        ContainerFamily, ContainerFamilyGroup, ContainerFamilyMessage, MemberLabel,
+        ContainerFamily, ContainerFamilyGroup, ContainerFamilyMessage, MemberLabel, MemberReading,
     },
-    row_power::{PowerHints, RowPower},
+    guest_power::{GuestPower, PowerPress, PowerPressText},
 };
 
 #[derive(Debug, Clone)]
@@ -51,11 +50,7 @@ impl FlatpakMember {
     }
 }
 
-fn detailed_sections<Detail: Source>(
-    detail: &LatestSourceValue<Detail>,
-    sandbox: &FlatpakSandbox,
-    clock: Clock,
-) -> Vec<Section> {
+fn detailed_entries(sandbox: &FlatpakSandbox, clock: Clock) -> Vec<LabeledValue> {
     let mut detail_entries = vec![LabeledValue::new(
         "App",
         sandbox.listing.application_id.clone(),
@@ -88,9 +83,7 @@ fn detailed_sections<Detail: Source>(
         LabeledValue::new("Instance", sandbox.listing.instance_id.clone()),
         LabeledValue::new("Sandbox PID", sandbox.sandbox_pid.to_string()),
     ]);
-    vec![detail.titled_section("Sandbox", |_| {
-        SectionBody::from(dictionary_table(detail_entries))
-    })]
+    detail_entries
 }
 
 impl ContainerFamily for FlatpakFamily {
@@ -101,10 +94,11 @@ impl ContainerFamily for FlatpakFamily {
     type PowerRequest = String;
 
     const FAMILY: IndicatorGroupFamily = IndicatorGroupFamily::FlatpakSandboxes;
-    const POWER_HINTS: PowerHints = PowerHints {
-        stopping: "quit the app",
-        starting: "start",
-    };
+    const DETAIL_TITLE: &'static str = "Sandbox";
+    const POWER_PRESSES: &'static [PowerPressText] = &[PowerPressText {
+        press: PowerPress::Stops,
+        does: "quit the app",
+    }];
 
     fn group_glyph() -> IconGlyph {
         IconGlyph::SimpleIcon(SimpleIcon::Flatpak)
@@ -186,25 +180,25 @@ impl ContainerFamily for FlatpakFamily {
         }
     }
 
-    fn member_sections(
-        member: &FlatpakMember,
-        listings: &LatestSourceValue<Self::Listings>,
-        detail: &LatestSourceValue<Self::Detail>,
-        clock: Clock,
-    ) -> Vec<Section> {
+    fn member_reading(member: &FlatpakMember) -> MemberReading {
         match member {
-            FlatpakMember::Listed(listing) => vec![listings.titled_section("Status", |_| {
-                SectionBody::from(dictionary_table([
-                    LabeledValue::new("App", listing.application_id.clone()),
-                    LabeledValue::new("State", ContainerRunState::Running.label()),
-                ]))
-            })],
-            FlatpakMember::Detailed(sandbox) => detailed_sections(detail, sandbox, clock),
+            FlatpakMember::Listed(_) => MemberReading::Listed,
+            FlatpakMember::Detailed(_) => MemberReading::Detailed,
         }
     }
 
-    fn member_power(member: &FlatpakMember) -> RowPower<String> {
-        RowPower::Stoppable(member.listing().instance_id.clone())
+    fn member_entries(member: &FlatpakMember, clock: Clock) -> Vec<LabeledValue> {
+        match member {
+            FlatpakMember::Listed(listing) => vec![
+                LabeledValue::new("App", listing.application_id.clone()),
+                LabeledValue::new("State", ContainerRunState::Running.label()),
+            ],
+            FlatpakMember::Detailed(sandbox) => detailed_entries(sandbox, clock),
+        }
+    }
+
+    fn member_power(member: &FlatpakMember) -> GuestPower<String> {
+        GuestPower::Stoppable(member.listing().instance_id.clone())
     }
 
     async fn stop(instance_id: String) -> Result<(), GuestPowerError> {

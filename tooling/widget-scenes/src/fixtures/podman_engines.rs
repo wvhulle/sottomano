@@ -4,7 +4,7 @@ use bytesize::ByteSize;
 use sottomano_bottom_end_zone::{
     BottomEndMessage,
     virtualization_menu::{
-        engine_container_row::EngineContainerMessage, menu_routing::VirtualizationMenuMessage,
+        guest_power::GuestPowerMessage, menu_routing::VirtualizationMenuMessage,
         podman_engines_group::PodmanEnginesMessage,
     },
 };
@@ -12,6 +12,7 @@ use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
 use sottomano_panel_nodes::group_menus::group_menu_state::GroupMenuTopic;
 use sottomano_surfaces::{
     background_runtime::clock::Clock, indicator_group_key::IndicatorGroupFamily,
+    indicator_keys::guest_indicators::GuestName,
 };
 use sottomano_system_readings::{
     podman_container_engine::libpod_running_containers::{
@@ -193,14 +194,17 @@ fn rootless_engine(toolbox_run: ToolboxRun, clock: Clock) -> PodmanEnginesMessag
 }
 
 pub fn on_press(
-    pressed_container: &str,
-    pressed: &EngineContainerMessage,
+    pressed_container: &GuestName,
+    pressed: &GuestPowerMessage,
     clock: Clock,
 ) -> Vec<PanelMenusMessage> {
-    match (pressed_container, pressed) {
-        (TOOLBOX_NAME, EngineContainerMessage::Pressed) => vec![virtualization_message(
-            rootless_engine(ToolboxRun::Started, clock),
-        )],
-        _ => Vec::new(),
+    match pressed {
+        GuestPowerMessage::Pressed if pressed_container.to_string() == TOOLBOX_NAME => {
+            vec![virtualization_message(rootless_engine(
+                ToolboxRun::Started,
+                clock,
+            ))]
+        }
+        GuestPowerMessage::Pressed | GuestPowerMessage::PowerRefused(_) => Vec::new(),
     }
 }

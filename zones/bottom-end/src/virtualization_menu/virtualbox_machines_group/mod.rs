@@ -1,16 +1,12 @@
 use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::{
-    node_tree::NodeAction,
+    node_tree::{ChildEvent, NodeAction},
     process_usage_cells::{approximate_memory_text, uptime_entry},
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
     glyph_icons::{icon_glyph::IconGlyph, simple_icons::SimpleIcon},
-    hover_cards::{
-        hover_card_body::{Section, SectionBody, dictionary_table},
-        latest_source_value::LatestSourceValue,
-        value_cells::LabeledValue,
-    },
+    hover_cards::{latest_source_value::LatestSourceValue, value_cells::LabeledValue},
     indicator_group_key::IndicatorGroupFamily,
     shell_theme::status_look::StatusLook,
 };
@@ -32,10 +28,9 @@ use sottomano_system_readings::{
 
 use crate::virtualization_menu::{
     container_family_group::{
-        ContainerFamily, ContainerFamilyGroup, ContainerFamilyMessage, FamilyMemberMessage,
-        MemberLabel,
+        ContainerFamily, ContainerFamilyGroup, ContainerFamilyMessage, MemberLabel, MemberReading,
     },
-    row_power::{PowerHints, RowPower},
+    guest_power::{GuestPower, GuestPowerMessage, PowerPress, PowerPressText},
 };
 
 #[derive(Debug, Clone)]
@@ -62,11 +57,7 @@ impl VirtualBoxMember {
     }
 }
 
-fn detailed_sections<Detail: Source>(
-    detail: &LatestSourceValue<Detail>,
-    machine: &VirtualBoxMachine,
-    clock: Clock,
-) -> Vec<Section> {
+fn detailed_entries(machine: &VirtualBoxMachine, clock: Clock) -> Vec<LabeledValue> {
     let mut detail_entries = vec![
         LabeledValue::new(
             "Window",
@@ -94,9 +85,7 @@ fn detailed_sections<Detail: Source>(
         LabeledValue::new("Machine", machine.listing.machine_reference.clone()),
         LabeledValue::new("PID", machine.listing.pid.to_string()),
     ]);
-    vec![detail.titled_section("Machine", |_| {
-        SectionBody::from(dictionary_table(detail_entries))
-    })]
+    detail_entries
 }
 
 impl ContainerFamily for VirtualBoxFamily {
@@ -107,10 +96,17 @@ impl ContainerFamily for VirtualBoxFamily {
     type PowerRequest = String;
 
     const FAMILY: IndicatorGroupFamily = IndicatorGroupFamily::VirtualBoxMachines;
-    const POWER_HINTS: PowerHints = PowerHints {
-        stopping: "press the guest's power button",
-        starting: "start the machine",
-    };
+    const DETAIL_TITLE: &'static str = "Machine";
+    const POWER_PRESSES: &'static [PowerPressText] = &[
+        PowerPressText {
+            press: PowerPress::SwitchesOff,
+            does: "press the guest's power button",
+        },
+        PowerPressText {
+            press: PowerPress::SwitchesOn,
+            does: "start the machine",
+        },
+    ];
 
     fn group_glyph() -> IconGlyph {
         IconGlyph::SimpleIcon(SimpleIcon::VirtualBox)
@@ -215,41 +211,38 @@ impl ContainerFamily for VirtualBoxFamily {
         })
     }
 
-    fn member_sections(
-        member: &VirtualBoxMember,
-        listings: &LatestSourceValue<Self::Listings>,
-        detail: &LatestSourceValue<Self::Detail>,
-        clock: Clock,
-    ) -> Vec<Section> {
-        let state_entry = LabeledValue::new("State", member.run_state().label());
+    fn member_reading(member: &VirtualBoxMember) -> MemberReading {
         match member {
-            VirtualBoxMember::Detailed(machine) => detailed_sections(detail, machine, clock),
-            VirtualBoxMember::Running(listing) => vec![listings.titled_section("Status", |_| {
-                SectionBody::from(dictionary_table([
-                    state_entry,
-                    LabeledValue::new("Machine", listing.machine_reference.clone()),
-                    LabeledValue::new("PID", listing.pid.to_string()),
-                ]))
-            })],
-            VirtualBoxMember::Stopped(machine) => vec![listings.titled_section("Status", |_| {
-                SectionBody::from(dictionary_table([
-                    state_entry,
-                    LabeledValue::new("UUID", machine.machine_uuid.clone()),
-                ]))
-            })],
+            VirtualBoxMember::Running(_) | VirtualBoxMember::Stopped(_) => MemberReading::Listed,
+            VirtualBoxMember::Detailed(_) => MemberReading::Detailed,
         }
     }
 
-    fn member_power(member: &VirtualBoxMember) -> RowPower<String> {
+    fn member_entries(member: &VirtualBoxMember, clock: Clock) -> Vec<LabeledValue> {
+        match member {
+            VirtualBoxMember::Running(listing) => vec![
+                LabeledValue::new("State", member.run_state().label()),
+                LabeledValue::new("Machine", listing.machine_reference.clone()),
+                LabeledValue::new("PID", listing.pid.to_string()),
+            ],
+            VirtualBoxMember::Stopped(machine) => vec![
+                LabeledValue::new("State", member.run_state().label()),
+                LabeledValue::new("UUID", machine.machine_uuid.clone()),
+            ],
+            VirtualBoxMember::Detailed(machine) => detailed_entries(machine, clock),
+        }
+    }
+
+    fn member_power(member: &VirtualBoxMember) -> GuestPower<String> {
         match member {
             VirtualBoxMember::Running(listing) => {
-                RowPower::SwitchedOn(listing.machine_reference.clone())
+                GuestPower::SwitchedOn(listing.machine_reference.clone())
             }
             VirtualBoxMember::Detailed(machine) => {
-                RowPower::SwitchedOn(machine.listing.machine_reference.clone())
+                GuestPower::SwitchedOn(machine.listing.machine_reference.clone())
             }
             VirtualBoxMember::Stopped(machine) => {
-                RowPower::SwitchedOff(machine.machine_uuid.clone())
+                GuestPower::SwitchedOff(machine.machine_uuid.clone())
             }
         }
     }
@@ -258,7 +251,7 @@ impl ContainerFamily for VirtualBoxFamily {
         press_virtualbox_power_button(&machine_reference).await
     }
 
-    fn start(machine_uuid: String) -> NodeAction<FamilyMemberMessage> {
+    fn start(machine_uuid: String) -> NodeAction<ChildEvent<GuestPowerMessage>> {
         virtualbox_machine_launch(machine_uuid).into()
     }
 }

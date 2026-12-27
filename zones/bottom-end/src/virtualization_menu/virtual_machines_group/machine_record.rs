@@ -5,11 +5,7 @@ use sottomano_panel_nodes::group_indicators::process_usage_cells::{
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    hover_cards::{
-        hover_card_body::{Section, SectionBody, dictionary_table},
-        latest_source_value::LatestSourceValue,
-        value_cells::LabeledValue,
-    },
+    hover_cards::value_cells::LabeledValue,
     shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::qemu_virtual_machines::{
@@ -17,11 +13,10 @@ use sottomano_system_readings::qemu_virtual_machines::{
     qmp_monitor_events::GuestRunState,
     running_virtual_machines::{
         GuestPowerControl, LaunchContext, RunningVirtualMachine, VirtualMachineOrigin,
-        VirtualMachinesReadoutSource,
     },
 };
 
-use crate::virtualization_menu::row_power::RowPower;
+use crate::virtualization_menu::guest_power::GuestPower;
 
 fn origin_text(origin: &VirtualMachineOrigin) -> Cow<'static, str> {
     match origin {
@@ -159,41 +154,33 @@ impl MachineRecord {
         }
     }
 
-    pub(super) fn power(&self) -> RowPower<MachinePowerRequest> {
+    pub(super) fn power(&self) -> GuestPower<MachinePowerRequest> {
         match self {
             MachineRecord::Running(machine) => match &machine.power_control {
                 power_control @ GuestPowerControl::LibvirtDomain(_) => {
-                    RowPower::SwitchedOn(MachinePowerRequest::PowerOff(power_control.clone()))
+                    GuestPower::SwitchedOn(MachinePowerRequest::PowerOff(power_control.clone()))
                 }
                 power_control @ GuestPowerControl::QmpSocket(_) => {
-                    RowPower::Stoppable(MachinePowerRequest::PowerOff(power_control.clone()))
+                    GuestPower::Stoppable(MachinePowerRequest::PowerOff(power_control.clone()))
                 }
-                GuestPowerControl::Unavailable => RowPower::Unpowered,
+                GuestPowerControl::Unavailable => GuestPower::Unpowered,
             },
             MachineRecord::Inactive(domain_name) => {
-                RowPower::SwitchedOff(MachinePowerRequest::PowerOn(domain_name.clone()))
+                GuestPower::SwitchedOff(MachinePowerRequest::PowerOn(domain_name.clone()))
             }
         }
     }
 
-    pub(super) fn sections(
-        &self,
-        readout: &LatestSourceValue<VirtualMachinesReadoutSource>,
-        clock: Clock,
-    ) -> Vec<Section> {
+    pub(super) fn entries(&self, clock: Clock) -> Vec<LabeledValue> {
         match self {
-            MachineRecord::Running(machine) => vec![readout.titled_section("Machine", |_| {
-                SectionBody::from(dictionary_table(configuration_entries(machine, clock)))
-            })],
-            MachineRecord::Inactive(_) => vec![readout.titled_section("Machine", |_| {
-                SectionBody::from(dictionary_table([
-                    LabeledValue::new(
-                        "Origin",
-                        origin_text(&VirtualMachineOrigin::LibvirtDomain).into_owned(),
-                    ),
-                    LabeledValue::new("State", "shut off"),
-                ]))
-            })],
+            MachineRecord::Running(machine) => configuration_entries(machine, clock),
+            MachineRecord::Inactive(_) => vec![
+                LabeledValue::new(
+                    "Origin",
+                    origin_text(&VirtualMachineOrigin::LibvirtDomain).into_owned(),
+                ),
+                LabeledValue::new("State", "shut off"),
+            ],
         }
     }
 }

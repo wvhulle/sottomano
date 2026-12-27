@@ -118,11 +118,13 @@ pub fn press_replies(
             }),
         ))) => vpn_tunnels::on_press(*position),
         PanelMenusMessage::BottomEnd(BottomEndMessage::Virtualization(
-            VirtualizationMenuMessage::PodmanEngines(PodmanEnginesMessage::Container(
-                container_name,
-                message,
+            VirtualizationMenuMessage::PodmanEngines(PodmanEnginesMessage::Indicator(
+                KeyedChildEvent {
+                    key,
+                    event: ChildEvent::Node(message),
+                },
             )),
-        )) => podman_engines::on_press(container_name, message, clock),
+        )) => podman_engines::on_press(key, message, clock),
         _ => Vec::new(),
     };
     replies

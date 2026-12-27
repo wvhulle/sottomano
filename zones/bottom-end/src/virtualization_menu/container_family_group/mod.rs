@@ -1,31 +1,25 @@
-use sottomano_panel_nodes::group_indicators::node_tree::CardedNode;
-use sottomano_surfaces::hover_cards::hover_card_body::shown_hover_card::HoverCard;
 mod family_member;
-
 use std::{
-    collections::BTreeMap,
-    fmt::Debug,
+    fmt::{self, Debug, Display, Formatter},
     future::{Future, ready},
-    mem::take,
+    ops::Index,
 };
 
-use corredo::popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowLayout};
-use iced::{
-    Alignment, Element, Subscription,
-    widget::{Row, Space, row},
-};
+use corredo::popovers::{MenuItem, MenuRowLayout};
+use iced::{Element, Subscription, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    DrawPlacement, GroupState, Liveness, NodeAction, NodeStateMessage, NodeValue, PanelItem,
-    PanelNode, PinState, RestoredStates,
+    CardOffer, ChildEntry, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
+    HeadlineValue, KeyedChildEvent, Liveness, NodeAction, NodeGestures, NodeStateMessage,
+    NodeValue, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::icon_glyph::IconGlyph,
-    hover_cards::{hover_card_body::Section, latest_source_value::LatestSourceValue},
+    hover_cards::{latest_source_value::LatestSourceValue, value_cells::LabeledValue},
     indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
+    indicator_keys::guest_indicators::GuestName,
     shell_theme::{
-        engaged_looks::{glyph_looks, status_glyph},
-        menu_row_metrics::menu_metrics,
+        engaged_looks::status_glyph,
         status_look::{Activity, StatusLook},
     },
 };
@@ -33,21 +27,21 @@ use sottomano_system_commands::sink_write_errors::GuestPowerError;
 use sottomano_system_readings::Source;
 use sottomano_toml_config::Config;
 
-pub use self::family_member::{FamilyMemberMessage, FamilyMemberRow, FamilyReadings, MemberLabel};
-use super::{
-    reconciled_rows::reconciled_rows,
-    row_power::{PowerHints, RowPower, power_change_task},
+pub use self::family_member::{FamilyMember, FamilyReadings, MemberLabel, MemberReading};
+use crate::virtualization_menu::guest_power::{
+    GuestPower, GuestPowerMessage, PowerPressText, power_change_task,
 };
 
 pub trait ContainerFamily: Debug + Clone + Send + Sized + 'static {
     type Probe: Source;
     type Listings: Source;
     type Detail: Source;
-    type Member: Clone;
+    type Member: Clone + 'static;
     type PowerRequest: Debug + Clone + Send + 'static;
 
     const FAMILY: IndicatorGroupFamily;
-    const POWER_HINTS: PowerHints;
+    const DETAIL_TITLE: &'static str;
+    const POWER_PRESSES: &'static [PowerPressText];
 
     fn group_glyph() -> IconGlyph;
 
@@ -94,26 +88,23 @@ pub trait ContainerFamily: Debug + Clone + Send + Sized + 'static {
 
     fn member_label(member: &Self::Member) -> MemberLabel;
 
-    fn member_sections(
-        member: &Self::Member,
-        listings: &LatestSourceValue<Self::Listings>,
-        detail: &LatestSourceValue<Self::Detail>,
-        clock: Clock,
-    ) -> Vec<Section>;
+    fn member_reading(member: &Self::Member) -> MemberReading;
 
-    fn member_power(member: &Self::Member) -> RowPower<Self::PowerRequest>;
+    fn member_entries(member: &Self::Member, clock: Clock) -> Vec<LabeledValue>;
+
+    fn member_power(member: &Self::Member) -> GuestPower<Self::PowerRequest>;
 
     fn stop(
         request: Self::PowerRequest,
     ) -> impl Future<Output = Result<(), GuestPowerError>> + Send + 'static;
 
-    fn start(request: Self::PowerRequest) -> NodeAction<FamilyMemberMessage> {
+    fn start(request: Self::PowerRequest) -> NodeAction<ChildEvent<GuestPowerMessage>> {
         NodeAction::Run(power_change_task(
             ready(Err(GuestPowerError::StartUnsupported {
                 group_name: Self::FAMILY.title(),
                 request: format!("{request:?}"),
             })),
-            FamilyMemberMessage::PowerRefused,
+            |refusal| ChildEvent::Node(GuestPowerMessage::PowerRefused(refusal)),
         ))
     }
 }
@@ -122,8 +113,7 @@ pub struct ContainerFamilyGroup<Family: ContainerFamily> {
     pub probe: LatestSourceValue<Family::Probe>,
     pub listings: LatestSourceValue<Family::Listings>,
     pub detail: LatestSourceValue<Family::Detail>,
-    pub members: BTreeMap<String, FamilyMemberRow<Family>>,
-    pub restored: RestoredStates,
+    pub indicators: ChildNodes<ContainerFamilyGroup<Family>>,
     pub state: GroupState,
 }
 
@@ -134,14 +124,8 @@ pub enum ContainerFamilyMessage<Family: ContainerFamily> {
         Result<<Family::Listings as Source>::Value, <Family::Listings as Source>::SourceError>,
     ),
     Detail(Result<<Family::Detail as Source>::Value, <Family::Detail as Source>::SourceError>),
-    Member(String, FamilyMemberMessage),
+    Indicator(KeyedChildEvent<GuestName, GuestPowerMessage>),
     State(NodeStateMessage),
-}
-
-impl<Family: ContainerFamily> From<NodeStateMessage> for ContainerFamilyMessage<Family> {
-    fn from(message: NodeStateMessage) -> Self {
-        ContainerFamilyMessage::State(message)
-    }
 }
 
 impl<Family: ContainerFamily> Default for ContainerFamilyGroup<Family> {
@@ -150,10 +134,49 @@ impl<Family: ContainerFamily> Default for ContainerFamilyGroup<Family> {
             probe: LatestSourceValue::default(),
             listings: LatestSourceValue::default(),
             detail: LatestSourceValue::default(),
-            members: BTreeMap::new(),
-            restored: RestoredStates::default(),
+            indicators: ChildNodes::default(),
             state: GroupState::from(IndicatorGroupKey::sole(Family::FAMILY)),
         }
+    }
+}
+
+impl<Family: ContainerFamily> From<KeyedChildEvent<GuestName, GuestPowerMessage>>
+    for ContainerFamilyMessage<Family>
+{
+    fn from(event: KeyedChildEvent<GuestName, GuestPowerMessage>) -> Self {
+        ContainerFamilyMessage::Indicator(event)
+    }
+}
+
+impl<Family: ContainerFamily> From<NodeStateMessage> for ContainerFamilyMessage<Family> {
+    fn from(message: NodeStateMessage) -> Self {
+        ContainerFamilyMessage::State(message)
+    }
+}
+
+impl<Family: ContainerFamily> Index<GuestName> for ContainerFamilyGroup<Family> {
+    type Output = ChildEntry<ContainerFamilyGroup<Family>>;
+
+    fn index(&self, key: GuestName) -> &Self::Output {
+        &self.indicators[key]
+    }
+}
+
+impl<Family: ContainerFamily> PanelNode for ContainerFamilyGroup<Family> {
+    type ChildKey = GuestName;
+    type Child = ChildEntry<ContainerFamilyGroup<Family>>;
+    type ChildMessage = GuestPowerMessage;
+    type ChildInput<'parent> = FamilyReadings<'parent, Family>;
+    type Message = ContainerFamilyMessage<Family>;
+
+    fn child_keys(&self) -> impl Iterator<Item = GuestName> {
+        self.indicators.entries.keys().cloned()
+    }
+}
+
+impl<Family: ContainerFamily> Display for ContainerFamilyGroup<Family> {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(Family::FAMILY.title())
     }
 }
 
@@ -168,178 +191,79 @@ impl<Family: ContainerFamily> ContainerFamilyGroup<Family> {
         }
     }
 
-    pub fn icon_view<'node>(
-        &self,
-        config: &Config,
-    ) -> Element<'node, ContainerFamilyMessage<Family>> {
-        status_glyph(
-            Family::group_glyph(),
-            self.status_look(),
-            config.theme.font.icon_size_px,
-        )
-    }
-
-    fn headline_view<'node>(
-        &'node self,
-        config: &'node Config,
-    ) -> Element<'node, ContainerFamilyMessage<Family>> {
-        NodeValue::from(&self.listings).view(config, |_listings| Space::new().into())
-    }
-
-    pub fn rows_view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        layout: MenuRowLayout,
-    ) -> Vec<MenuItem<'node, ContainerFamilyMessage<Family>>> {
-        self.members
-            .iter()
-            .map(|(name, member)| {
-                member.state.menu_item(
-                    member
-                        .view(
-                            config,
-                            clock,
-                            DrawPlacement::IndicatorRow(layout),
-                            self.family_readings(),
-                            &self.state,
-                        )
-                        .map(move |message| ContainerFamilyMessage::Member(name.clone(), message)),
-                    &self.state,
-                )
-            })
-            .collect()
-    }
-
-    fn family_readings(&self) -> FamilyReadings<'_, Family> {
+    const fn family_readings(&self) -> FamilyReadings<'_, Family> {
         FamilyReadings {
             listings: &self.listings,
             detail: &self.detail,
         }
     }
 
-    fn reconcile_members(&mut self) -> NodeAction<ContainerFamilyMessage<Family>> {
+    fn reconcile_members(&mut self) {
         let Some(listings) = self.listings.get() else {
-            return NodeAction::None;
+            return;
         };
-        self.members = reconciled_rows(
-            take(&mut self.members),
-            Family::members(listings, &self.detail),
-            &self.state,
-            &self.restored,
-            Family::member_name,
-            |kept: FamilyMemberRow<Family>, member| FamilyMemberRow { member, ..kept },
-            |member, state| FamilyMemberRow { member, state },
-        );
-        NodeAction::None
+        let members = Family::members(listings, &self.detail)
+            .into_iter()
+            .map(|member| {
+                (
+                    GuestName::from(Family::member_name(&member)),
+                    FamilyMember::<Family>::shown(member),
+                )
+            })
+            .collect();
+        self.indicators.replace_quiet(&self.state, members);
     }
 
-    fn forward_to_members(
-        &mut self,
-        message: &NodeStateMessage,
-        config: &Config,
+    #[must_use]
+    pub fn rows_view<'node>(
+        &'node self,
+        config: &'node Config,
         clock: Clock,
-    ) -> NodeAction<ContainerFamilyMessage<Family>> {
-        NodeAction::Batch(
-            self.members
-                .iter_mut()
-                .map(|(name, member)| {
-                    let name = name.clone();
-                    member
-                        .update(
-                            FamilyMemberMessage::State(message.clone()),
-                            config,
-                            clock,
-                            &self.state,
-                        )
-                        .map(move |message| ContainerFamilyMessage::Member(name.clone(), message))
-                })
-                .collect(),
-        )
+        layout: MenuRowLayout,
+    ) -> Vec<MenuItem<'node, ContainerFamilyMessage<Family>>> {
+        self.indicators
+            .menu_rows(self.family_readings(), &self.state, config, clock, layout)
     }
 
-    fn members_liveness(&self) -> impl Iterator<Item = Liveness> + '_ {
-        self.members
-            .values()
-            .map(|member| member.state.liveness(&self.state))
-    }
-}
-
-impl<Family: ContainerFamily> PanelNode for ContainerFamilyGroup<Family> {
-    type Message = ContainerFamilyMessage<Family>;
-    type FromParent<'parent> = ();
-    type ParentState<'parent> = ();
-
-    fn view<'node>(
+    #[must_use]
+    pub fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
         placement: DrawPlacement,
-        _from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, ContainerFamilyMessage<Family>> {
-        match placement {
-            DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(glyph_looks(
-                        Family::group_glyph(),
-                        self.status_look(),
-                        config.theme.font.icon_size_px,
-                    ))
-                    .value(self.headline_view(config))
-                    .toggles(self.state.toggles(config, [])),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => {
-                let pinned_group: Vec<Element<'node, _>> = match self.state.pin {
-                    PinState::Pinned => vec![
-                        PanelItem::new(
-                            row![self.icon_view(config), self.headline_view(config)]
-                                .spacing(config.theme.spacing.item_gap)
-                                .align_y(Alignment::Center)
-                                .into(),
-                        )
-                        .group_view(&self.state, config),
-                    ],
-                    PinState::Unpinned => Vec::new(),
-                };
-                Row::with_children(
-                    pinned_group.into_iter().chain(
-                        self.members
-                            .iter()
-                            .filter(|(_name, row)| {
-                                row.state.effective_pin(&self.state) == PinState::Pinned
-                            })
-                            .map(|(name, row)| {
-                                row.view(
-                                    config,
-                                    clock,
-                                    DrawPlacement::PanelItem,
-                                    self.family_readings(),
-                                    &self.state,
-                                )
-                                .map(move |message| {
-                                    ContainerFamilyMessage::Member(name.clone(), message)
-                                })
-                            }),
-                    ),
-                )
-                .align_y(Alignment::Center)
-                .into()
-            }
-            DrawPlacement::Handle(_) => row![self.icon_view(config), self.headline_view(config)]
-                .spacing(config.theme.spacing.item_gap)
-                .align_y(Alignment::Center)
-                .into(),
-        }
+        self.indicators.group_view(
+            GroupHeadline {
+                title: self.to_string(),
+                icon: status_glyph(
+                    Family::group_glyph(),
+                    self.status_look(),
+                    config.theme.font.icon_size_px,
+                ),
+                value: HeadlineValue::Shown(
+                    NodeValue::from(&self.listings).view(config, |_reading| Space::new().into()),
+                ),
+                gestures: NodeGestures::default(),
+            },
+            self.family_readings(),
+            &self.state,
+            config,
+            clock,
+            placement,
+        )
     }
 
-    fn update(
+    #[must_use]
+    pub fn card(&self, row: &NodeName, config: &Config, clock: Clock) -> CardOffer {
+        self.indicators
+            .named_card(row, self.family_readings(), config, clock)
+    }
+
+    pub fn update(
         &mut self,
         message: ContainerFamilyMessage<Family>,
         config: &Config,
         clock: Clock,
-        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<ContainerFamilyMessage<Family>> {
         match message {
             ContainerFamilyMessage::Probe(delivery) => {
@@ -348,78 +272,37 @@ impl<Family: ContainerFamily> PanelNode for ContainerFamilyGroup<Family> {
             }
             ContainerFamilyMessage::Listings(delivery) => {
                 Family::receive_listings(&mut self.listings, delivery, clock);
-                self.reconcile_members()
+                self.reconcile_members();
+                NodeAction::None
             }
             ContainerFamilyMessage::Detail(delivery) => {
                 Family::receive_detail(&mut self.detail, delivery, clock);
-                self.reconcile_members()
+                self.reconcile_members();
+                NodeAction::None
             }
-            ContainerFamilyMessage::Member(name, message) => {
-                let Some(member) = self.members.get_mut(&name) else {
-                    return NodeAction::None;
+            ContainerFamilyMessage::Indicator(KeyedChildEvent { key, event }) => {
+                let family_readings = FamilyReadings {
+                    listings: &self.listings,
+                    detail: &self.detail,
                 };
-                member
-                    .update(message, config, clock, &self.state)
-                    .map(move |message| ContainerFamilyMessage::Member(name.clone(), message))
-            }
-            ContainerFamilyMessage::State(
-                message
-                @ (NodeStateMessage::Restore(_) | NodeStateMessage::BusConnectionChanged(_)),
-            ) => {
-                self.restored.update(&message);
-                let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![
-                    restored,
-                    self.forward_to_members(&message, config, clock),
-                ])
+                self.indicators
+                    .update(key, event, family_readings, &self.state, config, clock)
             }
             ContainerFamilyMessage::State(message) => {
-                let changed = self.state.update(message);
-                NodeAction::Batch(vec![
-                    changed,
-                    self.forward_to_members(&NodeStateMessage::GroupChanged, config, clock),
-                ])
+                self.indicators.state_changed(message, &mut self.state)
             }
         }
     }
 
-    fn subscription(
-        &self,
-        _config: &Config,
-        _parent_state: Self::ParentState<'_>,
-    ) -> Subscription<ContainerFamilyMessage<Family>> {
-        let listed = self.state.liveness() != Liveness::Closed
-            || self
-                .members_liveness()
-                .any(|liveness| liveness != Liveness::Closed);
-        let detailed = self.state.liveness() == Liveness::Open
-            || self
-                .members_liveness()
-                .any(|liveness| liveness == Liveness::Open);
-        Subscription::batch([
-            Family::probe_subscription(),
-            if listed {
-                Family::listings_subscription()
-            } else {
-                Subscription::none()
-            },
-            if detailed {
-                Family::detail_subscription()
-            } else {
-                Subscription::none()
-            },
-        ])
-    }
-}
-
-impl<Family: ContainerFamily> ContainerFamilyGroup<Family> {
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(Family::FAMILY.title())
-    }
-
-    pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
-        self.members
-            .get(&row.to_string())
-            .map(|member| member.hover_card(config, clock, self.family_readings(), &self.state))
+    pub fn subscription(&self) -> Subscription<ContainerFamilyMessage<Family>> {
+        let (listings, detail) = match self.indicators.widest_liveness(&self.state) {
+            Liveness::Open => (
+                Family::listings_subscription(),
+                Family::detail_subscription(),
+            ),
+            Liveness::Shown => (Family::listings_subscription(), Subscription::none()),
+            Liveness::Closed => (Subscription::none(), Subscription::none()),
+        };
+        Subscription::batch([Family::probe_subscription(), listings, detail])
     }
 }

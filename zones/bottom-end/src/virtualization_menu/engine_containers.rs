@@ -11,7 +11,7 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{Caption, Section, SectionBody, SectionContent, dictionary_table},
+        hover_card_body::{Section, SectionBody},
         latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
@@ -36,8 +36,7 @@ use sottomano_system_readings::{
 };
 use sottomano_toml_config::{Config, severity::Severity};
 
-pub use super::engine_container_row::{EngineContainerMessage, EngineContainerRow};
-use super::row_power::RowPower;
+use super::guest_power::GuestPower;
 
 const SHOWN_CONTAINER_ROWS: usize = 12;
 
@@ -62,7 +61,7 @@ pub enum EngineSourceValue {
 }
 
 impl EngineSourceValue {
-    fn titled_section(
+    pub fn titled_section(
         &self,
         title: &'static str,
         describe: impl FnOnce() -> SectionBody,
@@ -82,7 +81,7 @@ impl EngineSourceValue {
 }
 
 #[derive(Debug, Clone)]
-pub enum EngineRowRecord {
+pub enum EngineGuestRecord {
     Container {
         engine_api: ContainerEngineApi,
         socket_path: PathBuf,
@@ -123,8 +122,8 @@ pub fn listing_records(
     owner: &EngineOwner,
     listing: &EngineListing,
     source: &EngineSourceValue,
-) -> Vec<EngineRowRecord> {
-    let record = |container| EngineRowRecord::Container {
+) -> Vec<EngineGuestRecord> {
+    let record = |container| EngineGuestRecord::Container {
         engine_api,
         socket_path: socket_path.to_path_buf(),
         owner: owner.clone(),
@@ -148,11 +147,11 @@ pub fn listing_records(
         .collect()
 }
 
-impl EngineRowRecord {
+impl EngineGuestRecord {
     #[must_use]
     pub fn name(&self) -> String {
         match self {
-            EngineRowRecord::Container {
+            EngineGuestRecord::Container {
                 owner, container, ..
             } => {
                 let container_name = match container {
@@ -162,7 +161,7 @@ impl EngineRowRecord {
                 };
                 engine_container_name(container_name, owner).into_owned()
             }
-            EngineRowRecord::Unreadable { owner, .. } => owner.to_string(),
+            EngineGuestRecord::Unreadable { owner, .. } => owner.to_string(),
         }
     }
 
@@ -175,21 +174,21 @@ impl EngineRowRecord {
     }
 
     #[must_use]
-    pub fn power(&self) -> RowPower<RunChange> {
+    pub fn power(&self) -> GuestPower<RunChange> {
         match self {
-            EngineRowRecord::Container { container, .. } => match Self::run_state(container) {
-                ContainerRunState::Running => RowPower::SwitchedOn(RunChange::Stop),
-                ContainerRunState::Stopped => RowPower::SwitchedOff(RunChange::Start),
+            EngineGuestRecord::Container { container, .. } => match Self::run_state(container) {
+                ContainerRunState::Running => GuestPower::SwitchedOn(RunChange::Stop),
+                ContainerRunState::Stopped => GuestPower::SwitchedOff(RunChange::Start),
             },
-            EngineRowRecord::Unreadable { .. } => RowPower::Unpowered,
+            EngineGuestRecord::Unreadable { .. } => GuestPower::Unpowered,
         }
     }
 
     #[must_use]
     pub fn look(&self) -> StatusLook {
         match self {
-            EngineRowRecord::Container { container, .. } => Self::run_state(container).into(),
-            EngineRowRecord::Unreadable { .. } => StatusLook {
+            EngineGuestRecord::Container { container, .. } => Self::run_state(container).into(),
+            EngineGuestRecord::Unreadable { .. } => StatusLook {
                 severity: Severity::Critical,
                 activity: Activity::Off,
             },
@@ -199,94 +198,79 @@ impl EngineRowRecord {
     #[must_use]
     pub fn label(&self) -> String {
         match self {
-            EngineRowRecord::Container {
+            EngineGuestRecord::Container {
                 container: EngineContainer::Running(running),
                 ..
             } => approximate_memory_text(running.resident_memory),
-            EngineRowRecord::Container { container, .. } => {
+            EngineGuestRecord::Container { container, .. } => {
                 Self::run_state(container).label().to_owned()
             }
-            EngineRowRecord::Unreadable { failure_label, .. } => (*failure_label).to_owned(),
+            EngineGuestRecord::Unreadable { failure_label, .. } => (*failure_label).to_owned(),
         }
     }
 
     #[must_use]
-    pub fn sections(&self, clock: Clock) -> Vec<Section> {
+    pub const fn source(&self) -> &EngineSourceValue {
         match self {
-            EngineRowRecord::Container {
+            EngineGuestRecord::Container { source, .. }
+            | EngineGuestRecord::Unreadable { source, .. } => source,
+        }
+    }
+
+    #[must_use]
+    pub fn entries(&self, clock: Clock) -> Vec<LabeledValue> {
+        match self {
+            EngineGuestRecord::Container {
                 owner,
                 container: EngineContainer::Running(running),
-                source,
                 ..
-            } => {
-                let mut detail_entries = vec![
-                    LabeledValue::new("State", ContainerRunState::Running.label()),
-                    LabeledValue::new("Image", running.image.clone()),
-                ];
-                if let Some(cpu_share) = cpu_share_quantity(running.cpu_load) {
-                    detail_entries.push(LabeledValue::new("CPU load", cpu_share));
-                }
-                detail_entries.push(LabeledValue::new(
-                    "Memory use",
-                    approximate_memory_text(running.resident_memory),
-                ));
-                detail_entries.extend(uptime_entry(clock, running.started_at));
-                detail_entries.extend([
-                    LabeledValue::new("Name", running.container_name.clone()),
-                    LabeledValue::new("Engine", owner.to_string()),
-                ]);
-                vec![source.titled_section("Container", || {
-                    SectionBody::from(dictionary_table(detail_entries))
-                })]
-            }
-            EngineRowRecord::Container {
+            } => [
+                LabeledValue::new("State", ContainerRunState::Running.label()),
+                LabeledValue::new("Image", running.image.clone()),
+            ]
+            .into_iter()
+            .chain(
+                cpu_share_quantity(running.cpu_load)
+                    .map(|cpu_share| LabeledValue::new("CPU load", cpu_share)),
+            )
+            .chain([LabeledValue::new(
+                "Memory use",
+                approximate_memory_text(running.resident_memory),
+            )])
+            .chain(uptime_entry(clock, running.started_at))
+            .chain([
+                LabeledValue::new("Name", running.container_name.clone()),
+                LabeledValue::new("Engine", owner.to_string()),
+            ])
+            .collect(),
+            EngineGuestRecord::Container {
                 owner,
                 container: EngineContainer::Stopped(stopped),
-                source,
                 ..
-            } => vec![source.titled_section("Container", || {
-                SectionBody::from(dictionary_table([
-                    LabeledValue::new("State", ContainerRunState::Stopped.label()),
-                    LabeledValue::new("Image", stopped.image.clone()),
-                    LabeledValue::new("Name", stopped.container_name.clone()),
-                    LabeledValue::new("Engine", owner.to_string()),
-                ]))
-            })],
-            EngineRowRecord::Container {
+            } => vec![
+                LabeledValue::new("State", ContainerRunState::Stopped.label()),
+                LabeledValue::new("Image", stopped.image.clone()),
+                LabeledValue::new("Name", stopped.container_name.clone()),
+                LabeledValue::new("Engine", owner.to_string()),
+            ],
+            EngineGuestRecord::Container {
                 owner,
                 container: EngineContainer::Listed(listed),
-                source,
                 ..
-            } => vec![source.titled_section("Status", || {
-                SectionBody::from(dictionary_table([
-                    LabeledValue::new("State", listed.run_state.label()),
-                    LabeledValue::new("Engine", owner.to_string()),
-                ]))
-            })],
-            EngineRowRecord::Unreadable {
-                socket_path,
-                unit,
-                failure_text,
-                source,
-                ..
+            } => vec![
+                LabeledValue::new("State", listed.run_state.label()),
+                LabeledValue::new("Engine", owner.to_string()),
+            ],
+            EngineGuestRecord::Unreadable {
+                socket_path, unit, ..
             } => {
-                let unit_entry = match unit {
+                let socket_entry = LabeledValue::new("Socket", socket_path.display().to_string());
+                match unit {
                     UnreadableUnit::Named(unit_name) => {
-                        vec![LabeledValue::new("Unit", unit_name.clone())]
+                        vec![LabeledValue::new("Unit", unit_name.clone()), socket_entry]
                     }
-                    UnreadableUnit::Unnamed => Vec::new(),
-                };
-                vec![
-                    source.titled_section("Error", || SectionBody {
-                        caption: Caption::Uncaptioned,
-                        content: SectionContent::Paragraph(failure_text.clone()),
-                    }),
-                    source.titled_section("Engine", || {
-                        SectionBody::from(dictionary_table(unit_entry.into_iter().chain([
-                            LabeledValue::new("Socket", socket_path.display().to_string()),
-                        ])))
-                    }),
-                ]
+                    UnreadableUnit::Unnamed => vec![socket_entry],
+                }
             }
         }
     }

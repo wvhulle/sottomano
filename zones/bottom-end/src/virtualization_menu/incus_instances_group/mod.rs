@@ -1,50 +1,42 @@
-use sottomano_panel_nodes::group_indicators::node_tree::CardedNode;
-use sottomano_surfaces::{
-    background_runtime::background_work::source_subscription,
-    hover_cards::hover_card_body::shown_hover_card::HoverCard,
-};
-use sottomano_system_readings::{
-    Source,
-    incus_instances::{
-        DaemonInstanceListingsSource, DaemonInstancesSource, InstanceDaemonProbeSource,
-    },
+mod incus_instance_indicator;
+mod incus_instance_record;
+use std::{
+    collections::BTreeMap,
+    fmt::{self, Display, Formatter},
+    ops::Index,
 };
 
-mod incus_instance_row;
-
-use std::{collections::BTreeMap, mem::take};
-
-use corredo::popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowLayout};
-use iced::{
-    Alignment, Element, Subscription,
-    widget::{Row, Space},
-};
+use corredo::popovers::{MenuItem, MenuRowLayout};
+use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    DrawPlacement, GroupState, Liveness, NodeAction, NodeStateMessage, PanelItem, PanelNode,
-    PinState, RestoredStates,
+    CardOffer, ChildEntry, ChildNodes, DrawPlacement, GroupHeadline, GroupState, HeadlineValue,
+    KeyedChildEvent, Liveness, NodeAction, NodeGestures, NodeStateMessage, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
-    glyph_icons::{
-        icon_glyph::IconGlyph,
-        phosphor::{Phosphor, Weight},
-    },
+    background_runtime::{background_work::source_subscription, clock::Clock},
+    glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::latest_source_value::LatestSourceValue,
     indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
+    indicator_keys::guest_indicators::GuestName,
     shell_theme::{
-        engaged_looks::{glyph_looks, status_glyph},
-        menu_row_metrics::menu_metrics,
+        engaged_looks::status_glyph,
         status_look::{Activity, StatusLook},
     },
 };
 use sottomano_system_readings::{
+    Source,
     backing_service_availability::Availability,
-    incus_instances::{DaemonInstance, DaemonInstanceListing, InstanceDaemon, InstanceDaemonProbe},
+    incus_instances::{
+        DaemonInstance, DaemonInstanceListing, DaemonInstanceListingsSource, DaemonInstancesSource,
+        InstanceDaemon, InstanceDaemonProbe, InstanceDaemonProbeSource,
+    },
 };
 use sottomano_toml_config::Config;
 
-pub use self::incus_instance_row::{IncusInstanceMessage, IncusInstanceRow, IncusRecord};
-use super::{engine_containers::engine_failure_label, reconciled_rows::reconciled_rows};
+pub use self::{
+    incus_instance_indicator::IncusInstanceIndicator, incus_instance_record::IncusRecord,
+};
+use super::{engine_containers::engine_failure_label, guest_power::GuestPowerMessage};
 
 const WATCHED_DAEMONS: [InstanceDaemon; 2] = [InstanceDaemon::Incus, InstanceDaemon::Lxd];
 
@@ -52,8 +44,7 @@ pub struct IncusInstancesGroup {
     pub probes: BTreeMap<InstanceDaemon, LatestSourceValue<InstanceDaemonProbeSource>>,
     pub listings: BTreeMap<InstanceDaemon, LatestSourceValue<DaemonInstanceListingsSource>>,
     pub details: BTreeMap<InstanceDaemon, LatestSourceValue<DaemonInstancesSource>>,
-    pub instances: BTreeMap<String, IncusInstanceRow>,
-    pub restored: RestoredStates,
+    pub indicators: ChildNodes<IncusInstancesGroup>,
     pub state: GroupState,
 }
 
@@ -71,18 +62,8 @@ pub enum IncusInstancesMessage {
         InstanceDaemon,
         Result<Vec<DaemonInstance>, <DaemonInstancesSource as Source>::SourceError>,
     ),
-    Instance(String, IncusInstanceMessage),
+    Indicator(KeyedChildEvent<GuestName, GuestPowerMessage>),
     State(NodeStateMessage),
-}
-
-impl From<NodeStateMessage> for IncusInstancesMessage {
-    fn from(message: NodeStateMessage) -> Self {
-        IncusInstancesMessage::State(message)
-    }
-}
-
-fn incus_glyph() -> IconGlyph {
-    Phosphor::CubeFocus(Weight::Regular).into()
 }
 
 impl Default for IncusInstancesGroup {
@@ -91,12 +72,49 @@ impl Default for IncusInstancesGroup {
             probes: BTreeMap::new(),
             listings: BTreeMap::new(),
             details: BTreeMap::new(),
-            instances: BTreeMap::new(),
-            restored: RestoredStates::default(),
+            indicators: ChildNodes::default(),
             state: GroupState::from(IndicatorGroupKey::sole(
                 IndicatorGroupFamily::IncusInstances,
             )),
         }
+    }
+}
+
+impl From<KeyedChildEvent<GuestName, GuestPowerMessage>> for IncusInstancesMessage {
+    fn from(event: KeyedChildEvent<GuestName, GuestPowerMessage>) -> Self {
+        IncusInstancesMessage::Indicator(event)
+    }
+}
+
+impl From<NodeStateMessage> for IncusInstancesMessage {
+    fn from(message: NodeStateMessage) -> Self {
+        IncusInstancesMessage::State(message)
+    }
+}
+
+impl Index<GuestName> for IncusInstancesGroup {
+    type Output = ChildEntry<IncusInstancesGroup>;
+
+    fn index(&self, key: GuestName) -> &Self::Output {
+        &self.indicators[key]
+    }
+}
+
+impl PanelNode for IncusInstancesGroup {
+    type ChildKey = GuestName;
+    type Child = ChildEntry<IncusInstancesGroup>;
+    type ChildMessage = GuestPowerMessage;
+    type ChildInput<'parent> = ();
+    type Message = IncusInstancesMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = GuestName> {
+        self.indicators.entries.keys().cloned()
+    }
+}
+
+impl Display for IncusInstancesGroup {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(IndicatorGroupFamily::IncusInstances.title())
     }
 }
 
@@ -119,15 +137,6 @@ impl IncusInstancesGroup {
                 ..StatusLook::default()
             }
         }
-    }
-
-    #[must_use]
-    pub fn icon_view<'node>(&self, config: &Config) -> Element<'node, IncusInstancesMessage> {
-        status_glyph(
-            incus_glyph(),
-            self.status_look(),
-            config.theme.font.icon_size_px,
-        )
     }
 
     fn daemon_records(&self, instance_daemon: InstanceDaemon) -> Vec<IncusRecord> {
@@ -177,21 +186,18 @@ impl IncusInstancesGroup {
         }
     }
 
-    fn reconcile_instances(&mut self) -> NodeAction<IncusInstancesMessage> {
-        let records: Vec<IncusRecord> = WATCHED_DAEMONS
+    fn reconcile_instances(&mut self) {
+        let instances = WATCHED_DAEMONS
             .into_iter()
             .flat_map(|instance_daemon| self.daemon_records(instance_daemon))
+            .map(|record| {
+                (
+                    GuestName::from(record.name()),
+                    IncusInstanceIndicator::from(record),
+                )
+            })
             .collect();
-        self.instances = reconciled_rows(
-            take(&mut self.instances),
-            records,
-            &self.state,
-            &self.restored,
-            IncusRecord::name,
-            |kept: IncusInstanceRow, record| IncusInstanceRow { record, ..kept },
-            |record, state| IncusInstanceRow { record, state },
-        );
-        NodeAction::None
+        self.indicators.replace_quiet(&self.state, instances);
     }
 
     #[must_use]
@@ -201,110 +207,46 @@ impl IncusInstancesGroup {
         clock: Clock,
         layout: MenuRowLayout,
     ) -> Vec<MenuItem<'node, IncusInstancesMessage>> {
-        self.instances
-            .iter()
-            .map(|(name, instance)| {
-                instance.state.menu_item(
-                    instance
-                        .view(
-                            config,
-                            clock,
-                            DrawPlacement::IndicatorRow(layout),
-                            (),
-                            &self.state,
-                        )
-                        .map(move |message| IncusInstancesMessage::Instance(name.clone(), message)),
-                    &self.state,
-                )
-            })
-            .collect()
+        self.indicators
+            .menu_rows((), &self.state, config, clock, layout)
     }
 
-    fn forward_to_instances(
-        &mut self,
-        message: &NodeStateMessage,
-        config: &Config,
-        clock: Clock,
-    ) -> NodeAction<IncusInstancesMessage> {
-        NodeAction::Batch(
-            self.instances
-                .iter_mut()
-                .map(|(name, instance)| {
-                    let name = name.clone();
-                    instance
-                        .update(
-                            IncusInstanceMessage::State(message.clone()),
-                            config,
-                            clock,
-                            &self.state,
-                        )
-                        .map(move |message| IncusInstancesMessage::Instance(name.clone(), message))
-                })
-                .collect(),
-        )
-    }
-}
-
-impl PanelNode for IncusInstancesGroup {
-    type Message = IncusInstancesMessage;
-    type FromParent<'parent> = ();
-    type ParentState<'parent> = ();
-
-    fn view<'node>(
+    #[must_use]
+    pub fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
         placement: DrawPlacement,
-        _from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, IncusInstancesMessage> {
-        match placement {
-            DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(glyph_looks(
-                        incus_glyph(),
-                        self.status_look(),
-                        config.theme.font.icon_size_px,
-                    ))
-                    .value(Space::new())
-                    .toggles(self.state.toggles(config, [])),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => {
-                let pinned_group: Vec<Element<'node, _>> = match self.state.pin {
-                    PinState::Pinned => {
-                        vec![PanelItem::new(self.icon_view(config)).group_view(&self.state, config)]
-                    }
-                    PinState::Unpinned => Vec::new(),
-                };
-                Row::with_children(
-                    pinned_group.into_iter().chain(
-                        self.instances
-                            .iter()
-                            .filter(|(_name, row)| {
-                                row.state.effective_pin(&self.state) == PinState::Pinned
-                            })
-                            .map(|(name, row)| {
-                                row.view(config, clock, DrawPlacement::PanelItem, (), &self.state)
-                                    .map(move |message| {
-                                        IncusInstancesMessage::Instance(name.clone(), message)
-                                    })
-                            }),
-                    ),
-                )
-                .align_y(Alignment::Center)
-                .into()
-            }
-            DrawPlacement::Handle(_) => self.icon_view(config),
-        }
+        self.indicators.group_view(
+            GroupHeadline {
+                title: self.to_string(),
+                icon: status_glyph(
+                    Phosphor::CubeFocus(Weight::Regular).into(),
+                    self.status_look(),
+                    config.theme.font.icon_size_px,
+                ),
+                value: HeadlineValue::Absent,
+                gestures: NodeGestures::default(),
+            },
+            (),
+            &self.state,
+            config,
+            clock,
+            placement,
+        )
     }
 
-    fn update(
+    #[must_use]
+    pub fn card(&self, row: &NodeName, config: &Config, clock: Clock) -> CardOffer {
+        self.indicators.named_card(row, (), config, clock)
+    }
+
+    pub fn update(
         &mut self,
         message: IncusInstancesMessage,
         config: &Config,
         clock: Clock,
-        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<IncusInstancesMessage> {
         match message {
             IncusInstancesMessage::Probe(instance_daemon, delivery) => {
@@ -312,78 +254,49 @@ impl PanelNode for IncusInstancesGroup {
                     .entry(instance_daemon)
                     .or_default()
                     .receive(delivery, clock);
-                self.reconcile_instances()
+                self.reconcile_instances();
+                NodeAction::None
             }
             IncusInstancesMessage::Listings(instance_daemon, delivery) => {
                 self.listings
                     .entry(instance_daemon)
                     .or_default()
                     .receive(delivery, clock);
-                self.reconcile_instances()
+                self.reconcile_instances();
+                NodeAction::None
             }
             IncusInstancesMessage::Details(instance_daemon, delivery) => {
                 self.details
                     .entry(instance_daemon)
                     .or_default()
                     .receive(delivery, clock);
-                self.reconcile_instances()
+                self.reconcile_instances();
+                NodeAction::None
             }
-            IncusInstancesMessage::Instance(name, message) => {
-                let Some(instance) = self.instances.get_mut(&name) else {
-                    return NodeAction::None;
-                };
-                instance
-                    .update(message, config, clock, &self.state)
-                    .map(move |message| IncusInstancesMessage::Instance(name.clone(), message))
-            }
-            IncusInstancesMessage::State(
-                message
-                @ (NodeStateMessage::Restore(_) | NodeStateMessage::BusConnectionChanged(_)),
-            ) => {
-                self.restored.update(&message);
-                let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![
-                    restored,
-                    self.forward_to_instances(&message, config, clock),
-                ])
-            }
+            IncusInstancesMessage::Indicator(KeyedChildEvent { key, event }) => self
+                .indicators
+                .update(key, event, (), &self.state, config, clock),
             IncusInstancesMessage::State(message) => {
-                let changed = self.state.update(message);
-                NodeAction::Batch(vec![
-                    changed,
-                    self.forward_to_instances(&NodeStateMessage::GroupChanged, config, clock),
-                ])
+                self.indicators.state_changed(message, &mut self.state)
             }
         }
     }
 
-    fn subscription(
-        &self,
-        _config: &Config,
-        _parent_state: Self::ParentState<'_>,
-    ) -> Subscription<IncusInstancesMessage> {
-        let rows_liveness = || {
-            self.instances
-                .values()
-                .map(|instance| instance.state.liveness(&self.state))
-        };
-        let listed = self.state.liveness() != Liveness::Closed
-            || rows_liveness().any(|liveness| liveness != Liveness::Closed);
-        let detailed = self.state.liveness() == Liveness::Open
-            || rows_liveness().any(|liveness| liveness == Liveness::Open);
+    pub fn subscription(&self) -> Subscription<IncusInstancesMessage> {
+        let liveness = self.indicators.widest_liveness(&self.state);
         Subscription::batch(WATCHED_DAEMONS.into_iter().flat_map(|instance_daemon| {
             [
                 source_subscription(InstanceDaemonProbeSource { instance_daemon })
                     .with(instance_daemon)
                     .map(|(key, fetch)| IncusInstancesMessage::Probe(key, fetch)),
-                if listed {
+                if liveness == Liveness::Closed {
+                    Subscription::none()
+                } else {
                     source_subscription(DaemonInstanceListingsSource { instance_daemon })
                         .with(instance_daemon)
                         .map(|(key, fetch)| IncusInstancesMessage::Listings(key, fetch))
-                } else {
-                    Subscription::none()
                 },
-                if detailed {
+                if liveness == Liveness::Open {
                     source_subscription(DaemonInstancesSource { instance_daemon })
                         .with(instance_daemon)
                         .map(|(key, fetch)| IncusInstancesMessage::Details(key, fetch))
@@ -392,19 +305,5 @@ impl PanelNode for IncusInstancesGroup {
                 },
             ]
         }))
-    }
-}
-
-impl IncusInstancesGroup {
-    #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(IndicatorGroupFamily::IncusInstances.title())
-    }
-
-    #[must_use]
-    pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
-        self.instances
-            .get(&row.to_string())
-            .map(|instance| instance.hover_card(config, clock, (), &self.state))
     }
 }

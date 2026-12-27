@@ -1,24 +1,24 @@
-use std::{collections::BTreeMap, mem::take, path::PathBuf};
-
-use corredo::popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowLayout};
-use iced::{
-    Alignment, Element, Subscription,
-    widget::{Row, Space, row},
+use std::{
+    collections::BTreeMap,
+    fmt::{self, Display, Formatter},
+    ops::Index,
+    path::PathBuf,
 };
+
+use corredo::popovers::{MenuItem, MenuRowLayout};
+use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardedNode, DrawPlacement, GroupState, Liveness, NodeAction, NodeStateMessage, PanelItem,
-    PanelNode, PinState, RestoredStates,
+    CardOffer, ChildEntry, ChildNodes, DrawPlacement, GroupHeadline, GroupState, HeadlineValue,
+    KeyedChildEvent, Liveness, NodeAction, NodeGestures, NodeStateMessage, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
     glyph_icons::{icon_glyph::IconGlyph, simple_icons::SimpleIcon},
-    hover_cards::{
-        hover_card_body::shown_hover_card::HoverCard, latest_source_value::LatestSourceValue,
-    },
+    hover_cards::latest_source_value::LatestSourceValue,
     indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
+    indicator_keys::guest_indicators::GuestName,
     shell_theme::{
-        engaged_looks::{glyph_looks, status_glyph},
-        menu_row_metrics::menu_metrics,
+        engaged_looks::status_glyph,
         status_look::{Activity, StatusLook},
     },
 };
@@ -35,21 +35,20 @@ use sottomano_system_readings::{
 use sottomano_toml_config::Config;
 
 use super::{
+    engine_container_indicator::EngineContainerIndicator,
     engine_containers::{
-        EngineContainer, EngineContainerMessage, EngineContainerRow, EngineRowRecord,
-        UnreadableUnit, elided_rows_view, engine_failure_label, listing_records,
+        EngineContainer, EngineGuestRecord, EngineSourceValue, UnreadableUnit, elided_rows_view,
+        engine_failure_label, listing_records,
     },
-    reconciled_rows::reconciled_rows,
+    guest_power::GuestPowerMessage,
 };
-use crate::virtualization_menu::engine_containers::EngineSourceValue;
 
 pub struct DockerEnginesGroup {
     pub engines: Vec<DockerEngineSocket>,
     pub probes: BTreeMap<PathBuf, LatestSourceValue<DockerEngineProbeSource>>,
     pub listings: BTreeMap<PathBuf, LatestSourceValue<DockerEngineListingSource>>,
     pub readouts: BTreeMap<PathBuf, LatestSourceValue<DockerEngineReadoutSource>>,
-    pub containers: BTreeMap<String, EngineContainerRow>,
-    pub restored: RestoredStates,
+    pub indicators: ChildNodes<DockerEnginesGroup>,
     pub state: GroupState,
 }
 
@@ -67,18 +66,8 @@ pub enum DockerEnginesMessage {
         PathBuf,
         Result<DockerEngineReadout, <DockerEngineReadoutSource as Source>::SourceError>,
     ),
-    Container(String, EngineContainerMessage),
+    Indicator(KeyedChildEvent<GuestName, GuestPowerMessage>),
     State(NodeStateMessage),
-}
-
-impl From<NodeStateMessage> for DockerEnginesMessage {
-    fn from(message: NodeStateMessage) -> Self {
-        DockerEnginesMessage::State(message)
-    }
-}
-
-fn docker_glyph() -> IconGlyph {
-    IconGlyph::SimpleIcon(SimpleIcon::Docker)
 }
 
 impl Default for DockerEnginesGroup {
@@ -88,10 +77,47 @@ impl Default for DockerEnginesGroup {
             probes: BTreeMap::new(),
             listings: BTreeMap::new(),
             readouts: BTreeMap::new(),
-            containers: BTreeMap::new(),
-            restored: RestoredStates::default(),
+            indicators: ChildNodes::default(),
             state: GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::DockerEngines)),
         }
+    }
+}
+
+impl From<KeyedChildEvent<GuestName, GuestPowerMessage>> for DockerEnginesMessage {
+    fn from(event: KeyedChildEvent<GuestName, GuestPowerMessage>) -> Self {
+        DockerEnginesMessage::Indicator(event)
+    }
+}
+
+impl From<NodeStateMessage> for DockerEnginesMessage {
+    fn from(message: NodeStateMessage) -> Self {
+        DockerEnginesMessage::State(message)
+    }
+}
+
+impl Index<GuestName> for DockerEnginesGroup {
+    type Output = ChildEntry<DockerEnginesGroup>;
+
+    fn index(&self, key: GuestName) -> &Self::Output {
+        &self.indicators[key]
+    }
+}
+
+impl PanelNode for DockerEnginesGroup {
+    type ChildKey = GuestName;
+    type Child = ChildEntry<DockerEnginesGroup>;
+    type ChildMessage = GuestPowerMessage;
+    type ChildInput<'parent> = ();
+    type Message = DockerEnginesMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = GuestName> {
+        self.indicators.entries.keys().cloned()
+    }
+}
+
+impl Display for DockerEnginesGroup {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(IndicatorGroupFamily::DockerEngines.title())
     }
 }
 
@@ -118,16 +144,7 @@ impl DockerEnginesGroup {
         }
     }
 
-    #[must_use]
-    pub fn icon_view<'node>(&self, config: &Config) -> Element<'node, DockerEnginesMessage> {
-        status_glyph(
-            docker_glyph(),
-            self.status_look(),
-            config.theme.font.icon_size_px,
-        )
-    }
-
-    fn engine_records(&self, engine: &DockerEngineSocket) -> Vec<EngineRowRecord> {
+    fn engine_records(&self, engine: &DockerEngineSocket) -> Vec<EngineGuestRecord> {
         let readout = self.readouts.get(&engine.socket_path);
         match readout {
             Some(
@@ -141,7 +158,7 @@ impl DockerEnginesGroup {
                 &EngineSourceValue::DockerReadout(readout_value.clone()),
             ),
             Some(readout_value @ LatestSourceValue::Failed(read_failure)) => {
-                vec![EngineRowRecord::Unreadable {
+                vec![EngineGuestRecord::Unreadable {
                     source: EngineSourceValue::DockerReadout(readout_value.clone()),
                     socket_path: engine.socket_path.clone(),
                     owner: engine.owner.clone(),
@@ -160,7 +177,7 @@ impl DockerEnginesGroup {
                         .get()
                         .into_iter()
                         .flat_map(|listing| listing.listings.iter().cloned())
-                        .map(|listed| EngineRowRecord::Container {
+                        .map(|listed| EngineGuestRecord::Container {
                             engine_api: ContainerEngineApi::Docker,
                             socket_path: engine.socket_path.clone(),
                             owner: engine.owner.clone(),
@@ -174,22 +191,19 @@ impl DockerEnginesGroup {
         }
     }
 
-    fn reconcile_containers(&mut self) -> NodeAction<DockerEnginesMessage> {
-        let records: Vec<EngineRowRecord> = self
+    fn reconcile_containers(&mut self) {
+        let containers = self
             .engines
             .iter()
             .flat_map(|engine| self.engine_records(engine))
+            .map(|record| {
+                (
+                    GuestName::from(record.name()),
+                    EngineContainerIndicator::from(record),
+                )
+            })
             .collect();
-        self.containers = reconciled_rows(
-            take(&mut self.containers),
-            records,
-            &self.state,
-            &self.restored,
-            EngineRowRecord::name,
-            |kept: EngineContainerRow, record| EngineContainerRow { record, ..kept },
-            |record, state| EngineContainerRow { record, state },
-        );
-        NodeAction::None
+        self.indicators.replace_quiet(&self.state, containers);
     }
 
     #[must_use]
@@ -202,120 +216,47 @@ impl DockerEnginesGroup {
         elided_rows_view(
             config,
             layout,
-            self.containers
-                .iter()
-                .map(|(name, container)| {
-                    container.state.menu_item(
-                        container
-                            .view(
-                                config,
-                                clock,
-                                DrawPlacement::IndicatorRow(layout),
-                                (),
-                                &self.state,
-                            )
-                            .map(move |message| {
-                                DockerEnginesMessage::Container(name.clone(), message)
-                            }),
-                        &self.state,
-                    )
-                })
-                .collect(),
+            self.indicators
+                .menu_rows((), &self.state, config, clock, layout),
         )
     }
 
-    fn forward_to_containers(
-        &mut self,
-        message: &NodeStateMessage,
-        config: &Config,
-        clock: Clock,
-    ) -> NodeAction<DockerEnginesMessage> {
-        NodeAction::Batch(
-            self.containers
-                .iter_mut()
-                .map(|(name, container)| {
-                    let name = name.clone();
-                    container
-                        .update(
-                            EngineContainerMessage::State(message.clone()),
-                            config,
-                            clock,
-                            &self.state,
-                        )
-                        .map(move |message| DockerEnginesMessage::Container(name.clone(), message))
-                })
-                .collect(),
-        )
-    }
-}
-
-impl PanelNode for DockerEnginesGroup {
-    type Message = DockerEnginesMessage;
-    type FromParent<'parent> = ();
-    type ParentState<'parent> = ();
-
-    fn view<'node>(
+    #[must_use]
+    pub fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
         placement: DrawPlacement,
-        _from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, DockerEnginesMessage> {
-        match placement {
-            DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(glyph_looks(
-                        docker_glyph(),
-                        self.status_look(),
-                        config.theme.font.icon_size_px,
-                    ))
-                    .value(Space::new())
-                    .toggles(self.state.toggles(config, [])),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => {
-                let pinned_group: Vec<Element<'node, _>> = match self.state.pin {
-                    PinState::Pinned => vec![
-                        PanelItem::new(
-                            row![self.icon_view(config)]
-                                .align_y(Alignment::Center)
-                                .into(),
-                        )
-                        .group_view(&self.state, config),
-                    ],
-                    PinState::Unpinned => Vec::new(),
-                };
-                Row::with_children(
-                    pinned_group.into_iter().chain(
-                        self.containers
-                            .iter()
-                            .filter(|(_name, row)| {
-                                row.state.effective_pin(&self.state) == PinState::Pinned
-                            })
-                            .map(|(name, row)| {
-                                row.view(config, clock, DrawPlacement::PanelItem, (), &self.state)
-                                    .map(move |message| {
-                                        DockerEnginesMessage::Container(name.clone(), message)
-                                    })
-                            }),
-                    ),
-                )
-                .align_y(Alignment::Center)
-                .into()
-            }
-            DrawPlacement::Handle(_) => row![self.icon_view(config)]
-                .align_y(Alignment::Center)
-                .into(),
-        }
+        self.indicators.group_view(
+            GroupHeadline {
+                title: self.to_string(),
+                icon: status_glyph(
+                    IconGlyph::SimpleIcon(SimpleIcon::Docker),
+                    self.status_look(),
+                    config.theme.font.icon_size_px,
+                ),
+                value: HeadlineValue::Absent,
+                gestures: NodeGestures::default(),
+            },
+            (),
+            &self.state,
+            config,
+            clock,
+            placement,
+        )
     }
 
-    fn update(
+    #[must_use]
+    pub fn card(&self, row: &NodeName, config: &Config, clock: Clock) -> CardOffer {
+        self.indicators.named_card(row, (), config, clock)
+    }
+
+    pub fn update(
         &mut self,
         message: DockerEnginesMessage,
         config: &Config,
         clock: Clock,
-        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<DockerEnginesMessage> {
         match message {
             DockerEnginesMessage::Probe(socket_path, delivery) => {
@@ -323,65 +264,36 @@ impl PanelNode for DockerEnginesGroup {
                     .entry(socket_path)
                     .or_default()
                     .receive(delivery, clock);
-                self.reconcile_containers()
+                self.reconcile_containers();
+                NodeAction::None
             }
             DockerEnginesMessage::Listing(socket_path, delivery) => {
                 self.listings
                     .entry(socket_path)
                     .or_default()
                     .receive(delivery, clock);
-                self.reconcile_containers()
+                self.reconcile_containers();
+                NodeAction::None
             }
             DockerEnginesMessage::Readout(socket_path, delivery) => {
                 self.readouts
                     .entry(socket_path)
                     .or_default()
                     .receive(delivery, clock);
-                self.reconcile_containers()
+                self.reconcile_containers();
+                NodeAction::None
             }
-            DockerEnginesMessage::Container(name, message) => {
-                let Some(container) = self.containers.get_mut(&name) else {
-                    return NodeAction::None;
-                };
-                container
-                    .update(message, config, clock, &self.state)
-                    .map(move |message| DockerEnginesMessage::Container(name.clone(), message))
-            }
-            DockerEnginesMessage::State(
-                message
-                @ (NodeStateMessage::Restore(_) | NodeStateMessage::BusConnectionChanged(_)),
-            ) => {
-                self.restored.update(&message);
-                let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![
-                    restored,
-                    self.forward_to_containers(&message, config, clock),
-                ])
-            }
+            DockerEnginesMessage::Indicator(KeyedChildEvent { key, event }) => self
+                .indicators
+                .update(key, event, (), &self.state, config, clock),
             DockerEnginesMessage::State(message) => {
-                let changed = self.state.update(message);
-                NodeAction::Batch(vec![
-                    changed,
-                    self.forward_to_containers(&NodeStateMessage::GroupChanged, config, clock),
-                ])
+                self.indicators.state_changed(message, &mut self.state)
             }
         }
     }
 
-    fn subscription(
-        &self,
-        _config: &Config,
-        _parent_state: Self::ParentState<'_>,
-    ) -> Subscription<DockerEnginesMessage> {
-        let rows_liveness = || {
-            self.containers
-                .values()
-                .map(|container| container.state.liveness(&self.state))
-        };
-        let listed = self.state.liveness() != Liveness::Closed
-            || rows_liveness().any(|liveness| liveness != Liveness::Closed);
-        let detailed = self.state.liveness() == Liveness::Open
-            || rows_liveness().any(|liveness| liveness == Liveness::Open);
+    pub fn subscription(&self) -> Subscription<DockerEnginesMessage> {
+        let liveness = self.indicators.widest_liveness(&self.state);
         Subscription::batch(self.engines.iter().flat_map(|engine| {
             let socket_path = engine.socket_path.clone();
             [
@@ -390,16 +302,16 @@ impl PanelNode for DockerEnginesGroup {
                 })
                 .with(socket_path.clone())
                 .map(|(key, fetch)| DockerEnginesMessage::Probe(key, fetch)),
-                if listed {
+                if liveness == Liveness::Closed {
+                    Subscription::none()
+                } else {
                     source_subscription(DockerEngineListingSource {
                         socket_path: socket_path.clone(),
                     })
                     .with(socket_path.clone())
                     .map(|(key, fetch)| DockerEnginesMessage::Listing(key, fetch))
-                } else {
-                    Subscription::none()
                 },
-                if detailed {
+                if liveness == Liveness::Open {
                     source_subscription(DockerEngineReadoutSource {
                         socket_path: socket_path.clone(),
                     })
@@ -410,19 +322,5 @@ impl PanelNode for DockerEnginesGroup {
                 },
             ]
         }))
-    }
-}
-
-impl DockerEnginesGroup {
-    #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(IndicatorGroupFamily::DockerEngines.title())
-    }
-
-    #[must_use]
-    pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
-        self.containers
-            .get(&row.to_string())
-            .map(|container| container.hover_card(config, clock, (), &self.state))
     }
 }

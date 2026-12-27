@@ -10,11 +10,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::{
-        hover_card_body::{Section, SectionBody, dictionary_table},
-        latest_source_value::LatestSourceValue,
-        value_cells::LabeledValue,
-    },
+    hover_cards::{latest_source_value::LatestSourceValue, value_cells::LabeledValue},
     indicator_group_key::IndicatorGroupFamily,
 };
 use sottomano_system_commands::{
@@ -33,9 +29,9 @@ use sottomano_system_readings::{
 
 use crate::virtualization_menu::{
     container_family_group::{
-        ContainerFamily, ContainerFamilyGroup, ContainerFamilyMessage, MemberLabel,
+        ContainerFamily, ContainerFamilyGroup, ContainerFamilyMessage, MemberLabel, MemberReading,
     },
-    row_power::{PowerHints, RowPower},
+    guest_power::{GuestPower, PowerPress, PowerPressText},
 };
 
 #[derive(Debug, Clone)]
@@ -59,11 +55,7 @@ impl ApptainerMember {
     }
 }
 
-fn detailed_sections<Detail: Source>(
-    detail: &LatestSourceValue<Detail>,
-    container: &ApptainerContainer,
-    clock: Clock,
-) -> Vec<Section> {
+fn detailed_entries(container: &ApptainerContainer, clock: Clock) -> Vec<LabeledValue> {
     let image_entry = match &container.image_file {
         ApptainerImage::LoopMounted(image_file) => {
             vec![LabeledValue::new("Image", image_file.display().to_string())]
@@ -76,7 +68,7 @@ fn detailed_sections<Detail: Source>(
         }
         ContainedCommand::Unobserved => Vec::new(),
     };
-    let detail_entries = image_entry
+    image_entry
         .into_iter()
         .chain(command_entry)
         .chain([LabeledValue::new(
@@ -96,10 +88,8 @@ fn detailed_sections<Detail: Source>(
         .chain([
             LabeledValue::new("Runtime", container.runtime_title.clone()),
             LabeledValue::new("PID", container.listing.runtime_pid.to_string()),
-        ]);
-    vec![detail.titled_section("Instance", |_| {
-        SectionBody::from(dictionary_table(detail_entries))
-    })]
+        ])
+        .collect()
 }
 
 impl ContainerFamily for ApptainerFamily {
@@ -110,10 +100,11 @@ impl ContainerFamily for ApptainerFamily {
     type PowerRequest = ProcessId;
 
     const FAMILY: IndicatorGroupFamily = IndicatorGroupFamily::ApptainerContainers;
-    const POWER_HINTS: PowerHints = PowerHints {
-        stopping: "stop the container",
-        starting: "start",
-    };
+    const DETAIL_TITLE: &'static str = "Instance";
+    const POWER_PRESSES: &'static [PowerPressText] = &[PowerPressText {
+        press: PowerPress::Stops,
+        does: "stop the container",
+    }];
 
     fn group_glyph() -> IconGlyph {
         Phosphor::Flask(Weight::Regular).into()
@@ -191,25 +182,25 @@ impl ContainerFamily for ApptainerFamily {
         })
     }
 
-    fn member_sections(
-        member: &ApptainerMember,
-        listings: &LatestSourceValue<Self::Listings>,
-        detail: &LatestSourceValue<Self::Detail>,
-        clock: Clock,
-    ) -> Vec<Section> {
+    fn member_reading(member: &ApptainerMember) -> MemberReading {
         match member {
-            ApptainerMember::Listed(_) => vec![listings.titled_section("Status", |_| {
-                SectionBody::from(dictionary_table([LabeledValue::new(
-                    "State",
-                    ContainerRunState::Running.label(),
-                )]))
-            })],
-            ApptainerMember::Detailed(container) => detailed_sections(detail, container, clock),
+            ApptainerMember::Listed(_) => MemberReading::Listed,
+            ApptainerMember::Detailed(_) => MemberReading::Detailed,
         }
     }
 
-    fn member_power(member: &ApptainerMember) -> RowPower<ProcessId> {
-        RowPower::Stoppable(member.listing().runtime_pid)
+    fn member_entries(member: &ApptainerMember, clock: Clock) -> Vec<LabeledValue> {
+        match member {
+            ApptainerMember::Listed(_) => vec![LabeledValue::new(
+                "State",
+                ContainerRunState::Running.label(),
+            )],
+            ApptainerMember::Detailed(container) => detailed_entries(container, clock),
+        }
+    }
+
+    fn member_power(member: &ApptainerMember) -> GuestPower<ProcessId> {
+        GuestPower::Stoppable(member.listing().runtime_pid)
     }
 
     fn stop(

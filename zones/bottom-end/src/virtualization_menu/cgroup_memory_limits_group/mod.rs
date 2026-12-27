@@ -1,53 +1,70 @@
-use sottomano_panel_nodes::group_indicators::node_tree::CardedNode;
-use sottomano_surfaces::{
-    background_runtime::background_work::source_subscription,
-    hover_cards::hover_card_body::shown_hover_card::HoverCard,
+mod limited_cgroup_indicator;
+use std::{
+    collections::BTreeMap,
+    fmt::{self, Display, Formatter},
+    mem::take,
+    ops::Index,
 };
-use sottomano_system_readings::{Source, cgroup_memory_limits::LimitedCgroupsSource};
-mod limited_cgroup_row;
-
-use std::{collections::BTreeMap, mem::take};
 
 use corredo::{
-    popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowLayout},
+    popovers::{MenuItem, MenuRowLayout},
     theming::text_color,
 };
-use iced::{
-    Alignment, Element, Subscription,
-    widget::{Row, Space, row},
-};
+use iced::{Element, Subscription, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    DrawPlacement, GroupState, Liveness, NodeAction, NodeStateMessage, NodeValue, PanelItem,
-    PanelNode, PinState, RestoredStates,
+    CardOffer, ChildEntry, ChildNodes, DrawPlacement, GroupHeadline, GroupState, HeadlineValue,
+    KeyedChildEvent, Liveness, NodeAction, NodeGestures, NodeStateMessage, NodeValue,
+    panel_node::PanelNode,
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
+    background_runtime::{background_work::source_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
     hover_cards::latest_source_value::LatestSourceValue,
     indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
-    shell_theme::menu_row_metrics::menu_metrics,
+    indicator_keys::guest_indicators::GuestName,
 };
-use sottomano_system_readings::cgroup_memory_limits::{LimitedCgroup, LimitedCgroups};
+use sottomano_system_readings::{
+    Source,
+    cgroup_memory_limits::{LimitedCgroups, LimitedCgroupsSource},
+};
 use sottomano_toml_config::Config;
 
-pub use self::limited_cgroup_row::{LimitedCgroupMessage, LimitedCgroupRow};
-use super::reconciled_rows::reconciled_rows;
+pub use self::limited_cgroup_indicator::{LimitedCgroupIndicator, WatchCgroupPressed};
 
 pub struct CgroupMemoryLimitsGroup {
     pub readout: LatestSourceValue<LimitedCgroupsSource>,
-    pub cgroups: BTreeMap<String, LimitedCgroupRow>,
-    pub restored: RestoredStates,
+    pub first_seen_oom_kills: BTreeMap<GuestName, u64>,
+    pub indicators: ChildNodes<CgroupMemoryLimitsGroup>,
     pub state: GroupState,
 }
 
 #[derive(Debug, Clone)]
 pub enum CgroupMemoryLimitsMessage {
     Cgroups(Result<LimitedCgroups, <LimitedCgroupsSource as Source>::SourceError>),
-    Cgroup(String, LimitedCgroupMessage),
+    Indicator(KeyedChildEvent<GuestName, WatchCgroupPressed>),
     State(NodeStateMessage),
+}
+
+impl Default for CgroupMemoryLimitsGroup {
+    fn default() -> Self {
+        Self {
+            readout: LatestSourceValue::default(),
+            first_seen_oom_kills: BTreeMap::new(),
+            indicators: ChildNodes::default(),
+            state: GroupState::from(IndicatorGroupKey::sole(
+                IndicatorGroupFamily::CgroupMemoryLimits,
+            )),
+        }
+    }
+}
+
+impl From<KeyedChildEvent<GuestName, WatchCgroupPressed>> for CgroupMemoryLimitsMessage {
+    fn from(event: KeyedChildEvent<GuestName, WatchCgroupPressed>) -> Self {
+        CgroupMemoryLimitsMessage::Indicator(event)
+    }
 }
 
 impl From<NodeStateMessage> for CgroupMemoryLimitsMessage {
@@ -56,50 +73,63 @@ impl From<NodeStateMessage> for CgroupMemoryLimitsMessage {
     }
 }
 
-fn cgroups_glyph() -> IconGlyph {
-    Phosphor::ChartPieSlice(Weight::Regular).into()
+impl Index<GuestName> for CgroupMemoryLimitsGroup {
+    type Output = ChildEntry<CgroupMemoryLimitsGroup>;
+
+    fn index(&self, key: GuestName) -> &Self::Output {
+        &self.indicators[key]
+    }
 }
 
-impl Default for CgroupMemoryLimitsGroup {
-    fn default() -> Self {
-        Self {
-            readout: LatestSourceValue::default(),
-            cgroups: BTreeMap::new(),
-            restored: RestoredStates::default(),
-            state: GroupState::from(IndicatorGroupKey::sole(
-                IndicatorGroupFamily::CgroupMemoryLimits,
-            )),
-        }
+impl PanelNode for CgroupMemoryLimitsGroup {
+    type ChildKey = GuestName;
+    type Child = ChildEntry<CgroupMemoryLimitsGroup>;
+    type ChildMessage = WatchCgroupPressed;
+    type ChildInput<'parent> = &'parent LatestSourceValue<LimitedCgroupsSource>;
+    type Message = CgroupMemoryLimitsMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = GuestName> {
+        self.indicators.entries.keys().cloned()
+    }
+}
+
+impl Display for CgroupMemoryLimitsGroup {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(IndicatorGroupFamily::CgroupMemoryLimits.title())
     }
 }
 
 impl CgroupMemoryLimitsGroup {
-    fn headline_view<'node>(
-        &'node self,
-        config: &'node Config,
-    ) -> Element<'node, CgroupMemoryLimitsMessage> {
-        NodeValue::from(&self.readout).view(config, |_readout| Space::new().into())
-    }
-
-    fn reconcile_cgroups(&mut self) -> NodeAction<CgroupMemoryLimitsMessage> {
+    fn reconcile_cgroups(&mut self) {
         let Some(readout) = self.readout.get() else {
-            return NodeAction::None;
+            return;
         };
-        let records = readout.cgroups.clone();
-        self.cgroups = reconciled_rows(
-            take(&mut self.cgroups),
-            records,
-            &self.state,
-            &self.restored,
-            |cgroup: &LimitedCgroup| cgroup.unit_name.clone(),
-            |kept: LimitedCgroupRow, cgroup| LimitedCgroupRow { cgroup, ..kept },
-            |cgroup: LimitedCgroup, state| LimitedCgroupRow {
-                first_seen_oom_kills: cgroup.memory.event_counts.oom_kills,
-                cgroup,
-                state,
-            },
-        );
-        NodeAction::None
+        let previous = take(&mut self.first_seen_oom_kills);
+        self.first_seen_oom_kills = readout
+            .cgroups
+            .iter()
+            .map(|cgroup| {
+                let cgroup_name = GuestName::from(cgroup.unit_name.clone());
+                let first_seen = previous
+                    .get(&cgroup_name)
+                    .copied()
+                    .unwrap_or(cgroup.memory.event_counts.oom_kills);
+                (cgroup_name, first_seen)
+            })
+            .collect();
+        let cgroups = readout
+            .cgroups
+            .iter()
+            .map(|cgroup| {
+                let cgroup_name = GuestName::from(cgroup.unit_name.clone());
+                let first_seen = self.first_seen_oom_kills[&cgroup_name];
+                (
+                    cgroup_name,
+                    LimitedCgroupIndicator::limited(cgroup.clone(), first_seen),
+                )
+            })
+            .collect();
+        self.indicators.replace_quiet(&self.state, cgroups);
     }
 
     #[must_use]
@@ -109,192 +139,68 @@ impl CgroupMemoryLimitsGroup {
         clock: Clock,
         layout: MenuRowLayout,
     ) -> Vec<MenuItem<'node, CgroupMemoryLimitsMessage>> {
-        self.cgroups
-            .iter()
-            .map(|(name, cgroup)| {
-                cgroup.state.menu_item(
-                    cgroup
-                        .view(
-                            config,
-                            clock,
-                            DrawPlacement::IndicatorRow(layout),
-                            &self.readout,
-                            &self.state,
-                        )
-                        .map(move |message| {
-                            CgroupMemoryLimitsMessage::Cgroup(name.clone(), message)
-                        }),
-                    &self.state,
-                )
-            })
-            .collect()
+        self.indicators
+            .menu_rows(&self.readout, &self.state, config, clock, layout)
     }
 
-    fn forward_to_cgroups(
-        &mut self,
-        message: &NodeStateMessage,
-        config: &Config,
-        clock: Clock,
-    ) -> NodeAction<CgroupMemoryLimitsMessage> {
-        NodeAction::Batch(
-            self.cgroups
-                .iter_mut()
-                .map(|(name, cgroup)| {
-                    let name = name.clone();
-                    cgroup
-                        .update(
-                            LimitedCgroupMessage::State(message.clone()),
-                            config,
-                            clock,
-                            &self.state,
-                        )
-                        .map(move |message| {
-                            CgroupMemoryLimitsMessage::Cgroup(name.clone(), message)
-                        })
-                })
-                .collect(),
-        )
-    }
-}
-
-impl PanelNode for CgroupMemoryLimitsGroup {
-    type Message = CgroupMemoryLimitsMessage;
-    type FromParent<'parent> = ();
-    type ParentState<'parent> = ();
-
-    fn view<'node>(
+    #[must_use]
+    pub fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
         placement: DrawPlacement,
-        _from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, CgroupMemoryLimitsMessage> {
-        fn icon_view<'node>(config: &Config) -> Element<'node, CgroupMemoryLimitsMessage> {
-            cgroups_glyph().view(config.theme.font.icon_size_px, text_color)
-        }
-
-        match placement {
-            DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| icon_view(config))
-                    .value(self.headline_view(config))
-                    .toggles(self.state.toggles(config, [])),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => {
-                let pinned_group: Vec<Element<'node, _>> = match self.state.pin {
-                    PinState::Pinned => vec![
-                        PanelItem::new(
-                            row![icon_view(config), self.headline_view(config)]
-                                .spacing(config.theme.spacing.item_gap)
-                                .align_y(Alignment::Center)
-                                .into(),
-                        )
-                        .group_view(&self.state, config),
-                    ],
-                    PinState::Unpinned => Vec::new(),
-                };
-                Row::with_children(
-                    pinned_group.into_iter().chain(
-                        self.cgroups
-                            .iter()
-                            .filter(|(_name, row)| {
-                                row.state.effective_pin(&self.state) == PinState::Pinned
-                            })
-                            .map(|(name, row)| {
-                                row.view(
-                                    config,
-                                    clock,
-                                    DrawPlacement::PanelItem,
-                                    &self.readout,
-                                    &self.state,
-                                )
-                                .map(move |message| {
-                                    CgroupMemoryLimitsMessage::Cgroup(name.clone(), message)
-                                })
-                            }),
-                    ),
-                )
-                .align_y(Alignment::Center)
-                .into()
-            }
-            DrawPlacement::Handle(_) => row![icon_view(config), self.headline_view(config)]
-                .spacing(config.theme.spacing.item_gap)
-                .align_y(Alignment::Center)
-                .into(),
-        }
+        self.indicators.group_view(
+            GroupHeadline {
+                title: self.to_string(),
+                icon: IconGlyph::from(Phosphor::ChartPieSlice(Weight::Regular))
+                    .view(config.theme.font.icon_size_px, text_color),
+                value: HeadlineValue::Shown(
+                    NodeValue::from(&self.readout).view(config, |_reading| Space::new().into()),
+                ),
+                gestures: NodeGestures::default(),
+            },
+            &self.readout,
+            &self.state,
+            config,
+            clock,
+            placement,
+        )
     }
 
-    fn update(
+    #[must_use]
+    pub fn card(&self, row: &NodeName, config: &Config, clock: Clock) -> CardOffer {
+        self.indicators
+            .named_card(row, &self.readout, config, clock)
+    }
+
+    pub fn update(
         &mut self,
         message: CgroupMemoryLimitsMessage,
         config: &Config,
         clock: Clock,
-        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<CgroupMemoryLimitsMessage> {
         match message {
             CgroupMemoryLimitsMessage::Cgroups(delivery) => {
                 self.readout.receive(delivery, clock);
-                self.reconcile_cgroups()
+                self.reconcile_cgroups();
+                NodeAction::None
             }
-            CgroupMemoryLimitsMessage::Cgroup(name, message) => {
-                let Some(cgroup) = self.cgroups.get_mut(&name) else {
-                    return NodeAction::None;
-                };
-                cgroup
-                    .update(message, config, clock, &self.state)
-                    .map(move |message| CgroupMemoryLimitsMessage::Cgroup(name.clone(), message))
-            }
-            CgroupMemoryLimitsMessage::State(
-                message
-                @ (NodeStateMessage::Restore(_) | NodeStateMessage::BusConnectionChanged(_)),
-            ) => {
-                self.restored.update(&message);
-                let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![
-                    restored,
-                    self.forward_to_cgroups(&message, config, clock),
-                ])
-            }
+            CgroupMemoryLimitsMessage::Indicator(KeyedChildEvent { key, event }) => self
+                .indicators
+                .update(key, event, &self.readout, &self.state, config, clock),
             CgroupMemoryLimitsMessage::State(message) => {
-                let changed = self.state.update(message);
-                NodeAction::Batch(vec![
-                    changed,
-                    self.forward_to_cgroups(&NodeStateMessage::GroupChanged, config, clock),
-                ])
+                self.indicators.state_changed(message, &mut self.state)
             }
         }
     }
 
-    fn subscription(
-        &self,
-        _config: &Config,
-        _parent_state: Self::ParentState<'_>,
-    ) -> Subscription<CgroupMemoryLimitsMessage> {
-        let listed = self.state.liveness() != Liveness::Closed
-            || self
-                .cgroups
-                .values()
-                .any(|cgroup| cgroup.state.liveness(&self.state) != Liveness::Closed);
-        if listed {
-            source_subscription(LimitedCgroupsSource).map(CgroupMemoryLimitsMessage::Cgroups)
-        } else {
-            Subscription::none()
+    pub fn subscription(&self) -> Subscription<CgroupMemoryLimitsMessage> {
+        match self.indicators.widest_liveness(&self.state) {
+            Liveness::Closed => Subscription::none(),
+            Liveness::Open | Liveness::Shown => {
+                source_subscription(LimitedCgroupsSource).map(CgroupMemoryLimitsMessage::Cgroups)
+            }
         }
-    }
-}
-
-impl CgroupMemoryLimitsGroup {
-    #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(IndicatorGroupFamily::CgroupMemoryLimits.title())
-    }
-
-    #[must_use]
-    pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
-        self.cgroups
-            .get(&row.to_string())
-            .map(|cgroup| cgroup.hover_card(config, clock, &self.readout, &self.state))
     }
 }

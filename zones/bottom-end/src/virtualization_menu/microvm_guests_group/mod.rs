@@ -1,62 +1,63 @@
-use sottomano_panel_nodes::group_indicators::node_tree::{BusLink, CardedNode};
+pub mod microvm_guest_indicator;
+mod microvm_guest_record;
+use std::{
+    fmt::{self, Display, Formatter},
+    ops::Index,
+};
+
+use corredo::popovers::{MenuItem, MenuRowLayout};
+use iced::{Element, Subscription, widget::Space};
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    BusLink, CardOffer, ChildEntry, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline,
+    GroupState, HeadlineValue, KeyedChildEvent, Liveness, NodeAction, NodeGestures,
+    NodeStateMessage, NodeValue, panel_node::PanelNode,
+};
 use sottomano_surfaces::{
-    background_runtime::background_work::source_subscription,
-    hover_cards::hover_card_body::shown_hover_card::HoverCard,
+    background_runtime::{background_work::source_subscription, clock::Clock},
+    glyph_icons::phosphor::{Phosphor, Weight},
+    hover_cards::latest_source_value::LatestSourceValue,
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
+    indicator_keys::guest_indicators::GuestName,
+    shell_theme::{
+        engaged_looks::status_glyph,
+        status_look::{Activity, StatusLook},
+    },
 };
 use sottomano_system_readings::{
     Source,
     microvm_guests::{
-        MicrovmGuestListingsSource, MicrovmGuestsSource, MicrovmProbeSource, MicrovmUnitsSource,
+        EnclosingUnit, MicrovmGuest, MicrovmGuestListing, MicrovmGuestListingsSource,
+        MicrovmGuestsSource, MicrovmProbe, MicrovmProbeSource, MicrovmUnit, MicrovmUnits,
+        MicrovmUnitsSource,
     },
     system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
-mod microvm_guest_row;
-
-use std::{collections::BTreeMap, mem::take};
-
-use corredo::popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowLayout};
-use iced::{
-    Alignment, Element, Subscription,
-    widget::{Row, Space, row},
-};
-use sottomano_panel_nodes::group_indicators::node_tree::{
-    DrawPlacement, GroupState, Liveness, NodeAction, NodeStateMessage, NodeValue, PanelItem,
-    PanelNode, PinState, RestoredStates,
-};
-use sottomano_surfaces::{
-    background_runtime::clock::Clock,
-    glyph_icons::{
-        icon_glyph::IconGlyph,
-        phosphor::{Phosphor, Weight},
-    },
-    hover_cards::latest_source_value::LatestSourceValue,
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
-    shell_theme::{
-        engaged_looks::{glyph_looks, status_glyph},
-        menu_row_metrics::menu_metrics,
-        status_look::{Activity, StatusLook},
-    },
-};
-use sottomano_system_readings::microvm_guests::{
-    EnclosingUnit, MicrovmGuest, MicrovmGuestListing, MicrovmProbe, MicrovmUnit, MicrovmUnits,
-};
 use sottomano_toml_config::Config;
 
-pub use self::microvm_guest_row::{
-    GuestSwitch, ManagedGuest, MicrovmGroupReadings, MicrovmGuestMessage, MicrovmGuestRow,
-    MicrovmRecord,
+use self::{
+    microvm_guest_indicator::{MICROVM_SWITCH_FACE, MicrovmGuestIndicator, MicrovmGuestMessage},
+    microvm_guest_record::{ManagedGuest, MicrovmRecord},
 };
-use super::reconciled_rows::reconciled_rows;
+use super::guest_switches::{GuestSwitchDelivery, GuestSwitches};
 
-pub struct MicrovmGuestsGroup {
+fn managed_by(machine: &MicrovmGuest, unit: &MicrovmUnit) -> bool {
+    matches!(&machine.enclosing_unit, EnclosingUnit::Service(unit_name) if *unit_name == unit.unit_name)
+}
+
+#[derive(Default)]
+pub struct MicrovmReadings {
     pub probe: LatestSourceValue<MicrovmProbeSource>,
     pub listings: LatestSourceValue<MicrovmGuestListingsSource>,
     pub detail: LatestSourceValue<MicrovmGuestsSource>,
     pub units: LatestSourceValue<MicrovmUnitsSource>,
-    pub guests: BTreeMap<String, MicrovmGuestRow>,
-    pub restored: RestoredStates,
-    pub state: GroupState,
+    pub switches: GuestSwitches,
+}
+
+pub struct MicrovmGuestsGroup {
+    pub readings: MicrovmReadings,
     pub system_bus: BusLink<SystemBus>,
+    pub indicators: ChildNodes<MicrovmGuestsGroup>,
+    pub state: GroupState,
 }
 
 #[derive(Debug, Clone)]
@@ -65,8 +66,26 @@ pub enum MicrovmGuestsMessage {
     Listings(Result<Vec<MicrovmGuestListing>, <MicrovmGuestListingsSource as Source>::SourceError>),
     Machines(Result<Vec<MicrovmGuest>, <MicrovmGuestsSource as Source>::SourceError>),
     Units(Result<MicrovmUnits, <MicrovmUnitsSource as Source>::SourceError>),
-    Guest(String, MicrovmGuestMessage),
+    Switch(GuestSwitchDelivery),
+    Indicator(KeyedChildEvent<GuestName, MicrovmGuestMessage>),
     State(NodeStateMessage),
+}
+
+impl Default for MicrovmGuestsGroup {
+    fn default() -> Self {
+        Self {
+            readings: MicrovmReadings::default(),
+            system_bus: BusLink::Connecting,
+            indicators: ChildNodes::default(),
+            state: GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::MicrovmGuests)),
+        }
+    }
+}
+
+impl From<KeyedChildEvent<GuestName, MicrovmGuestMessage>> for MicrovmGuestsMessage {
+    fn from(event: KeyedChildEvent<GuestName, MicrovmGuestMessage>) -> Self {
+        MicrovmGuestsMessage::Indicator(event)
+    }
 }
 
 impl From<NodeStateMessage> for MicrovmGuestsMessage {
@@ -75,40 +94,35 @@ impl From<NodeStateMessage> for MicrovmGuestsMessage {
     }
 }
 
-fn managed_by(machine: &MicrovmGuest, unit: &MicrovmUnit) -> bool {
-    matches!(&machine.enclosing_unit, EnclosingUnit::Service(unit_name) if *unit_name == unit.unit_name)
+impl Index<GuestName> for MicrovmGuestsGroup {
+    type Output = ChildEntry<MicrovmGuestsGroup>;
+
+    fn index(&self, key: GuestName) -> &Self::Output {
+        &self.indicators[key]
+    }
 }
 
-fn microvm_glyph() -> IconGlyph {
-    Phosphor::Feather(Weight::Regular).into()
+impl PanelNode for MicrovmGuestsGroup {
+    type ChildKey = GuestName;
+    type Child = ChildEntry<MicrovmGuestsGroup>;
+    type ChildMessage = MicrovmGuestMessage;
+    type ChildInput<'parent> = &'parent MicrovmReadings;
+    type Message = MicrovmGuestsMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = GuestName> {
+        self.indicators.entries.keys().cloned()
+    }
 }
 
-impl Default for MicrovmGuestsGroup {
-    fn default() -> Self {
-        Self {
-            system_bus: BusLink::Connecting,
-            probe: LatestSourceValue::default(),
-            listings: LatestSourceValue::default(),
-            detail: LatestSourceValue::default(),
-            units: LatestSourceValue::default(),
-            guests: BTreeMap::new(),
-            restored: RestoredStates::default(),
-            state: GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::MicrovmGuests)),
-        }
+impl Display for MicrovmGuestsGroup {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(IndicatorGroupFamily::MicrovmGuests.title())
     }
 }
 
 impl MicrovmGuestsGroup {
-    fn group_readings(&self) -> MicrovmGroupReadings<'_> {
-        MicrovmGroupReadings {
-            units: &self.units,
-            detail: &self.detail,
-            listings: &self.listings,
-        }
-    }
-
     fn status_look(&self) -> StatusLook {
-        match self.probe.get() {
+        match self.readings.probe.get() {
             Some(probe) if probe.running_count > 0 => StatusLook::default(),
             Some(_) | None => StatusLook {
                 activity: Activity::Off,
@@ -117,24 +131,8 @@ impl MicrovmGuestsGroup {
         }
     }
 
-    #[must_use]
-    pub fn icon_view<'node>(&self, config: &Config) -> Element<'node, MicrovmGuestsMessage> {
-        status_glyph(
-            microvm_glyph(),
-            self.status_look(),
-            config.theme.font.icon_size_px,
-        )
-    }
-
-    fn headline_view<'node>(
-        &'node self,
-        config: &'node Config,
-    ) -> Element<'node, MicrovmGuestsMessage> {
-        NodeValue::from(&self.units).view(config, |_units| Space::new().into())
-    }
-
-    fn reconcile_guests(&mut self) -> NodeAction<MicrovmGuestsMessage> {
-        let units: &[MicrovmUnit] = match self.units.get() {
+    fn reconcile_guests(&mut self) {
+        let units: &[MicrovmUnit] = match self.readings.units.get() {
             Some(units) => &units.units,
             None => &[],
         };
@@ -143,6 +141,7 @@ impl MicrovmGuestsGroup {
         let unit_records = units.iter().map(|unit| MicrovmRecord::Unit {
             unit: unit.clone(),
             managed_guest: match self
+                .readings
                 .detail
                 .get()
                 .and_then(|detail| detail.iter().find(|machine| managed_by(machine, unit)))
@@ -151,7 +150,7 @@ impl MicrovmGuestsGroup {
                 None => ManagedGuest::NotRunning,
             },
         });
-        let unmanaged_records: Vec<MicrovmRecord> = match self.detail.get() {
+        let unmanaged_records: Vec<MicrovmRecord> = match self.readings.detail.get() {
             Some(detail) => detail
                 .iter()
                 .filter(|machine| !managed_by_unit(machine))
@@ -159,7 +158,7 @@ impl MicrovmGuestsGroup {
                 .map(Box::new)
                 .map(MicrovmRecord::Guest)
                 .collect(),
-            None => match self.listings.get() {
+            None => match self.readings.listings.get() {
                 Some(listings) => listings
                     .iter()
                     .filter(|listing| {
@@ -173,22 +172,28 @@ impl MicrovmGuestsGroup {
                 None => Vec::new(),
             },
         };
-        let records: Vec<MicrovmRecord> = unit_records.chain(unmanaged_records).collect();
-        let system_bus = self.system_bus.clone();
-        self.guests = reconciled_rows(
-            take(&mut self.guests),
-            records,
-            &self.state,
-            &self.restored,
-            MicrovmRecord::name,
-            |row: MicrovmGuestRow, record| row.adopt(record, &system_bus),
-            |record: MicrovmRecord, state| MicrovmGuestRow {
-                guest_switch: GuestSwitch::new(&record, &system_bus),
-                record,
-                state,
-            },
-        );
-        NodeAction::None
+        let guests = unit_records
+            .chain(unmanaged_records)
+            .map(|record| {
+                (
+                    GuestName::from(record.name()),
+                    MicrovmGuestIndicator::from(record),
+                )
+            })
+            .collect();
+        let unit_names = units
+            .iter()
+            .map(|unit| {
+                (
+                    GuestName::from(unit.instance_name.clone()),
+                    unit.unit_name.clone(),
+                )
+            })
+            .collect();
+        self.readings
+            .switches
+            .adopt_units(unit_names, &MICROVM_SWITCH_FACE, &self.system_bus);
+        self.indicators.replace_quiet(&self.state, guests);
     }
 
     #[must_use]
@@ -198,234 +203,126 @@ impl MicrovmGuestsGroup {
         clock: Clock,
         layout: MenuRowLayout,
     ) -> Vec<MenuItem<'node, MicrovmGuestsMessage>> {
-        self.guests
-            .iter()
-            .map(|(name, guest)| {
-                guest.state.menu_item(
-                    guest
-                        .view(
-                            config,
-                            clock,
-                            DrawPlacement::IndicatorRow(layout),
-                            self.group_readings(),
-                            &self.state,
-                        )
-                        .map(move |message| MicrovmGuestsMessage::Guest(name.clone(), message)),
-                    &self.state,
-                )
-            })
-            .collect()
+        self.indicators
+            .menu_rows(&self.readings, &self.state, config, clock, layout)
     }
 
-    fn forward_to_guests(
-        &mut self,
-        message: &NodeStateMessage,
-        config: &Config,
-        clock: Clock,
-    ) -> NodeAction<MicrovmGuestsMessage> {
-        NodeAction::Batch(
-            self.guests
-                .iter_mut()
-                .map(|(name, guest)| {
-                    let name = name.clone();
-                    guest
-                        .update(
-                            MicrovmGuestMessage::State(message.clone()),
-                            config,
-                            clock,
-                            &self.state,
-                        )
-                        .map(move |message| MicrovmGuestsMessage::Guest(name.clone(), message))
-                })
-                .collect(),
-        )
-    }
-}
-
-impl PanelNode for MicrovmGuestsGroup {
-    type Message = MicrovmGuestsMessage;
-    type FromParent<'parent> = ();
-    type ParentState<'parent> = ();
-
-    fn view<'node>(
+    #[must_use]
+    pub fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
         placement: DrawPlacement,
-        _from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, MicrovmGuestsMessage> {
-        match placement {
-            DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(glyph_looks(
-                        microvm_glyph(),
-                        self.status_look(),
-                        config.theme.font.icon_size_px,
-                    ))
-                    .value(self.headline_view(config))
-                    .toggles(self.state.toggles(config, [])),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => {
-                let pinned_group: Vec<Element<'node, _>> = match self.state.pin {
-                    PinState::Pinned => vec![
-                        PanelItem::new(
-                            row![self.icon_view(config), self.headline_view(config)]
-                                .spacing(config.theme.spacing.item_gap)
-                                .align_y(Alignment::Center)
-                                .into(),
-                        )
-                        .group_view(&self.state, config),
-                    ],
-                    PinState::Unpinned => Vec::new(),
-                };
-                Row::with_children(
-                    pinned_group.into_iter().chain(
-                        self.guests
-                            .iter()
-                            .filter(|(_name, row)| {
-                                row.state.effective_pin(&self.state) == PinState::Pinned
-                            })
-                            .map(|(name, row)| {
-                                row.view(
-                                    config,
-                                    clock,
-                                    DrawPlacement::PanelItem,
-                                    self.group_readings(),
-                                    &self.state,
-                                )
-                                .map(move |message| {
-                                    MicrovmGuestsMessage::Guest(name.clone(), message)
-                                })
-                            }),
-                    ),
-                )
-                .align_y(Alignment::Center)
-                .into()
-            }
-            DrawPlacement::Handle(_) => row![self.icon_view(config), self.headline_view(config)]
-                .spacing(config.theme.spacing.item_gap)
-                .align_y(Alignment::Center)
-                .into(),
-        }
+        self.indicators.group_view(
+            GroupHeadline {
+                title: self.to_string(),
+                icon: status_glyph(
+                    Phosphor::Feather(Weight::Regular).into(),
+                    self.status_look(),
+                    config.theme.font.icon_size_px,
+                ),
+                value: HeadlineValue::Shown(
+                    NodeValue::from(&self.readings.units)
+                        .view(config, |_reading| Space::new().into()),
+                ),
+                gestures: NodeGestures::default(),
+            },
+            &self.readings,
+            &self.state,
+            config,
+            clock,
+            placement,
+        )
     }
 
-    fn update(
+    #[must_use]
+    pub fn card(&self, row: &NodeName, config: &Config, clock: Clock) -> CardOffer {
+        self.indicators
+            .named_card(row, &self.readings, config, clock)
+    }
+
+    pub fn update(
         &mut self,
         message: MicrovmGuestsMessage,
         config: &Config,
         clock: Clock,
-        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<MicrovmGuestsMessage> {
         match message {
             MicrovmGuestsMessage::Probe(delivery) => {
-                self.probe.receive(delivery, clock);
+                self.readings.probe.receive(delivery, clock);
                 NodeAction::None
             }
             MicrovmGuestsMessage::Listings(delivery) => {
-                self.listings.receive(delivery, clock);
-                self.reconcile_guests()
+                self.readings.listings.receive(delivery, clock);
+                self.reconcile_guests();
+                NodeAction::None
             }
             MicrovmGuestsMessage::Machines(delivery) => {
-                self.detail.receive(delivery, clock);
-                self.reconcile_guests()
+                self.readings.detail.receive(delivery, clock);
+                self.reconcile_guests();
+                NodeAction::None
             }
             MicrovmGuestsMessage::Units(delivery) => {
-                self.units.receive(delivery, clock);
-                self.reconcile_guests()
+                self.readings.units.receive(delivery, clock);
+                self.reconcile_guests();
+                NodeAction::None
             }
-            MicrovmGuestsMessage::Guest(name, message) => {
-                let Some(guest) = self.guests.get_mut(&name) else {
-                    return NodeAction::None;
-                };
-                guest
-                    .update(message, config, clock, &self.state)
-                    .map(move |message| MicrovmGuestsMessage::Guest(name.clone(), message))
-            }
-            MicrovmGuestsMessage::State(
-                message
-                @ (NodeStateMessage::Restore(_) | NodeStateMessage::BusConnectionChanged(_)),
-            ) => {
-                self.system_bus.adopt(&message);
-
-                self.restored.update(&message);
-                let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![
-                    restored,
-                    self.forward_to_guests(&message, config, clock),
-                ])
-            }
+            MicrovmGuestsMessage::Switch(delivery) => self
+                .readings
+                .switches
+                .receive(delivery, clock)
+                .map(MicrovmGuestsMessage::Switch)
+                .into(),
+            MicrovmGuestsMessage::Indicator(KeyedChildEvent {
+                key,
+                event: ChildEvent::Node(MicrovmGuestMessage::SwitchPressed),
+            }) => self
+                .readings
+                .switches
+                .press(key)
+                .map(MicrovmGuestsMessage::Switch)
+                .into(),
+            MicrovmGuestsMessage::Indicator(KeyedChildEvent { key, event }) => self
+                .indicators
+                .update(key, event, &self.readings, &self.state, config, clock),
             MicrovmGuestsMessage::State(message) => {
                 self.system_bus.adopt(&message);
-
-                let changed = self.state.update(message);
-                NodeAction::Batch(vec![
-                    changed,
-                    self.forward_to_guests(&NodeStateMessage::GroupChanged, config, clock),
-                ])
+                self.readings.switches.adopt_buses(&message);
+                self.indicators.state_changed(message, &mut self.state)
             }
         }
     }
 
-    fn subscription(
-        &self,
-        config: &Config,
-        _parent_state: Self::ParentState<'_>,
-    ) -> Subscription<MicrovmGuestsMessage> {
-        let rows_liveness = || {
-            self.guests
-                .values()
-                .map(|guest| guest.state.liveness(&self.state))
-        };
-        let listed = self.state.liveness() != Liveness::Closed
-            || rows_liveness().any(|liveness| liveness != Liveness::Closed);
-        let detailed = self.state.liveness() == Liveness::Open
-            || rows_liveness().any(|liveness| liveness == Liveness::Open);
-        let listing_feeds = if listed {
-            Subscription::batch([
+    pub fn subscription(&self) -> Subscription<MicrovmGuestsMessage> {
+        let switches = self
+            .readings
+            .switches
+            .subscription(|guest_name| self[guest_name.clone()].state.liveness(&self.state))
+            .map(MicrovmGuestsMessage::Switch);
+        let liveness = self.indicators.widest_liveness(&self.state);
+        let listing_feeds = match liveness {
+            Liveness::Closed => Subscription::none(),
+            Liveness::Open | Liveness::Shown => Subscription::batch([
                 self.system_bus
                     .subscription(|system_bus| {
                         source_subscription(MicrovmUnitsSource { system_bus })
                     })
                     .map(MicrovmGuestsMessage::Units),
                 source_subscription(MicrovmGuestListingsSource).map(MicrovmGuestsMessage::Listings),
-            ])
-        } else {
-            Subscription::none()
+            ]),
         };
-        let detail_feed = if detailed {
-            source_subscription(MicrovmGuestsSource).map(MicrovmGuestsMessage::Machines)
-        } else {
-            Subscription::none()
+        let detail_feed = match liveness {
+            Liveness::Open => {
+                source_subscription(MicrovmGuestsSource).map(MicrovmGuestsMessage::Machines)
+            }
+            Liveness::Shown | Liveness::Closed => Subscription::none(),
         };
-        Subscription::batch(
-            [
-                source_subscription(MicrovmProbeSource).map(MicrovmGuestsMessage::Probe),
-                listing_feeds,
-                detail_feed,
-            ]
-            .into_iter()
-            .chain(self.guests.iter().map(|(name, guest)| {
-                guest
-                    .subscription(config, &self.state)
-                    .with(name.clone())
-                    .map(|(name, message)| MicrovmGuestsMessage::Guest(name, message))
-            })),
-        )
-    }
-}
-
-impl MicrovmGuestsGroup {
-    #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(IndicatorGroupFamily::MicrovmGuests.title())
-    }
-
-    #[must_use]
-    pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
-        self.guests
-            .get(&row.to_string())
-            .map(|guest| guest.hover_card(config, clock, self.group_readings(), &self.state))
+        Subscription::batch([
+            source_subscription(MicrovmProbeSource).map(MicrovmGuestsMessage::Probe),
+            listing_feeds,
+            detail_feed,
+            switches,
+        ])
     }
 }

@@ -54,7 +54,7 @@ pub enum NodeOpening {
     Opened,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Liveness {
     Open,
     Shown,

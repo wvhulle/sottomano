@@ -150,6 +150,17 @@ where
         }
     }
 
+    pub fn replace_quiet(
+        &mut self,
+        group_state: &GroupState,
+        nodes: BTreeMap<Group::ChildKey, impl IndicatorNode<Group> + 'static>,
+    ) {
+        self.entries.retain(|key, _entry| nodes.contains_key(key));
+        nodes
+            .into_iter()
+            .for_each(|(key, node)| self.renew_quiet(group_state, key, node));
+    }
+
     pub fn update(
         &mut self,
         key: Group::ChildKey,
@@ -280,6 +291,14 @@ where
             .map(|key| self[key].state.liveness(group_state))
             .find(|liveness| *liveness != Liveness::Closed)
             .unwrap_or(Liveness::Closed)
+    }
+
+    #[must_use]
+    pub fn widest_liveness(&self, group_state: &GroupState) -> Liveness {
+        self.entries
+            .values()
+            .map(|entry| entry.state.liveness(group_state))
+            .fold(group_state.liveness(), Liveness::min)
     }
 
     pub fn toasting_states(&self) -> impl Iterator<Item = &ToastingState> {

@@ -9,10 +9,8 @@ use bytesize::ByteSize;
 use sottomano_bottom_end_zone::{
     BottomEndMessage,
     virtualization_menu::{
-        menu_routing::VirtualizationMenuMessage,
-        nspawn_containers_group::{
-            NspawnContainersMessage, nspawn_container_row::NspawnContainerMessage,
-        },
+        guest_switches::GuestSwitchDelivery, menu_routing::VirtualizationMenuMessage,
+        nspawn_containers_group::NspawnContainersMessage,
     },
 };
 use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
@@ -21,6 +19,7 @@ use sottomano_panel_nodes::{
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock, indicator_group_key::IndicatorGroupFamily,
+    indicator_keys::guest_indicators::GuestName,
 };
 use sottomano_system_ids::ProcessId;
 use sottomano_system_readings::{
@@ -79,12 +78,10 @@ fn stopped_backup_container() -> NspawnContainer {
 }
 
 fn switch_activity(machine_name: &str, activity: UnitActivity) -> NspawnContainersMessage {
-    NspawnContainersMessage::Container(
-        machine_name.to_owned(),
-        NspawnContainerMessage::Switch(UnitSwitchMessage::ActiveState(Ok(UnitActiveState {
-            activity,
-        }))),
-    )
+    NspawnContainersMessage::Switch(GuestSwitchDelivery {
+        guest_name: GuestName::from(machine_name.to_owned()),
+        message: UnitSwitchMessage::ActiveState(Ok(UnitActiveState { activity })),
+    })
 }
 
 #[must_use]
