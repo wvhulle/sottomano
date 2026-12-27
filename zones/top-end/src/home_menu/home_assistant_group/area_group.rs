@@ -26,7 +26,7 @@ use sottomano_system_readings::home_assistant_entities::{
 };
 use sottomano_toml_config::Config;
 
-use super::entity_row::{EntityRowMessage, entity_indicator};
+use super::entity_row::{EntityRow, EntityRowMessage};
 
 const UNPLACED_AREA_KEY: &str = "unplaced";
 const UNPLACED_AREA_TITLE: &str = "No area";
@@ -86,6 +86,10 @@ impl PanelNode for AreaGroup {
     type ChildMessage = EntityRowMessage;
     type ChildInput<'parent> = AreaInput<'parent>;
     type Message = AreaMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = String> {
+        self.indicators.entries.keys().cloned()
+    }
 }
 
 impl Display for AreaGroup {
@@ -132,7 +136,7 @@ impl AreaGroup {
             self.indicators.renew_quiet(
                 &self.state,
                 entity.entity_id.clone(),
-                entity_indicator(entity.clone()),
+                EntityRow::from(entity.clone()),
             );
         });
         self.indicators.all_readings_changed(input, config, clock)

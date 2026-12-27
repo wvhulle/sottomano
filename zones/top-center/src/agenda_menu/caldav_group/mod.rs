@@ -40,7 +40,7 @@ use sottomano_toml_config::{
     secrets::StoredSecret,
 };
 
-use self::{open_tasks::open_tasks_indicator, upcoming_events::upcoming_events_indicator};
+use self::{open_tasks::OpenTasks, upcoming_events::UpcomingEvents};
 
 mod open_tasks;
 pub mod upcoming_events;
@@ -97,6 +97,10 @@ impl PanelNode for CaldavGroup {
     type ChildMessage = Infallible;
     type ChildInput<'parent> = CaldavInput<'parent>;
     type Message = CaldavMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = CaldavIndicatorKey> {
+        self.indicators.entries.keys().cloned()
+    }
 }
 
 impl Display for CaldavGroup {
@@ -118,13 +122,9 @@ impl CaldavGroup {
                 .quiet(
                     &state,
                     CaldavIndicatorKey::UpcomingEvents,
-                    upcoming_events_indicator(),
+                    UpcomingEvents::default(),
                 )
-                .quiet(
-                    &state,
-                    CaldavIndicatorKey::OpenTasks,
-                    open_tasks_indicator(),
-                ),
+                .quiet(&state, CaldavIndicatorKey::OpenTasks, OpenTasks::default()),
             state,
         }
     }

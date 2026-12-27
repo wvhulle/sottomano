@@ -2,13 +2,14 @@ use std::{
     collections::BTreeMap,
     convert::Infallible,
     fmt::{self, Display, Formatter},
+    ops::Index,
 };
 
 use corredo::{popovers::ControlledValue, theming::text_color};
 use iced::{Element, widget::Space};
 use situo_location_proxy::{FixOrigin, GeoCoordinates, LocationUpdate, NearestPlace};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    IndexedIndicator, IndicatorNode, IndicatorState, NodeValue, Presence, PressStates, SectionNode,
+    IndicatorNode, IndicatorState, NodeValue, Presence, SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -128,26 +129,28 @@ fn map_rows(position: GeoCoordinates) -> [LabeledValue; 2] {
     })
 }
 
-pub struct PlaceFix;
+pub struct PlaceFix {
+    pub sections: BTreeMap<PlaceFixSection, SectionNode<PlaceFix>>,
+}
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum PlaceFixSection {
     Place,
 }
 
-pub fn place_fix_indicator() -> IndexedIndicator<PlaceFix, PlaceFixSection, ()> {
-    IndexedIndicator {
-        node: PlaceFix,
-        sections: BTreeMap::from([(
-            PlaceFixSection::Place,
-            SectionNode::<PlaceFix>::listed(
-                LocationUpdateSource::NAME,
-                |_node, input, _config, _clock| {
-                    input.section(|fix| SectionBody::from(&PlaceIndicator { location: fix }))
-                },
-            ),
-        )]),
-        press_states: PressStates::default(),
+impl Default for PlaceFix {
+    fn default() -> Self {
+        Self {
+            sections: BTreeMap::from([(
+                PlaceFixSection::Place,
+                SectionNode::<PlaceFix>::listed(
+                    LocationUpdateSource::NAME,
+                    |_node, input, _config, _clock| {
+                        input.section(|fix| SectionBody::from(&PlaceIndicator { location: fix }))
+                    },
+                ),
+            )]),
+        }
     }
 }
 
@@ -157,9 +160,27 @@ impl Display for PlaceFix {
     }
 }
 
-impl IndicatorNode for PlaceFix {
-    type Group = LocationGroup;
+impl Index<PlaceFixSection> for PlaceFix {
+    type Output = SectionNode<PlaceFix>;
 
+    fn index(&self, section: PlaceFixSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for PlaceFix {
+    type ChildKey = PlaceFixSection;
+    type Child = SectionNode<PlaceFix>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = &'parent LatestSourceValue<LocationUpdateSource>;
+    type Message = Infallible;
+
+    fn child_keys(&self) -> impl Iterator<Item = PlaceFixSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<LocationGroup> for PlaceFix {
     fn presence(&self, input: &LatestSourceValue<LocationUpdateSource>) -> Presence {
         NodeValue::from(input)
             .unlisted_while_missing()

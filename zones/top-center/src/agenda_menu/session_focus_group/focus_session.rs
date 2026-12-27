@@ -1,6 +1,8 @@
 use std::{
     collections::BTreeMap,
+    convert::Infallible,
     fmt::{self, Display, Formatter},
+    ops::Index,
 };
 
 use chrono::{DateTime, Locale, TimeDelta, Utc};
@@ -10,8 +12,8 @@ use maud::Markup;
 use sottomano_panel_nodes::group_indicators::{
     indicator_alert::{NodeAlert, ToastSource},
     node_tree::{
-        ChildEvent, ChildState, IndexedIndicator, IndicatorNode, IndicatorState, NodeAction,
-        Presence, PressStates, SectionNode,
+        ChildEvent, ChildState, IndicatorNode, IndicatorState, NodeAction, Presence, SectionNode,
+        panel_node::PanelNode,
     },
 };
 use sottomano_surfaces::{
@@ -243,7 +245,9 @@ impl SessionFocusState {
     }
 }
 
-pub struct FocusSessionRun;
+pub struct FocusSessionRun {
+    pub sections: BTreeMap<FocusSessionRunSection, SectionNode<FocusSessionRun>>,
+}
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum FocusSessionRunSection {
@@ -251,53 +255,53 @@ pub enum FocusSessionRunSection {
     SessionAlerts,
 }
 
-pub fn focus_session_indicator() -> IndexedIndicator<FocusSessionRun, FocusSessionRunSection, ()> {
-    IndexedIndicator {
-        node: FocusSessionRun,
-        sections: BTreeMap::from([
-            (
-                FocusSessionRunSection::CurrentSession,
-                SectionNode::<FocusSessionRun> {
-                    title: CURRENT_SESSION_TITLE,
-                    presence: |_node, input| match input
-                        .focus_session
-                        .current_session_body(input.now)
-                    {
-                        Some(_) => Presence::Listed,
-                        None => Presence::Unlisted,
-                    },
-                    draw: |_node, input, config, clock| {
-                        Section::shell(
-                            CURRENT_SESSION_TITLE,
-                            &input.focus_session,
-                            config,
-                            clock,
-                            |session, _config, clock| {
-                                session
-                                    .current_session_body(clock.utc())
-                                    .expect("the session is listed only while it has rows")
-                            },
-                        )
-                    },
-                },
-            ),
-            (
-                FocusSessionRunSection::SessionAlerts,
-                SectionNode::<FocusSessionRun>::listed(
-                    SESSION_ALERTS_TITLE,
-                    |_node, input, config, clock| {
-                        Section::shell(
-                            SESSION_ALERTS_TITLE,
-                            &input.focus_session,
-                            config,
-                            clock,
-                            |session, _config, _clock| session.session_alerts(),
-                        )
+impl Default for FocusSessionRun {
+    fn default() -> Self {
+        Self {
+            sections: BTreeMap::from([
+                (
+                    FocusSessionRunSection::CurrentSession,
+                    SectionNode::<FocusSessionRun> {
+                        title: CURRENT_SESSION_TITLE,
+                        presence: |_node, input| match input
+                            .focus_session
+                            .current_session_body(input.now)
+                        {
+                            Some(_) => Presence::Listed,
+                            None => Presence::Unlisted,
+                        },
+                        draw: |_node, input, config, clock| {
+                            Section::shell(
+                                CURRENT_SESSION_TITLE,
+                                &input.focus_session,
+                                config,
+                                clock,
+                                |session, _config, clock| {
+                                    session
+                                        .current_session_body(clock.utc())
+                                        .expect("the session is listed only while it has rows")
+                                },
+                            )
+                        },
                     },
                 ),
-            ),
-        ]),
-        press_states: PressStates::default(),
+                (
+                    FocusSessionRunSection::SessionAlerts,
+                    SectionNode::<FocusSessionRun>::listed(
+                        SESSION_ALERTS_TITLE,
+                        |_node, input, config, clock| {
+                            Section::shell(
+                                SESSION_ALERTS_TITLE,
+                                &input.focus_session,
+                                config,
+                                clock,
+                                |session, _config, _clock| session.session_alerts(),
+                            )
+                        },
+                    ),
+                ),
+            ]),
+        }
     }
 }
 
@@ -307,9 +311,27 @@ impl Display for FocusSessionRun {
     }
 }
 
-impl IndicatorNode for FocusSessionRun {
-    type Group = SessionFocusGroup;
+impl Index<FocusSessionRunSection> for FocusSessionRun {
+    type Output = SectionNode<FocusSessionRun>;
 
+    fn index(&self, section: FocusSessionRunSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for FocusSessionRun {
+    type ChildKey = FocusSessionRunSection;
+    type Child = SectionNode<FocusSessionRun>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = SessionFocusInput<'parent>;
+    type Message = FocusIndicatorMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = FocusSessionRunSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<SessionFocusGroup> for FocusSessionRun {
     fn presence(&self, _input: SessionFocusInput<'_>) -> Presence {
         Presence::Unlisted
     }

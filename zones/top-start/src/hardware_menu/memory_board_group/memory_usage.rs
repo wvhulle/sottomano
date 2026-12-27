@@ -1,7 +1,9 @@
 use std::{
     collections::BTreeMap,
+    convert::Infallible,
     fmt::{self, Display, Formatter},
     num::NonZeroUsize,
+    ops::Index,
 };
 
 use bytesize::ByteSize;
@@ -12,8 +14,8 @@ use sottomano_panel_nodes::group_indicators::{
     gauge::{Gauge, percent_fill, percent_text},
     indicator_alert::NodeAlert,
     node_tree::{
-        ChildEvent, ChildState, IndexedIndicator, IndicatorNode, IndicatorState, Liveness,
-        NodeAction, NodeValue, PressStates, SectionNode,
+        ChildEvent, ChildState, IndicatorNode, IndicatorState, Liveness, NodeAction, NodeValue,
+        SectionNode, panel_node::PanelNode,
     },
 };
 use sottomano_surfaces::{
@@ -113,10 +115,10 @@ fn usage_look(memory: &Memory, config: &Config) -> StatusLook {
     }
 }
 
-#[derive(Default)]
 pub struct MemoryUsage {
     pub memory: LatestSourceValue<MemorySource>,
     pub memory_processes: LatestSourceValue<MemoryProcessesSource>,
+    pub sections: BTreeMap<MemoryUsageSection, SectionNode<MemoryUsage>>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -125,33 +127,35 @@ pub enum MemoryUsageSection {
     Processes,
 }
 
-pub fn memory_usage_indicator() -> IndexedIndicator<MemoryUsage, MemoryUsageSection, ()> {
-    IndexedIndicator {
-        node: MemoryUsage::default(),
-        sections: BTreeMap::from([
-            (
-                MemoryUsageSection::Usage,
-                SectionNode::<MemoryUsage>::listed(
-                    MemorySource::NAME,
-                    |node, _input, _config, _clock| node.memory.section(memory_section),
+impl Default for MemoryUsage {
+    fn default() -> Self {
+        Self {
+            memory: LatestSourceValue::default(),
+            memory_processes: LatestSourceValue::default(),
+            sections: BTreeMap::from([
+                (
+                    MemoryUsageSection::Usage,
+                    SectionNode::<MemoryUsage>::listed(
+                        MemorySource::NAME,
+                        |node, _input, _config, _clock| node.memory.section(memory_section),
+                    ),
                 ),
-            ),
-            (
-                MemoryUsageSection::Processes,
-                SectionNode::<MemoryUsage>::listed(
-                    MemoryProcessesSource::NAME,
-                    |node, _input, config, _clock| {
-                        node.memory_processes.section(|memory_processes| {
-                            memory_processes_section(
-                                memory_processes,
-                                config.hover_cards.maximum_table_rows,
-                            )
-                        })
-                    },
+                (
+                    MemoryUsageSection::Processes,
+                    SectionNode::<MemoryUsage>::listed(
+                        MemoryProcessesSource::NAME,
+                        |node, _input, config, _clock| {
+                            node.memory_processes.section(|memory_processes| {
+                                memory_processes_section(
+                                    memory_processes,
+                                    config.hover_cards.maximum_table_rows,
+                                )
+                            })
+                        },
+                    ),
                 ),
-            ),
-        ]),
-        press_states: PressStates::default(),
+            ]),
+        }
     }
 }
 
@@ -161,9 +165,27 @@ impl Display for MemoryUsage {
     }
 }
 
-impl IndicatorNode for MemoryUsage {
-    type Group = MemoryBoardGroup;
+impl Index<MemoryUsageSection> for MemoryUsage {
+    type Output = SectionNode<MemoryUsage>;
 
+    fn index(&self, section: MemoryUsageSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for MemoryUsage {
+    type ChildKey = MemoryUsageSection;
+    type Child = SectionNode<MemoryUsage>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = MemoryInput<'parent>;
+    type Message = MemoryIndicatorMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = MemoryUsageSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<MemoryBoardGroup> for MemoryUsage {
     fn icon<'node>(
         &'node self,
         _input: MemoryInput<'node>,

@@ -1,6 +1,8 @@
 use std::{
     collections::BTreeMap,
+    convert::Infallible,
     fmt::{self, Display, Formatter},
+    ops::Index,
 };
 
 use corredo::{popovers::ControlledValue, theming::text_color};
@@ -8,8 +10,8 @@ use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::{
     gauge::Gauge,
     node_tree::{
-        ChildEvent, ChildState, IndexedIndicator, IndicatorNode, IndicatorState, Liveness,
-        NodeAction, PressStates, SectionNode,
+        ChildEvent, ChildState, IndicatorNode, IndicatorState, Liveness, NodeAction, SectionNode,
+        panel_node::PanelNode,
     },
 };
 use sottomano_surfaces::{
@@ -110,10 +112,10 @@ impl From<&GpuMemory> for GpuMemoryKind {
     }
 }
 
-#[derive(Default)]
 pub struct GpuMemoryUse {
     pub memory_kind: GpuMemoryKind,
     pub processes: LatestSourceValue<GpuProcessesSource>,
+    pub sections: BTreeMap<GpuMemoryUseSection, SectionNode<GpuMemoryUse>>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -122,30 +124,34 @@ pub enum GpuMemoryUseSection {
     Processes,
 }
 
-pub fn gpu_memory_use_indicator() -> IndexedIndicator<GpuMemoryUse, GpuMemoryUseSection, ()> {
-    IndexedIndicator {
-        node: GpuMemoryUse::default(),
-        sections: BTreeMap::from([
-            (
-                GpuMemoryUseSection::Usage,
-                SectionNode::<GpuMemoryUse>::listed(
-                    GpuSnapshotSource::NAME,
-                    |_node, input, _config, _clock| {
-                        input.device.snapshot_section(|gpu_snapshot| {
-                            gpu_memory_section(&gpu_snapshot.memory)
-                        })
-                    },
+impl Default for GpuMemoryUse {
+    fn default() -> Self {
+        Self {
+            memory_kind: GpuMemoryKind::default(),
+            processes: LatestSourceValue::default(),
+            sections: BTreeMap::from([
+                (
+                    GpuMemoryUseSection::Usage,
+                    SectionNode::<GpuMemoryUse>::listed(
+                        GpuSnapshotSource::NAME,
+                        |_node, input, _config, _clock| {
+                            input.device.snapshot_section(|gpu_snapshot| {
+                                gpu_memory_section(&gpu_snapshot.memory)
+                            })
+                        },
+                    ),
                 ),
-            ),
-            (
-                GpuMemoryUseSection::Processes,
-                SectionNode::<GpuMemoryUse>::listed(
-                    GpuProcessesSource::NAME,
-                    |node, _input, _config, _clock| node.processes.section(gpu_processes_section),
+                (
+                    GpuMemoryUseSection::Processes,
+                    SectionNode::<GpuMemoryUse>::listed(
+                        GpuProcessesSource::NAME,
+                        |node, _input, _config, _clock| {
+                            node.processes.section(gpu_processes_section)
+                        },
+                    ),
                 ),
-            ),
-        ]),
-        press_states: PressStates::default(),
+            ]),
+        }
     }
 }
 
@@ -158,9 +164,27 @@ impl Display for GpuMemoryUse {
     }
 }
 
-impl IndicatorNode for GpuMemoryUse {
-    type Group = GpuCard;
+impl Index<GpuMemoryUseSection> for GpuMemoryUse {
+    type Output = SectionNode<GpuMemoryUse>;
 
+    fn index(&self, section: GpuMemoryUseSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for GpuMemoryUse {
+    type ChildKey = GpuMemoryUseSection;
+    type Child = SectionNode<GpuMemoryUse>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = GpuInput<'parent>;
+    type Message = GpuIndicatorMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = GpuMemoryUseSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<GpuCard> for GpuMemoryUse {
     fn icon<'node>(
         &'node self,
         _input: GpuInput<'node>,

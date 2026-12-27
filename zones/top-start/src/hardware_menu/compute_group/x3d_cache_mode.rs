@@ -1,15 +1,21 @@
 use std::{
     collections::BTreeMap,
+    convert::Infallible,
     fmt::{self, Display, Formatter},
+    ops::Index,
 };
 
-use corredo::{popovers::ControlledValue, press_actions::MouseGesture, theming::text_color};
+use corredo::{
+    popovers::ControlledValue,
+    press_actions::{MouseGesture, PressAction},
+    theming::text_color,
+};
 use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{
-        ChildEvent, ChildState, GestureResponse, IndexedIndicator, IndicatorNode, IndicatorState,
-        Liveness, NodeAction, NodeValue, PowerGlyph, PressNode, PressOffer, PressStates,
-        SectionNode,
+        ChildEvent, ChildState, GestureResponse, IndicatorNode, IndicatorState, Liveness,
+        NodeAction, NodeGestures, NodeValue, PowerGlyph, PressNode, PressOffer, PressStates,
+        SectionNode, panel_node::PanelNode,
     },
     toggle_control::{ToggleControl, ToggleMessage, ToggleableSource},
 };
@@ -101,9 +107,10 @@ fn chiplet_roles_section(roles: &ChipletRoles) -> SectionBody {
     }
 }
 
-#[derive(Default)]
 pub struct X3dCacheMode {
     pub preference: ToggleControl<X3dCachePreferenceSource>,
+    pub sections: BTreeMap<X3dCacheModeSection, SectionNode<X3dCacheMode>>,
+    pub press_states: PressStates<X3dCacheMode, X3dCachePreference>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -123,33 +130,34 @@ fn preference_press(preference: X3dCachePreference) -> PressNode<X3dCacheMode, X
     }
 }
 
-pub fn x3d_cache_mode_indicator()
--> IndexedIndicator<X3dCacheMode, X3dCacheModeSection, X3dCachePreference> {
-    IndexedIndicator {
-        node: X3dCacheMode::default(),
-        sections: BTreeMap::from([
-            (
-                X3dCacheModeSection::Preference,
-                SectionNode::<X3dCacheMode>::listed(
-                    X3dCachePreferenceSource::NAME,
-                    X3dCacheMode::preference_section,
+impl Default for X3dCacheMode {
+    fn default() -> Self {
+        Self {
+            preference: ToggleControl::default(),
+            sections: BTreeMap::from([
+                (
+                    X3dCacheModeSection::Preference,
+                    SectionNode::<X3dCacheMode>::listed(
+                        X3dCachePreferenceSource::NAME,
+                        X3dCacheMode::preference_section,
+                    ),
                 ),
-            ),
-            (
-                X3dCacheModeSection::ChipletRoles,
-                SectionNode::<X3dCacheMode>::listed("Chiplet roles", drawn_roles_section),
-            ),
-        ]),
-        press_states: PressStates {
-            current: |node, _input| match node.preference.sample.get() {
-                Some(preference) => PressOffer::Offered(*preference),
-                None => PressOffer::Unoffered,
+                (
+                    X3dCacheModeSection::ChipletRoles,
+                    SectionNode::<X3dCacheMode>::listed("Chiplet roles", drawn_roles_section),
+                ),
+            ]),
+            press_states: PressStates {
+                current: |node, _input| match node.preference.sample.get() {
+                    Some(preference) => PressOffer::Offered(*preference),
+                    None => PressOffer::Unoffered,
+                },
+                presses: BTreeMap::from(
+                    [X3dCachePreference::Cache, X3dCachePreference::Frequency]
+                        .map(|preference| (preference, vec![preference_press(preference)])),
+                ),
             },
-            presses: BTreeMap::from(
-                [X3dCachePreference::Cache, X3dCachePreference::Frequency]
-                    .map(|preference| (preference, vec![preference_press(preference)])),
-            ),
-        },
+        }
     }
 }
 
@@ -182,9 +190,27 @@ fn drawn_roles_section(
         .section(|cpu_clock| chiplet_roles_section(&ChipletRoles::from(cpu_clock)))
 }
 
-impl IndicatorNode for X3dCacheMode {
-    type Group = ComputeGroup;
+impl Index<X3dCacheModeSection> for X3dCacheMode {
+    type Output = SectionNode<X3dCacheMode>;
 
+    fn index(&self, section: X3dCacheModeSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for X3dCacheMode {
+    type ChildKey = X3dCacheModeSection;
+    type Child = SectionNode<X3dCacheMode>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = ComputeInput<'parent>;
+    type Message = ComputeIndicatorMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = X3dCacheModeSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<ComputeGroup> for X3dCacheMode {
     fn icon<'node>(
         &'node self,
         _input: ComputeInput<'node>,
@@ -257,5 +283,17 @@ impl IndicatorNode for X3dCacheMode {
                 })
             }
         }
+    }
+
+    fn gestures<'node>(
+        &'node self,
+        input: ComputeInput<'node>,
+        config: &'node Config,
+    ) -> NodeGestures<'node, ComputeIndicatorMessage> {
+        self.press_states.offered(self, input, config)
+    }
+
+    fn press_actions(&self) -> Vec<PressAction> {
+        self.press_states.press_actions()
     }
 }

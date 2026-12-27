@@ -1,15 +1,15 @@
 use std::{
     collections::BTreeMap,
+    convert::Infallible,
     fmt::{self, Display, Formatter},
+    ops::Index,
 };
 
 use corredo::popovers::ControlledValue;
 use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::{
     indicator_drawing::{ReadoutBadge, badged},
-    node_tree::{
-        IndexedIndicator, IndicatorNode, IndicatorState, Presence, PressStates, SectionNode,
-    },
+    node_tree::{IndicatorNode, IndicatorState, Presence, SectionNode, panel_node::PanelNode},
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -51,38 +51,38 @@ fn held_notifications_body(
     )]))
 }
 
-pub struct PendingNotifications;
+pub struct PendingNotifications {
+    pub sections: BTreeMap<PendingNotificationsSection, SectionNode<PendingNotifications>>,
+}
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum PendingNotificationsSection {
     Counts,
 }
 
-#[must_use]
-pub fn pending_notifications_indicator()
--> IndexedIndicator<PendingNotifications, PendingNotificationsSection, ()> {
-    IndexedIndicator {
-        node: PendingNotifications,
-        sections: BTreeMap::from([(
-            PendingNotificationsSection::Counts,
-            SectionNode::<PendingNotifications> {
-                title: "Counts",
-                presence: |_node, input| match input.status.held {
-                    0 => Presence::Unlisted,
-                    _ => Presence::Listed,
+impl Default for PendingNotifications {
+    fn default() -> Self {
+        Self {
+            sections: BTreeMap::from([(
+                PendingNotificationsSection::Counts,
+                SectionNode::<PendingNotifications> {
+                    title: "Counts",
+                    presence: |_node, input| match input.status.held {
+                        0 => Presence::Unlisted,
+                        _ => Presence::Listed,
+                    },
+                    draw: |_node, input, config, clock| {
+                        Section::shell(
+                            "Counts",
+                            &input.status,
+                            config,
+                            clock,
+                            held_notifications_body,
+                        )
+                    },
                 },
-                draw: |_node, input, config, clock| {
-                    Section::shell(
-                        "Counts",
-                        &input.status,
-                        config,
-                        clock,
-                        held_notifications_body,
-                    )
-                },
-            },
-        )]),
-        press_states: PressStates::default(),
+            )]),
+        }
     }
 }
 
@@ -92,9 +92,27 @@ impl Display for PendingNotifications {
     }
 }
 
-impl IndicatorNode for PendingNotifications {
-    type Group = NotificationGroup;
+impl Index<PendingNotificationsSection> for PendingNotifications {
+    type Output = SectionNode<PendingNotifications>;
 
+    fn index(&self, section: PendingNotificationsSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for PendingNotifications {
+    type ChildKey = PendingNotificationsSection;
+    type Child = SectionNode<PendingNotifications>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = NotificationInput<'parent>;
+    type Message = NotificationIndicatorMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = PendingNotificationsSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<NotificationGroup> for PendingNotifications {
     fn icon<'node>(
         &'node self,
         input: NotificationInput<'node>,

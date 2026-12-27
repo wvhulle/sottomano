@@ -1,12 +1,14 @@
 use std::{
     collections::BTreeMap,
+    convert::Infallible,
     fmt::{self, Display, Formatter},
+    ops::Index,
 };
 
 use corredo::theming::text_color;
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    IndexedIndicator, IndicatorNode, IndicatorState, Presence, PressStates, SectionNode,
+    IndicatorNode, IndicatorState, Presence, SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -25,34 +27,37 @@ use sottomano_toml_config::Config;
 use super::wifi_adapter::{WifiAdapterGroup, WifiAdapterInput, WifiIndicatorMessage};
 use crate::network_menu::interface_address_sections::{InterfaceDnsIndicator, dns_server_section};
 
-pub struct AdapterDns;
+pub struct AdapterDns {
+    pub sections: BTreeMap<AdapterDnsSection, SectionNode<AdapterDns>>,
+}
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum AdapterDnsSection {
     Servers,
 }
 
-pub fn adapter_dns_indicator() -> IndexedIndicator<AdapterDns, AdapterDnsSection, ()> {
-    IndexedIndicator {
-        node: AdapterDns,
-        sections: BTreeMap::from([(
-            AdapterDnsSection::Servers,
-            SectionNode::<AdapterDns>::listed(
-                WifiDetailsSource::NAME,
-                |_node, input, _config, _clock| {
-                    input.adapter_detail_section(|details| {
-                        let AdapterAddressing::Addressed(addressing) = &details.addressing else {
-                            return SectionBody {
-                                caption: Caption::Uncaptioned,
-                                content: SectionContent::Paragraph("the link is down".into()),
+impl Default for AdapterDns {
+    fn default() -> Self {
+        Self {
+            sections: BTreeMap::from([(
+                AdapterDnsSection::Servers,
+                SectionNode::<AdapterDns>::listed(
+                    WifiDetailsSource::NAME,
+                    |_node, input, _config, _clock| {
+                        input.adapter_detail_section(|details| {
+                            let AdapterAddressing::Addressed(addressing) = &details.addressing
+                            else {
+                                return SectionBody {
+                                    caption: Caption::Uncaptioned,
+                                    content: SectionContent::Paragraph("the link is down".into()),
+                                };
                             };
-                        };
-                        dns_server_section(&addressing.dns)
-                    })
-                },
-            ),
-        )]),
-        press_states: PressStates::default(),
+                            dns_server_section(&addressing.dns)
+                        })
+                    },
+                ),
+            )]),
+        }
     }
 }
 
@@ -62,9 +67,27 @@ impl Display for AdapterDns {
     }
 }
 
-impl IndicatorNode for AdapterDns {
-    type Group = WifiAdapterGroup;
+impl Index<AdapterDnsSection> for AdapterDns {
+    type Output = SectionNode<AdapterDns>;
 
+    fn index(&self, section: AdapterDnsSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for AdapterDns {
+    type ChildKey = AdapterDnsSection;
+    type Child = SectionNode<AdapterDns>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = WifiAdapterInput<'parent>;
+    type Message = WifiIndicatorMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = AdapterDnsSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<WifiAdapterGroup> for AdapterDns {
     fn presence(&self, input: WifiAdapterInput<'_>) -> Presence {
         match input.adapter.link_state {
             LinkPhase::Up => Presence::Listed,

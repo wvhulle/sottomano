@@ -1,13 +1,14 @@
 use std::{
     collections::BTreeMap,
+    convert::Infallible,
     fmt::{self, Display, Formatter},
+    ops::Index,
 };
 
 use corredo::{popovers::ControlledValue, theming::text_color};
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    IndexedIndicator, IndicatorNode, IndicatorState, NodeStateMessage, Presence, PressStates,
-    SectionNode,
+    IndicatorNode, IndicatorState, NodeStateMessage, Presence, SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -39,27 +40,28 @@ fn snapshot_deletion_section() -> SectionBody {
     ]))
 }
 
-pub struct SnapshotDeletionState;
+pub struct SnapshotDeletionState {
+    pub sections: BTreeMap<SnapshotDeletionSection, SectionNode<SnapshotDeletionState>>,
+}
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum SnapshotDeletionSection {
     Progress,
 }
 
-pub fn snapshot_deletion_indicator()
--> IndexedIndicator<SnapshotDeletionState, SnapshotDeletionSection, ()> {
-    IndexedIndicator {
-        node: SnapshotDeletionState,
-        sections: BTreeMap::from([(
-            SnapshotDeletionSection::Progress,
-            SectionNode::<SnapshotDeletionState>::listed(
-                FilesystemUsageSource::NAME,
-                |_node, input, _config, _clock| {
-                    input.usage.section(|_| snapshot_deletion_section())
-                },
-            ),
-        )]),
-        press_states: PressStates::default(),
+impl Default for SnapshotDeletionState {
+    fn default() -> Self {
+        Self {
+            sections: BTreeMap::from([(
+                SnapshotDeletionSection::Progress,
+                SectionNode::<SnapshotDeletionState>::listed(
+                    FilesystemUsageSource::NAME,
+                    |_node, input, _config, _clock| {
+                        input.usage.section(|_| snapshot_deletion_section())
+                    },
+                ),
+            )]),
+        }
     }
 }
 
@@ -69,9 +71,27 @@ impl Display for SnapshotDeletionState {
     }
 }
 
-impl IndicatorNode for SnapshotDeletionState {
-    type Group = FilesystemCard;
+impl Index<SnapshotDeletionSection> for SnapshotDeletionState {
+    type Output = SectionNode<SnapshotDeletionState>;
 
+    fn index(&self, section: SnapshotDeletionSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for SnapshotDeletionState {
+    type ChildKey = SnapshotDeletionSection;
+    type Child = SectionNode<SnapshotDeletionState>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = FilesystemInput<'parent>;
+    type Message = NodeStateMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = SnapshotDeletionSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<FilesystemCard> for SnapshotDeletionState {
     fn presence(&self, input: FilesystemInput<'_>) -> Presence {
         match input.usage.get().map(|usage| &usage.filesystem) {
             Some(Filesystem::Bcachefs(space))

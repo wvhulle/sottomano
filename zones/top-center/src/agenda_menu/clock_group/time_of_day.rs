@@ -3,6 +3,7 @@ use std::{
     convert::Infallible,
     fmt::{self, Display, Formatter},
     future::{Future, ready},
+    ops::Index,
     time::Duration,
 };
 
@@ -12,8 +13,8 @@ use iced::{Element, Subscription, futures::Stream};
 use sottomano_panel_nodes::group_indicators::{
     indicator_controls::IndicatorPinning,
     node_tree::{
-        ChildEvent, ChildState, IndexedIndicator, IndicatorNode, IndicatorState, Liveness,
-        NodeAction, NodeValue, PressStates, SectionNode,
+        ChildEvent, ChildState, IndicatorNode, IndicatorState, Liveness, NodeAction, NodeValue,
+        SectionNode, panel_node::PanelNode,
     },
 };
 use sottomano_surfaces::{
@@ -104,6 +105,7 @@ pub(super) fn local_time_pinning(config: &Config) -> IndicatorPinning {
 
 pub struct TimeOfDay {
     pub time: LatestSourceValue<LocalTimeSource>,
+    pub sections: BTreeMap<TimeOfDaySection, SectionNode<TimeOfDay>>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -111,22 +113,20 @@ pub enum TimeOfDaySection {
     Reading,
 }
 
-#[must_use]
-pub fn time_of_day_indicator() -> IndexedIndicator<TimeOfDay, TimeOfDaySection, ()> {
-    IndexedIndicator {
-        node: TimeOfDay {
+impl Default for TimeOfDay {
+    fn default() -> Self {
+        Self {
             time: LatestSourceValue::default(),
-        },
-        sections: BTreeMap::from([(
-            TimeOfDaySection::Reading,
-            SectionNode::<TimeOfDay>::listed(
-                LocalTimeSource::NAME,
-                |node, _input, _config, _clock| {
-                    node.time.section(|reading| SectionBody::from(reading))
-                },
-            ),
-        )]),
-        press_states: PressStates::default(),
+            sections: BTreeMap::from([(
+                TimeOfDaySection::Reading,
+                SectionNode::<TimeOfDay>::listed(
+                    LocalTimeSource::NAME,
+                    |node, _input, _config, _clock| {
+                        node.time.section(|reading| SectionBody::from(reading))
+                    },
+                ),
+            )]),
+        }
     }
 }
 
@@ -136,9 +136,27 @@ impl Display for TimeOfDay {
     }
 }
 
-impl IndicatorNode for TimeOfDay {
-    type Group = ClockGroup;
+impl Index<TimeOfDaySection> for TimeOfDay {
+    type Output = SectionNode<TimeOfDay>;
 
+    fn index(&self, section: TimeOfDaySection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for TimeOfDay {
+    type ChildKey = TimeOfDaySection;
+    type Child = SectionNode<TimeOfDay>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = ();
+    type Message = ClockIndicatorMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = TimeOfDaySection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<ClockGroup> for TimeOfDay {
     fn icon<'node>(
         &'node self,
         _input: (),

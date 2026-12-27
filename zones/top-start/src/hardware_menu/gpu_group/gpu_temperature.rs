@@ -1,6 +1,8 @@
 use std::{
     collections::BTreeMap,
+    convert::Infallible,
     fmt::{self, Display, Formatter},
+    ops::Index,
 };
 
 use corredo::popovers::ControlledValue;
@@ -9,8 +11,8 @@ use maud::html;
 use sottomano_panel_nodes::group_indicators::{
     indicator_alert::NodeAlert,
     node_tree::{
-        ChildEvent, ChildState, IndexedIndicator, IndicatorNode, IndicatorState, NodeAction,
-        Presence, PressStates, SectionNode,
+        ChildEvent, ChildState, IndicatorNode, IndicatorState, NodeAction, Presence, SectionNode,
+        panel_node::PanelNode,
     },
 };
 use sottomano_surfaces::{
@@ -100,7 +102,9 @@ impl From<&GpuTemperatureLabel> for SectionBody {
     }
 }
 
-pub struct GpuTemperature;
+pub struct GpuTemperature {
+    pub sections: BTreeMap<GpuTemperatureSection, SectionNode<GpuTemperature>>,
+}
 
 fn temperature_section(
     _node: &GpuTemperature,
@@ -127,14 +131,14 @@ pub enum GpuTemperatureSection {
     Temperature,
 }
 
-pub fn gpu_temperature_indicator() -> IndexedIndicator<GpuTemperature, GpuTemperatureSection, ()> {
-    IndexedIndicator {
-        node: GpuTemperature,
-        sections: BTreeMap::from([(
-            GpuTemperatureSection::Temperature,
-            SectionNode::<GpuTemperature>::listed(GpuSnapshotSource::NAME, temperature_section),
-        )]),
-        press_states: PressStates::default(),
+impl Default for GpuTemperature {
+    fn default() -> Self {
+        Self {
+            sections: BTreeMap::from([(
+                GpuTemperatureSection::Temperature,
+                SectionNode::<GpuTemperature>::listed(GpuSnapshotSource::NAME, temperature_section),
+            )]),
+        }
     }
 }
 
@@ -144,9 +148,27 @@ impl Display for GpuTemperature {
     }
 }
 
-impl IndicatorNode for GpuTemperature {
-    type Group = GpuCard;
+impl Index<GpuTemperatureSection> for GpuTemperature {
+    type Output = SectionNode<GpuTemperature>;
 
+    fn index(&self, section: GpuTemperatureSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for GpuTemperature {
+    type ChildKey = GpuTemperatureSection;
+    type Child = SectionNode<GpuTemperature>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = GpuInput<'parent>;
+    type Message = GpuIndicatorMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = GpuTemperatureSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<GpuCard> for GpuTemperature {
     fn presence(&self, input: GpuInput<'_>) -> Presence {
         match input.device.temperature_label() {
             Some(_) => Presence::Listed,

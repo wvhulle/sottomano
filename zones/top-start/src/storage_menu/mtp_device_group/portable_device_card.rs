@@ -28,8 +28,7 @@ use sottomano_system_readings::portable_media_devices::{
 use sottomano_toml_config::Config;
 
 use super::device_access::{
-    device_access_indicator, device_lock_indicator, storage_space_indicator, used_gauge,
-    whole_device_used_percent,
+    DeviceAccess, DeviceLock, StorageSpace, used_gauge, whole_device_used_percent,
 };
 
 pub struct PortableDeviceCard {
@@ -76,6 +75,10 @@ impl PanelNode for PortableDeviceCard {
     type ChildMessage = NodeStateMessage;
     type ChildInput<'parent> = PortableDeviceInput<'parent>;
     type Message = PortableDeviceMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = PortableDeviceIndicatorKey> {
+        self.indicators.entries.keys().cloned()
+    }
 }
 
 impl Display for PortableDeviceCard {
@@ -117,12 +120,12 @@ impl PortableDeviceCard {
             DeviceStorageAccess::Locked => self.indicators.renew_quiet(
                 &self.state,
                 PortableDeviceIndicatorKey::DeviceLock,
-                device_lock_indicator(),
+                DeviceLock::default(),
             ),
             DeviceStorageAccess::HeldByAnotherProgram => self.indicators.renew_quiet(
                 &self.state,
                 PortableDeviceIndicatorKey::DeviceAccess,
-                device_access_indicator(),
+                DeviceAccess::default(),
             ),
             DeviceStorageAccess::Unlocked(storages) => storages.iter().for_each(|storage| {
                 self.indicators.renew_quiet(
@@ -130,7 +133,7 @@ impl PortableDeviceCard {
                     PortableDeviceIndicatorKey::DeviceStorage {
                         description: storage.description.clone(),
                     },
-                    storage_space_indicator(storage.description.clone()),
+                    StorageSpace::new(storage.description.clone()),
                 );
             }),
         }

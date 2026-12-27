@@ -1,12 +1,14 @@
 use std::{
     collections::BTreeMap,
+    convert::Infallible,
     fmt::{self, Display, Formatter},
+    ops::Index,
 };
 
 use corredo::theming::text_color;
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    IndexedIndicator, IndicatorNode, IndicatorState, Presence, PressStates, SectionNode,
+    IndicatorNode, IndicatorState, Presence, SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -38,25 +40,27 @@ fn transferred_section(traffic: &BearerTraffic) -> SectionBody {
     }
 }
 
-pub struct ModemData;
+pub struct ModemData {
+    pub sections: BTreeMap<ModemDataSection, SectionNode<ModemData>>,
+}
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum ModemDataSection {
     Transferred,
 }
 
-pub fn modem_data_indicator() -> IndexedIndicator<ModemData, ModemDataSection, ()> {
-    IndexedIndicator {
-        node: ModemData,
-        sections: BTreeMap::from([(
-            ModemDataSection::Transferred,
-            SectionNode::<ModemData>::listed("Transferred", |_node, input, _config, _clock| {
-                input
-                    .discovery
-                    .section(|_| transferred_section(&input.modem.traffic))
-            }),
-        )]),
-        press_states: PressStates::default(),
+impl Default for ModemData {
+    fn default() -> Self {
+        Self {
+            sections: BTreeMap::from([(
+                ModemDataSection::Transferred,
+                SectionNode::<ModemData>::listed("Transferred", |_node, input, _config, _clock| {
+                    input
+                        .discovery
+                        .section(|_| transferred_section(&input.modem.traffic))
+                }),
+            )]),
+        }
     }
 }
 
@@ -66,9 +70,27 @@ impl Display for ModemData {
     }
 }
 
-impl IndicatorNode for ModemData {
-    type Group = MobileModemGroup;
+impl Index<ModemDataSection> for ModemData {
+    type Output = SectionNode<ModemData>;
 
+    fn index(&self, section: ModemDataSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for ModemData {
+    type ChildKey = ModemDataSection;
+    type Child = SectionNode<ModemData>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = MobileModemInput<'parent>;
+    type Message = ModemIndicatorMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = ModemDataSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<MobileModemGroup> for ModemData {
     fn presence(&self, input: MobileModemInput<'_>) -> Presence {
         match input.modem.traffic {
             BearerTraffic::Counted { .. } => Presence::Listed,

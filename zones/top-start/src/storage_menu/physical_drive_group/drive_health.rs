@@ -1,6 +1,8 @@
 use std::{
     collections::BTreeMap,
+    convert::Infallible,
     fmt::{self, Display, Formatter},
+    ops::Index,
 };
 
 use corredo::popovers::ControlledValue;
@@ -9,8 +11,8 @@ use maud::html;
 use sottomano_panel_nodes::group_indicators::{
     indicator_alert::NodeAlert,
     node_tree::{
-        ChildEvent, ChildState, IndexedIndicator, IndicatorNode, IndicatorState, Liveness,
-        NodeAction, NodeValue, Presence, PressStates, SectionNode,
+        ChildEvent, ChildState, IndicatorNode, IndicatorState, Liveness, NodeAction, NodeValue,
+        Presence, SectionNode, panel_node::PanelNode,
     },
 };
 use sottomano_surfaces::{
@@ -131,9 +133,9 @@ fn error_entries(errors: &DeviceErrors) -> Vec<LabeledValue> {
 
 const DRIVE_HEALTH_GLYPH: Phosphor = Phosphor::Thermometer(Weight::Regular);
 
-#[derive(Default)]
 pub struct DriveHealthState {
     pub health: LatestSourceValue<DriveHealthSource>,
+    pub sections: BTreeMap<DriveHealthSection, SectionNode<DriveHealthState>>,
 }
 
 fn hardware_presence(node: &DriveHealthState, _input: DriveInput<'_>) -> Presence {
@@ -150,43 +152,44 @@ pub enum DriveHealthSection {
     Hardware,
 }
 
-pub fn drive_health_indicator() -> IndexedIndicator<DriveHealthState, DriveHealthSection, ()> {
-    IndexedIndicator {
-        node: DriveHealthState::default(),
-        sections: BTreeMap::from([
-            (
-                DriveHealthSection::Health,
-                SectionNode::<DriveHealthState>::listed(
-                    DriveHealthSource::NAME,
-                    |node, _input, _config, _clock| node.health.section(drive_health_section),
+impl Default for DriveHealthState {
+    fn default() -> Self {
+        Self {
+            health: LatestSourceValue::default(),
+            sections: BTreeMap::from([
+                (
+                    DriveHealthSection::Health,
+                    SectionNode::<DriveHealthState>::listed(
+                        DriveHealthSource::NAME,
+                        |node, _input, _config, _clock| node.health.section(drive_health_section),
+                    ),
                 ),
-            ),
-            (
-                DriveHealthSection::IoErrors,
-                SectionNode::<DriveHealthState>::listed(
-                    "I/O errors",
-                    |node, _input, _config, _clock| {
-                        node.health
-                            .section(|health| io_errors_section(&DriveIoErrors::from(health)))
+                (
+                    DriveHealthSection::IoErrors,
+                    SectionNode::<DriveHealthState>::listed(
+                        "I/O errors",
+                        |node, _input, _config, _clock| {
+                            node.health
+                                .section(|health| io_errors_section(&DriveIoErrors::from(health)))
+                        },
+                    ),
+                ),
+                (
+                    DriveHealthSection::Hardware,
+                    SectionNode::<DriveHealthState> {
+                        title: "Hardware",
+                        presence: hardware_presence,
+                        draw: |node, _input, _config, _clock| {
+                            node.health.section(|health| {
+                                SectionBody::from(dictionary_table(
+                                    HardwareIdentity::from(health).identity_rows,
+                                ))
+                            })
+                        },
                     },
                 ),
-            ),
-            (
-                DriveHealthSection::Hardware,
-                SectionNode::<DriveHealthState> {
-                    title: "Hardware",
-                    presence: hardware_presence,
-                    draw: |node, _input, _config, _clock| {
-                        node.health.section(|health| {
-                            SectionBody::from(dictionary_table(
-                                HardwareIdentity::from(health).identity_rows,
-                            ))
-                        })
-                    },
-                },
-            ),
-        ]),
-        press_states: PressStates::default(),
+            ]),
+        }
     }
 }
 
@@ -196,9 +199,27 @@ impl Display for DriveHealthState {
     }
 }
 
-impl IndicatorNode for DriveHealthState {
-    type Group = DiskDriveCard;
+impl Index<DriveHealthSection> for DriveHealthState {
+    type Output = SectionNode<DriveHealthState>;
 
+    fn index(&self, section: DriveHealthSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for DriveHealthState {
+    type ChildKey = DriveHealthSection;
+    type Child = SectionNode<DriveHealthState>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = DriveInput<'parent>;
+    type Message = DriveIndicatorMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = DriveHealthSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<DiskDriveCard> for DriveHealthState {
     fn icon<'node>(
         &'node self,
         _input: DriveInput<'node>,

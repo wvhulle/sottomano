@@ -1,13 +1,15 @@
 use std::{
     collections::BTreeMap,
+    convert::Infallible,
     fmt::{self, Display, Formatter},
+    ops::Index,
 };
 
 use corredo::{popovers::ControlledValue, theming::text_color};
 use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    IndexedIndicator, IndicatorNode, IndicatorState, MissingCause, NodeValue, Presence,
-    PressStates, SectionNode,
+    IndicatorNode, IndicatorState, MissingCause, NodeValue, Presence, SectionNode,
+    panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -44,25 +46,28 @@ fn exit_node_count_section(exit_nodes: &TailscaleExitNodes) -> SectionBody {
     }
 }
 
-pub struct ExitNodesProblem;
+pub struct ExitNodesProblem {
+    pub sections: BTreeMap<ExitNodesProblemSection, SectionNode<ExitNodesProblem>>,
+}
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum ExitNodesProblemSection {
     ExitNodes,
 }
 
-pub fn exit_nodes_problem_indicator()
--> IndexedIndicator<ExitNodesProblem, ExitNodesProblemSection, ()> {
-    IndexedIndicator {
-        node: ExitNodesProblem,
-        sections: BTreeMap::from([(
-            ExitNodesProblemSection::ExitNodes,
-            SectionNode::<ExitNodesProblem>::listed(
-                TailscaleExitNodesSource::NAME,
-                |_node, input, _config, _clock| input.exit_nodes.section(exit_node_count_section),
-            ),
-        )]),
-        press_states: PressStates::default(),
+impl Default for ExitNodesProblem {
+    fn default() -> Self {
+        Self {
+            sections: BTreeMap::from([(
+                ExitNodesProblemSection::ExitNodes,
+                SectionNode::<ExitNodesProblem>::listed(
+                    TailscaleExitNodesSource::NAME,
+                    |_node, input, _config, _clock| {
+                        input.exit_nodes.section(exit_node_count_section)
+                    },
+                ),
+            )]),
+        }
     }
 }
 
@@ -72,9 +77,27 @@ impl Display for ExitNodesProblem {
     }
 }
 
-impl IndicatorNode for ExitNodesProblem {
-    type Group = TailnetGroup;
+impl Index<ExitNodesProblemSection> for ExitNodesProblem {
+    type Output = SectionNode<ExitNodesProblem>;
 
+    fn index(&self, section: ExitNodesProblemSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for ExitNodesProblem {
+    type ChildKey = ExitNodesProblemSection;
+    type Child = SectionNode<ExitNodesProblem>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = TailnetInput<'parent>;
+    type Message = TailnetIndicatorMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = ExitNodesProblemSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<TailnetGroup> for ExitNodesProblem {
     fn presence(&self, input: TailnetInput<'_>) -> Presence {
         match input.exit_nodes.failure() {
             Some(_read_failure) => Presence::Listed,

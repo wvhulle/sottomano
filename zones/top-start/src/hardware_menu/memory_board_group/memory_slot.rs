@@ -1,13 +1,15 @@
 use std::{
     collections::BTreeMap,
+    convert::Infallible,
     fmt::{self, Display, Formatter},
+    ops::Index,
 };
 
 use bytesize::ByteSize;
 use corredo::{popovers::ControlledValue, theming::text_color};
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    IndexedIndicator, IndicatorNode, IndicatorState, NodeValue, Presence, PressStates, SectionNode,
+    IndicatorNode, IndicatorState, NodeValue, Presence, SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -179,6 +181,7 @@ pub struct MemorySlot {
     pub name: NodeName,
     pub bank: MatchingModuleBank,
     pub board: SlotBoard,
+    pub sections: BTreeMap<MemorySlotSection, SectionNode<MemorySlot>>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -188,47 +191,49 @@ pub enum MemorySlotSection {
     Board,
 }
 
-pub fn memory_slot_indicator(
-    slot: MemorySlot,
-) -> IndexedIndicator<MemorySlot, MemorySlotSection, ()> {
-    IndexedIndicator {
-        node: slot,
-        sections: BTreeMap::from([
-            (
-                MemorySlotSection::Module,
-                SectionNode::<MemorySlot>::listed(
-                    HostHardwareSource::NAME,
-                    |node, input, _config, _clock| {
-                        input.hardware.section(|_| SectionBody::from(&node.bank))
+impl MemorySlot {
+    #[must_use]
+    pub fn new(name: NodeName, bank: MatchingModuleBank, board: SlotBoard) -> Self {
+        Self {
+            name,
+            bank,
+            board,
+            sections: BTreeMap::from([
+                (
+                    MemorySlotSection::Module,
+                    SectionNode::<MemorySlot>::listed(
+                        HostHardwareSource::NAME,
+                        |node, input, _config, _clock| {
+                            input.hardware.section(|_| SectionBody::from(&node.bank))
+                        },
+                    ),
+                ),
+                (
+                    MemorySlotSection::Slots,
+                    SectionNode::<MemorySlot>::listed("Slots", |node, input, _config, _clock| {
+                        input.hardware.section(|_| slots_section(&node.bank))
+                    }),
+                ),
+                (
+                    MemorySlotSection::Board,
+                    SectionNode::<MemorySlot> {
+                        title: "Board",
+                        presence: |node, _input| {
+                            if node.board.entries().is_empty() {
+                                Presence::Unlisted
+                            } else {
+                                Presence::Listed
+                            }
+                        },
+                        draw: |node, input, _config, _clock| {
+                            input.hardware.section(|_| {
+                                SectionBody::from(dictionary_table(node.board.entries()))
+                            })
+                        },
                     },
                 ),
-            ),
-            (
-                MemorySlotSection::Slots,
-                SectionNode::<MemorySlot>::listed("Slots", |node, input, _config, _clock| {
-                    input.hardware.section(|_| slots_section(&node.bank))
-                }),
-            ),
-            (
-                MemorySlotSection::Board,
-                SectionNode::<MemorySlot> {
-                    title: "Board",
-                    presence: |node, _input| {
-                        if node.board.entries().is_empty() {
-                            Presence::Unlisted
-                        } else {
-                            Presence::Listed
-                        }
-                    },
-                    draw: |node, input, _config, _clock| {
-                        input
-                            .hardware
-                            .section(|_| SectionBody::from(dictionary_table(node.board.entries())))
-                    },
-                },
-            ),
-        ]),
-        press_states: PressStates::default(),
+            ]),
+        }
     }
 }
 
@@ -238,9 +243,27 @@ impl Display for MemorySlot {
     }
 }
 
-impl IndicatorNode for MemorySlot {
-    type Group = MemoryBoardGroup;
+impl Index<MemorySlotSection> for MemorySlot {
+    type Output = SectionNode<MemorySlot>;
 
+    fn index(&self, section: MemorySlotSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for MemorySlot {
+    type ChildKey = MemorySlotSection;
+    type Child = SectionNode<MemorySlot>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = MemoryInput<'parent>;
+    type Message = MemoryIndicatorMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = MemorySlotSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<MemoryBoardGroup> for MemorySlot {
     fn icon<'node>(
         &'node self,
         _input: MemoryInput<'node>,

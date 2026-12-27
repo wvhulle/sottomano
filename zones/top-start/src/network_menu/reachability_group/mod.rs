@@ -37,10 +37,10 @@ use sottomano_system_readings::{
 use sottomano_toml_config::Config;
 
 use self::{
-    connectivity_state::uplink_state_indicator,
-    internet_latency::internet_round_trip_indicator,
+    connectivity_state::UplinkState,
+    internet_latency::InternetRoundTrip,
     metered_volume_tally::{MeteredVolumeTally, TallyFollowUp},
-    network_throughput::direction_throughput_indicator,
+    network_throughput::DirectionThroughput,
     sqlite_daily_metered_traffic::MeteredVolumeTotals,
 };
 
@@ -111,6 +111,10 @@ impl PanelNode for ReachabilityGroup {
     type ChildMessage = ReachabilityIndicatorMessage;
     type ChildInput<'parent> = ReachabilityInput<'parent>;
     type Message = ReachabilityMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = ReachabilityIndicatorKey> {
+        self.indicators.entries.keys().cloned()
+    }
 }
 
 impl Display for ReachabilityGroup {
@@ -131,22 +135,22 @@ impl Default for ReachabilityGroup {
                 .quiet(
                     &state,
                     ReachabilityIndicatorKey::UplinkConnectivity,
-                    uplink_state_indicator(),
+                    UplinkState::default(),
                 )
                 .quiet(
                     &state,
                     ReachabilityIndicatorKey::Download,
-                    direction_throughput_indicator(NetworkTrafficDirection::Download),
+                    DirectionThroughput::from(NetworkTrafficDirection::Download),
                 )
                 .quiet(
                     &state,
                     ReachabilityIndicatorKey::Upload,
-                    direction_throughput_indicator(NetworkTrafficDirection::Upload),
+                    DirectionThroughput::from(NetworkTrafficDirection::Upload),
                 )
                 .quiet(
                     &state,
                     ReachabilityIndicatorKey::InternetLatency,
-                    internet_round_trip_indicator(),
+                    InternetRoundTrip::default(),
                 ),
             state,
         }

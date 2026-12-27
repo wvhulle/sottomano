@@ -1,14 +1,17 @@
 use std::{
     collections::BTreeMap,
+    convert::Infallible,
     fmt::{Display, Formatter, Result as FmtResult},
+    ops::Index,
 };
 
-use corredo::press_actions::MouseGesture;
+use corredo::press_actions::{MouseGesture, PressAction};
 use iced::Element;
 use sottomano_panel_nodes::{
     group_indicators::node_tree::{
-        GestureResponse, IndexedIndicator, IndicatorNode, IndicatorState, Presence, PressStates,
+        GestureResponse, IndicatorNode, IndicatorState, NodeGestures, Presence, PressStates,
         SectionNode,
+        panel_node::PanelNode,
         press_states::{PressNode, PressOffer},
     },
     idle_chain::relative_idle_chain::ScheduledAfterIdle,
@@ -104,6 +107,8 @@ pub enum SessionActionMessage {
 
 pub struct SessionActionIndicator {
     pub action: SessionAction,
+    pub sections: BTreeMap<SessionActionSection, SectionNode<SessionActionIndicator>>,
+    pub press_states: PressStates<SessionActionIndicator, ()>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -111,39 +116,39 @@ pub enum SessionActionSection {
     Action,
 }
 
-pub fn session_action_indicator(
-    action: SessionAction,
-) -> IndexedIndicator<SessionActionIndicator, SessionActionSection, ()> {
-    IndexedIndicator {
-        node: SessionActionIndicator { action },
-        sections: BTreeMap::from([(
-            SessionActionSection::Action,
-            SectionNode::<SessionActionIndicator>::listed(
-                ACTION_SECTION_TITLE,
-                |node, readings, config, clock| {
-                    Section::shell(
-                        ACTION_SECTION_TITLE,
-                        &readings.availability(node.action),
-                        config,
-                        clock,
-                        action_body,
-                    )
-                },
-            ),
-        )]),
-        press_states: PressStates {
-            current: |_node, _readings| PressOffer::Offered(()),
-            presses: BTreeMap::from([(
-                (),
-                vec![PressNode {
-                    gesture: MouseGesture::LeftClick,
-                    does: "run this action",
-                    respond: |_node, (), _readings, _config| {
-                        GestureResponse::Sends(SessionActionMessage::Pressed)
+impl From<SessionAction> for SessionActionIndicator {
+    fn from(action: SessionAction) -> Self {
+        Self {
+            action,
+            sections: BTreeMap::from([(
+                SessionActionSection::Action,
+                SectionNode::<SessionActionIndicator>::listed(
+                    ACTION_SECTION_TITLE,
+                    |node, readings, config, clock| {
+                        Section::shell(
+                            ACTION_SECTION_TITLE,
+                            &readings.availability(node.action),
+                            config,
+                            clock,
+                            action_body,
+                        )
                     },
-                }],
+                ),
             )]),
-        },
+            press_states: PressStates {
+                current: |_node, _readings| PressOffer::Offered(()),
+                presses: BTreeMap::from([(
+                    (),
+                    vec![PressNode {
+                        gesture: MouseGesture::LeftClick,
+                        does: "run this action",
+                        respond: |_node, (), _readings, _config| {
+                            GestureResponse::Sends(SessionActionMessage::Pressed)
+                        },
+                    }],
+                )]),
+            },
+        }
     }
 }
 
@@ -164,9 +169,27 @@ impl Display for SessionActionIndicator {
     }
 }
 
-impl IndicatorNode for SessionActionIndicator {
-    type Group = ActionFamilyGroup;
+impl Index<SessionActionSection> for SessionActionIndicator {
+    type Output = SectionNode<SessionActionIndicator>;
 
+    fn index(&self, section: SessionActionSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for SessionActionIndicator {
+    type ChildKey = SessionActionSection;
+    type Child = SectionNode<SessionActionIndicator>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = PowerMenuReadings<'parent>;
+    type Message = SessionActionMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = SessionActionSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<ActionFamilyGroup> for SessionActionIndicator {
     fn presence(&self, readings: PowerMenuReadings<'_>) -> Presence {
         match readings.availability(self.action).permission {
             ActionPermission::Allowed(_) => Presence::Listed,
@@ -186,5 +209,17 @@ impl IndicatorNode for SessionActionIndicator {
             StatusLook::default(),
             config.theme.font.icon_size_px,
         )
+    }
+
+    fn gestures<'node>(
+        &'node self,
+        input: PowerMenuReadings<'node>,
+        config: &'node Config,
+    ) -> NodeGestures<'node, SessionActionMessage> {
+        self.press_states.offered(self, input, config)
+    }
+
+    fn press_actions(&self) -> Vec<PressAction> {
+        self.press_states.press_actions()
     }
 }

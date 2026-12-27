@@ -21,7 +21,7 @@ use super::{
 
 pub struct ChildEntry<Group: PanelNode> {
     pub state: ChildState,
-    pub node: Box<dyn IndicatorNode<Group = Group>>,
+    pub node: Box<dyn IndicatorNode<Group>>,
 }
 
 pub struct ChildNodes<Group: PanelNode> {
@@ -69,7 +69,7 @@ where
         mut self,
         group_state: &GroupState,
         key: Group::ChildKey,
-        node: impl IndicatorNode<Group = Group> + PanelNode + 'static,
+        node: impl IndicatorNode<Group> + 'static,
     ) -> Self {
         let state = ChildState::Quiet(fresh_state(group_state, &key));
         self.entries.insert(
@@ -88,7 +88,7 @@ where
         group_state: &GroupState,
         key: Group::ChildKey,
         default_watch: AlertWatch,
-        node: impl IndicatorNode<Group = Group> + PanelNode + 'static,
+        node: impl IndicatorNode<Group> + 'static,
     ) -> Self {
         let state = ChildState::Toasting(ToastingState {
             indicator: fresh_state(group_state, &key),
@@ -109,7 +109,7 @@ where
         &mut self,
         group_state: &GroupState,
         key: Group::ChildKey,
-        node: impl IndicatorNode<Group = Group> + PanelNode + 'static,
+        node: impl IndicatorNode<Group> + 'static,
     ) {
         let node = Box::new(node);
         match self.entries.entry(key) {

@@ -1,6 +1,8 @@
 use std::{
     collections::BTreeMap,
+    convert::Infallible,
     fmt::{self, Display, Formatter},
+    ops::Index,
     time::Duration,
 };
 
@@ -9,8 +11,8 @@ use iced::{Element, Subscription, widget::Space};
 use sottomano_panel_nodes::group_indicators::{
     gauge::Gauge,
     node_tree::{
-        ChildEvent, ChildState, IndexedIndicator, IndicatorNode, IndicatorState, Liveness,
-        NodeAction, NodeValue, PressStates, SectionNode,
+        ChildEvent, ChildState, IndicatorNode, IndicatorState, Liveness, NodeAction, NodeValue,
+        SectionNode, panel_node::PanelNode,
     },
 };
 use sottomano_surfaces::{
@@ -45,6 +47,7 @@ fn fraction_of_scale(round_trip: Duration) -> f64 {
 
 pub struct InternetRoundTrip {
     pub latency: LatestSourceValue<InternetLatencySource>,
+    pub sections: BTreeMap<InternetRoundTripSection, SectionNode<InternetRoundTrip>>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -52,32 +55,30 @@ pub enum InternetRoundTripSection {
     EchoProbes,
 }
 
-pub fn internet_round_trip_indicator()
--> IndexedIndicator<InternetRoundTrip, InternetRoundTripSection, ()> {
-    IndexedIndicator {
-        node: InternetRoundTrip {
+impl Default for InternetRoundTrip {
+    fn default() -> Self {
+        Self {
             latency: LatestSourceValue::default(),
-        },
-        sections: BTreeMap::from([(
-            InternetRoundTripSection::EchoProbes,
-            SectionNode::<InternetRoundTrip>::listed(
-                InternetLatencySource::NAME,
-                |node, _input, config, _clock| {
-                    node.latency.section(|latency| SectionBody {
-                        caption: Caption::Captioned(
-                            "Echo round trips every five seconds to a host on the internet, \
-                             through whichever connection carries the traffic."
-                                .into(),
-                        ),
-                        ..probe_window_section(
-                            &latency.window,
-                            config.panel_menus.network.reachability.latency,
-                        )
-                    })
-                },
-            ),
-        )]),
-        press_states: PressStates::default(),
+            sections: BTreeMap::from([(
+                InternetRoundTripSection::EchoProbes,
+                SectionNode::<InternetRoundTrip>::listed(
+                    InternetLatencySource::NAME,
+                    |node, _input, config, _clock| {
+                        node.latency.section(|latency| SectionBody {
+                            caption: Caption::Captioned(
+                                "Echo round trips every five seconds to a host on the internet, \
+                                 through whichever connection carries the traffic."
+                                    .into(),
+                            ),
+                            ..probe_window_section(
+                                &latency.window,
+                                config.panel_menus.network.reachability.latency,
+                            )
+                        })
+                    },
+                ),
+            )]),
+        }
     }
 }
 
@@ -87,9 +88,27 @@ impl Display for InternetRoundTrip {
     }
 }
 
-impl IndicatorNode for InternetRoundTrip {
-    type Group = ReachabilityGroup;
+impl Index<InternetRoundTripSection> for InternetRoundTrip {
+    type Output = SectionNode<InternetRoundTrip>;
 
+    fn index(&self, section: InternetRoundTripSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for InternetRoundTrip {
+    type ChildKey = InternetRoundTripSection;
+    type Child = SectionNode<InternetRoundTrip>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = ReachabilityInput<'parent>;
+    type Message = ReachabilityIndicatorMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = InternetRoundTripSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<ReachabilityGroup> for InternetRoundTrip {
     fn icon<'node>(
         &'node self,
         _input: ReachabilityInput<'node>,

@@ -1,14 +1,17 @@
 use std::{
     collections::BTreeMap,
+    convert::Infallible,
     fmt::{self, Display, Formatter},
+    ops::Index,
 };
 
-use corredo::popovers::ControlledValue;
+use corredo::{popovers::ControlledValue, press_actions::PressAction};
 use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{
-        GestureResponse, IndexedIndicator, IndicatorNode, IndicatorState, NodeValue, PowerGlyph,
+        GestureResponse, IndicatorNode, IndicatorState, NodeGestures, NodeValue, PowerGlyph,
         Presence, PressStates, SectionNode,
+        panel_node::PanelNode,
         press_states::{PressOffer, SwitchPressTexts},
     },
     toggle_control::SwitchPosition,
@@ -88,44 +91,48 @@ fn offer_position(control: ExitOfferControl) -> PressOffer<SwitchPosition> {
     }
 }
 
-pub struct ExitOffer;
+pub struct ExitOffer {
+    pub sections: BTreeMap<ExitOfferSection, SectionNode<ExitOffer>>,
+    pub press_states: PressStates<ExitOffer, SwitchPosition>,
+}
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum ExitOfferSection {
     Offer,
 }
 
-pub fn exit_offer_indicator() -> IndexedIndicator<ExitOffer, ExitOfferSection, SwitchPosition> {
-    IndexedIndicator {
-        node: ExitOffer,
-        sections: BTreeMap::from([(
-            ExitOfferSection::Offer,
-            SectionNode::<ExitOffer>::listed(
-                TailscaleSource::NAME,
-                |_node, input, _config, _clock| input.tailscale.section(exit_offer_section),
+impl Default for ExitOffer {
+    fn default() -> Self {
+        Self {
+            sections: BTreeMap::from([(
+                ExitOfferSection::Offer,
+                SectionNode::<ExitOffer>::listed(
+                    TailscaleSource::NAME,
+                    |_node, input, _config, _clock| input.tailscale.section(exit_offer_section),
+                ),
+            )]),
+            press_states: PressStates::<ExitOffer, SwitchPosition>::switched(
+                |_node, input| match input.tailscale.get() {
+                    Some(Tailscale::Running(tailnet)) => offer_position(tailnet.offer_control()),
+                    Some(Tailscale::Stopped | Tailscale::Starting) | None => PressOffer::Unoffered,
+                },
+                SwitchPressTexts {
+                    turns_on: "offer this machine as an exit node",
+                    turns_off: "stop offering this machine as an exit node",
+                },
+                |_node, position, _input, _config| GestureResponse::Switches {
+                    position,
+                    message: TailnetIndicatorMessage::Press(match position {
+                        SwitchPosition::On => {
+                            TailnetPress::SwitchExitOffer(ExitOfferSwitch::StopOffering)
+                        }
+                        SwitchPosition::Off => {
+                            TailnetPress::SwitchExitOffer(ExitOfferSwitch::StartOffering)
+                        }
+                    }),
+                },
             ),
-        )]),
-        press_states: PressStates::<ExitOffer, SwitchPosition>::switched(
-            |_node, input| match input.tailscale.get() {
-                Some(Tailscale::Running(tailnet)) => offer_position(tailnet.offer_control()),
-                Some(Tailscale::Stopped | Tailscale::Starting) | None => PressOffer::Unoffered,
-            },
-            SwitchPressTexts {
-                turns_on: "offer this machine as an exit node",
-                turns_off: "stop offering this machine as an exit node",
-            },
-            |_node, position, _input, _config| GestureResponse::Switches {
-                position,
-                message: TailnetIndicatorMessage::Press(match position {
-                    SwitchPosition::On => {
-                        TailnetPress::SwitchExitOffer(ExitOfferSwitch::StopOffering)
-                    }
-                    SwitchPosition::Off => {
-                        TailnetPress::SwitchExitOffer(ExitOfferSwitch::StartOffering)
-                    }
-                }),
-            },
-        ),
+        }
     }
 }
 
@@ -135,9 +142,27 @@ impl Display for ExitOffer {
     }
 }
 
-impl IndicatorNode for ExitOffer {
-    type Group = TailnetGroup;
+impl Index<ExitOfferSection> for ExitOffer {
+    type Output = SectionNode<ExitOffer>;
 
+    fn index(&self, section: ExitOfferSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for ExitOffer {
+    type ChildKey = ExitOfferSection;
+    type Child = SectionNode<ExitOffer>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = TailnetInput<'parent>;
+    type Message = TailnetIndicatorMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = ExitOfferSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<TailnetGroup> for ExitOffer {
     fn presence(&self, input: TailnetInput<'_>) -> Presence {
         running_presence(input.tailscale)
     }
@@ -172,5 +197,17 @@ impl IndicatorNode for ExitOffer {
                 Tailscale::Stopped | Tailscale::Starting => Space::new().into(),
             }
         }))
+    }
+
+    fn gestures<'node>(
+        &'node self,
+        input: TailnetInput<'node>,
+        config: &'node Config,
+    ) -> NodeGestures<'node, TailnetIndicatorMessage> {
+        self.press_states.offered(self, input, config)
+    }
+
+    fn press_actions(&self) -> Vec<PressAction> {
+        self.press_states.press_actions()
     }
 }

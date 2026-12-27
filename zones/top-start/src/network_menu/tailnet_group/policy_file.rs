@@ -1,14 +1,16 @@
 use std::{
     collections::BTreeMap,
+    convert::Infallible,
     fmt::{self, Display, Formatter},
+    ops::Index,
     path::PathBuf,
 };
 
 use corredo::theming::text_color;
 use iced::{Element, Subscription, alignment::Horizontal};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    ChildEvent, ChildState, IndexedIndicator, IndicatorNode, IndicatorState, Liveness, NodeAction,
-    Presence, PressStates, SectionNode,
+    ChildEvent, ChildState, IndicatorNode, IndicatorState, Liveness, NodeAction, Presence,
+    SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -123,7 +125,8 @@ fn tailscale_policy_file_section(tailscale_policy_file: &TailscalePolicyFile) ->
 
 pub struct PolicyFile {
     pub token_path: PathBuf,
-    pub policy_file: LatestSourceValue<TailscalePolicyFileSource>,
+    pub policy: LatestSourceValue<TailscalePolicyFileSource>,
+    pub sections: BTreeMap<PolicyFileSection, SectionNode<PolicyFile>>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -134,47 +137,48 @@ pub enum PolicyFileSection {
     SshRules,
 }
 
-pub fn policy_file_indicator(
-    token_path: PathBuf,
-) -> IndexedIndicator<PolicyFile, PolicyFileSection, ()> {
-    IndexedIndicator {
-        node: PolicyFile {
+impl PolicyFile {
+    #[must_use]
+    pub fn new(token_path: PathBuf) -> Self {
+        Self {
             token_path,
-            policy_file: LatestSourceValue::default(),
-        },
-        sections: BTreeMap::from([
-            (
-                PolicyFileSection::Administration,
-                SectionNode::<PolicyFile>::listed(
-                    TailscalePolicyFileSource::NAME,
-                    |node, _input, _config, _clock| {
-                        node.policy_file.section(tailscale_policy_file_section)
-                    },
+            policy: LatestSourceValue::default(),
+            sections: BTreeMap::from([
+                (
+                    PolicyFileSection::Administration,
+                    SectionNode::<PolicyFile>::listed(
+                        TailscalePolicyFileSource::NAME,
+                        |node, _input, _config, _clock| {
+                            node.policy.section(tailscale_policy_file_section)
+                        },
+                    ),
                 ),
-            ),
-            (
-                PolicyFileSection::Grants,
-                SectionNode::<PolicyFile>::listed("Grants", |node, _input, _config, _clock| {
-                    node.policy_file
-                        .section(|policy| policy_rule_section(&policy.grant_rules))
-                }),
-            ),
-            (
-                PolicyFileSection::Acls,
-                SectionNode::<PolicyFile>::listed("ACLs", |node, _input, _config, _clock| {
-                    node.policy_file
-                        .section(|policy| policy_rule_section(&policy.acl_rules))
-                }),
-            ),
-            (
-                PolicyFileSection::SshRules,
-                SectionNode::<PolicyFile>::listed("SSH rules", |node, _input, _config, _clock| {
-                    node.policy_file
-                        .section(|policy| policy_ssh_section(&policy.ssh_rules))
-                }),
-            ),
-        ]),
-        press_states: PressStates::default(),
+                (
+                    PolicyFileSection::Grants,
+                    SectionNode::<PolicyFile>::listed("Grants", |node, _input, _config, _clock| {
+                        node.policy
+                            .section(|policy| policy_rule_section(&policy.grant_rules))
+                    }),
+                ),
+                (
+                    PolicyFileSection::Acls,
+                    SectionNode::<PolicyFile>::listed("ACLs", |node, _input, _config, _clock| {
+                        node.policy
+                            .section(|policy| policy_rule_section(&policy.acl_rules))
+                    }),
+                ),
+                (
+                    PolicyFileSection::SshRules,
+                    SectionNode::<PolicyFile>::listed(
+                        "SSH rules",
+                        |node, _input, _config, _clock| {
+                            node.policy
+                                .section(|policy| policy_ssh_section(&policy.ssh_rules))
+                        },
+                    ),
+                ),
+            ]),
+        }
     }
 }
 
@@ -184,9 +188,27 @@ impl Display for PolicyFile {
     }
 }
 
-impl IndicatorNode for PolicyFile {
-    type Group = TailnetGroup;
+impl Index<PolicyFileSection> for PolicyFile {
+    type Output = SectionNode<PolicyFile>;
 
+    fn index(&self, section: PolicyFileSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for PolicyFile {
+    type ChildKey = PolicyFileSection;
+    type Child = SectionNode<PolicyFile>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = TailnetInput<'parent>;
+    type Message = TailnetIndicatorMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = PolicyFileSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<TailnetGroup> for PolicyFile {
     fn presence(&self, input: TailnetInput<'_>) -> Presence {
         running_presence(input.tailscale)
     }
@@ -211,7 +233,7 @@ impl IndicatorNode for PolicyFile {
         clock: Clock,
     ) -> NodeAction<ChildEvent<TailnetIndicatorMessage>> {
         if let TailnetIndicatorMessage::PolicyFile(delivery) = message {
-            self.policy_file.receive(delivery, clock);
+            self.policy.receive(delivery, clock);
         }
         NodeAction::None
     }

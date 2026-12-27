@@ -30,13 +30,13 @@ use sottomano_system_readings::battery_power_profiles::{
 use sottomano_toml_config::Config;
 
 use self::{
-    battery_charge::battery_charge_indicator,
-    battery_time::battery_time_left::battery_time_left_indicator,
+    battery_charge::BatteryCharge,
+    battery_time::battery_time_left::BatteryTimeLeft,
     charger_connection::ChargerConnection,
-    power_flow::power_flow_indicator,
+    power_flow::PowerFlow,
     power_profile::{
+        PowerProfile,
         power_profile_control::{ProfileControlMessage, commit_profile_switch},
-        power_profile_indicator,
     },
 };
 pub use self::{
@@ -70,19 +70,19 @@ impl Default for PowerGroup {
                 &state,
                 PowerIndicatorKey::PowerProfile,
                 AlertWatch::Watched,
-                power_profile_indicator(),
+                PowerProfile::default(),
             )
             .quiet(
                 &state,
                 PowerIndicatorKey::BatteryCharge,
-                battery_charge_indicator(),
+                BatteryCharge::default(),
             )
-            .quiet(&state, PowerIndicatorKey::PowerFlow, power_flow_indicator())
+            .quiet(&state, PowerIndicatorKey::PowerFlow, PowerFlow::default())
             .toasting(
                 &state,
                 PowerIndicatorKey::BatteryTimeLeft,
                 AlertWatch::Watched,
-                battery_time_left_indicator(),
+                BatteryTimeLeft::default(),
             );
         Self {
             readings: PowerReadings::default(),
@@ -106,6 +106,10 @@ impl PanelNode for PowerGroup {
     type ChildMessage = PowerIndicatorMessage;
     type ChildInput<'parent> = PowerInput<'parent>;
     type Message = PowerMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = PowerIndicatorKey> {
+        self.indicators.entries.keys().copied()
+    }
 }
 
 impl Display for PowerGroup {

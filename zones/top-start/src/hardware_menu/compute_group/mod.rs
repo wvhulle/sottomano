@@ -40,11 +40,10 @@ pub use self::{
     compute_readings::{ComputeInput, ComputeReadings},
 };
 use self::{
-    cpu_chiplet_load::cpu_chiplet_load_indicator, cpu_clock_limits::cpu_clock_limits_indicator,
-    cpu_frequency::cpu_frequency_indicator, cpu_identity::cpu_identity_indicator,
-    cpu_load::cpu_load_indicator, cpu_power_draw::cpu_power_draw_indicator,
-    cpu_process_load::cpu_process_load_indicator, cpu_temperature::cpu_temperature_indicator,
-    x3d_cache_mode::x3d_cache_mode_indicator,
+    cpu_chiplet_load::CpuChipletLoad, cpu_clock_limits::CpuClockLimits,
+    cpu_frequency::CpuFrequency, cpu_identity::CpuIdentity, cpu_load::CpuLoad,
+    cpu_power_draw::CpuPowerDraw, cpu_process_load::CpuProcessLoad,
+    cpu_temperature::CpuTemperature, x3d_cache_mode::X3dCacheMode,
 };
 
 mod chiplet_clock_table;
@@ -67,47 +66,47 @@ impl Default for ComputeGroup {
     fn default() -> Self {
         let state = GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::Compute));
         let indicators = ChildNodes::default()
-            .quiet(&state, ComputeIndicatorKey::CpuLoad, cpu_load_indicator())
+            .quiet(&state, ComputeIndicatorKey::CpuLoad, CpuLoad::default())
             .quiet(
                 &state,
                 ComputeIndicatorKey::CpuProcessLoad,
-                cpu_process_load_indicator(),
+                CpuProcessLoad::default(),
             )
             .quiet(
                 &state,
                 ComputeIndicatorKey::CpuChipletLoad,
-                cpu_chiplet_load_indicator(),
+                CpuChipletLoad::default(),
             )
             .quiet(
                 &state,
                 ComputeIndicatorKey::CpuFrequency,
-                cpu_frequency_indicator(),
+                CpuFrequency::default(),
             )
             .quiet(
                 &state,
                 ComputeIndicatorKey::CpuClockLimits,
-                cpu_clock_limits_indicator(),
+                CpuClockLimits::default(),
             )
             .toasting(
                 &state,
                 ComputeIndicatorKey::CpuTemperature,
                 AlertWatch::Watched,
-                cpu_temperature_indicator(),
+                CpuTemperature::default(),
             )
             .quiet(
                 &state,
                 ComputeIndicatorKey::CpuPowerDraw,
-                cpu_power_draw_indicator(),
+                CpuPowerDraw::default(),
             )
             .quiet(
                 &state,
                 ComputeIndicatorKey::CpuIdentity,
-                cpu_identity_indicator(),
+                CpuIdentity::default(),
             )
             .quiet(
                 &state,
                 ComputeIndicatorKey::X3dCacheMode,
-                x3d_cache_mode_indicator(),
+                X3dCacheMode::default(),
             );
         Self {
             readings: ComputeReadings::default(),
@@ -131,6 +130,10 @@ impl PanelNode for ComputeGroup {
     type ChildMessage = ComputeIndicatorMessage;
     type ChildInput<'parent> = ComputeInput<'parent>;
     type Message = ComputeMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = ComputeIndicatorKey> {
+        self.indicators.entries.keys().copied()
+    }
 }
 
 impl Display for ComputeGroup {

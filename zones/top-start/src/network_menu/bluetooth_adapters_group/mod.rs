@@ -6,10 +6,7 @@ use std::{
 };
 
 use corredo::popovers::MenuRowLayout;
-use iced::{
-    Element, Subscription,
-    widget::{Column, Row},
-};
+use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::node_tree::{
     BusLink, CardOffer, CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, RestoredStates,
     panel_node::PanelNode,
@@ -41,8 +38,10 @@ use self::{
 
 mod adapter_power;
 mod adapter_radio;
+mod adapters_view;
 pub mod bluetooth_adapter;
 mod connected_device;
+mod peripheral_connection;
 mod peripheral_labels;
 mod peripheral_notices;
 mod reconnect_churn_counting;
@@ -272,45 +271,13 @@ impl PanelNode for BluetoothAdapters {
     type ChildMessage = BluetoothAdapterMessage;
     type ChildInput<'parent> = BluetoothReadings<'parent>;
     type Message = BluetoothAdaptersMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = String> {
+        self.adapters.keys().cloned()
+    }
 }
 
 impl BluetoothAdapters {
-    #[must_use]
-    pub fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        placement: DrawPlacement,
-        connected_controllers: &'node LatestSourceValue<ConnectedControllersSource>,
-    ) -> Element<'node, BluetoothAdaptersMessage> {
-        let adapter_input = self.adapter_input(connected_controllers);
-        let instance_views = self.adapters.iter().map(|(controller_name, adapter)| {
-            adapter
-                .view(
-                    config,
-                    clock,
-                    match placement {
-                        DrawPlacement::IndicatorRow(layout) => DrawPlacement::GroupRow(layout),
-                        DrawPlacement::GroupRow(_)
-                        | DrawPlacement::PanelItem
-                        | DrawPlacement::Handle(_) => placement,
-                    },
-                    adapter_input,
-                )
-                .map(move |message| {
-                    BluetoothAdaptersMessage::Instance(controller_name.clone(), message)
-                })
-        });
-        match placement {
-            DrawPlacement::IndicatorRow(_) | DrawPlacement::GroupRow(_) => {
-                Column::with_children(instance_views).into()
-            }
-            DrawPlacement::PanelItem | DrawPlacement::Handle(_) => {
-                Row::with_children(instance_views).into()
-            }
-        }
-    }
-
     pub fn update(
         &mut self,
         message: BluetoothAdaptersMessage,

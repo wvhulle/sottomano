@@ -1,6 +1,8 @@
 use std::{
     collections::BTreeMap,
+    convert::Infallible,
     fmt::{self, Display, Formatter},
+    ops::Index,
 };
 
 use corredo::popovers::ControlledValue;
@@ -8,8 +10,8 @@ use iced::Element;
 use sottomano_panel_nodes::group_indicators::{
     gauge::Gauge,
     node_tree::{
-        ChildEvent, ChildState, IndexedIndicator, IndicatorNode, IndicatorState, NodeAction,
-        NodeValue, Presence, PressStates, SectionNode,
+        ChildEvent, ChildState, IndicatorNode, IndicatorState, NodeAction, NodeValue, Presence,
+        SectionNode, panel_node::PanelNode,
     },
 };
 use sottomano_surfaces::{
@@ -66,7 +68,9 @@ pub(super) fn battery_look(battery: &Battery, charge: SeverityLimits<Percentage>
     })
 }
 
-pub struct BatteryCharge;
+pub struct BatteryCharge {
+    pub sections: BTreeMap<BatteryChargeSection, SectionNode<BatteryCharge>>,
+}
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum BatteryChargeSection {
@@ -74,24 +78,24 @@ pub enum BatteryChargeSection {
     Hardware,
 }
 
-pub fn battery_charge_indicator() -> IndexedIndicator<BatteryCharge, BatteryChargeSection, ()> {
-    IndexedIndicator {
-        node: BatteryCharge,
-        sections: BTreeMap::from([
-            (
-                BatteryChargeSection::Level,
-                SectionNode::<BatteryCharge>::listed(BatterySource::NAME, level_section),
-            ),
-            (
-                BatteryChargeSection::Hardware,
-                SectionNode::<BatteryCharge> {
-                    title: "Hardware",
-                    presence: hardware_presence,
-                    draw: hardware_section,
-                },
-            ),
-        ]),
-        press_states: PressStates::default(),
+impl Default for BatteryCharge {
+    fn default() -> Self {
+        Self {
+            sections: BTreeMap::from([
+                (
+                    BatteryChargeSection::Level,
+                    SectionNode::<BatteryCharge>::listed(BatterySource::NAME, level_section),
+                ),
+                (
+                    BatteryChargeSection::Hardware,
+                    SectionNode::<BatteryCharge> {
+                        title: "Hardware",
+                        presence: hardware_presence,
+                        draw: hardware_section,
+                    },
+                ),
+            ]),
+        }
     }
 }
 
@@ -130,9 +134,27 @@ impl Display for BatteryCharge {
     }
 }
 
-impl IndicatorNode for BatteryCharge {
-    type Group = PowerGroup;
+impl Index<BatteryChargeSection> for BatteryCharge {
+    type Output = SectionNode<BatteryCharge>;
 
+    fn index(&self, section: BatteryChargeSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for BatteryCharge {
+    type ChildKey = BatteryChargeSection;
+    type Child = SectionNode<BatteryCharge>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = PowerInput<'parent>;
+    type Message = PowerIndicatorMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = BatteryChargeSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<PowerGroup> for BatteryCharge {
     fn icon<'node>(
         &'node self,
         input: PowerInput<'node>,

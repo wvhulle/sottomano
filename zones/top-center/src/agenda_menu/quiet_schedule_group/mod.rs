@@ -34,8 +34,8 @@ use sottomano_system_readings::{
 use sottomano_toml_config::Config;
 
 use self::{
-    clock_slider::{QuietSlider, QuietSliders, schedule_slider_indicator},
-    follow_schedule::follow_schedule_indicator,
+    clock_slider::{QuietSlider, QuietSliders, ScheduleSlider},
+    follow_schedule::FollowSchedule,
     quiet_phase_timing::{EdgeTimer, QuietControl},
     quiet_window::{QuietPhase, QuietScheduleAdherence},
     sqlite_quiet_hours::{QuietHoursSchedule, ScreenOffWhileQuiet},
@@ -119,6 +119,10 @@ impl PanelNode for QuietScheduleGroup {
     type ChildMessage = QuietIndicatorMessage;
     type ChildInput<'parent> = QuietScheduleInput<'parent>;
     type Message = QuietScheduleMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = QuietScheduleIndicatorKey> {
+        self.indicators.entries.keys().cloned()
+    }
 }
 
 impl Display for QuietScheduleGroup {
@@ -138,22 +142,22 @@ impl Default for QuietScheduleGroup {
                 .quiet(
                     &state,
                     QuietScheduleIndicatorKey::FollowSchedule,
-                    follow_schedule_indicator(),
+                    FollowSchedule::default(),
                 )
                 .quiet(
                     &state,
                     QuietScheduleIndicatorKey::QuietFrom,
-                    schedule_slider_indicator(QuietSlider::Start),
+                    ScheduleSlider::from(QuietSlider::Start),
                 )
                 .quiet(
                     &state,
                     QuietScheduleIndicatorKey::QuietUntil,
-                    schedule_slider_indicator(QuietSlider::End),
+                    ScheduleSlider::from(QuietSlider::End),
                 )
                 .quiet(
                     &state,
                     QuietScheduleIndicatorKey::ScreenOff,
-                    schedule_slider_indicator(QuietSlider::ScreenOff),
+                    ScheduleSlider::from(QuietSlider::ScreenOff),
                 ),
             control: QuietControl::Scheduled,
             phase: QuietPhase::Inactive,

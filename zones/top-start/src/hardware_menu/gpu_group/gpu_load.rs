@@ -1,13 +1,15 @@
 use std::{
     collections::BTreeMap,
+    convert::Infallible,
     fmt::{self, Display, Formatter},
+    ops::Index,
 };
 
 use corredo::{popovers::ControlledValue, theming::text_color};
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::{
     gauge::Gauge,
-    node_tree::{IndexedIndicator, IndicatorNode, IndicatorState, PressStates, SectionNode},
+    node_tree::{IndicatorNode, IndicatorState, SectionNode, panel_node::PanelNode},
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -41,7 +43,9 @@ pub fn gpu_load_section(snapshot: &GpuSnapshot) -> SectionBody {
     )]))
 }
 
-pub struct GpuLoad;
+pub struct GpuLoad {
+    pub sections: BTreeMap<GpuLoadSection, SectionNode<GpuLoad>>,
+}
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum GpuLoadSection {
@@ -49,27 +53,29 @@ pub enum GpuLoadSection {
     Hardware,
 }
 
-pub fn gpu_load_indicator() -> IndexedIndicator<GpuLoad, GpuLoadSection, ()> {
-    IndexedIndicator {
-        node: GpuLoad,
-        sections: BTreeMap::from([
-            (
-                GpuLoadSection::Load,
-                SectionNode::<GpuLoad>::listed(
-                    GpuSnapshotSource::NAME,
-                    |_node, input, _config, _clock| input.device.snapshot_section(gpu_load_section),
+impl Default for GpuLoad {
+    fn default() -> Self {
+        Self {
+            sections: BTreeMap::from([
+                (
+                    GpuLoadSection::Load,
+                    SectionNode::<GpuLoad>::listed(
+                        GpuSnapshotSource::NAME,
+                        |_node, input, _config, _clock| {
+                            input.device.snapshot_section(gpu_load_section)
+                        },
+                    ),
                 ),
-            ),
-            (
-                GpuLoadSection::Hardware,
-                SectionNode::<GpuLoad>::listed("Hardware", |_node, input, _config, _clock| {
-                    input
-                        .discovery
-                        .section(|_| SectionBody::from(&input.device.model))
-                }),
-            ),
-        ]),
-        press_states: PressStates::default(),
+                (
+                    GpuLoadSection::Hardware,
+                    SectionNode::<GpuLoad>::listed("Hardware", |_node, input, _config, _clock| {
+                        input
+                            .discovery
+                            .section(|_| SectionBody::from(&input.device.model))
+                    }),
+                ),
+            ]),
+        }
     }
 }
 
@@ -79,9 +85,27 @@ impl Display for GpuLoad {
     }
 }
 
-impl IndicatorNode for GpuLoad {
-    type Group = GpuCard;
+impl Index<GpuLoadSection> for GpuLoad {
+    type Output = SectionNode<GpuLoad>;
 
+    fn index(&self, section: GpuLoadSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for GpuLoad {
+    type ChildKey = GpuLoadSection;
+    type Child = SectionNode<GpuLoad>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = GpuInput<'parent>;
+    type Message = GpuIndicatorMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = GpuLoadSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<GpuCard> for GpuLoad {
     fn icon<'node>(
         &'node self,
         input: GpuInput<'node>,

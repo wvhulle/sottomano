@@ -1,13 +1,15 @@
 use std::{
     collections::BTreeMap,
+    convert::Infallible,
     fmt::{self, Display, Formatter},
+    ops::Index,
 };
 
 use corredo::{popovers::ControlledValue, theming::text_color};
 use iced::{Element, Subscription, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    ChildEvent, ChildState, IndexedIndicator, IndicatorNode, IndicatorState, Liveness, NodeAction,
-    NodeValue, Presence, PressStates, SectionNode,
+    ChildEvent, ChildState, IndicatorNode, IndicatorState, Liveness, NodeAction, NodeValue,
+    Presence, SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -44,9 +46,9 @@ fn package_draw(power: &CpuPower) -> Option<Power> {
         .reduce(|total, draw| total + draw)
 }
 
-#[derive(Default)]
 pub struct CpuPowerDraw {
     pub power: LatestSourceValue<CpuPowerSource>,
+    pub sections: BTreeMap<CpuPowerDrawSection, SectionNode<CpuPowerDraw>>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -54,17 +56,18 @@ pub enum CpuPowerDrawSection {
     PowerZones,
 }
 
-pub fn cpu_power_draw_indicator() -> IndexedIndicator<CpuPowerDraw, CpuPowerDrawSection, ()> {
-    IndexedIndicator {
-        node: CpuPowerDraw::default(),
-        sections: BTreeMap::from([(
-            CpuPowerDrawSection::PowerZones,
-            SectionNode::<CpuPowerDraw>::listed(
-                CpuPowerSource::NAME,
-                CpuPowerDraw::power_zones_section,
-            ),
-        )]),
-        press_states: PressStates::default(),
+impl Default for CpuPowerDraw {
+    fn default() -> Self {
+        Self {
+            power: LatestSourceValue::default(),
+            sections: BTreeMap::from([(
+                CpuPowerDrawSection::PowerZones,
+                SectionNode::<CpuPowerDraw>::listed(
+                    CpuPowerSource::NAME,
+                    CpuPowerDraw::power_zones_section,
+                ),
+            )]),
+        }
     }
 }
 
@@ -104,9 +107,27 @@ impl CpuPowerDraw {
     }
 }
 
-impl IndicatorNode for CpuPowerDraw {
-    type Group = ComputeGroup;
+impl Index<CpuPowerDrawSection> for CpuPowerDraw {
+    type Output = SectionNode<CpuPowerDraw>;
 
+    fn index(&self, section: CpuPowerDrawSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for CpuPowerDraw {
+    type ChildKey = CpuPowerDrawSection;
+    type Child = SectionNode<CpuPowerDraw>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = ComputeInput<'parent>;
+    type Message = ComputeIndicatorMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = CpuPowerDrawSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<ComputeGroup> for CpuPowerDraw {
     fn presence(&self, _input: ComputeInput<'_>) -> Presence {
         match self.power.get().map(package_draw) {
             Some(Some(_)) => Presence::Listed,

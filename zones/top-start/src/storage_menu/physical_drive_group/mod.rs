@@ -247,6 +247,10 @@ impl PanelNode for PhysicalDriveGroup {
     type ChildMessage = DiskDriveMessage;
     type ChildInput<'parent> = ();
     type Message = PhysicalDriveMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = KernelDevice> {
+        self.cards.keys().cloned()
+    }
 }
 
 impl PhysicalDriveGroup {

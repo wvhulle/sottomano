@@ -2,6 +2,7 @@ use std::{
     collections::BTreeMap,
     convert::Infallible,
     fmt::{self, Display, Formatter},
+    ops::Index,
 };
 
 use corredo::{popovers::ControlledValue, theming::text_color};
@@ -11,7 +12,7 @@ use situo_location_proxy::{
     SourceLookupOutcome,
 };
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    IndexedIndicator, IndicatorNode, IndicatorState, NodeValue, Presence, PressStates, SectionNode,
+    IndicatorNode, IndicatorState, NodeValue, Presence, SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -158,7 +159,9 @@ fn beacondb_answer_section(location: &LocationUpdate) -> SectionBody {
     }
 }
 
-pub struct EstimateAccuracy;
+pub struct EstimateAccuracy {
+    pub sections: BTreeMap<EstimateAccuracySection, SectionNode<EstimateAccuracy>>,
+}
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum EstimateAccuracySection {
@@ -166,29 +169,30 @@ pub enum EstimateAccuracySection {
     SourceLookups,
 }
 
-pub fn estimate_accuracy_indicator()
--> IndexedIndicator<EstimateAccuracy, EstimateAccuracySection, ()> {
-    IndexedIndicator {
-        node: EstimateAccuracy,
-        sections: BTreeMap::from([
-            (
-                EstimateAccuracySection::BeaconDbAnswer,
-                SectionNode::<EstimateAccuracy>::listed(
-                    LocationUpdateSource::NAME,
-                    |_node, input, _config, _clock| input.section(beacondb_answer_section),
+impl Default for EstimateAccuracy {
+    fn default() -> Self {
+        Self {
+            sections: BTreeMap::from([
+                (
+                    EstimateAccuracySection::BeaconDbAnswer,
+                    SectionNode::<EstimateAccuracy>::listed(
+                        LocationUpdateSource::NAME,
+                        |_node, input, _config, _clock| input.section(beacondb_answer_section),
+                    ),
                 ),
-            ),
-            (
-                EstimateAccuracySection::SourceLookups,
-                SectionNode::<EstimateAccuracy>::listed(
-                    "Source lookups",
-                    |_node, input, _config, _clock| {
-                        input.section(|update| source_lookups_section(&SourceLookups::from(update)))
-                    },
+                (
+                    EstimateAccuracySection::SourceLookups,
+                    SectionNode::<EstimateAccuracy>::listed(
+                        "Source lookups",
+                        |_node, input, _config, _clock| {
+                            input.section(|update| {
+                                source_lookups_section(&SourceLookups::from(update))
+                            })
+                        },
+                    ),
                 ),
-            ),
-        ]),
-        press_states: PressStates::default(),
+            ]),
+        }
     }
 }
 
@@ -198,9 +202,27 @@ impl Display for EstimateAccuracy {
     }
 }
 
-impl IndicatorNode for EstimateAccuracy {
-    type Group = LocationGroup;
+impl Index<EstimateAccuracySection> for EstimateAccuracy {
+    type Output = SectionNode<EstimateAccuracy>;
 
+    fn index(&self, section: EstimateAccuracySection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for EstimateAccuracy {
+    type ChildKey = EstimateAccuracySection;
+    type Child = SectionNode<EstimateAccuracy>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = &'parent LatestSourceValue<LocationUpdateSource>;
+    type Message = Infallible;
+
+    fn child_keys(&self) -> impl Iterator<Item = EstimateAccuracySection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<LocationGroup> for EstimateAccuracy {
     fn presence(&self, input: &LatestSourceValue<LocationUpdateSource>) -> Presence {
         NodeValue::from(input)
             .unlisted_while_missing()

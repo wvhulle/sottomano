@@ -1,12 +1,14 @@
 use std::{
     collections::BTreeMap,
+    convert::Infallible,
     fmt::{self, Display, Formatter},
+    ops::Index,
 };
 
 use corredo::{popovers::ControlledValue, theming::text_color};
 use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    IndexedIndicator, IndicatorNode, IndicatorState, NodeValue, PressStates, SectionNode,
+    IndicatorNode, IndicatorState, NodeValue, SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -50,7 +52,9 @@ impl From<&CpuClock> for PerCoreClocks {
     }
 }
 
-pub struct CpuFrequency;
+pub struct CpuFrequency {
+    pub sections: BTreeMap<CpuFrequencySection, SectionNode<CpuFrequency>>,
+}
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum CpuFrequencySection {
@@ -58,20 +62,20 @@ pub enum CpuFrequencySection {
     PerCoreClocks,
 }
 
-pub fn cpu_frequency_indicator() -> IndexedIndicator<CpuFrequency, CpuFrequencySection, ()> {
-    IndexedIndicator {
-        node: CpuFrequency,
-        sections: BTreeMap::from([
-            (
-                CpuFrequencySection::Summary,
-                SectionNode::<CpuFrequency>::listed(CpuClockSource::NAME, summary_section),
-            ),
-            (
-                CpuFrequencySection::PerCoreClocks,
-                SectionNode::<CpuFrequency>::listed("Per-core clocks", per_core_section),
-            ),
-        ]),
-        press_states: PressStates::default(),
+impl Default for CpuFrequency {
+    fn default() -> Self {
+        Self {
+            sections: BTreeMap::from([
+                (
+                    CpuFrequencySection::Summary,
+                    SectionNode::<CpuFrequency>::listed(CpuClockSource::NAME, summary_section),
+                ),
+                (
+                    CpuFrequencySection::PerCoreClocks,
+                    SectionNode::<CpuFrequency>::listed("Per-core clocks", per_core_section),
+                ),
+            ]),
+        }
     }
 }
 
@@ -138,9 +142,27 @@ fn per_core_section(
         })
 }
 
-impl IndicatorNode for CpuFrequency {
-    type Group = ComputeGroup;
+impl Index<CpuFrequencySection> for CpuFrequency {
+    type Output = SectionNode<CpuFrequency>;
 
+    fn index(&self, section: CpuFrequencySection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for CpuFrequency {
+    type ChildKey = CpuFrequencySection;
+    type Child = SectionNode<CpuFrequency>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = ComputeInput<'parent>;
+    type Message = ComputeIndicatorMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = CpuFrequencySection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<ComputeGroup> for CpuFrequency {
     fn icon<'node>(
         &'node self,
         _input: ComputeInput<'node>,

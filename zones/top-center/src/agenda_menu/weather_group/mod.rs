@@ -39,11 +39,11 @@ use sottomano_system_readings::{
 use sottomano_toml_config::Config;
 
 use self::{
-    pollen::{allergen_level_indicator, pollen_source_indicator},
-    rain::rain_outlook::rain_outlook_indicator,
-    temperature::outside_temperature_indicator,
-    weather_location::weather_location_indicator,
-    wind::wind_force_indicator,
+    pollen::{AllergenLevel, PollenSource},
+    rain::rain_outlook::RainOutlook,
+    temperature::OutsideTemperature,
+    weather_location::WeatherLocation,
+    wind::WindForce,
 };
 
 mod pollen;
@@ -119,6 +119,10 @@ impl PanelNode for WeatherGroup {
     type ChildMessage = WeatherIndicatorMessage;
     type ChildInput<'parent> = WeatherInput<'parent>;
     type Message = WeatherMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = WeatherIndicatorKey> {
+        self.indicators.entries.keys().cloned()
+    }
 }
 
 impl Display for WeatherGroup {
@@ -137,58 +141,54 @@ impl Default for WeatherGroup {
                 .quiet(
                     &state,
                     WeatherIndicatorKey::WeatherLocation,
-                    weather_location_indicator(),
+                    WeatherLocation::default(),
                 )
                 .quiet(
                     &state,
                     WeatherIndicatorKey::OutsideTemperature,
-                    outside_temperature_indicator(),
+                    OutsideTemperature::default(),
                 )
                 .toasting(
                     &state,
                     WeatherIndicatorKey::RainOutlook,
                     AlertWatch::Unwatched,
-                    rain_outlook_indicator(),
+                    RainOutlook::default(),
                 )
-                .quiet(
-                    &state,
-                    WeatherIndicatorKey::WindForce,
-                    wind_force_indicator(),
-                )
+                .quiet(&state, WeatherIndicatorKey::WindForce, WindForce::default())
                 .quiet(
                     &state,
                     WeatherIndicatorKey::Allergen(Allergen::Alder),
-                    allergen_level_indicator(Allergen::Alder),
+                    AllergenLevel::from(Allergen::Alder),
                 )
                 .quiet(
                     &state,
                     WeatherIndicatorKey::Allergen(Allergen::Birch),
-                    allergen_level_indicator(Allergen::Birch),
+                    AllergenLevel::from(Allergen::Birch),
                 )
                 .quiet(
                     &state,
                     WeatherIndicatorKey::Allergen(Allergen::Grass),
-                    allergen_level_indicator(Allergen::Grass),
+                    AllergenLevel::from(Allergen::Grass),
                 )
                 .quiet(
                     &state,
                     WeatherIndicatorKey::Allergen(Allergen::Mugwort),
-                    allergen_level_indicator(Allergen::Mugwort),
+                    AllergenLevel::from(Allergen::Mugwort),
                 )
                 .quiet(
                     &state,
                     WeatherIndicatorKey::Allergen(Allergen::Olive),
-                    allergen_level_indicator(Allergen::Olive),
+                    AllergenLevel::from(Allergen::Olive),
                 )
                 .quiet(
                     &state,
                     WeatherIndicatorKey::Allergen(Allergen::Ragweed),
-                    allergen_level_indicator(Allergen::Ragweed),
+                    AllergenLevel::from(Allergen::Ragweed),
                 )
                 .quiet(
                     &state,
                     WeatherIndicatorKey::PollenSource,
-                    pollen_source_indicator(),
+                    PollenSource::default(),
                 ),
             state,
         }

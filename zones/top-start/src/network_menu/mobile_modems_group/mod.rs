@@ -233,6 +233,10 @@ impl PanelNode for MobileModems {
     type ChildMessage = MobileModemMessage;
     type ChildInput<'parent> = &'parent LatestSourceValue<modem_manager_mobile::MobileModemsSource>;
     type Message = MobileModemsMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = String> {
+        self.modems.keys().cloned()
+    }
 }
 
 impl MobileModems {

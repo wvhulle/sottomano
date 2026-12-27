@@ -38,9 +38,8 @@ use sottomano_system_readings::{
 use sottomano_toml_config::Config;
 
 use super::{
-    adapter_address::adapter_address_indicator, adapter_connection::adapter_connection_indicator,
-    adapter_dns::adapter_dns_indicator, adapter_signal::adapter_signal_indicator,
-    all_radios::all_wifi_radios_indicator,
+    adapter_address::AdapterAddress, adapter_connection::AdapterConnection,
+    adapter_dns::AdapterDns, adapter_signal::AdapterSignal, all_radios::AllWifiRadios,
 };
 use crate::network_menu::interface_address_sections::{AddressFamily, GatewayReadings};
 
@@ -132,6 +131,10 @@ impl PanelNode for WifiAdapterGroup {
     type ChildMessage = WifiIndicatorMessage;
     type ChildInput<'parent> = WifiAdapterInput<'parent>;
     type Message = WifiAdapterMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = WifiAdapterIndicatorKey> {
+        self.indicators.entries.keys().cloned()
+    }
 }
 
 impl Display for WifiAdapterGroup {
@@ -161,32 +164,28 @@ impl WifiAdapterGroup {
                 .quiet(
                     &state,
                     WifiAdapterIndicatorKey::Signal,
-                    adapter_signal_indicator(),
+                    AdapterSignal::default(),
                 )
                 .quiet(
                     &state,
                     WifiAdapterIndicatorKey::Connection,
-                    adapter_connection_indicator(),
+                    AdapterConnection::default(),
                 )
                 .quiet(
                     &state,
                     WifiAdapterIndicatorKey::Ipv4Address,
-                    adapter_address_indicator(AddressFamily::Ipv4),
+                    AdapterAddress::from(AddressFamily::Ipv4),
                 )
                 .quiet(
                     &state,
                     WifiAdapterIndicatorKey::Ipv6Address,
-                    adapter_address_indicator(AddressFamily::Ipv6),
+                    AdapterAddress::from(AddressFamily::Ipv6),
                 )
-                .quiet(
-                    &state,
-                    WifiAdapterIndicatorKey::Dns,
-                    adapter_dns_indicator(),
-                )
+                .quiet(&state, WifiAdapterIndicatorKey::Dns, AdapterDns::default())
                 .quiet(
                     &state,
                     WifiAdapterIndicatorKey::AllRadios,
-                    all_wifi_radios_indicator(),
+                    AllWifiRadios::default(),
                 ),
             state,
             system_bus: system_bus.clone(),

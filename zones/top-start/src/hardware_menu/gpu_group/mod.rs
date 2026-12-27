@@ -79,6 +79,10 @@ impl PanelNode for GpuGroup {
     type ChildMessage = GpuCardMessage;
     type ChildInput<'parent> = &'parent LatestSourceValue<GpuDiscoverySource>;
     type Message = GpuMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = PciBusId> {
+        self.cards.keys().cloned()
+    }
 }
 
 impl Default for GpuGroup {

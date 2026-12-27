@@ -1,7 +1,9 @@
 use std::{
     collections::BTreeMap,
+    convert::Infallible,
     fmt::{self, Display, Formatter},
     iter::once,
+    ops::Index,
     time::Duration,
 };
 
@@ -11,8 +13,8 @@ use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::{
     indicator_alert::NodeAlert,
     node_tree::{
-        ChildEvent, ChildState, IndexedIndicator, IndicatorNode, IndicatorState, Liveness,
-        NodeAction, NodeValue, PressStates, SectionNode,
+        ChildEvent, ChildState, IndicatorNode, IndicatorState, Liveness, NodeAction, NodeValue,
+        SectionNode, panel_node::PanelNode,
     },
 };
 use sottomano_surfaces::{
@@ -130,9 +132,9 @@ fn memory_growth_section(
     ))
 }
 
-#[derive(Default)]
 pub struct MemoryGrowthTrend {
     pub growth: LatestSourceValue<MemoryGrowthSource>,
+    pub sections: BTreeMap<MemoryGrowthSection, SectionNode<MemoryGrowthTrend>>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -141,26 +143,27 @@ pub enum MemoryGrowthSection {
     ChangingProcesses,
 }
 
-pub fn memory_growth_indicator() -> IndexedIndicator<MemoryGrowthTrend, MemoryGrowthSection, ()> {
-    IndexedIndicator {
-        node: MemoryGrowthTrend::default(),
-        sections: BTreeMap::from([
-            (
-                MemoryGrowthSection::Trend,
-                SectionNode::<MemoryGrowthTrend>::listed(
-                    MemoryGrowthSource::NAME,
-                    MemoryGrowthTrend::trend_section,
+impl Default for MemoryGrowthTrend {
+    fn default() -> Self {
+        Self {
+            growth: LatestSourceValue::default(),
+            sections: BTreeMap::from([
+                (
+                    MemoryGrowthSection::Trend,
+                    SectionNode::<MemoryGrowthTrend>::listed(
+                        MemoryGrowthSource::NAME,
+                        MemoryGrowthTrend::trend_section,
+                    ),
                 ),
-            ),
-            (
-                MemoryGrowthSection::ChangingProcesses,
-                SectionNode::<MemoryGrowthTrend>::listed(
-                    "Changing fastest",
-                    MemoryGrowthTrend::changing_processes_section,
+                (
+                    MemoryGrowthSection::ChangingProcesses,
+                    SectionNode::<MemoryGrowthTrend>::listed(
+                        "Changing fastest",
+                        MemoryGrowthTrend::changing_processes_section,
+                    ),
                 ),
-            ),
-        ]),
-        press_states: PressStates::default(),
+            ]),
+        }
     }
 }
 
@@ -220,9 +223,27 @@ impl MemoryGrowthTrend {
     }
 }
 
-impl IndicatorNode for MemoryGrowthTrend {
-    type Group = MemoryBoardGroup;
+impl Index<MemoryGrowthSection> for MemoryGrowthTrend {
+    type Output = SectionNode<MemoryGrowthTrend>;
 
+    fn index(&self, section: MemoryGrowthSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for MemoryGrowthTrend {
+    type ChildKey = MemoryGrowthSection;
+    type Child = SectionNode<MemoryGrowthTrend>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = MemoryInput<'parent>;
+    type Message = MemoryIndicatorMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = MemoryGrowthSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<MemoryBoardGroup> for MemoryGrowthTrend {
     fn icon<'node>(
         &'node self,
         _input: MemoryInput<'node>,

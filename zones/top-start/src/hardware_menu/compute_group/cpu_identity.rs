@@ -1,12 +1,14 @@
 use std::{
     collections::BTreeMap,
+    convert::Infallible,
     fmt::{self, Display, Formatter},
+    ops::Index,
 };
 
 use corredo::{popovers::ControlledValue, theming::text_color};
 use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    IndexedIndicator, IndicatorNode, IndicatorState, NodeValue, Presence, PressStates, SectionNode,
+    IndicatorNode, IndicatorState, NodeValue, Presence, SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -28,21 +30,23 @@ use sottomano_toml_config::Config;
 
 use super::{ComputeGroup, ComputeIndicatorMessage, ComputeInput};
 
-pub struct CpuIdentity;
+pub struct CpuIdentity {
+    pub sections: BTreeMap<CpuIdentitySection, SectionNode<CpuIdentity>>,
+}
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum CpuIdentitySection {
     Hardware,
 }
 
-pub fn cpu_identity_indicator() -> IndexedIndicator<CpuIdentity, CpuIdentitySection, ()> {
-    IndexedIndicator {
-        node: CpuIdentity,
-        sections: BTreeMap::from([(
-            CpuIdentitySection::Hardware,
-            SectionNode::<CpuIdentity>::listed(HostHardwareSource::NAME, hardware_section),
-        )]),
-        press_states: PressStates::default(),
+impl Default for CpuIdentity {
+    fn default() -> Self {
+        Self {
+            sections: BTreeMap::from([(
+                CpuIdentitySection::Hardware,
+                SectionNode::<CpuIdentity>::listed(HostHardwareSource::NAME, hardware_section),
+            )]),
+        }
     }
 }
 
@@ -63,9 +67,27 @@ fn hardware_section(
         .section(|hardware| SectionBody::from(&hardware.cpu))
 }
 
-impl IndicatorNode for CpuIdentity {
-    type Group = ComputeGroup;
+impl Index<CpuIdentitySection> for CpuIdentity {
+    type Output = SectionNode<CpuIdentity>;
 
+    fn index(&self, section: CpuIdentitySection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for CpuIdentity {
+    type ChildKey = CpuIdentitySection;
+    type Child = SectionNode<CpuIdentity>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = ComputeInput<'parent>;
+    type Message = ComputeIndicatorMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = CpuIdentitySection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<ComputeGroup> for CpuIdentity {
     fn presence(&self, input: ComputeInput<'_>) -> Presence {
         match input
             .hardware

@@ -1,12 +1,14 @@
 use std::{
     collections::BTreeMap,
+    convert::Infallible,
     fmt::{self, Display, Formatter},
+    ops::Index,
 };
 
 use corredo::theming::text_color;
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    IndexedIndicator, IndicatorNode, IndicatorState, Presence, PressStates, SectionNode,
+    IndicatorNode, IndicatorState, Presence, SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -30,6 +32,7 @@ use crate::network_menu::interface_address_sections::{
 
 pub struct PortAddress {
     pub family: AddressFamily,
+    pub sections: BTreeMap<PortAddressSection, SectionNode<PortAddress>>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -38,47 +41,52 @@ pub enum PortAddressSection {
     Router,
 }
 
-pub fn port_address_indicator(
-    family: AddressFamily,
-) -> IndexedIndicator<PortAddress, PortAddressSection, ()> {
-    IndexedIndicator {
-        node: PortAddress { family },
-        sections: BTreeMap::from([
-            (
-                PortAddressSection::Address,
-                SectionNode::<PortAddress>::listed(
-                    EthernetDetailsSource::NAME,
-                    |node, input, _config, _clock| {
-                        input.port_detail_section(|details| {
-                            let PortLink::Up(addressing) = &details.link else {
-                                return SectionBody {
-                                    caption: Caption::Uncaptioned,
-                                    content: SectionContent::Paragraph("the link is down".into()),
+impl From<AddressFamily> for PortAddress {
+    fn from(family: AddressFamily) -> Self {
+        Self {
+            family,
+            sections: BTreeMap::from([
+                (
+                    PortAddressSection::Address,
+                    SectionNode::<PortAddress>::listed(
+                        EthernetDetailsSource::NAME,
+                        |node, input, _config, _clock| {
+                            input.port_detail_section(|details| {
+                                let PortLink::Up(addressing) = &details.link else {
+                                    return SectionBody {
+                                        caption: Caption::Uncaptioned,
+                                        content: SectionContent::Paragraph(
+                                            "the link is down".into(),
+                                        ),
+                                    };
                                 };
-                            };
-                            family_address_section(node.family, &addressing.ipv4, &addressing.ipv6)
-                        })
-                    },
+                                family_address_section(
+                                    node.family,
+                                    &addressing.ipv4,
+                                    &addressing.ipv6,
+                                )
+                            })
+                        },
+                    ),
                 ),
-            ),
-            (
-                PortAddressSection::Router,
-                SectionNode::<PortAddress>::listed(
-                    GatewayLatenciesSource::NAME,
-                    |node, input, config, _clock| {
-                        input.gateways.gateway_latencies.section(|latencies| {
-                            family_router_section(
-                                latencies,
-                                &input.port.name,
-                                node.family,
-                                config.panel_menus.network.reachability.latency,
-                            )
-                        })
-                    },
+                (
+                    PortAddressSection::Router,
+                    SectionNode::<PortAddress>::listed(
+                        GatewayLatenciesSource::NAME,
+                        |node, input, config, _clock| {
+                            input.gateways.gateway_latencies.section(|latencies| {
+                                family_router_section(
+                                    latencies,
+                                    &input.port.name,
+                                    node.family,
+                                    config.panel_menus.network.reachability.latency,
+                                )
+                            })
+                        },
+                    ),
                 ),
-            ),
-        ]),
-        press_states: PressStates::default(),
+            ]),
+        }
     }
 }
 
@@ -88,9 +96,27 @@ impl Display for PortAddress {
     }
 }
 
-impl IndicatorNode for PortAddress {
-    type Group = EthernetPortGroup;
+impl Index<PortAddressSection> for PortAddress {
+    type Output = SectionNode<PortAddress>;
 
+    fn index(&self, section: PortAddressSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for PortAddress {
+    type ChildKey = PortAddressSection;
+    type Child = SectionNode<PortAddress>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = EthernetPortInput<'parent>;
+    type Message = EthernetIndicatorMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = PortAddressSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<EthernetPortGroup> for PortAddress {
     fn presence(&self, input: EthernetPortInput<'_>) -> Presence {
         match input.port.link_state {
             LinkPhase::Up => Presence::Listed,

@@ -1,14 +1,17 @@
 use std::{
     collections::BTreeMap,
+    convert::Infallible,
     fmt::{self, Display, Formatter},
+    ops::Index,
 };
 
-use corredo::popovers::ControlledValue;
+use corredo::{popovers::ControlledValue, press_actions::PressAction};
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{
-        BusLink, ChildEvent, ChildState, GestureResponse, IndexedIndicator, IndicatorNode,
-        IndicatorState, NodeAction, PowerGlyph, PressStates, SectionNode,
+        BusLink, ChildEvent, ChildState, GestureResponse, IndicatorNode, IndicatorState,
+        NodeAction, NodeGestures, PowerGlyph, PressStates, SectionNode,
+        panel_node::PanelNode,
         press_states::{PressOffer, SwitchPressTexts},
     },
     toggle_control::SwitchPosition,
@@ -50,42 +53,48 @@ fn power_status_look(power: &AdapterPower) -> StatusLook {
     }
 }
 
-pub struct AdapterPowerControl;
+pub struct AdapterPowerControl {
+    pub sections: BTreeMap<AdapterPowerControlSection, SectionNode<AdapterPowerControl>>,
+    pub press_states: PressStates<AdapterPowerControl, SwitchPosition>,
+}
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum AdapterPowerControlSection {
     Status,
 }
 
-pub fn adapter_power_indicator()
--> IndexedIndicator<AdapterPowerControl, AdapterPowerControlSection, SwitchPosition> {
-    IndexedIndicator {
-        node: AdapterPowerControl,
-        sections: BTreeMap::from([(
-            AdapterPowerControlSection::Status,
-            SectionNode::<AdapterPowerControl>::listed(
-                "Status",
-                |_node, input, _config, _clock| {
-                    input.discovery.section(|_| {
-                        SectionBody::from(dictionary_table([
-                            LabeledValue::new("Adapter", input.adapter.controller_name.as_str()),
-                            LabeledValue::new("Power", power_description(&input.adapter.power)),
-                        ]))
-                    })
+impl Default for AdapterPowerControl {
+    fn default() -> Self {
+        Self {
+            sections: BTreeMap::from([(
+                AdapterPowerControlSection::Status,
+                SectionNode::<AdapterPowerControl>::listed(
+                    "Status",
+                    |_node, input, _config, _clock| {
+                        input.discovery.section(|_| {
+                            SectionBody::from(dictionary_table([
+                                LabeledValue::new(
+                                    "Adapter",
+                                    input.adapter.controller_name.as_str(),
+                                ),
+                                LabeledValue::new("Power", power_description(&input.adapter.power)),
+                            ]))
+                        })
+                    },
+                ),
+            )]),
+            press_states: PressStates::<AdapterPowerControl, SwitchPosition>::switched(
+                |_node, input| PressOffer::Offered(SwitchPosition::from(&input.adapter.power)),
+                SwitchPressTexts {
+                    turns_on: "turn this Bluetooth adapter on",
+                    turns_off: "turn this Bluetooth adapter off",
+                },
+                |_node, position, _input, _config| GestureResponse::Switches {
+                    position,
+                    message: BluetoothIndicatorMessage::PowerToggled,
                 },
             ),
-        )]),
-        press_states: PressStates::<AdapterPowerControl, SwitchPosition>::switched(
-            |_node, input| PressOffer::Offered(SwitchPosition::from(&input.adapter.power)),
-            SwitchPressTexts {
-                turns_on: "turn this Bluetooth adapter on",
-                turns_off: "turn this Bluetooth adapter off",
-            },
-            |_node, position, _input, _config| GestureResponse::Switches {
-                position,
-                message: BluetoothIndicatorMessage::PowerToggled,
-            },
-        ),
+        }
     }
 }
 
@@ -95,9 +104,27 @@ impl Display for AdapterPowerControl {
     }
 }
 
-impl IndicatorNode for AdapterPowerControl {
-    type Group = BluetoothAdapterGroup;
+impl Index<AdapterPowerControlSection> for AdapterPowerControl {
+    type Output = SectionNode<AdapterPowerControl>;
 
+    fn index(&self, section: AdapterPowerControlSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for AdapterPowerControl {
+    type ChildKey = AdapterPowerControlSection;
+    type Child = SectionNode<AdapterPowerControl>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = BluetoothAdapterInput<'parent>;
+    type Message = BluetoothIndicatorMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = AdapterPowerControlSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<BluetoothAdapterGroup> for AdapterPowerControl {
     fn icon<'node>(
         &'node self,
         input: BluetoothAdapterInput<'node>,
@@ -146,5 +173,17 @@ impl IndicatorNode for AdapterPowerControl {
             .into(),
             BluetoothIndicatorMessage::DisconnectPressed => NodeAction::None,
         }
+    }
+
+    fn gestures<'node>(
+        &'node self,
+        input: BluetoothAdapterInput<'node>,
+        config: &'node Config,
+    ) -> NodeGestures<'node, BluetoothIndicatorMessage> {
+        self.press_states.offered(self, input, config)
+    }
+
+    fn press_actions(&self) -> Vec<PressAction> {
+        self.press_states.press_actions()
     }
 }

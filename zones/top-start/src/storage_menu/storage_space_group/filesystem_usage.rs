@@ -1,6 +1,8 @@
 use std::{
     collections::BTreeMap,
+    convert::Infallible,
     fmt::{self, Display, Formatter},
+    ops::Index,
 };
 
 use bytesize::ByteSize;
@@ -10,8 +12,8 @@ use sottomano_panel_nodes::group_indicators::{
     gauge::{Gauge, percent_fill},
     indicator_alert::NodeAlert,
     node_tree::{
-        ChildEvent, ChildState, IndexedIndicator, IndicatorNode, IndicatorState, NodeAction,
-        NodeStateMessage, NodeValue, PressStates, SectionNode,
+        ChildEvent, ChildState, IndicatorNode, IndicatorState, NodeAction, NodeStateMessage,
+        NodeValue, SectionNode, panel_node::PanelNode,
     },
 };
 use sottomano_surfaces::{
@@ -85,32 +87,33 @@ fn filesystem_usage_section(
     ]))
 }
 
-pub struct FilesystemSpace;
+pub struct FilesystemSpace {
+    pub sections: BTreeMap<FilesystemSpaceSection, SectionNode<FilesystemSpace>>,
+}
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum FilesystemSpaceSection {
     Usage,
 }
 
-pub fn filesystem_space_indicator() -> IndexedIndicator<FilesystemSpace, FilesystemSpaceSection, ()>
-{
-    IndexedIndicator {
-        node: FilesystemSpace,
-        sections: BTreeMap::from([(
-            FilesystemSpaceSection::Usage,
-            SectionNode::<FilesystemSpace>::listed(
-                FilesystemUsageSource::NAME,
-                |_node, input, config, _clock| {
-                    input.usage.section(|usage| {
-                        filesystem_usage_section(
-                            usage,
-                            config.panel_menus.storage.filesystem.free_space,
-                        )
-                    })
-                },
-            ),
-        )]),
-        press_states: PressStates::default(),
+impl Default for FilesystemSpace {
+    fn default() -> Self {
+        Self {
+            sections: BTreeMap::from([(
+                FilesystemSpaceSection::Usage,
+                SectionNode::<FilesystemSpace>::listed(
+                    FilesystemUsageSource::NAME,
+                    |_node, input, config, _clock| {
+                        input.usage.section(|usage| {
+                            filesystem_usage_section(
+                                usage,
+                                config.panel_menus.storage.filesystem.free_space,
+                            )
+                        })
+                    },
+                ),
+            )]),
+        }
     }
 }
 
@@ -133,9 +136,27 @@ fn free_space_look(usage: &FilesystemUsage, config: &Config) -> StatusLook {
     }
 }
 
-impl IndicatorNode for FilesystemSpace {
-    type Group = FilesystemCard;
+impl Index<FilesystemSpaceSection> for FilesystemSpace {
+    type Output = SectionNode<FilesystemSpace>;
 
+    fn index(&self, section: FilesystemSpaceSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for FilesystemSpace {
+    type ChildKey = FilesystemSpaceSection;
+    type Child = SectionNode<FilesystemSpace>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = FilesystemInput<'parent>;
+    type Message = NodeStateMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = FilesystemSpaceSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<FilesystemCard> for FilesystemSpace {
     fn icon<'node>(
         &'node self,
         input: FilesystemInput<'node>,

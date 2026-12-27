@@ -1,15 +1,15 @@
 use std::{
     collections::BTreeMap,
+    convert::Infallible,
     fmt::{self, Display, Formatter},
+    ops::Index,
 };
 
 use corredo::popovers::ControlledValue;
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::{
     gauge::Gauge,
-    node_tree::{
-        IndexedIndicator, IndicatorNode, IndicatorState, NodeValue, PressStates, SectionNode,
-    },
+    node_tree::{IndicatorNode, IndicatorState, NodeValue, SectionNode, panel_node::PanelNode},
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -71,6 +71,7 @@ fn disk_transfer_section(transfer: &DiskTransfer) -> SectionBody {
 
 pub struct DiskTransferRate {
     pub direction: DiskTransferDirection,
+    pub sections: BTreeMap<DiskTransferSection, SectionNode<DiskTransferRate>>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -78,23 +79,22 @@ pub enum DiskTransferSection {
     Transfer,
 }
 
-pub fn disk_transfer_indicator(
-    direction: DiskTransferDirection,
-) -> IndexedIndicator<DiskTransferRate, DiskTransferSection, ()> {
-    IndexedIndicator {
-        node: DiskTransferRate { direction },
-        sections: BTreeMap::from([(
-            DiskTransferSection::Transfer,
-            SectionNode::<DiskTransferRate>::listed(
-                DiskActivitySource::NAME,
-                |node, input, _config, _clock| {
-                    input
-                        .activity
-                        .section(|activity| disk_transfer_section(node.transfer(activity)))
-                },
-            ),
-        )]),
-        press_states: PressStates::default(),
+impl From<DiskTransferDirection> for DiskTransferRate {
+    fn from(direction: DiskTransferDirection) -> Self {
+        Self {
+            direction,
+            sections: BTreeMap::from([(
+                DiskTransferSection::Transfer,
+                SectionNode::<DiskTransferRate>::listed(
+                    DiskActivitySource::NAME,
+                    |node, input, _config, _clock| {
+                        input
+                            .activity
+                            .section(|activity| disk_transfer_section(node.transfer(activity)))
+                    },
+                ),
+            )]),
+        }
     }
 }
 
@@ -127,9 +127,27 @@ impl DiskTransferRate {
     }
 }
 
-impl IndicatorNode for DiskTransferRate {
-    type Group = DiskDriveCard;
+impl Index<DiskTransferSection> for DiskTransferRate {
+    type Output = SectionNode<DiskTransferRate>;
 
+    fn index(&self, section: DiskTransferSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for DiskTransferRate {
+    type ChildKey = DiskTransferSection;
+    type Child = SectionNode<DiskTransferRate>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = DriveInput<'parent>;
+    type Message = DriveIndicatorMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = DiskTransferSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<DiskDriveCard> for DiskTransferRate {
     fn icon<'node>(
         &'node self,
         input: DriveInput<'node>,

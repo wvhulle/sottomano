@@ -1,15 +1,15 @@
 use std::{
     collections::BTreeMap,
+    convert::Infallible,
     fmt::{self, Display, Formatter},
+    ops::Index,
 };
 
 use corredo::popovers::ControlledValue;
 use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::{
     gauge::Gauge,
-    node_tree::{
-        IndexedIndicator, IndicatorNode, IndicatorState, NodeValue, PressStates, SectionNode,
-    },
+    node_tree::{IndicatorNode, IndicatorState, NodeValue, SectionNode, panel_node::PanelNode},
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -139,7 +139,9 @@ impl PerCoreSample for CoreLoadSample {
     }
 }
 
-pub struct CpuChipletLoad;
+pub struct CpuChipletLoad {
+    pub sections: BTreeMap<CpuChipletLoadSection, SectionNode<CpuChipletLoad>>,
+}
 
 fn busiest_chiplet_load(loads: &CpuCoreLoads) -> Option<Ratio> {
     loads
@@ -170,14 +172,14 @@ pub enum CpuChipletLoadSection {
     CoreLoads,
 }
 
-pub fn cpu_chiplet_load_indicator() -> IndexedIndicator<CpuChipletLoad, CpuChipletLoadSection, ()> {
-    IndexedIndicator {
-        node: CpuChipletLoad,
-        sections: BTreeMap::from([(
-            CpuChipletLoadSection::CoreLoads,
-            SectionNode::<CpuChipletLoad>::listed(CpuCoreLoadsSource::NAME, core_loads_section),
-        )]),
-        press_states: PressStates::default(),
+impl Default for CpuChipletLoad {
+    fn default() -> Self {
+        Self {
+            sections: BTreeMap::from([(
+                CpuChipletLoadSection::CoreLoads,
+                SectionNode::<CpuChipletLoad>::listed(CpuCoreLoadsSource::NAME, core_loads_section),
+            )]),
+        }
     }
 }
 
@@ -201,9 +203,27 @@ fn core_loads_section(
     })
 }
 
-impl IndicatorNode for CpuChipletLoad {
-    type Group = ComputeGroup;
+impl Index<CpuChipletLoadSection> for CpuChipletLoad {
+    type Output = SectionNode<CpuChipletLoad>;
 
+    fn index(&self, section: CpuChipletLoadSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for CpuChipletLoad {
+    type ChildKey = CpuChipletLoadSection;
+    type Child = SectionNode<CpuChipletLoad>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = ComputeInput<'parent>;
+    type Message = ComputeIndicatorMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = CpuChipletLoadSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<ComputeGroup> for CpuChipletLoad {
     fn icon<'node>(
         &'node self,
         input: ComputeInput<'node>,

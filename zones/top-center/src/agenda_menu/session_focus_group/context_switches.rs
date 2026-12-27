@@ -1,14 +1,16 @@
 use std::{
     collections::BTreeMap,
+    convert::Infallible,
     fmt::{self, Display, Formatter},
+    ops::Index,
 };
 
 use chrono::{DateTime, Utc};
 use corredo::popovers::ControlledValue;
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    ChildEvent, ChildState, IndexedIndicator, IndicatorNode, IndicatorState, NodeAction,
-    PressStates, SectionNode,
+    ChildEvent, ChildState, IndicatorNode, IndicatorState, NodeAction, SectionNode,
+    panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -119,33 +121,34 @@ impl<'view> From<SessionFocusInput<'view>> for ContextSwitchRate<'view> {
     }
 }
 
-pub struct ContextSwitches;
+pub struct ContextSwitches {
+    pub sections: BTreeMap<ContextSwitchesSection, SectionNode<ContextSwitches>>,
+}
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum ContextSwitchesSection {
     WindowSwitches,
 }
 
-pub fn context_switches_indicator() -> IndexedIndicator<ContextSwitches, ContextSwitchesSection, ()>
-{
-    IndexedIndicator {
-        node: ContextSwitches,
-        sections: BTreeMap::from([(
-            ContextSwitchesSection::WindowSwitches,
-            SectionNode::<ContextSwitches>::listed(
-                WINDOW_SWITCHES_TITLE,
-                |_node, input, config, clock| {
-                    Section::shell(
-                        WINDOW_SWITCHES_TITLE,
-                        &ContextSwitchRate::from(input),
-                        config,
-                        clock,
-                        |switch_rate, _config, clock| switch_rate.switches_body(clock.utc()),
-                    )
-                },
-            ),
-        )]),
-        press_states: PressStates::default(),
+impl Default for ContextSwitches {
+    fn default() -> Self {
+        Self {
+            sections: BTreeMap::from([(
+                ContextSwitchesSection::WindowSwitches,
+                SectionNode::<ContextSwitches>::listed(
+                    WINDOW_SWITCHES_TITLE,
+                    |_node, input, config, clock| {
+                        Section::shell(
+                            WINDOW_SWITCHES_TITLE,
+                            &ContextSwitchRate::from(input),
+                            config,
+                            clock,
+                            |switch_rate, _config, clock| switch_rate.switches_body(clock.utc()),
+                        )
+                    },
+                ),
+            )]),
+        }
     }
 }
 
@@ -155,9 +158,27 @@ impl Display for ContextSwitches {
     }
 }
 
-impl IndicatorNode for ContextSwitches {
-    type Group = SessionFocusGroup;
+impl Index<ContextSwitchesSection> for ContextSwitches {
+    type Output = SectionNode<ContextSwitches>;
 
+    fn index(&self, section: ContextSwitchesSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for ContextSwitches {
+    type ChildKey = ContextSwitchesSection;
+    type Child = SectionNode<ContextSwitches>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = SessionFocusInput<'parent>;
+    type Message = FocusIndicatorMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = ContextSwitchesSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<SessionFocusGroup> for ContextSwitches {
     fn icon<'node>(
         &'node self,
         input: SessionFocusInput<'node>,

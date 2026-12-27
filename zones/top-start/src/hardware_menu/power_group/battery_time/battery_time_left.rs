@@ -1,6 +1,8 @@
 use std::{
     collections::BTreeMap,
+    convert::Infallible,
     fmt::{self, Display, Formatter},
+    ops::Index,
 };
 
 use corredo::popovers::ControlledValue;
@@ -8,8 +10,8 @@ use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::{
     indicator_alert::NodeAlert,
     node_tree::{
-        ChildEvent, ChildState, IndexedIndicator, IndicatorNode, IndicatorState, NodeAction,
-        NodeValue, Presence, PressStates, SectionNode,
+        ChildEvent, ChildState, IndicatorNode, IndicatorState, NodeAction, NodeValue, Presence,
+        SectionNode, panel_node::PanelNode,
     },
 };
 use sottomano_surfaces::{
@@ -68,22 +70,23 @@ fn time_alert(
     )
 }
 
-pub struct BatteryTimeLeft;
+pub struct BatteryTimeLeft {
+    pub sections: BTreeMap<BatteryTimeLeftSection, SectionNode<BatteryTimeLeft>>,
+}
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum BatteryTimeLeftSection {
     Forecast,
 }
 
-pub fn battery_time_left_indicator() -> IndexedIndicator<BatteryTimeLeft, BatteryTimeLeftSection, ()>
-{
-    IndexedIndicator {
-        node: BatteryTimeLeft,
-        sections: BTreeMap::from([(
-            BatteryTimeLeftSection::Forecast,
-            SectionNode::<BatteryTimeLeft>::listed(BatterySource::NAME, forecast_section),
-        )]),
-        press_states: PressStates::default(),
+impl Default for BatteryTimeLeft {
+    fn default() -> Self {
+        Self {
+            sections: BTreeMap::from([(
+                BatteryTimeLeftSection::Forecast,
+                SectionNode::<BatteryTimeLeft>::listed(BatterySource::NAME, forecast_section),
+            )]),
+        }
     }
 }
 
@@ -111,9 +114,27 @@ impl Display for BatteryTimeLeft {
     }
 }
 
-impl IndicatorNode for BatteryTimeLeft {
-    type Group = PowerGroup;
+impl Index<BatteryTimeLeftSection> for BatteryTimeLeft {
+    type Output = SectionNode<BatteryTimeLeft>;
 
+    fn index(&self, section: BatteryTimeLeftSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for BatteryTimeLeft {
+    type ChildKey = BatteryTimeLeftSection;
+    type Child = SectionNode<BatteryTimeLeft>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = PowerInput<'parent>;
+    type Message = PowerIndicatorMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = BatteryTimeLeftSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<PowerGroup> for BatteryTimeLeft {
     fn presence(&self, input: PowerInput<'_>) -> Presence {
         match battery_time(input.readings) {
             Some(_) => Presence::Listed,

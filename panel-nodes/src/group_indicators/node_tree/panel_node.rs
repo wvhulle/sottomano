@@ -8,4 +8,6 @@ pub trait PanelNode:
     type ChildMessage: 'static;
     type ChildInput<'parent>: Copy;
     type Message: 'static;
+
+    fn child_keys(&self) -> impl Iterator<Item = Self::ChildKey>;
 }

@@ -22,7 +22,7 @@ use sottomano_system_readings::login_session_presence::focus_time_ledger::{
     Accounting, BreakCause, FocusRun, FocusUnit, Interval, LAST_DAY, ScreenRun, TakenBreak,
 };
 
-pub use self::timeline_chart::focus_timeline_indicator;
+pub use self::timeline_chart::FocusTimelineChart;
 use super::focus_session::FocusSession;
 
 const FOCUS_TIMELINE_LOOKBACK: TimeDelta = TimeDelta::hours(24);

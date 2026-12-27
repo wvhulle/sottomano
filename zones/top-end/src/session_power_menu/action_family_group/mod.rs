@@ -34,7 +34,6 @@ use sottomano_system_readings::login_session_presence::{
 use sottomano_toml_config::Config;
 use tokio::time::sleep;
 
-use self::session_action_indicator::session_action_indicator;
 pub use self::session_action_indicator::{
     ActionAvailability, ActionPermission, SessionActionIndicator, SessionActionMessage,
     session_action_icon,
@@ -130,6 +129,10 @@ impl PanelNode for ActionFamilyGroup {
     type ChildMessage = SessionActionMessage;
     type ChildInput<'parent> = PowerMenuReadings<'parent>;
     type Message = ActionFamilyMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = SessionAction> {
+        self.indicators.entries.keys().copied()
+    }
 }
 
 impl Display for ActionFamilyGroup {
@@ -149,7 +152,7 @@ impl From<ActionFamily> for ActionFamilyGroup {
             indicators: family.actions().iter().fold(
                 ChildNodes::default(),
                 |indicators, &action| {
-                    indicators.quiet(&state, action, session_action_indicator(action))
+                    indicators.quiet(&state, action, SessionActionIndicator::from(action))
                 },
             ),
             state,

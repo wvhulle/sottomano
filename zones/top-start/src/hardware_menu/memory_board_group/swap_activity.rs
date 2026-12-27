@@ -1,7 +1,9 @@
 use std::{
     collections::BTreeMap,
+    convert::Infallible,
     fmt::{self, Display, Formatter},
     num::NonZeroUsize,
+    ops::Index,
 };
 
 use bytesize::ByteSize;
@@ -14,8 +16,8 @@ use iced::{
 use sottomano_panel_nodes::group_indicators::{
     gauge::Gauge,
     node_tree::{
-        ChildEvent, ChildState, IndexedIndicator, IndicatorNode, IndicatorState, Liveness,
-        NodeAction, NodeValue, Presence, PressStates, SectionNode,
+        ChildEvent, ChildState, IndicatorNode, IndicatorState, Liveness, NodeAction, NodeValue,
+        Presence, SectionNode, panel_node::PanelNode,
     },
 };
 use sottomano_surfaces::{
@@ -135,10 +137,10 @@ fn swap_severity(activity: &SwapActivity, config: &Config) -> Severity {
     }
 }
 
-#[derive(Default)]
 pub struct SwapPaging {
     pub activity: LatestSourceValue<SwapActivitySource>,
     pub swapped_processes: LatestSourceValue<SwappedProcessesSource>,
+    pub sections: BTreeMap<SwapPagingSection, SectionNode<SwapPaging>>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -147,33 +149,37 @@ pub enum SwapPagingSection {
     SwappedProcesses,
 }
 
-pub fn swap_paging_indicator() -> IndexedIndicator<SwapPaging, SwapPagingSection, ()> {
-    IndexedIndicator {
-        node: SwapPaging::default(),
-        sections: BTreeMap::from([
-            (
-                SwapPagingSection::Activity,
-                SectionNode::<SwapPaging>::listed(
-                    SwapActivitySource::NAME,
-                    |node, _input, _config, _clock| node.activity.section(swap_activity_section),
+impl Default for SwapPaging {
+    fn default() -> Self {
+        Self {
+            activity: LatestSourceValue::default(),
+            swapped_processes: LatestSourceValue::default(),
+            sections: BTreeMap::from([
+                (
+                    SwapPagingSection::Activity,
+                    SectionNode::<SwapPaging>::listed(
+                        SwapActivitySource::NAME,
+                        |node, _input, _config, _clock| {
+                            node.activity.section(swap_activity_section)
+                        },
+                    ),
                 ),
-            ),
-            (
-                SwapPagingSection::SwappedProcesses,
-                SectionNode::<SwapPaging>::listed(
-                    SwappedProcessesSource::NAME,
-                    |node, _input, config, _clock| {
-                        node.swapped_processes.section(|swapped_processes| {
-                            swapped_processes_section(
-                                swapped_processes,
-                                config.hover_cards.maximum_table_rows,
-                            )
-                        })
-                    },
+                (
+                    SwapPagingSection::SwappedProcesses,
+                    SectionNode::<SwapPaging>::listed(
+                        SwappedProcessesSource::NAME,
+                        |node, _input, config, _clock| {
+                            node.swapped_processes.section(|swapped_processes| {
+                                swapped_processes_section(
+                                    swapped_processes,
+                                    config.hover_cards.maximum_table_rows,
+                                )
+                            })
+                        },
+                    ),
                 ),
-            ),
-        ]),
-        press_states: PressStates::default(),
+            ]),
+        }
     }
 }
 
@@ -183,9 +189,27 @@ impl Display for SwapPaging {
     }
 }
 
-impl IndicatorNode for SwapPaging {
-    type Group = MemoryBoardGroup;
+impl Index<SwapPagingSection> for SwapPaging {
+    type Output = SectionNode<SwapPaging>;
 
+    fn index(&self, section: SwapPagingSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for SwapPaging {
+    type ChildKey = SwapPagingSection;
+    type Child = SectionNode<SwapPaging>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = MemoryInput<'parent>;
+    type Message = MemoryIndicatorMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = SwapPagingSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<MemoryBoardGroup> for SwapPaging {
     fn presence(&self, _input: MemoryInput<'_>) -> Presence {
         match self.activity.get().map(|activity| &activity.swap) {
             Some(Swap::Configured { .. }) => Presence::Listed,

@@ -1,13 +1,15 @@
 use std::{
     collections::BTreeMap,
+    convert::Infallible,
     fmt::{self, Display, Formatter},
+    ops::Index,
 };
 
 use corredo::popovers::ControlledValue;
 use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    ChildEvent, ChildState, IndexedIndicator, IndicatorNode, IndicatorState, MissingCause,
-    NodeAction, NodeValue, Presence, PressStates, SectionNode,
+    ChildEvent, ChildState, IndicatorNode, IndicatorState, MissingCause, NodeAction, NodeValue,
+    Presence, SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -35,6 +37,7 @@ const TIMELINE_TITLE: &str = "Timeline";
 pub struct RainOutlook {
     pub rain: LatestSourceValue<RainSource>,
     pub precipitation_model: LatestSourceValue<PrecipitationModelSource>,
+    pub sections: BTreeMap<RainOutlookSection, SectionNode<RainOutlook>>,
 }
 
 impl RainOutlook {
@@ -160,40 +163,38 @@ pub enum RainOutlookSection {
     Timeline,
 }
 
-#[must_use]
-pub fn rain_outlook_indicator() -> IndexedIndicator<RainOutlook, RainOutlookSection, ()> {
-    IndexedIndicator {
-        node: RainOutlook {
+impl Default for RainOutlook {
+    fn default() -> Self {
+        Self {
             rain: LatestSourceValue::default(),
             precipitation_model: LatestSourceValue::default(),
-        },
-        sections: BTreeMap::from([
-            (
-                RainOutlookSection::Model,
-                SectionNode::<RainOutlook> {
-                    title: PrecipitationModelSource::NAME,
-                    presence: |node, _input| node.model_presence(),
-                    draw: |node, _input, config, clock| node.model_section(config, clock),
-                },
-            ),
-            (
-                RainOutlookSection::Radar,
-                SectionNode::<RainOutlook> {
-                    title: RainSource::NAME,
-                    presence: |node, _input| node.radar_presence(),
-                    draw: |node, _input, config, clock| node.radar_section(config, clock),
-                },
-            ),
-            (
-                RainOutlookSection::Timeline,
-                SectionNode::<RainOutlook> {
-                    title: TIMELINE_TITLE,
-                    presence: |node, input| node.timeline_presence(input.clock),
-                    draw: |node, _input, config, clock| node.timeline_section(config, clock),
-                },
-            ),
-        ]),
-        press_states: PressStates::default(),
+            sections: BTreeMap::from([
+                (
+                    RainOutlookSection::Model,
+                    SectionNode::<RainOutlook> {
+                        title: PrecipitationModelSource::NAME,
+                        presence: |node, _input| node.model_presence(),
+                        draw: |node, _input, config, clock| node.model_section(config, clock),
+                    },
+                ),
+                (
+                    RainOutlookSection::Radar,
+                    SectionNode::<RainOutlook> {
+                        title: RainSource::NAME,
+                        presence: |node, _input| node.radar_presence(),
+                        draw: |node, _input, config, clock| node.radar_section(config, clock),
+                    },
+                ),
+                (
+                    RainOutlookSection::Timeline,
+                    SectionNode::<RainOutlook> {
+                        title: TIMELINE_TITLE,
+                        presence: |node, input| node.timeline_presence(input.clock),
+                        draw: |node, _input, config, clock| node.timeline_section(config, clock),
+                    },
+                ),
+            ]),
+        }
     }
 }
 
@@ -203,9 +204,27 @@ impl Display for RainOutlook {
     }
 }
 
-impl IndicatorNode for RainOutlook {
-    type Group = WeatherGroup;
+impl Index<RainOutlookSection> for RainOutlook {
+    type Output = SectionNode<RainOutlook>;
 
+    fn index(&self, section: RainOutlookSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for RainOutlook {
+    type ChildKey = RainOutlookSection;
+    type Child = SectionNode<RainOutlook>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = WeatherInput<'parent>;
+    type Message = WeatherIndicatorMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = RainOutlookSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<WeatherGroup> for RainOutlook {
     fn presence(&self, input: WeatherInput<'_>) -> Presence {
         presence_once_located(input, self.outlook_value().presence(|_| Presence::Listed))
     }

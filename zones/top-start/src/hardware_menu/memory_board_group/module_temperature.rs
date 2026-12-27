@@ -1,12 +1,14 @@
 use std::{
     collections::BTreeMap,
+    convert::Infallible,
     fmt::{self, Display, Formatter},
+    ops::Index,
 };
 
 use corredo::{popovers::ControlledValue, theming::text_color};
 use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    IndexedIndicator, IndicatorNode, IndicatorState, NodeValue, PressStates, SectionNode,
+    IndicatorNode, IndicatorState, NodeValue, SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -36,6 +38,7 @@ use super::{MemoryBoardGroup, MemoryIndicatorMessage, MemoryInput};
 
 pub struct ModuleTemperature {
     pub bus_address: String,
+    pub sections: BTreeMap<ModuleTemperatureSection, SectionNode<ModuleTemperature>>,
 }
 
 impl ModuleTemperature {
@@ -75,19 +78,19 @@ pub enum ModuleTemperatureSection {
     Temperature,
 }
 
-pub fn module_temperature_indicator(
-    bus_address: String,
-) -> IndexedIndicator<ModuleTemperature, ModuleTemperatureSection, ()> {
-    IndexedIndicator {
-        node: ModuleTemperature { bus_address },
-        sections: BTreeMap::from([(
-            ModuleTemperatureSection::Temperature,
-            SectionNode::<ModuleTemperature>::listed(
-                MemoryModuleTemperaturesSource::NAME,
-                ModuleTemperature::temperature_section,
-            ),
-        )]),
-        press_states: PressStates::default(),
+impl ModuleTemperature {
+    #[must_use]
+    pub fn new(bus_address: String) -> Self {
+        Self {
+            bus_address,
+            sections: BTreeMap::from([(
+                ModuleTemperatureSection::Temperature,
+                SectionNode::<ModuleTemperature>::listed(
+                    MemoryModuleTemperaturesSource::NAME,
+                    ModuleTemperature::temperature_section,
+                ),
+            )]),
+        }
     }
 }
 
@@ -97,9 +100,27 @@ impl Display for ModuleTemperature {
     }
 }
 
-impl IndicatorNode for ModuleTemperature {
-    type Group = MemoryBoardGroup;
+impl Index<ModuleTemperatureSection> for ModuleTemperature {
+    type Output = SectionNode<ModuleTemperature>;
 
+    fn index(&self, section: ModuleTemperatureSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for ModuleTemperature {
+    type ChildKey = ModuleTemperatureSection;
+    type Child = SectionNode<ModuleTemperature>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = MemoryInput<'parent>;
+    type Message = MemoryIndicatorMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = ModuleTemperatureSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<MemoryBoardGroup> for ModuleTemperature {
     fn icon<'node>(
         &'node self,
         _input: MemoryInput<'node>,

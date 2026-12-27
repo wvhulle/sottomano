@@ -1,14 +1,17 @@
 use std::{
     collections::BTreeMap,
+    convert::Infallible,
     fmt::{self, Display, Formatter},
+    ops::Index,
 };
 
-use corredo::popovers::ControlledValue;
+use corredo::{popovers::ControlledValue, press_actions::PressAction};
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{
-        BusLink, ChildEvent, ChildState, GestureResponse, IndexedIndicator, IndicatorNode,
-        IndicatorState, NodeAction, PowerGlyph, Presence, PressStates, SectionNode,
+        BusLink, ChildEvent, ChildState, GestureResponse, IndicatorNode, IndicatorState,
+        NodeAction, NodeGestures, PowerGlyph, Presence, PressStates, SectionNode,
+        panel_node::PanelNode,
         press_states::{PressOffer, SwitchPressTexts},
     },
     toggle_control::SwitchPosition,
@@ -52,7 +55,10 @@ fn adapter_radio_stats_section(details: &WifiAdapterDetails) -> SectionBody {
     )))
 }
 
-pub struct AdapterConnection;
+pub struct AdapterConnection {
+    pub sections: BTreeMap<AdapterConnectionSection, SectionNode<AdapterConnection>>,
+    pub press_states: PressStates<AdapterConnection, SwitchPosition>,
+}
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum AdapterConnectionSection {
@@ -60,46 +66,52 @@ pub enum AdapterConnectionSection {
     RadioStatistics,
 }
 
-pub fn adapter_connection_indicator()
--> IndexedIndicator<AdapterConnection, AdapterConnectionSection, SwitchPosition> {
-    IndexedIndicator {
-        node: AdapterConnection,
-        sections: BTreeMap::from([
-            (
-                AdapterConnectionSection::Adapter,
-                SectionNode::<AdapterConnection>::listed(
-                    "Adapter",
-                    |_node, input, _config, _clock| {
-                        input.discovery.section(|_| {
-                            SectionBody::from(dictionary_table([
-                                LabeledValue::new("Interface Name", input.adapter.device.as_str()),
-                                LabeledValue::new("Connection", input.adapter.link_state.label()),
-                            ]))
-                        })
-                    },
+impl Default for AdapterConnection {
+    fn default() -> Self {
+        Self {
+            sections: BTreeMap::from([
+                (
+                    AdapterConnectionSection::Adapter,
+                    SectionNode::<AdapterConnection>::listed(
+                        "Adapter",
+                        |_node, input, _config, _clock| {
+                            input.discovery.section(|_| {
+                                SectionBody::from(dictionary_table([
+                                    LabeledValue::new(
+                                        "Interface Name",
+                                        input.adapter.device.as_str(),
+                                    ),
+                                    LabeledValue::new(
+                                        "Connection",
+                                        input.adapter.link_state.label(),
+                                    ),
+                                ]))
+                            })
+                        },
+                    ),
                 ),
-            ),
-            (
-                AdapterConnectionSection::RadioStatistics,
-                SectionNode::<AdapterConnection>::listed(
-                    WifiDetailsSource::NAME,
-                    |_node, input, _config, _clock| {
-                        input.adapter_detail_section(adapter_radio_stats_section)
-                    },
+                (
+                    AdapterConnectionSection::RadioStatistics,
+                    SectionNode::<AdapterConnection>::listed(
+                        WifiDetailsSource::NAME,
+                        |_node, input, _config, _clock| {
+                            input.adapter_detail_section(adapter_radio_stats_section)
+                        },
+                    ),
                 ),
+            ]),
+            press_states: PressStates::<AdapterConnection, SwitchPosition>::switched(
+                |_node, input| PressOffer::Offered(SwitchPosition::from(input.adapter.link_state)),
+                SwitchPressTexts {
+                    turns_on: "connect this Wi-Fi adapter",
+                    turns_off: "disconnect this Wi-Fi adapter",
+                },
+                |_node, position, _input, _config| GestureResponse::Switches {
+                    position,
+                    message: WifiIndicatorMessage::ConnectionToggled,
+                },
             ),
-        ]),
-        press_states: PressStates::<AdapterConnection, SwitchPosition>::switched(
-            |_node, input| PressOffer::Offered(SwitchPosition::from(input.adapter.link_state)),
-            SwitchPressTexts {
-                turns_on: "connect this Wi-Fi adapter",
-                turns_off: "disconnect this Wi-Fi adapter",
-            },
-            |_node, position, _input, _config| GestureResponse::Switches {
-                position,
-                message: WifiIndicatorMessage::ConnectionToggled,
-            },
-        ),
+        }
     }
 }
 
@@ -109,9 +121,27 @@ impl Display for AdapterConnection {
     }
 }
 
-impl IndicatorNode for AdapterConnection {
-    type Group = WifiAdapterGroup;
+impl Index<AdapterConnectionSection> for AdapterConnection {
+    type Output = SectionNode<AdapterConnection>;
 
+    fn index(&self, section: AdapterConnectionSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for AdapterConnection {
+    type ChildKey = AdapterConnectionSection;
+    type Child = SectionNode<AdapterConnection>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = WifiAdapterInput<'parent>;
+    type Message = WifiIndicatorMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = AdapterConnectionSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<WifiAdapterGroup> for AdapterConnection {
     fn presence(&self, input: WifiAdapterInput<'_>) -> Presence {
         match input.radio_power {
             RadioPower::On => Presence::Listed,
@@ -173,5 +203,17 @@ impl IndicatorNode for AdapterConnection {
             .into(),
             WifiIndicatorMessage::AllRadiosToggled => NodeAction::None,
         }
+    }
+
+    fn gestures<'node>(
+        &'node self,
+        input: WifiAdapterInput<'node>,
+        config: &'node Config,
+    ) -> NodeGestures<'node, WifiIndicatorMessage> {
+        self.press_states.offered(self, input, config)
+    }
+
+    fn press_actions(&self) -> Vec<PressAction> {
+        self.press_states.press_actions()
     }
 }

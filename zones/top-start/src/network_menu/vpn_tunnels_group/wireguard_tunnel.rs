@@ -1,15 +1,18 @@
 use std::{
     collections::BTreeMap,
+    convert::Infallible,
     fmt::{self, Display, Formatter},
+    ops::Index,
 };
 
-use corredo::popovers::ControlledValue;
+use corredo::{popovers::ControlledValue, press_actions::PressAction};
 use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::{
     indicator_drawing::ReadoutBadge,
     node_tree::{
-        BusLink, ChildEvent, ChildState, GestureResponse, IndexedIndicator, IndicatorNode,
-        IndicatorState, Liveness, NodeAction, NodeValue, PowerGlyph, PressStates, SectionNode,
+        BusLink, ChildEvent, ChildState, GestureResponse, IndicatorNode, IndicatorState, Liveness,
+        NodeAction, NodeGestures, NodeValue, PowerGlyph, PressStates, SectionNode,
+        panel_node::PanelNode,
         press_states::{PressOffer, SwitchPressTexts},
     },
     toggle_control::SwitchPosition,
@@ -40,6 +43,8 @@ use super::{
 pub struct WireguardTunnel {
     pub tunnel: Tunnel,
     pub tunnel_address: LatestSourceValue<TunnelAddressSource>,
+    pub sections: BTreeMap<WireguardTunnelSection, SectionNode<WireguardTunnel>>,
+    pub press_states: PressStates<WireguardTunnel, SwitchPosition>,
 }
 
 fn switch_position(tunnel: &Tunnel) -> PressOffer<SwitchPosition> {
@@ -56,57 +61,55 @@ pub enum WireguardTunnelSection {
     Clients,
 }
 
-pub fn wireguard_tunnel_indicator(
-    tunnel: Tunnel,
-) -> IndexedIndicator<WireguardTunnel, WireguardTunnelSection, SwitchPosition> {
-    IndexedIndicator {
-        node: WireguardTunnel {
+impl From<Tunnel> for WireguardTunnel {
+    fn from(tunnel: Tunnel) -> Self {
+        Self {
             tunnel,
             tunnel_address: LatestSourceValue::default(),
-        },
-        sections: BTreeMap::from([
-            (
-                WireguardTunnelSection::Tunnel,
-                SectionNode::<WireguardTunnel>::listed(
-                    WireguardSource::NAME,
-                    |node, input, _config, _clock| {
-                        input.wireguard.section(|_| tunnel_section(&node.tunnel))
+            sections: BTreeMap::from([
+                (
+                    WireguardTunnelSection::Tunnel,
+                    SectionNode::<WireguardTunnel>::listed(
+                        WireguardSource::NAME,
+                        |node, input, _config, _clock| {
+                            input.wireguard.section(|_| tunnel_section(&node.tunnel))
+                        },
+                    ),
+                ),
+                (
+                    WireguardTunnelSection::Address,
+                    SectionNode::<WireguardTunnel>::listed(
+                        TunnelAddressSource::NAME,
+                        |node, _input, _config, _clock| {
+                            node.tunnel_address.section(tunnel_address_section)
+                        },
+                    ),
+                ),
+                (
+                    WireguardTunnelSection::Clients,
+                    SectionNode::<WireguardTunnel> {
+                        title: "Clients",
+                        presence: |node, _input| server_clients_presence(&node.tunnel),
+                        draw: |node, input, _config, _clock| {
+                            input
+                                .wireguard
+                                .section(|_| server_clients_section(&node.tunnel))
+                        },
                     },
                 ),
-            ),
-            (
-                WireguardTunnelSection::Address,
-                SectionNode::<WireguardTunnel>::listed(
-                    TunnelAddressSource::NAME,
-                    |node, _input, _config, _clock| {
-                        node.tunnel_address.section(tunnel_address_section)
-                    },
-                ),
-            ),
-            (
-                WireguardTunnelSection::Clients,
-                SectionNode::<WireguardTunnel> {
-                    title: "Clients",
-                    presence: |node, _input| server_clients_presence(&node.tunnel),
-                    draw: |node, input, _config, _clock| {
-                        input
-                            .wireguard
-                            .section(|_| server_clients_section(&node.tunnel))
-                    },
+            ]),
+            press_states: PressStates::<WireguardTunnel, SwitchPosition>::switched(
+                |node, _input| switch_position(&node.tunnel),
+                SwitchPressTexts {
+                    turns_on: "connect the tunnel",
+                    turns_off: "disconnect the tunnel",
+                },
+                |_node, position, _input, _config| GestureResponse::Switches {
+                    position,
+                    message: VpnIndicatorMessage::SwitchPressed { position },
                 },
             ),
-        ]),
-        press_states: PressStates::<WireguardTunnel, SwitchPosition>::switched(
-            |node, _input| switch_position(&node.tunnel),
-            SwitchPressTexts {
-                turns_on: "connect the tunnel",
-                turns_off: "disconnect the tunnel",
-            },
-            |_node, position, _input, _config| GestureResponse::Switches {
-                position,
-                message: VpnIndicatorMessage::SwitchPressed { position },
-            },
-        ),
+        }
     }
 }
 
@@ -116,9 +119,27 @@ impl Display for WireguardTunnel {
     }
 }
 
-impl IndicatorNode for WireguardTunnel {
-    type Group = VpnTunnelsGroup;
+impl Index<WireguardTunnelSection> for WireguardTunnel {
+    type Output = SectionNode<WireguardTunnel>;
 
+    fn index(&self, section: WireguardTunnelSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for WireguardTunnel {
+    type ChildKey = WireguardTunnelSection;
+    type Child = SectionNode<WireguardTunnel>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = VpnTunnelsInput<'parent>;
+    type Message = VpnIndicatorMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = WireguardTunnelSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<VpnTunnelsGroup> for WireguardTunnel {
     fn icon<'node>(
         &'node self,
         _input: VpnTunnelsInput<'node>,
@@ -223,5 +244,17 @@ impl IndicatorNode for WireguardTunnel {
                 .map(VpnIndicatorMessage::Address),
             Liveness::Shown | Liveness::Closed => Subscription::none(),
         }
+    }
+
+    fn gestures<'node>(
+        &'node self,
+        input: VpnTunnelsInput<'node>,
+        config: &'node Config,
+    ) -> NodeGestures<'node, VpnIndicatorMessage> {
+        self.press_states.offered(self, input, config)
+    }
+
+    fn press_actions(&self) -> Vec<PressAction> {
+        self.press_states.press_actions()
     }
 }

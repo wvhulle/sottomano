@@ -1,6 +1,8 @@
 use std::{
     collections::BTreeMap,
+    convert::Infallible,
     fmt::{self, Display, Formatter},
+    ops::Index,
 };
 
 use corredo::popovers::ControlledValue;
@@ -8,8 +10,7 @@ use iced::Element;
 use sottomano_panel_nodes::group_indicators::{
     gauge::Gauge,
     node_tree::{
-        IndexedIndicator, IndicatorNode, IndicatorState, NodeValue, Presence, PressStates,
-        SectionNode,
+        IndicatorNode, IndicatorState, NodeValue, Presence, SectionNode, panel_node::PanelNode,
     },
 };
 use sottomano_surfaces::{
@@ -145,6 +146,7 @@ fn metered_direction_section(
 
 pub struct DirectionThroughput {
     pub direction: NetworkTrafficDirection,
+    pub sections: BTreeMap<DirectionThroughputSection, SectionNode<DirectionThroughput>>,
 }
 
 impl DirectionThroughput {
@@ -172,40 +174,39 @@ pub enum DirectionThroughputSection {
     Metered,
 }
 
-pub fn direction_throughput_indicator(
-    direction: NetworkTrafficDirection,
-) -> IndexedIndicator<DirectionThroughput, DirectionThroughputSection, ()> {
-    IndexedIndicator {
-        node: DirectionThroughput { direction },
-        sections: BTreeMap::from([
-            (
-                DirectionThroughputSection::Rate,
-                SectionNode::<DirectionThroughput>::listed(
-                    InterfaceThroughputSource::NAME,
-                    |node, input, _config, _clock| {
-                        input
-                            .throughput
-                            .section(|samples| throughput_rate_section(node.throughput(samples)))
+impl From<NetworkTrafficDirection> for DirectionThroughput {
+    fn from(direction: NetworkTrafficDirection) -> Self {
+        Self {
+            direction,
+            sections: BTreeMap::from([
+                (
+                    DirectionThroughputSection::Rate,
+                    SectionNode::<DirectionThroughput>::listed(
+                        InterfaceThroughputSource::NAME,
+                        |node, input, _config, _clock| {
+                            input.throughput.section(|samples| {
+                                throughput_rate_section(node.throughput(samples))
+                            })
+                        },
+                    ),
+                ),
+                (
+                    DirectionThroughputSection::Metered,
+                    SectionNode::<DirectionThroughput> {
+                        title: "Metered connection",
+                        presence: |_node, input| match metered_totals(input) {
+                            Some(_) => Presence::Listed,
+                            None => Presence::Unlisted,
+                        },
+                        draw: |node, input, _config, _clock| {
+                            input
+                                .throughput
+                                .section(|_| metered_direction_section(input, node.direction))
+                        },
                     },
                 ),
-            ),
-            (
-                DirectionThroughputSection::Metered,
-                SectionNode::<DirectionThroughput> {
-                    title: "Metered connection",
-                    presence: |_node, input| match metered_totals(input) {
-                        Some(_) => Presence::Listed,
-                        None => Presence::Unlisted,
-                    },
-                    draw: |node, input, _config, _clock| {
-                        input
-                            .throughput
-                            .section(|_| metered_direction_section(input, node.direction))
-                    },
-                },
-            ),
-        ]),
-        press_states: PressStates::default(),
+            ]),
+        }
     }
 }
 
@@ -218,9 +219,27 @@ impl Display for DirectionThroughput {
     }
 }
 
-impl IndicatorNode for DirectionThroughput {
-    type Group = ReachabilityGroup;
+impl Index<DirectionThroughputSection> for DirectionThroughput {
+    type Output = SectionNode<DirectionThroughput>;
 
+    fn index(&self, section: DirectionThroughputSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for DirectionThroughput {
+    type ChildKey = DirectionThroughputSection;
+    type Child = SectionNode<DirectionThroughput>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = ReachabilityInput<'parent>;
+    type Message = ReachabilityIndicatorMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = DirectionThroughputSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<ReachabilityGroup> for DirectionThroughput {
     fn presence(&self, input: ReachabilityInput<'_>) -> Presence {
         self.reading(input.throughput)
             .presence(|_| Presence::Listed)

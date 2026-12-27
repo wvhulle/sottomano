@@ -1,6 +1,8 @@
 use std::{
     collections::BTreeMap,
+    convert::Infallible,
     fmt::{self, Display, Formatter},
+    ops::Index,
 };
 
 use corredo::popovers::ControlledValue;
@@ -8,8 +10,8 @@ use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::{
     gauge::percent_fill,
     node_tree::{
-        ChildEvent, ChildState, IndexedIndicator, IndicatorNode, IndicatorState, NodeAction,
-        NodeValue, PressStates, SectionNode,
+        ChildEvent, ChildState, IndicatorNode, IndicatorState, NodeAction, NodeValue, SectionNode,
+        panel_node::PanelNode,
     },
 };
 use sottomano_surfaces::{
@@ -108,6 +110,7 @@ pub fn member_devices(
 
 pub struct BcachefsMember {
     pub partition: String,
+    pub sections: BTreeMap<BcachefsMemberSection, SectionNode<BcachefsMember>>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -115,31 +118,33 @@ pub enum BcachefsMemberSection {
     Member,
 }
 
-pub fn bcachefs_member_indicator(
-    partition: String,
-) -> IndexedIndicator<BcachefsMember, BcachefsMemberSection, ()> {
-    IndexedIndicator {
-        node: BcachefsMember { partition },
-        sections: BTreeMap::from([(
-            BcachefsMemberSection::Member,
-            SectionNode::<BcachefsMember>::listed(
-                DiskSpaceOccupancySource::NAME,
-                |node, input, _config, _clock| {
-                    input
-                        .space
-                        .section(|occupancy| match node.device(occupancy) {
-                            Some(device) => SectionBody::from(&BcachefsMemberIndicator { device }),
-                            None => SectionBody {
-                                caption: Caption::Uncaptioned,
-                                content: SectionContent::Paragraph(
-                                    "the member is no longer listed".into(),
-                                ),
-                            },
-                        })
-                },
-            ),
-        )]),
-        press_states: PressStates::default(),
+impl BcachefsMember {
+    #[must_use]
+    pub fn new(partition: String) -> Self {
+        Self {
+            partition,
+            sections: BTreeMap::from([(
+                BcachefsMemberSection::Member,
+                SectionNode::<BcachefsMember>::listed(
+                    DiskSpaceOccupancySource::NAME,
+                    |node, input, _config, _clock| {
+                        input
+                            .space
+                            .section(|occupancy| match node.device(occupancy) {
+                                Some(device) => {
+                                    SectionBody::from(&BcachefsMemberIndicator { device })
+                                }
+                                None => SectionBody {
+                                    caption: Caption::Uncaptioned,
+                                    content: SectionContent::Paragraph(
+                                        "the member is no longer listed".into(),
+                                    ),
+                                },
+                            })
+                    },
+                ),
+            )]),
+        }
     }
 }
 
@@ -169,9 +174,27 @@ impl BcachefsMember {
     }
 }
 
-impl IndicatorNode for BcachefsMember {
-    type Group = DiskDriveCard;
+impl Index<BcachefsMemberSection> for BcachefsMember {
+    type Output = SectionNode<BcachefsMember>;
 
+    fn index(&self, section: BcachefsMemberSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for BcachefsMember {
+    type ChildKey = BcachefsMemberSection;
+    type Child = SectionNode<BcachefsMember>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = DriveInput<'parent>;
+    type Message = DriveIndicatorMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = BcachefsMemberSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<DiskDriveCard> for BcachefsMember {
     fn icon<'node>(
         &'node self,
         input: DriveInput<'node>,

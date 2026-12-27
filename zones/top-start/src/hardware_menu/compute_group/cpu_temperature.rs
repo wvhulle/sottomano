@@ -1,7 +1,9 @@
 use std::{
     collections::BTreeMap,
+    convert::Infallible,
     fmt::{self, Display, Formatter},
     iter::once,
+    ops::Index,
     time::Duration,
 };
 
@@ -11,8 +13,8 @@ use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::{
     indicator_alert::NodeAlert,
     node_tree::{
-        ChildEvent, ChildState, IndexedIndicator, IndicatorNode, IndicatorState, Liveness,
-        NodeAction, NodeValue, PressStates, SectionNode,
+        ChildEvent, ChildState, IndicatorNode, IndicatorState, Liveness, NodeAction, NodeValue,
+        SectionNode, panel_node::PanelNode,
     },
 };
 use sottomano_surfaces::{
@@ -58,9 +60,9 @@ const CPU_TEMPERATURE_GLYPH: Phosphor = Phosphor::ThermometerSimple(Weight::Regu
 
 const SUSTAINED_CRITICAL: Duration = Duration::from_secs(30);
 
-#[derive(Default)]
 pub struct CpuTemperature {
     pub core_temperatures: LatestSourceValue<CpuCoreTemperaturesSource>,
+    pub sections: BTreeMap<CpuTemperatureSection, SectionNode<CpuTemperature>>,
 }
 
 fn temperature_alert<Message>(
@@ -127,27 +129,31 @@ pub enum CpuTemperatureSection {
     CoreTemperatures,
 }
 
-pub fn cpu_temperature_indicator() -> IndexedIndicator<CpuTemperature, CpuTemperatureSection, ()> {
-    IndexedIndicator {
-        node: CpuTemperature::default(),
-        sections: BTreeMap::from([
-            (
-                CpuTemperatureSection::Sensors,
-                SectionNode::<CpuTemperature>::listed(CpuTemperatureSource::NAME, sensors_section),
-            ),
-            (
-                CpuTemperatureSection::ThermalThrottling,
-                SectionNode::<CpuTemperature>::listed("Thermal throttling", throttling_section),
-            ),
-            (
-                CpuTemperatureSection::CoreTemperatures,
-                SectionNode::<CpuTemperature>::listed(
-                    CpuCoreTemperaturesSource::NAME,
-                    CpuTemperature::core_temperatures_section,
+impl Default for CpuTemperature {
+    fn default() -> Self {
+        Self {
+            core_temperatures: LatestSourceValue::default(),
+            sections: BTreeMap::from([
+                (
+                    CpuTemperatureSection::Sensors,
+                    SectionNode::<CpuTemperature>::listed(
+                        CpuTemperatureSource::NAME,
+                        sensors_section,
+                    ),
                 ),
-            ),
-        ]),
-        press_states: PressStates::default(),
+                (
+                    CpuTemperatureSection::ThermalThrottling,
+                    SectionNode::<CpuTemperature>::listed("Thermal throttling", throttling_section),
+                ),
+                (
+                    CpuTemperatureSection::CoreTemperatures,
+                    SectionNode::<CpuTemperature>::listed(
+                        CpuCoreTemperaturesSource::NAME,
+                        CpuTemperature::core_temperatures_section,
+                    ),
+                ),
+            ]),
+        }
     }
 }
 
@@ -236,9 +242,27 @@ fn throttling_section(
         })
 }
 
-impl IndicatorNode for CpuTemperature {
-    type Group = ComputeGroup;
+impl Index<CpuTemperatureSection> for CpuTemperature {
+    type Output = SectionNode<CpuTemperature>;
 
+    fn index(&self, section: CpuTemperatureSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for CpuTemperature {
+    type ChildKey = CpuTemperatureSection;
+    type Child = SectionNode<CpuTemperature>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = ComputeInput<'parent>;
+    type Message = ComputeIndicatorMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = CpuTemperatureSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<ComputeGroup> for CpuTemperature {
     fn icon<'node>(
         &'node self,
         input: ComputeInput<'node>,

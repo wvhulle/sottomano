@@ -234,6 +234,10 @@ impl PanelNode for MtpDeviceGroup {
     type ChildMessage = PortableDeviceMessage;
     type ChildInput<'parent> = &'parent LatestSourceValue<PortableMediaDevicesSource>;
     type Message = MtpDeviceMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = String> {
+        self.cards.keys().cloned()
+    }
 }
 
 impl MtpDeviceGroup {

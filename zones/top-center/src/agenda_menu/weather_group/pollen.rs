@@ -1,6 +1,8 @@
 use std::{
     collections::BTreeMap,
+    convert::Infallible,
     fmt::{self, Display, Formatter},
+    ops::Index,
 };
 
 use corredo::{popovers::ControlledValue, theming::text_color};
@@ -8,8 +10,8 @@ use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::{
     gauge::Gauge,
     node_tree::{
-        ChildEvent, ChildState, IndexedIndicator, IndicatorNode, IndicatorState, NodeAction,
-        NodeValue, Presence, PressStates, SectionNode,
+        ChildEvent, ChildState, IndicatorNode, IndicatorState, NodeAction, NodeValue, Presence,
+        SectionNode, panel_node::PanelNode,
     },
 };
 use sottomano_surfaces::{
@@ -135,6 +137,7 @@ fn allergen_severity(concentration: &AllergenConcentration) -> Severity {
 
 pub struct AllergenLevel {
     pub allergen: Allergen,
+    pub sections: BTreeMap<AllergenLevelSection, SectionNode<AllergenLevel>>,
 }
 
 impl AllergenLevel {
@@ -164,29 +167,30 @@ pub enum AllergenLevelSection {
     Concentration,
 }
 
-pub fn allergen_level_indicator(
-    allergen: Allergen,
-) -> IndexedIndicator<AllergenLevel, AllergenLevelSection, ()> {
-    IndexedIndicator {
-        node: AllergenLevel { allergen },
-        sections: BTreeMap::from([(
-            AllergenLevelSection::Concentration,
-            SectionNode::<AllergenLevel>::listed(
-                PollenForecastSource::NAME,
-                |node, input, _config, _clock| {
-                    input
-                        .pollen
-                        .section(|_| match node.concentration(input.pollen) {
-                            Some(concentration) => allergen_section(concentration),
-                            None => SectionBody {
-                                caption: Caption::Uncaptioned,
-                                content: SectionContent::Paragraph("not in the air today".into()),
-                            },
-                        })
-                },
-            ),
-        )]),
-        press_states: PressStates::default(),
+impl From<Allergen> for AllergenLevel {
+    fn from(allergen: Allergen) -> Self {
+        Self {
+            allergen,
+            sections: BTreeMap::from([(
+                AllergenLevelSection::Concentration,
+                SectionNode::<AllergenLevel>::listed(
+                    PollenForecastSource::NAME,
+                    |node, input, _config, _clock| {
+                        input
+                            .pollen
+                            .section(|_| match node.concentration(input.pollen) {
+                                Some(concentration) => allergen_section(concentration),
+                                None => SectionBody {
+                                    caption: Caption::Uncaptioned,
+                                    content: SectionContent::Paragraph(
+                                        "not in the air today".into(),
+                                    ),
+                                },
+                            })
+                    },
+                ),
+            )]),
+        }
     }
 }
 
@@ -196,9 +200,27 @@ impl Display for AllergenLevel {
     }
 }
 
-impl IndicatorNode for AllergenLevel {
-    type Group = WeatherGroup;
+impl Index<AllergenLevelSection> for AllergenLevel {
+    type Output = SectionNode<AllergenLevel>;
 
+    fn index(&self, section: AllergenLevelSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for AllergenLevel {
+    type ChildKey = AllergenLevelSection;
+    type Child = SectionNode<AllergenLevel>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = WeatherInput<'parent>;
+    type Message = WeatherIndicatorMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = AllergenLevelSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<WeatherGroup> for AllergenLevel {
     fn presence(&self, input: WeatherInput<'_>) -> Presence {
         match self.concentration(input.pollen) {
             Some(_) => presence_once_located(input, Presence::Listed),
@@ -260,31 +282,33 @@ impl IndicatorNode for AllergenLevel {
     }
 }
 
-pub struct PollenSource;
+pub struct PollenSource {
+    pub sections: BTreeMap<PollenSourceSection, SectionNode<PollenSource>>,
+}
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum PollenSourceSection {
     Pollen,
 }
 
-pub fn pollen_source_indicator() -> IndexedIndicator<PollenSource, PollenSourceSection, ()> {
-    IndexedIndicator {
-        node: PollenSource,
-        sections: BTreeMap::from([(
-            PollenSourceSection::Pollen,
-            SectionNode::<PollenSource>::listed(
-                PollenForecastSource::NAME,
-                |_node, input, _config, _clock| {
-                    input.pollen.section(|pollen_reading| {
-                        SectionBody::from(dictionary_table([LabeledValue::new(
-                            "Allergens in the air",
-                            Quantity::count(pollen_reading.airborne().count()),
-                        )]))
-                    })
-                },
-            ),
-        )]),
-        press_states: PressStates::default(),
+impl Default for PollenSource {
+    fn default() -> Self {
+        Self {
+            sections: BTreeMap::from([(
+                PollenSourceSection::Pollen,
+                SectionNode::<PollenSource>::listed(
+                    PollenForecastSource::NAME,
+                    |_node, input, _config, _clock| {
+                        input.pollen.section(|pollen_reading| {
+                            SectionBody::from(dictionary_table([LabeledValue::new(
+                                "Allergens in the air",
+                                Quantity::count(pollen_reading.airborne().count()),
+                            )]))
+                        })
+                    },
+                ),
+            )]),
+        }
     }
 }
 
@@ -294,9 +318,27 @@ impl Display for PollenSource {
     }
 }
 
-impl IndicatorNode for PollenSource {
-    type Group = WeatherGroup;
+impl Index<PollenSourceSection> for PollenSource {
+    type Output = SectionNode<PollenSource>;
 
+    fn index(&self, section: PollenSourceSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for PollenSource {
+    type ChildKey = PollenSourceSection;
+    type Child = SectionNode<PollenSource>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = WeatherInput<'parent>;
+    type Message = WeatherIndicatorMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = PollenSourceSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<WeatherGroup> for PollenSource {
     fn presence(&self, input: WeatherInput<'_>) -> Presence {
         presence_once_located(
             input,

@@ -8,10 +8,8 @@ use sottomano_system_readings::host_machine_identity::udev_hardware_identity::Ho
 
 use super::{
     MemoryBoardGroup,
-    memory_slot::{
-        MatchingModuleBank, MemorySlot, SlotBoard, matching_module_banks, memory_slot_indicator,
-    },
-    module_temperature::module_temperature_indicator,
+    memory_slot::{MatchingModuleBank, MemorySlot, SlotBoard, matching_module_banks},
+    module_temperature::ModuleTemperature,
 };
 
 impl MemoryBoardGroup {
@@ -41,7 +39,7 @@ impl MemoryBoardGroup {
                     MemoryIndicatorKey::MemorySlot {
                         bank_title: name.to_string(),
                     },
-                    memory_slot_indicator(MemorySlot { name, bank, board }),
+                    MemorySlot::new(name, bank, board),
                 );
             });
     }
@@ -63,7 +61,7 @@ impl MemoryBoardGroup {
                 MemoryIndicatorKey::ModuleTemperature {
                     bus_address: module.bus_address.clone(),
                 },
-                module_temperature_indicator(module.bus_address.clone()),
+                ModuleTemperature::new(module.bus_address.clone()),
             );
         });
     }

@@ -29,10 +29,10 @@ use sottomano_toml_config::{Config, panel_menus::agenda_menu::focus_session::Foc
 
 pub use self::focus_tracker::TrackerMessage;
 use self::{
-    context_switches::context_switches_indicator,
-    daily_totals::{DailyTotalsGauge, daily_totals_indicator},
-    focus_session::{FocusSession, focus_session_indicator},
-    focus_timeline::focus_timeline_indicator,
+    context_switches::ContextSwitches,
+    daily_totals::{DailyTotals, DailyTotalsGauge},
+    focus_session::{FocusSession, FocusSessionRun},
+    focus_timeline::FocusTimelineChart,
     focus_tracker::FocusTracker,
 };
 
@@ -110,6 +110,10 @@ impl PanelNode for SessionFocusGroup {
     type ChildMessage = FocusIndicatorMessage;
     type ChildInput<'parent> = SessionFocusInput<'parent>;
     type Message = SessionFocusMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = FocusIndicatorKey> {
+        self.indicators.entries.keys().cloned()
+    }
 }
 
 impl Display for SessionFocusGroup {
@@ -135,24 +139,24 @@ impl SessionFocusGroup {
                     &state,
                     FocusIndicatorKey::CurrentFocus,
                     AlertWatch::Unwatched,
-                    focus_session_indicator(),
+                    FocusSessionRun::default(),
                 )
                 .toasting(
                     &state,
                     FocusIndicatorKey::Timeline,
                     AlertWatch::Unwatched,
-                    focus_timeline_indicator(),
+                    FocusTimelineChart::default(),
                 )
                 .toasting(
                     &state,
                     FocusIndicatorKey::DailyBudget,
                     AlertWatch::Unwatched,
-                    daily_totals_indicator(),
+                    DailyTotals::default(),
                 )
                 .quiet(
                     &state,
                     FocusIndicatorKey::ContextSwitches,
-                    context_switches_indicator(),
+                    ContextSwitches::default(),
                 ),
             state,
         }

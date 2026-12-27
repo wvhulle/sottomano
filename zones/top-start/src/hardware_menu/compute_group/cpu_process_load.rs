@@ -1,13 +1,15 @@
 use std::{
     collections::BTreeMap,
+    convert::Infallible,
     fmt::{self, Display, Formatter},
+    ops::Index,
 };
 
 use corredo::popovers::ControlledValue;
 use iced::{Element, Subscription, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    ChildEvent, ChildState, IndexedIndicator, IndicatorNode, IndicatorState, Liveness, NodeAction,
-    NodeValue, PressStates, SectionNode,
+    ChildEvent, ChildState, IndicatorNode, IndicatorState, Liveness, NodeAction, NodeValue,
+    SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -33,9 +35,9 @@ use super::{ComputeGroup, ComputeIndicatorMessage, ComputeInput, cpu_load::busy_
 
 const CPU_PROCESS_LOAD_GLYPH: Phosphor = Phosphor::ListBullets(Weight::Regular);
 
-#[derive(Default)]
 pub struct CpuProcessLoad {
     pub busy_processes: LatestSourceValue<CpuBusyProcessesSource>,
+    pub sections: BTreeMap<CpuProcessLoadSection, SectionNode<CpuProcessLoad>>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -43,17 +45,18 @@ pub enum CpuProcessLoadSection {
     BusyProcesses,
 }
 
-pub fn cpu_process_load_indicator() -> IndexedIndicator<CpuProcessLoad, CpuProcessLoadSection, ()> {
-    IndexedIndicator {
-        node: CpuProcessLoad::default(),
-        sections: BTreeMap::from([(
-            CpuProcessLoadSection::BusyProcesses,
-            SectionNode::<CpuProcessLoad>::listed(
-                CpuBusyProcessesSource::NAME,
-                CpuProcessLoad::busy_processes_section,
-            ),
-        )]),
-        press_states: PressStates::default(),
+impl Default for CpuProcessLoad {
+    fn default() -> Self {
+        Self {
+            busy_processes: LatestSourceValue::default(),
+            sections: BTreeMap::from([(
+                CpuProcessLoadSection::BusyProcesses,
+                SectionNode::<CpuProcessLoad>::listed(
+                    CpuBusyProcessesSource::NAME,
+                    CpuProcessLoad::busy_processes_section,
+                ),
+            )]),
+        }
     }
 }
 
@@ -115,9 +118,27 @@ impl CpuProcessLoad {
     }
 }
 
-impl IndicatorNode for CpuProcessLoad {
-    type Group = ComputeGroup;
+impl Index<CpuProcessLoadSection> for CpuProcessLoad {
+    type Output = SectionNode<CpuProcessLoad>;
 
+    fn index(&self, section: CpuProcessLoadSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for CpuProcessLoad {
+    type ChildKey = CpuProcessLoadSection;
+    type Child = SectionNode<CpuProcessLoad>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = ComputeInput<'parent>;
+    type Message = ComputeIndicatorMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = CpuProcessLoadSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<ComputeGroup> for CpuProcessLoad {
     fn icon<'node>(
         &'node self,
         _input: ComputeInput<'node>,

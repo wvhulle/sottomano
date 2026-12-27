@@ -1,12 +1,14 @@
 use std::{
     collections::BTreeMap,
+    convert::Infallible,
     fmt::{self, Display, Formatter},
+    ops::Index,
 };
 
 use corredo::{popovers::ControlledValue, theming::text_color};
 use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    IndexedIndicator, IndicatorNode, IndicatorState, NodeValue, Presence, PressStates, SectionNode,
+    IndicatorNode, IndicatorState, NodeValue, Presence, SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -147,7 +149,9 @@ fn capabilities_section(tailscale: &Tailscale) -> SectionBody {
     }
 }
 
-pub struct OwnNode;
+pub struct OwnNode {
+    pub sections: BTreeMap<OwnNodeSection, SectionNode<OwnNode>>,
+}
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum OwnNodeSection {
@@ -155,25 +159,30 @@ pub enum OwnNodeSection {
     Capabilities,
 }
 
-pub fn own_node_indicator() -> IndexedIndicator<OwnNode, OwnNodeSection, ()> {
-    IndexedIndicator {
-        node: OwnNode,
-        sections: BTreeMap::from([
-            (
-                OwnNodeSection::Machine,
-                SectionNode::<OwnNode>::listed(
-                    TailscaleSource::NAME,
-                    |_node, input, _config, _clock| input.tailscale.section(own_machine_section),
+impl Default for OwnNode {
+    fn default() -> Self {
+        Self {
+            sections: BTreeMap::from([
+                (
+                    OwnNodeSection::Machine,
+                    SectionNode::<OwnNode>::listed(
+                        TailscaleSource::NAME,
+                        |_node, input, _config, _clock| {
+                            input.tailscale.section(own_machine_section)
+                        },
+                    ),
                 ),
-            ),
-            (
-                OwnNodeSection::Capabilities,
-                SectionNode::<OwnNode>::listed("Capabilities", |_node, input, _config, _clock| {
-                    input.tailscale.section(capabilities_section)
-                }),
-            ),
-        ]),
-        press_states: PressStates::default(),
+                (
+                    OwnNodeSection::Capabilities,
+                    SectionNode::<OwnNode>::listed(
+                        "Capabilities",
+                        |_node, input, _config, _clock| {
+                            input.tailscale.section(capabilities_section)
+                        },
+                    ),
+                ),
+            ]),
+        }
     }
 }
 
@@ -183,9 +192,27 @@ impl Display for OwnNode {
     }
 }
 
-impl IndicatorNode for OwnNode {
-    type Group = TailnetGroup;
+impl Index<OwnNodeSection> for OwnNode {
+    type Output = SectionNode<OwnNode>;
 
+    fn index(&self, section: OwnNodeSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for OwnNode {
+    type ChildKey = OwnNodeSection;
+    type Child = SectionNode<OwnNode>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = TailnetInput<'parent>;
+    type Message = TailnetIndicatorMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = OwnNodeSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<TailnetGroup> for OwnNode {
     fn presence(&self, input: TailnetInput<'_>) -> Presence {
         running_presence(input.tailscale)
     }

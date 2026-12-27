@@ -1,13 +1,15 @@
 use std::{
     collections::BTreeMap,
+    convert::Infallible,
     fmt::{self, Display, Formatter},
+    ops::Index,
 };
 
 use corredo::popovers::ControlledValue;
 use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::{
     indicator_drawing::{ReadoutBadge, badged},
-    node_tree::{IndexedIndicator, IndicatorNode, IndicatorState, PressStates, SectionNode},
+    node_tree::{IndicatorNode, IndicatorState, SectionNode, panel_node::PanelNode},
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -132,7 +134,9 @@ fn adapter_overview_section(adapter: &BluetoothAdapter) -> SectionBody {
     ))
 }
 
-pub struct AdapterRadio;
+pub struct AdapterRadio {
+    pub sections: BTreeMap<AdapterRadioSection, SectionNode<AdapterRadio>>,
+}
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum AdapterRadioSection {
@@ -140,31 +144,34 @@ pub enum AdapterRadioSection {
     KernelMessages,
 }
 
-pub fn adapter_radio_indicator() -> IndexedIndicator<AdapterRadio, AdapterRadioSection, ()> {
-    IndexedIndicator {
-        node: AdapterRadio,
-        sections: BTreeMap::from([
-            (
-                AdapterRadioSection::Adapter,
-                SectionNode::<AdapterRadio>::listed("Adapter", |_node, input, _config, _clock| {
-                    input
-                        .discovery
-                        .section(|_| adapter_overview_section(input.adapter))
-                }),
-            ),
-            (
-                AdapterRadioSection::KernelMessages,
-                SectionNode::<AdapterRadio>::listed(
-                    "Kernel messages",
-                    |_node, input, _config, clock| {
-                        input.kernel_errors.section(|_| {
-                            kernel_message_section(&adapter_kernel_errors(input, clock))
-                        })
-                    },
+impl Default for AdapterRadio {
+    fn default() -> Self {
+        Self {
+            sections: BTreeMap::from([
+                (
+                    AdapterRadioSection::Adapter,
+                    SectionNode::<AdapterRadio>::listed(
+                        "Adapter",
+                        |_node, input, _config, _clock| {
+                            input
+                                .discovery
+                                .section(|_| adapter_overview_section(input.adapter))
+                        },
+                    ),
                 ),
-            ),
-        ]),
-        press_states: PressStates::default(),
+                (
+                    AdapterRadioSection::KernelMessages,
+                    SectionNode::<AdapterRadio>::listed(
+                        "Kernel messages",
+                        |_node, input, _config, clock| {
+                            input.kernel_errors.section(|_| {
+                                kernel_message_section(&adapter_kernel_errors(input, clock))
+                            })
+                        },
+                    ),
+                ),
+            ]),
+        }
     }
 }
 
@@ -174,9 +181,27 @@ impl Display for AdapterRadio {
     }
 }
 
-impl IndicatorNode for AdapterRadio {
-    type Group = BluetoothAdapterGroup;
+impl Index<AdapterRadioSection> for AdapterRadio {
+    type Output = SectionNode<AdapterRadio>;
 
+    fn index(&self, section: AdapterRadioSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for AdapterRadio {
+    type ChildKey = AdapterRadioSection;
+    type Child = SectionNode<AdapterRadio>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = BluetoothAdapterInput<'parent>;
+    type Message = BluetoothIndicatorMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = AdapterRadioSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<BluetoothAdapterGroup> for AdapterRadio {
     fn icon<'node>(
         &'node self,
         input: BluetoothAdapterInput<'node>,

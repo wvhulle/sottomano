@@ -3,6 +3,7 @@ use std::{
     convert::Infallible,
     fmt::{self, Display, Formatter},
     future::{Future, ready},
+    ops::Index,
     time::Duration,
 };
 
@@ -10,8 +11,8 @@ use chrono::{DateTime, Datelike, Local, Utc};
 use corredo::{popovers::ControlledValue, theming::text_color};
 use iced::{Element, Subscription, futures::Stream};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    ChildEvent, ChildState, IndexedIndicator, IndicatorNode, IndicatorState, Liveness, NodeAction,
-    NodeValue, PressStates, SectionNode,
+    ChildEvent, ChildState, IndicatorNode, IndicatorState, Liveness, NodeAction, NodeValue,
+    SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -100,6 +101,7 @@ impl From<&LocalDate> for SectionBody {
 
 pub struct CalendarDate {
     pub date: LatestSourceValue<LocalDateSource>,
+    pub sections: BTreeMap<CalendarDateSection, SectionNode<CalendarDate>>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -107,21 +109,20 @@ pub enum CalendarDateSection {
     Reading,
 }
 
-pub fn calendar_date_indicator() -> IndexedIndicator<CalendarDate, CalendarDateSection, ()> {
-    IndexedIndicator {
-        node: CalendarDate {
+impl Default for CalendarDate {
+    fn default() -> Self {
+        Self {
             date: LatestSourceValue::default(),
-        },
-        sections: BTreeMap::from([(
-            CalendarDateSection::Reading,
-            SectionNode::<CalendarDate>::listed(
-                LocalDateSource::NAME,
-                |node, _input, _config, _clock| {
-                    node.date.section(|reading| SectionBody::from(reading))
-                },
-            ),
-        )]),
-        press_states: PressStates::default(),
+            sections: BTreeMap::from([(
+                CalendarDateSection::Reading,
+                SectionNode::<CalendarDate>::listed(
+                    LocalDateSource::NAME,
+                    |node, _input, _config, _clock| {
+                        node.date.section(|reading| SectionBody::from(reading))
+                    },
+                ),
+            )]),
+        }
     }
 }
 
@@ -131,9 +132,27 @@ impl Display for CalendarDate {
     }
 }
 
-impl IndicatorNode for CalendarDate {
-    type Group = ClockGroup;
+impl Index<CalendarDateSection> for CalendarDate {
+    type Output = SectionNode<CalendarDate>;
 
+    fn index(&self, section: CalendarDateSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for CalendarDate {
+    type ChildKey = CalendarDateSection;
+    type Child = SectionNode<CalendarDate>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = ();
+    type Message = ClockIndicatorMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = CalendarDateSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<ClockGroup> for CalendarDate {
     fn icon<'node>(
         &'node self,
         _input: (),

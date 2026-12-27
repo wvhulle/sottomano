@@ -40,10 +40,10 @@ use sottomano_system_readings::{
 use sottomano_toml_config::Config;
 
 use super::{
-    bcachefs_member::{bcachefs_member_indicator, member_devices},
-    disk_space::disk_space_indicator,
-    disk_transfer::disk_transfer_indicator,
-    drive_health::drive_health_indicator,
+    bcachefs_member::{BcachefsMember, member_devices},
+    disk_space::DiskSpace,
+    disk_transfer::DiskTransferRate,
+    drive_health::DriveHealthState,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -110,6 +110,10 @@ impl PanelNode for DiskDriveCard {
     type ChildMessage = DriveIndicatorMessage;
     type ChildInput<'parent> = DriveInput<'parent>;
     type Message = DiskDriveMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = DriveIndicatorKey> {
+        self.indicators.entries.keys().cloned()
+    }
 }
 
 impl Display for DiskDriveCard {
@@ -120,22 +124,22 @@ impl Display for DiskDriveCard {
 
 pub fn drive_indicators(state: &GroupState) -> ChildNodes<DiskDriveCard> {
     ChildNodes::default()
-        .quiet(state, DriveIndicatorKey::DiskSpace, disk_space_indicator())
+        .quiet(state, DriveIndicatorKey::DiskSpace, DiskSpace::default())
         .toasting(
             state,
             DriveIndicatorKey::DriveHealth,
             AlertWatch::Watched,
-            drive_health_indicator(),
+            DriveHealthState::default(),
         )
         .quiet(
             state,
             DriveIndicatorKey::DiskReads,
-            disk_transfer_indicator(DiskTransferDirection::Read),
+            DiskTransferRate::from(DiskTransferDirection::Read),
         )
         .quiet(
             state,
             DriveIndicatorKey::DiskWrites,
-            disk_transfer_indicator(DiskTransferDirection::Write),
+            DiskTransferRate::from(DiskTransferDirection::Write),
         )
 }
 
@@ -245,7 +249,7 @@ impl DiskDriveCard {
                 DriveIndicatorKey::BcachefsMember {
                     partition: device.partition.clone(),
                 },
-                bcachefs_member_indicator(device.partition.clone()),
+                BcachefsMember::new(device.partition.clone()),
             );
         });
     }

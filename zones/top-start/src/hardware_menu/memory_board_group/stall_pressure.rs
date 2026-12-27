@@ -1,13 +1,15 @@
 use std::{
     collections::BTreeMap,
+    convert::Infallible,
     fmt::{self, Display, Formatter},
+    ops::Index,
 };
 
 use corredo::popovers::ControlledValue;
 use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    ChildEvent, ChildState, IndexedIndicator, IndicatorNode, IndicatorState, Liveness, NodeAction,
-    NodeValue, PressStates, SectionNode,
+    ChildEvent, ChildState, IndicatorNode, IndicatorState, Liveness, NodeAction, NodeValue,
+    SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -85,9 +87,9 @@ fn stall_level(pressure: &MemoryStallPressure) -> Severity {
     }
 }
 
-#[derive(Default)]
 pub struct StallPressure {
     pub pressure: LatestSourceValue<MemoryStallPressureSource>,
+    pub sections: BTreeMap<StallPressureSection, SectionNode<StallPressure>>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -95,17 +97,18 @@ pub enum StallPressureSection {
     StalledTasks,
 }
 
-pub fn stall_pressure_indicator() -> IndexedIndicator<StallPressure, StallPressureSection, ()> {
-    IndexedIndicator {
-        node: StallPressure::default(),
-        sections: BTreeMap::from([(
-            StallPressureSection::StalledTasks,
-            SectionNode::<StallPressure>::listed(
-                MemoryStallPressureSource::NAME,
-                |node, _input, _config, _clock| node.pressure.section(memory_stall_section),
-            ),
-        )]),
-        press_states: PressStates::default(),
+impl Default for StallPressure {
+    fn default() -> Self {
+        Self {
+            pressure: LatestSourceValue::default(),
+            sections: BTreeMap::from([(
+                StallPressureSection::StalledTasks,
+                SectionNode::<StallPressure>::listed(
+                    MemoryStallPressureSource::NAME,
+                    |node, _input, _config, _clock| node.pressure.section(memory_stall_section),
+                ),
+            )]),
+        }
     }
 }
 
@@ -115,9 +118,27 @@ impl Display for StallPressure {
     }
 }
 
-impl IndicatorNode for StallPressure {
-    type Group = MemoryBoardGroup;
+impl Index<StallPressureSection> for StallPressure {
+    type Output = SectionNode<StallPressure>;
 
+    fn index(&self, section: StallPressureSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for StallPressure {
+    type ChildKey = StallPressureSection;
+    type Child = SectionNode<StallPressure>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = MemoryInput<'parent>;
+    type Message = MemoryIndicatorMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = StallPressureSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<MemoryBoardGroup> for StallPressure {
     fn icon<'node>(
         &'node self,
         _input: MemoryInput<'node>,

@@ -1,13 +1,15 @@
 use std::{
     collections::BTreeMap,
+    convert::Infallible,
     fmt::{self, Display, Formatter},
+    ops::Index,
 };
 
 use corredo::{popovers::ControlledValue, theming::text_color};
 use iced::{Element, Subscription, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    ChildEvent, ChildState, IndexedIndicator, IndicatorNode, IndicatorState, Liveness, NodeAction,
-    Presence, PressStates, SectionNode,
+    ChildEvent, ChildState, IndicatorNode, IndicatorState, Liveness, NodeAction, Presence,
+    SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -103,9 +105,9 @@ fn throttle_reason_text(reason: GpuThrottleReason) -> &'static str {
     }
 }
 
-#[derive(Default)]
 pub struct GpuCoreClock {
     pub clocks: LatestSourceValue<GpuClocksSource>,
+    pub sections: BTreeMap<GpuCoreClockSection, SectionNode<GpuCoreClock>>,
 }
 
 fn graphics_clock_section(
@@ -131,26 +133,27 @@ pub enum GpuCoreClockSection {
     ClockLimits,
 }
 
-pub fn gpu_core_clock_indicator() -> IndexedIndicator<GpuCoreClock, GpuCoreClockSection, ()> {
-    IndexedIndicator {
-        node: GpuCoreClock::default(),
-        sections: BTreeMap::from([
-            (
-                GpuCoreClockSection::GraphicsClock,
-                SectionNode::<GpuCoreClock>::listed(
-                    GpuSnapshotSource::NAME,
-                    graphics_clock_section,
+impl Default for GpuCoreClock {
+    fn default() -> Self {
+        Self {
+            clocks: LatestSourceValue::default(),
+            sections: BTreeMap::from([
+                (
+                    GpuCoreClockSection::GraphicsClock,
+                    SectionNode::<GpuCoreClock>::listed(
+                        GpuSnapshotSource::NAME,
+                        graphics_clock_section,
+                    ),
                 ),
-            ),
-            (
-                GpuCoreClockSection::ClockLimits,
-                SectionNode::<GpuCoreClock>::listed(
-                    GpuClocksSource::NAME,
-                    |node, _input, _config, _clock| node.clocks.section(gpu_clocks_section),
+                (
+                    GpuCoreClockSection::ClockLimits,
+                    SectionNode::<GpuCoreClock>::listed(
+                        GpuClocksSource::NAME,
+                        |node, _input, _config, _clock| node.clocks.section(gpu_clocks_section),
+                    ),
                 ),
-            ),
-        ]),
-        press_states: PressStates::default(),
+            ]),
+        }
     }
 }
 
@@ -160,9 +163,27 @@ impl Display for GpuCoreClock {
     }
 }
 
-impl IndicatorNode for GpuCoreClock {
-    type Group = GpuCard;
+impl Index<GpuCoreClockSection> for GpuCoreClock {
+    type Output = SectionNode<GpuCoreClock>;
 
+    fn index(&self, section: GpuCoreClockSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for GpuCoreClock {
+    type ChildKey = GpuCoreClockSection;
+    type Child = SectionNode<GpuCoreClock>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = GpuInput<'parent>;
+    type Message = GpuIndicatorMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = GpuCoreClockSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<GpuCard> for GpuCoreClock {
     fn presence(&self, input: GpuInput<'_>) -> Presence {
         match input.device.clock_label() {
             Some(_) => Presence::Listed,

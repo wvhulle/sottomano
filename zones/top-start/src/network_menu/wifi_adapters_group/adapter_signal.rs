@@ -1,15 +1,15 @@
 use std::{
     collections::BTreeMap,
+    convert::Infallible,
     fmt::{self, Display, Formatter},
+    ops::Index,
 };
 
 use corredo::popovers::ControlledValue;
 use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::{
     gauge::{Gauge, percent_fill},
-    node_tree::{
-        IndexedIndicator, IndicatorNode, IndicatorState, Presence, PressStates, SectionNode,
-    },
+    node_tree::{IndicatorNode, IndicatorState, Presence, SectionNode, panel_node::PanelNode},
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -122,7 +122,9 @@ fn signal_status_look(input: WifiAdapterInput<'_>) -> StatusLook {
     }
 }
 
-pub struct AdapterSignal;
+pub struct AdapterSignal {
+    pub sections: BTreeMap<AdapterSignalSection, SectionNode<AdapterSignal>>,
+}
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum AdapterSignalSection {
@@ -131,40 +133,43 @@ pub enum AdapterSignalSection {
     Hardware,
 }
 
-pub fn adapter_signal_indicator() -> IndexedIndicator<AdapterSignal, AdapterSignalSection, ()> {
-    IndexedIndicator {
-        node: AdapterSignal,
-        sections: BTreeMap::from([
-            (
-                AdapterSignalSection::Link,
-                SectionNode::<AdapterSignal>::listed("Link", |_node, input, _config, _clock| {
-                    input.discovery.section(|_| signal_link_section(input))
-                }),
-            ),
-            (
-                AdapterSignalSection::Identity,
-                SectionNode::<AdapterSignal>::listed(
-                    WifiDetailsSource::NAME,
-                    |_node, input, _config, _clock| {
-                        input.adapter_detail_section(adapter_identity_section)
+impl Default for AdapterSignal {
+    fn default() -> Self {
+        Self {
+            sections: BTreeMap::from([
+                (
+                    AdapterSignalSection::Link,
+                    SectionNode::<AdapterSignal>::listed(
+                        "Link",
+                        |_node, input, _config, _clock| {
+                            input.discovery.section(|_| signal_link_section(input))
+                        },
+                    ),
+                ),
+                (
+                    AdapterSignalSection::Identity,
+                    SectionNode::<AdapterSignal>::listed(
+                        WifiDetailsSource::NAME,
+                        |_node, input, _config, _clock| {
+                            input.adapter_detail_section(adapter_identity_section)
+                        },
+                    ),
+                ),
+                (
+                    AdapterSignalSection::Hardware,
+                    SectionNode::<AdapterSignal> {
+                        title: "Hardware",
+                        presence: |_node, input| match adapter_identity(input) {
+                            Some(AdapterIdentity::Identified(_)) => Presence::Listed,
+                            Some(AdapterIdentity::Virtual) | None => Presence::Unlisted,
+                        },
+                        draw: |_node, input, _config, _clock| {
+                            input.details.section(|_| adapter_hardware_section(input))
+                        },
                     },
                 ),
-            ),
-            (
-                AdapterSignalSection::Hardware,
-                SectionNode::<AdapterSignal> {
-                    title: "Hardware",
-                    presence: |_node, input| match adapter_identity(input) {
-                        Some(AdapterIdentity::Identified(_)) => Presence::Listed,
-                        Some(AdapterIdentity::Virtual) | None => Presence::Unlisted,
-                    },
-                    draw: |_node, input, _config, _clock| {
-                        input.details.section(|_| adapter_hardware_section(input))
-                    },
-                },
-            ),
-        ]),
-        press_states: PressStates::default(),
+            ]),
+        }
     }
 }
 
@@ -174,9 +179,27 @@ impl Display for AdapterSignal {
     }
 }
 
-impl IndicatorNode for AdapterSignal {
-    type Group = WifiAdapterGroup;
+impl Index<AdapterSignalSection> for AdapterSignal {
+    type Output = SectionNode<AdapterSignal>;
 
+    fn index(&self, section: AdapterSignalSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for AdapterSignal {
+    type ChildKey = AdapterSignalSection;
+    type Child = SectionNode<AdapterSignal>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = WifiAdapterInput<'parent>;
+    type Message = WifiIndicatorMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = AdapterSignalSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<WifiAdapterGroup> for AdapterSignal {
     fn icon<'node>(
         &'node self,
         input: WifiAdapterInput<'node>,

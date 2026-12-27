@@ -27,9 +27,9 @@ use sottomano_system_readings::Source;
 use sottomano_toml_config::Config;
 
 use self::{
-    calendar_date::{LocalDate, LocalDateSource, calendar_date_indicator},
-    time_of_day::{LocalTime, LocalTimeSource, local_time_pinning, time_of_day_indicator},
-    zone_clock::{ZoneTime, ZoneTimeSource, city_name, zone_clock_indicator},
+    calendar_date::{CalendarDate, LocalDate, LocalDateSource},
+    time_of_day::{LocalTime, LocalTimeSource, TimeOfDay, local_time_pinning},
+    zone_clock::{ZoneClock, ZoneTime, ZoneTimeSource, city_name},
 };
 
 mod calendar_date;
@@ -82,6 +82,10 @@ impl PanelNode for ClockGroup {
     type ChildMessage = ClockIndicatorMessage;
     type ChildInput<'parent> = ();
     type Message = ClockMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = ClockIndicatorKey> {
+        self.indicators.entries.keys().cloned()
+    }
 }
 
 impl Display for ClockGroup {
@@ -106,15 +110,11 @@ impl ClockGroup {
         let state = GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::Clock));
         let mut clock_group = Self {
             indicators: ChildNodes::default()
-                .quiet(
-                    &state,
-                    ClockIndicatorKey::LocalTime,
-                    time_of_day_indicator(),
-                )
+                .quiet(&state, ClockIndicatorKey::LocalTime, TimeOfDay::default())
                 .quiet(
                     &state,
                     ClockIndicatorKey::LocalDate,
-                    calendar_date_indicator(),
+                    CalendarDate::default(),
                 ),
             state,
         };
@@ -137,7 +137,7 @@ impl ClockGroup {
         zone_clock_keys(zones).zip(zones).for_each(|(key, zone)| {
             if !self.indicators.entries.contains_key(&key) {
                 self.indicators
-                    .renew_quiet(&self.state, key, zone_clock_indicator(*zone));
+                    .renew_quiet(&self.state, key, ZoneClock::from(*zone));
             }
         });
     }

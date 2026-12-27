@@ -1,18 +1,22 @@
 use std::{
     collections::BTreeMap,
+    convert::Infallible,
     fmt::{self, Display, Formatter},
     ops::{Index, IndexMut, RangeInclusive},
     rc::Rc,
 };
 
 use chrono::{NaiveTime, TimeDelta, Timelike};
-use corredo::{popovers::ControlledValue, press_actions::MouseGesture};
+use corredo::{
+    popovers::ControlledValue,
+    press_actions::{MouseGesture, PressAction},
+};
 use iced::Element;
 use sottomano_panel_nodes::{
     group_indicators::{
         node_tree::{
-            GestureResponse, IndexedIndicator, IndicatorNode, IndicatorState, PressStates,
-            SectionNode,
+            GestureResponse, IndicatorNode, IndicatorState, NodeGestures, PressStates, SectionNode,
+            panel_node::PanelNode,
             press_states::{PressNode, PressOffer},
         },
         slider_control::{
@@ -146,6 +150,8 @@ impl IndexMut<QuietSlider> for QuietSliders {
 
 pub struct ScheduleSlider {
     pub slider: QuietSlider,
+    pub sections: BTreeMap<ScheduleSliderSection, SectionNode<ScheduleSlider>>,
+    pub press_states: PressStates<ScheduleSlider, ()>,
 }
 
 impl ScheduleSlider {
@@ -160,36 +166,36 @@ pub enum ScheduleSliderSection {
     Readout,
 }
 
-pub fn schedule_slider_indicator(
-    slider: QuietSlider,
-) -> IndexedIndicator<ScheduleSlider, ScheduleSliderSection, ()> {
-    IndexedIndicator {
-        node: ScheduleSlider { slider },
-        sections: BTreeMap::from([(
-            ScheduleSliderSection::Readout,
-            SectionNode::<ScheduleSlider>::listed(
-                SLIDER_READOUT_TITLE,
-                |node, input, config, clock| {
-                    input.sliders[node.slider].readout_section(config, clock)
-                },
-            ),
-        )]),
-        press_states: PressStates {
-            current: |_node, _input| PressOffer::Offered(()),
-            presses: BTreeMap::from([(
-                (),
-                vec![PressNode {
-                    gesture: MouseGesture::Scroll,
-                    does: "change the value",
-                    respond: |node: &ScheduleSlider, (), _input, _config| {
-                        let changed = node.changed();
-                        GestureResponse::Scrolls(Rc::new(move |delta| {
-                            changed(ControlMessage::Scroll(delta))
-                        }))
+impl From<QuietSlider> for ScheduleSlider {
+    fn from(slider: QuietSlider) -> Self {
+        Self {
+            slider,
+            sections: BTreeMap::from([(
+                ScheduleSliderSection::Readout,
+                SectionNode::<ScheduleSlider>::listed(
+                    SLIDER_READOUT_TITLE,
+                    |node, input, config, clock| {
+                        input.sliders[node.slider].readout_section(config, clock)
                     },
-                }],
+                ),
             )]),
-        },
+            press_states: PressStates {
+                current: |_node, _input| PressOffer::Offered(()),
+                presses: BTreeMap::from([(
+                    (),
+                    vec![PressNode {
+                        gesture: MouseGesture::Scroll,
+                        does: "change the value",
+                        respond: |node: &ScheduleSlider, (), _input, _config| {
+                            let changed = node.changed();
+                            GestureResponse::Scrolls(Rc::new(move |delta| {
+                                changed(ControlMessage::Scroll(delta))
+                            }))
+                        },
+                    }],
+                )]),
+            },
+        }
     }
 }
 
@@ -199,9 +205,27 @@ impl Display for ScheduleSlider {
     }
 }
 
-impl IndicatorNode for ScheduleSlider {
-    type Group = QuietScheduleGroup;
+impl Index<ScheduleSliderSection> for ScheduleSlider {
+    type Output = SectionNode<ScheduleSlider>;
 
+    fn index(&self, section: ScheduleSliderSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for ScheduleSlider {
+    type ChildKey = ScheduleSliderSection;
+    type Child = SectionNode<ScheduleSlider>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = QuietScheduleInput<'parent>;
+    type Message = QuietIndicatorMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = ScheduleSliderSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<QuietScheduleGroup> for ScheduleSlider {
     fn icon<'node>(
         &'node self,
         input: QuietScheduleInput<'node>,
@@ -248,5 +272,17 @@ impl IndicatorNode for ScheduleSlider {
                 },
             )
             .map(self.changed())
+    }
+
+    fn gestures<'node>(
+        &'node self,
+        input: QuietScheduleInput<'node>,
+        config: &'node Config,
+    ) -> NodeGestures<'node, QuietIndicatorMessage> {
+        self.press_states.offered(self, input, config)
+    }
+
+    fn press_actions(&self) -> Vec<PressAction> {
+        self.press_states.press_actions()
     }
 }

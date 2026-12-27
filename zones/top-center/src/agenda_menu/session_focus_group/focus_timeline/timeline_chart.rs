@@ -1,6 +1,8 @@
 use std::{
     collections::BTreeMap,
+    convert::Infallible,
     fmt::{self, Display, Formatter},
+    ops::Index,
 };
 
 use corredo::popovers::ControlledValue;
@@ -8,8 +10,8 @@ use iced::Element;
 use sottomano_panel_nodes::group_indicators::{
     indicator_alert::{NodeAlert, ToastSource},
     node_tree::{
-        ChildEvent, ChildState, IndexedIndicator, IndicatorNode, IndicatorState, NodeAction,
-        PressStates, SectionNode,
+        ChildEvent, ChildState, IndicatorNode, IndicatorState, NodeAction, SectionNode,
+        panel_node::PanelNode,
     },
 };
 use sottomano_surfaces::{
@@ -52,7 +54,9 @@ fn timeline_alert(
     )
 }
 
-pub struct FocusTimelineChart;
+pub struct FocusTimelineChart {
+    pub sections: BTreeMap<FocusTimelineChartSection, SectionNode<FocusTimelineChart>>,
+}
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum FocusTimelineChartSection {
@@ -60,60 +64,59 @@ pub enum FocusTimelineChartSection {
     Settings,
 }
 
-pub fn focus_timeline_indicator()
--> IndexedIndicator<FocusTimelineChart, FocusTimelineChartSection, ()> {
-    IndexedIndicator {
-        node: FocusTimelineChart,
-        sections: BTreeMap::from([
-            (
-                FocusTimelineChartSection::LastDay,
-                SectionNode::<FocusTimelineChart>::listed(
-                    LAST_DAY_TITLE,
-                    |_node, input, config, clock| {
-                        Section::shell(
-                            LAST_DAY_TITLE,
-                            &input.focus_session,
-                            config,
-                            clock,
-                            |focus_session, config, clock| SectionBody {
-                                caption: Caption::Uncaptioned,
-                                content: SectionContent::Drawn(timeline_widget(
-                                    FocusTimeline {
-                                        focus_session: *focus_session,
+impl Default for FocusTimelineChart {
+    fn default() -> Self {
+        Self {
+            sections: BTreeMap::from([
+                (
+                    FocusTimelineChartSection::LastDay,
+                    SectionNode::<FocusTimelineChart>::listed(
+                        LAST_DAY_TITLE,
+                        |_node, input, config, clock| {
+                            Section::shell(
+                                LAST_DAY_TITLE,
+                                &input.focus_session,
+                                config,
+                                clock,
+                                |focus_session, config, clock| SectionBody {
+                                    caption: Caption::Uncaptioned,
+                                    content: SectionContent::Drawn(timeline_widget(
+                                        FocusTimeline {
+                                            focus_session: *focus_session,
+                                        }
+                                        .timeline(
+                                            clock.utc(),
+                                            config.calendar.locale,
+                                            resolved_text_face(&config.theme.font),
+                                        ),
+                                    )),
+                                },
+                            )
+                        },
+                    ),
+                ),
+                (
+                    FocusTimelineChartSection::Settings,
+                    SectionNode::<FocusTimelineChart>::listed(
+                        SETTINGS_TITLE,
+                        |_node, input, config, clock| {
+                            Section::shell(
+                                SETTINGS_TITLE,
+                                &input.focus_session,
+                                config,
+                                clock,
+                                |focus_session, _config, _clock| {
+                                    BreakLog {
+                                        accounting: focus_session.accounting,
                                     }
-                                    .timeline(
-                                        clock.utc(),
-                                        config.calendar.locale,
-                                        resolved_text_face(&config.theme.font),
-                                    ),
-                                )),
-                            },
-                        )
-                    },
+                                    .focus_settings()
+                                },
+                            )
+                        },
+                    ),
                 ),
-            ),
-            (
-                FocusTimelineChartSection::Settings,
-                SectionNode::<FocusTimelineChart>::listed(
-                    SETTINGS_TITLE,
-                    |_node, input, config, clock| {
-                        Section::shell(
-                            SETTINGS_TITLE,
-                            &input.focus_session,
-                            config,
-                            clock,
-                            |focus_session, _config, _clock| {
-                                BreakLog {
-                                    accounting: focus_session.accounting,
-                                }
-                                .focus_settings()
-                            },
-                        )
-                    },
-                ),
-            ),
-        ]),
-        press_states: PressStates::default(),
+            ]),
+        }
     }
 }
 
@@ -123,9 +126,27 @@ impl Display for FocusTimelineChart {
     }
 }
 
-impl IndicatorNode for FocusTimelineChart {
-    type Group = SessionFocusGroup;
+impl Index<FocusTimelineChartSection> for FocusTimelineChart {
+    type Output = SectionNode<FocusTimelineChart>;
 
+    fn index(&self, section: FocusTimelineChartSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for FocusTimelineChart {
+    type ChildKey = FocusTimelineChartSection;
+    type Child = SectionNode<FocusTimelineChart>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = SessionFocusInput<'parent>;
+    type Message = FocusIndicatorMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = FocusTimelineChartSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<SessionFocusGroup> for FocusTimelineChart {
     fn icon<'node>(
         &'node self,
         input: SessionFocusInput<'node>,

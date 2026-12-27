@@ -35,10 +35,10 @@ use sottomano_system_readings::{
 use sottomano_toml_config::Config;
 
 use super::{
-    port_address::port_address_indicator,
-    port_connection::port_connection_indicator,
-    port_dns::port_dns_indicator,
-    port_link::{PortMarking, port_link_indicator},
+    port_address::PortAddress,
+    port_connection::PortConnection,
+    port_dns::PortDns,
+    port_link::{PortLink, PortMarking},
 };
 use crate::network_menu::interface_address_sections::{AddressFamily, GatewayReadings};
 
@@ -126,6 +126,10 @@ impl PanelNode for EthernetPortGroup {
     type ChildMessage = EthernetIndicatorMessage;
     type ChildInput<'parent> = EthernetPortInput<'parent>;
     type Message = EthernetPortMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = EthernetPortIndicatorKey> {
+        self.indicators.entries.keys().cloned()
+    }
 }
 
 impl Display for EthernetPortGroup {
@@ -152,27 +156,23 @@ impl EthernetPortGroup {
             marking,
             details: LatestSourceValue::default(),
             indicators: ChildNodes::default()
-                .quiet(
-                    &state,
-                    EthernetPortIndicatorKey::Link,
-                    port_link_indicator(),
-                )
+                .quiet(&state, EthernetPortIndicatorKey::Link, PortLink::default())
                 .quiet(
                     &state,
                     EthernetPortIndicatorKey::Connection,
-                    port_connection_indicator(),
+                    PortConnection::default(),
                 )
                 .quiet(
                     &state,
                     EthernetPortIndicatorKey::Ipv4Address,
-                    port_address_indicator(AddressFamily::Ipv4),
+                    PortAddress::from(AddressFamily::Ipv4),
                 )
                 .quiet(
                     &state,
                     EthernetPortIndicatorKey::Ipv6Address,
-                    port_address_indicator(AddressFamily::Ipv6),
+                    PortAddress::from(AddressFamily::Ipv6),
                 )
-                .quiet(&state, EthernetPortIndicatorKey::Dns, port_dns_indicator()),
+                .quiet(&state, EthernetPortIndicatorKey::Dns, PortDns::default()),
             state,
             system_bus: system_bus.clone(),
         }

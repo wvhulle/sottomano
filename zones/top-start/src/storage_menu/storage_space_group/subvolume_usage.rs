@@ -1,6 +1,8 @@
 use std::{
     collections::BTreeMap,
+    convert::Infallible,
     fmt::{self, Display, Formatter},
+    ops::Index,
     path::PathBuf,
 };
 
@@ -10,8 +12,8 @@ use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::{
     gauge::percent_fill,
     node_tree::{
-        IndexedIndicator, IndicatorNode, IndicatorState, MissingCause, NodeStateMessage, NodeValue,
-        Presence, PressStates, SectionNode,
+        IndicatorNode, IndicatorState, MissingCause, NodeStateMessage, NodeValue, Presence,
+        SectionNode, panel_node::PanelNode,
     },
 };
 use sottomano_surfaces::{
@@ -135,6 +137,7 @@ pub fn subvolume_usage_section(usage: &BcachefsSubvolumeUsage) -> SectionBody {
 
 pub struct SubvolumeSpace {
     pub path: PathBuf,
+    pub sections: BTreeMap<SubvolumeSpaceSection, SectionNode<SubvolumeSpace>>,
 }
 
 impl SubvolumeSpace {
@@ -181,19 +184,19 @@ pub enum SubvolumeSpaceSection {
     Usage,
 }
 
-pub fn subvolume_space_indicator(
-    path: PathBuf,
-) -> IndexedIndicator<SubvolumeSpace, SubvolumeSpaceSection, ()> {
-    IndexedIndicator {
-        node: SubvolumeSpace { path },
-        sections: BTreeMap::from([(
-            SubvolumeSpaceSection::Usage,
-            SectionNode::<SubvolumeSpace>::listed(
-                BcachefsSubvolumeUsageSource::NAME,
-                SubvolumeSpace::usage_section,
-            ),
-        )]),
-        press_states: PressStates::default(),
+impl SubvolumeSpace {
+    #[must_use]
+    pub fn new(path: PathBuf) -> Self {
+        Self {
+            path,
+            sections: BTreeMap::from([(
+                SubvolumeSpaceSection::Usage,
+                SectionNode::<SubvolumeSpace>::listed(
+                    BcachefsSubvolumeUsageSource::NAME,
+                    SubvolumeSpace::usage_section,
+                ),
+            )]),
+        }
     }
 }
 
@@ -203,9 +206,27 @@ impl Display for SubvolumeSpace {
     }
 }
 
-impl IndicatorNode for SubvolumeSpace {
-    type Group = FilesystemCard;
+impl Index<SubvolumeSpaceSection> for SubvolumeSpace {
+    type Output = SectionNode<SubvolumeSpace>;
 
+    fn index(&self, section: SubvolumeSpaceSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for SubvolumeSpace {
+    type ChildKey = SubvolumeSpaceSection;
+    type Child = SectionNode<SubvolumeSpace>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = FilesystemInput<'parent>;
+    type Message = NodeStateMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = SubvolumeSpaceSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<FilesystemCard> for SubvolumeSpace {
     fn icon<'node>(
         &'node self,
         _input: FilesystemInput<'node>,
@@ -239,27 +260,28 @@ impl IndicatorNode for SubvolumeSpace {
     }
 }
 
-pub struct SubvolumeUsageFailure;
+pub struct SubvolumeUsageFailure {
+    pub sections: BTreeMap<SubvolumeUsageFailureSection, SectionNode<SubvolumeUsageFailure>>,
+}
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum SubvolumeUsageFailureSection {
     Failure,
 }
 
-pub fn subvolume_failure_indicator()
--> IndexedIndicator<SubvolumeUsageFailure, SubvolumeUsageFailureSection, ()> {
-    IndexedIndicator {
-        node: SubvolumeUsageFailure,
-        sections: BTreeMap::from([(
-            SubvolumeUsageFailureSection::Failure,
-            SectionNode::<SubvolumeUsageFailure>::listed(
-                BcachefsSubvolumeUsageSource::NAME,
-                |_node, input, _config, _clock| {
-                    input.subvolume_usage.section(subvolume_usage_section)
-                },
-            ),
-        )]),
-        press_states: PressStates::default(),
+impl Default for SubvolumeUsageFailure {
+    fn default() -> Self {
+        Self {
+            sections: BTreeMap::from([(
+                SubvolumeUsageFailureSection::Failure,
+                SectionNode::<SubvolumeUsageFailure>::listed(
+                    BcachefsSubvolumeUsageSource::NAME,
+                    |_node, input, _config, _clock| {
+                        input.subvolume_usage.section(subvolume_usage_section)
+                    },
+                ),
+            )]),
+        }
     }
 }
 
@@ -269,9 +291,27 @@ impl Display for SubvolumeUsageFailure {
     }
 }
 
-impl IndicatorNode for SubvolumeUsageFailure {
-    type Group = FilesystemCard;
+impl Index<SubvolumeUsageFailureSection> for SubvolumeUsageFailure {
+    type Output = SectionNode<SubvolumeUsageFailure>;
 
+    fn index(&self, section: SubvolumeUsageFailureSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for SubvolumeUsageFailure {
+    type ChildKey = SubvolumeUsageFailureSection;
+    type Child = SectionNode<SubvolumeUsageFailure>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = FilesystemInput<'parent>;
+    type Message = NodeStateMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = SubvolumeUsageFailureSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<FilesystemCard> for SubvolumeUsageFailure {
     fn presence(&self, input: FilesystemInput<'_>) -> Presence {
         match input.subvolume_usage.failure() {
             Some(_) => Presence::Listed,

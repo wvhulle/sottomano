@@ -3,14 +3,15 @@ use std::{
     convert::Infallible,
     fmt::{self, Display, Formatter, Write},
     num::NonZeroUsize,
+    ops::Index,
 };
 
 use chrono::{DateTime, Local, Locale, NaiveDate};
 use corredo::popovers::ControlledValue;
 use iced::{Element, alignment::Horizontal};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    ChildEvent, ChildState, IndexedIndicator, IndicatorNode, IndicatorState, NodeAction, NodeValue,
-    Presence, PressStates, SectionNode,
+    ChildEvent, ChildState, IndicatorNode, IndicatorState, NodeAction, NodeValue, Presence,
+    SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -252,7 +253,9 @@ fn calendar_app_section(calendar_app: &CalendarAppLink) -> SectionBody {
     }
 }
 
-pub struct UpcomingEvents;
+pub struct UpcomingEvents {
+    pub sections: BTreeMap<UpcomingEventsSection, SectionNode<UpcomingEvents>>,
+}
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum UpcomingEventsSection {
@@ -260,39 +263,38 @@ pub enum UpcomingEventsSection {
     CalendarApp,
 }
 
-#[must_use]
-pub fn upcoming_events_indicator() -> IndexedIndicator<UpcomingEvents, UpcomingEventsSection, ()> {
-    IndexedIndicator {
-        node: UpcomingEvents,
-        sections: BTreeMap::from([
-            (
-                UpcomingEventsSection::Events,
-                SectionNode::<UpcomingEvents>::listed(
-                    UpcomingEventListSource::NAME,
-                    |_node, input, config, clock| {
-                        input.events.section(|events| {
-                            upcoming_events_section(
-                                events,
-                                config.hover_cards.maximum_table_rows,
-                                clock,
-                            )
-                        })
-                    },
+impl Default for UpcomingEvents {
+    fn default() -> Self {
+        Self {
+            sections: BTreeMap::from([
+                (
+                    UpcomingEventsSection::Events,
+                    SectionNode::<UpcomingEvents>::listed(
+                        UpcomingEventListSource::NAME,
+                        |_node, input, config, clock| {
+                            input.events.section(|events| {
+                                upcoming_events_section(
+                                    events,
+                                    config.hover_cards.maximum_table_rows,
+                                    clock,
+                                )
+                            })
+                        },
+                    ),
                 ),
-            ),
-            (
-                UpcomingEventsSection::CalendarApp,
-                SectionNode::<UpcomingEvents>::listed(
-                    "Calendar app",
-                    |_node, input, _config, _clock| {
-                        input
-                            .events
-                            .section(|events| calendar_app_section(&CalendarAppLink::from(events)))
-                    },
+                (
+                    UpcomingEventsSection::CalendarApp,
+                    SectionNode::<UpcomingEvents>::listed(
+                        "Calendar app",
+                        |_node, input, _config, _clock| {
+                            input.events.section(|events| {
+                                calendar_app_section(&CalendarAppLink::from(events))
+                            })
+                        },
+                    ),
                 ),
-            ),
-        ]),
-        press_states: PressStates::default(),
+            ]),
+        }
     }
 }
 
@@ -302,9 +304,27 @@ impl Display for UpcomingEvents {
     }
 }
 
-impl IndicatorNode for UpcomingEvents {
-    type Group = CaldavGroup;
+impl Index<UpcomingEventsSection> for UpcomingEvents {
+    type Output = SectionNode<UpcomingEvents>;
 
+    fn index(&self, section: UpcomingEventsSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for UpcomingEvents {
+    type ChildKey = UpcomingEventsSection;
+    type Child = SectionNode<UpcomingEvents>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = CaldavInput<'parent>;
+    type Message = Infallible;
+
+    fn child_keys(&self) -> impl Iterator<Item = UpcomingEventsSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<CaldavGroup> for UpcomingEvents {
     fn presence(&self, input: CaldavInput<'_>) -> Presence {
         match NodeValue::from(input.events) {
             NodeValue::Missing(cause) => match input.configured {

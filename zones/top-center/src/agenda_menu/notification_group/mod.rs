@@ -29,9 +29,9 @@ use sottomano_surfaces::{
 use sottomano_toml_config::Config;
 
 use self::{
-    alert_sound::{AlertSound, alert_sound_indicator},
-    do_not_disturb::do_not_disturb_indicator,
-    pending_notifications::{NotificationStatus, pending_notifications_indicator},
+    alert_sound::{AlertSound, AlertSoundSwitch},
+    do_not_disturb::DoNotDisturb,
+    pending_notifications::{NotificationStatus, PendingNotifications},
 };
 use crate::agenda_menu::quiet_schedule_group::QuietScheduleGroup;
 
@@ -94,6 +94,10 @@ impl PanelNode for NotificationGroup {
     type ChildMessage = NotificationIndicatorMessage;
     type ChildInput<'parent> = NotificationInput<'parent>;
     type Message = NotificationGroupMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = NotificationIndicatorKey> {
+        self.indicators.entries.keys().cloned()
+    }
 }
 
 impl Display for NotificationGroup {
@@ -110,17 +114,17 @@ impl Default for NotificationGroup {
                 .quiet(
                     &state,
                     NotificationIndicatorKey::PendingNotifications,
-                    pending_notifications_indicator(),
+                    PendingNotifications::default(),
                 )
                 .quiet(
                     &state,
                     NotificationIndicatorKey::DoNotDisturb,
-                    do_not_disturb_indicator(),
+                    DoNotDisturb::default(),
                 )
                 .quiet(
                     &state,
                     NotificationIndicatorKey::NotificationSound,
-                    alert_sound_indicator(),
+                    AlertSoundSwitch::default(),
                 ),
             state,
         }

@@ -34,12 +34,12 @@ use sottomano_system_readings::{
 use sottomano_toml_config::Config;
 
 use super::{
-    gpu_clock_speed::gpu_core_clock_indicator,
+    gpu_clock_speed::GpuCoreClock,
     gpu_device_access::{GpuDevice, GpuDeviceAccess},
-    gpu_load::gpu_load_indicator,
-    gpu_memory_use::gpu_memory_use_indicator,
-    gpu_power::gpu_power_indicator,
-    gpu_temperature::gpu_temperature_indicator,
+    gpu_load::GpuLoad,
+    gpu_memory_use::GpuMemoryUse,
+    gpu_power::GpuPower,
+    gpu_temperature::GpuTemperature,
 };
 
 pub struct GpuCard {
@@ -96,6 +96,10 @@ impl PanelNode for GpuCard {
     type ChildMessage = GpuIndicatorMessage;
     type ChildInput<'parent> = GpuInput<'parent>;
     type Message = GpuCardMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = GpuIndicatorKey> {
+        self.indicators.entries.keys().copied()
+    }
 }
 
 impl Display for GpuCard {
@@ -106,24 +110,24 @@ impl Display for GpuCard {
 
 pub fn gpu_indicators(state: &GroupState) -> ChildNodes<GpuCard> {
     ChildNodes::default()
-        .quiet(state, GpuIndicatorKey::GpuLoad, gpu_load_indicator())
+        .quiet(state, GpuIndicatorKey::GpuLoad, GpuLoad::default())
         .quiet(
             state,
             GpuIndicatorKey::GpuCoreClock,
-            gpu_core_clock_indicator(),
+            GpuCoreClock::default(),
         )
         .quiet(
             state,
             GpuIndicatorKey::GpuMemoryUse,
-            gpu_memory_use_indicator(),
+            GpuMemoryUse::default(),
         )
         .toasting(
             state,
             GpuIndicatorKey::GpuTemperature,
             AlertWatch::Watched,
-            gpu_temperature_indicator(),
+            GpuTemperature::default(),
         )
-        .quiet(state, GpuIndicatorKey::GpuPower, gpu_power_indicator())
+        .quiet(state, GpuIndicatorKey::GpuPower, GpuPower::default())
 }
 
 impl GpuCard {

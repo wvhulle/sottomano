@@ -27,9 +27,8 @@ use sottomano_system_readings::weather::situo_location_fix::LocationUpdateSource
 use sottomano_toml_config::Config;
 
 use self::{
-    estimate_accuracy::estimate_accuracy_indicator, location_source::location_source_indicator,
-    location_updates::location_updates_indicator, place::place_fix_indicator,
-    radio_estimate::radio_estimate_indicator,
+    estimate_accuracy::EstimateAccuracy, location_source::LocationSource,
+    location_updates::LocationUpdates, place::PlaceFix, radio_estimate::RadioEstimate,
 };
 
 mod estimate_accuracy;
@@ -78,6 +77,10 @@ impl PanelNode for LocationGroup {
     type ChildMessage = Infallible;
     type ChildInput<'parent> = &'parent LatestSourceValue<LocationUpdateSource>;
     type Message = LocationMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = LocationIndicatorKey> {
+        self.indicators.entries.keys().cloned()
+    }
 }
 
 impl Display for LocationGroup {
@@ -94,23 +97,23 @@ impl Default for LocationGroup {
                 .quiet(
                     &state,
                     LocationIndicatorKey::LocationSource,
-                    location_source_indicator(),
+                    LocationSource::default(),
                 )
-                .quiet(&state, LocationIndicatorKey::Place, place_fix_indicator())
+                .quiet(&state, LocationIndicatorKey::Place, PlaceFix::default())
                 .quiet(
                     &state,
                     LocationIndicatorKey::Estimate,
-                    estimate_accuracy_indicator(),
+                    EstimateAccuracy::default(),
                 )
                 .quiet(
                     &state,
                     LocationIndicatorKey::Radio,
-                    radio_estimate_indicator(),
+                    RadioEstimate::default(),
                 )
                 .quiet(
                     &state,
                     LocationIndicatorKey::Updates,
-                    location_updates_indicator(),
+                    LocationUpdates::default(),
                 ),
             state,
         }

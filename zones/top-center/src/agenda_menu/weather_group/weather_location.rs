@@ -1,12 +1,14 @@
 use std::{
     collections::BTreeMap,
+    convert::Infallible,
     fmt::{self, Display, Formatter},
+    ops::Index,
 };
 
 use corredo::{popovers::ControlledValue, theming::text_color};
 use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    IndexedIndicator, IndicatorNode, IndicatorState, NodeValue, Presence, PressStates, SectionNode,
+    IndicatorNode, IndicatorState, NodeValue, Presence, SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -25,38 +27,39 @@ use sottomano_toml_config::Config;
 
 use crate::agenda_menu::weather_group::{WeatherGroup, WeatherIndicatorMessage, WeatherInput};
 
-pub struct WeatherLocation;
+pub struct WeatherLocation {
+    pub sections: BTreeMap<WeatherLocationSection, SectionNode<WeatherLocation>>,
+}
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum WeatherLocationSection {
     Position,
 }
 
-pub fn weather_location_indicator() -> IndexedIndicator<WeatherLocation, WeatherLocationSection, ()>
-{
-    IndexedIndicator {
-        node: WeatherLocation,
-        sections: BTreeMap::from([(
-            WeatherLocationSection::Position,
-            SectionNode::<WeatherLocation>::listed(
-                LocationUpdateSource::NAME,
-                |_node, input, _config, _clock| {
-                    input.location.section(|fix| {
-                        SectionBody::from(dictionary_table([
-                            LabeledValue::new(
-                                "Latitude",
-                                Quantity::angle(fix.fix.position.latitude).decimals(4),
-                            ),
-                            LabeledValue::new(
-                                "Longitude",
-                                Quantity::angle(fix.fix.position.longitude).decimals(4),
-                            ),
-                        ]))
-                    })
-                },
-            ),
-        )]),
-        press_states: PressStates::default(),
+impl Default for WeatherLocation {
+    fn default() -> Self {
+        Self {
+            sections: BTreeMap::from([(
+                WeatherLocationSection::Position,
+                SectionNode::<WeatherLocation>::listed(
+                    LocationUpdateSource::NAME,
+                    |_node, input, _config, _clock| {
+                        input.location.section(|fix| {
+                            SectionBody::from(dictionary_table([
+                                LabeledValue::new(
+                                    "Latitude",
+                                    Quantity::angle(fix.fix.position.latitude).decimals(4),
+                                ),
+                                LabeledValue::new(
+                                    "Longitude",
+                                    Quantity::angle(fix.fix.position.longitude).decimals(4),
+                                ),
+                            ]))
+                        })
+                    },
+                ),
+            )]),
+        }
     }
 }
 
@@ -66,9 +69,27 @@ impl Display for WeatherLocation {
     }
 }
 
-impl IndicatorNode for WeatherLocation {
-    type Group = WeatherGroup;
+impl Index<WeatherLocationSection> for WeatherLocation {
+    type Output = SectionNode<WeatherLocation>;
 
+    fn index(&self, section: WeatherLocationSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for WeatherLocation {
+    type ChildKey = WeatherLocationSection;
+    type Child = SectionNode<WeatherLocation>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = WeatherInput<'parent>;
+    type Message = WeatherIndicatorMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = WeatherLocationSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<WeatherGroup> for WeatherLocation {
     fn presence(&self, input: WeatherInput<'_>) -> Presence {
         NodeValue::from(input.location).presence(|_| Presence::Unlisted)
     }

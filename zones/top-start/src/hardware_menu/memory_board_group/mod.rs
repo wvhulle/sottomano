@@ -33,8 +33,8 @@ use sottomano_toml_config::Config;
 
 pub use self::memory_messages::{MemoryBoardMessage, MemoryIndicatorMessage};
 use self::{
-    memory_growth::memory_growth_indicator, memory_usage::memory_usage_indicator,
-    stall_pressure::stall_pressure_indicator, swap_activity::swap_paging_indicator,
+    memory_growth::MemoryGrowthTrend, memory_usage::MemoryUsage, stall_pressure::StallPressure,
+    swap_activity::SwapPaging,
 };
 
 mod discovered_memory_modules;
@@ -67,23 +67,23 @@ impl Default for MemoryBoardGroup {
                 &state,
                 MemoryIndicatorKey::MemoryUsage,
                 AlertWatch::Watched,
-                memory_usage_indicator(),
+                MemoryUsage::default(),
             )
             .toasting(
                 &state,
                 MemoryIndicatorKey::MemoryGrowth,
                 AlertWatch::Unwatched,
-                memory_growth_indicator(),
+                MemoryGrowthTrend::default(),
             )
             .quiet(
                 &state,
                 MemoryIndicatorKey::StallPressure,
-                stall_pressure_indicator(),
+                StallPressure::default(),
             )
             .quiet(
                 &state,
                 MemoryIndicatorKey::SwapPaging,
-                swap_paging_indicator(),
+                SwapPaging::default(),
             );
         Self {
             module_temperatures: LatestSourceValue::default(),
@@ -107,6 +107,10 @@ impl PanelNode for MemoryBoardGroup {
     type ChildMessage = MemoryIndicatorMessage;
     type ChildInput<'parent> = MemoryInput<'parent>;
     type Message = MemoryBoardMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = MemoryIndicatorKey> {
+        self.indicators.entries.keys().cloned()
+    }
 }
 
 impl Display for MemoryBoardGroup {

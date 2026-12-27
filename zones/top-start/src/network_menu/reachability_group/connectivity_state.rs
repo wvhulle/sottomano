@@ -1,13 +1,15 @@
 use std::{
     collections::BTreeMap,
+    convert::Infallible,
     fmt::{self, Display, Formatter},
+    ops::Index,
 };
 
 use corredo::popovers::ControlledValue;
 use iced::{Element, Subscription, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    ChildEvent, ChildState, IndexedIndicator, IndicatorNode, IndicatorState, Liveness, NodeAction,
-    NodeValue, PressStates, SectionNode,
+    ChildEvent, ChildState, IndicatorNode, IndicatorState, Liveness, NodeAction, NodeValue,
+    SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -43,6 +45,7 @@ fn severity(connectivity: Connectivity) -> Severity {
 
 pub struct UplinkState {
     pub connectivity: LatestSourceValue<UplinkConnectivitySource>,
+    pub sections: BTreeMap<UplinkStateSection, SectionNode<UplinkState>>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -50,32 +53,31 @@ pub enum UplinkStateSection {
     Connectivity,
 }
 
-pub fn uplink_state_indicator() -> IndexedIndicator<UplinkState, UplinkStateSection, ()> {
-    IndexedIndicator {
-        node: UplinkState {
+impl Default for UplinkState {
+    fn default() -> Self {
+        Self {
             connectivity: LatestSourceValue::default(),
-        },
-        sections: BTreeMap::from([(
-            UplinkStateSection::Connectivity,
-            SectionNode::<UplinkState>::listed(
-                UplinkConnectivitySource::NAME,
-                |node, _input, _config, _clock| {
-                    node.connectivity.section(|uplink| SectionBody {
-                        caption: Caption::Captioned(
-                            "NetworkManager's own check whether the internet answers or a login \
-                             portal is in the way."
-                                .into(),
-                        ),
-                        content: SectionContent::Table(dictionary_table([LabeledValue::new(
-                            "Internet",
-                            uplink.connectivity.to_string(),
-                        )
-                        .level(severity(uplink.connectivity))])),
-                    })
-                },
-            ),
-        )]),
-        press_states: PressStates::default(),
+            sections: BTreeMap::from([(
+                UplinkStateSection::Connectivity,
+                SectionNode::<UplinkState>::listed(
+                    UplinkConnectivitySource::NAME,
+                    |node, _input, _config, _clock| {
+                        node.connectivity.section(|uplink| SectionBody {
+                            caption: Caption::Captioned(
+                                "NetworkManager's own check whether the internet answers or a \
+                                 login portal is in the way."
+                                    .into(),
+                            ),
+                            content: SectionContent::Table(dictionary_table([LabeledValue::new(
+                                "Internet",
+                                uplink.connectivity.to_string(),
+                            )
+                            .level(severity(uplink.connectivity))])),
+                        })
+                    },
+                ),
+            )]),
+        }
     }
 }
 
@@ -85,9 +87,27 @@ impl Display for UplinkState {
     }
 }
 
-impl IndicatorNode for UplinkState {
-    type Group = ReachabilityGroup;
+impl Index<UplinkStateSection> for UplinkState {
+    type Output = SectionNode<UplinkState>;
 
+    fn index(&self, section: UplinkStateSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for UplinkState {
+    type ChildKey = UplinkStateSection;
+    type Child = SectionNode<UplinkState>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = ReachabilityInput<'parent>;
+    type Message = ReachabilityIndicatorMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = UplinkStateSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<ReachabilityGroup> for UplinkState {
     fn icon<'node>(
         &'node self,
         _input: ReachabilityInput<'node>,

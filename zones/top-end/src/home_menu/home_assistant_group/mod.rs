@@ -7,6 +7,7 @@ use sottomano_system_readings::{
 mod area_group;
 mod entity_glyphs;
 mod entity_level_slider;
+mod entity_presses;
 mod entity_row;
 mod home_group_view;
 mod server_setup_card;
@@ -254,6 +255,10 @@ impl PanelNode for HomeAssistantGroup {
     type ChildMessage = AreaMessage;
     type ChildInput<'parent> = AreaInput<'parent>;
     type Message = HomeAssistantMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = AreaPlacement> {
+        self.area_groups.keys().cloned()
+    }
 }
 
 impl HomeAssistantGroup {

@@ -31,9 +31,9 @@ use sottomano_system_readings::{
 use sottomano_toml_config::Config;
 
 use super::{
-    adapter_power::adapter_power_indicator,
-    adapter_radio::{AdapterNaming, adapter_radio_indicator},
-    connected_device::connected_peripheral_indicator,
+    adapter_power::AdapterPowerControl,
+    adapter_radio::{AdapterNaming, AdapterRadio},
+    connected_device::ConnectedPeripheral,
     reconnect_churn_counting::ReconnectHistory,
 };
 
@@ -116,6 +116,10 @@ impl PanelNode for BluetoothAdapterGroup {
     type ChildMessage = BluetoothIndicatorMessage;
     type ChildInput<'parent> = BluetoothAdapterInput<'parent>;
     type Message = BluetoothAdapterMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = BluetoothAdapterIndicatorKey> {
+        self.indicators.entries.keys().cloned()
+    }
 }
 
 impl Display for BluetoothAdapterGroup {
@@ -142,12 +146,12 @@ impl BluetoothAdapterGroup {
                 .quiet(
                     &state,
                     BluetoothAdapterIndicatorKey::AdapterRadio,
-                    adapter_radio_indicator(),
+                    AdapterRadio::default(),
                 )
                 .quiet(
                     &state,
                     BluetoothAdapterIndicatorKey::AdapterPower,
-                    adapter_power_indicator(),
+                    AdapterPowerControl::default(),
                 ),
             state,
             system_bus: system_bus.clone(),
@@ -172,7 +176,7 @@ impl BluetoothAdapterGroup {
                     address: device.address.clone(),
                     name: device.name.clone(),
                 },
-                connected_peripheral_indicator(device.clone()),
+                ConnectedPeripheral::from(device.clone()),
             );
         });
     }

@@ -1,12 +1,14 @@
 use std::{
     collections::BTreeMap,
+    convert::Infallible,
     fmt::{self, Display, Formatter},
+    ops::Index,
 };
 
 use corredo::theming::text_color;
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    IndexedIndicator, IndicatorNode, IndicatorState, Presence, PressStates, SectionNode,
+    IndicatorNode, IndicatorState, Presence, SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -27,6 +29,7 @@ use crate::network_menu::interface_address_sections::{AddressFamily, InterfaceAd
 
 pub struct ModemAddress {
     pub family: AddressFamily,
+    pub sections: BTreeMap<ModemAddressSection, SectionNode<ModemAddress>>,
 }
 
 impl ModemAddress {
@@ -43,31 +46,27 @@ pub enum ModemAddressSection {
     Address,
 }
 
-pub fn modem_address_indicator(
-    family: AddressFamily,
-) -> IndexedIndicator<ModemAddress, ModemAddressSection, ()> {
-    IndexedIndicator {
-        node: ModemAddress { family },
-        sections: BTreeMap::from([(
-            ModemAddressSection::Address,
-            SectionNode::<ModemAddress>::listed("Address", |node, input, _config, _clock| {
-                input
-                    .discovery
-                    .section(|_| match node.bearer_address(input.modem) {
-                        BearerAddress::Assigned(address) => {
-                            SectionBody::from(dictionary_table([LabeledValue::new(
-                                "Address",
-                                address.as_str(),
-                            )]))
-                        }
-                        BearerAddress::Unassigned => SectionBody {
-                            caption: Caption::Uncaptioned,
-                            content: SectionContent::Paragraph("not reported".into()),
-                        },
-                    })
-            }),
-        )]),
-        press_states: PressStates::default(),
+impl From<AddressFamily> for ModemAddress {
+    fn from(family: AddressFamily) -> Self {
+        Self {
+            family,
+            sections: BTreeMap::from([(
+                ModemAddressSection::Address,
+                SectionNode::<ModemAddress>::listed("Address", |node, input, _config, _clock| {
+                    input
+                        .discovery
+                        .section(|_| match node.bearer_address(input.modem) {
+                            BearerAddress::Assigned(address) => SectionBody::from(
+                                dictionary_table([LabeledValue::new("Address", address.as_str())]),
+                            ),
+                            BearerAddress::Unassigned => SectionBody {
+                                caption: Caption::Uncaptioned,
+                                content: SectionContent::Paragraph("not reported".into()),
+                            },
+                        })
+                }),
+            )]),
+        }
     }
 }
 
@@ -77,9 +76,27 @@ impl Display for ModemAddress {
     }
 }
 
-impl IndicatorNode for ModemAddress {
-    type Group = MobileModemGroup;
+impl Index<ModemAddressSection> for ModemAddress {
+    type Output = SectionNode<ModemAddress>;
 
+    fn index(&self, section: ModemAddressSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for ModemAddress {
+    type ChildKey = ModemAddressSection;
+    type Child = SectionNode<ModemAddress>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = MobileModemInput<'parent>;
+    type Message = ModemIndicatorMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = ModemAddressSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<MobileModemGroup> for ModemAddress {
     fn presence(&self, input: MobileModemInput<'_>) -> Presence {
         match (input.modem.link_state(), self.bearer_address(input.modem)) {
             (LinkPhase::Up, BearerAddress::Assigned(_)) => Presence::Listed,

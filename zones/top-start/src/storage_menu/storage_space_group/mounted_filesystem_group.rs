@@ -37,10 +37,10 @@ use sottomano_toml_config::Config;
 
 use super::{
     BCACHEFS_FS_TYPE,
-    filesystem_properties::{FilesystemProperty, filesystem_property_indicator},
-    filesystem_usage::filesystem_space_indicator,
-    snapshot_deletion::snapshot_deletion_indicator,
-    subvolume_usage::{subvolume_failure_indicator, subvolume_space_indicator},
+    filesystem_properties::{FilesystemProperty, MountedProperty},
+    filesystem_usage::FilesystemSpace,
+    snapshot_deletion::SnapshotDeletionState,
+    subvolume_usage::{SubvolumeSpace, SubvolumeUsageFailure},
 };
 
 pub fn mount_group_identity(primary_mount_point: &Path) -> IndicatorGroupKey {
@@ -101,6 +101,10 @@ impl PanelNode for FilesystemCard {
     type ChildMessage = NodeStateMessage;
     type ChildInput<'parent> = FilesystemInput<'parent>;
     type Message = FilesystemMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = FilesystemIndicatorKey> {
+        self.indicators.entries.keys().cloned()
+    }
 }
 
 impl Display for FilesystemCard {
@@ -119,54 +123,54 @@ pub fn filesystem_indicators(state: &GroupState) -> ChildNodes<FilesystemCard> {
             state,
             FilesystemIndicatorKey::FilesystemSpace,
             AlertWatch::Watched,
-            filesystem_space_indicator(),
+            FilesystemSpace::default(),
         )
         .quiet(
             state,
             FilesystemIndicatorKey::MountAccess,
-            filesystem_property_indicator(FilesystemProperty::Mount),
+            MountedProperty::from(FilesystemProperty::Mount),
         )
         .quiet(
             state,
             FilesystemIndicatorKey::VolumeIdentity,
-            filesystem_property_indicator(FilesystemProperty::Volume),
+            MountedProperty::from(FilesystemProperty::Volume),
         )
         .toasting(
             state,
             FilesystemIndicatorKey::InodeUsage,
             AlertWatch::Watched,
-            filesystem_property_indicator(FilesystemProperty::Inodes),
+            MountedProperty::from(FilesystemProperty::Inodes),
         )
         .toasting(
             state,
             FilesystemIndicatorKey::MetadataRoom,
             AlertWatch::Watched,
-            filesystem_property_indicator(FilesystemProperty::MetadataRoom),
+            MountedProperty::from(FilesystemProperty::MetadataRoom),
         )
         .quiet(
             state,
             FilesystemIndicatorKey::CompressionSetting,
-            filesystem_property_indicator(FilesystemProperty::Compression),
+            MountedProperty::from(FilesystemProperty::Compression),
         )
         .quiet(
             state,
             FilesystemIndicatorKey::Ext4Errors,
-            filesystem_property_indicator(FilesystemProperty::Ext4Errors),
+            MountedProperty::from(FilesystemProperty::Ext4Errors),
         )
         .quiet(
             state,
             FilesystemIndicatorKey::Ext4Writes,
-            filesystem_property_indicator(FilesystemProperty::Ext4Writes),
+            MountedProperty::from(FilesystemProperty::Ext4Writes),
         )
         .quiet(
             state,
             FilesystemIndicatorKey::SubvolumeFailure,
-            subvolume_failure_indicator(),
+            SubvolumeUsageFailure::default(),
         )
         .quiet(
             state,
             FilesystemIndicatorKey::SnapshotDeletion,
-            snapshot_deletion_indicator(),
+            SnapshotDeletionState::default(),
         )
 }
 
@@ -255,7 +259,7 @@ impl FilesystemCard {
                 FilesystemIndicatorKey::SubvolumeSpace {
                     path: subvolume.path.clone(),
                 },
-                subvolume_space_indicator(subvolume.path.clone()),
+                SubvolumeSpace::new(subvolume.path.clone()),
             );
         });
     }

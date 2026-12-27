@@ -1,6 +1,8 @@
 use std::{
     collections::BTreeMap,
+    convert::Infallible,
     fmt::{self, Display, Formatter},
+    ops::Index,
 };
 
 use corredo::popovers::ControlledValue;
@@ -8,8 +10,8 @@ use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::{
     gauge::Gauge,
     node_tree::{
-        ChildEvent, ChildState, IndexedIndicator, IndicatorNode, IndicatorState, Liveness,
-        NodeAction, NodeValue, PressStates, SectionNode,
+        ChildEvent, ChildState, IndicatorNode, IndicatorState, Liveness, NodeAction, NodeValue,
+        SectionNode, panel_node::PanelNode,
     },
 };
 use sottomano_surfaces::{
@@ -45,9 +47,9 @@ pub(super) fn busy_level(busy: Ratio, cpu_load: SeverityLimits<Percentage>) -> S
     Crossing::Above.severity(&busy, &cpu_load.converted())
 }
 
-#[derive(Default)]
 pub struct CpuLoad {
     pub usage: LatestSourceValue<CpuUsageSource>,
+    pub sections: BTreeMap<CpuLoadSection, SectionNode<CpuLoad>>,
 }
 
 fn load_look(usage: &CpuUsage, config: &Config) -> StatusLook {
@@ -62,14 +64,15 @@ pub enum CpuLoadSection {
     Usage,
 }
 
-pub fn cpu_load_indicator() -> IndexedIndicator<CpuLoad, CpuLoadSection, ()> {
-    IndexedIndicator {
-        node: CpuLoad::default(),
-        sections: BTreeMap::from([(
-            CpuLoadSection::Usage,
-            SectionNode::<CpuLoad>::listed(CpuUsageSource::NAME, CpuLoad::usage_section),
-        )]),
-        press_states: PressStates::default(),
+impl Default for CpuLoad {
+    fn default() -> Self {
+        Self {
+            usage: LatestSourceValue::default(),
+            sections: BTreeMap::from([(
+                CpuLoadSection::Usage,
+                SectionNode::<CpuLoad>::listed(CpuUsageSource::NAME, CpuLoad::usage_section),
+            )]),
+        }
     }
 }
 
@@ -90,9 +93,27 @@ impl CpuLoad {
     }
 }
 
-impl IndicatorNode for CpuLoad {
-    type Group = ComputeGroup;
+impl Index<CpuLoadSection> for CpuLoad {
+    type Output = SectionNode<CpuLoad>;
 
+    fn index(&self, section: CpuLoadSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for CpuLoad {
+    type ChildKey = CpuLoadSection;
+    type Child = SectionNode<CpuLoad>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = ComputeInput<'parent>;
+    type Message = ComputeIndicatorMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = CpuLoadSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<ComputeGroup> for CpuLoad {
     fn icon<'node>(
         &'node self,
         _input: ComputeInput<'node>,

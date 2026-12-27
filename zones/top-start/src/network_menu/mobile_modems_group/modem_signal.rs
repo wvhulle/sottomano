@@ -1,15 +1,15 @@
 use std::{
     collections::BTreeMap,
+    convert::Infallible,
     fmt::{self, Display, Formatter},
+    ops::Index,
 };
 
 use corredo::popovers::ControlledValue;
 use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::{
     gauge::{Gauge, percent_fill},
-    node_tree::{
-        IndexedIndicator, IndicatorNode, IndicatorState, Presence, PressStates, SectionNode,
-    },
+    node_tree::{IndicatorNode, IndicatorState, Presence, SectionNode, panel_node::PanelNode},
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -90,7 +90,9 @@ fn network_entries(modem: &Mobile) -> Vec<LabeledValue> {
         .collect()
 }
 
-pub struct ModemSignal;
+pub struct ModemSignal {
+    pub sections: BTreeMap<ModemSignalSection, SectionNode<ModemSignal>>,
+}
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum ModemSignalSection {
@@ -98,50 +100,50 @@ pub enum ModemSignalSection {
     Hardware,
 }
 
-pub fn modem_signal_indicator() -> IndexedIndicator<ModemSignal, ModemSignalSection, ()> {
-    IndexedIndicator {
-        node: ModemSignal,
-        sections: BTreeMap::from([
-            (
-                ModemSignalSection::Network,
-                SectionNode::<ModemSignal> {
-                    title: "Network",
-                    presence: |_node, input| {
-                        if network_entries(input.modem).is_empty() {
-                            Presence::Unlisted
-                        } else {
-                            Presence::Listed
-                        }
+impl Default for ModemSignal {
+    fn default() -> Self {
+        Self {
+            sections: BTreeMap::from([
+                (
+                    ModemSignalSection::Network,
+                    SectionNode::<ModemSignal> {
+                        title: "Network",
+                        presence: |_node, input| {
+                            if network_entries(input.modem).is_empty() {
+                                Presence::Unlisted
+                            } else {
+                                Presence::Listed
+                            }
+                        },
+                        draw: |_node, input, _config, _clock| {
+                            input.discovery.section(|_| {
+                                SectionBody::from(dictionary_table(network_entries(input.modem)))
+                            })
+                        },
                     },
-                    draw: |_node, input, _config, _clock| {
-                        input.discovery.section(|_| {
-                            SectionBody::from(dictionary_table(network_entries(input.modem)))
-                        })
+                ),
+                (
+                    ModemSignalSection::Hardware,
+                    SectionNode::<ModemSignal> {
+                        title: "Hardware",
+                        presence: |_node, input| {
+                            if HardwareIdentity::from(input.modem).identity_rows.is_empty() {
+                                Presence::Unlisted
+                            } else {
+                                Presence::Listed
+                            }
+                        },
+                        draw: |_node, input, _config, _clock| {
+                            input.discovery.section(|_| {
+                                SectionBody::from(dictionary_table(
+                                    HardwareIdentity::from(input.modem).identity_rows,
+                                ))
+                            })
+                        },
                     },
-                },
-            ),
-            (
-                ModemSignalSection::Hardware,
-                SectionNode::<ModemSignal> {
-                    title: "Hardware",
-                    presence: |_node, input| {
-                        if HardwareIdentity::from(input.modem).identity_rows.is_empty() {
-                            Presence::Unlisted
-                        } else {
-                            Presence::Listed
-                        }
-                    },
-                    draw: |_node, input, _config, _clock| {
-                        input.discovery.section(|_| {
-                            SectionBody::from(dictionary_table(
-                                HardwareIdentity::from(input.modem).identity_rows,
-                            ))
-                        })
-                    },
-                },
-            ),
-        ]),
-        press_states: PressStates::default(),
+                ),
+            ]),
+        }
     }
 }
 
@@ -151,9 +153,27 @@ impl Display for ModemSignal {
     }
 }
 
-impl IndicatorNode for ModemSignal {
-    type Group = MobileModemGroup;
+impl Index<ModemSignalSection> for ModemSignal {
+    type Output = SectionNode<ModemSignal>;
 
+    fn index(&self, section: ModemSignalSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for ModemSignal {
+    type ChildKey = ModemSignalSection;
+    type Child = SectionNode<ModemSignal>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = MobileModemInput<'parent>;
+    type Message = ModemIndicatorMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = ModemSignalSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<MobileModemGroup> for ModemSignal {
     fn icon<'node>(
         &'node self,
         input: MobileModemInput<'node>,

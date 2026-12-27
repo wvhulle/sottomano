@@ -1,13 +1,15 @@
 use std::{
     collections::BTreeMap,
+    convert::Infallible,
     fmt::{self, Display, Formatter},
+    ops::Index,
 };
 
 use corredo::popovers::ControlledValue;
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    ChildEvent, ChildState, IndexedIndicator, IndicatorNode, IndicatorState, NodeAction, NodeValue,
-    Presence, PressStates, SectionNode,
+    ChildEvent, ChildState, IndicatorNode, IndicatorState, NodeAction, NodeValue, Presence,
+    SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -53,6 +55,7 @@ fn wind_severity(wind: &Wind) -> Severity {
 
 pub struct WindForce {
     pub wind: LatestSourceValue<WindSource>,
+    pub sections: BTreeMap<WindForceSection, SectionNode<WindForce>>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -60,19 +63,18 @@ pub enum WindForceSection {
     Wind,
 }
 
-#[must_use]
-pub fn wind_force_indicator() -> IndexedIndicator<WindForce, WindForceSection, ()> {
-    IndexedIndicator {
-        node: WindForce {
+impl Default for WindForce {
+    fn default() -> Self {
+        Self {
             wind: LatestSourceValue::default(),
-        },
-        sections: BTreeMap::from([(
-            WindForceSection::Wind,
-            SectionNode::<WindForce>::listed(WindSource::NAME, |node, _input, _config, _clock| {
-                node.wind.section(wind_section)
-            }),
-        )]),
-        press_states: PressStates::default(),
+            sections: BTreeMap::from([(
+                WindForceSection::Wind,
+                SectionNode::<WindForce>::listed(
+                    WindSource::NAME,
+                    |node, _input, _config, _clock| node.wind.section(wind_section),
+                ),
+            )]),
+        }
     }
 }
 
@@ -82,9 +84,27 @@ impl Display for WindForce {
     }
 }
 
-impl IndicatorNode for WindForce {
-    type Group = WeatherGroup;
+impl Index<WindForceSection> for WindForce {
+    type Output = SectionNode<WindForce>;
 
+    fn index(&self, section: WindForceSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for WindForce {
+    type ChildKey = WindForceSection;
+    type Child = SectionNode<WindForce>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = WeatherInput<'parent>;
+    type Message = WeatherIndicatorMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = WindForceSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<WeatherGroup> for WindForce {
     fn presence(&self, input: WeatherInput<'_>) -> Presence {
         presence_once_located(input, Presence::Listed)
     }

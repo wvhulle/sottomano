@@ -203,6 +203,10 @@ impl PanelNode for StorageSpaceGroup {
     type ChildMessage = FilesystemMessage;
     type ChildInput<'parent> = ();
     type Message = StorageSpaceMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = PathBuf> {
+        self.cards.keys().cloned()
+    }
 }
 
 impl StorageSpaceGroup {

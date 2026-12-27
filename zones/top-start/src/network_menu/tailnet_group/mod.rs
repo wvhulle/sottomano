@@ -37,14 +37,14 @@ use sottomano_system_readings::{
 use sottomano_toml_config::Config;
 
 use self::{
-    exit_lan_access::{exit_lan_access_indicator, running_exit_node_choices},
-    exit_node_choice::exit_node_choice_indicator,
-    exit_nodes_problem::exit_nodes_problem_indicator,
-    exit_offer::exit_offer_indicator,
-    inbound_access::inbound_access_indicator,
-    own_node::own_node_indicator,
-    policy_file::policy_file_indicator,
-    tailnet_membership::tailscale_membership_indicator,
+    exit_lan_access::{ExitLanAccess, running_exit_node_choices},
+    exit_node_choice::ExitNodeChoice,
+    exit_nodes_problem::ExitNodesProblem,
+    exit_offer::ExitOffer,
+    inbound_access::InboundAccess,
+    own_node::OwnNode,
+    policy_file::PolicyFile,
+    tailnet_membership::TailscaleMembership,
     tailnet_presses::{TailnetPress, pressed_then_refreshed},
 };
 
@@ -53,6 +53,7 @@ mod exit_node_choice;
 mod exit_nodes_problem;
 mod exit_offer;
 mod inbound_access;
+mod membership_sections;
 mod own_node;
 mod policy_file;
 mod tailnet_membership;
@@ -116,6 +117,10 @@ impl PanelNode for TailnetGroup {
     type ChildMessage = TailnetIndicatorMessage;
     type ChildInput<'parent> = TailnetInput<'parent>;
     type Message = TailnetMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = TailnetIndicatorKey> {
+        self.indicators.entries.keys().cloned()
+    }
 }
 
 impl Display for TailnetGroup {
@@ -154,28 +159,24 @@ impl TailnetGroup {
                 .quiet(
                     &state,
                     TailnetIndicatorKey::Membership,
-                    tailscale_membership_indicator(),
+                    TailscaleMembership::default(),
                 )
-                .quiet(&state, TailnetIndicatorKey::OwnNode, own_node_indicator())
+                .quiet(&state, TailnetIndicatorKey::OwnNode, OwnNode::default())
                 .quiet(
                     &state,
                     TailnetIndicatorKey::InboundAccess,
-                    inbound_access_indicator(),
+                    InboundAccess::default(),
                 )
-                .quiet(
-                    &state,
-                    TailnetIndicatorKey::ExitOffer,
-                    exit_offer_indicator(),
-                )
+                .quiet(&state, TailnetIndicatorKey::ExitOffer, ExitOffer::default())
                 .quiet(
                     &state,
                     TailnetIndicatorKey::ExitLanAccess,
-                    exit_lan_access_indicator(),
+                    ExitLanAccess::default(),
                 )
                 .quiet(
                     &state,
                     TailnetIndicatorKey::ExitNodesProblem,
-                    exit_nodes_problem_indicator(),
+                    ExitNodesProblem::default(),
                 ),
             state,
             system_bus: BusLink::Connecting,
@@ -188,7 +189,7 @@ impl TailnetGroup {
         group.indicators.renew_quiet(
             &group.state,
             TailnetIndicatorKey::PolicyFile,
-            policy_file_indicator(token_path),
+            PolicyFile::new(token_path),
         );
         group
     }
@@ -258,7 +259,7 @@ impl TailnetGroup {
                 TailnetIndicatorKey::ExitNode {
                     name: option.name.clone(),
                 },
-                exit_node_choice_indicator(option.clone()),
+                ExitNodeChoice::from(option.clone()),
             );
         });
     }

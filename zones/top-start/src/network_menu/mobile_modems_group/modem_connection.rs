@@ -1,14 +1,17 @@
 use std::{
     collections::BTreeMap,
+    convert::Infallible,
     fmt::{self, Display, Formatter},
+    ops::Index,
 };
 
-use corredo::popovers::ControlledValue;
+use corredo::{popovers::ControlledValue, press_actions::PressAction};
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{
-        BusLink, ChildEvent, ChildState, GestureResponse, IndexedIndicator, IndicatorNode,
-        IndicatorState, NodeAction, PowerGlyph, Presence, PressStates, SectionNode,
+        BusLink, ChildEvent, ChildState, GestureResponse, IndicatorNode, IndicatorState,
+        NodeAction, NodeGestures, PowerGlyph, Presence, PressStates, SectionNode,
+        panel_node::PanelNode,
         press_states::{PressOffer, SwitchPressTexts},
     },
     toggle_control::SwitchPosition,
@@ -46,41 +49,44 @@ fn connection_section(modem: &Mobile) -> SectionBody {
     ))
 }
 
-pub struct ModemConnection;
+pub struct ModemConnection {
+    pub sections: BTreeMap<ModemConnectionSection, SectionNode<ModemConnection>>,
+    pub press_states: PressStates<ModemConnection, SwitchPosition>,
+}
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum ModemConnectionSection {
     Status,
 }
 
-pub fn modem_connection_indicator()
--> IndexedIndicator<ModemConnection, ModemConnectionSection, SwitchPosition> {
-    IndexedIndicator {
-        node: ModemConnection,
-        sections: BTreeMap::from([(
-            ModemConnectionSection::Status,
-            SectionNode::<ModemConnection> {
-                title: "Status",
-                presence: |_node, input| match input.modem.state {
-                    ModemState::Unreported => Presence::Unlisted,
-                    _ => Presence::Listed,
+impl Default for ModemConnection {
+    fn default() -> Self {
+        Self {
+            sections: BTreeMap::from([(
+                ModemConnectionSection::Status,
+                SectionNode::<ModemConnection> {
+                    title: "Status",
+                    presence: |_node, input| match input.modem.state {
+                        ModemState::Unreported => Presence::Unlisted,
+                        _ => Presence::Listed,
+                    },
+                    draw: |_node, input, _config, _clock| {
+                        input.discovery.section(|_| connection_section(input.modem))
+                    },
                 },
-                draw: |_node, input, _config, _clock| {
-                    input.discovery.section(|_| connection_section(input.modem))
+            )]),
+            press_states: PressStates::<ModemConnection, SwitchPosition>::switched(
+                |_node, input| PressOffer::Offered(SwitchPosition::from(input.modem.link_state())),
+                SwitchPressTexts {
+                    turns_on: "connect this modem",
+                    turns_off: "disconnect this modem",
                 },
-            },
-        )]),
-        press_states: PressStates::<ModemConnection, SwitchPosition>::switched(
-            |_node, input| PressOffer::Offered(SwitchPosition::from(input.modem.link_state())),
-            SwitchPressTexts {
-                turns_on: "connect this modem",
-                turns_off: "disconnect this modem",
-            },
-            |_node, position, _input, _config| GestureResponse::Switches {
-                position,
-                message: ModemIndicatorMessage::ConnectionToggled,
-            },
-        ),
+                |_node, position, _input, _config| GestureResponse::Switches {
+                    position,
+                    message: ModemIndicatorMessage::ConnectionToggled,
+                },
+            ),
+        }
     }
 }
 
@@ -90,9 +96,27 @@ impl Display for ModemConnection {
     }
 }
 
-impl IndicatorNode for ModemConnection {
-    type Group = MobileModemGroup;
+impl Index<ModemConnectionSection> for ModemConnection {
+    type Output = SectionNode<ModemConnection>;
 
+    fn index(&self, section: ModemConnectionSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for ModemConnection {
+    type ChildKey = ModemConnectionSection;
+    type Child = SectionNode<ModemConnection>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = MobileModemInput<'parent>;
+    type Message = ModemIndicatorMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = ModemConnectionSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<MobileModemGroup> for ModemConnection {
     fn presence(&self, input: MobileModemInput<'_>) -> Presence {
         match input.modem.radio_power() {
             RadioPower::On => Presence::Listed,
@@ -154,5 +178,17 @@ impl IndicatorNode for ModemConnection {
             .into(),
             ModemIndicatorMessage::AllRadiosToggled => NodeAction::None,
         }
+    }
+
+    fn gestures<'node>(
+        &'node self,
+        input: MobileModemInput<'node>,
+        config: &'node Config,
+    ) -> NodeGestures<'node, ModemIndicatorMessage> {
+        self.press_states.offered(self, input, config)
+    }
+
+    fn press_actions(&self) -> Vec<PressAction> {
+        self.press_states.press_actions()
     }
 }

@@ -1,13 +1,17 @@
 use std::{
     collections::BTreeMap,
+    convert::Infallible,
     fmt::{self, Display, Formatter},
+    ops::Index,
 };
 
-use corredo::popovers::ControlledValue;
+use corredo::{popovers::ControlledValue, press_actions::PressAction};
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{
-        GestureResponse, IndexedIndicator, IndicatorNode, IndicatorState, PowerGlyph, PressStates,
+        GestureResponse, IndicatorNode, IndicatorState, NodeGestures, PowerGlyph, PressStates,
+        SectionNode,
+        panel_node::PanelNode,
         press_states::{PressOffer, SwitchPressTexts},
     },
     toggle_control::SwitchPosition,
@@ -21,27 +25,30 @@ use sottomano_toml_config::Config;
 
 use super::{QuietIndicatorMessage, QuietScheduleGroup, QuietScheduleInput};
 
-pub struct FollowSchedule;
+pub struct FollowSchedule {
+    pub sections: BTreeMap<FollowScheduleSection, SectionNode<FollowSchedule>>,
+    pub press_states: PressStates<FollowSchedule, SwitchPosition>,
+}
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum FollowScheduleSection {}
 
-pub fn follow_schedule_indicator()
--> IndexedIndicator<FollowSchedule, FollowScheduleSection, SwitchPosition> {
-    IndexedIndicator {
-        node: FollowSchedule,
-        sections: BTreeMap::from([]),
-        press_states: PressStates::<FollowSchedule, SwitchPosition>::switched(
-            |_node, input| PressOffer::Offered(SwitchPosition::from(input.schedule_adherence)),
-            SwitchPressTexts {
-                turns_on: "start and end do not disturb on the daily schedule",
-                turns_off: "stop following the daily quiet schedule",
-            },
-            |_node, position, _input, _config| GestureResponse::Switches {
-                position,
-                message: QuietIndicatorMessage::FollowSchedulePressed,
-            },
-        ),
+impl Default for FollowSchedule {
+    fn default() -> Self {
+        Self {
+            sections: BTreeMap::from([]),
+            press_states: PressStates::<FollowSchedule, SwitchPosition>::switched(
+                |_node, input| PressOffer::Offered(SwitchPosition::from(input.schedule_adherence)),
+                SwitchPressTexts {
+                    turns_on: "start and end do not disturb on the daily schedule",
+                    turns_off: "stop following the daily quiet schedule",
+                },
+                |_node, position, _input, _config| GestureResponse::Switches {
+                    position,
+                    message: QuietIndicatorMessage::FollowSchedulePressed,
+                },
+            ),
+        }
     }
 }
 
@@ -51,9 +58,27 @@ impl Display for FollowSchedule {
     }
 }
 
-impl IndicatorNode for FollowSchedule {
-    type Group = QuietScheduleGroup;
+impl Index<FollowScheduleSection> for FollowSchedule {
+    type Output = SectionNode<FollowSchedule>;
 
+    fn index(&self, section: FollowScheduleSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for FollowSchedule {
+    type ChildKey = FollowScheduleSection;
+    type Child = SectionNode<FollowSchedule>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = QuietScheduleInput<'parent>;
+    type Message = QuietIndicatorMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = FollowScheduleSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<QuietScheduleGroup> for FollowSchedule {
     fn icon<'node>(
         &'node self,
         input: QuietScheduleInput<'node>,
@@ -78,5 +103,17 @@ impl IndicatorNode for FollowSchedule {
         ControlledValue::Uncontrolled(
             PowerGlyph::Switch(SwitchPosition::from(input.schedule_adherence)).view(config),
         )
+    }
+
+    fn gestures<'node>(
+        &'node self,
+        input: QuietScheduleInput<'node>,
+        config: &'node Config,
+    ) -> NodeGestures<'node, QuietIndicatorMessage> {
+        self.press_states.offered(self, input, config)
+    }
+
+    fn press_actions(&self) -> Vec<PressAction> {
+        self.press_states.press_actions()
     }
 }

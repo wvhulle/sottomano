@@ -2,13 +2,14 @@ use std::{
     collections::BTreeMap,
     convert::Infallible,
     fmt::{self, Display, Formatter},
+    ops::Index,
 };
 
 use corredo::{popovers::ControlledValue, theming::text_color};
 use iced::{Element, widget::Space};
 use situo_location_proxy::{BeaconDbEstimate, CellRadio, FixOrigin, LocationUpdate, ServingCell};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    IndexedIndicator, IndicatorNode, IndicatorState, NodeValue, Presence, PressStates, SectionNode,
+    IndicatorNode, IndicatorState, NodeValue, Presence, SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -181,7 +182,9 @@ fn serving_cells_section(serving: &ServingCells) -> SectionBody {
     }
 }
 
-pub struct RadioEstimate;
+pub struct RadioEstimate {
+    pub sections: BTreeMap<RadioEstimateSection, SectionNode<RadioEstimate>>,
+}
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum RadioEstimateSection {
@@ -190,43 +193,45 @@ pub enum RadioEstimateSection {
     ServingCells,
 }
 
-pub fn radio_estimate_indicator() -> IndexedIndicator<RadioEstimate, RadioEstimateSection, ()> {
-    IndexedIndicator {
-        node: RadioEstimate,
-        sections: BTreeMap::from([
-            (
-                RadioEstimateSection::Observations,
-                SectionNode::<RadioEstimate>::listed(
-                    "Radio observations",
-                    |_node, input, _config, _clock| {
-                        input.section(|update| {
-                            observations_section(&RadioObservations::from(update))
-                        })
-                    },
+impl Default for RadioEstimate {
+    fn default() -> Self {
+        Self {
+            sections: BTreeMap::from([
+                (
+                    RadioEstimateSection::Observations,
+                    SectionNode::<RadioEstimate>::listed(
+                        "Radio observations",
+                        |_node, input, _config, _clock| {
+                            input.section(|update| {
+                                observations_section(&RadioObservations::from(update))
+                            })
+                        },
+                    ),
                 ),
-            ),
-            (
-                RadioEstimateSection::HeldBackAccessPoints,
-                SectionNode::<RadioEstimate>::listed(
-                    "Held-back access points",
-                    |_node, input, _config, _clock| {
-                        input.section(|update| {
-                            held_back_access_points_section(&HeldBackAccessPoints::from(update))
-                        })
-                    },
+                (
+                    RadioEstimateSection::HeldBackAccessPoints,
+                    SectionNode::<RadioEstimate>::listed(
+                        "Held-back access points",
+                        |_node, input, _config, _clock| {
+                            input.section(|update| {
+                                held_back_access_points_section(&HeldBackAccessPoints::from(update))
+                            })
+                        },
+                    ),
                 ),
-            ),
-            (
-                RadioEstimateSection::ServingCells,
-                SectionNode::<RadioEstimate>::listed(
-                    "Serving cells",
-                    |_node, input, _config, _clock| {
-                        input.section(|update| serving_cells_section(&ServingCells::from(update)))
-                    },
+                (
+                    RadioEstimateSection::ServingCells,
+                    SectionNode::<RadioEstimate>::listed(
+                        "Serving cells",
+                        |_node, input, _config, _clock| {
+                            input.section(|update| {
+                                serving_cells_section(&ServingCells::from(update))
+                            })
+                        },
+                    ),
                 ),
-            ),
-        ]),
-        press_states: PressStates::default(),
+            ]),
+        }
     }
 }
 
@@ -236,9 +241,27 @@ impl Display for RadioEstimate {
     }
 }
 
-impl IndicatorNode for RadioEstimate {
-    type Group = LocationGroup;
+impl Index<RadioEstimateSection> for RadioEstimate {
+    type Output = SectionNode<RadioEstimate>;
 
+    fn index(&self, section: RadioEstimateSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for RadioEstimate {
+    type ChildKey = RadioEstimateSection;
+    type Child = SectionNode<RadioEstimate>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = &'parent LatestSourceValue<LocationUpdateSource>;
+    type Message = Infallible;
+
+    fn child_keys(&self) -> impl Iterator<Item = RadioEstimateSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<LocationGroup> for RadioEstimate {
     fn presence(&self, input: &LatestSourceValue<LocationUpdateSource>) -> Presence {
         NodeValue::from(input)
             .unlisted_while_missing()

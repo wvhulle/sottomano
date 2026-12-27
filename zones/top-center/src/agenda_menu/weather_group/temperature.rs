@@ -1,13 +1,15 @@
 use std::{
     collections::BTreeMap,
+    convert::Infallible,
     fmt::{self, Display, Formatter},
+    ops::Index,
 };
 
 use corredo::{popovers::ControlledValue, theming::text_color};
 use iced::{Element, alignment::Horizontal};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    ChildEvent, ChildState, IndexedIndicator, IndicatorNode, IndicatorState, NodeAction, NodeValue,
-    Presence, PressStates, SectionNode,
+    ChildEvent, ChildState, IndicatorNode, IndicatorState, NodeAction, NodeValue, Presence,
+    SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -114,6 +116,7 @@ fn weather_temperature(temperature: ThermodynamicTemperature) -> Quantity {
 
 pub struct OutsideTemperature {
     pub temperature: LatestSourceValue<OutdoorTemperatureSource>,
+    pub sections: BTreeMap<OutsideTemperatureSection, SectionNode<OutsideTemperature>>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -122,35 +125,36 @@ pub enum OutsideTemperatureSection {
     Hourly,
 }
 
-#[must_use]
-pub fn outside_temperature_indicator()
--> IndexedIndicator<OutsideTemperature, OutsideTemperatureSection, ()> {
-    IndexedIndicator {
-        node: OutsideTemperature {
+impl Default for OutsideTemperature {
+    fn default() -> Self {
+        Self {
             temperature: LatestSourceValue::default(),
-        },
-        sections: BTreeMap::from([
-            (
-                OutsideTemperatureSection::Current,
-                SectionNode::<OutsideTemperature>::listed(
-                    OutdoorTemperatureSource::NAME,
-                    |node, _input, _config, _clock| node.temperature.section(temperature_section),
+            sections: BTreeMap::from([
+                (
+                    OutsideTemperatureSection::Current,
+                    SectionNode::<OutsideTemperature>::listed(
+                        OutdoorTemperatureSource::NAME,
+                        |node, _input, _config, _clock| {
+                            node.temperature.section(temperature_section)
+                        },
+                    ),
                 ),
-            ),
-            (
-                OutsideTemperatureSection::Hourly,
-                SectionNode::<OutsideTemperature>::listed(
-                    HOURLY_TEMPERATURE_TITLE,
-                    |node, _input, _config, _clock| {
-                        node.temperature
-                            .titled_section(HOURLY_TEMPERATURE_TITLE, |temperature| {
-                                hourly_temperature_section(&HourlyForecast::from(temperature))
-                            })
-                    },
+                (
+                    OutsideTemperatureSection::Hourly,
+                    SectionNode::<OutsideTemperature>::listed(
+                        HOURLY_TEMPERATURE_TITLE,
+                        |node, _input, _config, _clock| {
+                            node.temperature.titled_section(
+                                HOURLY_TEMPERATURE_TITLE,
+                                |temperature| {
+                                    hourly_temperature_section(&HourlyForecast::from(temperature))
+                                },
+                            )
+                        },
+                    ),
                 ),
-            ),
-        ]),
-        press_states: PressStates::default(),
+            ]),
+        }
     }
 }
 
@@ -160,9 +164,27 @@ impl Display for OutsideTemperature {
     }
 }
 
-impl IndicatorNode for OutsideTemperature {
-    type Group = WeatherGroup;
+impl Index<OutsideTemperatureSection> for OutsideTemperature {
+    type Output = SectionNode<OutsideTemperature>;
 
+    fn index(&self, section: OutsideTemperatureSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for OutsideTemperature {
+    type ChildKey = OutsideTemperatureSection;
+    type Child = SectionNode<OutsideTemperature>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = WeatherInput<'parent>;
+    type Message = WeatherIndicatorMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = OutsideTemperatureSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<WeatherGroup> for OutsideTemperature {
     fn presence(&self, input: WeatherInput<'_>) -> Presence {
         presence_once_located(input, Presence::Listed)
     }

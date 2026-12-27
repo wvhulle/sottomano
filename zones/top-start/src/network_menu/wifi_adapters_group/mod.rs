@@ -242,6 +242,10 @@ impl PanelNode for WifiAdapters {
     type ChildMessage = WifiAdapterMessage;
     type ChildInput<'parent> = WifiAdapterReadings<'parent>;
     type Message = WifiAdaptersMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = String> {
+        self.adapters.keys().cloned()
+    }
 }
 
 impl WifiAdapters {

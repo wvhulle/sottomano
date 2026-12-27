@@ -1,15 +1,15 @@
 use std::{
     collections::BTreeMap,
+    convert::Infallible,
     fmt::{self, Display, Formatter},
+    ops::Index,
 };
 
 use corredo::{popovers::ControlledValue, theming::text_color};
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::{
     gauge::{Gauge, percent_fill},
-    node_tree::{
-        IndexedIndicator, IndicatorNode, IndicatorState, NodeValue, PressStates, SectionNode,
-    },
+    node_tree::{IndicatorNode, IndicatorState, NodeValue, SectionNode, panel_node::PanelNode},
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -58,7 +58,9 @@ fn filesystem_shares_section(shares: &FilesystemShares) -> SectionBody {
     })))
 }
 
-pub struct DiskSpace;
+pub struct DiskSpace {
+    pub sections: BTreeMap<DiskSpaceSection, SectionNode<DiskSpace>>,
+}
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum DiskSpaceSection {
@@ -66,30 +68,30 @@ pub enum DiskSpaceSection {
     FilesystemShares,
 }
 
-pub fn disk_space_indicator() -> IndexedIndicator<DiskSpace, DiskSpaceSection, ()> {
-    IndexedIndicator {
-        node: DiskSpace,
-        sections: BTreeMap::from([
-            (
-                DiskSpaceSection::Occupancy,
-                SectionNode::<DiskSpace>::listed(
-                    DiskSpaceOccupancySource::NAME,
-                    |_node, input, _config, _clock| input.space.section(disk_space_section),
+impl Default for DiskSpace {
+    fn default() -> Self {
+        Self {
+            sections: BTreeMap::from([
+                (
+                    DiskSpaceSection::Occupancy,
+                    SectionNode::<DiskSpace>::listed(
+                        DiskSpaceOccupancySource::NAME,
+                        |_node, input, _config, _clock| input.space.section(disk_space_section),
+                    ),
                 ),
-            ),
-            (
-                DiskSpaceSection::FilesystemShares,
-                SectionNode::<DiskSpace>::listed(
-                    "Used by filesystem",
-                    |_node, input, _config, _clock| {
-                        input.space.section(|occupancy| {
-                            filesystem_shares_section(&FilesystemShares::from(occupancy))
-                        })
-                    },
+                (
+                    DiskSpaceSection::FilesystemShares,
+                    SectionNode::<DiskSpace>::listed(
+                        "Used by filesystem",
+                        |_node, input, _config, _clock| {
+                            input.space.section(|occupancy| {
+                                filesystem_shares_section(&FilesystemShares::from(occupancy))
+                            })
+                        },
+                    ),
                 ),
-            ),
-        ]),
-        press_states: PressStates::default(),
+            ]),
+        }
     }
 }
 
@@ -99,9 +101,27 @@ impl Display for DiskSpace {
     }
 }
 
-impl IndicatorNode for DiskSpace {
-    type Group = DiskDriveCard;
+impl Index<DiskSpaceSection> for DiskSpace {
+    type Output = SectionNode<DiskSpace>;
 
+    fn index(&self, section: DiskSpaceSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for DiskSpace {
+    type ChildKey = DiskSpaceSection;
+    type Child = SectionNode<DiskSpace>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = DriveInput<'parent>;
+    type Message = DriveIndicatorMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = DiskSpaceSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<DiskDriveCard> for DiskSpace {
     fn icon<'node>(
         &'node self,
         _input: DriveInput<'node>,

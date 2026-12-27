@@ -3,14 +3,15 @@ use std::{
     convert::Infallible,
     fmt::{self, Display, Formatter},
     num::NonZeroUsize,
+    ops::Index,
 };
 
 use chrono::{DateTime, Local, NaiveDate};
 use corredo::popovers::ControlledValue;
 use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    ChildEvent, ChildState, IndexedIndicator, IndicatorNode, IndicatorState, NodeAction, NodeValue,
-    Presence, PressStates, SectionNode,
+    ChildEvent, ChildState, IndicatorNode, IndicatorState, NodeAction, NodeValue, Presence,
+    SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -191,7 +192,9 @@ fn overdue_severity(open_tasks: &OpenTaskList, clock: Clock) -> Severity {
     }
 }
 
-pub struct OpenTasks;
+pub struct OpenTasks {
+    pub sections: BTreeMap<OpenTasksSection, SectionNode<OpenTasks>>,
+}
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum OpenTasksSection {
@@ -199,35 +202,38 @@ pub enum OpenTasksSection {
     TasksApp,
 }
 
-pub fn open_tasks_indicator() -> IndexedIndicator<OpenTasks, OpenTasksSection, ()> {
-    IndexedIndicator {
-        node: OpenTasks,
-        sections: BTreeMap::from([
-            (
-                OpenTasksSection::Tasks,
-                SectionNode::<OpenTasks>::listed(
-                    OpenTaskListSource::NAME,
-                    |_node, input, config, clock| {
-                        input.tasks.section(|open_tasks| {
-                            open_tasks_section(
-                                open_tasks,
-                                config.hover_cards.maximum_table_rows,
-                                clock,
-                            )
-                        })
-                    },
+impl Default for OpenTasks {
+    fn default() -> Self {
+        Self {
+            sections: BTreeMap::from([
+                (
+                    OpenTasksSection::Tasks,
+                    SectionNode::<OpenTasks>::listed(
+                        OpenTaskListSource::NAME,
+                        |_node, input, config, clock| {
+                            input.tasks.section(|open_tasks| {
+                                open_tasks_section(
+                                    open_tasks,
+                                    config.hover_cards.maximum_table_rows,
+                                    clock,
+                                )
+                            })
+                        },
+                    ),
                 ),
-            ),
-            (
-                OpenTasksSection::TasksApp,
-                SectionNode::<OpenTasks>::listed("Tasks app", |_node, input, _config, _clock| {
-                    input
-                        .tasks
-                        .section(|open_tasks| tasks_app_section(&TasksAppLink::from(open_tasks)))
-                }),
-            ),
-        ]),
-        press_states: PressStates::default(),
+                (
+                    OpenTasksSection::TasksApp,
+                    SectionNode::<OpenTasks>::listed(
+                        "Tasks app",
+                        |_node, input, _config, _clock| {
+                            input.tasks.section(|open_tasks| {
+                                tasks_app_section(&TasksAppLink::from(open_tasks))
+                            })
+                        },
+                    ),
+                ),
+            ]),
+        }
     }
 }
 
@@ -237,9 +243,27 @@ impl Display for OpenTasks {
     }
 }
 
-impl IndicatorNode for OpenTasks {
-    type Group = CaldavGroup;
+impl Index<OpenTasksSection> for OpenTasks {
+    type Output = SectionNode<OpenTasks>;
 
+    fn index(&self, section: OpenTasksSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for OpenTasks {
+    type ChildKey = OpenTasksSection;
+    type Child = SectionNode<OpenTasks>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = CaldavInput<'parent>;
+    type Message = Infallible;
+
+    fn child_keys(&self) -> impl Iterator<Item = OpenTasksSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<CaldavGroup> for OpenTasks {
     fn presence(&self, input: CaldavInput<'_>) -> Presence {
         match NodeValue::from(input.tasks) {
             NodeValue::Missing(cause) => match input.configured {

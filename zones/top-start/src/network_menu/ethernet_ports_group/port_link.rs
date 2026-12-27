@@ -1,14 +1,14 @@
 use std::{
     collections::BTreeMap,
+    convert::Infallible,
     fmt::{self, Display, Formatter},
+    ops::Index,
 };
 
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::{
     indicator_drawing::superscripted,
-    node_tree::{
-        IndexedIndicator, IndicatorNode, IndicatorState, Presence, PressStates, SectionNode,
-    },
+    node_tree::{IndicatorNode, IndicatorState, Presence, SectionNode, panel_node::PanelNode},
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -98,7 +98,9 @@ fn port_hardware_section(input: EthernetPortInput<'_>) -> SectionBody {
     }
 }
 
-pub struct PortLink;
+pub struct PortLink {
+    pub sections: BTreeMap<PortLinkSection, SectionNode<PortLink>>,
+}
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum PortLinkSection {
@@ -107,49 +109,49 @@ pub enum PortLinkSection {
     Hardware,
 }
 
-pub fn port_link_indicator() -> IndexedIndicator<PortLink, PortLinkSection, ()> {
-    IndexedIndicator {
-        node: PortLink,
-        sections: BTreeMap::from([
-            (
-                PortLinkSection::Port,
-                SectionNode::<PortLink>::listed("Port", |_node, input, _config, _clock| {
-                    input.discovery.section(|_| {
-                        SectionBody::from(dictionary_table([
-                            LabeledValue::new("Port", input.port.name.as_str()),
-                            LabeledValue::new(
-                                "Attachment",
-                                attachment_description(input.port.attachment),
-                            ),
-                            LabeledValue::new("Connection", input.port.link_state.label()),
-                        ]))
-                    })
-                }),
-            ),
-            (
-                PortLinkSection::Identity,
-                SectionNode::<PortLink>::listed(
-                    EthernetDetailsSource::NAME,
-                    |_node, input, _config, _clock| {
-                        input.port_detail_section(port_identity_section)
+impl Default for PortLink {
+    fn default() -> Self {
+        Self {
+            sections: BTreeMap::from([
+                (
+                    PortLinkSection::Port,
+                    SectionNode::<PortLink>::listed("Port", |_node, input, _config, _clock| {
+                        input.discovery.section(|_| {
+                            SectionBody::from(dictionary_table([
+                                LabeledValue::new("Port", input.port.name.as_str()),
+                                LabeledValue::new(
+                                    "Attachment",
+                                    attachment_description(input.port.attachment),
+                                ),
+                                LabeledValue::new("Connection", input.port.link_state.label()),
+                            ]))
+                        })
+                    }),
+                ),
+                (
+                    PortLinkSection::Identity,
+                    SectionNode::<PortLink>::listed(
+                        EthernetDetailsSource::NAME,
+                        |_node, input, _config, _clock| {
+                            input.port_detail_section(port_identity_section)
+                        },
+                    ),
+                ),
+                (
+                    PortLinkSection::Hardware,
+                    SectionNode::<PortLink> {
+                        title: "Hardware",
+                        presence: |_node, input| match port_adapter(input) {
+                            Some(AdapterIdentity::Identified(_)) => Presence::Listed,
+                            Some(AdapterIdentity::Virtual) | None => Presence::Unlisted,
+                        },
+                        draw: |_node, input, _config, _clock| {
+                            input.details.section(|_| port_hardware_section(input))
+                        },
                     },
                 ),
-            ),
-            (
-                PortLinkSection::Hardware,
-                SectionNode::<PortLink> {
-                    title: "Hardware",
-                    presence: |_node, input| match port_adapter(input) {
-                        Some(AdapterIdentity::Identified(_)) => Presence::Listed,
-                        Some(AdapterIdentity::Virtual) | None => Presence::Unlisted,
-                    },
-                    draw: |_node, input, _config, _clock| {
-                        input.details.section(|_| port_hardware_section(input))
-                    },
-                },
-            ),
-        ]),
-        press_states: PressStates::default(),
+            ]),
+        }
     }
 }
 
@@ -159,9 +161,27 @@ impl Display for PortLink {
     }
 }
 
-impl IndicatorNode for PortLink {
-    type Group = EthernetPortGroup;
+impl Index<PortLinkSection> for PortLink {
+    type Output = SectionNode<PortLink>;
 
+    fn index(&self, section: PortLinkSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for PortLink {
+    type ChildKey = PortLinkSection;
+    type Child = SectionNode<PortLink>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = EthernetPortInput<'parent>;
+    type Message = EthernetIndicatorMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = PortLinkSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<EthernetPortGroup> for PortLink {
     fn icon<'node>(
         &'node self,
         input: EthernetPortInput<'node>,

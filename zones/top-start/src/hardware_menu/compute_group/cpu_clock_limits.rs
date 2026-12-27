@@ -1,14 +1,16 @@
 use std::{
     cmp::Reverse,
     collections::BTreeMap,
+    convert::Infallible,
     fmt::{self, Display, Formatter},
+    ops::Index,
 };
 
 use corredo::popovers::ControlledValue;
 use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    ChildEvent, ChildState, IndexedIndicator, IndicatorNode, IndicatorState, NodeAction, NodeValue,
-    Presence, PressStates, SectionNode,
+    ChildEvent, ChildState, IndicatorNode, IndicatorState, NodeAction, NodeValue, Presence,
+    SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -84,7 +86,9 @@ fn cause_spreads(clock: &CpuClock) -> Vec<CauseSpread> {
     spreads
 }
 
-pub struct CpuClockLimits;
+pub struct CpuClockLimits {
+    pub sections: BTreeMap<CpuClockLimitsSection, SectionNode<CpuClockLimits>>,
+}
 
 fn limits_severity(cpu_clock: &CpuClock) -> Severity {
     match cpu_clock.limit_kind() {
@@ -98,14 +102,14 @@ pub enum CpuClockLimitsSection {
     LimitCauses,
 }
 
-pub fn cpu_clock_limits_indicator() -> IndexedIndicator<CpuClockLimits, CpuClockLimitsSection, ()> {
-    IndexedIndicator {
-        node: CpuClockLimits,
-        sections: BTreeMap::from([(
-            CpuClockLimitsSection::LimitCauses,
-            SectionNode::<CpuClockLimits>::listed(CpuClockSource::NAME, limit_causes_section),
-        )]),
-        press_states: PressStates::default(),
+impl Default for CpuClockLimits {
+    fn default() -> Self {
+        Self {
+            sections: BTreeMap::from([(
+                CpuClockLimitsSection::LimitCauses,
+                SectionNode::<CpuClockLimits>::listed(CpuClockSource::NAME, limit_causes_section),
+            )]),
+        }
     }
 }
 
@@ -141,9 +145,27 @@ fn limit_causes_section(
     })
 }
 
-impl IndicatorNode for CpuClockLimits {
-    type Group = ComputeGroup;
+impl Index<CpuClockLimitsSection> for CpuClockLimits {
+    type Output = SectionNode<CpuClockLimits>;
 
+    fn index(&self, section: CpuClockLimitsSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for CpuClockLimits {
+    type ChildKey = CpuClockLimitsSection;
+    type Child = SectionNode<CpuClockLimits>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = ComputeInput<'parent>;
+    type Message = ComputeIndicatorMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = CpuClockLimitsSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<ComputeGroup> for CpuClockLimits {
     fn presence(&self, input: ComputeInput<'_>) -> Presence {
         match input.readings.cpu_clock.get() {
             Some(cpu_clock) if cpu_clock.limited_cores() > 0 => Presence::Listed,

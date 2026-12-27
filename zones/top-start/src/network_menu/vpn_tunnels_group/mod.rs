@@ -37,9 +37,7 @@ use sottomano_system_readings::{
 };
 use sottomano_toml_config::Config;
 
-use self::{
-    vpn_connection::vpn_connection_indicator, wireguard_tunnel::wireguard_tunnel_indicator,
-};
+use self::{vpn_connection::VpnConnectionRow, wireguard_tunnel::WireguardTunnel};
 
 mod tunnel_cards;
 mod vpn_connection;
@@ -102,6 +100,10 @@ impl PanelNode for VpnTunnelsGroup {
     type ChildMessage = VpnIndicatorMessage;
     type ChildInput<'parent> = VpnTunnelsInput<'parent>;
     type Message = VpnTunnelsMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = VpnTunnelIndicatorKey> {
+        self.indicators.entries.keys().cloned()
+    }
 }
 
 impl Display for VpnTunnelsGroup {
@@ -195,7 +197,7 @@ impl VpnTunnelsGroup {
                 self.indicators.renew_quiet(
                     &self.state,
                     key,
-                    wireguard_tunnel_indicator(tunnel.clone()),
+                    WireguardTunnel::from(tunnel.clone()),
                 );
             }
         });
@@ -224,7 +226,7 @@ impl VpnTunnelsGroup {
                 VpnTunnelIndicatorKey::VpnConnection {
                     name: connection.name.clone(),
                 },
-                vpn_connection_indicator(connection.clone()),
+                VpnConnectionRow::from(connection.clone()),
             );
         });
     }

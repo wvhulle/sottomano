@@ -1,8 +1,12 @@
+use std::{convert::Infallible, ops::Index};
+
 use iced::{
     Alignment, Element,
     widget::{Space, row},
 };
-use sottomano_panel_nodes::group_indicators::{gauge::Gauge, indicator_drawing::badged};
+use sottomano_panel_nodes::group_indicators::{
+    gauge::Gauge, indicator_drawing::badged, node_tree::panel_node::PanelNode,
+};
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::{
@@ -40,8 +44,8 @@ use std::{
 
 use corredo::popovers::ControlledValue;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    ChildEvent, ChildState, IndexedIndicator, IndicatorNode, IndicatorState, NodeAction,
-    NodeStateMessage, NodeValue, Presence, PressStates, SectionNode,
+    ChildEvent, ChildState, IndicatorNode, IndicatorState, NodeAction, NodeStateMessage, NodeValue,
+    Presence, SectionNode,
 };
 
 use super::mounted_filesystem_group::{FilesystemCard, FilesystemInput};
@@ -222,6 +226,7 @@ impl From<&FilesystemPropertyIndicator<'_>> for SectionBody {
 
 pub struct MountedProperty {
     pub property: FilesystemProperty,
+    pub sections: BTreeMap<MountedPropertySection, SectionNode<MountedProperty>>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -229,29 +234,28 @@ pub enum MountedPropertySection {
     Property,
 }
 
-pub fn filesystem_property_indicator(
-    property: FilesystemProperty,
-) -> IndexedIndicator<MountedProperty, MountedPropertySection, ()> {
-    IndexedIndicator {
-        node: MountedProperty { property },
-        sections: BTreeMap::from([(
-            MountedPropertySection::Property,
-            SectionNode::<MountedProperty>::listed(
-                FilesystemUsageSource::NAME,
-                |node, input, _config, _clock| {
-                    input.usage.section(|usage| match node.property.row(usage) {
-                        Some(property_row) => SectionBody::from(&property_row),
-                        None => SectionBody {
-                            caption: Caption::Uncaptioned,
-                            content: SectionContent::Paragraph(
-                                "this filesystem has no such property".into(),
-                            ),
-                        },
-                    })
-                },
-            ),
-        )]),
-        press_states: PressStates::default(),
+impl From<FilesystemProperty> for MountedProperty {
+    fn from(property: FilesystemProperty) -> Self {
+        Self {
+            property,
+            sections: BTreeMap::from([(
+                MountedPropertySection::Property,
+                SectionNode::<MountedProperty>::listed(
+                    FilesystemUsageSource::NAME,
+                    |node, input, _config, _clock| {
+                        input.usage.section(|usage| match node.property.row(usage) {
+                            Some(property_row) => SectionBody::from(&property_row),
+                            None => SectionBody {
+                                caption: Caption::Uncaptioned,
+                                content: SectionContent::Paragraph(
+                                    "this filesystem has no such property".into(),
+                                ),
+                            },
+                        })
+                    },
+                ),
+            )]),
+        }
     }
 }
 
@@ -261,9 +265,27 @@ impl Display for MountedProperty {
     }
 }
 
-impl IndicatorNode for MountedProperty {
-    type Group = FilesystemCard;
+impl Index<MountedPropertySection> for MountedProperty {
+    type Output = SectionNode<MountedProperty>;
 
+    fn index(&self, section: MountedPropertySection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for MountedProperty {
+    type ChildKey = MountedPropertySection;
+    type Child = SectionNode<MountedProperty>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = FilesystemInput<'parent>;
+    type Message = NodeStateMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = MountedPropertySection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<FilesystemCard> for MountedProperty {
     fn presence(&self, input: FilesystemInput<'_>) -> Presence {
         match input.usage.get().and_then(|usage| self.property.row(usage)) {
             Some(_) => Presence::Listed,

@@ -2,6 +2,7 @@ use std::{
     collections::BTreeMap,
     convert::Infallible,
     fmt::{self, Display, Formatter},
+    ops::Index,
     time::Duration,
 };
 
@@ -9,8 +10,8 @@ use corredo::popovers::ControlledValue;
 use iced::Element;
 use situo_location_proxy::{LocationUpdate, UpdateStatus, UpdateTrigger};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    ChildEvent, ChildState, IndexedIndicator, IndicatorNode, IndicatorState, NodeAction, NodeValue,
-    Presence, PressStates, SectionNode,
+    ChildEvent, ChildState, IndicatorNode, IndicatorState, NodeAction, NodeValue, Presence,
+    SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -137,27 +138,28 @@ fn update_status_look(update_status: UpdateStatus) -> StatusLook {
     }
 }
 
-pub struct LocationUpdates;
+pub struct LocationUpdates {
+    pub sections: BTreeMap<LocationUpdatesSection, SectionNode<LocationUpdates>>,
+}
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum LocationUpdatesSection {
     Updates,
 }
 
-pub fn location_updates_indicator() -> IndexedIndicator<LocationUpdates, LocationUpdatesSection, ()>
-{
-    IndexedIndicator {
-        node: LocationUpdates,
-        sections: BTreeMap::from([(
-            LocationUpdatesSection::Updates,
-            SectionNode::<LocationUpdates>::listed(
-                LocationUpdateSource::NAME,
-                |_node, input, _config, _clock| {
-                    input.section(|fix| SectionBody::from(&UpdatesIndicator { location: fix }))
-                },
-            ),
-        )]),
-        press_states: PressStates::default(),
+impl Default for LocationUpdates {
+    fn default() -> Self {
+        Self {
+            sections: BTreeMap::from([(
+                LocationUpdatesSection::Updates,
+                SectionNode::<LocationUpdates>::listed(
+                    LocationUpdateSource::NAME,
+                    |_node, input, _config, _clock| {
+                        input.section(|fix| SectionBody::from(&UpdatesIndicator { location: fix }))
+                    },
+                ),
+            )]),
+        }
     }
 }
 
@@ -167,9 +169,27 @@ impl Display for LocationUpdates {
     }
 }
 
-impl IndicatorNode for LocationUpdates {
-    type Group = LocationGroup;
+impl Index<LocationUpdatesSection> for LocationUpdates {
+    type Output = SectionNode<LocationUpdates>;
 
+    fn index(&self, section: LocationUpdatesSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for LocationUpdates {
+    type ChildKey = LocationUpdatesSection;
+    type Child = SectionNode<LocationUpdates>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = &'parent LatestSourceValue<LocationUpdateSource>;
+    type Message = Infallible;
+
+    fn child_keys(&self) -> impl Iterator<Item = LocationUpdatesSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<LocationGroup> for LocationUpdates {
     fn presence(&self, input: &LatestSourceValue<LocationUpdateSource>) -> Presence {
         NodeValue::from(input)
             .unlisted_while_missing()

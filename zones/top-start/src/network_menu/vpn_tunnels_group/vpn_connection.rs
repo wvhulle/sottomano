@@ -1,14 +1,17 @@
 use std::{
     collections::BTreeMap,
+    convert::Infallible,
     fmt::{self, Display, Formatter},
+    ops::Index,
 };
 
-use corredo::popovers::ControlledValue;
+use corredo::{popovers::ControlledValue, press_actions::PressAction};
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{
-        BusLink, ChildEvent, ChildState, GestureResponse, IndexedIndicator, IndicatorNode,
-        IndicatorState, NodeAction, NodeValue, PowerGlyph, PressStates, SectionNode,
+        BusLink, ChildEvent, ChildState, GestureResponse, IndicatorNode, IndicatorState,
+        NodeAction, NodeGestures, NodeValue, PowerGlyph, PressStates, SectionNode,
+        panel_node::PanelNode,
         press_states::{PressOffer, SwitchPressTexts},
     },
     toggle_control::SwitchPosition,
@@ -117,6 +120,8 @@ fn vpn_connection_section(connection: &VpnConnection) -> SectionBody {
 
 pub struct VpnConnectionRow {
     pub connection: VpnConnection,
+    pub sections: BTreeMap<VpnConnectionRowSection, SectionNode<VpnConnectionRow>>,
+    pub press_states: PressStates<VpnConnectionRow, SwitchPosition>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -124,33 +129,33 @@ pub enum VpnConnectionRowSection {
     Connection,
 }
 
-pub fn vpn_connection_indicator(
-    connection: VpnConnection,
-) -> IndexedIndicator<VpnConnectionRow, VpnConnectionRowSection, SwitchPosition> {
-    IndexedIndicator {
-        node: VpnConnectionRow { connection },
-        sections: BTreeMap::from([(
-            VpnConnectionRowSection::Connection,
-            SectionNode::<VpnConnectionRow>::listed(
-                NetworkManagerVpnsSource::NAME,
-                |node, input, _config, _clock| {
-                    input
-                        .network_manager_vpns
-                        .section(|_| vpn_connection_section(&node.connection))
+impl From<VpnConnection> for VpnConnectionRow {
+    fn from(connection: VpnConnection) -> Self {
+        Self {
+            connection,
+            sections: BTreeMap::from([(
+                VpnConnectionRowSection::Connection,
+                SectionNode::<VpnConnectionRow>::listed(
+                    NetworkManagerVpnsSource::NAME,
+                    |node, input, _config, _clock| {
+                        input
+                            .network_manager_vpns
+                            .section(|_| vpn_connection_section(&node.connection))
+                    },
+                ),
+            )]),
+            press_states: PressStates::<VpnConnectionRow, SwitchPosition>::switched(
+                |node, _input| PressOffer::Offered(SwitchPosition::from(&node.connection.switch())),
+                SwitchPressTexts {
+                    turns_on: "connect the VPN",
+                    turns_off: "disconnect the VPN",
+                },
+                |_node, position, _input, _config| GestureResponse::Switches {
+                    position,
+                    message: VpnIndicatorMessage::SwitchPressed { position },
                 },
             ),
-        )]),
-        press_states: PressStates::<VpnConnectionRow, SwitchPosition>::switched(
-            |node, _input| PressOffer::Offered(SwitchPosition::from(&node.connection.switch())),
-            SwitchPressTexts {
-                turns_on: "connect the VPN",
-                turns_off: "disconnect the VPN",
-            },
-            |_node, position, _input, _config| GestureResponse::Switches {
-                position,
-                message: VpnIndicatorMessage::SwitchPressed { position },
-            },
-        ),
+        }
     }
 }
 
@@ -160,9 +165,27 @@ impl Display for VpnConnectionRow {
     }
 }
 
-impl IndicatorNode for VpnConnectionRow {
-    type Group = VpnTunnelsGroup;
+impl Index<VpnConnectionRowSection> for VpnConnectionRow {
+    type Output = SectionNode<VpnConnectionRow>;
 
+    fn index(&self, section: VpnConnectionRowSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for VpnConnectionRow {
+    type ChildKey = VpnConnectionRowSection;
+    type Child = SectionNode<VpnConnectionRow>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = VpnTunnelsInput<'parent>;
+    type Message = VpnIndicatorMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = VpnConnectionRowSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<VpnTunnelsGroup> for VpnConnectionRow {
     fn icon<'node>(
         &'node self,
         _input: VpnTunnelsInput<'node>,
@@ -210,5 +233,17 @@ impl IndicatorNode for VpnConnectionRow {
             switch_nm_connection(system_bus.clone(), connection_switch),
         )
         .into()
+    }
+
+    fn gestures<'node>(
+        &'node self,
+        input: VpnTunnelsInput<'node>,
+        config: &'node Config,
+    ) -> NodeGestures<'node, VpnIndicatorMessage> {
+        self.press_states.offered(self, input, config)
+    }
+
+    fn press_actions(&self) -> Vec<PressAction> {
+        self.press_states.press_actions()
     }
 }

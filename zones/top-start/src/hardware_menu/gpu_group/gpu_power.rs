@@ -1,12 +1,14 @@
 use std::{
     collections::BTreeMap,
+    convert::Infallible,
     fmt::{self, Display, Formatter},
+    ops::Index,
 };
 
 use corredo::{popovers::ControlledValue, theming::text_color};
 use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    IndexedIndicator, IndicatorNode, IndicatorState, Presence, PressStates, SectionNode,
+    IndicatorNode, IndicatorState, Presence, SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -59,7 +61,9 @@ pub fn gpu_power_section(power: &GpuPowerDraw) -> SectionBody {
     ))
 }
 
-pub struct GpuPower;
+pub struct GpuPower {
+    pub sections: BTreeMap<GpuPowerSection, SectionNode<GpuPower>>,
+}
 
 fn power_draw_section(
     _node: &GpuPower,
@@ -86,14 +90,14 @@ pub enum GpuPowerSection {
     PowerDraw,
 }
 
-pub fn gpu_power_indicator() -> IndexedIndicator<GpuPower, GpuPowerSection, ()> {
-    IndexedIndicator {
-        node: GpuPower,
-        sections: BTreeMap::from([(
-            GpuPowerSection::PowerDraw,
-            SectionNode::<GpuPower>::listed(GpuSnapshotSource::NAME, power_draw_section),
-        )]),
-        press_states: PressStates::default(),
+impl Default for GpuPower {
+    fn default() -> Self {
+        Self {
+            sections: BTreeMap::from([(
+                GpuPowerSection::PowerDraw,
+                SectionNode::<GpuPower>::listed(GpuSnapshotSource::NAME, power_draw_section),
+            )]),
+        }
     }
 }
 
@@ -103,9 +107,27 @@ impl Display for GpuPower {
     }
 }
 
-impl IndicatorNode for GpuPower {
-    type Group = GpuCard;
+impl Index<GpuPowerSection> for GpuPower {
+    type Output = SectionNode<GpuPower>;
 
+    fn index(&self, section: GpuPowerSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for GpuPower {
+    type ChildKey = GpuPowerSection;
+    type Child = SectionNode<GpuPower>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = GpuInput<'parent>;
+    type Message = GpuIndicatorMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = GpuPowerSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<GpuCard> for GpuPower {
     fn presence(&self, input: GpuInput<'_>) -> Presence {
         match input.device.power_label() {
             Some(_) => Presence::Listed,

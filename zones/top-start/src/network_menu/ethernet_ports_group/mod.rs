@@ -241,6 +241,10 @@ impl PanelNode for EthernetPorts {
     type ChildMessage = EthernetPortMessage;
     type ChildInput<'parent> = EthernetPortReadings<'parent>;
     type Message = EthernetPortsMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = String> {
+        self.ports.keys().cloned()
+    }
 }
 
 impl EthernetPorts {

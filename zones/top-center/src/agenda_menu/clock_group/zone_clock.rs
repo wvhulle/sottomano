@@ -4,6 +4,7 @@ use std::{
     convert::Infallible,
     fmt::{self, Display, Formatter},
     future::{Future, ready},
+    ops::Index,
     time::Duration,
 };
 
@@ -12,8 +13,8 @@ use chrono_tz::Tz;
 use corredo::{popovers::ControlledValue, theming::text_color};
 use iced::{Element, Subscription, futures::Stream};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    ChildEvent, ChildState, IndexedIndicator, IndicatorNode, IndicatorState, Liveness, NodeAction,
-    NodeValue, PressStates, SectionNode,
+    ChildEvent, ChildState, IndicatorNode, IndicatorState, Liveness, NodeAction, NodeValue,
+    SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -137,6 +138,7 @@ pub(super) fn city_name(zone: Tz) -> String {
 pub struct ZoneClock {
     pub zone: Tz,
     pub time: LatestSourceValue<ZoneTimeSource>,
+    pub sections: BTreeMap<ZoneClockSection, SectionNode<ZoneClock>>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -144,22 +146,21 @@ pub enum ZoneClockSection {
     Reading,
 }
 
-pub fn zone_clock_indicator(zone: Tz) -> IndexedIndicator<ZoneClock, ZoneClockSection, ()> {
-    IndexedIndicator {
-        node: ZoneClock {
+impl From<Tz> for ZoneClock {
+    fn from(zone: Tz) -> Self {
+        Self {
             zone,
             time: LatestSourceValue::default(),
-        },
-        sections: BTreeMap::from([(
-            ZoneClockSection::Reading,
-            SectionNode::<ZoneClock>::listed(
-                ZoneTimeSource::NAME,
-                |node, _input, _config, _clock| {
-                    node.time.section(|reading| SectionBody::from(reading))
-                },
-            ),
-        )]),
-        press_states: PressStates::default(),
+            sections: BTreeMap::from([(
+                ZoneClockSection::Reading,
+                SectionNode::<ZoneClock>::listed(
+                    ZoneTimeSource::NAME,
+                    |node, _input, _config, _clock| {
+                        node.time.section(|reading| SectionBody::from(reading))
+                    },
+                ),
+            )]),
+        }
     }
 }
 
@@ -169,9 +170,27 @@ impl Display for ZoneClock {
     }
 }
 
-impl IndicatorNode for ZoneClock {
-    type Group = ClockGroup;
+impl Index<ZoneClockSection> for ZoneClock {
+    type Output = SectionNode<ZoneClock>;
 
+    fn index(&self, section: ZoneClockSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for ZoneClock {
+    type ChildKey = ZoneClockSection;
+    type Child = SectionNode<ZoneClock>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = ();
+    type Message = ClockIndicatorMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = ZoneClockSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<ClockGroup> for ZoneClock {
     fn icon<'node>(
         &'node self,
         _input: (),

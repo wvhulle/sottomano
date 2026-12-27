@@ -1,13 +1,15 @@
 use std::{
     collections::{BTreeMap, BTreeSet},
+    convert::Infallible,
     fmt::{self, Display, Formatter},
+    ops::Index,
 };
 
 use corredo::theming::text_color;
 use iced::{Element, Subscription, alignment::Horizontal};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    ChildEvent, ChildState, IndexedIndicator, IndicatorNode, IndicatorState, Liveness, NodeAction,
-    Presence, PressStates, SectionNode,
+    ChildEvent, ChildState, IndicatorNode, IndicatorState, Liveness, NodeAction, Presence,
+    SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -170,6 +172,7 @@ fn exit_node_section(rules: &[InboundAccessRule]) -> SectionBody {
 
 pub struct InboundAccess {
     pub inbound_access: LatestSourceValue<TailscaleInboundAccessSource>,
+    pub sections: BTreeMap<InboundAccessSection, SectionNode<InboundAccess>>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -180,68 +183,75 @@ pub enum InboundAccessSection {
     ExitNodeUsers,
 }
 
-pub fn inbound_access_indicator() -> IndexedIndicator<InboundAccess, InboundAccessSection, ()> {
-    IndexedIndicator {
-        node: InboundAccess {
+impl Default for InboundAccess {
+    fn default() -> Self {
+        Self {
             inbound_access: LatestSourceValue::default(),
-        },
-        sections: BTreeMap::from([
-            (
-                InboundAccessSection::ThisMachine,
-                SectionNode::<InboundAccess>::listed(
-                    "This machine",
-                    |node, _input, _config, _clock| {
-                        node.inbound_access
-                            .section(|access| this_machine_section(&access.rules))
-                    },
+            sections: BTreeMap::from([
+                (
+                    InboundAccessSection::ThisMachine,
+                    SectionNode::<InboundAccess>::listed(
+                        "This machine",
+                        |node, _input, _config, _clock| {
+                            node.inbound_access
+                                .section(|access| this_machine_section(&access.rules))
+                        },
+                    ),
                 ),
-            ),
-            (
-                InboundAccessSection::HostedServices,
-                SectionNode::<InboundAccess>::listed(
-                    "Services hosted here",
-                    |node, _input, _config, _clock| {
-                        node.inbound_access.section(|access| {
-                            destination_section(&access.rules, |destination| match destination {
-                                InboundDestination::HostedService { service_name } => {
-                                    Some(service_name)
-                                }
-                                InboundDestination::ThisMachine
-                                | InboundDestination::SubnetRoute { .. }
-                                | InboundDestination::ExitNodeInternet => None,
+                (
+                    InboundAccessSection::HostedServices,
+                    SectionNode::<InboundAccess>::listed(
+                        "Services hosted here",
+                        |node, _input, _config, _clock| {
+                            node.inbound_access.section(|access| {
+                                destination_section(
+                                    &access.rules,
+                                    |destination| match destination {
+                                        InboundDestination::HostedService { service_name } => {
+                                            Some(service_name)
+                                        }
+                                        InboundDestination::ThisMachine
+                                        | InboundDestination::SubnetRoute { .. }
+                                        | InboundDestination::ExitNodeInternet => None,
+                                    },
+                                )
                             })
-                        })
-                    },
+                        },
+                    ),
                 ),
-            ),
-            (
-                InboundAccessSection::SubnetRoutes,
-                SectionNode::<InboundAccess>::listed(
-                    "Subnet routes",
-                    |node, _input, _config, _clock| {
-                        node.inbound_access.section(|access| {
-                            destination_section(&access.rules, |destination| match destination {
-                                InboundDestination::SubnetRoute { network } => Some(network),
-                                InboundDestination::ThisMachine
-                                | InboundDestination::HostedService { .. }
-                                | InboundDestination::ExitNodeInternet => None,
+                (
+                    InboundAccessSection::SubnetRoutes,
+                    SectionNode::<InboundAccess>::listed(
+                        "Subnet routes",
+                        |node, _input, _config, _clock| {
+                            node.inbound_access.section(|access| {
+                                destination_section(
+                                    &access.rules,
+                                    |destination| match destination {
+                                        InboundDestination::SubnetRoute { network } => {
+                                            Some(network)
+                                        }
+                                        InboundDestination::ThisMachine
+                                        | InboundDestination::HostedService { .. }
+                                        | InboundDestination::ExitNodeInternet => None,
+                                    },
+                                )
                             })
-                        })
-                    },
+                        },
+                    ),
                 ),
-            ),
-            (
-                InboundAccessSection::ExitNodeUsers,
-                SectionNode::<InboundAccess>::listed(
-                    "Exit node used by",
-                    |node, _input, _config, _clock| {
-                        node.inbound_access
-                            .section(|access| exit_node_section(&access.rules))
-                    },
+                (
+                    InboundAccessSection::ExitNodeUsers,
+                    SectionNode::<InboundAccess>::listed(
+                        "Exit node used by",
+                        |node, _input, _config, _clock| {
+                            node.inbound_access
+                                .section(|access| exit_node_section(&access.rules))
+                        },
+                    ),
                 ),
-            ),
-        ]),
-        press_states: PressStates::default(),
+            ]),
+        }
     }
 }
 
@@ -251,9 +261,27 @@ impl Display for InboundAccess {
     }
 }
 
-impl IndicatorNode for InboundAccess {
-    type Group = TailnetGroup;
+impl Index<InboundAccessSection> for InboundAccess {
+    type Output = SectionNode<InboundAccess>;
 
+    fn index(&self, section: InboundAccessSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for InboundAccess {
+    type ChildKey = InboundAccessSection;
+    type Child = SectionNode<InboundAccess>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = TailnetInput<'parent>;
+    type Message = TailnetIndicatorMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = InboundAccessSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<TailnetGroup> for InboundAccess {
     fn presence(&self, input: TailnetInput<'_>) -> Presence {
         running_presence(input.tailscale)
     }

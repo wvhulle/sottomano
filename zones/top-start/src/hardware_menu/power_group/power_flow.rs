@@ -1,14 +1,16 @@
 use std::{
     collections::BTreeMap,
+    convert::Infallible,
     fmt::{self, Display, Formatter},
+    ops::Index,
 };
 
 use chrono::Locale;
 use corredo::popovers::ControlledValue;
 use iced::{Element, Subscription, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    ChildEvent, ChildState, IndexedIndicator, IndicatorNode, IndicatorState, Liveness, NodeAction,
-    NodeValue, Presence, PressStates, SectionNode,
+    ChildEvent, ChildState, IndicatorNode, IndicatorState, Liveness, NodeAction, NodeValue,
+    Presence, SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -156,9 +158,9 @@ pub fn power_draw(
         .map(|battery| PowerDraw::battery_draw(battery, profile.expected_draw()))
 }
 
-#[derive(Default)]
 pub struct PowerFlow {
     pub charger: LatestSourceValue<ChargerSupplySource>,
+    pub sections: BTreeMap<PowerFlowSection, SectionNode<PowerFlow>>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -167,23 +169,26 @@ pub enum PowerFlowSection {
     ChargerSupply,
 }
 
-pub fn power_flow_indicator() -> IndexedIndicator<PowerFlow, PowerFlowSection, ()> {
-    IndexedIndicator {
-        node: PowerFlow::default(),
-        sections: BTreeMap::from([
-            (
-                PowerFlowSection::PowerSplit,
-                SectionNode::<PowerFlow>::listed(BatterySource::NAME, power_split_section),
-            ),
-            (
-                PowerFlowSection::ChargerSupply,
-                SectionNode::<PowerFlow>::listed(
-                    ChargerSupplySource::NAME,
-                    |node, _input, _config, _clock| node.charger.section(charger_supply_section),
+impl Default for PowerFlow {
+    fn default() -> Self {
+        Self {
+            charger: LatestSourceValue::default(),
+            sections: BTreeMap::from([
+                (
+                    PowerFlowSection::PowerSplit,
+                    SectionNode::<PowerFlow>::listed(BatterySource::NAME, power_split_section),
                 ),
-            ),
-        ]),
-        press_states: PressStates::default(),
+                (
+                    PowerFlowSection::ChargerSupply,
+                    SectionNode::<PowerFlow>::listed(
+                        ChargerSupplySource::NAME,
+                        |node, _input, _config, _clock| {
+                            node.charger.section(charger_supply_section)
+                        },
+                    ),
+                ),
+            ]),
+        }
     }
 }
 
@@ -216,9 +221,27 @@ impl Display for PowerFlow {
     }
 }
 
-impl IndicatorNode for PowerFlow {
-    type Group = PowerGroup;
+impl Index<PowerFlowSection> for PowerFlow {
+    type Output = SectionNode<PowerFlow>;
 
+    fn index(&self, section: PowerFlowSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for PowerFlow {
+    type ChildKey = PowerFlowSection;
+    type Child = SectionNode<PowerFlow>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = PowerInput<'parent>;
+    type Message = PowerIndicatorMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = PowerFlowSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<PowerGroup> for PowerFlow {
     fn presence(&self, input: PowerInput<'_>) -> Presence {
         match input.readings.battery.get() {
             Some(_) => Presence::Listed,

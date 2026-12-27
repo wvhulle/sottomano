@@ -1,14 +1,17 @@
 use std::{
     collections::BTreeMap,
+    convert::Infallible,
     fmt::{self, Display, Formatter},
+    ops::Index,
 };
 
-use corredo::popovers::ControlledValue;
+use corredo::{popovers::ControlledValue, press_actions::PressAction};
 use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{
-        GestureResponse, IndexedIndicator, IndicatorNode, IndicatorState, NodeValue, PowerGlyph,
+        GestureResponse, IndicatorNode, IndicatorState, NodeGestures, NodeValue, PowerGlyph,
         PressStates, SectionNode,
+        panel_node::PanelNode,
         press_states::{PressOffer, SwitchPressTexts},
     },
     toggle_control::SwitchPosition,
@@ -45,6 +48,8 @@ const OFFERING_BLOCKS_USE_TEXT: &str = "stop offering this machine as an exit no
 
 pub struct ExitNodeChoice {
     pub option: ExitNodeOption,
+    pub sections: BTreeMap<ExitNodeChoiceSection, SectionNode<ExitNodeChoice>>,
+    pub press_states: PressStates<ExitNodeChoice, SwitchPosition>,
 }
 
 impl ExitNodeChoice {
@@ -105,42 +110,42 @@ pub enum ExitNodeChoiceSection {
     Status,
 }
 
-pub fn exit_node_choice_indicator(
-    option: ExitNodeOption,
-) -> IndexedIndicator<ExitNodeChoice, ExitNodeChoiceSection, SwitchPosition> {
-    IndexedIndicator {
-        node: ExitNodeChoice { option },
-        sections: BTreeMap::from([(
-            ExitNodeChoiceSection::Status,
-            SectionNode::<ExitNodeChoice>::listed(
-                TailscaleExitNodesSource::NAME,
-                |node, input, _config, _clock| {
-                    input
-                        .exit_nodes
-                        .section(|exit_nodes| node.status_section(exit_nodes))
+impl From<ExitNodeOption> for ExitNodeChoice {
+    fn from(option: ExitNodeOption) -> Self {
+        Self {
+            option,
+            sections: BTreeMap::from([(
+                ExitNodeChoiceSection::Status,
+                SectionNode::<ExitNodeChoice>::listed(
+                    TailscaleExitNodesSource::NAME,
+                    |node, input, _config, _clock| {
+                        input
+                            .exit_nodes
+                            .section(|exit_nodes| node.status_section(exit_nodes))
+                    },
+                ),
+            )]),
+            press_states: PressStates::<ExitNodeChoice, SwitchPosition>::switched(
+                ExitNodeChoice::use_position,
+                SwitchPressTexts {
+                    turns_on: "use the exit node",
+                    turns_off: "stop using the exit node",
+                },
+                |node, position, _input, _config| GestureResponse::Switches {
+                    position,
+                    message: TailnetIndicatorMessage::Press(match position {
+                        SwitchPosition::On => {
+                            TailnetPress::SwitchExitRouting(ExitRoutingSwitch::StopUsingExitNode)
+                        }
+                        SwitchPosition::Off => {
+                            TailnetPress::SwitchExitRouting(ExitRoutingSwitch::UseExitNode {
+                                ip: node.option.ip.clone(),
+                            })
+                        }
+                    }),
                 },
             ),
-        )]),
-        press_states: PressStates::<ExitNodeChoice, SwitchPosition>::switched(
-            ExitNodeChoice::use_position,
-            SwitchPressTexts {
-                turns_on: "use the exit node",
-                turns_off: "stop using the exit node",
-            },
-            |node, position, _input, _config| GestureResponse::Switches {
-                position,
-                message: TailnetIndicatorMessage::Press(match position {
-                    SwitchPosition::On => {
-                        TailnetPress::SwitchExitRouting(ExitRoutingSwitch::StopUsingExitNode)
-                    }
-                    SwitchPosition::Off => {
-                        TailnetPress::SwitchExitRouting(ExitRoutingSwitch::UseExitNode {
-                            ip: node.option.ip.clone(),
-                        })
-                    }
-                }),
-            },
-        ),
+        }
     }
 }
 
@@ -150,9 +155,27 @@ impl Display for ExitNodeChoice {
     }
 }
 
-impl IndicatorNode for ExitNodeChoice {
-    type Group = TailnetGroup;
+impl Index<ExitNodeChoiceSection> for ExitNodeChoice {
+    type Output = SectionNode<ExitNodeChoice>;
 
+    fn index(&self, section: ExitNodeChoiceSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for ExitNodeChoice {
+    type ChildKey = ExitNodeChoiceSection;
+    type Child = SectionNode<ExitNodeChoice>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = TailnetInput<'parent>;
+    type Message = TailnetIndicatorMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = ExitNodeChoiceSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<TailnetGroup> for ExitNodeChoice {
     fn icon<'node>(
         &'node self,
         _input: TailnetInput<'node>,
@@ -188,5 +211,17 @@ impl IndicatorNode for ExitNodeChoice {
                 ExitNodeControl::Offline => panel_text(&config.theme.font, "offline").into(),
             }
         }))
+    }
+
+    fn gestures<'node>(
+        &'node self,
+        input: TailnetInput<'node>,
+        config: &'node Config,
+    ) -> NodeGestures<'node, TailnetIndicatorMessage> {
+        self.press_states.offered(self, input, config)
+    }
+
+    fn press_actions(&self) -> Vec<PressAction> {
+        self.press_states.press_actions()
     }
 }

@@ -1,8 +1,10 @@
 use std::{
     cmp::Ordering,
     collections::BTreeMap,
+    convert::Infallible,
     fmt::{self, Display, Formatter},
     iter::once,
+    ops::Index,
 };
 
 use chrono::{DateTime, TimeDelta, Utc};
@@ -12,8 +14,8 @@ use sottomano_panel_nodes::group_indicators::{
     gauge::Gauge,
     indicator_alert::NodeAlert,
     node_tree::{
-        ChildEvent, ChildState, IndexedIndicator, IndicatorNode, IndicatorState, NodeAction,
-        Presence, PressStates, SectionNode,
+        ChildEvent, ChildState, IndicatorNode, IndicatorState, NodeAction, Presence, SectionNode,
+        panel_node::PanelNode,
     },
 };
 use sottomano_surfaces::{
@@ -212,7 +214,9 @@ impl DailyTotalsGauge {
     }
 }
 
-pub struct DailyTotals;
+pub struct DailyTotals {
+    pub sections: BTreeMap<DailyTotalsSection, SectionNode<DailyTotals>>,
+}
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum DailyTotalsSection {
@@ -221,72 +225,75 @@ pub enum DailyTotalsSection {
     Projects,
 }
 
-pub fn daily_totals_indicator() -> IndexedIndicator<DailyTotals, DailyTotalsSection, ()> {
-    IndexedIndicator {
-        node: DailyTotals,
-        sections: BTreeMap::from([
-            (
-                DailyTotalsSection::Screen,
-                SectionNode::<DailyTotals>::listed(SCREEN_TITLE, |_node, input, config, clock| {
-                    Section::shell(
+impl Default for DailyTotals {
+    fn default() -> Self {
+        Self {
+            sections: BTreeMap::from([
+                (
+                    DailyTotalsSection::Screen,
+                    SectionNode::<DailyTotals>::listed(
                         SCREEN_TITLE,
-                        input.daily_totals,
-                        config,
-                        clock,
-                        |gauge, _config, _clock| gauge.screen(),
-                    )
-                }),
-            ),
-            (
-                DailyTotalsSection::Applications,
-                SectionNode::<DailyTotals> {
-                    title: APPLICATIONS_TITLE,
-                    presence: |_node, input| {
-                        input
-                            .daily_totals
-                            .listing_presence(FocusUnitListing::Applications)
+                        |_node, input, config, clock| {
+                            Section::shell(
+                                SCREEN_TITLE,
+                                input.daily_totals,
+                                config,
+                                clock,
+                                |gauge, _config, _clock| gauge.screen(),
+                            )
+                        },
+                    ),
+                ),
+                (
+                    DailyTotalsSection::Applications,
+                    SectionNode::<DailyTotals> {
+                        title: APPLICATIONS_TITLE,
+                        presence: |_node, input| {
+                            input
+                                .daily_totals
+                                .listing_presence(FocusUnitListing::Applications)
+                        },
+                        draw: |_node, input, config, clock| {
+                            Section::shell(
+                                APPLICATIONS_TITLE,
+                                input.daily_totals,
+                                config,
+                                clock,
+                                |gauge, _config, _clock| {
+                                    UnitSpendRecord::body(
+                                        &gauge.unit_records(FocusUnitListing::Applications),
+                                    )
+                                },
+                            )
+                        },
                     },
-                    draw: |_node, input, config, clock| {
-                        Section::shell(
-                            APPLICATIONS_TITLE,
-                            input.daily_totals,
-                            config,
-                            clock,
-                            |gauge, _config, _clock| {
-                                UnitSpendRecord::body(
-                                    &gauge.unit_records(FocusUnitListing::Applications),
-                                )
-                            },
-                        )
+                ),
+                (
+                    DailyTotalsSection::Projects,
+                    SectionNode::<DailyTotals> {
+                        title: PROJECTS_TITLE,
+                        presence: |_node, input| {
+                            input
+                                .daily_totals
+                                .listing_presence(FocusUnitListing::Projects)
+                        },
+                        draw: |_node, input, config, clock| {
+                            Section::shell(
+                                PROJECTS_TITLE,
+                                input.daily_totals,
+                                config,
+                                clock,
+                                |gauge, _config, _clock| {
+                                    UnitSpendRecord::body(
+                                        &gauge.unit_records(FocusUnitListing::Projects),
+                                    )
+                                },
+                            )
+                        },
                     },
-                },
-            ),
-            (
-                DailyTotalsSection::Projects,
-                SectionNode::<DailyTotals> {
-                    title: PROJECTS_TITLE,
-                    presence: |_node, input| {
-                        input
-                            .daily_totals
-                            .listing_presence(FocusUnitListing::Projects)
-                    },
-                    draw: |_node, input, config, clock| {
-                        Section::shell(
-                            PROJECTS_TITLE,
-                            input.daily_totals,
-                            config,
-                            clock,
-                            |gauge, _config, _clock| {
-                                UnitSpendRecord::body(
-                                    &gauge.unit_records(FocusUnitListing::Projects),
-                                )
-                            },
-                        )
-                    },
-                },
-            ),
-        ]),
-        press_states: PressStates::default(),
+                ),
+            ]),
+        }
     }
 }
 
@@ -296,9 +303,27 @@ impl Display for DailyTotals {
     }
 }
 
-impl IndicatorNode for DailyTotals {
-    type Group = SessionFocusGroup;
+impl Index<DailyTotalsSection> for DailyTotals {
+    type Output = SectionNode<DailyTotals>;
 
+    fn index(&self, section: DailyTotalsSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for DailyTotals {
+    type ChildKey = DailyTotalsSection;
+    type Child = SectionNode<DailyTotals>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = SessionFocusInput<'parent>;
+    type Message = FocusIndicatorMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = DailyTotalsSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<SessionFocusGroup> for DailyTotals {
     fn icon<'node>(
         &'node self,
         input: SessionFocusInput<'node>,

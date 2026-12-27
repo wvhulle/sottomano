@@ -1,14 +1,17 @@
 use std::{
     collections::BTreeMap,
+    convert::Infallible,
     fmt::{self, Display, Formatter},
+    ops::Index,
 };
 
-use corredo::popovers::ControlledValue;
+use corredo::{popovers::ControlledValue, press_actions::PressAction};
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{
-        BusLink, ChildEvent, ChildState, GestureResponse, IndexedIndicator, IndicatorNode,
-        IndicatorState, NodeAction, PowerGlyph, PressStates, SectionNode,
+        BusLink, ChildEvent, ChildState, GestureResponse, IndicatorNode, IndicatorState,
+        NodeAction, NodeGestures, PowerGlyph, PressStates, SectionNode,
+        panel_node::PanelNode,
         press_states::{PressOffer, SwitchPressTexts},
     },
     toggle_control::SwitchPosition,
@@ -55,7 +58,10 @@ fn link_detail_section(port: &Port) -> SectionBody {
     )))
 }
 
-pub struct PortConnection;
+pub struct PortConnection {
+    pub sections: BTreeMap<PortConnectionSection, SectionNode<PortConnection>>,
+    pub press_states: PressStates<PortConnection, SwitchPosition>,
+}
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum PortConnectionSection {
@@ -63,41 +69,46 @@ pub enum PortConnectionSection {
     LinkDetail,
 }
 
-pub fn port_connection_indicator()
--> IndexedIndicator<PortConnection, PortConnectionSection, SwitchPosition> {
-    IndexedIndicator {
-        node: PortConnection,
-        sections: BTreeMap::from([
-            (
-                PortConnectionSection::Port,
-                SectionNode::<PortConnection>::listed("Port", |_node, input, _config, _clock| {
-                    input.discovery.section(|_| {
-                        SectionBody::from(dictionary_table([
-                            LabeledValue::new("Port", input.port.name.as_str()),
-                            LabeledValue::new("Connection", input.port.link_state.label()),
-                        ]))
-                    })
-                }),
-            ),
-            (
-                PortConnectionSection::LinkDetail,
-                SectionNode::<PortConnection>::listed(
-                    EthernetDetailsSource::NAME,
-                    |_node, input, _config, _clock| input.port_detail_section(link_detail_section),
+impl Default for PortConnection {
+    fn default() -> Self {
+        Self {
+            sections: BTreeMap::from([
+                (
+                    PortConnectionSection::Port,
+                    SectionNode::<PortConnection>::listed(
+                        "Port",
+                        |_node, input, _config, _clock| {
+                            input.discovery.section(|_| {
+                                SectionBody::from(dictionary_table([
+                                    LabeledValue::new("Port", input.port.name.as_str()),
+                                    LabeledValue::new("Connection", input.port.link_state.label()),
+                                ]))
+                            })
+                        },
+                    ),
                 ),
+                (
+                    PortConnectionSection::LinkDetail,
+                    SectionNode::<PortConnection>::listed(
+                        EthernetDetailsSource::NAME,
+                        |_node, input, _config, _clock| {
+                            input.port_detail_section(link_detail_section)
+                        },
+                    ),
+                ),
+            ]),
+            press_states: PressStates::<PortConnection, SwitchPosition>::switched(
+                |_node, input| PressOffer::Offered(SwitchPosition::from(input.port.link_state)),
+                SwitchPressTexts {
+                    turns_on: "connect this Ethernet port",
+                    turns_off: "disconnect this Ethernet port",
+                },
+                |_node, position, _input, _config| GestureResponse::Switches {
+                    position,
+                    message: EthernetIndicatorMessage::ConnectionToggled,
+                },
             ),
-        ]),
-        press_states: PressStates::<PortConnection, SwitchPosition>::switched(
-            |_node, input| PressOffer::Offered(SwitchPosition::from(input.port.link_state)),
-            SwitchPressTexts {
-                turns_on: "connect this Ethernet port",
-                turns_off: "disconnect this Ethernet port",
-            },
-            |_node, position, _input, _config| GestureResponse::Switches {
-                position,
-                message: EthernetIndicatorMessage::ConnectionToggled,
-            },
-        ),
+        }
     }
 }
 
@@ -107,9 +118,27 @@ impl Display for PortConnection {
     }
 }
 
-impl IndicatorNode for PortConnection {
-    type Group = EthernetPortGroup;
+impl Index<PortConnectionSection> for PortConnection {
+    type Output = SectionNode<PortConnection>;
 
+    fn index(&self, section: PortConnectionSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for PortConnection {
+    type ChildKey = PortConnectionSection;
+    type Child = SectionNode<PortConnection>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = EthernetPortInput<'parent>;
+    type Message = EthernetIndicatorMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = PortConnectionSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<EthernetPortGroup> for PortConnection {
     fn icon<'node>(
         &'node self,
         input: EthernetPortInput<'node>,
@@ -163,5 +192,17 @@ impl IndicatorNode for PortConnection {
             )
             .into(),
         }
+    }
+
+    fn gestures<'node>(
+        &'node self,
+        input: EthernetPortInput<'node>,
+        config: &'node Config,
+    ) -> NodeGestures<'node, EthernetIndicatorMessage> {
+        self.press_states.offered(self, input, config)
+    }
+
+    fn press_actions(&self) -> Vec<PressAction> {
+        self.press_states.press_actions()
     }
 }

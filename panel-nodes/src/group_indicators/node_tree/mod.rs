@@ -12,7 +12,6 @@ pub mod child_node_views;
 pub mod child_nodes;
 pub mod child_state;
 pub mod hovered_card_key;
-pub mod indexed_indicator;
 pub mod indicator_node;
 pub mod node_action;
 pub mod node_gesture;
@@ -35,7 +34,6 @@ pub use self::{
     child_nodes::{ChildEntry, ChildNodes},
     child_state::ChildState,
     hovered_card_key::hovered_card_key,
-    indexed_indicator::IndexedIndicator,
     indicator_node::{CardOffer, ChildEvent, IndicatorNode, KeyedChildEvent},
     node_action::{NodeAction, NodeAlerts},
     node_gesture::{GestureResponse, NodeGesture, NodeGestures, PowerGlyph},
@@ -47,7 +45,7 @@ pub use self::{
     panel_item::PanelItem,
     press_states::{PressNode, PressOffer, PressStates},
     restored_states::RestoredStates,
-    section_node::SectionNode,
+    section_node::{IndexedSections, SectionNode},
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

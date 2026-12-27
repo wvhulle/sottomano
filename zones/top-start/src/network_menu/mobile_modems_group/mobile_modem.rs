@@ -32,9 +32,8 @@ use sottomano_system_readings::{
 use sottomano_toml_config::Config;
 
 use super::{
-    all_radios::all_mobile_radios_indicator, modem_address::modem_address_indicator,
-    modem_connection::modem_connection_indicator, modem_data::modem_data_indicator,
-    modem_signal::modem_signal_indicator,
+    all_radios::AllMobileRadios, modem_address::ModemAddress, modem_connection::ModemConnection,
+    modem_data::ModemData, modem_signal::ModemSignal,
 };
 use crate::network_menu::interface_address_sections::AddressFamily;
 
@@ -93,6 +92,10 @@ impl PanelNode for MobileModemGroup {
     type ChildMessage = ModemIndicatorMessage;
     type ChildInput<'parent> = MobileModemInput<'parent>;
     type Message = MobileModemMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = MobileModemIndicatorKey> {
+        self.indicators.entries.keys().cloned()
+    }
 }
 
 impl Display for MobileModemGroup {
@@ -121,32 +124,32 @@ impl MobileModemGroup {
                 .quiet(
                     &state,
                     MobileModemIndicatorKey::Signal,
-                    modem_signal_indicator(),
+                    ModemSignal::default(),
                 )
                 .quiet(
                     &state,
                     MobileModemIndicatorKey::Connection,
-                    modem_connection_indicator(),
+                    ModemConnection::default(),
                 )
                 .quiet(
                     &state,
                     MobileModemIndicatorKey::Ipv4Address,
-                    modem_address_indicator(AddressFamily::Ipv4),
+                    ModemAddress::from(AddressFamily::Ipv4),
                 )
                 .quiet(
                     &state,
                     MobileModemIndicatorKey::Ipv6Address,
-                    modem_address_indicator(AddressFamily::Ipv6),
+                    ModemAddress::from(AddressFamily::Ipv6),
                 )
                 .quiet(
                     &state,
                     MobileModemIndicatorKey::MobileData,
-                    modem_data_indicator(),
+                    ModemData::default(),
                 )
                 .quiet(
                     &state,
                     MobileModemIndicatorKey::AllRadios,
-                    all_mobile_radios_indicator(),
+                    AllMobileRadios::default(),
                 ),
             state,
             system_bus: system_bus.clone(),
