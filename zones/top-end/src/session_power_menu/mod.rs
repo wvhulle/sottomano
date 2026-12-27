@@ -1,6 +1,8 @@
 pub mod action_family_group;
 pub mod menu_routing;
 
+use std::collections::BTreeMap;
+
 use sottomano_panel_nodes::group_indicators::node_tree::BusLink;
 use sottomano_system_readings::{
     login_session_presence::{
@@ -20,7 +22,7 @@ pub enum PowerMenuPresence {
 pub struct SessionPowerMenu {
     pub permissions: Permissions,
     pub system_bus: BusLink<SystemBus>,
-    pub family_groups: Vec<ActionFamilyGroup>,
+    pub family_groups: BTreeMap<ActionFamily, ActionFamilyGroup>,
 }
 
 impl Default for SessionPowerMenu {
@@ -35,7 +37,7 @@ impl Default for SessionPowerMenu {
                 ActionFamily::Session,
             ]
             .into_iter()
-            .map(ActionFamilyGroup::from)
+            .map(|family| (family, ActionFamilyGroup::from(family)))
             .collect(),
         }
     }

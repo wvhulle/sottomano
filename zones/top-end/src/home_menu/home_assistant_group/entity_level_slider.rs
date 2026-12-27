@@ -93,26 +93,23 @@ impl EntitySlider {
         EntitySlider::Level(slider)
     }
 
-    #[must_use]
-    pub fn followed(
-        self,
+    pub fn follow(
+        &mut self,
         friendly_name: &str,
         glyph: Phosphor,
         previous: &EntityControl,
         control: &EntityControl,
-    ) -> Self {
-        let EntityControl::Level { setting, power } = control else {
-            return EntitySlider::Levelless;
-        };
-        match self {
-            EntitySlider::Level(mut slider) if same_scale(previous, setting) => {
+    ) {
+        match (&mut *self, control) {
+            (EntitySlider::Level(slider), EntityControl::Level { setting, power })
+                if same_scale(previous, setting) =>
+            {
                 slider.set_icon(glyph);
                 slider.update(ControlMessage::Sample(setting.value));
                 slider.update(ControlMessage::Activity(slider_activity(*power)));
-                EntitySlider::Level(slider)
             }
-            EntitySlider::Level(_) | EntitySlider::Levelless => {
-                Self::built(friendly_name, glyph, control)
+            (EntitySlider::Level(_) | EntitySlider::Levelless, _) => {
+                *self = Self::built(friendly_name, glyph, control);
             }
         }
     }

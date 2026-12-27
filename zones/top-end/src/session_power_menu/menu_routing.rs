@@ -5,7 +5,7 @@ use iced::{
 };
 use sottomano_panel_nodes::{
     group_indicators::node_tree::{
-        BusLink, CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, PanelNode,
+        BusLink, CardOffer, CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, PanelNode,
     },
     idle_chain::relative_idle_chain::ResolvedIdleChain,
 };
@@ -57,17 +57,11 @@ impl SessionPowerMenu {
         let readings = self.readings(idle_chain);
         self.family_groups
             .iter()
-            .filter(|group| {
-                readings
-                    .family_availabilities(group.family)
-                    .next()
-                    .is_some()
-            })
-            .map(|group| {
-                let family = group.family;
+            .filter(|(family, _group)| readings.allowed_actions(**family).next().is_some())
+            .map(|(&family, group)| {
                 CascadeGroup::with_rows_when_open(
                     group.state.key.clone(),
-                    group.view(config, clock, DrawPlacement::GroupRow(layout), readings, ()),
+                    group.view(config, clock, DrawPlacement::GroupRow(layout), readings),
                     open_submenus,
                     || group.rows_view(config, clock, layout, readings),
                 )
@@ -84,40 +78,30 @@ impl SessionPowerMenu {
         clock: Clock,
         idle_chain: ResolvedIdleChain,
     ) -> Option<HoverCard> {
-        let group = self
+        let row = NodeName::Named(key.name.clone());
+        let offer = self
             .family_groups
-            .iter()
-            .find(|group| group.state.key == key.group)?;
-        group.card(
-            config,
-            clock,
-            &NodeName::Named(key.name.clone()),
-            self.readings(idle_chain),
-        )
+            .values()
+            .find(|group| group.state.key == key.group)?
+            .card(&row, config, clock, self.readings(idle_chain));
+        match offer {
+            CardOffer::Card(hover_card) => Some(hover_card),
+            CardOffer::NoCard => None,
+        }
     }
 
     fn forward_to_groups(
         &mut self,
         message: &NodeStateMessage,
-        config: &Config,
-        clock: Clock,
     ) -> NodeAction<SessionPowerMenuMessage> {
-        NodeAction::Batch(
-            self.family_groups
-                .iter_mut()
-                .map(|group| {
-                    let family = group.family;
-                    group
-                        .update(
-                            ActionFamilyMessage::State(message.clone()),
-                            config,
-                            clock,
-                            (),
-                        )
-                        .map(move |message| SessionPowerMenuMessage::Family(family, message))
-                })
-                .collect(),
-        )
+        self.family_groups
+            .iter_mut()
+            .map(|(&family, group)| {
+                group
+                    .update(ActionFamilyMessage::State(message.clone()))
+                    .map(move |message| SessionPowerMenuMessage::Family(family, message))
+            })
+            .collect()
     }
 }
 
@@ -136,10 +120,9 @@ impl PanelNode for SessionPowerMenu {
     ) -> Element<'node, SessionPowerMenuMessage> {
         let readings = self.readings(idle_chain);
         let groups_at = |place| {
-            self.family_groups.iter().map(move |group| {
-                let family = group.family;
+            self.family_groups.iter().map(move |(&family, group)| {
                 group
-                    .view(config, clock, place, readings, ())
+                    .view(config, clock, place, readings)
                     .map(move |message| SessionPowerMenuMessage::Family(family, message))
             })
         };
@@ -158,22 +141,18 @@ impl PanelNode for SessionPowerMenu {
     fn update(
         &mut self,
         message: SessionPowerMenuMessage,
-        config: &Config,
-        clock: Clock,
+        _config: &Config,
+        _clock: Clock,
         _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<SessionPowerMenuMessage> {
         match message {
             SessionPowerMenuMessage::Family(family, message) => {
-                let Some(group) = self
-                    .family_groups
-                    .iter_mut()
-                    .find(|group| group.family == family)
-                else {
-                    return NodeAction::None;
-                };
-                group
-                    .update(message, config, clock, ())
-                    .map(move |message| SessionPowerMenuMessage::Family(family, message))
+                match self.family_groups.get_mut(&family) {
+                    Some(group) => group
+                        .update(message)
+                        .map(move |message| SessionPowerMenuMessage::Family(family, message)),
+                    None => NodeAction::None,
+                }
             }
             SessionPowerMenuMessage::PermissionsLoaded(permissions) => {
                 self.permissions = permissions;
@@ -187,8 +166,8 @@ impl PanelNode for SessionPowerMenu {
                             logind_action_permissions::read(
                                 system_bus.clone(),
                                 self.family_groups
-                                    .iter()
-                                    .flat_map(|group| group.family.actions().iter().copied())
+                                    .keys()
+                                    .flat_map(|family| family.actions().iter().copied())
                                     .collect(),
                             ),
                             SessionPowerMenuMessage::PermissionsLoaded,
@@ -196,10 +175,7 @@ impl PanelNode for SessionPowerMenu {
                     }
                     _ => NodeAction::None,
                 };
-                NodeAction::Batch(vec![
-                    permissions_read,
-                    self.forward_to_groups(&shared, config, clock),
-                ])
+                NodeAction::Batch(vec![permissions_read, self.forward_to_groups(&shared)])
             }
         }
     }

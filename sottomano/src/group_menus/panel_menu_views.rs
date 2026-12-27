@@ -311,11 +311,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                     .gaming
                     .card(key, &self.icon_catalog, config, clock)
             }
-            GroupMenuTopic::Home => menus
-                .top_end
-                .home
-                .home_assistant_group
-                .card(key, config, clock),
+            GroupMenuTopic::Home => menus.top_end.home.card(key, config, clock),
             GroupMenuTopic::Display => {
                 menus
                     .top_end

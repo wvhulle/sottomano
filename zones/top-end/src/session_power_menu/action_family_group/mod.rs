@@ -1,19 +1,21 @@
-use std::time::Duration;
+use std::{
+    fmt::{self, Display, Formatter},
+    ops::Index,
+    time::Duration,
+};
 
 use corredo::{
-    popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowLayout},
+    popovers::{MenuItem, MenuRowLayout},
     theming::text_color,
 };
-use iced::{
-    Alignment, Element,
-    widget::{Row, Space},
-};
+use iced::{Element, Task};
 use sottomano_panel_nodes::{
     group_indicators::node_tree::{
-        CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
-        PanelItem, PanelNode, PinState,
+        CardOffer, ChildEntry, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
+        HeadlineValue, KeyedChildEvent, NodeAction, NodeStateMessage, panel_node::PanelNode,
     },
     idle_chain::relative_idle_chain::{ResolvedIdleChain, ScheduledAfterIdle},
+    menu_update::ShellRequest,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -21,22 +23,26 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::hover_card_body::shown_hover_card::HoverCard,
     indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
     localized_text::localized_durations::duration_text,
-    shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_text},
+    shell_theme::themed_text::panel_text,
 };
 use sottomano_system_readings::login_session_presence::{
     logind_action_permissions::Permissions,
     session_power_actions::{ActionFamily, SessionAction},
 };
 use sottomano_toml_config::Config;
+use tokio::time::sleep;
+
+use self::session_action_indicator::session_action_indicator;
+pub use self::session_action_indicator::{
+    ActionAvailability, ActionPermission, SessionActionIndicator, SessionActionMessage,
+    session_action_icon,
+};
 
 mod session_action_indicator;
 
-pub use self::session_action_indicator::{
-    ActionAvailability, SessionActionIndicator, SessionActionMessage, session_action_icon,
-};
+const PRESS_SETTLE_DELAY: Duration = Duration::from_millis(600);
 
 #[derive(Clone, Copy)]
 pub struct PowerMenuReadings<'parent> {
@@ -45,19 +51,28 @@ pub struct PowerMenuReadings<'parent> {
 }
 
 impl PowerMenuReadings<'_> {
-    pub fn family_availabilities(
-        self,
-        family: ActionFamily,
-    ) -> impl Iterator<Item = ActionAvailability> {
-        self.permissions
-            .allowed
+    #[must_use]
+    pub fn availability(self, action: SessionAction) -> ActionAvailability {
+        ActionAvailability {
+            action,
+            permission: self
+                .permissions
+                .allowed
+                .iter()
+                .find(|allowed| allowed.action == action)
+                .map_or(ActionPermission::Withheld, |allowed| {
+                    ActionPermission::Allowed(allowed.authorisation)
+                }),
+            idle: self.idle_chain.scheduled(action),
+        }
+    }
+
+    pub fn allowed_actions(self, family: ActionFamily) -> impl Iterator<Item = ActionAvailability> {
+        family
+            .actions()
             .iter()
-            .filter(move |allowed| family.actions().contains(&allowed.action))
-            .map(move |allowed| ActionAvailability {
-                action: allowed.action,
-                authorisation: allowed.authorisation,
-                idle: self.idle_chain.scheduled(allowed.action),
-            })
+            .map(move |action| self.availability(*action))
+            .filter(|availability| availability.permission != ActionPermission::Withheld)
     }
 }
 
@@ -79,19 +94,47 @@ fn family_icon(family: ActionFamily) -> IconGlyph {
 
 pub struct ActionFamilyGroup {
     pub family: ActionFamily,
-    pub indicators: Vec<SessionActionIndicator>,
+    pub indicators: ChildNodes<ActionFamilyGroup>,
     pub state: GroupState,
 }
 
 #[derive(Debug, Clone)]
 pub enum ActionFamilyMessage {
-    Indicator(SessionAction, SessionActionMessage),
+    Indicator(KeyedChildEvent<SessionAction, SessionActionMessage>),
     State(NodeStateMessage),
+}
+
+impl From<KeyedChildEvent<SessionAction, SessionActionMessage>> for ActionFamilyMessage {
+    fn from(event: KeyedChildEvent<SessionAction, SessionActionMessage>) -> Self {
+        ActionFamilyMessage::Indicator(event)
+    }
 }
 
 impl From<NodeStateMessage> for ActionFamilyMessage {
     fn from(message: NodeStateMessage) -> Self {
         ActionFamilyMessage::State(message)
+    }
+}
+
+impl Index<SessionAction> for ActionFamilyGroup {
+    type Output = ChildEntry<ActionFamilyGroup>;
+
+    fn index(&self, key: SessionAction) -> &Self::Output {
+        &self.indicators[key]
+    }
+}
+
+impl PanelNode for ActionFamilyGroup {
+    type ChildKey = SessionAction;
+    type Child = ChildEntry<ActionFamilyGroup>;
+    type ChildMessage = SessionActionMessage;
+    type ChildInput<'parent> = PowerMenuReadings<'parent>;
+    type Message = ActionFamilyMessage;
+}
+
+impl Display for ActionFamilyGroup {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(self.family.title())
     }
 }
 
@@ -101,52 +144,27 @@ impl From<ActionFamily> for ActionFamilyGroup {
             IndicatorGroupFamily::SessionPower,
             family.title(),
         ));
-        let indicators = family
-            .actions()
-            .iter()
-            .map(|&action| SessionActionIndicator {
-                action,
-                state: IndicatorState::from(state.row_key(&NodeName::fixed(action.verb()))),
-            })
-            .collect();
         Self {
             family,
-            indicators,
+            indicators: family.actions().iter().fold(
+                ChildNodes::default(),
+                |indicators, &action| {
+                    indicators.quiet(&state, action, session_action_indicator(action))
+                },
+            ),
             state,
         }
     }
 }
 
 impl ActionFamilyGroup {
-    #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(self.family.title())
-    }
-
-    fn listed_indicators<'node>(
-        &'node self,
-        readings: PowerMenuReadings<'node>,
-    ) -> impl Iterator<Item = ListedActionIndicator<'node>> {
-        readings
-            .family_availabilities(self.family)
-            .filter_map(|availability| {
-                self.indicators
-                    .iter()
-                    .find(|indicator| indicator.action == availability.action)
-                    .map(|indicator| ListedActionIndicator {
-                        indicator,
-                        availability,
-                    })
-            })
-    }
-
-    fn headline_view<'node>(
+    fn headline_value<'node>(
         &self,
         config: &'node Config,
         readings: PowerMenuReadings<'_>,
-    ) -> Element<'node, ActionFamilyMessage> {
-        let earliest = readings
-            .family_availabilities(self.family)
+    ) -> HeadlineValue<'node, ActionFamilyMessage> {
+        readings
+            .allowed_actions(self.family)
             .filter_map(|availability| match availability.idle {
                 ScheduledAfterIdle::After(idle_for) => Some(EarliestIdleAction {
                     action: availability.action,
@@ -154,19 +172,20 @@ impl ActionFamilyGroup {
                 }),
                 ScheduledAfterIdle::Disabled | ScheduledAfterIdle::Never => None,
             })
-            .min_by_key(|scheduled| scheduled.idle_for);
-        let Some(earliest) = earliest else {
-            return Space::new().into();
-        };
-        panel_text(
-            &config.theme.font,
-            format!(
-                "{} after {}",
-                earliest.action.verb(),
-                duration_text(earliest.idle_for, config.calendar.locale)
-            ),
-        )
-        .into()
+            .min_by_key(|scheduled| scheduled.idle_for)
+            .map_or(HeadlineValue::Absent, |earliest| {
+                HeadlineValue::Shown(
+                    panel_text(
+                        &config.theme.font,
+                        format!(
+                            "{} after {}",
+                            earliest.action,
+                            duration_text(earliest.idle_for, config.calendar.locale)
+                        ),
+                    )
+                    .into(),
+                )
+            })
     }
 
     #[must_use]
@@ -177,173 +196,65 @@ impl ActionFamilyGroup {
         layout: MenuRowLayout,
         readings: PowerMenuReadings<'node>,
     ) -> Vec<MenuItem<'node, ActionFamilyMessage>> {
-        self.listed_indicators(readings)
-            .map(|listed| {
-                let action = listed.indicator.action;
-                listed.indicator.state.menu_item(
-                    listed
-                        .indicator
-                        .view(
-                            config,
-                            clock,
-                            DrawPlacement::IndicatorRow(layout),
-                            listed.availability,
-                            &self.state,
-                        )
-                        .map(move |message| ActionFamilyMessage::Indicator(action, message)),
-                    &self.state,
-                )
-            })
-            .collect()
+        self.indicators
+            .menu_rows(readings, &self.state, config, clock, layout)
     }
 
-    fn forward_to_indicators(
-        &mut self,
-        message: &NodeStateMessage,
-        config: &Config,
+    #[must_use]
+    pub fn view<'node>(
+        &'node self,
+        config: &'node Config,
         clock: Clock,
-    ) -> NodeAction<ActionFamilyMessage> {
-        NodeAction::Batch(
-            self.indicators
-                .iter_mut()
-                .map(|indicator| {
-                    let action = indicator.action;
-                    indicator
-                        .update(
-                            SessionActionMessage::State(message.clone()),
-                            config,
-                            clock,
-                            &self.state,
-                        )
-                        .map(move |message| ActionFamilyMessage::Indicator(action, message))
-                })
-                .collect(),
+        placement: DrawPlacement,
+        readings: PowerMenuReadings<'node>,
+    ) -> Element<'node, ActionFamilyMessage> {
+        let icon = family_icon(self.family).view(config.theme.font.icon_size_px, text_color);
+        self.indicators.group_view(
+            GroupHeadline {
+                title: self.to_string(),
+                icon,
+                value: self.headline_value(config, readings),
+            },
+            readings,
+            &self.state,
+            config,
+            clock,
+            placement,
         )
     }
 
     #[must_use]
     pub fn card(
         &self,
+        row: &NodeName,
         config: &Config,
         clock: Clock,
-        indicator_name: &NodeName,
         readings: PowerMenuReadings<'_>,
-    ) -> Option<HoverCard> {
-        self.listed_indicators(readings)
-            .find(|listed| listed.indicator.name() == *indicator_name)
-            .map(|listed| {
-                listed
-                    .indicator
-                    .hover_card(config, clock, listed.availability, &self.state)
-            })
-    }
-}
-
-impl PanelNode for ActionFamilyGroup {
-    type Message = ActionFamilyMessage;
-    type FromParent<'parent> = PowerMenuReadings<'parent>;
-    type ParentState<'parent> = ();
-
-    fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        placement: DrawPlacement,
-        readings: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, ActionFamilyMessage> {
-        let icon_view =
-            || family_icon(self.family).view(config.theme.font.icon_size_px, text_color);
-        match placement {
-            DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| icon_view())
-                    .value(self.headline_view(config, readings))
-                    .toggles(self.state.toggles(config, [])),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => {
-                let pinned_group = match self.state.pin {
-                    PinState::Pinned => vec![
-                        PanelItem::new(icon_view())
-                            .value(self.headline_view(config, readings))
-                            .group_view(&self.state, config),
-                    ],
-                    PinState::Unpinned => Vec::new(),
-                };
-                Row::with_children(
-                    pinned_group.into_iter().chain(
-                        self.listed_indicators(readings)
-                            .filter(|listed| {
-                                listed.indicator.state.effective_pin(&self.state)
-                                    == PinState::Pinned
-                            })
-                            .map(|listed| {
-                                let action = listed.indicator.action;
-                                listed
-                                    .indicator
-                                    .view(
-                                        config,
-                                        clock,
-                                        placement,
-                                        listed.availability,
-                                        &self.state,
-                                    )
-                                    .map(move |message| {
-                                        ActionFamilyMessage::Indicator(action, message)
-                                    })
-                            }),
-                    ),
-                )
-                .align_y(Alignment::Center)
-                .into()
-            }
-            DrawPlacement::Handle(_) => icon_view(),
-        }
+    ) -> CardOffer {
+        self.indicators.named_card(row, readings, config, clock)
     }
 
-    fn update(
-        &mut self,
-        message: ActionFamilyMessage,
-        config: &Config,
-        clock: Clock,
-        _parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<ActionFamilyMessage> {
+    pub fn update(&mut self, message: ActionFamilyMessage) -> NodeAction<ActionFamilyMessage> {
         match message {
-            ActionFamilyMessage::Indicator(action, message) => {
-                let Some(indicator) = self
-                    .indicators
-                    .iter_mut()
-                    .find(|indicator| indicator.action == action)
-                else {
-                    return NodeAction::None;
-                };
-                indicator
-                    .update(message, config, clock, &self.state)
-                    .map(move |message| ActionFamilyMessage::Indicator(action, message))
-            }
-            ActionFamilyMessage::State(
-                message
-                @ (NodeStateMessage::Restore(_) | NodeStateMessage::BusConnectionChanged(_)),
-            ) => {
-                let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![
-                    restored,
-                    self.forward_to_indicators(&message, config, clock),
-                ])
-            }
+            ActionFamilyMessage::Indicator(KeyedChildEvent { key: action, event }) => match event {
+                ChildEvent::Node(SessionActionMessage::Pressed) => NodeAction::Batch(vec![
+                    NodeAction::Run(Task::perform(sleep(PRESS_SETTLE_DELAY), move |()| {
+                        ActionFamilyMessage::Indicator(KeyedChildEvent {
+                            key: action,
+                            event: ChildEvent::Node(SessionActionMessage::Settled),
+                        })
+                    })),
+                    NodeAction::Shell(ShellRequest::DismissMenu),
+                ]),
+                ChildEvent::Node(SessionActionMessage::Settled) => action.into(),
+                ChildEvent::State(message) => {
+                    self.indicators
+                        .child_state_changed(action, message, &self.state)
+                }
+            },
             ActionFamilyMessage::State(message) => {
-                let changed = self.state.update(message);
-                NodeAction::Batch(vec![
-                    changed,
-                    self.forward_to_indicators(&NodeStateMessage::GroupChanged, config, clock),
-                ])
+                self.indicators.state_changed(message, &mut self.state)
             }
         }
     }
-}
-
-struct ListedActionIndicator<'node> {
-    indicator: &'node SessionActionIndicator,
-    availability: ActionAvailability,
 }

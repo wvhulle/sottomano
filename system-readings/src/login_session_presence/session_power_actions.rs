@@ -1,4 +1,6 @@
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+use std::fmt::{Display, Formatter, Result as FmtResult};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum SessionAction {
     Lock,
     LockAllSessions,
@@ -19,7 +21,7 @@ pub enum SessionAction {
     RestartShell,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum ActionFamily {
     Locking,
     Sleeping,
@@ -72,29 +74,6 @@ impl ActionFamily {
 
 impl SessionAction {
     #[must_use]
-    pub fn verb(self) -> &'static str {
-        match self {
-            SessionAction::Lock => "Lock",
-            SessionAction::LockAllSessions => "Lock all sessions",
-            SessionAction::ScreenOff => "Screen off",
-            SessionAction::Sleep => "Sleep",
-            SessionAction::Suspend => "Suspend",
-            SessionAction::Hibernate => "Hibernate",
-            SessionAction::HybridSleep => "Hybrid sleep",
-            SessionAction::SuspendThenHibernate => "Suspend, then hibernate",
-            SessionAction::Reboot => "Reboot",
-            SessionAction::RebootToFirmwareSetup => "Reboot into firmware setup",
-            SessionAction::RebootToBootLoaderMenu => "Reboot into boot menu",
-            SessionAction::Halt => "Halt",
-            SessionAction::PowerOff => "Power off",
-            SessionAction::CancelScheduledShutdown => "Cancel scheduled shutdown",
-            SessionAction::LogOut => "Log out",
-            SessionAction::TerminateSession => "Terminate session",
-            SessionAction::RestartShell => "Restart shell",
-        }
-    }
-
-    #[must_use]
     pub fn mechanism(self) -> &'static str {
         match self {
             SessionAction::Lock => "logind LockSession",
@@ -115,5 +94,29 @@ impl SessionAction {
             SessionAction::TerminateSession => "logind TerminateSession",
             SessionAction::RestartShell => "systemctl --user restart sottomano",
         }
+    }
+}
+
+impl Display for SessionAction {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> FmtResult {
+        formatter.write_str(match self {
+            SessionAction::Lock => "Lock",
+            SessionAction::LockAllSessions => "Lock all sessions",
+            SessionAction::ScreenOff => "Screen off",
+            SessionAction::Sleep => "Sleep",
+            SessionAction::Suspend => "Suspend",
+            SessionAction::Hibernate => "Hibernate",
+            SessionAction::HybridSleep => "Hybrid sleep",
+            SessionAction::SuspendThenHibernate => "Suspend, then hibernate",
+            SessionAction::Reboot => "Reboot",
+            SessionAction::RebootToFirmwareSetup => "Reboot into firmware setup",
+            SessionAction::RebootToBootLoaderMenu => "Reboot into boot menu",
+            SessionAction::Halt => "Halt",
+            SessionAction::PowerOff => "Power off",
+            SessionAction::CancelScheduledShutdown => "Cancel scheduled shutdown",
+            SessionAction::LogOut => "Log out",
+            SessionAction::TerminateSession => "Terminate session",
+            SessionAction::RestartShell => "Restart shell",
+        })
     }
 }

@@ -1,4 +1,4 @@
-use sottomano_panel_nodes::group_indicators::node_tree::PanelNode;
+use sottomano_panel_nodes::group_indicators::node_tree::NodeGestures;
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     hover_cards::{
@@ -8,7 +8,10 @@ use sottomano_surfaces::{
 };
 use sottomano_toml_config::{Config, secrets::StoredSecret};
 
-use super::HomeAssistantGroup;
+use super::{HomeAssistantGroup, HomeAssistantMessage};
+
+const SETUP_SECTION_TITLE: &str = "Setup";
+const SERVER_SECTION_TITLE: &str = "Home Assistant";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SetupGap {
@@ -63,9 +66,14 @@ impl HomeAssistantGroup {
     #[must_use]
     pub fn server_card(&self, config: &Config, clock: Clock) -> HoverCard {
         if self.login(config).is_err() {
-            let setup_section =
-                Section::shell("Setup", &self.access_token, config, clock, setup_gaps_body);
-            return self.gestures(config, ()).hover_card([setup_section]);
+            let setup_section = Section::shell(
+                SETUP_SECTION_TITLE,
+                &self.access_token,
+                config,
+                clock,
+                setup_gaps_body,
+            );
+            return NodeGestures::<HomeAssistantMessage>::default().hover_card([setup_section]);
         }
         let connection_section = self.home.section(|home| {
             SectionBody::from(dictionary_table([LabeledValue::new(
@@ -73,8 +81,9 @@ impl HomeAssistantGroup {
                 home.areas.len().to_string(),
             )]))
         });
-        let server_section = Section::shell("Home Assistant", config, config, clock, server_body);
-        self.gestures(config, ())
+        let server_section =
+            Section::shell(SERVER_SECTION_TITLE, config, config, clock, server_body);
+        NodeGestures::<HomeAssistantMessage>::default()
             .hover_card([server_section, connection_section])
     }
 }

@@ -1,9 +1,13 @@
 use corredo::popovers::MenuRowLayout;
 use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, PanelNode,
+    CardOffer, CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, PanelNode,
 };
-use sottomano_surfaces::{background_runtime::clock::Clock, menu_handles::node_key::NodeKey};
+use sottomano_surfaces::{
+    background_runtime::clock::Clock,
+    hover_cards::{IndicatorKey, hover_card_body::shown_hover_card::HoverCard},
+    menu_handles::node_key::NodeKey,
+};
 use sottomano_toml_config::Config;
 
 use super::{HomeMenu, home_assistant_group::HomeAssistantMessage};
@@ -29,6 +33,14 @@ impl HomeMenu {
             .map(|group| group.map(HomeMenuMessage::HomeAssistant))
             .collect()
     }
+
+    #[must_use]
+    pub fn card(&self, key: &IndicatorKey, config: &Config, clock: Clock) -> Option<HoverCard> {
+        match self.home_assistant_group.card(key, config, clock) {
+            CardOffer::Card(hover_card) => Some(hover_card),
+            CardOffer::NoCard => None,
+        }
+    }
 }
 
 impl PanelNode for HomeMenu {
@@ -45,7 +57,7 @@ impl PanelNode for HomeMenu {
         _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, HomeMenuMessage> {
         self.home_assistant_group
-            .view(config, clock, placement, (), ())
+            .view(config, clock, placement)
             .map(HomeMenuMessage::HomeAssistant)
     }
 
@@ -61,7 +73,7 @@ impl PanelNode for HomeMenu {
             HomeMenuMessage::Shared(shared) => HomeAssistantMessage::State(shared),
         };
         self.home_assistant_group
-            .update(group_message, config, clock, ())
+            .update(group_message, config, clock)
             .map(HomeMenuMessage::HomeAssistant)
     }
 
@@ -71,7 +83,7 @@ impl PanelNode for HomeMenu {
         _parent_state: Self::ParentState<'_>,
     ) -> Subscription<HomeMenuMessage> {
         self.home_assistant_group
-            .subscription(config, ())
+            .subscription(config)
             .map(HomeMenuMessage::HomeAssistant)
     }
 }

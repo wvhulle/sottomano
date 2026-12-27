@@ -1,11 +1,16 @@
-use std::{borrow::Cow, rc::Rc};
+use std::{
+    collections::BTreeMap,
+    fmt::{Display, Formatter, Result as FmtResult},
+    rc::Rc,
+};
 
-use corredo::popovers::{MenuRow, MenuRowContent};
-use iced::{Element, Task, widget::Space};
+use corredo::{popovers::ControlledValue, press_actions::MouseGesture};
+use iced::{Alignment, Element, Task, widget::row};
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{
-        CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction,
-        NodeGesture, NodeGestures, NodeStateMessage, PanelItem, PanelNode,
+        ChildEvent, ChildState, GestureResponse, IndexedIndicator, IndicatorNode, IndicatorState,
+        NodeAction, PressStates, SectionNode,
+        press_states::{PressNode, PressOffer, PressResponse},
     },
     slider_control::{Action, ControlMessage, SliderShownIndicator},
     toggle_control::SwitchPosition,
@@ -14,22 +19,18 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::icon_glyph::IconGlyph,
     hover_cards::{
-        MouseGesture,
-        hover_card_body::{SectionBody, dictionary_table, shown_hover_card::HoverCard},
-        latest_source_value::LatestSourceValue,
+        hover_card_body::{SectionBody, dictionary_table},
         value_cells::LabeledValue,
     },
-    indicator_group_key::NodeName,
     shell_theme::{
-        engaged_looks::{glyph_looks, status_glyph},
-        menu_row_metrics::menu_metrics,
+        engaged_looks::status_glyph,
         status_look::{Activity, StatusLook},
         themed_text::panel_text,
     },
 };
 use sottomano_system_commands::home_assistant_services::EntityServiceCall;
 use sottomano_system_readings::home_assistant_entities::{
-    HomeEntity, LabelledHomeSource,
+    HomeEntity,
     entity_controls::{
         EntityControl, EntityPower, LevelPower, ReadingUnit, TriggerKind, entity_domain,
     },
@@ -37,14 +38,16 @@ use sottomano_system_readings::home_assistant_entities::{
 use sottomano_toml_config::Config;
 
 use super::{
+    area_group::{AreaGroup, AreaInput},
     entity_glyphs::entity_glyph,
     entity_level_slider::{EntitySlider, adopt_percent_scroll_step},
 };
 
+const ENTITY_SECTION_TITLE: &str = "Entity";
+
 pub struct EntityRow {
     pub entity: HomeEntity,
     pub slider: EntitySlider,
-    pub state: IndicatorState,
 }
 
 #[derive(Debug, Clone)]
@@ -52,60 +55,170 @@ pub enum EntityRowMessage {
     Pressed,
     Control(ControlMessage),
     Call(EntityServiceCall),
-    State(NodeStateMessage),
 }
 
-impl From<NodeStateMessage> for EntityRowMessage {
-    fn from(message: NodeStateMessage) -> Self {
-        EntityRowMessage::State(message)
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum EntitySection {
+    Entity,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum EntityPress {
+    DeviceOff,
+    DeviceOn,
+    CoverClosed,
+    CoverOpen,
+    AutomationDisabled,
+    AutomationEnabled,
+    Scene,
+    Script,
+    Button,
+    Level,
+}
+
+impl From<TriggerKind> for EntityPress {
+    fn from(trigger: TriggerKind) -> Self {
+        match trigger {
+            TriggerKind::Scene => EntityPress::Scene,
+            TriggerKind::Script => EntityPress::Script,
+            TriggerKind::Button => EntityPress::Button,
+        }
     }
 }
 
-fn press_does(entity: &HomeEntity, power: EntityPower) -> &'static str {
-    match (entity_domain(&entity.entity_id), power) {
-        ("cover", EntityPower::On) => "close",
-        ("cover", EntityPower::Off) => "open",
-        ("automation", EntityPower::On) => "disable the automation",
-        ("automation", EntityPower::Off) => "enable the automation",
-        (_, EntityPower::On) => "turn off",
-        (_, EntityPower::Off) => "turn on",
+fn offered_press(entity_row: &EntityRow, _input: AreaInput<'_>) -> PressOffer<EntityPress> {
+    let entity = &entity_row.entity;
+    match &entity.control {
+        EntityControl::Switch(power) => {
+            PressOffer::Offered(match (entity_domain(&entity.entity_id), power) {
+                ("cover", EntityPower::On) => EntityPress::CoverOpen,
+                ("cover", EntityPower::Off) => EntityPress::CoverClosed,
+                ("automation", EntityPower::On) => EntityPress::AutomationEnabled,
+                ("automation", EntityPower::Off) => EntityPress::AutomationDisabled,
+                (_, EntityPower::On) => EntityPress::DeviceOn,
+                (_, EntityPower::Off) => EntityPress::DeviceOff,
+            })
+        }
+        EntityControl::Trigger(trigger) => PressOffer::Offered((*trigger).into()),
+        EntityControl::Level { .. } => PressOffer::Offered(EntityPress::Level),
+        EntityControl::Reading(_) | EntityControl::Unavailable => PressOffer::Unoffered,
     }
 }
 
-fn trigger_does(trigger: TriggerKind) -> &'static str {
-    match trigger {
-        TriggerKind::Scene => "activate the scene",
-        TriggerKind::Script => "run the script",
-        TriggerKind::Button => "press the button",
-    }
+fn entity_press(
+    gesture: MouseGesture,
+    does: &'static str,
+    respond: PressResponse<EntityRow, EntityPress>,
+) -> Vec<PressNode<EntityRow, EntityPress>> {
+    vec![PressNode {
+        gesture,
+        does,
+        respond,
+    }]
 }
 
-impl EntityRow {
-    #[must_use]
-    pub fn created(entity: HomeEntity, state: IndicatorState) -> Self {
-        Self {
+fn entity_presses() -> BTreeMap<EntityPress, Vec<PressNode<EntityRow, EntityPress>>> {
+    let turns_on = |does| {
+        entity_press(
+            MouseGesture::LeftClick,
+            does,
+            |_node, _press, _input, _config| GestureResponse::Switches {
+                position: SwitchPosition::Off,
+                message: EntityRowMessage::Pressed,
+            },
+        )
+    };
+    let turns_off = |does| {
+        entity_press(
+            MouseGesture::LeftClick,
+            does,
+            |_node, _press, _input, _config| GestureResponse::Switches {
+                position: SwitchPosition::On,
+                message: EntityRowMessage::Pressed,
+            },
+        )
+    };
+    let triggers = |does| {
+        entity_press(
+            MouseGesture::LeftClick,
+            does,
+            |_node, _press, _input, _config| GestureResponse::Sends(EntityRowMessage::Pressed),
+        )
+    };
+    BTreeMap::from([
+        (EntityPress::DeviceOff, turns_on("turn on")),
+        (EntityPress::DeviceOn, turns_off("turn off")),
+        (EntityPress::CoverClosed, turns_on("open")),
+        (EntityPress::CoverOpen, turns_off("close")),
+        (
+            EntityPress::AutomationDisabled,
+            turns_on("enable the automation"),
+        ),
+        (
+            EntityPress::AutomationEnabled,
+            turns_off("disable the automation"),
+        ),
+        (EntityPress::Scene, triggers("activate the scene")),
+        (EntityPress::Script, triggers("run the script")),
+        (EntityPress::Button, triggers("press the button")),
+        (
+            EntityPress::Level,
+            entity_press(
+                MouseGesture::Scroll,
+                "change the level",
+                |_node, _press, _input, _config| {
+                    GestureResponse::Scrolls(Rc::new(|delta| {
+                        EntityRowMessage::Control(ControlMessage::Scroll(delta))
+                    }))
+                },
+            ),
+        ),
+    ])
+}
+
+pub fn entity_indicator(
+    entity: HomeEntity,
+) -> IndexedIndicator<EntityRow, EntitySection, EntityPress> {
+    IndexedIndicator {
+        node: EntityRow {
             slider: EntitySlider::built(
                 &entity.friendly_name,
                 entity_glyph(&entity),
                 &entity.control,
             ),
             entity,
-            state,
-        }
-    }
-
-    #[must_use]
-    pub fn adopt(self, entity: HomeEntity) -> Self {
-        Self {
-            slider: self.slider.followed(
-                &entity.friendly_name,
-                entity_glyph(&entity),
-                &self.entity.control,
-                &entity.control,
+        },
+        sections: BTreeMap::from([(
+            EntitySection::Entity,
+            SectionNode::<EntityRow>::listed(
+                ENTITY_SECTION_TITLE,
+                |node, input, _config, _clock| {
+                    input.home.section(|_labelled_home| node.entity_body())
+                },
             ),
-            entity,
-            state: self.state,
-        }
+        )]),
+        press_states: PressStates {
+            current: offered_press,
+            presses: entity_presses(),
+        },
+    }
+}
+
+impl EntityRow {
+    fn entity_body(&self) -> SectionBody {
+        let level_entry = match &self.slider {
+            EntitySlider::Level(slider) => vec![LabeledValue::new("Level", slider.readout_cell())],
+            EntitySlider::Levelless => Vec::new(),
+        };
+        SectionBody::from(dictionary_table(
+            [
+                LabeledValue::new("Name", self.entity.friendly_name.as_str()),
+                LabeledValue::new("State", self.entity.state_text.as_str()),
+            ]
+            .into_iter()
+            .chain(level_entry)
+            .chain([LabeledValue::new("Entity", self.entity.entity_id.as_str())]),
+        ))
     }
 
     fn look(&self) -> StatusLook {
@@ -140,7 +253,57 @@ impl EntityRow {
         }
     }
 
-    fn icon_view<'node>(&self, config: &Config) -> Element<'node, EntityRowMessage> {
+    fn requested_call(
+        &mut self,
+        message: EntityRowMessage,
+        config: &Config,
+    ) -> Option<EntityServiceCall> {
+        match message {
+            EntityRowMessage::Call(_) => None,
+            EntityRowMessage::Pressed => match &self.entity.control {
+                EntityControl::Switch(_) => Some(EntityServiceCall::Toggle),
+                EntityControl::Trigger(trigger) => Some(EntityServiceCall::Trigger(*trigger)),
+                EntityControl::Level { .. }
+                | EntityControl::Reading(_)
+                | EntityControl::Unavailable => None,
+            },
+            EntityRowMessage::Control(control_message) => {
+                let EntitySlider::Level(slider) = &mut self.slider else {
+                    return None;
+                };
+                let EntityControl::Level { setting, .. } = &self.entity.control else {
+                    return None;
+                };
+                adopt_percent_scroll_step(slider, setting.kind, config.sliders.scroll_step);
+                match slider.update(control_message) {
+                    Action::Commit(value) => Some(EntityServiceCall::SetLevel {
+                        kind: setting.kind,
+                        value,
+                    }),
+                    Action::Right => Some(EntityServiceCall::Toggle),
+                    Action::Adjust(_) | Action::Opened | Action::None => None,
+                }
+            }
+        }
+    }
+}
+
+impl Display for EntityRow {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> FmtResult {
+        formatter.write_str(&self.entity.friendly_name)
+    }
+}
+
+impl IndicatorNode for EntityRow {
+    type Group = AreaGroup;
+
+    fn icon<'node>(
+        &'node self,
+        _input: AreaInput<'node>,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> Element<'node, EntityRowMessage> {
         status_glyph(
             IconGlyph::from(entity_glyph(&self.entity)),
             self.look(),
@@ -148,19 +311,31 @@ impl EntityRow {
         )
     }
 
-    fn value_view<'node>(&'node self, config: &'node Config) -> Element<'node, EntityRowMessage> {
+    fn value<'node>(
+        &'node self,
+        _input: AreaInput<'node>,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> ControlledValue<'node, EntityRowMessage> {
         match (&self.slider, &self.entity.control) {
-            (EntitySlider::Level(slider), _) => {
-                slider.menu_view(config).map(EntityRowMessage::Control)
-            }
-            (EntitySlider::Levelless, EntityControl::Trigger(_)) => Space::new().into(),
-            (EntitySlider::Levelless, _) => {
-                panel_text(&config.theme.font, self.value_text()).into()
-            }
+            (EntitySlider::Level(slider), _) => ControlledValue::Uncontrolled(
+                slider.menu_view(config).map(EntityRowMessage::Control),
+            ),
+            (EntitySlider::Levelless, EntityControl::Trigger(_)) => ControlledValue::Absent,
+            (EntitySlider::Levelless, _) => ControlledValue::Uncontrolled(
+                panel_text(&config.theme.font, self.value_text()).into(),
+            ),
         }
     }
 
-    fn panel_view<'node>(&'node self, config: &'node Config) -> Element<'node, EntityRowMessage> {
+    fn pinned_view<'node>(
+        &'node self,
+        input: AreaInput<'node>,
+        state: &IndicatorState,
+        config: &'node Config,
+        clock: Clock,
+    ) -> Element<'node, EntityRowMessage> {
         match &self.slider {
             EntitySlider::Level(slider) => slider
                 .view(
@@ -171,151 +346,49 @@ impl EntityRow {
                     },
                 )
                 .map(EntityRowMessage::Control),
-            EntitySlider::Levelless => self.icon_view(config),
+            EntitySlider::Levelless => row![
+                self.icon(input, state, config, clock),
+                panel_text(&config.theme.font, self.value_text())
+            ]
+            .spacing(config.theme.spacing.item_gap)
+            .align_y(Alignment::Center)
+            .into(),
         }
-    }
-}
-
-impl PanelNode for EntityRow {
-    type Message = EntityRowMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<LabelledHomeSource>;
-    type ParentState<'parent> = &'parent GroupState;
-
-    fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        placement: DrawPlacement,
-        home: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, EntityRowMessage> {
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => self
-                .gestures(config, home)
-                .menu_row(MenuRow::new(
-                    MenuRowContent::new(self.entity.friendly_name.clone())
-                        .icon(glyph_looks(
-                            IconGlyph::from(entity_glyph(&self.entity)),
-                            self.look(),
-                            config.theme.font.icon_size_px,
-                        ))
-                        .value(self.value_view(config))
-                        .toggles(self.state.toggles(config)),
-                ))
-                .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => match &self.slider {
-                EntitySlider::Level(_) => {
-                    PanelItem::new(self.panel_view(config)).view(&self.state, parent_state, config)
-                }
-                EntitySlider::Levelless => PanelItem::new(self.icon_view(config))
-                    .value(panel_text(&config.theme.font, self.value_text()).into())
-                    .pressed_by(self.gestures(config, home))
-                    .view(&self.state, parent_state, config),
-            },
-            DrawPlacement::Handle(_) => self.panel_view(config),
-        }
-    }
-
-    fn gestures<'node>(
-        &'node self,
-        _config: &'node Config,
-        _from_parent: Self::FromParent<'node>,
-    ) -> NodeGestures<'node, EntityRowMessage> {
-        let press = |does: &'static str, response| NodeGesture {
-            gesture: MouseGesture::LeftClick,
-            does: Cow::Borrowed(does),
-            response,
-        };
-        let gestures = match &self.entity.control {
-            EntityControl::Switch(power) => vec![press(
-                press_does(&self.entity, *power),
-                GestureResponse::Switches {
-                    position: SwitchPosition::from(*power),
-                    message: EntityRowMessage::Pressed,
-                },
-            )],
-            EntityControl::Trigger(trigger) => vec![press(
-                trigger_does(*trigger),
-                GestureResponse::Sends(EntityRowMessage::Pressed),
-            )],
-            EntityControl::Level { .. } => vec![NodeGesture {
-                gesture: MouseGesture::Scroll,
-                does: Cow::Borrowed("change the level"),
-                response: GestureResponse::Scrolls(Rc::new(|delta| {
-                    EntityRowMessage::Control(ControlMessage::Scroll(delta))
-                })),
-            }],
-            EntityControl::Reading(_) | EntityControl::Unavailable => Vec::new(),
-        };
-        NodeGestures { gestures }
     }
 
     fn update(
         &mut self,
         message: EntityRowMessage,
+        _input: AreaInput<'_>,
+        _state: &mut ChildState,
         config: &Config,
         _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<EntityRowMessage> {
-        let requested_call = match message {
-            EntityRowMessage::State(message) => return self.state.update(message, parent_state),
-            EntityRowMessage::Call(_) => return NodeAction::None,
-            EntityRowMessage::Pressed => match &self.entity.control {
-                EntityControl::Switch(_) => EntityServiceCall::Toggle,
-                EntityControl::Trigger(trigger) => EntityServiceCall::Trigger(*trigger),
-                EntityControl::Level { .. }
-                | EntityControl::Reading(_)
-                | EntityControl::Unavailable => return NodeAction::None,
-            },
-            EntityRowMessage::Control(control_message) => {
-                let EntitySlider::Level(slider) = &mut self.slider else {
-                    return NodeAction::None;
-                };
-                let EntityControl::Level { setting, .. } = &self.entity.control else {
-                    return NodeAction::None;
-                };
-                adopt_percent_scroll_step(slider, setting.kind, config.sliders.scroll_step);
-                match slider.update(control_message) {
-                    Action::Commit(value) => EntityServiceCall::SetLevel {
-                        kind: setting.kind,
-                        value,
-                    },
-                    Action::Right => EntityServiceCall::Toggle,
-                    Action::Adjust(_) | Action::Opened | Action::None => return NodeAction::None,
-                }
-            }
-        };
-        NodeAction::Run(Task::done(EntityRowMessage::Call(requested_call)))
-    }
-}
-
-impl CardedNode for EntityRow {
-    fn name(&self) -> NodeName {
-        NodeName::Named(Cow::Owned(self.entity.entity_id.clone()))
+    ) -> NodeAction<ChildEvent<EntityRowMessage>> {
+        match self.requested_call(message, config) {
+            Some(service_call) => NodeAction::Run(Task::done(ChildEvent::Node(
+                EntityRowMessage::Call(service_call),
+            ))),
+            None => NodeAction::None,
+        }
     }
 
-    fn hover_card<'node>(
-        &'node self,
-        config: &'node Config,
+    fn reading_changed(
+        &mut self,
+        input: AreaInput<'_>,
+        _state: &mut ChildState,
+        _config: &Config,
         _clock: Clock,
-        home: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        let level_entry = match &self.slider {
-            EntitySlider::Level(slider) => vec![LabeledValue::new("Level", slider.readout_cell())],
-            EntitySlider::Levelless => Vec::new(),
+    ) -> NodeAction<ChildEvent<EntityRowMessage>> {
+        let Some(entity) = input.entity(&self.entity.entity_id) else {
+            return NodeAction::None;
         };
-        self.gestures(config, home)
-            .hover_card([home.titled_section("Entity", |_labelled_home| {
-                SectionBody::from(dictionary_table(
-                    [
-                        LabeledValue::new("Name", self.entity.friendly_name.as_str()),
-                        LabeledValue::new("State", self.entity.state_text.as_str()),
-                    ]
-                    .into_iter()
-                    .chain(level_entry)
-                    .chain([LabeledValue::new("Entity", self.entity.entity_id.as_str())]),
-                ))
-            })])
+        self.slider.follow(
+            &entity.friendly_name,
+            entity_glyph(entity),
+            &self.entity.control,
+            &entity.control,
+        );
+        self.entity = entity.clone();
+        NodeAction::None
     }
 }

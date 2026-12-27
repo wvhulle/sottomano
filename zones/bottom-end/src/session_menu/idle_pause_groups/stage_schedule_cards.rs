@@ -74,7 +74,7 @@ pub(super) fn schedule_body(
             counted_from,
         ],
         StageSchedule::AfterIdle { idle_for, performs } => {
-            let label = format!("{} at", performs.verb());
+            let label = format!("{performs} at");
             let fires_at = match chrono::Duration::from_std(idle_for) {
                 Ok(delay) => LabeledValue::new(
                     label,
