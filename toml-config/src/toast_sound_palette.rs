@@ -10,7 +10,7 @@ use crate::{
     sound_themes::{SoundTheme, SoundThemeError, SoundThemeSearch},
 };
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum UrgencyChime {
     Critical,
     Warning,
@@ -31,7 +31,7 @@ impl fmt::Display for UrgencyChime {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum SoundVariant {
     Urgency(UrgencyChime),
     Category(NotificationCategory),

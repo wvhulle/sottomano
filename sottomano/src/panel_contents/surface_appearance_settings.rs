@@ -9,7 +9,7 @@ impl PanelContents {
         let settings = &self.panel_menus.bottom_start.settings;
         HoverCardSurfaceStyle {
             tooltip: settings.tooltips_group.layer.appearance(),
-            menu: self.group_menus.layer.appearance(),
+            menu: self.group_menus.appearance_group.layer.appearance(),
             edge_clearance: PopupEdgeClearance::FlushAgainstEdge,
             float_offset_px: settings.panels_group.float_offset_px(),
         }

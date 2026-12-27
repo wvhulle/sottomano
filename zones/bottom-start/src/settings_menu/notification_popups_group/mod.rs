@@ -1,3 +1,8 @@
+use std::{
+    fmt::{self, Display, Formatter},
+    ops::Index,
+};
+
 use corredo::{
     popovers::{MenuItem, MenuRowLayout},
     theming::text_color,
@@ -6,16 +11,19 @@ use iced::Element;
 use sottomano_panel_nodes::{
     group_indicators::{
         node_tree::{
-            CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeOpening,
-            NodeStateMessage, PanelNode,
+            CardOffer, ChildEntry, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline,
+            GroupState, HeadlineValue, KeyedChildEvent, NodeAction, NodeGestures, NodeOpening,
+            NodeStateMessage, Presence, panel_node::PanelNode,
         },
-        toggle_control::SwitchPresses,
+        toggle_control::{SwitchPosition, SwitchPresses},
     },
-    layer_appearance_controls::{AppearanceMessage, LayerAppearanceControls},
+    layer_appearance_controls::{
+        AppearanceMessage, LayerAppearanceControls, layer_indicators::layer_indicators,
+    },
     menu_update::ShellRequest,
-    setting_rows::{
-        SettingOrigin, pinned_view,
-        setting_switch_row::{SettingSwitchRow, SwitchRowFromParent, SwitchRowMessage},
+    setting_indicators::{
+        SettingMessage,
+        setting_switch::{SettingSwitch, SwitchReading},
     },
 };
 use sottomano_shell_themes::layer_appearance::ShellLayer;
@@ -26,44 +34,34 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::hover_card_body::shown_hover_card::HoverCard,
     indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
+    indicator_keys::notification_popup_indicators::NotificationPopupIndicatorKey,
     notification_toasts::toast_messages::{NotificationMessage, ToastPreferenceMessage},
 };
 use sottomano_toml_config::Config;
 
-use crate::settings_menu::settings_group_row::{settings_group_row, settings_panel_strip};
-
-const TOAST_LAYOUT_NAME: &str = "Toast spatial layout";
-
-fn toast_layout_glyph(toast_arrangement: ToastArrangement) -> Phosphor {
-    match toast_arrangement {
-        ToastArrangement::BesideSender => Phosphor::TextAlignCenter(Weight::Regular),
-        ToastArrangement::ScreenCorner => Phosphor::TextAlignRight(Weight::Regular),
-    }
-}
-
 #[derive(Debug, Clone)]
 pub enum NotificationPopupsMessage {
-    ToastLayout(SwitchRowMessage),
     Appearance(AppearanceMessage),
+    Indicator(KeyedChildEvent<NotificationPopupIndicatorKey, SettingMessage>),
     State(NodeStateMessage),
 }
 
-impl From<NodeStateMessage> for NotificationPopupsMessage {
-    fn from(message: NodeStateMessage) -> Self {
-        NotificationPopupsMessage::State(message)
-    }
+#[derive(Clone, Copy)]
+pub struct NotificationPopupsInput<'parent> {
+    pub layer: &'parent LayerAppearanceControls,
+    pub toast_arrangement: ToastArrangement,
 }
 
-#[derive(Clone, Copy)]
-pub struct NotificationPopupsFromParent {
-    pub toast_arrangement: ToastArrangement,
+impl<'parent> From<NotificationPopupsInput<'parent>> for &'parent LayerAppearanceControls {
+    fn from(input: NotificationPopupsInput<'parent>) -> Self {
+        input.layer
+    }
 }
 
 pub struct NotificationPopupsGroup {
     pub layer: LayerAppearanceControls,
-    pub toast_layout: SettingSwitchRow<ToastArrangement>,
+    pub indicators: ChildNodes<NotificationPopupsGroup>,
     pub state: GroupState,
 }
 
@@ -72,28 +70,80 @@ impl Default for NotificationPopupsGroup {
         let state = GroupState::from(IndicatorGroupKey::sole(
             IndicatorGroupFamily::NotificationPopups,
         ));
+        let indicators =
+            layer_indicators::<NotificationPopupsGroup>(&state, |_input| Presence::Listed).quiet(
+                &state,
+                NotificationPopupIndicatorKey::ToastLayout,
+                SettingSwitch::<NotificationPopupsGroup>::new(
+                    NotificationPopupIndicatorKey::ToastLayout.title(),
+                    |position| match position {
+                        SwitchPosition::On => Phosphor::TextAlignCenter(Weight::Regular),
+                        SwitchPosition::Off => Phosphor::TextAlignRight(Weight::Regular),
+                    },
+                    SwitchPresses {
+                        turning_on: "show notifications beside the window that sent them",
+                        turning_off: "show notifications in the screen corner",
+                    },
+                    |input| SwitchReading::from(SwitchPosition::from(input.toast_arrangement)),
+                ),
+            );
         Self {
-            layer: LayerAppearanceControls::new(ShellLayer::Notifications, &state),
-            toast_layout: SettingSwitchRow {
-                name: TOAST_LAYOUT_NAME,
-                glyph: toast_layout_glyph,
-                presses: SwitchPresses {
-                    turning_on: "show notifications beside the window that sent them",
-                    turning_off: "show notifications in the screen corner",
-                },
-                state: IndicatorState::from(state.row_key(&NodeName::fixed(TOAST_LAYOUT_NAME))),
-            },
+            layer: LayerAppearanceControls::from(ShellLayer::Notifications),
+            indicators,
             state,
         }
     }
 }
 
+impl From<KeyedChildEvent<NotificationPopupIndicatorKey, SettingMessage>>
+    for NotificationPopupsMessage
+{
+    fn from(event: KeyedChildEvent<NotificationPopupIndicatorKey, SettingMessage>) -> Self {
+        NotificationPopupsMessage::Indicator(event)
+    }
+}
+
+impl From<NodeStateMessage> for NotificationPopupsMessage {
+    fn from(message: NodeStateMessage) -> Self {
+        NotificationPopupsMessage::State(message)
+    }
+}
+
+impl Index<NotificationPopupIndicatorKey> for NotificationPopupsGroup {
+    type Output = ChildEntry<NotificationPopupsGroup>;
+
+    fn index(&self, key: NotificationPopupIndicatorKey) -> &Self::Output {
+        &self.indicators[key]
+    }
+}
+
+impl PanelNode for NotificationPopupsGroup {
+    type ChildKey = NotificationPopupIndicatorKey;
+    type Child = ChildEntry<NotificationPopupsGroup>;
+    type ChildMessage = SettingMessage;
+    type ChildInput<'parent> = NotificationPopupsInput<'parent>;
+    type Message = NotificationPopupsMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = NotificationPopupIndicatorKey> {
+        self.indicators.entries.keys().copied()
+    }
+}
+
+impl Display for NotificationPopupsGroup {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(IndicatorGroupFamily::NotificationPopups.title())
+    }
+}
+
 impl NotificationPopupsGroup {
-    #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(IndicatorGroupFamily::NotificationPopups.title())
+    const fn input(&self, toast_arrangement: ToastArrangement) -> NotificationPopupsInput<'_> {
+        NotificationPopupsInput {
+            layer: &self.layer,
+            toast_arrangement,
+        }
     }
 
+    #[must_use]
     pub fn rows_view<'node>(
         &'node self,
         config: &'node Config,
@@ -101,26 +151,37 @@ impl NotificationPopupsGroup {
         layout: MenuRowLayout,
         toast_arrangement: ToastArrangement,
     ) -> Vec<MenuItem<'node, NotificationPopupsMessage>> {
-        self.layer
-            .rows_view(config, clock, layout, &self.state)
-            .into_iter()
-            .map(|row| row.map(NotificationPopupsMessage::Appearance))
-            .chain([self.toast_layout.state.menu_item(
-                self.toast_layout
-                    .view(
-                        config,
-                        clock,
-                        DrawPlacement::IndicatorRow(layout),
-                        SwitchRowFromParent {
-                            setting: toast_arrangement,
-                            origin: SettingOrigin::Unthemed,
-                        },
-                        &self.state,
-                    )
-                    .map(NotificationPopupsMessage::ToastLayout),
-                &self.state,
-            )])
-            .collect()
+        self.indicators.menu_rows(
+            self.input(toast_arrangement),
+            &self.state,
+            config,
+            clock,
+            layout,
+        )
+    }
+
+    #[must_use]
+    pub fn view<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        placement: DrawPlacement,
+        toast_arrangement: ToastArrangement,
+    ) -> Element<'node, NotificationPopupsMessage> {
+        self.indicators.group_view(
+            GroupHeadline {
+                title: self.to_string(),
+                icon: IconGlyph::from(Phosphor::Stack(Weight::Regular))
+                    .view(config.theme.font.icon_size_px, text_color),
+                value: HeadlineValue::Absent,
+                gestures: NodeGestures::default(),
+            },
+            self.input(toast_arrangement),
+            &self.state,
+            config,
+            clock,
+            placement,
+        )
     }
 
     #[must_use]
@@ -128,153 +189,54 @@ impl NotificationPopupsGroup {
         &self,
         row: &NodeName,
         config: &Config,
-        toast_arrangement: ToastArrangement,
         clock: Clock,
-    ) -> Option<HoverCard> {
-        match self.layer.card(row, config, clock, &self.state) {
-            Some(card) => Some(card),
-            None if *row == self.toast_layout.name() => Some(self.toast_layout.hover_card(
-                config,
-                clock,
-                SwitchRowFromParent {
-                    setting: toast_arrangement,
-                    origin: SettingOrigin::Unthemed,
-                },
-                &self.state,
-            )),
-            None => None,
-        }
+        toast_arrangement: ToastArrangement,
+    ) -> CardOffer {
+        self.indicators
+            .named_card(row, self.input(toast_arrangement), config, clock)
     }
 
-    fn forward_to_rows(
+    fn change_setting(
         &mut self,
-        message: &NodeStateMessage,
-        config: &Config,
-        clock: Clock,
+        key: NotificationPopupIndicatorKey,
+        message: SettingMessage,
     ) -> NodeAction<NotificationPopupsMessage> {
-        NodeAction::Batch(vec![
-            self.layer
-                .forward_to_rows(message, config, clock, &self.state)
-                .map(NotificationPopupsMessage::Appearance),
-            self.toast_layout
-                .update(
-                    SwitchRowMessage::State(message.clone()),
-                    config,
-                    clock,
-                    &self.state,
-                )
-                .map(NotificationPopupsMessage::ToastLayout),
-        ])
-    }
-}
-
-impl NotificationPopupsGroup {
-    fn pinned_rows_view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        toast_arrangement: ToastArrangement,
-    ) -> Vec<Element<'node, NotificationPopupsMessage>> {
-        let place = DrawPlacement::PanelItem;
-        self.layer
-            .pinned_views(config, clock, &self.state)
-            .into_iter()
-            .map(|row| row.map(NotificationPopupsMessage::Appearance))
-            .chain(pinned_view(
-                self.toast_layout.state.effective_pin(&self.state),
-                || {
-                    self.toast_layout
-                        .view(
-                            config,
-                            clock,
-                            place,
-                            SwitchRowFromParent {
-                                setting: toast_arrangement,
-                                origin: SettingOrigin::Unthemed,
-                            },
-                            &self.state,
-                        )
-                        .map(NotificationPopupsMessage::ToastLayout)
-                },
-            ))
-            .collect()
-    }
-}
-
-impl PanelNode for NotificationPopupsGroup {
-    type Message = NotificationPopupsMessage;
-    type FromParent<'parent> = NotificationPopupsFromParent;
-    type ParentState<'parent> = ();
-
-    fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, NotificationPopupsMessage> {
-        match placement {
-            DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => {
-                settings_group_row(
-                    config,
-                    layout,
-                    &self.name(),
-                    Phosphor::Stack(Weight::Regular).into(),
-                    self.state.toggles(config, []),
-                )
-            }
-            DrawPlacement::PanelItem => settings_panel_strip(
-                config,
-                Phosphor::Stack(Weight::Regular).into(),
-                &self.state,
-                self.pinned_rows_view(config, clock, from_parent.toast_arrangement),
-            ),
-            DrawPlacement::Handle(_) => IconGlyph::from(Phosphor::Stack(Weight::Regular))
-                .view(config.theme.font.icon_size_px, text_color),
+        match key {
+            NotificationPopupIndicatorKey::Layer(layer_key) => self
+                .layer
+                .update(layer_key, message)
+                .map(NotificationPopupsMessage::Indicator),
+            NotificationPopupIndicatorKey::ToastLayout => match message {
+                SettingMessage::Pressed => NodeAction::Shell(ShellRequest::Notification(
+                    NotificationMessage::Preference(ToastPreferenceMessage::ToggleToastArrangement),
+                )),
+                SettingMessage::ResetToTheme | SettingMessage::Controlled(_) => NodeAction::None,
+            },
         }
     }
 
-    fn update(
+    pub fn update(
         &mut self,
         message: NotificationPopupsMessage,
-        config: &Config,
-        clock: Clock,
-        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<NotificationPopupsMessage> {
         match message {
-            NotificationPopupsMessage::ToastLayout(SwitchRowMessage::Pressed) => {
-                NodeAction::Shell(ShellRequest::Notification(NotificationMessage::Preference(
-                    ToastPreferenceMessage::ToggleToastArrangement,
-                )))
+            NotificationPopupsMessage::Appearance(message) => {
+                self.layer.adopt(message);
+                NodeAction::None
             }
-            NotificationPopupsMessage::ToastLayout(message) => self
-                .toast_layout
-                .update(message, config, clock, &self.state)
-                .map(NotificationPopupsMessage::ToastLayout),
-            NotificationPopupsMessage::Appearance(appearance) => self
-                .layer
-                .update(appearance, config, clock, &self.state)
-                .map(NotificationPopupsMessage::Appearance),
-            NotificationPopupsMessage::State(
-                message
-                @ (NodeStateMessage::Restore(_) | NodeStateMessage::BusConnectionChanged(_)),
-            ) => {
-                let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![
-                    restored,
-                    self.forward_to_rows(&message, config, clock),
-                ])
-            }
+            NotificationPopupsMessage::Indicator(KeyedChildEvent { key, event }) => match event {
+                ChildEvent::Node(message) => self.change_setting(key, message),
+                ChildEvent::State(message) => {
+                    self.indicators
+                        .child_state_changed(key, message, &self.state)
+                }
+            },
             NotificationPopupsMessage::State(message) => {
-                let changed = self.state.update(message);
+                let changed = self.indicators.state_changed(message, &mut self.state);
                 if self.state.opening() == NodeOpening::Closed {
                     self.layer.close();
                 }
-                NodeAction::Batch(vec![
-                    changed,
-                    self.forward_to_rows(&NodeStateMessage::GroupChanged, config, clock),
-                ])
+                changed
             }
         }
     }

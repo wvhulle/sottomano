@@ -6,7 +6,6 @@ pub mod notification_popups_group;
 pub mod notification_sounds_group;
 pub mod panels_group;
 pub mod screen_edge_group;
-pub mod settings_group_row;
 pub mod sidebar_settings_group;
 pub mod theme_group;
 pub mod tooltips_group;
@@ -14,7 +13,7 @@ pub mod window_list_settings_group;
 pub mod windows_group;
 
 use iced::Element;
-use sottomano_panel_nodes::group_indicators::node_tree::{DrawPlacement, PanelNode};
+use sottomano_panel_nodes::group_indicators::node_tree::{CardOffer, DrawPlacement};
 use sottomano_shell_themes::theme_overrides::{LayerOverrides, ShellOverrides};
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -30,9 +29,7 @@ use sottomano_toml_config::Config;
 use self::{
     launcher_settings_group::LauncherSettingsGroup,
     menu_routing::SettingsMenuMessage,
-    notification_popups_group::{
-        NotificationPopupsFromParent, NotificationPopupsGroup, ToastArrangement,
-    },
+    notification_popups_group::{NotificationPopupsGroup, ToastArrangement},
     notification_sounds_group::NotificationSoundsGroup,
     panels_group::PanelsGroup,
     screen_edge_group::ScreenEdgeGroup,
@@ -69,7 +66,7 @@ impl SettingsMenu {
             urgency_sounds_group: NotificationSoundsGroup::urgency_chimes(),
             category_sounds_group: NotificationSoundsGroup::categories(),
             tooltips_group: TooltipsGroup::default(),
-            windows_group: WindowsGroup::new(compositor_rules),
+            windows_group: WindowsGroup::from(compositor_rules),
             screen_edge_group: ScreenEdgeGroup::default(),
             launcher_settings_group: LauncherSettingsGroup::default(),
         }
@@ -84,45 +81,37 @@ impl SettingsMenu {
     ) -> Vec<Element<'node, SettingsMenuMessage>> {
         vec![
             self.theme_group
-                .view(config, clock, place, self.theme_input(&input), ())
+                .view(config, clock, place, self.theme_input(&input))
                 .map(SettingsMenuMessage::Theme),
             self.panels_group
-                .view(config, clock, place, (), ())
+                .view(config, clock, place)
                 .map(SettingsMenuMessage::Panels),
             self.sidebar_settings_group
-                .view(config, clock, place, input.workspace_switcher, ())
+                .view(config, clock, place, input.workspace_switcher)
                 .map(SettingsMenuMessage::SidebarSettings),
             self.tooltips_group
-                .view(config, clock, place, (), ())
+                .view(config, clock, place)
                 .map(SettingsMenuMessage::Tooltips),
             self.notification_popups_group
-                .view(
-                    config,
-                    clock,
-                    place,
-                    NotificationPopupsFromParent {
-                        toast_arrangement: input.toast_arrangement,
-                    },
-                    (),
-                )
+                .view(config, clock, place, input.toast_arrangement)
                 .map(SettingsMenuMessage::NotificationPopups),
             self.screen_edge_group
-                .view(config, clock, place, (), ())
+                .view(config, clock, place)
                 .map(SettingsMenuMessage::ScreenEdge),
             self.windows_group
-                .view(config, clock, place, (), ())
+                .view(config, clock, place)
                 .map(SettingsMenuMessage::Windows),
             self.window_list_settings_group
-                .view(config, clock, place, input.window_list, ())
+                .view(config, clock, place, input.window_list)
                 .map(SettingsMenuMessage::WindowListSettings),
             self.launcher_settings_group
-                .view(config, clock, place, (), ())
+                .view(config, clock, place)
                 .map(SettingsMenuMessage::LauncherSettings),
             self.urgency_sounds_group
-                .view(config, clock, place, (), ())
+                .view(config, clock, place)
                 .map(SettingsMenuMessage::UrgencySounds),
             self.category_sounds_group
-                .view(config, clock, place, (), ())
+                .view(config, clock, place)
                 .map(SettingsMenuMessage::CategorySounds),
         ]
     }
@@ -136,23 +125,23 @@ impl SettingsMenu {
         input: SettingsMenuFromParent<'_>,
     ) -> Option<HoverCard> {
         let row = &NodeName::Named(key.name.clone());
-        match key.group.family {
+        let offer = match key.group.family {
             IndicatorGroupFamily::Theme => {
                 self.theme_group
-                    .card(row, config, self.theme_input(&input), clock)
+                    .card(row, config, clock, self.theme_input(&input))
             }
             IndicatorGroupFamily::Panels => self.panels_group.card(row, config, clock),
             IndicatorGroupFamily::WindowListSettings => {
                 self.window_list_settings_group
-                    .card(row, config, input.window_list, clock)
+                    .card(row, config, clock, input.window_list)
             }
             IndicatorGroupFamily::SidebarSettings => {
                 self.sidebar_settings_group
-                    .card(row, config, input.workspace_switcher, clock)
+                    .card(row, config, clock, input.workspace_switcher)
             }
             IndicatorGroupFamily::NotificationPopups => {
                 self.notification_popups_group
-                    .card(row, config, input.toast_arrangement, clock)
+                    .card(row, config, clock, input.toast_arrangement)
             }
             IndicatorGroupFamily::UrgencySounds => {
                 self.urgency_sounds_group.card(row, config, clock)
@@ -160,13 +149,17 @@ impl SettingsMenu {
             IndicatorGroupFamily::CategorySounds => {
                 self.category_sounds_group.card(row, config, clock)
             }
-            IndicatorGroupFamily::Tooltips => self.tooltips_group.card(config, clock, row),
-            IndicatorGroupFamily::Windows => self.windows_group.card(config, clock, row),
-            IndicatorGroupFamily::ScreenEdge => self.screen_edge_group.card(config, clock, row),
+            IndicatorGroupFamily::Tooltips => self.tooltips_group.card(row, config, clock),
+            IndicatorGroupFamily::Windows => self.windows_group.card(row, config, clock),
+            IndicatorGroupFamily::ScreenEdge => self.screen_edge_group.card(row, config, clock),
             IndicatorGroupFamily::LauncherSettings => {
                 self.launcher_settings_group.card(row, config, clock)
             }
-            _ => None,
+            _ => CardOffer::NoCard,
+        };
+        match offer {
+            CardOffer::Card(hover_card) => Some(hover_card),
+            CardOffer::NoCard => None,
         }
     }
 }
@@ -186,12 +179,12 @@ impl SettingsMenu {
             scheme: input.scheme,
             overrides: ShellOverrides {
                 panels: self.panels_group.layer.overrides,
-                panel_framing: self.panels_group.framing_overrides,
+                panel_framing: self.panels_group.framing_controls.framing_overrides,
                 sidebar: self.sidebar_settings_group.layer.overrides,
                 notifications: self.notification_popups_group.layer.overrides,
                 tooltips: self.tooltips_group.layer.overrides,
                 menus: input.menu_overrides,
-                screen_edge_shadow: self.screen_edge_group.overrides,
+                screen_edge_shadow: self.screen_edge_group.shadow_controls.overrides,
             },
         }
     }

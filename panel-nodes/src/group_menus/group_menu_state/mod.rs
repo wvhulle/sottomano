@@ -2,7 +2,6 @@ use std::time::{Duration, Instant};
 
 use corredo::popovers::{NestedMenuAction, NestedMenuPresentation};
 use iced::Task;
-use sottomano_shell_themes::layer_appearance::ShellLayer;
 pub use sottomano_surfaces::menu_handles::{
     group_menu_topic::GroupMenuTopic,
     menu_pins::{GroupMenuPin, PanelPin, PanelPinDuration},
@@ -12,7 +11,8 @@ use sottomano_surfaces::{
         background_work::logged_failure_task, clock::Clock, sqlite_singleton_flag,
     },
     hover_cards::IndicatorKey,
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
+    indicator_keys::menu_behaviour_indicators::MenuBehaviourIndicatorKey,
     menu_handles::node_key::NodeKey,
 };
 use sottomano_toml_config::Config;
@@ -20,12 +20,15 @@ use sottomano_toml_config::Config;
 use crate::{
     group_indicators::{
         group_expansion_state::{GroupExpansions, IndicatorGroupExpansionMessage},
-        node_tree::{GroupState, MenuFocus, NodeAction, NodeOpening, NodeStateMessage},
+        node_tree::{CardOffer, ChildEvent, KeyedChildEvent, MenuFocus, NodeAction, NodeOpening},
     },
     group_menus::{
-        group_menu_inspection::GroupMenuInspection, group_menu_presentation::EmptyGroupListing,
+        group_menu_inspection::GroupMenuInspection,
+        group_menu_presentation::EmptyGroupListing,
+        menu_appearance_group::{MenuAppearanceGroup, MenuAppearanceMessage},
+        menu_behaviour_group::{MenuBehaviour, MenuBehaviourGroup, MenuBehaviourMessage},
     },
-    layer_appearance_controls::{AppearanceMessage, LayerAppearanceControls},
+    setting_indicators::SettingMessage,
 };
 
 mod family_topics;
@@ -53,13 +56,10 @@ pub enum GroupMenuMessage {
         group: IndicatorGroupKey,
         expansion: IndicatorGroupExpansionMessage,
     },
-    Appearance(AppearanceMessage),
-    SettingsState(NodeStateMessage),
-    BehaviourState(NodeStateMessage),
+    MenuAppearance(MenuAppearanceMessage),
+    MenuBehaviour(MenuBehaviourMessage),
     PresentationLoaded(NestedMenuPresentation),
-    SwitchPresentation(NestedMenuPresentation),
     EmptyGroupListingLoaded(EmptyGroupListing),
-    ToggleEmptyGroupListing,
     Closed,
 }
 
@@ -116,9 +116,8 @@ struct RecentlyOpenMenu {
 }
 
 pub struct NodeStates {
-    pub settings_state: GroupState,
-    pub behaviour_state: GroupState,
-    pub layer: LayerAppearanceControls,
+    pub appearance_group: MenuAppearanceGroup,
+    pub behaviour_group: MenuBehaviourGroup,
     pub expansions: GroupExpansions,
     pub presentation: NestedMenuPresentation,
     pub empty_group_listing: EmptyGroupListing,
@@ -130,13 +129,9 @@ pub struct NodeStates {
 
 impl Default for NodeStates {
     fn default() -> Self {
-        let settings_state = GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::Menus));
         Self {
-            layer: LayerAppearanceControls::new(ShellLayer::Menus, &settings_state),
-            settings_state,
-            behaviour_state: GroupState::from(IndicatorGroupKey::sole(
-                IndicatorGroupFamily::GroupMenuBehaviour,
-            )),
+            appearance_group: MenuAppearanceGroup::default(),
+            behaviour_group: MenuBehaviourGroup::default(),
             expansions: GroupExpansions::default(),
             presentation: NestedMenuPresentation::default(),
             empty_group_listing: EmptyGroupListing::default(),
@@ -212,12 +207,7 @@ impl NodeStates {
         self.inspection.adopt(presentation);
     }
 
-    pub fn update(
-        &mut self,
-        message: GroupMenuMessage,
-        config: &Config,
-        clock: Clock,
-    ) -> NodeAction<GroupMenuMessage> {
+    pub fn update(&mut self, message: GroupMenuMessage) -> NodeAction<GroupMenuMessage> {
         match message {
             GroupMenuMessage::Menu { menu, action } => {
                 self.inspection.perform(menu, action);
@@ -227,39 +217,18 @@ impl NodeStates {
                 self.expansions.update(group, expansion);
                 NodeAction::None
             }
-            GroupMenuMessage::SettingsState(state_message) => self
-                .settings_state
-                .update(state_message)
-                .map(GroupMenuMessage::SettingsState),
-            GroupMenuMessage::BehaviourState(state_message) => self
-                .behaviour_state
-                .update(state_message)
-                .map(GroupMenuMessage::BehaviourState),
-            GroupMenuMessage::Appearance(appearance) => self
-                .layer
-                .update(appearance, config, clock, &self.settings_state)
-                .map(GroupMenuMessage::Appearance),
+            GroupMenuMessage::MenuAppearance(message) => self
+                .appearance_group
+                .update(message)
+                .map(GroupMenuMessage::MenuAppearance),
+            GroupMenuMessage::MenuBehaviour(message) => self.update_behaviour(message),
             GroupMenuMessage::PresentationLoaded(presentation) => {
                 self.adopt_presentation(presentation);
                 NodeAction::None
             }
-            GroupMenuMessage::SwitchPresentation(presentation) => {
-                self.adopt_presentation(presentation);
-                NodeAction::Run(logged_failure_task(
-                    "group menu presentation: save".to_owned(),
-                    sqlite_group_menu_presentation::save(presentation),
-                ))
-            }
             GroupMenuMessage::EmptyGroupListingLoaded(empty_group_listing) => {
                 self.empty_group_listing = empty_group_listing;
                 NodeAction::None
-            }
-            GroupMenuMessage::ToggleEmptyGroupListing => {
-                self.empty_group_listing = self.empty_group_listing.toggled();
-                NodeAction::Run(logged_failure_task(
-                    "group menu empty groups: save".to_owned(),
-                    sqlite_singleton_flag::save(self.empty_group_listing),
-                ))
             }
             GroupMenuMessage::InspectRow { menu, indicator } => {
                 self.inspection.inspect_row(menu, indicator);
@@ -274,6 +243,72 @@ impl NodeStates {
 }
 
 impl NodeStates {
+    #[must_use]
+    pub const fn behaviour(&self) -> MenuBehaviour {
+        MenuBehaviour {
+            presentation: self.presentation,
+            empty_group_listing: self.empty_group_listing,
+        }
+    }
+
+    #[must_use]
+    pub fn card(&self, key: &IndicatorKey, config: &Config, clock: Clock) -> CardOffer {
+        let row = &NodeName::Named(key.name.clone());
+        match key.group.family {
+            IndicatorGroupFamily::Menus => self.appearance_group.card(row, config, clock),
+            IndicatorGroupFamily::GroupMenuBehaviour => {
+                self.behaviour_group
+                    .card(row, config, clock, self.behaviour())
+            }
+            _ => CardOffer::NoCard,
+        }
+    }
+
+    fn update_behaviour(&mut self, message: MenuBehaviourMessage) -> NodeAction<GroupMenuMessage> {
+        let behaviour_group = &mut self.behaviour_group;
+        match message {
+            MenuBehaviourMessage::State(message) => behaviour_group
+                .indicators
+                .state_changed(message, &mut behaviour_group.state)
+                .map(GroupMenuMessage::MenuBehaviour),
+            MenuBehaviourMessage::Indicator(KeyedChildEvent { key, event }) => match event {
+                ChildEvent::State(message) => behaviour_group
+                    .indicators
+                    .child_state_changed(key, message, &behaviour_group.state)
+                    .map(GroupMenuMessage::MenuBehaviour),
+                ChildEvent::Node(SettingMessage::Pressed) => self.switch_behaviour(key),
+                ChildEvent::Node(SettingMessage::ResetToTheme | SettingMessage::Controlled(_)) => {
+                    NodeAction::None
+                }
+            },
+        }
+    }
+
+    fn switch_behaviour(&mut self, key: MenuBehaviourIndicatorKey) -> NodeAction<GroupMenuMessage> {
+        let presentation = match key {
+            MenuBehaviourIndicatorKey::AccordionMenus => self.presentation.with_layout_toggled(),
+            MenuBehaviourIndicatorKey::ClickToOpen => self.presentation.with_open_trigger_toggled(),
+            MenuBehaviourIndicatorKey::SubmenuConnector => {
+                self.presentation.with_submenu_connector_toggled()
+            }
+            MenuBehaviourIndicatorKey::KeepOneGroupOpen => {
+                self.presentation.with_open_limit_toggled()
+            }
+            MenuBehaviourIndicatorKey::ShowEmptyGroups => {
+                self.empty_group_listing = self.empty_group_listing.toggled();
+                return NodeAction::Run(logged_failure_task(
+                    "group menu empty groups: save".to_owned(),
+                    sqlite_singleton_flag::save(self.empty_group_listing),
+                ));
+            }
+        };
+        self.adopt_presentation(presentation);
+        NodeAction::Run(logged_failure_task(
+            "group menu presentation: save".to_owned(),
+            sqlite_group_menu_presentation::save(presentation),
+        ))
+    }
+
     #[must_use]
     pub fn focus(&self) -> MenuFocus {
         let ShownMenu::Open(topic) = self.shown_menu else {

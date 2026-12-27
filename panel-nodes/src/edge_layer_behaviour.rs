@@ -1,42 +1,8 @@
+pub use sottomano_surfaces::edge_resting_form::EdgeRestingForm;
 use sottomano_system_readings::sqlite_state_store::UnknownStoredName;
 use sottomano_toml_config::screen_edges::{PerEdge, Position};
 
 use crate::group_indicators::toggle_control::SwitchPosition;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum EdgeRestingForm {
-    #[default]
-    Shown,
-    Compact,
-    Hidden,
-}
-
-impl EdgeRestingForm {
-    #[must_use]
-    pub const fn stored_name(self) -> &'static str {
-        match self {
-            EdgeRestingForm::Shown => "shown",
-            EdgeRestingForm::Compact => "compact",
-            EdgeRestingForm::Hidden => "hidden",
-        }
-    }
-}
-
-impl TryFrom<String> for EdgeRestingForm {
-    type Error = UnknownStoredName;
-
-    fn try_from(stored: String) -> Result<Self, Self::Error> {
-        match stored.as_str() {
-            "shown" => Ok(EdgeRestingForm::Shown),
-            "compact" => Ok(EdgeRestingForm::Compact),
-            "hidden" => Ok(EdgeRestingForm::Hidden),
-            _ => Err(UnknownStoredName {
-                column: "edge resting form",
-                stored,
-            }),
-        }
-    }
-}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum WindowOverlap {

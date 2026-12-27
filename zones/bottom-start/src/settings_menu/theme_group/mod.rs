@@ -1,4 +1,7 @@
-mod shell_theme_indicator;
+use std::{
+    fmt::{self, Display, Formatter},
+    ops::Index,
+};
 
 use corredo::{
     popovers::{MenuItem, MenuRowLayout},
@@ -9,12 +12,12 @@ use sottomano_panel_nodes::{
     group_indicators::{
         indicator_controls::IndicatorPinning,
         node_tree::{
-            CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
-            PanelNode,
+            CardOffer, ChildEntry, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline,
+            GroupState, HeadlineValue, KeyedChildEvent, NodeAction, NodeGestures, NodeStateMessage,
+            panel_node::PanelNode,
         },
     },
     menu_update::ShellRequest,
-    setting_rows::pinned_view,
 };
 use sottomano_shell_themes::{
     shell_themes::{SHELL_THEMES, ShellTheme},
@@ -27,27 +30,21 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::hover_card_body::shown_hover_card::HoverCard,
     indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
 };
 use sottomano_system_readings::screen_brightness_color::solar_switch_schedule::ColorMode;
 use sottomano_toml_config::Config;
 
-use self::shell_theme_indicator::{ShellThemeFromParent, ShellThemeIndicator, ShellThemeMessage};
-use crate::settings_menu::settings_group_row::{settings_group_row, settings_panel_strip};
+use self::shell_theme_indicator::{ShellThemeIndicator, ThemePressed};
+
+mod shell_theme_indicator;
 
 #[derive(Debug, Clone)]
 pub enum ThemeGroupMessage {
-    Theme(ShellTheme, ShellThemeMessage),
     StoredLoaded(StoredTheme),
     Selected(ShellTheme),
+    Indicator(KeyedChildEvent<ShellTheme, ThemePressed>),
     State(NodeStateMessage),
-}
-
-impl From<NodeStateMessage> for ThemeGroupMessage {
-    fn from(message: NodeStateMessage) -> Self {
-        ThemeGroupMessage::State(message)
-    }
 }
 
 #[derive(Clone, Copy)]
@@ -56,29 +53,74 @@ pub struct ThemeGroupFromParent {
     pub overrides: ShellOverrides,
 }
 
+#[derive(Clone, Copy)]
+pub struct ShellThemeInput {
+    pub selected: ShellTheme,
+    pub scheme: ColorMode,
+    pub overrides: ShellOverrides,
+}
+
 pub struct ThemeGroup {
     pub selected: ShellTheme,
-    pub themes: Vec<ShellThemeIndicator>,
+    pub indicators: ChildNodes<ThemeGroup>,
     pub state: GroupState,
 }
 
 impl Default for ThemeGroup {
     fn default() -> Self {
         let state = GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::Theme));
+        let mut indicators = SHELL_THEMES
+            .into_iter()
+            .fold(ChildNodes::default(), |indicators, theme| {
+                indicators.quiet(&state, theme, ShellThemeIndicator::from(theme))
+            });
+        indicators
+            .entries
+            .values_mut()
+            .for_each(|entry| entry.state.indicator_mut().pinning = IndicatorPinning::Unpinnable);
         Self {
             selected: ShellTheme::default(),
-            themes: SHELL_THEMES
-                .into_iter()
-                .map(|theme| ShellThemeIndicator {
-                    theme,
-                    state: IndicatorState {
-                        pinning: IndicatorPinning::Unpinnable,
-                        ..IndicatorState::from(state.row_key(&NodeName::fixed(theme.name())))
-                    },
-                })
-                .collect(),
+            indicators,
             state,
         }
+    }
+}
+
+impl From<KeyedChildEvent<ShellTheme, ThemePressed>> for ThemeGroupMessage {
+    fn from(event: KeyedChildEvent<ShellTheme, ThemePressed>) -> Self {
+        ThemeGroupMessage::Indicator(event)
+    }
+}
+
+impl From<NodeStateMessage> for ThemeGroupMessage {
+    fn from(message: NodeStateMessage) -> Self {
+        ThemeGroupMessage::State(message)
+    }
+}
+
+impl Index<ShellTheme> for ThemeGroup {
+    type Output = ChildEntry<ThemeGroup>;
+
+    fn index(&self, key: ShellTheme) -> &Self::Output {
+        &self.indicators[key]
+    }
+}
+
+impl PanelNode for ThemeGroup {
+    type ChildKey = ShellTheme;
+    type Child = ChildEntry<ThemeGroup>;
+    type ChildMessage = ThemePressed;
+    type ChildInput<'parent> = ShellThemeInput;
+    type Message = ThemeGroupMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = ShellTheme> {
+        self.indicators.entries.keys().copied()
+    }
+}
+
+impl Display for ThemeGroup {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(IndicatorGroupFamily::Theme.title())
     }
 }
 
@@ -87,17 +129,12 @@ impl ThemeGroup {
         Task::perform(theme_store::load(), ThemeGroupMessage::StoredLoaded)
     }
 
-    fn indicator_input(&self, from_parent: ThemeGroupFromParent) -> ShellThemeFromParent {
-        ShellThemeFromParent {
+    const fn input(&self, from_parent: ThemeGroupFromParent) -> ShellThemeInput {
+        ShellThemeInput {
             selected: self.selected,
             scheme: from_parent.scheme,
             overrides: from_parent.overrides,
         }
-    }
-
-    #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(IndicatorGroupFamily::Theme.title())
     }
 
     #[must_use]
@@ -108,23 +145,32 @@ impl ThemeGroup {
         layout: MenuRowLayout,
         from_parent: ThemeGroupFromParent,
     ) -> Vec<MenuItem<'node, ThemeGroupMessage>> {
-        self.themes
-            .iter()
-            .map(|row| {
-                let theme = row.theme;
-                row.state.menu_item(
-                    row.view(
-                        config,
-                        clock,
-                        DrawPlacement::IndicatorRow(layout),
-                        self.indicator_input(from_parent),
-                        &self.state,
-                    )
-                    .map(move |message| ThemeGroupMessage::Theme(theme, message)),
-                    &self.state,
-                )
-            })
-            .collect()
+        self.indicators
+            .menu_rows(self.input(from_parent), &self.state, config, clock, layout)
+    }
+
+    #[must_use]
+    pub fn view<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        placement: DrawPlacement,
+        from_parent: ThemeGroupFromParent,
+    ) -> Element<'node, ThemeGroupMessage> {
+        self.indicators.group_view(
+            GroupHeadline {
+                title: self.to_string(),
+                icon: IconGlyph::from(Phosphor::Palette(Weight::Regular))
+                    .view(config.theme.font.icon_size_px, text_color),
+                value: HeadlineValue::Absent,
+                gestures: NodeGestures::default(),
+            },
+            self.input(from_parent),
+            &self.state,
+            config,
+            clock,
+            placement,
+        )
     }
 
     #[must_use]
@@ -132,117 +178,15 @@ impl ThemeGroup {
         &self,
         row: &NodeName,
         config: &Config,
-        from_parent: ThemeGroupFromParent,
-        clock: Clock,
-    ) -> Option<HoverCard> {
-        self.themes
-            .iter()
-            .find(|indicator| indicator.name() == *row)
-            .map(|indicator| {
-                indicator.hover_card(
-                    config,
-                    clock,
-                    self.indicator_input(from_parent),
-                    &self.state,
-                )
-            })
-    }
-
-    fn forward_to_rows(
-        &mut self,
-        message: &NodeStateMessage,
-        config: &Config,
-        clock: Clock,
-    ) -> NodeAction<ThemeGroupMessage> {
-        NodeAction::Batch(
-            self.themes
-                .iter_mut()
-                .map(|row| {
-                    let theme = row.theme;
-                    row.update(
-                        ShellThemeMessage::State(message.clone()),
-                        config,
-                        clock,
-                        &self.state,
-                    )
-                    .map(move |message| ThemeGroupMessage::Theme(theme, message))
-                })
-                .collect(),
-        )
-    }
-}
-
-impl ThemeGroup {
-    fn pinned_rows_view<'node>(
-        &'node self,
-        config: &'node Config,
         clock: Clock,
         from_parent: ThemeGroupFromParent,
-    ) -> Vec<Element<'node, ThemeGroupMessage>> {
-        self.themes
-            .iter()
-            .flat_map(|row| {
-                let theme = row.theme;
-                pinned_view(row.state.effective_pin(&self.state), || {
-                    row.view(
-                        config,
-                        clock,
-                        DrawPlacement::PanelItem,
-                        self.indicator_input(from_parent),
-                        &self.state,
-                    )
-                    .map(move |message| ThemeGroupMessage::Theme(theme, message))
-                })
-            })
-            .collect()
-    }
-}
-
-impl PanelNode for ThemeGroup {
-    type Message = ThemeGroupMessage;
-    type FromParent<'parent> = ThemeGroupFromParent;
-    type ParentState<'parent> = ();
-
-    fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, ThemeGroupMessage> {
-        match placement {
-            DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => {
-                settings_group_row(
-                    config,
-                    layout,
-                    &self.name(),
-                    Phosphor::Palette(Weight::Regular).into(),
-                    self.state.toggles(config, []),
-                )
-            }
-            DrawPlacement::PanelItem => settings_panel_strip(
-                config,
-                Phosphor::Palette(Weight::Regular).into(),
-                &self.state,
-                self.pinned_rows_view(config, clock, from_parent),
-            ),
-            DrawPlacement::Handle(_) => IconGlyph::from(Phosphor::Palette(Weight::Regular))
-                .view(config.theme.font.icon_size_px, text_color),
-        }
+    ) -> CardOffer {
+        self.indicators
+            .named_card(row, self.input(from_parent), config, clock)
     }
 
-    fn update(
-        &mut self,
-        message: ThemeGroupMessage,
-        config: &Config,
-        clock: Clock,
-        _parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<ThemeGroupMessage> {
+    pub fn update(&mut self, message: ThemeGroupMessage) -> NodeAction<ThemeGroupMessage> {
         match message {
-            ThemeGroupMessage::Theme(theme, ShellThemeMessage::Pressed) => {
-                NodeAction::Shell(ShellRequest::ChooseShellTheme(theme))
-            }
             ThemeGroupMessage::StoredLoaded(stored_theme) => {
                 NodeAction::Shell(ShellRequest::AdoptStoredTheme(stored_theme))
             }
@@ -250,29 +194,17 @@ impl PanelNode for ThemeGroup {
                 self.selected = theme;
                 NodeAction::None
             }
-            ThemeGroupMessage::Theme(theme, message) => {
-                let Some(row) = self.themes.iter_mut().find(|row| row.theme == theme) else {
-                    return NodeAction::None;
-                };
-                row.update(message, config, clock, &self.state)
-                    .map(move |message| ThemeGroupMessage::Theme(theme, message))
-            }
-            ThemeGroupMessage::State(
-                message
-                @ (NodeStateMessage::Restore(_) | NodeStateMessage::BusConnectionChanged(_)),
-            ) => {
-                let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![
-                    restored,
-                    self.forward_to_rows(&message, config, clock),
-                ])
-            }
+            ThemeGroupMessage::Indicator(KeyedChildEvent { key, event }) => match event {
+                ChildEvent::Node(ThemePressed) => {
+                    NodeAction::Shell(ShellRequest::ChooseShellTheme(key))
+                }
+                ChildEvent::State(message) => {
+                    self.indicators
+                        .child_state_changed(key, message, &self.state)
+                }
+            },
             ThemeGroupMessage::State(message) => {
-                let changed = self.state.update(message);
-                NodeAction::Batch(vec![
-                    changed,
-                    self.forward_to_rows(&NodeStateMessage::GroupChanged, config, clock),
-                ])
+                self.indicators.state_changed(message, &mut self.state)
             }
         }
     }

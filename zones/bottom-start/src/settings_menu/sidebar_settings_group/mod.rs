@@ -1,3 +1,8 @@
+use std::{
+    fmt::{self, Display, Formatter},
+    ops::Index,
+};
+
 use corredo::{
     popovers::{MenuItem, MenuRowLayout},
     theming::text_color,
@@ -6,16 +11,19 @@ use iced::Element;
 use sottomano_panel_nodes::{
     group_indicators::{
         node_tree::{
-            CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeOpening,
-            NodeStateMessage, PanelNode,
+            CardOffer, ChildEntry, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline,
+            GroupState, HeadlineValue, KeyedChildEvent, NodeAction, NodeGestures, NodeOpening,
+            NodeStateMessage, Presence, panel_node::PanelNode,
         },
-        toggle_control::SwitchPresses,
+        toggle_control::{SwitchPosition, SwitchPresses},
     },
-    layer_appearance_controls::{AppearanceMessage, LayerAppearanceControls},
+    layer_appearance_controls::{
+        AppearanceMessage, LayerAppearanceControls, layer_indicators::layer_indicators,
+    },
     menu_update::ShellRequest,
-    setting_rows::{
-        SettingOrigin, pinned_view,
-        setting_switch_row::{SettingSwitchRow, SwitchRowFromParent, SwitchRowMessage},
+    setting_indicators::{
+        SettingMessage,
+        setting_switch::{SettingSwitch, SwitchReading},
     },
 };
 use sottomano_shell_themes::layer_appearance::ShellLayer;
@@ -25,38 +33,36 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::hover_card_body::shown_hover_card::HoverCard,
     indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
-    workspace_switcher::{
-        empty_workspace_folding::EmptyWorkspaces,
-        switcher_state::{WorkspaceSwitcher, WorkspaceSwitcherMessage, WorkspacesPlacement},
+    indicator_keys::sidebar_setting_indicators::SidebarIndicatorKey,
+    workspace_switcher::switcher_state::{
+        WorkspaceSwitcher, WorkspaceSwitcherMessage, WorkspacesPlacement,
     },
 };
 use sottomano_toml_config::Config;
 
-use crate::settings_menu::settings_group_row::{settings_group_row, settings_panel_strip};
-
-const WORKSPACES_SIDEBAR_NAME: &str = "Workspaces sidebar";
-const AUTO_COLLAPSE_NAME: &str = "Auto-collapse unused workspaces";
-
 #[derive(Debug, Clone)]
 pub enum SidebarSettingsMessage {
-    WorkspacesSidebar(SwitchRowMessage),
-    AutoCollapse(SwitchRowMessage),
     Appearance(AppearanceMessage),
+    Indicator(KeyedChildEvent<SidebarIndicatorKey, SettingMessage>),
     State(NodeStateMessage),
 }
 
-impl From<NodeStateMessage> for SidebarSettingsMessage {
-    fn from(message: NodeStateMessage) -> Self {
-        SidebarSettingsMessage::State(message)
+#[derive(Clone, Copy)]
+pub struct SidebarSettingsInput<'parent> {
+    pub layer: &'parent LayerAppearanceControls,
+    pub workspace_switcher: &'parent WorkspaceSwitcher,
+}
+
+impl<'parent> From<SidebarSettingsInput<'parent>> for &'parent LayerAppearanceControls {
+    fn from(input: SidebarSettingsInput<'parent>) -> Self {
+        input.layer
     }
 }
 
 pub struct SidebarSettingsGroup {
     pub layer: LayerAppearanceControls,
-    pub workspaces_sidebar: SettingSwitchRow<WorkspacesPlacement>,
-    pub auto_collapse: SettingSwitchRow<EmptyWorkspaces>,
+    pub indicators: ChildNodes<SidebarSettingsGroup>,
     pub state: GroupState,
 }
 
@@ -65,89 +71,140 @@ impl Default for SidebarSettingsGroup {
         let state = GroupState::from(IndicatorGroupKey::sole(
             IndicatorGroupFamily::SidebarSettings,
         ));
-        let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
-        Self {
-            layer: LayerAppearanceControls::new(ShellLayer::Sidebar, &state),
-            workspaces_sidebar: SettingSwitchRow {
-                name: WORKSPACES_SIDEBAR_NAME,
-                glyph: |_| Phosphor::SidebarSimple(Weight::Regular),
-                presses: SwitchPresses {
+        let indicators = layer_indicators::<SidebarSettingsGroup>(&state, |input| {
+            match input.workspace_switcher.placement {
+                WorkspacesPlacement::Sidebar => Presence::Listed,
+                WorkspacesPlacement::BottomPanel => Presence::Unlisted,
+            }
+        })
+        .quiet(
+            &state,
+            SidebarIndicatorKey::WorkspacesSidebar,
+            SettingSwitch::<SidebarSettingsGroup>::new(
+                SidebarIndicatorKey::WorkspacesSidebar.title(),
+                |_position| Phosphor::SidebarSimple(Weight::Regular),
+                SwitchPresses {
                     turning_on: "move workspaces to a sidebar on the left edge",
                     turning_off: "move workspaces inline into the bottom panel",
                 },
-                state: row_state(WORKSPACES_SIDEBAR_NAME),
-            },
-            auto_collapse: SettingSwitchRow {
-                name: AUTO_COLLAPSE_NAME,
-                glyph: |_| Phosphor::CaretUp(Weight::Regular),
-                presses: SwitchPresses {
+                |input| {
+                    SwitchReading::from(SwitchPosition::from(input.workspace_switcher.placement))
+                },
+            ),
+        )
+        .quiet(
+            &state,
+            SidebarIndicatorKey::AutoCollapse,
+            SettingSwitch::<SidebarSettingsGroup>::new(
+                SidebarIndicatorKey::AutoCollapse.title(),
+                |_position| Phosphor::CaretUp(Weight::Regular),
+                SwitchPresses {
                     turning_on: "fold empty workspaces away while they are unused",
                     turning_off: "keep empty workspaces listed",
                 },
-                state: row_state(AUTO_COLLAPSE_NAME),
-            },
+                |input| {
+                    SwitchReading::from(SwitchPosition::from(
+                        input.workspace_switcher.empty_workspace_folding.mode,
+                    ))
+                },
+            ),
+        );
+        Self {
+            layer: LayerAppearanceControls::from(ShellLayer::Sidebar),
+            indicators,
             state,
         }
     }
 }
 
+impl From<KeyedChildEvent<SidebarIndicatorKey, SettingMessage>> for SidebarSettingsMessage {
+    fn from(event: KeyedChildEvent<SidebarIndicatorKey, SettingMessage>) -> Self {
+        SidebarSettingsMessage::Indicator(event)
+    }
+}
+
+impl From<NodeStateMessage> for SidebarSettingsMessage {
+    fn from(message: NodeStateMessage) -> Self {
+        SidebarSettingsMessage::State(message)
+    }
+}
+
+impl Index<SidebarIndicatorKey> for SidebarSettingsGroup {
+    type Output = ChildEntry<SidebarSettingsGroup>;
+
+    fn index(&self, key: SidebarIndicatorKey) -> &Self::Output {
+        &self.indicators[key]
+    }
+}
+
+impl PanelNode for SidebarSettingsGroup {
+    type ChildKey = SidebarIndicatorKey;
+    type Child = ChildEntry<SidebarSettingsGroup>;
+    type ChildMessage = SettingMessage;
+    type ChildInput<'parent> = SidebarSettingsInput<'parent>;
+    type Message = SidebarSettingsMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = SidebarIndicatorKey> {
+        self.indicators.entries.keys().copied()
+    }
+}
+
+impl Display for SidebarSettingsGroup {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(IndicatorGroupFamily::SidebarSettings.title())
+    }
+}
+
 impl SidebarSettingsGroup {
-    #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(IndicatorGroupFamily::SidebarSettings.title())
+    const fn input<'node>(
+        &'node self,
+        workspace_switcher: &'node WorkspaceSwitcher,
+    ) -> SidebarSettingsInput<'node> {
+        SidebarSettingsInput {
+            layer: &self.layer,
+            workspace_switcher,
+        }
     }
 
+    #[must_use]
     pub fn rows_view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
         layout: MenuRowLayout,
-        workspace_switcher: &WorkspaceSwitcher,
+        workspace_switcher: &'node WorkspaceSwitcher,
     ) -> Vec<MenuItem<'node, SidebarSettingsMessage>> {
-        let place = DrawPlacement::IndicatorRow(layout);
-        let layer_rows = match workspace_switcher.placement {
-            WorkspacesPlacement::Sidebar => {
-                self.layer.rows_view(config, clock, layout, &self.state)
-            }
-            WorkspacesPlacement::BottomPanel => Vec::new(),
-        };
-        [self.workspaces_sidebar.state.menu_item(
-            self.workspaces_sidebar
-                .view(
-                    config,
-                    clock,
-                    place,
-                    SwitchRowFromParent {
-                        setting: workspace_switcher.placement,
-                        origin: SettingOrigin::Unthemed,
-                    },
-                    &self.state,
-                )
-                .map(SidebarSettingsMessage::WorkspacesSidebar),
+        self.indicators.menu_rows(
+            self.input(workspace_switcher),
             &self.state,
-        )]
-        .into_iter()
-        .chain(
-            layer_rows
-                .into_iter()
-                .map(|row| row.map(SidebarSettingsMessage::Appearance)),
+            config,
+            clock,
+            layout,
         )
-        .chain([self.auto_collapse.state.menu_item(
-            self.auto_collapse
-                .view(
-                    config,
-                    clock,
-                    place,
-                    SwitchRowFromParent {
-                        setting: workspace_switcher.empty_workspace_folding.mode,
-                        origin: SettingOrigin::Unthemed,
-                    },
-                    &self.state,
-                )
-                .map(SidebarSettingsMessage::AutoCollapse),
+    }
+
+    #[must_use]
+    pub fn view<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        placement: DrawPlacement,
+        workspace_switcher: &'node WorkspaceSwitcher,
+    ) -> Element<'node, SidebarSettingsMessage> {
+        self.indicators.group_view(
+            GroupHeadline {
+                title: self.to_string(),
+                icon: IconGlyph::from(Phosphor::Sidebar(Weight::Regular))
+                    .view(config.theme.font.icon_size_px, text_color),
+                value: HeadlineValue::Absent,
+                gestures: NodeGestures::default(),
+            },
+            self.input(workspace_switcher),
             &self.state,
-        )])
-        .collect()
+            config,
+            clock,
+            placement,
+        )
     }
 
     #[must_use]
@@ -155,201 +212,56 @@ impl SidebarSettingsGroup {
         &self,
         row: &NodeName,
         config: &Config,
+        clock: Clock,
         workspace_switcher: &WorkspaceSwitcher,
-        clock: Clock,
-    ) -> Option<HoverCard> {
-        match self.layer.card(row, config, clock, &self.state) {
-            Some(card) => Some(card),
-            None if *row == self.workspaces_sidebar.name() => {
-                Some(self.workspaces_sidebar.hover_card(
-                    config,
-                    clock,
-                    SwitchRowFromParent {
-                        setting: workspace_switcher.placement,
-                        origin: SettingOrigin::Unthemed,
-                    },
-                    &self.state,
-                ))
-            }
-            None if *row == self.auto_collapse.name() => Some(self.auto_collapse.hover_card(
-                config,
-                clock,
-                SwitchRowFromParent {
-                    setting: workspace_switcher.empty_workspace_folding.mode,
-                    origin: SettingOrigin::Unthemed,
-                },
-                &self.state,
-            )),
-            None => None,
-        }
+    ) -> CardOffer {
+        self.indicators
+            .named_card(row, self.input(workspace_switcher), config, clock)
     }
 
-    fn forward_to_rows(
+    fn change_setting(
         &mut self,
-        message: &NodeStateMessage,
-        config: &Config,
-        clock: Clock,
+        key: SidebarIndicatorKey,
+        message: SettingMessage,
     ) -> NodeAction<SidebarSettingsMessage> {
-        NodeAction::Batch(vec![
-            self.layer
-                .forward_to_rows(message, config, clock, &self.state)
-                .map(SidebarSettingsMessage::Appearance),
-            self.workspaces_sidebar
-                .update(
-                    SwitchRowMessage::State(message.clone()),
-                    config,
-                    clock,
-                    &self.state,
-                )
-                .map(SidebarSettingsMessage::WorkspacesSidebar),
-            self.auto_collapse
-                .update(
-                    SwitchRowMessage::State(message.clone()),
-                    config,
-                    clock,
-                    &self.state,
-                )
-                .map(SidebarSettingsMessage::AutoCollapse),
-        ])
-    }
-}
-
-impl SidebarSettingsGroup {
-    fn pinned_rows_view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        workspace_switcher: &'node WorkspaceSwitcher,
-    ) -> Vec<Element<'node, SidebarSettingsMessage>> {
-        let place = DrawPlacement::PanelItem;
-        pinned_view(
-            self.workspaces_sidebar.state.effective_pin(&self.state),
-            || {
-                self.workspaces_sidebar
-                    .view(
-                        config,
-                        clock,
-                        place,
-                        SwitchRowFromParent {
-                            setting: workspace_switcher.placement,
-                            origin: SettingOrigin::Unthemed,
-                        },
-                        &self.state,
-                    )
-                    .map(SidebarSettingsMessage::WorkspacesSidebar)
-            },
-        )
-        .into_iter()
-        .chain(
-            match workspace_switcher.placement {
-                WorkspacesPlacement::Sidebar => self.layer.pinned_views(config, clock, &self.state),
-                WorkspacesPlacement::BottomPanel => Vec::new(),
+        let toggled = match key {
+            SidebarIndicatorKey::Layer(layer_key) => {
+                return self
+                    .layer
+                    .update(layer_key, message)
+                    .map(SidebarSettingsMessage::Indicator);
             }
-            .into_iter()
-            .map(|row| row.map(SidebarSettingsMessage::Appearance)),
-        )
-        .chain(pinned_view(
-            self.auto_collapse.state.effective_pin(&self.state),
-            || {
-                self.auto_collapse
-                    .view(
-                        config,
-                        clock,
-                        place,
-                        SwitchRowFromParent {
-                            setting: workspace_switcher.empty_workspace_folding.mode,
-                            origin: SettingOrigin::Unthemed,
-                        },
-                        &self.state,
-                    )
-                    .map(SidebarSettingsMessage::AutoCollapse)
-            },
-        ))
-        .collect()
-    }
-}
-
-impl PanelNode for SidebarSettingsGroup {
-    type Message = SidebarSettingsMessage;
-    type FromParent<'parent> = &'parent WorkspaceSwitcher;
-    type ParentState<'parent> = ();
-
-    fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, SidebarSettingsMessage> {
-        match placement {
-            DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => {
-                settings_group_row(
-                    config,
-                    layout,
-                    &self.name(),
-                    Phosphor::Sidebar(Weight::Regular).into(),
-                    self.state.toggles(config, []),
-                )
-            }
-            DrawPlacement::PanelItem => settings_panel_strip(
-                config,
-                Phosphor::Sidebar(Weight::Regular).into(),
-                &self.state,
-                self.pinned_rows_view(config, clock, from_parent),
-            ),
-            DrawPlacement::Handle(_) => IconGlyph::from(Phosphor::Sidebar(Weight::Regular))
-                .view(config.theme.font.icon_size_px, text_color),
+            SidebarIndicatorKey::WorkspacesSidebar => WorkspaceSwitcherMessage::TogglePlacement,
+            SidebarIndicatorKey::AutoCollapse => WorkspaceSwitcherMessage::ToggleEmptyWorkspaces,
+        };
+        match message {
+            SettingMessage::Pressed => NodeAction::Shell(ShellRequest::WorkspaceSwitcher(toggled)),
+            SettingMessage::ResetToTheme | SettingMessage::Controlled(_) => NodeAction::None,
         }
     }
 
-    fn update(
+    pub fn update(
         &mut self,
         message: SidebarSettingsMessage,
-        config: &Config,
-        clock: Clock,
-        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<SidebarSettingsMessage> {
         match message {
-            SidebarSettingsMessage::WorkspacesSidebar(SwitchRowMessage::Pressed) => {
-                NodeAction::Shell(ShellRequest::WorkspaceSwitcher(
-                    WorkspaceSwitcherMessage::TogglePlacement,
-                ))
+            SidebarSettingsMessage::Appearance(message) => {
+                self.layer.adopt(message);
+                NodeAction::None
             }
-            SidebarSettingsMessage::AutoCollapse(SwitchRowMessage::Pressed) => NodeAction::Shell(
-                ShellRequest::WorkspaceSwitcher(WorkspaceSwitcherMessage::ToggleEmptyWorkspaces),
-            ),
-            SidebarSettingsMessage::WorkspacesSidebar(message) => self
-                .workspaces_sidebar
-                .update(message, config, clock, &self.state)
-                .map(SidebarSettingsMessage::WorkspacesSidebar),
-            SidebarSettingsMessage::AutoCollapse(message) => self
-                .auto_collapse
-                .update(message, config, clock, &self.state)
-                .map(SidebarSettingsMessage::AutoCollapse),
-            SidebarSettingsMessage::Appearance(appearance) => self
-                .layer
-                .update(appearance, config, clock, &self.state)
-                .map(SidebarSettingsMessage::Appearance),
-            SidebarSettingsMessage::State(
-                message
-                @ (NodeStateMessage::Restore(_) | NodeStateMessage::BusConnectionChanged(_)),
-            ) => {
-                let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![
-                    restored,
-                    self.forward_to_rows(&message, config, clock),
-                ])
-            }
+            SidebarSettingsMessage::Indicator(KeyedChildEvent { key, event }) => match event {
+                ChildEvent::Node(message) => self.change_setting(key, message),
+                ChildEvent::State(message) => {
+                    self.indicators
+                        .child_state_changed(key, message, &self.state)
+                }
+            },
             SidebarSettingsMessage::State(message) => {
-                let changed = self.state.update(message);
+                let changed = self.indicators.state_changed(message, &mut self.state);
                 if self.state.opening() == NodeOpening::Closed {
                     self.layer.close();
                 }
-                NodeAction::Batch(vec![
-                    changed,
-                    self.forward_to_rows(&NodeStateMessage::GroupChanged, config, clock),
-                ])
+                changed
             }
         }
     }

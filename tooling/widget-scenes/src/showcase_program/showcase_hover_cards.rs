@@ -110,9 +110,7 @@ impl ShowcaseState {
 
     fn prepare_menu(&mut self, target: &HoverTarget) {
         if self.hover_card.menu.target() != Some(target) {
-            let _closed_menu =
-                self.group_menus
-                    .update(GroupMenuMessage::Closed, &self.config, self.clock);
+            let _closed_menu = self.group_menus.update(GroupMenuMessage::Closed);
         }
         self.dismiss_tooltip();
         self.schedule_hover_replies(target);
@@ -133,9 +131,7 @@ impl ShowcaseState {
     }
 
     pub(super) fn close_held_open_menu(&mut self) {
-        let _closed_menu =
-            self.group_menus
-                .update(GroupMenuMessage::Closed, &self.config, self.clock);
+        let _closed_menu = self.group_menus.update(GroupMenuMessage::Closed);
         self.dismiss_menu();
     }
 

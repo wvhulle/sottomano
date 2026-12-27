@@ -96,6 +96,7 @@ impl PanelContents {
             .bottom_start
             .settings
             .panels_group
+            .framing_controls
             .group_collapsing
             == GroupCollapsing::StayExpanded
         {
@@ -114,6 +115,6 @@ impl PanelContents {
                 group_menus.expansions.group_expansion(group) == ExpansionState::Collapsed
             })
             .filter(|group| group.family == IndicatorGroupFamily::Menus)
-            .for_each(|_group| group_menus.layer.close());
+            .for_each(|_group| group_menus.appearance_group.layer.close());
     }
 }

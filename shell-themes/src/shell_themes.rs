@@ -1,3 +1,5 @@
+use std::fmt::{self, Display, Formatter};
+
 use corredo::theming::{FrameBackground, FrameStyle, OutlineTracing, ShadowCasting};
 use diesel::{
     deserialize::{self, FromSql, FromSqlRow},
@@ -28,14 +30,22 @@ pub const SHELL_THEMES: [ShellTheme; 4] = [
     ShellTheme::Office,
 ];
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, AsExpression, FromSqlRow)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default, AsExpression, FromSqlRow,
+)]
 #[diesel(sql_type = Text)]
 pub enum ShellTheme {
     #[default]
     Clear,
-    Office,
     Frosted,
     FloatingGlass,
+    Office,
+}
+
+impl Display for ShellTheme {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(self.name())
+    }
 }
 
 struct SchemeLooks {

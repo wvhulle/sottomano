@@ -1,254 +1,95 @@
-pub mod sqlite_compositor_styling;
-pub mod styling_group_node;
-pub mod switch_heat_borders;
+use std::{
+    fmt::{self, Display, Formatter},
+    io,
+    ops::Index,
+};
 
-use std::io;
-
-use iced::Task;
+use corredo::{
+    popovers::{MenuItem, MenuRowLayout},
+    theming::text_color,
+};
+use iced::Element;
 use sottomano_compositor_model::{
     compositor_backend::CompositorFeatureSupport,
-    compositor_ids::WindowId,
-    compositor_requests::CompositorRequest,
     compositor_styling_model::{
-        AppWindowLayout, CompositorStyling, EdgeShadowLook, HeatLevelBorder, ModifierBindSupport,
-        ShellBlurDepth, StylingControl, WindowHeat,
+        CompositorStyling, CompositorStylingFacts, ModifierBindSupport, ShellBlurDepth,
+        StylingControl,
     },
-    compositor_window_state::CompositorWindowState,
 };
 use sottomano_panel_nodes::{
     group_indicators::{
-        node_tree::{GroupState, IndicatorState, NodeAction, NodeStateMessage},
-        slider_control::{ControlMessage, ControlWriteFailure, SliderControl},
-        toggle_control::SwitchPresses,
+        node_tree::{
+            CardOffer, ChildEntry, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
+            HeadlineValue, KeyedChildEvent, NodeGestures, NodeStateMessage, Presence, SectionNode,
+            panel_node::PanelNode,
+        },
+        slider_control::SliderControl,
+        toggle_control::{SwitchPosition, SwitchPresses},
     },
-    menu_update::ShellRequest,
-    setting_rows::{
-        setting_slider_row::{SettingSliderRow, SliderRowMessage},
-        setting_switch_row::{SettingSwitchRow, SwitchRowMessage},
+    setting_indicators::{
+        SettingMessage,
+        setting_slider::{SettingSlider, SliderReading},
+        setting_switch::{SettingSwitch, SwitchReading},
     },
 };
 use sottomano_surfaces::{
-    glyph_icons::phosphor::{Phosphor, Weight},
+    background_runtime::clock::Clock,
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+        simple_icons::SimpleIcon,
+    },
+    hover_cards::{
+        hover_card_body::{Section, dictionary_table},
+        value_cells::{LabeledValue, ValueCell},
+    },
     indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
+    indicator_keys::window_styling_indicators::WindowStylingIndicatorKey,
 };
-use sottomano_system_commands::compositor_rule_files::{
-    CompositorRulesFile, RulesSaveError, SaveStep,
-};
-use sottomano_system_readings::sqlite_state_store::StoreError;
-use sottomano_toml_config::Config;
+use sottomano_system_commands::compositor_rule_files::CompositorRulesFile;
+use sottomano_toml_config::{Config, severity::Severity};
 
-use crate::settings_menu::windows_group::switch_heat_borders::{
-    SwitchHeatBorders, SwitchHeatVisibility,
-};
+use self::switch_heat_borders::{SwitchHeatBorders, SwitchHeatVisibility};
 
-const XRAY_NAME: &str = "X-ray";
-const SWITCH_HEAT_NAME: &str = "Switch heat";
+mod compositor_rules_saving;
+pub mod sqlite_compositor_styling;
+pub mod switch_heat_borders;
+mod window_styling_update;
+
+const UNWRITTEN_RULES_TITLE: &str = "The compositor rules are not written";
 
 #[derive(Debug, Clone)]
 pub enum WindowsMessage {
-    CornerRadius(SliderRowMessage),
-    Gaps(SliderRowMessage),
-    Xray(SwitchRowMessage),
-    SwitchHeat(SwitchRowMessage),
     SwitchHeatLoaded(SwitchHeatVisibility),
     WindowTaggingProbed(CompositorFeatureSupport),
     ModifierBindSupportProbed(ModifierBindSupport),
     StylingLoaded(CompositorStyling),
     RulesRendered(Result<String, String>),
     RulesWritten(Result<(), io::ErrorKind>),
+    Indicator(KeyedChildEvent<WindowStylingIndicatorKey, SettingMessage>),
     State(NodeStateMessage),
 }
 
-impl From<NodeStateMessage> for WindowsMessage {
-    fn from(message: NodeStateMessage) -> Self {
-        WindowsMessage::State(message)
+fn compositor_glyph(facts: CompositorStylingFacts) -> IconGlyph {
+    match facts.display_name {
+        "niri" => SimpleIcon::niri.into(),
+        "sway" => SimpleIcon::Sway.into(),
+        "Hyprland" => SimpleIcon::Hyprland.into(),
+        _ => Phosphor::AppWindow(Weight::Regular).into(),
     }
 }
 
-#[derive(Debug, Clone, Copy)]
-pub(super) enum CommittedSlider {
-    CornerRadius(f32),
-    Gaps(f32),
-}
-
-impl CommittedSlider {
-    fn persisted(self, write_outcome: Result<(), ControlWriteFailure>) -> WindowsMessage {
-        match self {
-            Self::CornerRadius(value) => {
-                WindowsMessage::CornerRadius(SliderRowMessage::Control(ControlMessage::Persisted {
-                    value,
-                    write_outcome,
-                }))
-            }
-            Self::Gaps(value) => {
-                WindowsMessage::Gaps(SliderRowMessage::Control(ControlMessage::Persisted {
-                    value,
-                    write_outcome,
-                }))
-            }
-        }
-    }
-}
-
-fn report_unsaved_rules(save_error: &RulesSaveError) {
-    match save_error {
-        RulesSaveError::Rendering(_) => tracing::warn!(error = %save_error, "compositor rules"),
-        RulesSaveError::StylingNotLoaded => {
-            tracing::debug!(error = %save_error, "compositor rules");
-        }
-    }
-}
-
-fn written_outcome(written: Result<(), StoreError>) -> Result<(), ControlWriteFailure> {
-    written.map_err(|store_error| {
-        tracing::warn!(error = %store_error, "compositor styling not saved");
-        ControlWriteFailure::Rejected
-    })
-}
-
-fn followed_rules_save(saved: Result<SaveStep, RulesSaveError>) -> NodeAction<WindowsMessage> {
-    match saved {
-        Ok(SaveStep::StartWrite(rules_write)) => NodeAction::Run(Task::perform(
-            rules_write.run(),
-            WindowsMessage::RulesWritten,
-        )),
-        Ok(SaveStep::Render(rendering)) => {
-            NodeAction::Shell(ShellRequest::RenderCompositorRules(rendering))
-        }
-        Ok(SaveStep::WriteInFlight | SaveStep::NothingInFlight) => NodeAction::None,
-        Err(save_error) => {
-            report_unsaved_rules(&save_error);
-            NodeAction::None
-        }
-    }
-}
-
-pub struct WindowsGroup {
+pub struct WindowStylingControls {
     pub rules_file: CompositorRulesFile,
     pub blur_depth: ShellBlurDepth,
-    pub corner_radius: SettingSliderRow,
-    pub gaps: SettingSliderRow,
-    pub xray: SettingSwitchRow<ShellBlurDepth>,
-    pub switch_heat_row: SettingSwitchRow<SwitchHeatVisibility>,
-    pub(super) switch_heat: SwitchHeatBorders,
-    pub(super) window_tagging: CompositorFeatureSupport,
-    pub state: GroupState,
+    pub corner_radius: SliderControl,
+    pub gaps: SliderControl,
+    pub switch_heat: SwitchHeatBorders,
+    pub window_tagging: CompositorFeatureSupport,
 }
 
-impl WindowsGroup {
-    #[must_use]
-    pub fn new(rules_file: CompositorRulesFile) -> Self {
-        let defaults = CompositorStyling::default();
-        let state = GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::Windows));
-        let slider_row = |slider: SliderControl| SettingSliderRow {
-            state: IndicatorState::from(state.row_key(&NodeName::Named(slider.name.clone()))),
-            slider,
-        };
-        let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
-        let mut windows_group = Self {
-            rules_file,
-            blur_depth: defaults.blur_depth,
-            corner_radius: slider_row(
-                SliderControl::new(
-                    "Window corner radius",
-                    0.0..=24.0,
-                    Phosphor::FrameCorners(Weight::Regular),
-                )
-                .icon_only()
-                .readout(|value, _| format!("{} px", value.round())),
-            ),
-            gaps: slider_row(
-                SliderControl::new(
-                    "Window gaps",
-                    0.0..=48.0,
-                    Phosphor::Columns(Weight::Regular),
-                )
-                .icon_only()
-                .readout(|value, _| format!("{} px", value.round())),
-            ),
-            xray: SettingSwitchRow {
-                name: XRAY_NAME,
-                glyph: |_| Phosphor::Eye(Weight::Regular),
-                state: row_state(XRAY_NAME),
-                presses: SwitchPresses {
-                    turning_on: "blur only the wallpaper, hiding windows behind the shell",
-                    turning_off: "blur the windows behind the shell too",
-                },
-            },
-            switch_heat_row: SettingSwitchRow {
-                name: SWITCH_HEAT_NAME,
-                glyph: |_| Phosphor::Fire(Weight::Regular),
-                state: row_state(SWITCH_HEAT_NAME),
-                presses: SwitchPresses {
-                    turning_on: "tint each window's border warmer the more often you return to \
-                                 it, and ring the focused window",
-                    turning_off: "keep the compositor's own borders and focus ring",
-                },
-            },
-            switch_heat: SwitchHeatBorders::default(),
-            window_tagging: CompositorFeatureSupport::Missing,
-            state,
-        };
-        windows_group.adopt_styling(defaults);
-        windows_group
-    }
-
-    pub fn load(&self) -> Task<WindowsMessage> {
-        Task::batch([
-            SwitchHeatBorders::load(),
-            Task::perform(
-                sqlite_compositor_styling::load(),
-                WindowsMessage::StylingLoaded,
-            ),
-        ])
-    }
-
-    #[must_use]
-    pub fn app_window_layout(&self) -> AppWindowLayout {
-        AppWindowLayout {
-            window_corner_radius_px: self
-                .corner_radius
-                .slider
-                .expanding_slider
-                .synced_value
-                .reported_value(),
-            gaps_px: self
-                .gaps
-                .slider
-                .expanding_slider
-                .synced_value
-                .reported_value(),
-        }
-    }
-
-    #[must_use]
-    pub fn compositor_styling(&self) -> CompositorStyling {
-        CompositorStyling {
-            blur_depth: self.blur_depth,
-            layout: self.app_window_layout(),
-        }
-    }
-
-    fn requested_layout(&self) -> AppWindowLayout {
-        AppWindowLayout {
-            window_corner_radius_px: self
-                .corner_radius
-                .slider
-                .expanding_slider
-                .synced_value
-                .shown_value(),
-            gaps_px: self.gaps.slider.expanding_slider.synced_value.shown_value(),
-        }
-    }
-
-    fn requested_styling(&self) -> CompositorStyling {
-        CompositorStyling {
-            blur_depth: self.blur_depth,
-            layout: self.requested_layout(),
-        }
-    }
-
-    pub(super) fn control_support(&self, control: StylingControl) -> CompositorFeatureSupport {
+impl WindowStylingControls {
+    fn control_support(&self, control: StylingControl) -> CompositorFeatureSupport {
         match (
             control,
             self.rules_file.facts.control_support.support(control),
@@ -260,110 +101,208 @@ impl WindowsGroup {
         }
     }
 
-    pub fn reheat(
-        &mut self,
-        config: &Config,
-        edge_shadow_look: EdgeShadowLook,
-        compositor: &CompositorWindowState,
-        heat_level_borders: impl FnOnce() -> Vec<HeatLevelBorder>,
-        window_heat: impl Fn(WindowId) -> WindowHeat,
-    ) -> NodeAction<WindowsMessage> {
-        let styling = self.requested_styling();
-        let trigger_saved = self
-            .rules_file
-            .adopt_hint_trigger(styling, config.menus.hint_trigger);
-        let saved = self.switch_heat.reheat(
-            self.control_support(StylingControl::SwitchHeatBorders),
-            &mut self.rules_file,
-            styling,
-            &config.theme.palette,
-            edge_shadow_look,
-            heat_level_borders,
-        );
-        let retagged = match self.control_support(StylingControl::SwitchHeatBorders) {
-            CompositorFeatureSupport::Available => {
-                self.switch_heat.retag_windows(compositor, window_heat)
-            }
-            CompositorFeatureSupport::Missing => NodeAction::None,
+    fn control_presence(&self, control: StylingControl) -> Presence {
+        match self.control_support(control) {
+            CompositorFeatureSupport::Available => Presence::Listed,
+            CompositorFeatureSupport::Missing => Presence::Unlisted,
+        }
+    }
+}
+
+fn unwritten_rules<Indicator>() -> SectionNode<Indicator>
+where
+    Indicator: for<'parent> PanelNode<ChildInput<'parent> = &'parent WindowStylingControls>,
+{
+    SectionNode {
+        title: UNWRITTEN_RULES_TITLE,
+        presence: |_node, input| match input.rules_file.unwritable() {
+            Some(_unwritable) => Presence::Listed,
+            None => Presence::Unlisted,
+        },
+        draw: |_node, input, _config, _clock| {
+            Section::shell_table(
+                UNWRITTEN_RULES_TITLE,
+                dictionary_table(input.rules_file.unwritable().into_iter().map(|unwritable| {
+                    LabeledValue::new(
+                        ValueCell::Path(unwritable.path.to_path_buf()),
+                        unwritable.kind.to_string(),
+                    )
+                    .level(Severity::Critical)
+                })),
+            )
+        },
+    }
+}
+
+pub struct WindowsGroup {
+    pub styling_controls: WindowStylingControls,
+    pub indicators: ChildNodes<WindowsGroup>,
+    pub state: GroupState,
+}
+
+impl From<CompositorRulesFile> for WindowsGroup {
+    fn from(rules_file: CompositorRulesFile) -> Self {
+        let defaults = CompositorStyling::default();
+        let state = GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::Windows));
+        let indicators = ChildNodes::default()
+            .quiet(
+                &state,
+                WindowStylingIndicatorKey::CornerRadius,
+                SettingSlider::<WindowsGroup>::new(
+                    WindowStylingIndicatorKey::CornerRadius.title(),
+                    |_node, input| SliderReading::from(&input.corner_radius),
+                )
+                .failing(unwritten_rules())
+                .present_when(|input| input.control_presence(StylingControl::WindowCornerRadius)),
+            )
+            .quiet(
+                &state,
+                WindowStylingIndicatorKey::Gaps,
+                SettingSlider::<WindowsGroup>::new(
+                    WindowStylingIndicatorKey::Gaps.title(),
+                    |_node, input| SliderReading::from(&input.gaps),
+                )
+                .failing(unwritten_rules())
+                .present_when(|input| input.control_presence(StylingControl::WindowGaps)),
+            )
+            .quiet(
+                &state,
+                WindowStylingIndicatorKey::Xray,
+                SettingSwitch::<WindowsGroup>::new(
+                    WindowStylingIndicatorKey::Xray.title(),
+                    |_position| Phosphor::Eye(Weight::Regular),
+                    SwitchPresses {
+                        turning_on: "blur only the wallpaper, hiding windows behind the shell",
+                        turning_off: "blur the windows behind the shell too",
+                    },
+                    |input| SwitchReading::from(SwitchPosition::from(input.blur_depth)),
+                )
+                .failing(unwritten_rules())
+                .present_when(|input| input.control_presence(StylingControl::ShellBlurDepth)),
+            )
+            .quiet(
+                &state,
+                WindowStylingIndicatorKey::SwitchHeat,
+                SettingSwitch::<WindowsGroup>::new(
+                    WindowStylingIndicatorKey::SwitchHeat.title(),
+                    |_position| Phosphor::Fire(Weight::Regular),
+                    SwitchPresses {
+                        turning_on: "tint each window's border warmer the more often you return \
+                                     to it, and ring the focused window",
+                        turning_off: "keep the compositor's own borders and focus ring",
+                    },
+                    |input| {
+                        SwitchReading::from(SwitchPosition::from(input.switch_heat.heat_visibility))
+                    },
+                )
+                .failing(unwritten_rules())
+                .present_when(|input| input.control_presence(StylingControl::SwitchHeatBorders)),
+            );
+        let mut windows_group = Self {
+            styling_controls: WindowStylingControls {
+                rules_file,
+                blur_depth: defaults.blur_depth,
+                corner_radius: SliderControl::new(
+                    WindowStylingIndicatorKey::CornerRadius.title(),
+                    0.0..=24.0,
+                    Phosphor::FrameCorners(Weight::Regular),
+                )
+                .icon_only()
+                .readout(|value, _| format!("{} px", value.round())),
+                gaps: SliderControl::new(
+                    WindowStylingIndicatorKey::Gaps.title(),
+                    0.0..=48.0,
+                    Phosphor::Columns(Weight::Regular),
+                )
+                .icon_only()
+                .readout(|value, _| format!("{} px", value.round())),
+                switch_heat: SwitchHeatBorders::default(),
+                window_tagging: CompositorFeatureSupport::Missing,
+            },
+            indicators,
+            state,
         };
-        NodeAction::Batch(vec![
-            followed_rules_save(trigger_saved),
-            followed_rules_save(saved),
-            retagged,
-        ])
+        windows_group.adopt_styling(defaults);
+        windows_group
+    }
+}
+
+impl From<KeyedChildEvent<WindowStylingIndicatorKey, SettingMessage>> for WindowsMessage {
+    fn from(event: KeyedChildEvent<WindowStylingIndicatorKey, SettingMessage>) -> Self {
+        WindowsMessage::Indicator(event)
+    }
+}
+
+impl From<NodeStateMessage> for WindowsMessage {
+    fn from(message: NodeStateMessage) -> Self {
+        WindowsMessage::State(message)
+    }
+}
+
+impl Index<WindowStylingIndicatorKey> for WindowsGroup {
+    type Output = ChildEntry<WindowsGroup>;
+
+    fn index(&self, key: WindowStylingIndicatorKey) -> &Self::Output {
+        &self.indicators[key]
+    }
+}
+
+impl PanelNode for WindowsGroup {
+    type ChildKey = WindowStylingIndicatorKey;
+    type Child = ChildEntry<WindowsGroup>;
+    type ChildMessage = SettingMessage;
+    type ChildInput<'parent> = &'parent WindowStylingControls;
+    type Message = WindowsMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = WindowStylingIndicatorKey> {
+        self.indicators.entries.keys().copied()
+    }
+}
+
+impl Display for WindowsGroup {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(IndicatorGroupFamily::Windows.title())
+    }
+}
+
+impl WindowsGroup {
+    #[must_use]
+    pub fn rows_view<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        layout: MenuRowLayout,
+    ) -> Vec<MenuItem<'node, WindowsMessage>> {
+        self.indicators
+            .menu_rows(&self.styling_controls, &self.state, config, clock, layout)
     }
 
-    fn adopt_styling(&mut self, styling: CompositorStyling) {
-        self.blur_depth = styling.blur_depth;
-        self.corner_radius.slider.update(ControlMessage::Sample(
-            styling.layout.window_corner_radius_px,
-        ));
-        self.gaps
-            .slider
-            .update(ControlMessage::Sample(styling.layout.gaps_px));
+    #[must_use]
+    pub fn view<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        placement: DrawPlacement,
+    ) -> Element<'node, WindowsMessage> {
+        self.indicators.group_view(
+            GroupHeadline {
+                title: self.to_string(),
+                icon: compositor_glyph(self.styling_controls.rules_file.facts)
+                    .view(config.theme.font.icon_size_px, text_color),
+                value: HeadlineValue::Absent,
+                gestures: NodeGestures::default(),
+            },
+            &self.styling_controls,
+            &self.state,
+            config,
+            clock,
+            placement,
+        )
     }
 
-    pub(super) fn adopt_loaded_styling(
-        &mut self,
-        styling: CompositorStyling,
-    ) -> NodeAction<WindowsMessage> {
-        self.adopt_styling(styling);
-        let saved = self.rules_file.styling_loaded(styling);
-        followed_rules_save(saved)
-    }
-
-    pub(super) fn adopt_modifier_bind_support(
-        &mut self,
-        modifier_bind_support: ModifierBindSupport,
-    ) -> NodeAction<WindowsMessage> {
-        let saved = self
-            .rules_file
-            .adopt_modifier_bind_support(self.requested_styling(), modifier_bind_support);
-        followed_rules_save(saved)
-    }
-
-    pub(super) fn save_rules(&mut self) -> NodeAction<WindowsMessage> {
-        let saved = self.rules_file.save(self.requested_styling());
-        followed_rules_save(saved)
-    }
-
-    pub(super) fn adopt_rendered_rules(
-        &mut self,
-        rendered: Result<String, String>,
-    ) -> NodeAction<WindowsMessage> {
-        let saved = self.rules_file.adopt_rendered(rendered);
-        followed_rules_save(saved)
-    }
-
-    pub(super) fn persist_committed_slider(
-        &mut self,
-        committed: CommittedSlider,
-    ) -> NodeAction<WindowsMessage> {
-        let layout_saved = Task::perform(
-            sqlite_compositor_styling::save_layout(self.requested_layout()),
-            move |written| committed.persisted(written_outcome(written)),
-        );
-        NodeAction::Batch(vec![NodeAction::Run(layout_saved), self.save_rules()])
-    }
-
-    pub(super) fn finish_rules_write(
-        &mut self,
-        written: Result<(), io::ErrorKind>,
-    ) -> NodeAction<WindowsMessage> {
-        let reloaded = match written {
-            Ok(()) => NodeAction::Shell(ShellRequest::CompositorLogged(
-                CompositorRequest::ReloadConfig,
-            )),
-            Err(kind) => {
-                tracing::warn!(
-                    path = %self.rules_file.path.display(),
-                    error = %kind,
-                    "compositor rules not written"
-                );
-                NodeAction::None
-            }
-        };
-        let next_write = followed_rules_save(Ok(self.rules_file.finish_write(written)));
-        NodeAction::Batch(vec![reloaded, next_write])
+    #[must_use]
+    pub fn card(&self, row: &NodeName, config: &Config, clock: Clock) -> CardOffer {
+        self.indicators
+            .named_card(row, &self.styling_controls, config, clock)
     }
 }

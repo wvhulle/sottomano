@@ -238,11 +238,10 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             Task::none()
         };
         if self.hover_card.menu.target() != menu_target_before.as_ref() {
-            let _closed = self.panel_contents.group_menus.update(
-                GroupMenuMessage::Closed,
-                &self.config,
-                self.clock,
-            );
+            let _closed = self
+                .panel_contents
+                .group_menus
+                .update(GroupMenuMessage::Closed);
         }
         let hover_indicators = if self.hovered_indicator_target() == hovered_before {
             Task::none()

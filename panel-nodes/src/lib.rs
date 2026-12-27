@@ -8,4 +8,4 @@ pub mod layer_appearance_controls;
 pub mod menu_update;
 pub mod panel_layout;
 pub mod panel_zones;
-pub mod setting_rows;
+pub mod setting_indicators;

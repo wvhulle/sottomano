@@ -1,5 +1,6 @@
 pub mod background_runtime;
 pub mod desktop_panels;
+pub mod edge_resting_form;
 pub mod glyph_icons;
 pub mod hover_cards;
 pub mod icon_catalog;

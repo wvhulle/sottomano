@@ -120,7 +120,7 @@ impl ShowcaseState {
         if let GroupMenuMessage::InspectRow { indicator, .. } = &message {
             self.schedule_hover_replies(&HoverTarget::Node(NodeKey::Row(indicator.clone())));
         }
-        let _menu_action = self.group_menus.update(message, &self.config, self.clock);
+        let _menu_action = self.group_menus.update(message);
         self.group.interact(
             IndicatorGroupInteraction::PanelMenus(PanelMenusMessage::Shared(
                 NodeStateMessage::Focus(self.group_menus.focus()),

@@ -15,7 +15,10 @@ use sottomano_panel_menus::panel_menus::{
 };
 use sottomano_panel_nodes::{
     group_indicators::{app_window_focus::AppWindowFocus, node_tree::NodeAction},
-    group_menus::group_menu_state::{GroupMenuMessage, family_topic},
+    group_menus::{
+        group_menu_state::{GroupMenuMessage, family_topic},
+        menu_appearance_group::MenuAppearanceMessage,
+    },
     menu_update::ShellRequest,
 };
 use sottomano_shell_themes::{
@@ -50,7 +53,9 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
         let menus_adopted: Vec<_> = menu_layer_messages
             .into_iter()
             .map(|layer_message| {
-                self.update_group_menus(GroupMenuMessage::Appearance(layer_message))
+                self.update_group_menus(GroupMenuMessage::MenuAppearance(
+                    MenuAppearanceMessage::Appearance(layer_message),
+                ))
             })
             .collect();
         Task::batch([panel_menus_adopted, Task::batch(menus_adopted)])

@@ -209,11 +209,8 @@ impl ShowcaseState {
         ));
         let mut group_menus = NodeStates::default();
         if let GroupShown::InMenuPresented { presentation, .. } = &scene.shown {
-            let _unsaved_presentation = group_menus.update(
-                GroupMenuMessage::PresentationLoaded(*presentation),
-                config,
-                clock,
-            );
+            let _unsaved_presentation =
+                group_menus.update(GroupMenuMessage::PresentationLoaded(*presentation));
         }
         let state = ShowcaseState {
             scene,

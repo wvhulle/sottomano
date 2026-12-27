@@ -6,7 +6,7 @@ use sottomano_panel_menus::{
     panel_menus::menu_routing::PanelMenusMessage,
 };
 use sottomano_panel_nodes::{
-    group_indicators::node_tree::CascadeGroup,
+    group_indicators::node_tree::{CardOffer, CascadeGroup},
     group_menus::{
         group_menu_settings::GroupMenuSettingsPanel,
         group_menu_state::{GroupMenuTopic, family_topic},
@@ -98,7 +98,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                 .display
                 .dark_mode_group
                 .scheme(),
-            menu_overrides: contents.group_menus.layer.overrides,
+            menu_overrides: contents.group_menus.appearance_group.layer.overrides,
             workspace_switcher: &self.workspace_switcher,
             window_list: &contents.output_windows.window_list,
             toast_arrangement: self.notifications.settings.toast_arrangement,
@@ -329,12 +329,15 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                 &self.icon_catalog,
                 &self.window_placement,
             ),
-            GroupMenuTopic::Settings => {
-                menus
-                    .bottom_start
-                    .settings
-                    .card(key, config, clock, self.settings_input())
-            }
+            GroupMenuTopic::Settings => match contents.group_menus.card(key, config, clock) {
+                CardOffer::Card(hover_card) => Some(hover_card),
+                CardOffer::NoCard => {
+                    menus
+                        .bottom_start
+                        .settings
+                        .card(key, config, clock, self.settings_input())
+                }
+            },
             GroupMenuTopic::SessionPower => menus.top_end.session_power.card(
                 key,
                 config,

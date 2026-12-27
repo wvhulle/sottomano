@@ -189,7 +189,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
     pub(crate) fn menu_appearance(&self) -> MenuAppearance {
         let group_menus = &self.panel_contents.group_menus;
         MenuAppearance {
-            submenus: group_menus.layer.appearance(),
+            submenus: group_menus.appearance_group.layer.appearance(),
             side_cards: self
                 .panel_contents
                 .panel_menus

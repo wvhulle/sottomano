@@ -154,6 +154,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             .bottom_start
             .settings
             .panels_group
+            .framing_controls
             .group_collapsing
         {
             GroupCollapsing::StayExpanded => Task::none(),
@@ -180,10 +181,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
     pub(crate) fn update_group_menus(&mut self, message: GroupMenuMessage) -> Task<Message> {
         let group_menus = &self.panel_contents.group_menus;
         let expanded_before = group_menus.expansions.expanded.clone();
-        let action = self
-            .panel_contents
-            .group_menus
-            .update(message, &self.config, self.clock);
+        let action = self.panel_contents.group_menus.update(message);
         let task = group_menu_task(action);
         self.panel_contents.close_collapsed_groups(&expanded_before);
         task

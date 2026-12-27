@@ -2,7 +2,7 @@ use std::iter;
 
 use corredo::popovers::MenuRowLayout;
 use iced::{
-    Element, Subscription, Task,
+    Element, Task,
     widget::{Column, Row, Space},
 };
 use sottomano_panel_nodes::group_indicators::node_tree::{
@@ -14,7 +14,7 @@ use sottomano_toml_config::Config;
 use super::{
     SettingsMenu, SettingsMenuFromParent,
     launcher_settings_group::{LauncherSettingsGroup, LauncherSettingsMessage},
-    notification_popups_group::{NotificationPopupsFromParent, NotificationPopupsMessage},
+    notification_popups_group::NotificationPopupsMessage,
     notification_sounds_group::NotificationSoundsMessage,
     panels_group::{PanelsGroup, PanelsMessage},
     screen_edge_group::{ScreenEdgeGroup, ScreenEdgeMessage},
@@ -85,47 +85,47 @@ impl PanelNode for SettingsMenu {
         match message {
             SettingsMenuMessage::Theme(message) => self
                 .theme_group
-                .update(message, config, clock, ())
+                .update(message)
                 .map(SettingsMenuMessage::Theme),
             SettingsMenuMessage::Panels(message) => self
                 .panels_group
-                .update(message, config, clock, ())
+                .update(message)
                 .map(SettingsMenuMessage::Panels),
             SettingsMenuMessage::WindowListSettings(message) => self
                 .window_list_settings_group
-                .update(message, config, clock, ())
+                .update(message)
                 .map(SettingsMenuMessage::WindowListSettings),
             SettingsMenuMessage::SidebarSettings(message) => self
                 .sidebar_settings_group
-                .update(message, config, clock, ())
+                .update(message)
                 .map(SettingsMenuMessage::SidebarSettings),
             SettingsMenuMessage::NotificationPopups(message) => self
                 .notification_popups_group
-                .update(message, config, clock, ())
+                .update(message)
                 .map(SettingsMenuMessage::NotificationPopups),
             SettingsMenuMessage::UrgencySounds(message) => self
                 .urgency_sounds_group
-                .update(message, config, clock, ())
+                .update(message)
                 .map(SettingsMenuMessage::UrgencySounds),
             SettingsMenuMessage::CategorySounds(message) => self
                 .category_sounds_group
-                .update(message, config, clock, ())
+                .update(message)
                 .map(SettingsMenuMessage::CategorySounds),
             SettingsMenuMessage::Tooltips(message) => self
                 .tooltips_group
-                .update(message, config, clock, ())
+                .update(message)
                 .map(SettingsMenuMessage::Tooltips),
             SettingsMenuMessage::Windows(message) => self
                 .windows_group
-                .update(message, config, clock, ())
+                .update(message)
                 .map(SettingsMenuMessage::Windows),
             SettingsMenuMessage::ScreenEdge(message) => self
                 .screen_edge_group
-                .update(message, config, clock, ())
+                .update(message)
                 .map(SettingsMenuMessage::ScreenEdge),
             SettingsMenuMessage::LauncherSettings(message) => self
                 .launcher_settings_group
-                .update(message, config, clock, ())
+                .update(message)
                 .map(SettingsMenuMessage::LauncherSettings),
             SettingsMenuMessage::Shared(shared) => {
                 let restore = || shared.clone();
@@ -162,48 +162,6 @@ impl PanelNode for SettingsMenu {
             }
         }
     }
-
-    fn subscription(
-        &self,
-        config: &Config,
-        _parent_state: Self::ParentState<'_>,
-    ) -> Subscription<SettingsMenuMessage> {
-        Subscription::batch([
-            self.theme_group
-                .subscription(config, ())
-                .map(SettingsMenuMessage::Theme),
-            self.panels_group
-                .subscription(config, ())
-                .map(SettingsMenuMessage::Panels),
-            self.window_list_settings_group
-                .subscription(config, ())
-                .map(SettingsMenuMessage::WindowListSettings),
-            self.sidebar_settings_group
-                .subscription(config, ())
-                .map(SettingsMenuMessage::SidebarSettings),
-            self.notification_popups_group
-                .subscription(config, ())
-                .map(SettingsMenuMessage::NotificationPopups),
-            self.urgency_sounds_group
-                .subscription(config, ())
-                .map(SettingsMenuMessage::UrgencySounds),
-            self.category_sounds_group
-                .subscription(config, ())
-                .map(SettingsMenuMessage::CategorySounds),
-            self.tooltips_group
-                .subscription(config, ())
-                .map(SettingsMenuMessage::Tooltips),
-            self.windows_group
-                .subscription(config, ())
-                .map(SettingsMenuMessage::Windows),
-            self.screen_edge_group
-                .subscription(config, ())
-                .map(SettingsMenuMessage::ScreenEdge),
-            self.launcher_settings_group
-                .subscription(config, ())
-                .map(SettingsMenuMessage::LauncherSettings),
-        ])
-    }
 }
 
 impl SettingsMenu {
@@ -235,7 +193,6 @@ impl SettingsMenu {
                     clock,
                     DrawPlacement::GroupRow(layout),
                     self.theme_input(&input),
-                    (),
                 ),
                 open_submenus,
                 || {
@@ -249,7 +206,7 @@ impl SettingsMenu {
             CascadeGroup::with_rows_when_open(
                 self.panels_group.state.key.clone(),
                 self.panels_group
-                    .view(config, clock, DrawPlacement::GroupRow(layout), (), ()),
+                    .view(config, clock, DrawPlacement::GroupRow(layout)),
                 open_submenus,
                 || self.panels_group.rows_view(config, clock, layout),
             )
@@ -263,7 +220,6 @@ impl SettingsMenu {
                     clock,
                     DrawPlacement::GroupRow(layout),
                     input.workspace_switcher,
-                    (),
                 ),
                 open_submenus,
                 || {
@@ -281,7 +237,7 @@ impl SettingsMenu {
             CascadeGroup::with_rows_when_open(
                 self.tooltips_group.state.key.clone(),
                 self.tooltips_group
-                    .view(config, clock, DrawPlacement::GroupRow(layout), (), ()),
+                    .view(config, clock, DrawPlacement::GroupRow(layout)),
                 open_submenus,
                 || self.tooltips_group.rows_view(config, clock, layout),
             )
@@ -294,10 +250,7 @@ impl SettingsMenu {
                     config,
                     clock,
                     DrawPlacement::GroupRow(layout),
-                    NotificationPopupsFromParent {
-                        toast_arrangement: input.toast_arrangement,
-                    },
-                    (),
+                    input.toast_arrangement,
                 ),
                 open_submenus,
                 || {
@@ -315,7 +268,7 @@ impl SettingsMenu {
             CascadeGroup::with_rows_when_open(
                 self.screen_edge_group.state.key.clone(),
                 self.screen_edge_group
-                    .view(config, clock, DrawPlacement::GroupRow(layout), (), ()),
+                    .view(config, clock, DrawPlacement::GroupRow(layout)),
                 open_submenus,
                 || self.screen_edge_group.rows_view(config, clock, layout),
             )
@@ -325,7 +278,7 @@ impl SettingsMenu {
             CascadeGroup::with_rows_when_open(
                 self.windows_group.state.key.clone(),
                 self.windows_group
-                    .view(config, clock, DrawPlacement::GroupRow(layout), (), ()),
+                    .view(config, clock, DrawPlacement::GroupRow(layout)),
                 open_submenus,
                 || self.windows_group.rows_view(config, clock, layout),
             )
@@ -339,7 +292,6 @@ impl SettingsMenu {
                     clock,
                     DrawPlacement::GroupRow(layout),
                     input.window_list,
-                    (),
                 ),
                 open_submenus,
                 || {
@@ -356,13 +308,8 @@ impl SettingsMenu {
         .chain(iter::once(
             CascadeGroup::with_rows_when_open(
                 self.launcher_settings_group.state.key.clone(),
-                self.launcher_settings_group.view(
-                    config,
-                    clock,
-                    DrawPlacement::GroupRow(layout),
-                    (),
-                    (),
-                ),
+                self.launcher_settings_group
+                    .view(config, clock, DrawPlacement::GroupRow(layout)),
                 open_submenus,
                 || {
                     self.launcher_settings_group
@@ -374,13 +321,8 @@ impl SettingsMenu {
         .chain(iter::once(
             CascadeGroup::with_rows_when_open(
                 self.urgency_sounds_group.state.key.clone(),
-                self.urgency_sounds_group.view(
-                    config,
-                    clock,
-                    DrawPlacement::GroupRow(layout),
-                    (),
-                    (),
-                ),
+                self.urgency_sounds_group
+                    .view(config, clock, DrawPlacement::GroupRow(layout)),
                 open_submenus,
                 || self.urgency_sounds_group.rows_view(config, clock, layout),
             )
@@ -389,13 +331,8 @@ impl SettingsMenu {
         .chain(iter::once(
             CascadeGroup::with_rows_when_open(
                 self.category_sounds_group.state.key.clone(),
-                self.category_sounds_group.view(
-                    config,
-                    clock,
-                    DrawPlacement::GroupRow(layout),
-                    (),
-                    (),
-                ),
+                self.category_sounds_group
+                    .view(config, clock, DrawPlacement::GroupRow(layout)),
                 open_submenus,
                 || self.category_sounds_group.rows_view(config, clock, layout),
             )

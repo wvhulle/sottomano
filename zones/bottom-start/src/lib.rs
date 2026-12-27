@@ -46,10 +46,10 @@ impl BottomStartZone {
         &self,
         icon_catalog: &'zone IconCatalog,
     ) -> ApplicationsFromParent<'zone> {
-        let launcher_settings = &self.settings.launcher_settings_group;
+        let launcher_options = self.settings.launcher_settings_group.options;
         ApplicationsFromParent {
-            open_app_listing: launcher_settings.open_app_listing,
-            category_app_order: launcher_settings.category_app_order,
+            open_app_listing: launcher_options.open_app_listing,
+            category_app_order: launcher_options.category_app_order,
             icon_catalog,
         }
     }

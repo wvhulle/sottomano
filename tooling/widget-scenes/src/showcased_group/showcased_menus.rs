@@ -21,8 +21,8 @@ use sottomano_panel_menus::{
 };
 use sottomano_panel_nodes::{
     group_indicators::node_tree::{
-        CascadeGroup, DrawPlacement, MenuFocus, NodeAction, NodeStateChange, NodeStateMessage,
-        NodeTarget, PanelNode,
+        CardOffer, CascadeGroup, DrawPlacement, MenuFocus, NodeAction, NodeStateChange,
+        NodeStateMessage, NodeTarget, PanelNode,
     },
     group_menus::{
         group_menu_settings::GroupMenuSettingsPanel,
@@ -213,7 +213,7 @@ impl ShowcasedMenus {
     ) -> SettingsMenuFromParent<'view> {
         SettingsMenuFromParent {
             scheme: self.menus.top_end.display.dark_mode_group.scheme(),
-            menu_overrides: group_menus.layer.overrides,
+            menu_overrides: group_menus.appearance_group.layer.overrides,
             workspace_switcher: &self.workspace_switcher,
             window_list: &self.window_list,
             toast_arrangement: ToastArrangement::BesideSender,
@@ -623,12 +623,15 @@ impl ShowcasedMenus {
                 &self.icon_catalog,
                 &self.window_placement,
             ),
-            GroupMenuTopic::Settings => menus.bottom_start.settings.card(
-                key,
-                config,
-                clock,
-                self.settings_input(group_menus),
-            ),
+            GroupMenuTopic::Settings => match group_menus.card(key, config, clock) {
+                CardOffer::Card(hover_card) => Some(hover_card),
+                CardOffer::NoCard => menus.bottom_start.settings.card(
+                    key,
+                    config,
+                    clock,
+                    self.settings_input(group_menus),
+                ),
+            },
             GroupMenuTopic::SessionPower => menus.top_end.session_power.card(
                 key,
                 config,
