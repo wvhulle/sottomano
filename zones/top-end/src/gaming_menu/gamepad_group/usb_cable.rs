@@ -1,39 +1,39 @@
+use std::{
+    collections::BTreeMap,
+    convert::Infallible,
+    fmt::{self, Display, Formatter},
+    ops::Index,
+};
+
 use corredo::{
-    popovers::{MenuRow, MenuRowContent},
-    press_actions::MouseGesture,
+    popovers::ControlledValue,
+    press_actions::{MouseGesture, PressAction},
 };
 use gamepad_steer_proxy::connected_gamepads::UsbCableRole;
-use iced::{Element, widget::Space};
+use iced::Element;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction,
-    NodeGesture, NodeGestures, NodeStateMessage, PanelItem, PanelNode,
+    GestureResponse, IndicatorNode, IndicatorState, NodeGestures, Presence, PressStates,
+    SectionNode,
+    panel_node::PanelNode,
+    press_states::{PressNode, PressOffer},
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    glyph_icons::{
-        icon_glyph::IconGlyph,
-        phosphor::{Phosphor, Weight},
-    },
+    glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{
-            Caption, SectionBody, SectionContent, dictionary_table, shown_hover_card::HoverCard,
-        },
+        hover_card_body::{Caption, SectionBody, SectionContent, dictionary_table},
         value_cells::LabeledValue,
     },
-    indicator_group_key::NodeName,
+    indicator_keys::controller_indicators::ControllerIndicatorKey,
     shell_theme::{
         engaged_looks::status_glyph,
-        menu_row_metrics::menu_metrics,
         status_look::{Activity, StatusLook},
         themed_text::panel_text,
     },
 };
 use sottomano_toml_config::{Config, severity::Severity};
 
-use super::ControllerRowFromParent;
-
-pub(super) const USB_CABLE_NAME: &str = "USB cable";
-
+use super::{ControllerGroup, ControllerIndicatorMessage, ControllerInput};
 pub struct UsbCable {
     pub role: UsbCableRole,
 }
@@ -87,134 +87,138 @@ impl From<&UsbCable> for SectionBody {
     }
 }
 
-#[derive(Debug, Clone)]
-pub enum UsbCableMessage {
-    DisconnectBluetooth,
-    State(NodeStateMessage),
+pub struct UsbCableConnection {
+    pub sections: BTreeMap<UsbCableSection, SectionNode<UsbCableConnection>>,
+    pub press_states: PressStates<UsbCableConnection, ()>,
 }
 
-impl From<NodeStateMessage> for UsbCableMessage {
-    fn from(message: NodeStateMessage) -> Self {
-        UsbCableMessage::State(message)
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum UsbCableSection {
+    Connection,
+}
+
+impl Default for UsbCableConnection {
+    fn default() -> Self {
+        Self {
+            sections: BTreeMap::from([(
+                UsbCableSection::Connection,
+                SectionNode::<UsbCableConnection>::listed(
+                    "Connection",
+                    |_node, input, _config, _clock| {
+                        input.gamepad_state.controllers.titled_section(
+                            "Connection",
+                            |_| match input.link.transport.usb_cable_role() {
+                                Some(role) => SectionBody::from(&UsbCable { role }),
+                                None => SectionBody::from(dictionary_table([])),
+                            },
+                        )
+                    },
+                ),
+            )]),
+            press_states: PressStates {
+                current: |_node, input| match input.link.transport.usb_cable_role() {
+                    Some(UsbCableRole::ChargingOnly) => PressOffer::Offered(()),
+                    Some(UsbCableRole::InputAndCharging) | None => PressOffer::Unoffered,
+                },
+                presses: BTreeMap::from([(
+                    (),
+                    vec![PressNode {
+                        gesture: MouseGesture::LeftClick,
+                        does: "disconnect Bluetooth so the cable can take over",
+                        respond: |_node: &UsbCableConnection, (), _input, _config| {
+                            GestureResponse::Sends(ControllerIndicatorMessage::DisconnectBluetooth)
+                        },
+                    }],
+                )]),
+            },
+        }
     }
 }
 
-pub struct UsbCableRow {
-    pub state: IndicatorState,
+impl Display for UsbCableConnection {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        ControllerIndicatorKey::UsbCable.fmt(formatter)
+    }
 }
 
-impl PanelNode for UsbCableRow {
-    type Message = UsbCableMessage;
-    type FromParent<'parent> = ControllerRowFromParent<'parent>;
-    type ParentState<'parent> = &'parent GroupState;
+impl Index<UsbCableSection> for UsbCableConnection {
+    type Output = SectionNode<UsbCableConnection>;
 
-    fn view<'node>(
+    fn index(&self, section: UsbCableSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for UsbCableConnection {
+    type ChildKey = UsbCableSection;
+    type Child = SectionNode<UsbCableConnection>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = ControllerInput<'parent>;
+    type Message = ControllerIndicatorMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = UsbCableSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<ControllerGroup> for UsbCableConnection {
+    fn presence(&self, input: ControllerInput<'_>) -> Presence {
+        match input.link.transport.usb_cable_role() {
+            Some(_) => Presence::Listed,
+            None => Presence::Unlisted,
+        }
+    }
+    fn icon<'node>(
         &'node self,
+        input: ControllerInput<'node>,
+        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, UsbCableMessage> {
-        let Some(shown) = from_parent
+    ) -> Element<'node, ControllerIndicatorMessage> {
+        let look = match input.link.transport.usb_cable_role() {
+            Some(role) => UsbCable { role }.status_look(),
+            None => StatusLook::default(),
+        };
+        status_glyph(
+            UsbCable::glyph().into(),
+            look,
+            config.theme.font.icon_size_px,
+        )
+    }
+    fn value<'node>(
+        &'node self,
+        input: ControllerInput<'node>,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> ControlledValue<'node, ControllerIndicatorMessage> {
+        let Some(cable) = input
             .link
             .transport
             .usb_cable_role()
             .map(|role| UsbCable { role })
         else {
-            return Space::new().into();
+            return ControlledValue::Absent;
         };
-        let glyph = UsbCable::glyph();
-        let look = shown.status_look();
-        let label = shown.label();
-        let icon_size_px = config.theme.font.icon_size_px;
-        let value = move || -> Element<'node, UsbCableMessage> {
-            match label.clone() {
-                Some(label) => panel_text(&config.theme.font, label)
-                    .style(look.text_style())
+        match cable.label() {
+            Some(label) => ControlledValue::Uncontrolled(
+                panel_text(&config.theme.font, label)
+                    .style(cable.status_look().text_style())
                     .into(),
-                None => Space::new().into(),
-            }
-        };
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => {
-                let menu_row = MenuRow::new(
-                    MenuRowContent::new(self.name().to_string())
-                        .icon(move |engagement| {
-                            status_glyph(
-                                IconGlyph::from(glyph),
-                                look.engaged_as(engagement),
-                                icon_size_px,
-                            )
-                        })
-                        .value(value())
-                        .toggles(self.state.toggles(config)),
-                );
-                self.gestures(config, from_parent)
-                    .menu_row(menu_row)
-                    .view(layout, menu_metrics(config))
-            }
-            DrawPlacement::PanelItem => {
-                PanelItem::new(status_glyph(IconGlyph::from(glyph), look, icon_size_px))
-                    .value(value())
-                    .pressed_by(self.gestures(config, from_parent))
-                    .view(&self.state, parent_state, config)
-            }
-            DrawPlacement::Handle(_) => value(),
+            ),
+            None => ControlledValue::Absent,
         }
     }
 
     fn gestures<'node>(
         &'node self,
-        _config: &'node Config,
-        from_parent: Self::FromParent<'node>,
-    ) -> NodeGestures<'node, UsbCableMessage> {
-        match from_parent.link.transport.usb_cable_role() {
-            Some(UsbCableRole::ChargingOnly) => NodeGestures {
-                gestures: vec![NodeGesture {
-                    gesture: MouseGesture::LeftClick,
-                    does: "disconnect Bluetooth so the cable can take over".into(),
-                    response: GestureResponse::Sends(UsbCableMessage::DisconnectBluetooth),
-                }],
-            },
-            Some(UsbCableRole::InputAndCharging) | None => NodeGestures::default(),
-        }
-    }
-
-    fn update(
-        &mut self,
-        message: UsbCableMessage,
-        _config: &Config,
-        _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<UsbCableMessage> {
-        match message {
-            UsbCableMessage::State(message) => self.state.update(message, parent_state),
-            UsbCableMessage::DisconnectBluetooth => NodeAction::None,
-        }
-    }
-}
-
-impl CardedNode for UsbCableRow {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(USB_CABLE_NAME)
-    }
-
-    fn hover_card<'node>(
-        &'node self,
+        input: ControllerInput<'node>,
         config: &'node Config,
-        _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        let sections = {
-            from_parent.link.transport.usb_cable_role().map(|role| {
-                from_parent
-                    .gamepad_state
-                    .controllers
-                    .titled_section("Connection", |_| SectionBody::from(&UsbCable { role }))
-            })
-        };
-        self.gestures(config, from_parent).hover_card(sections)
+    ) -> NodeGestures<'node, ControllerIndicatorMessage> {
+        self.press_states.offered(self, input, config)
+    }
+
+    fn press_actions(&self) -> Vec<PressAction> {
+        self.press_states.press_actions()
     }
 }

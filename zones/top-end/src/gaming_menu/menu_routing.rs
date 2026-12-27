@@ -4,7 +4,7 @@ use iced::{
     widget::{Column, Row},
 };
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, PanelNode, Presence,
+    CardOffer, CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, PanelNode, Presence,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -22,9 +22,7 @@ use sottomano_toml_config::Config;
 use super::{
     GamingMenu,
     gamepad_group::GamepadMessage,
-    steam_collections_group::{
-        SteamCollectionsMessage, hand_picked_collection::CollectionFromParent,
-    },
+    steam_collections_group::{SteamCollectionsMessage, hand_picked_collection::CollectionInput},
     steam_downloads_group::SteamDownloadsMessage,
     steam_games_group::SteamGamesMessage,
 };
@@ -53,7 +51,7 @@ impl GamingMenu {
         config: &Config,
         clock: Clock,
     ) -> Option<HoverCard> {
-        match key.group.family {
+        let offered = match key.group.family {
             IndicatorGroupFamily::Gamepad => self.gamepad_group.card(key, config, clock),
             IndicatorGroupFamily::SteamDownloads => {
                 self.steam_downloads_group
@@ -65,14 +63,18 @@ impl GamingMenu {
             IndicatorGroupFamily::SteamCollection
             | IndicatorGroupFamily::SteamFilteredCollections => self.steam_collections_group.card(
                 key,
-                CollectionFromParent {
+                CollectionInput {
                     library: &self.library_usage,
                     icon_catalog,
                 },
                 config,
                 clock,
             ),
-            _ => None,
+            _ => CardOffer::NoCard,
+        };
+        match offered {
+            CardOffer::Card(hover_card) => Some(hover_card),
+            CardOffer::NoCard => None,
         }
     }
 }
@@ -97,37 +99,36 @@ impl PanelNode for GamingMenu {
         let downloads = match self.steam_downloads_group.presence() {
             Presence::Listed => vec![
                 self.steam_downloads_group
-                    .view(config, clock, place, (), ())
+                    .view(config, clock, place)
                     .map(GamingMenuMessage::SteamDownloads),
             ],
             Presence::Unlisted => Vec::new(),
         };
         let groups: Vec<Element<'node, GamingMenuMessage>> = [self
             .gamepad_group
-            .view(config, clock, place, (), ())
+            .view(config, clock, place)
             .map(GamingMenuMessage::Gamepad)]
         .into_iter()
         .chain(downloads)
         .chain([
             self.steam_games_group
                 .view(
+                    &self.library_usage,
+                    from_parent.icon_catalog,
                     config,
                     clock,
                     place,
-                    from_parent.icon_catalog,
-                    &self.library_usage,
                 )
                 .map(GamingMenuMessage::SteamGames),
             self.steam_collections_group
                 .view(
-                    config,
-                    clock,
-                    place,
-                    CollectionFromParent {
+                    CollectionInput {
                         library: &self.library_usage,
                         icon_catalog: from_parent.icon_catalog,
                     },
-                    &self.library_usage,
+                    config,
+                    clock,
+                    place,
                 )
                 .map(GamingMenuMessage::SteamCollections),
         ])
@@ -152,57 +153,51 @@ impl PanelNode for GamingMenu {
         match message {
             GamingMenuMessage::Gamepad(message) => self
                 .gamepad_group
-                .update(message, config, clock, ())
+                .update(message, clock)
                 .map(GamingMenuMessage::Gamepad),
             GamingMenuMessage::SteamDownloads(message) => self
                 .steam_downloads_group
-                .update(message, config, clock, ())
+                .update(message, clock)
                 .map(GamingMenuMessage::SteamDownloads),
             GamingMenuMessage::SteamGames(message) => self
                 .steam_games_group
-                .update(message, config, clock, &self.library_usage)
+                .update(message, &self.library_usage, config, clock)
                 .map(GamingMenuMessage::SteamGames),
             GamingMenuMessage::SteamCollections(message) => self
                 .steam_collections_group
-                .update(message, config, clock, &self.library_usage)
+                .update(message, &self.library_usage, clock)
                 .map(GamingMenuMessage::SteamCollections),
             GamingMenuMessage::LibraryUsage(delivery) => {
                 self.library_usage.receive(delivery, clock);
                 NodeAction::Batch(vec![
                     self.steam_games_group
-                        .reconciled_games(&self.library_usage, config, clock)
+                        .reconciled_games(&self.library_usage)
                         .map(GamingMenuMessage::SteamGames),
                     self.steam_collections_group
-                        .reconciled_collections(&self.library_usage, config, clock)
+                        .reconciled_collections(&self.library_usage)
                         .map(GamingMenuMessage::SteamCollections),
                 ])
             }
             GamingMenuMessage::Shared(shared) => NodeAction::Batch(vec![
                 self.gamepad_group
-                    .update(GamepadMessage::Shared(shared.clone()), config, clock, ())
+                    .update(GamepadMessage::Shared(shared.clone()), clock)
                     .map(GamingMenuMessage::Gamepad),
                 self.steam_downloads_group
-                    .update(
-                        SteamDownloadsMessage::State(shared.clone()),
-                        config,
-                        clock,
-                        (),
-                    )
+                    .update(SteamDownloadsMessage::State(shared.clone()), clock)
                     .map(GamingMenuMessage::SteamDownloads),
                 self.steam_games_group
                     .update(
                         SteamGamesMessage::Shared(shared.clone()),
+                        &self.library_usage,
                         config,
                         clock,
-                        &self.library_usage,
                     )
                     .map(GamingMenuMessage::SteamGames),
                 self.steam_collections_group
                     .update(
                         SteamCollectionsMessage::Shared(shared),
-                        config,
-                        clock,
                         &self.library_usage,
+                        clock,
                     )
                     .map(GamingMenuMessage::SteamCollections),
             ]),
@@ -216,16 +211,16 @@ impl PanelNode for GamingMenu {
     ) -> Subscription<GamingMenuMessage> {
         Subscription::batch([
             self.gamepad_group
-                .subscription(config, ())
+                .subscription()
                 .map(GamingMenuMessage::Gamepad),
             self.steam_downloads_group
-                .subscription(config, ())
+                .subscription()
                 .map(GamingMenuMessage::SteamDownloads),
             self.steam_games_group
-                .subscription(config, &self.library_usage)
+                .subscription(&self.library_usage, config)
                 .map(GamingMenuMessage::SteamGames),
             self.steam_collections_group
-                .subscription(config, &self.library_usage)
+                .subscription()
                 .map(GamingMenuMessage::SteamCollections),
             source_subscription(SteamLibraryUsageSource).map(GamingMenuMessage::LibraryUsage),
         ])
@@ -245,13 +240,8 @@ impl GamingMenu {
             Presence::Listed => vec![
                 CascadeGroup::with_rows_when_open(
                     self.steam_downloads_group.state.key.clone(),
-                    self.steam_downloads_group.view(
-                        config,
-                        clock,
-                        DrawPlacement::GroupRow(layout),
-                        (),
-                        (),
-                    ),
+                    self.steam_downloads_group
+                        .view(config, clock, DrawPlacement::GroupRow(layout)),
                     open_submenus,
                     || self.steam_downloads_group.rows_view(config, clock, layout),
                 )
@@ -282,7 +272,7 @@ impl GamingMenu {
                     .cascade_groups(
                         config,
                         clock,
-                        CollectionFromParent {
+                        CollectionInput {
                             library: &self.library_usage,
                             icon_catalog: from_parent.icon_catalog,
                         },

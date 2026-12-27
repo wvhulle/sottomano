@@ -1,64 +1,62 @@
-use corredo::popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowLayout};
-use iced::{
-    Alignment, Element, Subscription,
-    widget::{Row, row},
+use std::{
+    fmt::{self, Display, Formatter},
+    ops::Index,
 };
+
+use corredo::popovers::{MenuItem, MenuRowLayout};
+use iced::{Element, Subscription};
 use sottomano_compositor_model::program_launches::ProgramLaunch;
-use sottomano_panel_nodes::group_indicators::{
-    node_tree::{
-        DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, PanelItem,
-        PanelNode, PinState,
-    },
-    row_selection::RowSelection,
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    CardOffer, ChildEntry, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
+    KeyedChildEvent, NodeAction, NodeGestures, NodeStateMessage, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    hover_cards::latest_source_value::LatestSourceValue,
     icon_catalog::drawable_icon_catalog::IconCatalog,
     indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
-    shell_theme::menu_row_metrics::menu_metrics,
+    indicator_keys::steam_game_indicators::SteamGameIndicatorKey,
 };
 use sottomano_system_commands::steam_client_pages::SteamClientPage;
-use sottomano_system_readings::steam_client_files::steam_log_lines::SteamAppId;
+use sottomano_system_readings::{
+    Source,
+    steam_client_files::{
+        protondb_compatibility_summary::{ProtonDbCompatibility, ProtonDbCompatibilitySource},
+        steam_log_lines::SteamAppId,
+    },
+};
 use sottomano_toml_config::Config;
 
 use super::{
-    super::steam_library_entries::steam_game_icon_request,
-    GameRowFromParent, RunningGameActivity,
-    game_processes::{GAME_PROCESSES_NAME, GameProcessesRow},
-    install_size::{INSTALL_SIZE_NAME, InstallSizeRow},
-    protondb_rating::{PROTONDB_NAME, ProtonDbMessage, ProtonDbRow},
-    running_game::{RUNNING_GAME_NAME, RunningGameRow},
-    steam_pages::{PageLinkMessage, SteamPageLink, SteamPageLinkRow},
+    super::steam_library_entries::steam_game_icon_request, RunningGameActivity,
+    game_processes::GameProcesses, install_size::InstallSize, protondb_rating::ProtonDbRating,
+    running_game::RunningGame, steam_pages::SteamPageLink,
 };
-
-#[derive(Clone, Copy)]
-pub struct SteamGameFromParent<'parent> {
-    pub activity: RunningGameActivity<'parent>,
-    pub icon_catalog: &'parent IconCatalog,
-}
 
 pub struct SteamGame {
     pub app_id: SteamAppId,
     pub name: NodeName,
-    pub running_game: RunningGameRow,
-    pub processes: GameProcessesRow,
-    pub install_size: InstallSizeRow,
-    pub protondb: ProtonDbRow,
-    pub controller_config: SteamPageLinkRow,
-    pub store_page: SteamPageLinkRow,
+    pub indicators: ChildNodes<SteamGame>,
     pub state: GroupState,
 }
 
 #[derive(Debug, Clone)]
+pub enum SteamGameIndicatorMessage {
+    Compatibility(
+        Result<ProtonDbCompatibility, <ProtonDbCompatibilitySource as Source>::SourceError>,
+    ),
+    OpenPage(SteamClientPage),
+}
+
+#[derive(Debug, Clone)]
 pub enum SteamGameMessage {
-    RunningGame(NodeStateMessage),
-    Processes(NodeStateMessage),
-    InstallSize(NodeStateMessage),
-    ProtonDb(ProtonDbMessage),
-    ControllerConfig(PageLinkMessage),
-    StorePage(PageLinkMessage),
+    Indicator(KeyedChildEvent<SteamGameIndicatorKey, SteamGameIndicatorMessage>),
     State(NodeStateMessage),
+}
+
+impl From<KeyedChildEvent<SteamGameIndicatorKey, SteamGameIndicatorMessage>> for SteamGameMessage {
+    fn from(event: KeyedChildEvent<SteamGameIndicatorKey, SteamGameIndicatorMessage>) -> Self {
+        SteamGameMessage::Indicator(event)
+    }
 }
 
 impl From<NodeStateMessage> for SteamGameMessage {
@@ -67,8 +65,30 @@ impl From<NodeStateMessage> for SteamGameMessage {
     }
 }
 
-fn opened_page(page: SteamClientPage) -> NodeAction<SteamGameMessage> {
-    ProgramLaunch::from(page).into()
+impl Index<SteamGameIndicatorKey> for SteamGame {
+    type Output = ChildEntry<SteamGame>;
+
+    fn index(&self, key: SteamGameIndicatorKey) -> &Self::Output {
+        &self.indicators[key]
+    }
+}
+
+impl PanelNode for SteamGame {
+    type ChildKey = SteamGameIndicatorKey;
+    type Child = ChildEntry<SteamGame>;
+    type ChildMessage = SteamGameIndicatorMessage;
+    type ChildInput<'parent> = RunningGameActivity<'parent>;
+    type Message = SteamGameMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = SteamGameIndicatorKey> {
+        self.indicators.entries.keys().copied()
+    }
+}
+
+impl Display for SteamGame {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        self.name.fmt(formatter)
+    }
 }
 
 impl SteamGame {
@@ -78,310 +98,127 @@ impl SteamGame {
             IndicatorGroupFamily::SteamGame,
             app_id.number.to_string(),
         ));
-        let row_state = |row_name| IndicatorState::from(state.row_key(&NodeName::fixed(row_name)));
-        let link_row = |link: SteamPageLink| SteamPageLinkRow {
-            state: row_state(link.name),
-            link,
-        };
         Self {
             app_id,
             name,
-            running_game: RunningGameRow {
-                state: row_state(RUNNING_GAME_NAME),
-            },
-            processes: GameProcessesRow {
-                state: row_state(GAME_PROCESSES_NAME),
-            },
-            install_size: InstallSizeRow {
-                state: row_state(INSTALL_SIZE_NAME),
-            },
-            protondb: ProtonDbRow {
-                app_id,
-                compatibility: LatestSourceValue::default(),
-                state: row_state(PROTONDB_NAME),
-            },
-            controller_config: link_row(SteamPageLink::controller_config(app_id)),
-            store_page: link_row(SteamPageLink::store_page(app_id)),
+            indicators: ChildNodes::default()
+                .quiet(
+                    &state,
+                    SteamGameIndicatorKey::RunningGame,
+                    RunningGame::default(),
+                )
+                .quiet(
+                    &state,
+                    SteamGameIndicatorKey::Processes,
+                    GameProcesses::default(),
+                )
+                .quiet(
+                    &state,
+                    SteamGameIndicatorKey::InstallSize,
+                    InstallSize::default(),
+                )
+                .quiet(
+                    &state,
+                    SteamGameIndicatorKey::ProtonDb,
+                    ProtonDbRating::from(app_id),
+                )
+                .quiet(
+                    &state,
+                    SteamGameIndicatorKey::ControllerConfig,
+                    SteamPageLink::controller_config(app_id),
+                )
+                .quiet(
+                    &state,
+                    SteamGameIndicatorKey::StorePage,
+                    SteamPageLink::store_page(app_id),
+                ),
             state,
         }
     }
 
     #[must_use]
-    pub fn icon_view<'node>(
-        &self,
-        config: &Config,
-        icon_catalog: &IconCatalog,
-    ) -> Element<'node, SteamGameMessage> {
-        icon_catalog
-            .drawable_icon(&steam_game_icon_request(self.app_id))
-            .view(config.theme.font.icon_size_px, config)
-    }
-
-    fn headline_view<'node>(
-        config: &Config,
-        activity: RunningGameActivity<'_>,
-    ) -> Element<'node, SteamGameMessage> {
-        RunningGameRow::value_view(config, activity).map(SteamGameMessage::RunningGame)
+    pub fn rows_view<'node>(
+        &'node self,
+        activity: RunningGameActivity<'node>,
+        config: &'node Config,
+        clock: Clock,
+        layout: MenuRowLayout,
+    ) -> Vec<MenuItem<'node, SteamGameMessage>> {
+        self.indicators
+            .menu_rows(activity, &self.state, config, clock, layout)
     }
 
     #[must_use]
-    pub fn rows_view<'node>(
+    pub fn view<'node>(
         &'node self,
-        config: &'node Config,
-        clock: Clock,
         activity: RunningGameActivity<'node>,
-        layout: MenuRowLayout,
-    ) -> Vec<MenuItem<'node, SteamGameMessage>> {
-        self.placed_rows(
-            config,
-            clock,
-            GameRowFromParent { activity },
-            DrawPlacement::IndicatorRow(layout),
-            RowSelection::Listed,
-            |row_state: &IndicatorState, element| row_state.menu_item(element, &self.state),
-        )
-    }
-
-    fn placed_rows<'node, Placed>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        row_input: GameRowFromParent<'node>,
-        place: DrawPlacement,
-        selection: RowSelection,
-        placed: impl Fn(&IndicatorState, Element<'node, SteamGameMessage>) -> Placed,
-    ) -> Vec<Placed> {
-        let running = [
-            selection
-                .admits(self.running_game.state.effective_pin(&self.state))
-                .then(|| {
-                    placed(
-                        &self.running_game.state,
-                        self.running_game
-                            .view(config, clock, place, row_input, &self.state)
-                            .map(SteamGameMessage::RunningGame),
-                    )
-                }),
-            selection
-                .admits(self.processes.state.effective_pin(&self.state))
-                .then(|| {
-                    placed(
-                        &self.processes.state,
-                        self.processes
-                            .view(config, clock, place, row_input, &self.state)
-                            .map(SteamGameMessage::Processes),
-                    )
-                }),
-        ];
-        let install_size = selection
-            .admits(self.install_size.state.effective_pin(&self.state))
-            .then(|| {
-                placed(
-                    &self.install_size.state,
-                    self.install_size
-                        .view(config, clock, place, row_input, &self.state)
-                        .map(SteamGameMessage::InstallSize),
-                )
-            });
-        let links = [
-            selection
-                .admits(self.protondb.state.effective_pin(&self.state))
-                .then(|| {
-                    placed(
-                        &self.protondb.state,
-                        self.protondb
-                            .view(config, clock, place, (), &self.state)
-                            .map(SteamGameMessage::ProtonDb),
-                    )
-                }),
-            selection
-                .admits(self.controller_config.state.effective_pin(&self.state))
-                .then(|| {
-                    placed(
-                        &self.controller_config.state,
-                        self.controller_config
-                            .view(config, clock, place, (), &self.state)
-                            .map(SteamGameMessage::ControllerConfig),
-                    )
-                }),
-            selection
-                .admits(self.store_page.state.effective_pin(&self.state))
-                .then(|| {
-                    placed(
-                        &self.store_page.state,
-                        self.store_page
-                            .view(config, clock, place, (), &self.state)
-                            .map(SteamGameMessage::StorePage),
-                    )
-                }),
-        ];
-        running
-            .into_iter()
-            .flatten()
-            .chain(install_size)
-            .chain(links.into_iter().flatten())
-            .collect()
-    }
-
-    fn forward_to_rows(
-        &mut self,
-        message: &NodeStateMessage,
-        config: &Config,
-        clock: Clock,
-    ) -> NodeAction<SteamGameMessage> {
-        NodeAction::Batch(vec![
-            self.running_game
-                .update(message.clone(), config, clock, &self.state)
-                .map(SteamGameMessage::RunningGame),
-            self.processes
-                .update(message.clone(), config, clock, &self.state)
-                .map(SteamGameMessage::Processes),
-            self.install_size
-                .update(message.clone(), config, clock, &self.state)
-                .map(SteamGameMessage::InstallSize),
-            self.protondb
-                .update(
-                    ProtonDbMessage::State(message.clone()),
-                    config,
-                    clock,
-                    &self.state,
-                )
-                .map(SteamGameMessage::ProtonDb),
-            self.controller_config
-                .update(
-                    PageLinkMessage::State(message.clone()),
-                    config,
-                    clock,
-                    &self.state,
-                )
-                .map(SteamGameMessage::ControllerConfig),
-            self.store_page
-                .update(
-                    PageLinkMessage::State(message.clone()),
-                    config,
-                    clock,
-                    &self.state,
-                )
-                .map(SteamGameMessage::StorePage),
-        ])
-    }
-}
-
-impl PanelNode for SteamGame {
-    type Message = SteamGameMessage;
-    type FromParent<'parent> = SteamGameFromParent<'parent>;
-    type ParentState<'parent> = ();
-
-    fn view<'node>(
-        &'node self,
+        icon_catalog: &IconCatalog,
         config: &'node Config,
         clock: Clock,
         placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, SteamGameMessage> {
-        match placement {
-            DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name.to_string())
-                    .icon(move |_engagement| self.icon_view(config, from_parent.icon_catalog))
-                    .value(Self::headline_view(config, from_parent.activity))
-                    .toggles(self.state.toggles(config, [])),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => {
-                let headline = (self.state.pin == PinState::Pinned).then(|| {
-                    PanelItem::new(self.icon_view(config, from_parent.icon_catalog))
-                        .value(Self::headline_view(config, from_parent.activity))
-                        .group_view(&self.state, config)
-                });
-                Row::with_children(headline.into_iter().chain(self.placed_rows(
+        self.indicators.group_view(
+            GroupHeadline {
+                title: self.to_string(),
+                icon: icon_catalog
+                    .drawable_icon(&steam_game_icon_request(self.app_id))
+                    .view(config.theme.font.icon_size_px, config),
+                value: self.indicators.value(
+                    SteamGameIndicatorKey::RunningGame,
+                    activity,
                     config,
                     clock,
-                    GameRowFromParent {
-                        activity: from_parent.activity,
-                    },
-                    DrawPlacement::PanelItem,
-                    RowSelection::Pinned,
-                    |_row_state, element| element,
-                )))
-                .align_y(Alignment::Center)
-                .into()
-            }
-            DrawPlacement::Handle(_) => row![
-                self.icon_view(config, from_parent.icon_catalog),
-                Self::headline_view(config, from_parent.activity)
-            ]
-            .spacing(config.theme.spacing.item_gap)
-            .align_y(Alignment::Center)
-            .into(),
-        }
+                ),
+                gestures: NodeGestures::default(),
+            },
+            activity,
+            &self.state,
+            config,
+            clock,
+            placement,
+        )
     }
 
-    fn update(
-        &mut self,
-        message: SteamGameMessage,
+    #[must_use]
+    pub fn card(
+        &self,
+        activity: RunningGameActivity<'_>,
+        row: &NodeName,
         config: &Config,
         clock: Clock,
-        _parent_state: Self::ParentState<'_>,
+    ) -> CardOffer {
+        self.indicators.named_card(row, activity, config, clock)
+    }
+
+    pub fn state_changed(&mut self, message: NodeStateMessage) -> NodeAction<SteamGameMessage> {
+        self.indicators.state_changed(message, &mut self.state)
+    }
+
+    pub fn update(
+        &mut self,
+        message: SteamGameMessage,
+        activity: RunningGameActivity<'_>,
+        config: &Config,
+        clock: Clock,
     ) -> NodeAction<SteamGameMessage> {
         match message {
-            SteamGameMessage::ControllerConfig(PageLinkMessage::Open) => {
-                opened_page(self.controller_config.link.page)
+            SteamGameMessage::Indicator(KeyedChildEvent {
+                event: ChildEvent::Node(SteamGameIndicatorMessage::OpenPage(page)),
+                ..
+            }) => ProgramLaunch::from(page).into(),
+            SteamGameMessage::Indicator(KeyedChildEvent { key, event }) => {
+                self.indicators
+                    .update(key, event, activity, &self.state, config, clock)
             }
-            SteamGameMessage::StorePage(PageLinkMessage::Open) => {
-                opened_page(self.store_page.link.page)
-            }
-            SteamGameMessage::RunningGame(message) => self
-                .running_game
-                .update(message, config, clock, &self.state)
-                .map(SteamGameMessage::RunningGame),
-            SteamGameMessage::Processes(message) => self
-                .processes
-                .update(message, config, clock, &self.state)
-                .map(SteamGameMessage::Processes),
-            SteamGameMessage::InstallSize(message) => self
-                .install_size
-                .update(message, config, clock, &self.state)
-                .map(SteamGameMessage::InstallSize),
-            SteamGameMessage::ProtonDb(message) => self
-                .protondb
-                .update(message, config, clock, &self.state)
-                .map(SteamGameMessage::ProtonDb),
-            SteamGameMessage::ControllerConfig(message) => self
-                .controller_config
-                .update(message, config, clock, &self.state)
-                .map(SteamGameMessage::ControllerConfig),
-            SteamGameMessage::StorePage(message) => self
-                .store_page
-                .update(message, config, clock, &self.state)
-                .map(SteamGameMessage::StorePage),
-            SteamGameMessage::State(
-                message
-                @ (NodeStateMessage::Restore(_) | NodeStateMessage::BusConnectionChanged(_)),
-            ) => {
-                let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![
-                    restored,
-                    self.forward_to_rows(&message, config, clock),
-                ])
-            }
-            SteamGameMessage::State(message) => {
-                let changed = self.state.update(message);
-                NodeAction::Batch(vec![
-                    changed,
-                    self.forward_to_rows(&NodeStateMessage::GroupChanged, config, clock),
-                ])
-            }
+            SteamGameMessage::State(message) => self.state_changed(message),
         }
     }
 
-    fn subscription(
+    pub fn subscription(
         &self,
+        activity: RunningGameActivity<'_>,
         config: &Config,
-        _parent_state: Self::ParentState<'_>,
     ) -> Subscription<SteamGameMessage> {
-        self.protondb
-            .subscription(config, &self.state)
-            .map(SteamGameMessage::ProtonDb)
+        self.indicators.subscription(activity, &self.state, config)
     }
 }

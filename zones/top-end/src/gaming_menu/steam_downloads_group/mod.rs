@@ -1,58 +1,53 @@
-use sottomano_panel_nodes::group_indicators::node_tree::CardedNode;
-use sottomano_surfaces::{
-    background_runtime::background_work::source_subscription,
-    hover_cards::hover_card_body::shown_hover_card::HoverCard,
-};
-use sottomano_system_readings::{
-    Source, steam_client_files::steam_content_activity::SteamContentActivitySource,
-};
 mod download_entry;
 mod download_rate;
-mod downloads_rows;
-mod entry_row_reconciling;
+
+use std::{
+    collections::BTreeMap,
+    fmt::{self, Display, Formatter},
+    ops::Index,
+};
 
 use corredo::{
-    popovers::{MenuRow, MenuRowContent},
+    popovers::{MenuItem, MenuRowLayout},
     press_actions::MouseGesture,
     theming::text_color,
 };
-use iced::{
-    Alignment, Element, Subscription,
-    widget::{Row, Space, row},
-};
+use iced::{Element, Subscription};
 use sottomano_compositor_model::program_launches::ProgramLaunch;
-use sottomano_panel_nodes::group_indicators::{
-    node_tree::{
-        DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction, NodeGesture,
-        NodeGestures, NodeStateMessage, PanelItem, PanelNode, PinState, Presence, RestoredStates,
-    },
-    row_selection::RowSelection,
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    CardOffer, ChildEntry, ChildEvent, ChildNodes, DrawPlacement, GestureResponse, GroupHeadline,
+    GroupState, HeadlineValue, KeyedChildEvent, NodeAction, NodeGestures, NodeStateMessage,
+    Presence, PressStates,
+    panel_node::PanelNode,
+    press_states::{PressNode, PressOffer},
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
+    background_runtime::{background_work::source_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
     hover_cards::latest_source_value::LatestSourceValue,
     indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
-    shell_theme::menu_row_metrics::menu_metrics,
+    indicator_keys::steam_library_indicators::{SteamAppKey, SteamDownloadIndicatorKey},
 };
 use sottomano_system_commands::steam_client_pages::SteamClientPage;
-use sottomano_system_readings::steam_client_files::steam_content_activity::{
-    SteamContentActivity, SteamContentEntry,
+use sottomano_system_readings::{
+    Source,
+    steam_client_files::steam_content_activity::{
+        SteamContentActivity, SteamContentActivitySource, SteamContentEntry,
+    },
 };
 use sottomano_toml_config::Config;
 
 use self::{
-    download_entry::{DownloadEntryFromParent, DownloadEntryRow, entry_app},
-    download_rate::{
-        DOWNLOAD_RATE_NAME, DownloadRateRow, HIDDEN_ENTRIES_NAME, HiddenEntriesFromParent,
-        HiddenEntriesRow,
-    },
+    download_entry::{DownloadEntry, entry_app},
+    download_rate::{DownloadRate, HiddenDownloads},
 };
 
 const SHOWN_WAITING_ENTRIES: usize = 4;
+
+pub type ContentActivityReading = LatestSourceValue<SteamContentActivitySource>;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SteamDownloadActivity {
@@ -74,24 +69,13 @@ impl From<&SteamContentActivity> for SteamDownloadActivity {
     }
 }
 
-#[derive(Debug, Clone)]
-pub enum DownloadRowMessage {
-    OpenDownloads,
-    State(NodeStateMessage),
-}
-
-impl From<NodeStateMessage> for DownloadRowMessage {
-    fn from(message: NodeStateMessage) -> Self {
-        DownloadRowMessage::State(message)
-    }
-}
+#[derive(Debug, Clone, Copy)]
+pub struct OpenDownloads;
 
 pub struct SteamDownloadsGroup {
-    pub content_activity: LatestSourceValue<SteamContentActivitySource>,
-    pub rate: DownloadRateRow,
-    pub entry_rows: Vec<DownloadEntryRow>,
-    pub hidden_entries: HiddenEntriesRow,
-    pub stored: RestoredStates,
+    pub content_activity: ContentActivityReading,
+    pub indicators: ChildNodes<SteamDownloadsGroup>,
+    pub press_states: PressStates<SteamDownloadsGroup, ()>,
     pub state: GroupState,
 }
 
@@ -100,10 +84,21 @@ pub enum SteamDownloadsMessage {
     ContentActivity(
         Result<SteamContentActivity, <SteamContentActivitySource as Source>::SourceError>,
     ),
-    Rate(DownloadRowMessage),
-    Entry(String, DownloadRowMessage),
-    HiddenEntries(DownloadRowMessage),
+    OpenDownloads,
+    Indicator(KeyedChildEvent<SteamDownloadIndicatorKey, OpenDownloads>),
     State(NodeStateMessage),
+}
+
+impl From<OpenDownloads> for SteamDownloadsMessage {
+    fn from(OpenDownloads: OpenDownloads) -> Self {
+        SteamDownloadsMessage::OpenDownloads
+    }
+}
+
+impl From<KeyedChildEvent<SteamDownloadIndicatorKey, OpenDownloads>> for SteamDownloadsMessage {
+    fn from(event: KeyedChildEvent<SteamDownloadIndicatorKey, OpenDownloads>) -> Self {
+        SteamDownloadsMessage::Indicator(event)
+    }
 }
 
 impl From<NodeStateMessage> for SteamDownloadsMessage {
@@ -112,22 +107,51 @@ impl From<NodeStateMessage> for SteamDownloadsMessage {
     }
 }
 
+impl Index<SteamDownloadIndicatorKey> for SteamDownloadsGroup {
+    type Output = ChildEntry<SteamDownloadsGroup>;
+
+    fn index(&self, key: SteamDownloadIndicatorKey) -> &Self::Output {
+        &self.indicators[key]
+    }
+}
+
+impl PanelNode for SteamDownloadsGroup {
+    type ChildKey = SteamDownloadIndicatorKey;
+    type Child = ChildEntry<SteamDownloadsGroup>;
+    type ChildMessage = OpenDownloads;
+    type ChildInput<'parent> = &'parent ContentActivityReading;
+    type Message = SteamDownloadsMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = SteamDownloadIndicatorKey> {
+        self.indicators.entries.keys().cloned()
+    }
+}
+
+impl Display for SteamDownloadsGroup {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(IndicatorGroupFamily::SteamDownloads.title())
+    }
+}
+
 impl Default for SteamDownloadsGroup {
     fn default() -> Self {
         let state = GroupState::from(IndicatorGroupKey::sole(
             IndicatorGroupFamily::SteamDownloads,
         ));
-        let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
         Self {
             content_activity: LatestSourceValue::default(),
-            rate: DownloadRateRow {
-                state: row_state(DOWNLOAD_RATE_NAME),
-            },
-            entry_rows: Vec::new(),
-            hidden_entries: HiddenEntriesRow {
-                state: row_state(HIDDEN_ENTRIES_NAME),
-            },
-            stored: RestoredStates::Unrestored,
+            indicators: ChildNodes::default()
+                .quiet(
+                    &state,
+                    SteamDownloadIndicatorKey::Rate,
+                    DownloadRate::default(),
+                )
+                .quiet(
+                    &state,
+                    SteamDownloadIndicatorKey::HiddenEntries,
+                    HiddenDownloads::default(),
+                ),
+            press_states: opens_downloads(),
             state,
         }
     }
@@ -138,6 +162,26 @@ fn waiting_entries(activity: &SteamContentActivity) -> impl Iterator<Item = &Ste
         .entries
         .iter()
         .filter(|entry| !matches!(entry, SteamContentEntry::Downloading(_)))
+}
+
+fn opens_downloads<Node>() -> PressStates<Node, ()>
+where
+    Node: PanelNode,
+    Node::Message: From<OpenDownloads>,
+{
+    PressStates {
+        current: |_node, _input| PressOffer::Offered(()),
+        presses: BTreeMap::from([(
+            (),
+            vec![PressNode {
+                gesture: MouseGesture::LeftClick,
+                does: "open Steam's downloads page",
+                respond: |_node: &Node, (), _input, _config| {
+                    GestureResponse::Sends(Node::Message::from(OpenDownloads))
+                },
+            }],
+        )]),
+    }
 }
 
 impl SteamDownloadsGroup {
@@ -156,213 +200,123 @@ impl SteamDownloadsGroup {
             .map_or(SteamDownloadActivity::Quiet, SteamDownloadActivity::from)
     }
 
-    pub fn icon_view<'node>(&self, config: &Config) -> Element<'node, SteamDownloadsMessage> {
-        IconGlyph::from(match self.download_activity() {
-            SteamDownloadActivity::Downloading => Phosphor::DownloadSimple(Weight::Regular),
-            SteamDownloadActivity::Quiet => Phosphor::Queue(Weight::Regular),
-        })
-        .view(config.theme.font.icon_size_px, text_color)
+    #[must_use]
+    pub fn rows_view<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        layout: MenuRowLayout,
+    ) -> Vec<MenuItem<'node, SteamDownloadsMessage>> {
+        self.indicators
+            .menu_rows(&self.content_activity, &self.state, config, clock, layout)
     }
-}
 
-const OPEN_DOWNLOADS: &str = "open Steam's downloads page";
-
-fn opens_downloads<'node>() -> NodeGestures<'node, DownloadRowMessage> {
-    NodeGestures {
-        gestures: vec![NodeGesture {
-            gesture: MouseGesture::LeftClick,
-            does: OPEN_DOWNLOADS.into(),
-            response: GestureResponse::Sends(DownloadRowMessage::OpenDownloads),
-        }],
-    }
-}
-
-fn opened_downloads() -> NodeAction<SteamDownloadsMessage> {
-    ProgramLaunch::from(SteamClientPage::Downloads).into()
-}
-
-impl PanelNode for SteamDownloadsGroup {
-    type Message = SteamDownloadsMessage;
-    type FromParent<'parent> = ();
-    type ParentState<'parent> = ();
-
-    fn view<'node>(
+    pub fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
         placement: DrawPlacement,
-        _from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, SteamDownloadsMessage> {
-        let headline = match self.content_activity.get() {
-            Some(activity)
-                if SteamDownloadActivity::from(activity) == SteamDownloadActivity::Downloading =>
-            {
-                DownloadRateRow::value_view(config, activity).map(SteamDownloadsMessage::Rate)
-            }
-            Some(_) | None => Space::new().into(),
+        let glyph = match self.download_activity() {
+            SteamDownloadActivity::Downloading => Phosphor::DownloadSimple(Weight::Regular),
+            SteamDownloadActivity::Quiet => Phosphor::Queue(Weight::Regular),
         };
-        match placement {
-            DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config))
-                    .value(headline)
-                    .toggles(self.state.toggles(config, [])),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => {
-                let pinned_headline = (self.state.pin == PinState::Pinned).then(|| {
-                    PanelItem::new(self.icon_view(config))
-                        .value(headline)
-                        .pressed_by(self.gestures(config, ()))
-                        .group_view(&self.state, config)
-                });
-                Row::with_children(pinned_headline.into_iter().chain(self.placed_rows(
-                    config,
-                    clock,
-                    placement,
-                    RowSelection::Pinned,
-                    |_row_state, element| element,
-                )))
-                .align_y(Alignment::Center)
-                .into()
+        let value = match self.download_activity() {
+            SteamDownloadActivity::Downloading => self.indicators.value(
+                SteamDownloadIndicatorKey::Rate,
+                &self.content_activity,
+                config,
+                clock,
+            ),
+            SteamDownloadActivity::Quiet => HeadlineValue::Absent,
+        };
+        let gestures = match placement {
+            DrawPlacement::GroupRow(_) | DrawPlacement::IndicatorRow(_) => NodeGestures::default(),
+            DrawPlacement::PanelItem | DrawPlacement::Handle(_) => {
+                self.press_states
+                    .offered(self, &self.content_activity, config)
             }
-            DrawPlacement::Handle(_) => self.gestures(config, ()).panel_item(
-                row![self.icon_view(config), headline]
-                    .spacing(config.theme.spacing.item_gap)
-                    .align_y(Alignment::Center)
-                    .into(),
+        };
+        self.indicators.group_view(
+            GroupHeadline {
+                title: self.to_string(),
+                icon: IconGlyph::from(glyph).view(config.theme.font.icon_size_px, text_color),
+                value,
+                gestures,
+            },
+            &self.content_activity,
+            &self.state,
+            config,
+            clock,
+            placement,
+        )
+    }
+
+    #[must_use]
+    pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> CardOffer {
+        match self
+            .indicators
+            .named_card(row, &self.content_activity, config, clock)
+        {
+            CardOffer::Card(indicator_card) => CardOffer::Card(indicator_card),
+            CardOffer::NoCard => CardOffer::Card(
+                self.press_states
+                    .offered(self, &self.content_activity, config)
+                    .hover_card([]),
             ),
         }
     }
 
-    fn gestures<'node>(
-        &'node self,
-        _config: &'node Config,
-        _from_parent: Self::FromParent<'node>,
-    ) -> NodeGestures<'node, SteamDownloadsMessage> {
-        NodeGestures {
-            gestures: vec![NodeGesture {
-                gesture: MouseGesture::LeftClick,
-                does: OPEN_DOWNLOADS.into(),
-                response: GestureResponse::Sends(SteamDownloadsMessage::Rate(
-                    DownloadRowMessage::OpenDownloads,
-                )),
-            }],
-        }
+    fn reconcile_entries(&mut self) {
+        let apps: Vec<SteamAppKey> = self
+            .content_activity
+            .get()
+            .into_iter()
+            .flat_map(|activity| &activity.entries)
+            .map(|entry| SteamAppKey::from(entry_app(entry)))
+            .collect();
+        self.indicators.entries.retain(|key, _entry| match key {
+            SteamDownloadIndicatorKey::Entry(app) => apps.contains(app),
+            SteamDownloadIndicatorKey::Rate | SteamDownloadIndicatorKey::HiddenEntries => true,
+        });
+        apps.into_iter().for_each(|app| {
+            self.indicators.renew_quiet(
+                &self.state,
+                SteamDownloadIndicatorKey::Entry(app.clone()),
+                DownloadEntry::from(app),
+            );
+        });
     }
 
-    fn update(
+    pub fn update(
         &mut self,
         message: SteamDownloadsMessage,
-        config: &Config,
         clock: Clock,
-        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<SteamDownloadsMessage> {
         match message {
             SteamDownloadsMessage::ContentActivity(delivery) => {
                 self.content_activity.receive(delivery, clock);
-                self.reconcile_rows();
+                self.reconcile_entries();
                 NodeAction::None
             }
-            SteamDownloadsMessage::Rate(DownloadRowMessage::OpenDownloads)
-            | SteamDownloadsMessage::Entry(_, DownloadRowMessage::OpenDownloads)
-            | SteamDownloadsMessage::HiddenEntries(DownloadRowMessage::OpenDownloads) => {
-                opened_downloads()
-            }
-            SteamDownloadsMessage::Rate(message) => self
-                .rate
-                .update(message, config, clock, &self.state)
-                .map(SteamDownloadsMessage::Rate),
-            SteamDownloadsMessage::HiddenEntries(message) => self
-                .hidden_entries
-                .update(message, config, clock, &self.state)
-                .map(SteamDownloadsMessage::HiddenEntries),
-            SteamDownloadsMessage::Entry(app_name, message) => {
-                let Some(entry_row) = self
-                    .entry_rows
-                    .iter_mut()
-                    .find(|entry_row| entry_row.app_name == app_name)
-                else {
-                    return NodeAction::None;
-                };
-                entry_row
-                    .update(message, config, clock, &self.state)
-                    .map(move |message| SteamDownloadsMessage::Entry(app_name.clone(), message))
-            }
-            SteamDownloadsMessage::State(
-                message
-                @ (NodeStateMessage::Restore(_) | NodeStateMessage::BusConnectionChanged(_)),
-            ) => {
-                self.stored.update(&message);
-                let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![
-                    restored,
-                    self.forward_to_rows(&message, config, clock),
-                ])
-            }
+            SteamDownloadsMessage::OpenDownloads
+            | SteamDownloadsMessage::Indicator(KeyedChildEvent {
+                event: ChildEvent::Node(OpenDownloads),
+                ..
+            }) => ProgramLaunch::from(SteamClientPage::Downloads).into(),
+            SteamDownloadsMessage::Indicator(KeyedChildEvent {
+                key,
+                event: ChildEvent::State(message),
+            }) => self
+                .indicators
+                .child_state_changed(key, message, &self.state),
             SteamDownloadsMessage::State(message) => {
-                let changed = self.state.update(message);
-                NodeAction::Batch(vec![
-                    changed,
-                    self.forward_to_rows(&NodeStateMessage::GroupChanged, config, clock),
-                ])
+                self.indicators.state_changed(message, &mut self.state)
             }
         }
     }
 
-    fn subscription(
-        &self,
-        _config: &Config,
-        _parent_state: Self::ParentState<'_>,
-    ) -> Subscription<SteamDownloadsMessage> {
+    pub fn subscription(&self) -> Subscription<SteamDownloadsMessage> {
         source_subscription(SteamContentActivitySource).map(SteamDownloadsMessage::ContentActivity)
-    }
-}
-
-impl SteamDownloadsGroup {
-    #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(IndicatorGroupFamily::SteamDownloads.title())
-    }
-
-    #[must_use]
-    pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
-        let Some(activity) = self.content_activity.get() else {
-            return Some(self.gestures(config, ()).hover_card(Vec::new()));
-        };
-        if *row == self.rate.name() {
-            return Some(self.rate.hover_card(config, clock, activity, &self.state));
-        }
-        if *row == self.hidden_entries.name() {
-            let waiting_count = waiting_entries(activity).count();
-            let hidden_count = waiting_count - waiting_count.min(SHOWN_WAITING_ENTRIES);
-            return Some(self.hidden_entries.hover_card(
-                config,
-                clock,
-                HiddenEntriesFromParent { hidden_count },
-                &self.state,
-            ));
-        }
-        let Some(entry) = activity
-            .entries
-            .iter()
-            .find(|entry| NodeName::Named(entry_app(entry).name.clone().into()) == *row)
-        else {
-            return Some(self.gestures(config, ()).hover_card(Vec::new()));
-        };
-        let entry_row = self
-            .entry_rows
-            .iter()
-            .find(|entry_row| entry_row.app_name == entry_app(entry).name)?;
-        Some(entry_row.hover_card(
-            config,
-            clock,
-            DownloadEntryFromParent {
-                entry,
-                activity: &self.content_activity,
-            },
-            &self.state,
-        ))
     }
 }

@@ -3,9 +3,13 @@ use std::path::PathBuf;
 use bytesize::ByteSize;
 use chrono::{DateTime, Local};
 use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
-use sottomano_panel_nodes::group_menus::group_menu_state::GroupMenuTopic;
+use sottomano_panel_nodes::{
+    group_indicators::node_tree::{ChildEvent, KeyedChildEvent},
+    group_menus::group_menu_state::GroupMenuTopic,
+};
 use sottomano_surfaces::{
     background_runtime::clock::Clock, indicator_group_key::IndicatorGroupFamily,
+    indicator_keys::steam_game_indicators::SteamGameIndicatorKey,
 };
 use sottomano_system_ids::ProcessId;
 use sottomano_system_readings::{
@@ -32,9 +36,7 @@ use sottomano_top_end_zone::{
         menu_routing::GamingMenuMessage,
         steam_collections_group::SteamCollectionsMessage,
         steam_downloads_group::SteamDownloadsMessage,
-        steam_games_group::{
-            SteamGamesMessage, library_groups::SteamGameMessage, protondb_rating::ProtonDbMessage,
-        },
+        steam_games_group::{SteamGameIndicatorMessage, SteamGameMessage, SteamGamesMessage},
     },
 };
 use uom::si::{f64::InformationRate, information_rate::megabit_per_second};
@@ -169,16 +171,19 @@ pub fn on_hover(app_id: SteamAppId) -> Vec<PanelMenusMessage> {
     vec![PanelMenusMessage::TopEnd(TopEndMessage::Gaming(
         GamingMenuMessage::SteamGames(SteamGamesMessage::Game(
             app_id,
-            SteamGameMessage::ProtonDb(ProtonDbMessage::Compatibility(Ok(
-                ProtonDbCompatibility::Rated(ProtonDbSummary {
-                    tier: ProtonDbTier::Platinum,
-                    best_reported_tier: ProtonDbTier::Platinum,
-                    trending_tier: ProtonDbTier::Platinum,
-                    confidence: ReportConfidence::Strong,
-                    score: 0.91,
-                    total: 412,
-                }),
-            ))),
+            SteamGameMessage::Indicator(KeyedChildEvent {
+                key: SteamGameIndicatorKey::ProtonDb,
+                event: ChildEvent::Node(SteamGameIndicatorMessage::Compatibility(Ok(
+                    ProtonDbCompatibility::Rated(ProtonDbSummary {
+                        tier: ProtonDbTier::Platinum,
+                        best_reported_tier: ProtonDbTier::Platinum,
+                        trending_tier: ProtonDbTier::Platinum,
+                        confidence: ReportConfidence::Strong,
+                        score: 0.91,
+                        total: 412,
+                    }),
+                ))),
+            }),
         )),
     ))]
 }

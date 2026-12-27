@@ -1,39 +1,36 @@
-use corredo::popovers::{MenuRow, MenuRowContent};
+use std::{
+    collections::BTreeMap,
+    convert::Infallible,
+    fmt::{self, Display, Formatter},
+    ops::Index,
+};
+
+use corredo::popovers::ControlledValue;
 use gamepad_steer_proxy::{
     connected_gamepads::{InputRoute, PhysicalGamepadLink},
     steam_input_facts::{FirmwareStatus, SteamInputFacts},
 };
-use iced::{Element, widget::Space};
+use iced::Element;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, PanelItem,
-    PanelNode,
+    IndicatorNode, IndicatorState, Presence, SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    glyph_icons::{
-        icon_glyph::IconGlyph,
-        phosphor::{Phosphor, Weight},
-    },
+    glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{
-            Caption, SectionBody, SectionContent, dictionary_table, shown_hover_card::HoverCard,
-        },
+        hover_card_body::{Caption, SectionBody, SectionContent, dictionary_table},
         value_cells::LabeledValue,
     },
-    indicator_group_key::NodeName,
+    indicator_keys::controller_indicators::ControllerIndicatorKey,
     shell_theme::{
         engaged_looks::status_glyph,
-        menu_row_metrics::menu_metrics,
         status_look::{Activity, StatusLook},
         themed_text::panel_text,
     },
 };
 use sottomano_toml_config::{Config, severity::Severity};
 
-use super::ControllerRowFromParent;
-
-pub(super) const STEAM_FIRMWARE_NAME: &str = "Firmware update";
-
+use super::{ControllerGroup, ControllerIndicatorMessage, ControllerInput};
 pub struct SteamFirmware {
     pub facts: SteamInputFacts,
 }
@@ -88,91 +85,96 @@ impl SteamFirmware {
     }
 }
 
-pub struct SteamFirmwareRow {
-    pub state: IndicatorState,
+pub struct SteamFirmwareUpdate {
+    pub sections: BTreeMap<SteamFirmwareSection, SectionNode<SteamFirmwareUpdate>>,
 }
 
-impl PanelNode for SteamFirmwareRow {
-    type Message = NodeStateMessage;
-    type FromParent<'parent> = ControllerRowFromParent<'parent>;
-    type ParentState<'parent> = &'parent GroupState;
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum SteamFirmwareSection {
+    Firmware,
+}
 
-    fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, NodeStateMessage> {
-        let Some(_) = SteamFirmware::pending(from_parent.link) else {
-            return Space::new().into();
-        };
-        let glyph = SteamFirmware::glyph();
-        let look = SteamFirmware::status_look();
-        let label = SteamFirmware::label();
-        let icon_size_px = config.theme.font.icon_size_px;
-        let value = move || -> Element<'node, NodeStateMessage> {
-            panel_text(&config.theme.font, label.clone())
-                .style(look.text_style())
-                .into()
-        };
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => {
-                let menu_row = MenuRow::new(
-                    MenuRowContent::new(self.name().to_string())
-                        .icon(move |engagement| {
-                            status_glyph(
-                                IconGlyph::from(glyph),
-                                look.engaged_as(engagement),
-                                icon_size_px,
-                            )
-                        })
-                        .value(value())
-                        .toggles(self.state.toggles(config)),
-                );
-                menu_row.view(layout, menu_metrics(config))
-            }
-            DrawPlacement::PanelItem => {
-                PanelItem::new(status_glyph(IconGlyph::from(glyph), look, icon_size_px))
-                    .value(value())
-                    .view(&self.state, parent_state, config)
-            }
-            DrawPlacement::Handle(_) => value(),
+impl Default for SteamFirmwareUpdate {
+    fn default() -> Self {
+        Self {
+            sections: BTreeMap::from([(
+                SteamFirmwareSection::Firmware,
+                SectionNode::<SteamFirmwareUpdate>::listed(
+                    "Firmware",
+                    |_node, input, _config, _clock| {
+                        input
+                            .gamepad_state
+                            .controllers
+                            .titled_section("Firmware", |_| {
+                                match SteamFirmware::pending(input.link) {
+                                    Some(firmware) => SectionBody::from(&firmware),
+                                    None => SectionBody::from(dictionary_table([])),
+                                }
+                            })
+                    },
+                ),
+            )]),
         }
     }
+}
 
-    fn update(
-        &mut self,
-        message: NodeStateMessage,
-        _config: &Config,
-        _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message, parent_state)
+impl Display for SteamFirmwareUpdate {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        ControllerIndicatorKey::Firmware.fmt(formatter)
     }
 }
 
-impl CardedNode for SteamFirmwareRow {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(STEAM_FIRMWARE_NAME)
-    }
+impl Index<SteamFirmwareSection> for SteamFirmwareUpdate {
+    type Output = SectionNode<SteamFirmwareUpdate>;
 
-    fn hover_card<'node>(
+    fn index(&self, section: SteamFirmwareSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for SteamFirmwareUpdate {
+    type ChildKey = SteamFirmwareSection;
+    type Child = SectionNode<SteamFirmwareUpdate>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = ControllerInput<'parent>;
+    type Message = Infallible;
+
+    fn child_keys(&self) -> impl Iterator<Item = SteamFirmwareSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<ControllerGroup> for SteamFirmwareUpdate {
+    fn presence(&self, input: ControllerInput<'_>) -> Presence {
+        match SteamFirmware::pending(input.link) {
+            Some(_) => Presence::Listed,
+            None => Presence::Unlisted,
+        }
+    }
+    fn icon<'node>(
         &'node self,
+        _input: ControllerInput<'node>,
+        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        let sections = {
-            SteamFirmware::pending(from_parent.link).map(|firmware| {
-                from_parent
-                    .gamepad_state
-                    .controllers
-                    .titled_section("Firmware", |_| SectionBody::from(&firmware))
-            })
-        };
-        self.gestures(config, from_parent).hover_card(sections)
+    ) -> Element<'node, ControllerIndicatorMessage> {
+        status_glyph(
+            SteamFirmware::glyph().into(),
+            SteamFirmware::status_look(),
+            config.theme.font.icon_size_px,
+        )
+    }
+    fn value<'node>(
+        &'node self,
+        _input: ControllerInput<'node>,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> ControlledValue<'node, ControllerIndicatorMessage> {
+        ControlledValue::Uncontrolled(
+            panel_text(&config.theme.font, SteamFirmware::label())
+                .style(SteamFirmware::status_look().text_style())
+                .into(),
+        )
     }
 }

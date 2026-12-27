@@ -1,33 +1,34 @@
-use corredo::popovers::{MenuRow, MenuRowContent};
+use std::{
+    collections::BTreeMap,
+    convert::Infallible,
+    fmt::{self, Display, Formatter},
+    ops::Index,
+};
+
+use corredo::popovers::ControlledValue;
 use gamepad_steer_proxy::connected_gamepads::{
     BatteryCharge, CapacityLevel, ConnectedGamepad, GamepadPower, GamepadTransport,
     PhysicalGamepadLink,
 };
-use iced::{Element, widget::Space};
+use iced::Element;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, PanelItem,
-    PanelNode,
+    IndicatorNode, IndicatorState, Presence, SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    glyph_icons::{
-        icon_glyph::IconGlyph,
-        phosphor::{Phosphor, Weight},
-    },
+    glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{SectionBody, dictionary_table, shown_hover_card::HoverCard},
+        hover_card_body::{SectionBody, dictionary_table},
         value_cells::LabeledValue,
     },
-    indicator_group_key::NodeName,
+    indicator_keys::controller_indicators::ControllerIndicatorKey,
     shell_theme::{
-        engaged_looks::status_glyph, menu_row_metrics::menu_metrics, status_look::StatusLook,
-        themed_text::panel_figures,
+        engaged_looks::status_glyph, status_look::StatusLook, themed_text::panel_figures,
     },
 };
 use sottomano_toml_config::{Config, severity::Severity};
 
-use super::ControllerRowFromParent;
-
+use super::{ControllerGroup, ControllerIndicatorMessage, ControllerInput};
 pub struct ControllerBattery {
     pub power: GamepadPower,
 }
@@ -100,8 +101,6 @@ impl From<&ControllerBattery> for SectionBody {
     }
 }
 
-pub(super) const CONTROLLER_BATTERY_NAME: &str = "Controller battery";
-
 impl ControllerBattery {
     pub(super) fn shown_battery(
         gamepad: &ConnectedGamepad,
@@ -118,95 +117,107 @@ impl ControllerBattery {
     }
 }
 
-pub struct ControllerBatteryRow {
-    pub state: IndicatorState,
+pub struct ControllerBatteryCharge {
+    pub sections: BTreeMap<ControllerBatterySection, SectionNode<ControllerBatteryCharge>>,
 }
 
-impl PanelNode for ControllerBatteryRow {
-    type Message = NodeStateMessage;
-    type FromParent<'parent> = ControllerRowFromParent<'parent>;
-    type ParentState<'parent> = &'parent GroupState;
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum ControllerBatterySection {
+    Charge,
+}
 
-    fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, NodeStateMessage> {
-        let Some(shown) = ControllerBattery::shown_battery(from_parent.gamepad, from_parent.link)
-        else {
-            return Space::new().into();
-        };
-        let glyph = shown.glyph();
-        let look = ControllerBattery::status_look();
-        let label = shown.label();
-        let icon_size_px = config.theme.font.icon_size_px;
-        let value = move || -> Element<'node, NodeStateMessage> {
-            match label.clone() {
-                Some(label) => panel_figures(&config.theme.font, label)
-                    .style(look.text_style())
-                    .into(),
-                None => Space::new().into(),
-            }
-        };
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => {
-                let menu_row = MenuRow::new(
-                    MenuRowContent::new(self.name().to_string())
-                        .icon(move |engagement| {
-                            status_glyph(
-                                IconGlyph::from(glyph),
-                                look.engaged_as(engagement),
-                                icon_size_px,
-                            )
-                        })
-                        .value(value())
-                        .toggles(self.state.toggles(config)),
-                );
-                menu_row.view(layout, menu_metrics(config))
-            }
-            DrawPlacement::PanelItem => {
-                PanelItem::new(status_glyph(IconGlyph::from(glyph), look, icon_size_px))
-                    .value(value())
-                    .view(&self.state, parent_state, config)
-            }
-            DrawPlacement::Handle(_) => value(),
+impl Default for ControllerBatteryCharge {
+    fn default() -> Self {
+        Self {
+            sections: BTreeMap::from([(
+                ControllerBatterySection::Charge,
+                SectionNode::<ControllerBatteryCharge>::listed(
+                    "Charge",
+                    |_node, input, _config, _clock| {
+                        input
+                            .gamepad_state
+                            .controllers
+                            .titled_section("Charge", |_| {
+                                match ControllerBattery::shown_battery(input.gamepad, input.link) {
+                                    Some(battery) => SectionBody::from(&battery),
+                                    None => SectionBody::from(dictionary_table([])),
+                                }
+                            })
+                    },
+                ),
+            )]),
         }
     }
+}
 
-    fn update(
-        &mut self,
-        message: NodeStateMessage,
-        _config: &Config,
-        _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message, parent_state)
+impl Display for ControllerBatteryCharge {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        ControllerIndicatorKey::Battery.fmt(formatter)
     }
 }
 
-impl CardedNode for ControllerBatteryRow {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(CONTROLLER_BATTERY_NAME)
-    }
+impl Index<ControllerBatterySection> for ControllerBatteryCharge {
+    type Output = SectionNode<ControllerBatteryCharge>;
 
-    fn hover_card<'node>(
+    fn index(&self, section: ControllerBatterySection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for ControllerBatteryCharge {
+    type ChildKey = ControllerBatterySection;
+    type Child = SectionNode<ControllerBatteryCharge>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = ControllerInput<'parent>;
+    type Message = Infallible;
+
+    fn child_keys(&self) -> impl Iterator<Item = ControllerBatterySection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<ControllerGroup> for ControllerBatteryCharge {
+    fn presence(&self, input: ControllerInput<'_>) -> Presence {
+        match ControllerBattery::shown_battery(input.gamepad, input.link) {
+            Some(_) => Presence::Listed,
+            None => Presence::Unlisted,
+        }
+    }
+    fn icon<'node>(
         &'node self,
+        input: ControllerInput<'node>,
+        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        let sections = {
-            ControllerBattery::shown_battery(from_parent.gamepad, from_parent.link).map(|battery| {
-                from_parent
-                    .gamepad_state
-                    .controllers
-                    .titled_section("Charge", |_| SectionBody::from(&battery))
-            })
-        };
-        self.gestures(config, from_parent).hover_card(sections)
+    ) -> Element<'node, ControllerIndicatorMessage> {
+        status_glyph(
+            ControllerBattery {
+                power: input.gamepad.power,
+            }
+            .glyph()
+            .into(),
+            ControllerBattery::status_look(),
+            config.theme.font.icon_size_px,
+        )
+    }
+    fn value<'node>(
+        &'node self,
+        input: ControllerInput<'node>,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> ControlledValue<'node, ControllerIndicatorMessage> {
+        match (ControllerBattery {
+            power: input.gamepad.power,
+        })
+        .label()
+        {
+            Some(label) => ControlledValue::Uncontrolled(
+                panel_figures(&config.theme.font, label)
+                    .style(ControllerBattery::status_look().text_style())
+                    .into(),
+            ),
+            None => ControlledValue::Absent,
+        }
     }
 }

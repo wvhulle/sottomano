@@ -95,13 +95,9 @@ impl Display for ClockGroup {
 }
 
 fn zone_clock_keys(zones: &[Tz]) -> impl Iterator<Item = ClockIndicatorKey> {
-    zones
-        .iter()
-        .enumerate()
-        .map(|(listed_position, zone)| ClockIndicatorKey::ZoneClock {
-            listed_position,
-            city: city_name(*zone),
-        })
+    zones.iter().map(|zone| ClockIndicatorKey::ZoneClock {
+        city: city_name(*zone),
+    })
 }
 
 impl ClockGroup {

@@ -1,5 +1,3 @@
-use std::iter::once;
-
 use gamepad_steer_proxy::{
     connected_gamepads::ConnectedGamepad,
     controller_family::ControllerFamily,
@@ -16,14 +14,11 @@ use sottomano_surfaces::{
             Caption, Section, SectionBody, SectionContent, dictionary_table,
             hover_card_figure_payloads::{DiagramCallout, controller_diagram_widget},
         },
-        latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
     shell_theme::status_look::{Activity, StatusLook},
 };
-use sottomano_system_readings::{
-    ShellSource, gamepad_steer_properties::ConnectedControllersSource,
-};
+use sottomano_system_readings::ShellSource;
 use sottomano_toml_config::{Config, severity::Severity};
 
 use super::{
@@ -31,14 +26,13 @@ use super::{
     steam_input_route::connection_rows,
 };
 
-mod connected_controller_row;
+mod connected_controller_indicator;
 
-pub use self::connected_controller_row::{CONNECTED_CONTROLLER_NAME, ConnectedControllerRow};
+pub use self::connected_controller_indicator::ConnectedControllerIndicator;
 
 impl<Family> ShellSource for ConnectedController<'_, Family> {}
 
 pub struct ConnectedController<'view, Family> {
-    pub controllers: &'view LatestSourceValue<ConnectedControllersSource>,
     pub gamepad: &'view ConnectedGamepad,
     pub bindings: &'view GamepadBindingsConfig,
     pub custody: ControllerCustody,
@@ -193,30 +187,5 @@ impl<Family: ControllerFamily> ConnectedController<'_, Family> {
         self.marking
             .alias_label(&self.gamepad.name)
             .filter(|alias| !alias.is_empty())
-    }
-
-    pub fn sections(&self, config: &Config, clock: Clock) -> Vec<Section> {
-        once(
-            self.controllers
-                .titled_section("Identity", |_| self.identity_section()),
-        )
-        .chain(self.marking.numbering_note().map(Section::from))
-        .chain(
-            self.gamepad
-                .physical_link()
-                .and_then(|link| link.input_route.note())
-                .map(Section::from),
-        )
-        .chain([
-            Section::shell(
-                "Bindings",
-                self,
-                config,
-                clock,
-                |controller, _config, _clock| controller.bindings_section(),
-            ),
-            self.layout_section(config, clock),
-        ])
-        .collect()
     }
 }

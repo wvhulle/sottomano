@@ -1,13 +1,19 @@
+use std::{
+    collections::BTreeMap,
+    convert::Infallible,
+    fmt::{self, Display, Formatter},
+    ops::Index,
+};
+
 use corredo::{
-    popovers::{MenuRow, MenuRowContent},
-    press_actions::MouseGesture,
+    press_actions::{MouseGesture, PressAction},
     theming::text_color,
 };
-use iced::{Element, widget::Space};
-use sottomano_compositor_model::program_launches::ProgramLaunch;
+use iced::Element;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction,
-    NodeGesture, NodeGestures, NodeStateMessage, PanelItem, PanelNode,
+    GestureResponse, IndicatorNode, IndicatorState, NodeGestures, PressStates, SectionNode,
+    panel_node::PanelNode,
+    press_states::{PressNode, PressOffer},
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -15,109 +21,102 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::hover_card_body::shown_hover_card::HoverCard,
-    indicator_group_key::NodeName,
-    shell_theme::menu_row_metrics::menu_metrics,
+    indicator_keys::steam_library_indicators::SteamCollectionKey,
 };
-use sottomano_system_commands::steam_client_pages::SteamCollectionPage;
 use sottomano_system_readings::steam_client_files::steam_collections::SteamCollectionId;
 use sottomano_toml_config::Config;
+
+use super::filtered_collections::FilteredCollections;
 
 pub(super) fn funnel_view<'node, Message: 'node>(config: &Config) -> Element<'node, Message> {
     IconGlyph::from(Phosphor::Funnel(Weight::Regular))
         .view(config.theme.font.icon_size_px, text_color)
 }
 
-pub struct FilteredCollection {
-    pub collection_id: SteamCollectionId,
-    pub collection_name: String,
-    pub state: IndicatorState,
-}
-
 #[derive(Debug, Clone)]
-pub enum FilteredCollectionMessage {
-    OpenInSteam,
-    State(NodeStateMessage),
+pub struct OpenCollection {
+    pub collection_id: SteamCollectionId,
 }
 
-impl From<NodeStateMessage> for FilteredCollectionMessage {
-    fn from(message: NodeStateMessage) -> Self {
-        FilteredCollectionMessage::State(message)
+pub struct FilteredCollection {
+    pub collection: SteamCollectionKey,
+    pub sections: BTreeMap<FilteredCollectionSection, SectionNode<FilteredCollection>>,
+    pub press_states: PressStates<FilteredCollection, ()>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum FilteredCollectionSection {}
+
+impl From<SteamCollectionKey> for FilteredCollection {
+    fn from(collection: SteamCollectionKey) -> Self {
+        Self {
+            collection,
+            sections: BTreeMap::new(),
+            press_states: PressStates {
+                current: |_node, ()| PressOffer::Offered(()),
+                presses: BTreeMap::from([(
+                    (),
+                    vec![PressNode {
+                        gesture: MouseGesture::LeftClick,
+                        does: "open this collection in Steam",
+                        respond: |node: &FilteredCollection, (), (), _config| {
+                            GestureResponse::Sends(OpenCollection {
+                                collection_id: node.collection.collection_id.clone(),
+                            })
+                        },
+                    }],
+                )]),
+            },
+        }
+    }
+}
+
+impl Display for FilteredCollection {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        self.collection.fmt(formatter)
+    }
+}
+
+impl Index<FilteredCollectionSection> for FilteredCollection {
+    type Output = SectionNode<FilteredCollection>;
+
+    fn index(&self, section: FilteredCollectionSection) -> &Self::Output {
+        &self.sections[&section]
     }
 }
 
 impl PanelNode for FilteredCollection {
-    type Message = FilteredCollectionMessage;
-    type FromParent<'parent> = ();
-    type ParentState<'parent> = &'parent GroupState;
+    type ChildKey = FilteredCollectionSection;
+    type Child = SectionNode<FilteredCollection>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = ();
+    type Message = OpenCollection;
 
-    fn view<'node>(
+    fn child_keys(&self) -> impl Iterator<Item = FilteredCollectionSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<FilteredCollections> for FilteredCollection {
+    fn icon<'node>(
         &'node self,
+        _input: (),
+        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
-        placement: DrawPlacement,
-        _from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, FilteredCollectionMessage> {
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => self
-                .gestures(config, ())
-                .menu_row(MenuRow::new(
-                    MenuRowContent::new(self.name().to_string())
-                        .icon(move |_engagement| funnel_view(config))
-                        .toggles(self.state.toggles(config)),
-                ))
-                .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(funnel_view(config))
-                .pressed_by(self.gestures(config, ()))
-                .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => Space::new().into(),
-        }
+    ) -> Element<'node, OpenCollection> {
+        funnel_view(config)
     }
 
     fn gestures<'node>(
         &'node self,
-        _config: &'node Config,
-        _from_parent: Self::FromParent<'node>,
-    ) -> NodeGestures<'node, FilteredCollectionMessage> {
-        NodeGestures {
-            gestures: vec![NodeGesture {
-                gesture: MouseGesture::LeftClick,
-                does: "open this collection in Steam".into(),
-                response: GestureResponse::Sends(FilteredCollectionMessage::OpenInSteam),
-            }],
-        }
-    }
-
-    fn update(
-        &mut self,
-        message: FilteredCollectionMessage,
-        _config: &Config,
-        _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<FilteredCollectionMessage> {
-        match message {
-            FilteredCollectionMessage::OpenInSteam => ProgramLaunch::from(SteamCollectionPage {
-                collection_id: self.collection_id.clone(),
-            })
-            .into(),
-            FilteredCollectionMessage::State(message) => self.state.update(message, parent_state),
-        }
-    }
-}
-
-impl CardedNode for FilteredCollection {
-    fn name(&self) -> NodeName {
-        NodeName::Named(self.collection_name.clone().into())
-    }
-
-    fn hover_card<'node>(
-        &'node self,
+        input: (),
         config: &'node Config,
-        _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        self.gestures(config, from_parent).hover_card([])
+    ) -> NodeGestures<'node, OpenCollection> {
+        self.press_states.offered(self, input, config)
+    }
+
+    fn press_actions(&self) -> Vec<PressAction> {
+        self.press_states.press_actions()
     }
 }

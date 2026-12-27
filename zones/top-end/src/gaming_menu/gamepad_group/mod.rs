@@ -1,12 +1,10 @@
-use gamepad_steer_nintendo::Nintendo;
-use gamepad_steer_playstation::PlayStation;
+use std::collections::BTreeMap;
+
 use gamepad_steer_proxy::{
     compositor_custody::ControllerCustody,
     connected_gamepads::{ConnectedGamepad, PhysicalGamepadLink},
     player_indicators::ControllerMarking,
 };
-use gamepad_steer_steam::SteamController;
-use gamepad_steer_xbox::Xbox;
 use sottomano_panel_nodes::{
     gamepad_steer_properties::{DeviceDiscovery, GamepadBindingsConfig},
     group_indicators::{
@@ -31,10 +29,8 @@ mod connected_controller;
 mod controller_battery;
 mod controller_discovery_failure;
 mod controller_group;
-mod controller_group_card;
 mod controller_link;
 mod controller_marking_labels;
-mod family_controllers;
 mod gamepad_collection;
 mod steam_firmware;
 mod steam_input_route;
@@ -43,8 +39,7 @@ mod usb_cable;
 
 pub use self::{
     controller_discovery_failure::{DiscoveryGroup, DiscoveryMessage},
-    controller_group::{ControllerGroup, ControllerMessage},
-    family_controllers::FamilyControllers,
+    controller_group::{ControllerGroup, ControllerIndicatorMessage, ControllerMessage},
 };
 
 type SteerReading<Carrier> = Box<SourceDelivery<Carrier>>;
@@ -73,15 +68,7 @@ pub enum GamepadMessage {
 }
 
 #[derive(Clone, Copy)]
-pub struct ShownController<'state> {
-    pub bindings: &'state GamepadBindingsConfig,
-    pub gamepad: &'state ConnectedGamepad,
-    pub link: &'state PhysicalGamepadLink,
-    pub marking: ControllerMarking<'state>,
-}
-
-#[derive(Clone, Copy)]
-pub struct ControllerRowFromParent<'parent> {
+pub struct ControllerInput<'parent> {
     pub gamepad_state: &'parent GamepadState,
     pub bindings: &'parent GamepadBindingsConfig,
     pub gamepad: &'parent ConnectedGamepad,
@@ -89,19 +76,9 @@ pub struct ControllerRowFromParent<'parent> {
     pub marking: ControllerMarking<'parent>,
 }
 
-impl<'parent> ControllerRowFromParent<'parent> {
-    #[must_use]
-    pub fn controller_row_input(
-        gamepad_state: &'parent GamepadState,
-        controller: ShownController<'parent>,
-    ) -> Self {
-        ControllerRowFromParent {
-            gamepad_state,
-            bindings: controller.bindings,
-            gamepad: controller.gamepad,
-            link: controller.link,
-            marking: controller.marking,
-        }
+impl ControllerInput<'_> {
+    fn custody(self) -> ControllerCustody {
+        self.gamepad_state.controller_custody(self.link)
     }
 }
 
@@ -151,7 +128,7 @@ impl GamepadState {
         }
     }
 
-    pub(super) fn controllers_in_player_order(&self) -> Vec<ShownController<'_>> {
+    pub(super) fn controllers_in_player_order(&self) -> Vec<ControllerInput<'_>> {
         let Some(controllers) = self.controllers.get() else {
             return Vec::new();
         };
@@ -161,7 +138,8 @@ impl GamepadState {
         controllers
             .physical_controllers_in_player_order()
             .into_iter()
-            .map(|physical| ShownController {
+            .map(|physical| ControllerInput {
+                gamepad_state: self,
                 bindings,
                 gamepad: physical.gamepad,
                 link: physical.link,
@@ -188,10 +166,7 @@ impl GamepadState {
 
 pub struct GamepadGroup {
     pub gamepad_state: GamepadState,
-    pub playstation_controllers: FamilyControllers<PlayStation>,
-    pub nintendo_controllers: FamilyControllers<Nintendo>,
-    pub steam_controllers: FamilyControllers<SteamController>,
-    pub xbox_layout_controllers: FamilyControllers<Xbox>,
+    pub controllers: BTreeMap<String, ControllerGroup>,
     pub discovery: DiscoveryGroup,
     pub stored: RestoredStates,
     pub session_bus: BusLink<SessionBus>,
@@ -204,10 +179,7 @@ impl Default for GamepadGroup {
             session_bus: BusLink::Connecting,
             system_bus: BusLink::Connecting,
             gamepad_state: GamepadState::default(),
-            playstation_controllers: FamilyControllers::new(PlayStation),
-            nintendo_controllers: FamilyControllers::new(Nintendo),
-            steam_controllers: FamilyControllers::new(SteamController),
-            xbox_layout_controllers: FamilyControllers::new(Xbox),
+            controllers: BTreeMap::new(),
             discovery: DiscoveryGroup::default(),
             stored: RestoredStates::Unrestored,
         }

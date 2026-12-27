@@ -4,10 +4,7 @@ use std::fmt::{Display, Formatter, Result as FmtResult};
 pub enum ClockIndicatorKey {
     LocalTime,
     LocalDate,
-    ZoneClock {
-        listed_position: usize,
-        city: String,
-    },
+    ZoneClock { city: String },
 }
 
 impl Display for ClockIndicatorKey {
@@ -15,7 +12,7 @@ impl Display for ClockIndicatorKey {
         match self {
             ClockIndicatorKey::LocalTime => formatter.write_str("Local time"),
             ClockIndicatorKey::LocalDate => formatter.write_str("Local date"),
-            ClockIndicatorKey::ZoneClock { city, .. } => formatter.write_str(city),
+            ClockIndicatorKey::ZoneClock { city } => formatter.write_str(city),
         }
     }
 }

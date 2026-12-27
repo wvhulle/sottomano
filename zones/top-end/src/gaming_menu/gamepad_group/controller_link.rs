@@ -1,45 +1,44 @@
-use corredo::popovers::{MenuRow, MenuRowContent};
+use std::{
+    collections::BTreeMap,
+    convert::Infallible,
+    fmt::{self, Display, Formatter},
+    ops::Index,
+};
+
+use corredo::popovers::ControlledValue;
 use gamepad_steer_proxy::{
     connected_controllers::PhysicalController,
-    connected_gamepads::PhysicalGamepadLink,
+    connected_gamepads::{GamepadTransport, InputRoute, PhysicalGamepadLink},
+    controller_notes::ControllerNote,
     link_health::{BandSharing, DeviceKernelError, LinkStability, MeasuredReportTiming},
     radio_band_sharing::{WiredFallback, two_point_four_gigahertz_channel},
 };
-use iced::{Element, widget::Space};
+use iced::Element;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, PanelItem,
-    PanelNode,
+    IndicatorNode, IndicatorState, Presence, SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    glyph_icons::{
-        icon_glyph::IconGlyph,
-        phosphor::{Phosphor, Weight},
-    },
+    glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{Section, SectionBody, dictionary_table, shown_hover_card::HoverCard},
+        hover_card_body::{Section, SectionBody, dictionary_table},
         input_report_sections::{
             KernelErrorListing, KernelErrorSpan, ListedKernelError, ReportTimingListing,
         },
         value_cells::LabeledValue,
     },
-    indicator_group_key::NodeName,
+    indicator_keys::controller_indicators::ControllerIndicatorKey,
     localized_text::localized_quantities::Quantity,
     shell_theme::{
         engaged_looks::status_glyph,
-        menu_row_metrics::menu_metrics,
         status_look::{Activity, StatusLook},
         themed_text::panel_text,
     },
 };
 use sottomano_toml_config::{Config, severity::Severity};
 
-use super::{ControllerRowFromParent, GamepadState};
-
-pub(super) const CONTROLLER_LINK_NAME: &str = "Controller lag";
-
+use super::{ControllerGroup, ControllerIndicatorMessage, ControllerInput, GamepadState};
 pub struct ControllerLink<'view> {
-    pub gamepad_state: &'view GamepadState,
     pub report_timing: MeasuredReportTiming,
     pub kernel_errors: &'view [DeviceKernelError],
     pub stability: LinkStability,
@@ -70,77 +69,6 @@ impl ControllerLink<'_> {
             MeasuredReportTiming::Measured(timing) => Some(timing.to_string()),
         }
     }
-
-    fn interference_section(&self) -> Option<Section> {
-        let BandSharing::SharedWithWifi {
-            network_name,
-            frequency,
-            wired_fallback,
-        } = self.band_sharing
-        else {
-            return None;
-        };
-        let ethernet = match wired_fallback {
-            WiredFallback::Connected => Some(LabeledValue::new("Ethernet", "connected")),
-            WiredFallback::Absent => None,
-        };
-        Some(
-            self.gamepad_state
-                .radio_surroundings
-                .titled_section("Interference", |_| {
-                    SectionBody::from(dictionary_table(
-                        [
-                            LabeledValue::new("Wi-Fi network", network_name.to_string()),
-                            LabeledValue::new("Frequency", Quantity::clock_megahertz(frequency)),
-                            LabeledValue::new(
-                                "Channel",
-                                two_point_four_gigahertz_channel(frequency).to_string(),
-                            ),
-                        ]
-                        .into_iter()
-                        .chain(ethernet),
-                    ))
-                }),
-        )
-    }
-
-    pub fn sections(&self, physical: PhysicalController<'_>) -> Vec<Section> {
-        [
-            self.gamepad_state
-                .controllers
-                .titled_section("Controller reports, last 2 s", |_| {
-                    ReportTimingListing {
-                        report_timing: self.report_timing,
-                    }
-                    .body()
-                }),
-            self.gamepad_state
-                .controllers
-                .titled_section("Kernel messages", |_| {
-                    KernelErrorListing {
-                        span: KernelErrorSpan::SinceConnected,
-                        kernel_errors: self
-                            .kernel_errors
-                            .iter()
-                            .map(ListedKernelError::from)
-                            .collect(),
-                    }
-                    .body()
-                }),
-        ]
-        .into_iter()
-        .chain(self.interference_section())
-        .chain(self.link_note(physical))
-        .collect()
-    }
-
-    fn link_note(&self, physical: PhysicalController<'_>) -> Option<Section> {
-        let radio_surroundings = self.gamepad_state.radio_surroundings.get()?;
-        let controllers = self.gamepad_state.controllers.get()?;
-        radio_surroundings
-            .link_note(controllers, physical)
-            .map(Section::from)
-    }
 }
 
 impl GamepadState {
@@ -151,7 +79,6 @@ impl GamepadState {
     ) -> ControllerLink<'view> {
         let controllers = self.controllers.get();
         ControllerLink {
-            gamepad_state: self,
             report_timing: controllers.map_or(MeasuredReportTiming::Pending, |controllers| {
                 controllers.report_timing(slot)
             }),
@@ -170,93 +97,236 @@ impl GamepadState {
     }
 }
 
-pub struct ControllerLinkRow {
-    pub state: IndicatorState,
+fn band_sharing_presence(band_sharing: &BandSharing<'_>) -> Presence {
+    match band_sharing {
+        BandSharing::SharedWithWifi { .. } => Presence::Listed,
+        BandSharing::NoConflict => Presence::Unlisted,
+    }
 }
 
-impl PanelNode for ControllerLinkRow {
-    type Message = NodeStateMessage;
-    type FromParent<'parent> = ControllerRowFromParent<'parent>;
-    type ParentState<'parent> = &'parent GroupState;
+impl<'parent> ControllerInput<'parent> {
+    fn controller_link(self) -> ControllerLink<'parent> {
+        self.gamepad_state
+            .controller_link(self.gamepad.slot, self.link)
+    }
 
-    fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, NodeStateMessage> {
-        let shown = from_parent
-            .gamepad_state
-            .controller_link(from_parent.gamepad.slot, from_parent.link);
-        let glyph = shown.glyph();
-        let look = shown.status_look();
-        let label = shown.label();
-        let icon_size_px = config.theme.font.icon_size_px;
-        let value = move || -> Element<'node, NodeStateMessage> {
-            match label.clone() {
-                Some(label) => panel_text(&config.theme.font, label)
-                    .style(look.text_style())
-                    .into(),
-                None => Space::new().into(),
-            }
-        };
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => {
-                let menu_row = MenuRow::new(
-                    MenuRowContent::new(self.name().to_string())
-                        .icon(move |engagement| {
-                            status_glyph(
-                                IconGlyph::from(glyph),
-                                look.engaged_as(engagement),
-                                icon_size_px,
-                            )
-                        })
-                        .value(value())
-                        .toggles(self.state.toggles(config)),
-                );
-                menu_row.view(layout, menu_metrics(config))
-            }
-            DrawPlacement::PanelItem => {
-                PanelItem::new(status_glyph(IconGlyph::from(glyph), look, icon_size_px))
-                    .value(value())
-                    .view(&self.state, parent_state, config)
-            }
-            DrawPlacement::Handle(_) => value(),
+    fn unstable_link_note(self) -> Option<ControllerNote> {
+        match self.controller_link().band_sharing {
+            BandSharing::SharedWithWifi { .. } => None,
+            BandSharing::NoConflict => self.gamepad_state.radio_surroundings.get()?.link_note(
+                self.gamepad_state.controllers.get()?,
+                PhysicalController {
+                    gamepad: self.gamepad,
+                    link: self.link,
+                },
+            ),
         }
     }
 
-    fn update(
-        &mut self,
-        message: NodeStateMessage,
-        _config: &Config,
-        _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message, parent_state)
+    fn interference_body(self) -> SectionBody {
+        let BandSharing::SharedWithWifi {
+            network_name,
+            frequency,
+            wired_fallback,
+        } = self.controller_link().band_sharing
+        else {
+            return SectionBody::from(dictionary_table([]));
+        };
+        let ethernet = match wired_fallback {
+            WiredFallback::Connected => Some(LabeledValue::new("Ethernet", "connected")),
+            WiredFallback::Absent => None,
+        };
+        SectionBody::from(dictionary_table(
+            [
+                LabeledValue::new("Wi-Fi network", network_name.to_string()),
+                LabeledValue::new("Frequency", Quantity::clock_megahertz(frequency)),
+                LabeledValue::new(
+                    "Channel",
+                    two_point_four_gigahertz_channel(frequency).to_string(),
+                ),
+            ]
+            .into_iter()
+            .chain(ethernet),
+        ))
     }
 }
 
-impl CardedNode for ControllerLinkRow {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(CONTROLLER_LINK_NAME)
-    }
+pub struct ControllerLag {
+    pub sections: BTreeMap<ControllerLagSection, SectionNode<ControllerLag>>,
+}
 
-    fn hover_card<'node>(
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum ControllerLagSection {
+    Reports,
+    KernelMessages,
+    Interference,
+    SharedBand,
+    UnstableLink,
+}
+
+impl Default for ControllerLag {
+    fn default() -> Self {
+        Self {
+            sections: BTreeMap::from([
+                (
+                    ControllerLagSection::Reports,
+                    SectionNode::<ControllerLag>::listed(
+                        "Controller reports, last 2 s",
+                        |_node, input, _config, _clock| {
+                            input.gamepad_state.controllers.titled_section(
+                                "Controller reports, last 2 s",
+                                |_| {
+                                    ReportTimingListing {
+                                        report_timing: input.controller_link().report_timing,
+                                    }
+                                    .body()
+                                },
+                            )
+                        },
+                    ),
+                ),
+                (
+                    ControllerLagSection::KernelMessages,
+                    SectionNode::<ControllerLag>::listed(
+                        "Kernel messages",
+                        |_node, input, _config, _clock| {
+                            input.gamepad_state.controllers.titled_section(
+                                "Kernel messages",
+                                |_| {
+                                    KernelErrorListing {
+                                        span: KernelErrorSpan::SinceConnected,
+                                        kernel_errors: input
+                                            .controller_link()
+                                            .kernel_errors
+                                            .iter()
+                                            .map(ListedKernelError::from)
+                                            .collect(),
+                                    }
+                                    .body()
+                                },
+                            )
+                        },
+                    ),
+                ),
+                (
+                    ControllerLagSection::Interference,
+                    SectionNode {
+                        title: "Interference",
+                        presence: |_node: &ControllerLag, input| {
+                            band_sharing_presence(&input.controller_link().band_sharing)
+                        },
+                        draw: |_node, input, _config, _clock| {
+                            input
+                                .gamepad_state
+                                .radio_surroundings
+                                .titled_section("Interference", |_| input.interference_body())
+                        },
+                    },
+                ),
+                (
+                    ControllerLagSection::SharedBand,
+                    SectionNode {
+                        title: "Shared radio band",
+                        presence: |_node: &ControllerLag, input| {
+                            band_sharing_presence(&input.controller_link().band_sharing)
+                        },
+                        draw: |_node, input, _config, _clock| match input
+                            .controller_link()
+                            .band_sharing
+                            .note()
+                        {
+                            Some(note) => Section::from(note),
+                            None => Section::note(
+                                "Shared radio band",
+                                "no Wi-Fi network shares the controller's band",
+                            ),
+                        },
+                    },
+                ),
+                (
+                    ControllerLagSection::UnstableLink,
+                    SectionNode {
+                        title: "Unstable Bluetooth link",
+                        presence: |_node: &ControllerLag, input| match input.unstable_link_note() {
+                            Some(_) => Presence::Listed,
+                            None => Presence::Unlisted,
+                        },
+                        draw: |_node, input, _config, _clock| match input.unstable_link_note() {
+                            Some(note) => Section::from(note),
+                            None => Section::note("Unstable Bluetooth link", "the link is stable"),
+                        },
+                    },
+                ),
+            ]),
+        }
+    }
+}
+
+impl Display for ControllerLag {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        ControllerIndicatorKey::Link.fmt(formatter)
+    }
+}
+
+impl Index<ControllerLagSection> for ControllerLag {
+    type Output = SectionNode<ControllerLag>;
+
+    fn index(&self, section: ControllerLagSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for ControllerLag {
+    type ChildKey = ControllerLagSection;
+    type Child = SectionNode<ControllerLag>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = ControllerInput<'parent>;
+    type Message = Infallible;
+
+    fn child_keys(&self) -> impl Iterator<Item = ControllerLagSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<ControllerGroup> for ControllerLag {
+    fn presence(&self, input: ControllerInput<'_>) -> Presence {
+        if !matches!(input.link.transport, GamepadTransport::Bluetooth { .. })
+            && input.link.input_route == InputRoute::Kernel
+        {
+            Presence::Listed
+        } else {
+            Presence::Unlisted
+        }
+    }
+    fn icon<'node>(
         &'node self,
+        input: ControllerInput<'node>,
+        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        let sections = from_parent
-            .gamepad_state
-            .controller_link(from_parent.gamepad.slot, from_parent.link)
-            .sections(PhysicalController {
-                gamepad: from_parent.gamepad,
-                link: from_parent.link,
-            });
-        self.gestures(config, from_parent).hover_card(sections)
+    ) -> Element<'node, ControllerIndicatorMessage> {
+        let shown = input.controller_link();
+        status_glyph(
+            shown.glyph().into(),
+            shown.status_look(),
+            config.theme.font.icon_size_px,
+        )
+    }
+    fn value<'node>(
+        &'node self,
+        input: ControllerInput<'node>,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> ControlledValue<'node, ControllerIndicatorMessage> {
+        let shown = input.controller_link();
+        match shown.label() {
+            Some(label) => ControlledValue::Uncontrolled(
+                panel_text(&config.theme.font, label)
+                    .style(shown.status_look().text_style())
+                    .into(),
+            ),
+            None => ControlledValue::Absent,
+        }
     }
 }

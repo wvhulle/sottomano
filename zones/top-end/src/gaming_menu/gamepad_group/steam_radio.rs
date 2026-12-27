@@ -1,37 +1,32 @@
-use corredo::popovers::{MenuRow, MenuRowContent};
+use std::{
+    collections::BTreeMap,
+    convert::Infallible,
+    fmt::{self, Display, Formatter},
+    ops::Index,
+};
+
+use corredo::popovers::ControlledValue;
 use gamepad_steer_proxy::{
     connected_gamepads::{GamepadTransport, InputRoute, PhysicalGamepadLink},
     steam_input_facts::{RadioReading, RadioSignalSample, SteamInputFacts},
 };
-use iced::{Element, widget::Space};
+use iced::Element;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, PanelItem,
-    PanelNode,
+    IndicatorNode, IndicatorState, Presence, SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    glyph_icons::{
-        icon_glyph::IconGlyph,
-        phosphor::{Phosphor, Weight},
-    },
+    glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{
-            Caption, SectionBody, SectionContent, dictionary_table, shown_hover_card::HoverCard,
-        },
+        hover_card_body::{Caption, SectionBody, SectionContent, dictionary_table},
         value_cells::LabeledValue,
     },
-    indicator_group_key::NodeName,
-    shell_theme::{
-        engaged_looks::status_glyph, menu_row_metrics::menu_metrics, status_look::StatusLook,
-        themed_text::panel_text,
-    },
+    indicator_keys::controller_indicators::ControllerIndicatorKey,
+    shell_theme::{engaged_looks::status_glyph, status_look::StatusLook, themed_text::panel_text},
 };
 use sottomano_toml_config::Config;
 
-use super::ControllerRowFromParent;
-
-pub(super) const STEAM_RADIO_NAME: &str = "Controller radio";
-
+use super::{ControllerGroup, ControllerIndicatorMessage, ControllerInput};
 pub struct SteamRadio {
     pub signal: RadioSignalSample,
 }
@@ -80,91 +75,97 @@ impl SteamRadio {
     }
 }
 
-pub struct SteamRadioRow {
-    pub state: IndicatorState,
+pub struct SteamRadioSignal {
+    pub sections: BTreeMap<SteamRadioSection, SectionNode<SteamRadioSignal>>,
 }
 
-impl PanelNode for SteamRadioRow {
-    type Message = NodeStateMessage;
-    type FromParent<'parent> = ControllerRowFromParent<'parent>;
-    type ParentState<'parent> = &'parent GroupState;
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum SteamRadioSection {
+    PuckLink,
+}
 
-    fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, NodeStateMessage> {
-        let Some(shown) = SteamRadio::measured(from_parent.link) else {
-            return Space::new().into();
-        };
-        let glyph = SteamRadio::glyph();
-        let look = SteamRadio::status_look();
-        let label = shown.label();
-        let icon_size_px = config.theme.font.icon_size_px;
-        let value = move || -> Element<'node, NodeStateMessage> {
-            panel_text(&config.theme.font, label.clone())
-                .style(look.text_style())
-                .into()
-        };
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => {
-                let menu_row = MenuRow::new(
-                    MenuRowContent::new(self.name().to_string())
-                        .icon(move |engagement| {
-                            status_glyph(
-                                IconGlyph::from(glyph),
-                                look.engaged_as(engagement),
-                                icon_size_px,
-                            )
-                        })
-                        .value(value())
-                        .toggles(self.state.toggles(config)),
-                );
-                menu_row.view(layout, menu_metrics(config))
-            }
-            DrawPlacement::PanelItem => {
-                PanelItem::new(status_glyph(IconGlyph::from(glyph), look, icon_size_px))
-                    .value(value())
-                    .view(&self.state, parent_state, config)
-            }
-            DrawPlacement::Handle(_) => value(),
+impl Default for SteamRadioSignal {
+    fn default() -> Self {
+        Self {
+            sections: BTreeMap::from([(
+                SteamRadioSection::PuckLink,
+                SectionNode::<SteamRadioSignal>::listed(
+                    "Radio link to the Puck",
+                    |_node, input, _config, _clock| {
+                        input.gamepad_state.controllers.titled_section(
+                            "Radio link to the Puck",
+                            |_| match SteamRadio::measured(input.link) {
+                                Some(radio) => SectionBody::from(&radio),
+                                None => SectionBody::from(dictionary_table([])),
+                            },
+                        )
+                    },
+                ),
+            )]),
         }
     }
+}
 
-    fn update(
-        &mut self,
-        message: NodeStateMessage,
-        _config: &Config,
-        _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message, parent_state)
+impl Display for SteamRadioSignal {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        ControllerIndicatorKey::Radio.fmt(formatter)
     }
 }
 
-impl CardedNode for SteamRadioRow {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(STEAM_RADIO_NAME)
-    }
+impl Index<SteamRadioSection> for SteamRadioSignal {
+    type Output = SectionNode<SteamRadioSignal>;
 
-    fn hover_card<'node>(
+    fn index(&self, section: SteamRadioSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for SteamRadioSignal {
+    type ChildKey = SteamRadioSection;
+    type Child = SectionNode<SteamRadioSignal>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = ControllerInput<'parent>;
+    type Message = Infallible;
+
+    fn child_keys(&self) -> impl Iterator<Item = SteamRadioSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<ControllerGroup> for SteamRadioSignal {
+    fn presence(&self, input: ControllerInput<'_>) -> Presence {
+        match SteamRadio::measured(input.link) {
+            Some(_) => Presence::Listed,
+            None => Presence::Unlisted,
+        }
+    }
+    fn icon<'node>(
         &'node self,
+        _input: ControllerInput<'node>,
+        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        let sections = {
-            SteamRadio::measured(from_parent.link).map(|radio| {
-                from_parent
-                    .gamepad_state
-                    .controllers
-                    .titled_section("Radio link to the Puck", |_| SectionBody::from(&radio))
-            })
-        };
-        self.gestures(config, from_parent).hover_card(sections)
+    ) -> Element<'node, ControllerIndicatorMessage> {
+        status_glyph(
+            SteamRadio::glyph().into(),
+            SteamRadio::status_look(),
+            config.theme.font.icon_size_px,
+        )
+    }
+    fn value<'node>(
+        &'node self,
+        input: ControllerInput<'node>,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> ControlledValue<'node, ControllerIndicatorMessage> {
+        match SteamRadio::measured(input.link) {
+            Some(radio) => ControlledValue::Uncontrolled(
+                panel_text(&config.theme.font, radio.label())
+                    .style(SteamRadio::status_look().text_style())
+                    .into(),
+            ),
+            None => ControlledValue::Absent,
+        }
     }
 }

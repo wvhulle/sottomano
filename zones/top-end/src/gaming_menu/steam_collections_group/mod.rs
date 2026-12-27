@@ -3,20 +3,24 @@ mod filtered_collection;
 pub mod filtered_collections;
 pub mod hand_picked_collection;
 
+use std::{
+    collections::BTreeMap,
+    fmt::{self, Display, Formatter},
+    ops::Index,
+};
+
 use corredo::popovers::MenuRowLayout;
 use iced::{
     Alignment, Element, Subscription,
     widget::{Column, Row},
 };
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, PanelNode, RestoredStates,
+    CardOffer, CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, Presence, RestoredStates,
+    panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
-    hover_cards::{
-        IndicatorKey, hover_card_body::shown_hover_card::HoverCard,
-        latest_source_value::LatestSourceValue,
-    },
+    hover_cards::{IndicatorKey, latest_source_value::LatestSourceValue},
     indicator_group_key::{IndicatorGroupFamily, NodeName},
     menu_handles::node_key::NodeKey,
 };
@@ -27,7 +31,7 @@ use sottomano_system_readings::{
             CollectionMembership, SteamCollection, SteamCollectionId, SteamCollections,
             SteamCollectionsSource,
         },
-        steam_library_usage::{SteamLibraryUsage, SteamLibraryUsageSource},
+        steam_library_usage::SteamLibraryUsage,
     },
     theme_icons::icon_requests::IconRequest,
 };
@@ -35,11 +39,11 @@ use sottomano_toml_config::Config;
 
 use self::{
     filtered_collections::{FilteredCollections, FilteredCollectionsMessage},
-    hand_picked_collection::{
-        CollectionFromParent, HandPickedCollection, HandPickedCollectionMessage,
-    },
+    hand_picked_collection::{CollectionInput, HandPickedCollection, HandPickedCollectionMessage},
 };
-use super::steam_library_entries::{LibraryEntry, library_entries, steam_game_icon_request};
+use super::steam_library_entries::{
+    LibraryEntry, SteamLibraryReading, library_entries, steam_game_icon_request,
+};
 
 #[derive(Debug, Clone)]
 pub enum SteamCollectionsMessage {
@@ -51,7 +55,7 @@ pub enum SteamCollectionsMessage {
 
 pub struct SteamCollectionsGroup {
     pub collections: LatestSourceValue<SteamCollectionsSource>,
-    pub hand_picked: Vec<HandPickedCollection>,
+    pub hand_picked: BTreeMap<SteamCollectionId, HandPickedCollection>,
     pub filtered: FilteredCollections,
     pub stored: RestoredStates,
 }
@@ -60,7 +64,7 @@ impl Default for SteamCollectionsGroup {
     fn default() -> Self {
         Self {
             collections: LatestSourceValue::default(),
-            hand_picked: Vec::new(),
+            hand_picked: BTreeMap::new(),
             filtered: FilteredCollections::default(),
             stored: RestoredStates::Unrestored,
         }
@@ -94,21 +98,52 @@ fn installed_members<'library>(
         .collect()
 }
 
+fn collection_action(
+    collection_id: SteamCollectionId,
+    action: NodeAction<HandPickedCollectionMessage>,
+) -> NodeAction<SteamCollectionsMessage> {
+    action.map(move |message| SteamCollectionsMessage::HandPicked(collection_id.clone(), message))
+}
+
+impl Index<SteamCollectionId> for SteamCollectionsGroup {
+    type Output = HandPickedCollection;
+
+    fn index(&self, collection_id: SteamCollectionId) -> &Self::Output {
+        &self.hand_picked[&collection_id]
+    }
+}
+
+impl Display for SteamCollectionsGroup {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(IndicatorGroupFamily::SteamCollection.title())
+    }
+}
+
+impl PanelNode for SteamCollectionsGroup {
+    type ChildKey = SteamCollectionId;
+    type Child = HandPickedCollection;
+    type ChildMessage = HandPickedCollectionMessage;
+    type ChildInput<'parent> = CollectionInput<'parent>;
+    type Message = SteamCollectionsMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = SteamCollectionId> {
+        self.hand_picked.keys().cloned()
+    }
+}
+
 impl SteamCollectionsGroup {
     #[must_use]
     pub fn icon_requests(&self) -> Vec<IconRequest> {
         self.hand_picked
-            .iter()
-            .flat_map(|collection| collection.games.iter())
-            .map(|game| steam_game_icon_request(game.app_id))
+            .values()
+            .flat_map(PanelNode::child_keys)
+            .map(|app| steam_game_icon_request(app.app_id))
             .collect()
     }
 
     pub fn reconciled_collections(
         &mut self,
-        library: &LatestSourceValue<SteamLibraryUsageSource>,
-        config: &Config,
-        clock: Clock,
+        library: &SteamLibraryReading,
     ) -> NodeAction<SteamCollectionsMessage> {
         let Some(collections) = self.collections.get() else {
             return NodeAction::None;
@@ -116,54 +151,42 @@ impl SteamCollectionsGroup {
         let Some(library_usage) = library.get() else {
             return NodeAction::None;
         };
-        self.filtered.reconcile_rows(
+        self.filtered.reconcile_collections(
             collections
                 .collections
                 .iter()
                 .filter(|collection| collection.membership == CollectionMembership::Filtered),
         );
         let listed = installed_members(collections, library_usage);
-        self.hand_picked.retain(|group| {
-            listed.iter().any(|installed| {
-                installed.collection.collection_id == group.collection_id
-                    && NodeName::Named(installed.collection.name.clone().into()) == group.name
-            })
+        self.hand_picked.retain(|collection_id, _group| {
+            listed
+                .iter()
+                .any(|installed| installed.collection.collection_id == *collection_id)
         });
-        let restore_actions = listed
+        listed
             .into_iter()
             .map(|installed| {
                 let collection_id = installed.collection.collection_id.clone();
-                if let Some(group) = self
-                    .hand_picked
-                    .iter_mut()
-                    .find(|group| group.collection_id == collection_id)
-                {
+                let name = NodeName::Named(installed.collection.name.clone().into());
+                if let Some(group) = self.hand_picked.get_mut(&collection_id) {
+                    group.name = name;
                     group.reconcile_games(installed.members);
                     return NodeAction::None;
                 }
-                let mut group = HandPickedCollection::new(
-                    collection_id.clone(),
-                    NodeName::Named(installed.collection.name.clone().into()),
-                );
+                let mut group = HandPickedCollection::new(collection_id.clone(), name);
                 let restored = match &self.stored {
-                    RestoredStates::Restored(stored) => group.update(
-                        HandPickedCollectionMessage::State(NodeStateMessage::Restore(
-                            stored.clone(),
-                        )),
-                        config,
-                        clock,
-                        (),
-                    ),
+                    RestoredStates::Restored(stored) => {
+                        group.update(HandPickedCollectionMessage::State(
+                            NodeStateMessage::Restore(stored.clone()),
+                        ))
+                    }
                     RestoredStates::Unrestored => NodeAction::None,
                 };
                 group.reconcile_games(installed.members);
-                self.hand_picked.push(group);
-                restored.map(move |message| {
-                    SteamCollectionsMessage::HandPicked(collection_id.clone(), message)
-                })
+                self.hand_picked.insert(collection_id.clone(), group);
+                collection_action(collection_id, restored)
             })
-            .collect();
-        NodeAction::Batch(restore_actions)
+            .collect()
     }
 
     #[must_use]
@@ -171,15 +194,15 @@ impl SteamCollectionsGroup {
         &'node self,
         config: &'node Config,
         clock: Clock,
-        from_parent: CollectionFromParent<'node>,
+        input: CollectionInput<'node>,
         layout: MenuRowLayout,
         open_submenus: &[NodeKey],
     ) -> Vec<CascadeGroup<'node, SteamCollectionsMessage>> {
         let place = DrawPlacement::GroupRow(layout);
-        let filtered = (!self.filtered.collection_rows.is_empty()).then(|| {
+        let filtered = (self.filtered.presence() == Presence::Listed).then(|| {
             CascadeGroup::with_rows_when_open(
                 self.filtered.state.key.clone(),
-                self.filtered.view(config, clock, place, (), ()),
+                self.filtered.view(config, clock, place),
                 open_submenus,
                 || self.filtered.rows_view(config, clock, layout),
             )
@@ -187,13 +210,13 @@ impl SteamCollectionsGroup {
         });
         self.hand_picked
             .iter()
-            .map(|group| {
-                let collection_id = group.collection_id.clone();
+            .map(|(collection_id, group)| {
+                let collection_id = collection_id.clone();
                 CascadeGroup::with_rows_when_open(
                     group.state.key.clone(),
-                    group.view(config, clock, place, from_parent, ()),
+                    group.view(input, config, clock, place),
                     open_submenus,
-                    || group.rows_view(config, clock, from_parent, layout),
+                    || group.rows_view(input, config, clock, layout),
                 )
                 .map(move |message| {
                     SteamCollectionsMessage::HandPicked(collection_id.clone(), message)
@@ -207,55 +230,49 @@ impl SteamCollectionsGroup {
     pub fn card(
         &self,
         key: &IndicatorKey,
-        from_parent: CollectionFromParent<'_>,
+        input: CollectionInput<'_>,
         config: &Config,
         clock: Clock,
-    ) -> Option<HoverCard> {
+    ) -> CardOffer {
         let row = NodeName::Named(key.name.clone());
-        match key.group.family {
-            IndicatorGroupFamily::SteamFilteredCollections => {
-                self.filtered.card(config, clock, &row)
-            }
-            _ => self
-                .hand_picked
-                .iter()
-                .find(|group| group.state.key == key.group)?
-                .card(config, clock, from_parent, &row),
+        if key.group == self.filtered.state.key {
+            return self.filtered.card(&row, config, clock);
+        }
+        match self
+            .hand_picked
+            .values()
+            .find(|group| group.state.key == key.group)
+        {
+            Some(group) => group.card(input, &row, config, clock),
+            None => CardOffer::NoCard,
         }
     }
-}
 
-impl PanelNode for SteamCollectionsGroup {
-    type Message = SteamCollectionsMessage;
-    type FromParent<'parent> = CollectionFromParent<'parent>;
-    type ParentState<'parent> = &'parent LatestSourceValue<SteamLibraryUsageSource>;
-
-    fn view<'node>(
+    #[must_use]
+    pub fn view<'node>(
         &'node self,
+        input: CollectionInput<'node>,
         config: &'node Config,
         clock: Clock,
         placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, SteamCollectionsMessage> {
-        let filtered = (!self.filtered.collection_rows.is_empty()).then(|| {
+        let filtered = (self.filtered.presence() == Presence::Listed).then(|| {
             self.filtered
-                .view(config, clock, placement, (), ())
+                .view(config, clock, placement)
                 .map(SteamCollectionsMessage::Filtered)
         });
-        let headers: Vec<Element<'node, SteamCollectionsMessage>> = self
+        let headers = self
             .hand_picked
             .iter()
-            .map(|group| {
-                let collection_id = group.collection_id.clone();
+            .map(|(collection_id, group)| {
+                let collection_id = collection_id.clone();
                 group
-                    .view(config, clock, placement, from_parent, ())
+                    .view(input, config, clock, placement)
                     .map(move |message| {
                         SteamCollectionsMessage::HandPicked(collection_id.clone(), message)
                     })
             })
-            .chain(filtered)
-            .collect();
+            .chain(filtered);
         match placement {
             DrawPlacement::PanelItem | DrawPlacement::Handle(_) => Row::with_children(headers)
                 .align_y(Alignment::Center)
@@ -266,74 +283,48 @@ impl PanelNode for SteamCollectionsGroup {
         }
     }
 
-    fn update(
+    pub fn update(
         &mut self,
         message: SteamCollectionsMessage,
-        config: &Config,
+        library: &SteamLibraryReading,
         clock: Clock,
-        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<SteamCollectionsMessage> {
         match message {
             SteamCollectionsMessage::Collections(delivery) => {
                 self.collections.receive(delivery, clock);
-                self.reconciled_collections(parent_state, config, clock)
+                self.reconciled_collections(library)
             }
             SteamCollectionsMessage::HandPicked(collection_id, message) => {
-                let Some(group) = self
-                    .hand_picked
-                    .iter_mut()
-                    .find(|group| group.collection_id == collection_id)
-                else {
-                    return NodeAction::None;
-                };
-                group
-                    .update(message, config, clock, ())
-                    .map(move |message| {
-                        SteamCollectionsMessage::HandPicked(collection_id.clone(), message)
-                    })
+                match self.hand_picked.get_mut(&collection_id) {
+                    Some(group) => collection_action(collection_id, group.update(message)),
+                    None => NodeAction::None,
+                }
             }
             SteamCollectionsMessage::Filtered(message) => self
                 .filtered
-                .update(message, config, clock, ())
+                .update(message)
                 .map(SteamCollectionsMessage::Filtered),
             SteamCollectionsMessage::Shared(shared) => {
                 self.stored.update(&shared);
-                let filtered_action = self
+                let filtered = self
                     .filtered
-                    .update(
-                        FilteredCollectionsMessage::State(shared.clone()),
-                        config,
-                        clock,
-                        (),
-                    )
+                    .update(FilteredCollectionsMessage::State(shared.clone()))
                     .map(SteamCollectionsMessage::Filtered);
-                let group_actions = self
-                    .hand_picked
+                self.hand_picked
                     .iter_mut()
-                    .map(|group| {
-                        let collection_id = group.collection_id.clone();
-                        group
-                            .update(
-                                HandPickedCollectionMessage::State(shared.clone()),
-                                config,
-                                clock,
-                                (),
-                            )
-                            .map(move |message| {
-                                SteamCollectionsMessage::HandPicked(collection_id.clone(), message)
-                            })
+                    .map(|(collection_id, group)| {
+                        collection_action(
+                            collection_id.clone(),
+                            group.update(HandPickedCollectionMessage::State(shared.clone())),
+                        )
                     })
-                    .collect();
-                NodeAction::Batch(vec![filtered_action, NodeAction::Batch(group_actions)])
+                    .chain([filtered])
+                    .collect()
             }
         }
     }
 
-    fn subscription(
-        &self,
-        _config: &Config,
-        _parent_state: Self::ParentState<'_>,
-    ) -> Subscription<SteamCollectionsMessage> {
+    pub fn subscription(&self) -> Subscription<SteamCollectionsMessage> {
         source_subscription(SteamCollectionsSource).map(SteamCollectionsMessage::Collections)
     }
 }

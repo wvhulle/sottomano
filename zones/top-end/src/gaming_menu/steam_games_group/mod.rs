@@ -3,10 +3,9 @@ mod install_size;
 pub mod library_groups;
 pub mod protondb_rating;
 mod running_game;
-mod steam_game_card;
 mod steam_games_collection;
 mod steam_pages;
-mod steam_tool_row;
+mod steam_tool;
 mod steam_tools;
 
 use std::collections::BTreeMap;
@@ -29,7 +28,7 @@ use sottomano_system_readings::{
 use uom::si::f64::Ratio;
 
 pub use self::{
-    library_groups::{SteamGame, SteamGameFromParent, SteamGameMessage},
+    library_groups::{SteamGame, SteamGameIndicatorMessage, SteamGameMessage},
     steam_tools::{SteamTools, SteamToolsMessage},
 };
 use super::steam_library_entries::{entries_in_role, library_share, steam_game_icon_request};
@@ -40,11 +39,6 @@ pub enum SteamGamesMessage {
     Game(SteamAppId, SteamGameMessage),
     Tools(SteamToolsMessage),
     Shared(NodeStateMessage),
-}
-
-#[derive(Clone, Copy)]
-pub struct GameRowFromParent<'parent> {
-    pub activity: RunningGameActivity<'parent>,
 }
 
 #[derive(Clone, Copy)]

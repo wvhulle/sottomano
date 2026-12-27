@@ -1,33 +1,89 @@
+use std::{
+    fmt::{self, Display, Formatter},
+    ops::Index,
+};
+
 use corredo::popovers::MenuRowLayout;
 use iced::{
     Alignment, Element, Subscription,
     widget::{Column, Row},
 };
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, PanelNode, RestoredStates,
+    CardOffer, CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, Presence, RestoredStates,
+    panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
-    hover_cards::{
-        IndicatorKey, hover_card_body::shown_hover_card::HoverCard,
-        latest_source_value::LatestSourceValue,
-    },
+    hover_cards::IndicatorKey,
     icon_catalog::drawable_icon_catalog::IconCatalog,
-    indicator_group_key::NodeName,
+    indicator_group_key::{IndicatorGroupFamily, NodeName},
     menu_handles::node_key::NodeKey,
 };
 use sottomano_system_readings::steam_client_files::{
-    running_steam_games::RunningSteamGamesSource, steam_library_usage::SteamLibraryUsageSource,
-    steam_log_lines::SteamAppId,
+    running_steam_games::RunningSteamGamesSource, steam_log_lines::SteamAppId,
 };
 use sottomano_toml_config::Config;
 
 use super::{
-    SteamGame, SteamGameFromParent, SteamGameMessage, SteamGamesGroup, SteamGamesMessage,
-    SteamToolsMessage, game_activities, steam_tools::sorted_tools,
+    super::steam_library_entries::SteamLibraryReading, RunningGameActivity, SteamGame,
+    SteamGameMessage, SteamGamesGroup, SteamGamesMessage, SteamToolsMessage, game_activities,
 };
 
+struct ShownGame<'node> {
+    activity: RunningGameActivity<'node>,
+    game: &'node SteamGame,
+}
+
+fn game_action(
+    app_id: SteamAppId,
+    action: NodeAction<SteamGameMessage>,
+) -> NodeAction<SteamGamesMessage> {
+    action.map(move |message| SteamGamesMessage::Game(app_id, message))
+}
+
+impl Index<SteamAppId> for SteamGamesGroup {
+    type Output = SteamGame;
+
+    fn index(&self, app_id: SteamAppId) -> &Self::Output {
+        &self.games[&app_id]
+    }
+}
+
+impl Display for SteamGamesGroup {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(IndicatorGroupFamily::SteamGame.title())
+    }
+}
+
+impl PanelNode for SteamGamesGroup {
+    type ChildKey = SteamAppId;
+    type Child = SteamGame;
+    type ChildMessage = SteamGameMessage;
+    type ChildInput<'parent> = RunningGameActivity<'parent>;
+    type Message = SteamGamesMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = SteamAppId> {
+        self.games.keys().copied()
+    }
+}
+
 impl SteamGamesGroup {
+    fn shown_games<'node>(
+        &'node self,
+        library: &'node SteamLibraryReading,
+    ) -> impl Iterator<Item = ShownGame<'node>> {
+        library
+            .get()
+            .into_iter()
+            .flat_map(|library_usage| game_activities(&self.running_games, library, library_usage))
+            .filter_map(|activity| {
+                let game = self
+                    .games
+                    .get(&activity.installed_game.installed_app.app_id)?;
+                Some(ShownGame { activity, game })
+            })
+    }
+
     #[must_use]
     pub fn cascade_groups<'node>(
         &'node self,
@@ -35,45 +91,35 @@ impl SteamGamesGroup {
         clock: Clock,
         icon_catalog: &'node IconCatalog,
         layout: MenuRowLayout,
-        library: &'node LatestSourceValue<SteamLibraryUsageSource>,
+        library: &'node SteamLibraryReading,
         open_submenus: &[NodeKey],
     ) -> Vec<CascadeGroup<'node, SteamGamesMessage>> {
-        let Some(library_usage) = library.get() else {
-            return Vec::new();
-        };
-        let place = DrawPlacement::GroupRow(layout);
-        let tools = (!sorted_tools(library_usage).is_empty()).then(|| {
+        let tools = (self.tools.presence() == Presence::Listed).then(|| {
             CascadeGroup::with_rows_when_open(
                 self.tools.state.key.clone(),
-                self.tools.view(config, clock, place, library, ()),
+                self.tools
+                    .view(library, config, clock, DrawPlacement::GroupRow(layout)),
                 open_submenus,
-                || self.tools.rows_view(config, clock, library, layout),
+                || self.tools.rows_view(library, config, clock, layout),
             )
             .map(SteamGamesMessage::Tools)
         });
-        game_activities(&self.running_games, library, library_usage)
-            .into_iter()
-            .filter_map(|activity| {
-                let app_id = activity.installed_game.installed_app.app_id;
-                let game = self.games.get(&app_id)?;
-                Some(
-                    CascadeGroup::with_rows_when_open(
-                        game.state.key.clone(),
-                        game.view(
-                            config,
-                            clock,
-                            place,
-                            SteamGameFromParent {
-                                activity,
-                                icon_catalog,
-                            },
-                            (),
-                        ),
-                        open_submenus,
-                        || game.rows_view(config, clock, activity, layout),
-                    )
-                    .map(move |message| SteamGamesMessage::Game(app_id, message)),
+        self.shown_games(library)
+            .map(|ShownGame { activity, game }| {
+                let app_id = game.app_id;
+                CascadeGroup::with_rows_when_open(
+                    game.state.key.clone(),
+                    game.view(
+                        activity,
+                        icon_catalog,
+                        config,
+                        clock,
+                        DrawPlacement::GroupRow(layout),
+                    ),
+                    open_submenus,
+                    || game.rows_view(activity, config, clock, layout),
                 )
+                .map(move |message| SteamGamesMessage::Game(app_id, message))
             })
             .chain(tools)
             .collect()
@@ -81,188 +127,159 @@ impl SteamGamesGroup {
 
     pub fn reconciled_games(
         &mut self,
-        library: &LatestSourceValue<SteamLibraryUsageSource>,
-        config: &Config,
-        clock: Clock,
+        library: &SteamLibraryReading,
     ) -> NodeAction<SteamGamesMessage> {
         let Some(library_usage) = library.get() else {
             return NodeAction::None;
         };
         let activities = game_activities(&self.running_games, library, library_usage);
-        let app_ids: Vec<SteamAppId> = activities
-            .iter()
-            .map(|activity| activity.installed_game.installed_app.app_id)
-            .collect();
         let names = NodeName::numbered_namesakes(
             activities
                 .iter()
                 .map(|activity| activity.installed_game.installed_app.name.clone()),
         );
-        self.tools.reconcile_rows(library_usage);
-        self.games.retain(|app_id, _| app_ids.contains(app_id));
-        let game_actions = app_ids
-            .into_iter()
+        self.tools.reconcile_tools(library_usage);
+        self.games.retain(|app_id, _game| {
+            activities
+                .iter()
+                .any(|activity| activity.installed_game.installed_app.app_id == *app_id)
+        });
+        activities
+            .iter()
             .zip(names)
-            .map(|(app_id, name)| {
+            .map(|(activity, name)| {
+                let app_id = activity.installed_game.installed_app.app_id;
                 if let Some(game) = self.games.get_mut(&app_id) {
                     game.name = name;
-                    NodeAction::None
-                } else {
-                    let mut game = SteamGame::new(app_id, name);
-                    let restored = match &self.stored {
-                        RestoredStates::Restored(stored) => game.update(
-                            SteamGameMessage::State(NodeStateMessage::Restore(stored.clone())),
-                            config,
-                            clock,
-                            (),
-                        ),
-                        RestoredStates::Unrestored => NodeAction::None,
-                    };
-                    self.games.insert(app_id, game);
-                    restored.map(move |message| SteamGamesMessage::Game(app_id, message))
+                    return NodeAction::None;
                 }
+                let mut game = SteamGame::new(app_id, name);
+                let restored = match &self.stored {
+                    RestoredStates::Restored(stored) => {
+                        game.state_changed(NodeStateMessage::Restore(stored.clone()))
+                    }
+                    RestoredStates::Unrestored => NodeAction::None,
+                };
+                self.games.insert(app_id, game);
+                game_action(app_id, restored)
             })
-            .collect();
-        NodeAction::Batch(game_actions)
+            .collect()
     }
 
     #[must_use]
     pub fn card(
         &self,
         key: &IndicatorKey,
-        library: &LatestSourceValue<SteamLibraryUsageSource>,
+        library: &SteamLibraryReading,
         config: &Config,
         clock: Clock,
-    ) -> Option<HoverCard> {
+    ) -> CardOffer {
         let row = NodeName::Named(key.name.clone());
-        let library_usage = library.get()?;
         if key.group == self.tools.state.key {
-            return self.tools.card(config, clock, library, &row);
+            return self.tools.card(library, &row, config, clock);
         }
-        game_activities(&self.running_games, library, library_usage)
-            .into_iter()
-            .find_map(|activity| {
-                let game = self
-                    .games
-                    .get(&activity.installed_game.installed_app.app_id)?;
-                (game.state.key == key.group).then(|| game.card(config, activity, &row, clock))
-            })
-            .unwrap_or_default()
+        match self
+            .shown_games(library)
+            .find(|shown| shown.game.state.key == key.group)
+        {
+            Some(ShownGame { activity, game }) => game.card(activity, &row, config, clock),
+            None => CardOffer::NoCard,
+        }
     }
-}
 
-impl PanelNode for SteamGamesGroup {
-    type Message = SteamGamesMessage;
-    type FromParent<'parent> = &'parent IconCatalog;
-    type ParentState<'parent> = &'parent LatestSourceValue<SteamLibraryUsageSource>;
-
-    fn view<'node>(
+    #[must_use]
+    pub fn view<'node>(
         &'node self,
+        library: &'node SteamLibraryReading,
+        icon_catalog: &'node IconCatalog,
         config: &'node Config,
         clock: Clock,
         placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, SteamGamesMessage> {
-        let library = parent_state;
-        let Some(library_usage) = library.get() else {
-            return Column::new().into();
-        };
-        let icon_catalog = from_parent;
-        let place = placement;
-        let tools = (!sorted_tools(library_usage).is_empty()).then(|| {
+        let tools = (self.tools.presence() == Presence::Listed).then(|| {
             self.tools
-                .view(config, clock, place, library, ())
+                .view(library, config, clock, placement)
                 .map(SteamGamesMessage::Tools)
         });
-        let game_headers: Vec<Element<'node, SteamGamesMessage>> =
-            game_activities(&self.running_games, library, library_usage)
-                .into_iter()
-                .filter_map(|activity| {
-                    let app_id = activity.installed_game.installed_app.app_id;
-                    let game = self.games.get(&app_id)?;
-                    Some(
-                        game.view(
-                            config,
-                            clock,
-                            place,
-                            SteamGameFromParent {
-                                activity,
-                                icon_catalog,
-                            },
-                            (),
-                        )
-                        .map(move |message| SteamGamesMessage::Game(app_id, message)),
-                    )
-                })
-                .chain(tools)
-                .collect();
-        match place {
-            DrawPlacement::PanelItem | DrawPlacement::Handle(_) => Row::with_children(game_headers)
+        let headers = self
+            .shown_games(library)
+            .map(|ShownGame { activity, game }| {
+                let app_id = game.app_id;
+                game.view(activity, icon_catalog, config, clock, placement)
+                    .map(move |message| SteamGamesMessage::Game(app_id, message))
+            })
+            .chain(tools);
+        match placement {
+            DrawPlacement::PanelItem | DrawPlacement::Handle(_) => Row::with_children(headers)
                 .align_y(Alignment::Center)
                 .into(),
             DrawPlacement::IndicatorRow(_) | DrawPlacement::GroupRow(_) => {
-                Column::with_children(game_headers).into()
+                Column::with_children(headers).into()
             }
         }
     }
 
-    fn update(
+    pub fn update(
         &mut self,
         message: SteamGamesMessage,
+        library: &SteamLibraryReading,
         config: &Config,
         clock: Clock,
-        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<SteamGamesMessage> {
         match message {
             SteamGamesMessage::RunningGames(delivery) => {
                 self.running_games.receive(delivery, clock);
-                self.reconciled_games(parent_state, config, clock)
+                self.reconciled_games(library)
             }
             SteamGamesMessage::Game(app_id, message) => {
-                let Some(game) = self.games.get_mut(&app_id) else {
+                let Some(library_usage) = library.get() else {
                     return NodeAction::None;
                 };
-                game.update(message, config, clock, ())
-                    .map(move |message| SteamGamesMessage::Game(app_id, message))
+                let Some(activity) = game_activities(&self.running_games, library, library_usage)
+                    .into_iter()
+                    .find(|activity| activity.installed_game.installed_app.app_id == app_id)
+                else {
+                    return NodeAction::None;
+                };
+                match self.games.get_mut(&app_id) {
+                    Some(game) => {
+                        game_action(app_id, game.update(message, activity, config, clock))
+                    }
+                    None => NodeAction::None,
+                }
             }
-            SteamGamesMessage::Tools(message) => self
-                .tools
-                .update(message, config, clock, ())
-                .map(SteamGamesMessage::Tools),
+            SteamGamesMessage::Tools(message) => {
+                self.tools.update(message).map(SteamGamesMessage::Tools)
+            }
             SteamGamesMessage::Shared(shared) => {
                 self.stored.update(&shared);
-                let tools_action = self
+                let tools = self
                     .tools
-                    .update(SteamToolsMessage::State(shared.clone()), config, clock, ())
+                    .update(SteamToolsMessage::State(shared.clone()))
                     .map(SteamGamesMessage::Tools);
-                let game_actions = self
-                    .games
+                self.games
                     .iter_mut()
-                    .map(|(app_id, game)| {
-                        let app_id = *app_id;
-                        game.update(SteamGameMessage::State(shared.clone()), config, clock, ())
-                            .map(move |message| SteamGamesMessage::Game(app_id, message))
-                    })
-                    .collect();
-                NodeAction::Batch(vec![tools_action, NodeAction::Batch(game_actions)])
+                    .map(|(app_id, game)| game_action(*app_id, game.state_changed(shared.clone())))
+                    .chain([tools])
+                    .collect()
             }
         }
     }
 
-    fn subscription(
+    pub fn subscription(
         &self,
+        library: &SteamLibraryReading,
         config: &Config,
-        _parent_state: Self::ParentState<'_>,
     ) -> Subscription<SteamGamesMessage> {
         Subscription::batch(
-            [source_subscription(RunningSteamGamesSource).map(SteamGamesMessage::RunningGames)]
-                .into_iter()
-                .chain(self.games.iter().map(|(app_id, game)| {
-                    game.subscription(config, ())
-                        .with(*app_id)
+            self.shown_games(library)
+                .map(|ShownGame { activity, game }| {
+                    game.subscription(activity, config)
+                        .with(game.app_id)
                         .map(|(app_id, message)| SteamGamesMessage::Game(app_id, message))
-                })),
+                })
+                .chain([source_subscription(RunningSteamGamesSource)
+                    .map(SteamGamesMessage::RunningGames)]),
         )
     }
 }

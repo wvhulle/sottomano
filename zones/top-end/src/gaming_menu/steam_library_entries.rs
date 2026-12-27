@@ -1,8 +1,11 @@
+use sottomano_surfaces::hover_cards::latest_source_value::LatestSourceValue;
 use sottomano_system_readings::{
     steam_client_files::{
         steam_app_kinds::SteamLibraryRole,
         steam_app_manifests::InstalledSteamApp,
-        steam_library_usage::{SteamLibraryFolderUsage, SteamLibraryUsage},
+        steam_library_usage::{
+            SteamLibraryFolderUsage, SteamLibraryUsage, SteamLibraryUsageSource,
+        },
         steam_log_lines::SteamAppId,
     },
     theme_icons::icon_requests::{IconRequest, window_theme_icon_request},
@@ -61,4 +64,13 @@ pub(super) fn library_share(
     let game_bytes = installed_app.size_on_disk_bytes as f64;
     let total_bytes = library_bytes.max(1) as f64;
     Ratio::new::<ratio>((game_bytes / total_bytes).clamp(0.0, 1.0))
+}
+
+pub type SteamLibraryReading = LatestSourceValue<SteamLibraryUsageSource>;
+
+pub(super) fn installed_entry(
+    library: &SteamLibraryReading,
+    app_id: SteamAppId,
+) -> Option<LibraryEntry<'_>> {
+    library_entries(library.get()?).find(|entry| entry.installed_app.app_id == app_id)
 }

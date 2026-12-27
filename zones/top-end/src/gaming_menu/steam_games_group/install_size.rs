@@ -1,16 +1,17 @@
+use std::{
+    collections::BTreeMap,
+    convert::Infallible,
+    fmt::{self, Display, Formatter},
+    ops::Index,
+};
+
 use bytesize::ByteSize;
 use chrono::Locale;
-use corredo::{
-    popovers::{MenuRow, MenuRowContent},
-    theming::text_color,
-};
+use corredo::{popovers::ControlledValue, theming::text_color};
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::{
     gauge::Gauge,
-    node_tree::{
-        CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
-        PanelItem, PanelNode,
-    },
+    node_tree::{IndicatorNode, IndicatorState, SectionNode, panel_node::PanelNode},
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -19,123 +20,122 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{SectionBody, dictionary_table, shown_hover_card::HoverCard},
+        hover_card_body::{SectionBody, dictionary_table},
         value_cells::LabeledValue,
     },
-    indicator_group_key::NodeName,
+    indicator_keys::steam_game_indicators::SteamGameIndicatorKey,
     localized_text::localized_quantities::Quantity,
-    shell_theme::{menu_row_metrics::menu_metrics, status_look::StatusLook},
+    shell_theme::status_look::StatusLook,
 };
 use sottomano_toml_config::Config;
 
-use super::{GameRowFromParent, RunningGameActivity};
-
-pub(super) const INSTALL_SIZE_NAME: &str = "Install size";
-
+use super::{RunningGameActivity, SteamGame, SteamGameIndicatorMessage};
 pub(super) fn size_text(bytes: u64, locale: Locale) -> String {
     Quantity::size(ByteSize::b(bytes)).localized_text(locale)
 }
 
-pub struct InstallSizeRow {
-    pub state: IndicatorState,
+pub struct InstallSize {
+    pub sections: BTreeMap<InstallSizeSection, SectionNode<InstallSize>>,
 }
 
-impl InstallSizeRow {
-    pub fn value_view<'node>(
-        config: &Config,
-        activity: RunningGameActivity<'_>,
-    ) -> Element<'node, NodeStateMessage> {
-        let share = activity.installed_game.library_share;
-        Gauge::new(
-            share,
-            StatusLook::default(),
-            config.theme.font.icon_size_px,
-            config.theme.line_widths.fill_gauges,
-        )
-        .live(share)
-        .into()
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum InstallSizeSection {
+    Installed,
+}
+
+impl Default for InstallSize {
+    fn default() -> Self {
+        Self {
+            sections: BTreeMap::from([(
+                InstallSizeSection::Installed,
+                SectionNode::<InstallSize>::listed(
+                    "Installed",
+                    |_node, activity, config, _clock| {
+                        let locale = config.calendar.locale;
+                        let installed_game = activity.installed_game;
+                        let installed_app = installed_game.installed_app;
+                        installed_game.library.titled_section("Installed", |_| {
+                            SectionBody::from(dictionary_table([
+                                LabeledValue::new(
+                                    "Folder",
+                                    installed_app.install_directory.display().to_string(),
+                                ),
+                                LabeledValue::new(
+                                    "Share of library",
+                                    Quantity::share(installed_game.library_share)
+                                        .localized_text(locale),
+                                ),
+                                LabeledValue::new(
+                                    "Free on its drive",
+                                    size_text(installed_game.folder_usage.free_bytes, locale),
+                                ),
+                                LabeledValue::new(
+                                    "App id",
+                                    installed_app.app_id.number.to_string(),
+                                ),
+                            ]))
+                        })
+                    },
+                ),
+            )]),
+        }
     }
 }
 
-impl PanelNode for InstallSizeRow {
-    type Message = NodeStateMessage;
-    type FromParent<'parent> = GameRowFromParent<'parent>;
-    type ParentState<'parent> = &'parent GroupState;
+impl Display for InstallSize {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        SteamGameIndicatorKey::InstallSize.fmt(formatter)
+    }
+}
 
-    fn view<'node>(
+impl Index<InstallSizeSection> for InstallSize {
+    type Output = SectionNode<InstallSize>;
+
+    fn index(&self, section: InstallSizeSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for InstallSize {
+    type ChildKey = InstallSizeSection;
+    type Child = SectionNode<InstallSize>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = RunningGameActivity<'parent>;
+    type Message = Infallible;
+
+    fn child_keys(&self) -> impl Iterator<Item = InstallSizeSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<SteamGame> for InstallSize {
+    fn icon<'node>(
         &'node self,
+        _input: RunningGameActivity<'node>,
+        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, NodeStateMessage> {
-        fn icon_view<'node>(config: &Config) -> Element<'node, NodeStateMessage> {
-            IconGlyph::from(Phosphor::HardDrives(Weight::Regular))
-                .view(config.theme.font.icon_size_px, text_color)
-        }
-
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| icon_view(config))
-                    .value(Self::value_view(config, from_parent.activity))
-                    .toggles(self.state.toggles(config)),
+    ) -> Element<'node, SteamGameIndicatorMessage> {
+        IconGlyph::from(Phosphor::HardDrives(Weight::Regular))
+            .view(config.theme.font.icon_size_px, text_color)
+    }
+    fn value<'node>(
+        &'node self,
+        input: RunningGameActivity<'node>,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> ControlledValue<'node, SteamGameIndicatorMessage> {
+        let share = input.installed_game.library_share;
+        ControlledValue::Uncontrolled(
+            Gauge::new(
+                share,
+                StatusLook::default(),
+                config.theme.font.icon_size_px,
+                config.theme.line_widths.fill_gauges,
             )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(icon_view(config))
-                .value(Self::value_view(config, from_parent.activity))
-                .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => Self::value_view(config, from_parent.activity),
-        }
-    }
-
-    fn update(
-        &mut self,
-        message: NodeStateMessage,
-        _config: &Config,
-        _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message, parent_state)
-    }
-}
-
-impl CardedNode for InstallSizeRow {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(INSTALL_SIZE_NAME)
-    }
-
-    fn hover_card<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        let activity = from_parent.activity;
-        let sections = {
-            let locale = config.calendar.locale;
-            let installed_game = activity.installed_game;
-            let installed_app = installed_game.installed_app;
-            vec![installed_game.library.titled_section("Installed", |_| {
-                SectionBody::from(dictionary_table([
-                    LabeledValue::new(
-                        "Folder",
-                        installed_app.install_directory.display().to_string(),
-                    ),
-                    LabeledValue::new(
-                        "Share of library",
-                        Quantity::share(installed_game.library_share).localized_text(locale),
-                    ),
-                    LabeledValue::new(
-                        "Free on its drive",
-                        size_text(installed_game.folder_usage.free_bytes, locale),
-                    ),
-                    LabeledValue::new("App id", installed_app.app_id.number.to_string()),
-                ]))
-            })]
-        };
-        self.gestures(config, from_parent).hover_card(sections)
+            .live(share)
+            .into(),
+        )
     }
 }

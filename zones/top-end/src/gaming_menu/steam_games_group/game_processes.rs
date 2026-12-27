@@ -1,11 +1,14 @@
-use corredo::{
-    popovers::{MenuRow, MenuRowContent},
-    theming::text_color,
+use std::{
+    collections::BTreeMap,
+    convert::Infallible,
+    fmt::{self, Display, Formatter},
+    ops::Index,
 };
+
+use corredo::{popovers::ControlledValue, theming::text_color};
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, PanelItem,
-    PanelNode,
+    IndicatorNode, IndicatorState, Presence, SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -14,110 +17,112 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{SectionBody, dictionary_table, shown_hover_card::HoverCard},
+        hover_card_body::{SectionBody, dictionary_table},
         value_cells::LabeledValue,
     },
-    indicator_group_key::NodeName,
-    shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_text},
+    indicator_keys::steam_game_indicators::SteamGameIndicatorKey,
+    shell_theme::themed_text::panel_text,
 };
 use sottomano_toml_config::Config;
 
-use super::{GameRowFromParent, RunningGameActivity};
-
-pub(super) const GAME_PROCESSES_NAME: &str = "Processes";
-
-pub struct GameProcessesRow {
-    pub state: IndicatorState,
+use super::{RunningGameActivity, SteamGame, SteamGameIndicatorMessage};
+pub struct GameProcesses {
+    pub sections: BTreeMap<GameProcessesSection, SectionNode<GameProcesses>>,
 }
 
-impl PanelNode for GameProcessesRow {
-    type Message = NodeStateMessage;
-    type FromParent<'parent> = GameRowFromParent<'parent>;
-    type ParentState<'parent> = &'parent GroupState;
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum GameProcessesSection {
+    Tracked,
+}
 
-    fn view<'node>(
+impl Default for GameProcesses {
+    fn default() -> Self {
+        Self {
+            sections: BTreeMap::from([(
+                GameProcessesSection::Tracked,
+                SectionNode {
+                    title: "Tracked by Steam",
+                    presence: |_node: &GameProcesses, activity| {
+                        if activity.running_game.tracked_processes.is_empty() {
+                            Presence::Unlisted
+                        } else {
+                            Presence::Listed
+                        }
+                    },
+                    draw: |_node, activity, _config, _clock| {
+                        activity
+                            .running_games
+                            .titled_section("Tracked by Steam", |_| {
+                                SectionBody::from(dictionary_table(
+                                    activity
+                                        .running_game
+                                        .tracked_processes
+                                        .iter()
+                                        .map(|process| {
+                                            LabeledValue::new(
+                                                process.process_id.to_string(),
+                                                process.command_name.clone(),
+                                            )
+                                        }),
+                                ))
+                            })
+                    },
+                },
+            )]),
+        }
+    }
+}
+
+impl Display for GameProcesses {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        SteamGameIndicatorKey::Processes.fmt(formatter)
+    }
+}
+
+impl Index<GameProcessesSection> for GameProcesses {
+    type Output = SectionNode<GameProcesses>;
+
+    fn index(&self, section: GameProcessesSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for GameProcesses {
+    type ChildKey = GameProcessesSection;
+    type Child = SectionNode<GameProcesses>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = RunningGameActivity<'parent>;
+    type Message = Infallible;
+
+    fn child_keys(&self) -> impl Iterator<Item = GameProcessesSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<SteamGame> for GameProcesses {
+    fn icon<'node>(
         &'node self,
+        _input: RunningGameActivity<'node>,
+        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, NodeStateMessage> {
-        fn value_view<'node>(
-            config: &Config,
-            activity: RunningGameActivity<'_>,
-        ) -> Element<'node, NodeStateMessage> {
+    ) -> Element<'node, SteamGameIndicatorMessage> {
+        IconGlyph::from(Phosphor::TreeStructure(Weight::Regular))
+            .view(config.theme.font.icon_size_px, text_color)
+    }
+    fn value<'node>(
+        &'node self,
+        input: RunningGameActivity<'node>,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> ControlledValue<'node, SteamGameIndicatorMessage> {
+        ControlledValue::Uncontrolled(
             panel_text(
                 &config.theme.font,
-                format!(
-                    "{} processes",
-                    activity.running_game.tracked_processes.len()
-                ),
+                format!("{} processes", input.running_game.tracked_processes.len()),
             )
-            .into()
-        }
-
-        fn icon_view<'node>(config: &Config) -> Element<'node, NodeStateMessage> {
-            IconGlyph::from(Phosphor::TreeStructure(Weight::Regular))
-                .view(config.theme.font.icon_size_px, text_color)
-        }
-
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| icon_view(config))
-                    .value(value_view(config, from_parent.activity))
-                    .toggles(self.state.toggles(config)),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(icon_view(config))
-                .value(value_view(config, from_parent.activity))
-                .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => value_view(config, from_parent.activity),
-        }
-    }
-
-    fn update(
-        &mut self,
-        message: NodeStateMessage,
-        _config: &Config,
-        _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message, parent_state)
-    }
-}
-
-impl CardedNode for GameProcessesRow {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(GAME_PROCESSES_NAME)
-    }
-
-    fn hover_card<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        let activity = from_parent.activity;
-        let sections = 'sections: {
-            let running_game = activity.running_game;
-            let running_games = activity.running_games;
-            if running_game.tracked_processes.is_empty() {
-                break 'sections Vec::new();
-            }
-            vec![running_games.titled_section("Tracked by Steam", |_| {
-                SectionBody::from(dictionary_table(running_game.tracked_processes.iter().map(
-                    |process| {
-                        LabeledValue::new(
-                            process.process_id.to_string(),
-                            process.command_name.clone(),
-                        )
-                    },
-                )))
-            })]
-        };
-        self.gestures(config, from_parent).hover_card(sections)
+            .into(),
+        )
     }
 }

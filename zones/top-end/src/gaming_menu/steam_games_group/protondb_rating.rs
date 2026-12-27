@@ -1,11 +1,15 @@
-use corredo::{
-    popovers::{MenuRow, MenuRowContent},
-    theming::text_color,
+use std::{
+    collections::BTreeMap,
+    convert::Infallible,
+    fmt::{self, Display, Formatter},
+    ops::Index,
 };
-use iced::{Element, Subscription, widget::Space};
+
+use corredo::theming::text_color;
+use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction, NodeStateMessage,
-    PanelItem, PanelNode,
+    ChildEvent, ChildState, IndicatorNode, IndicatorState, Liveness, NodeAction, SectionNode,
+    panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -14,13 +18,12 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{SectionBody, dictionary_table, shown_hover_card::HoverCard},
+        hover_card_body::{SectionBody, dictionary_table},
         latest_source_value::LatestSourceValue,
         value_cells::{LabeledValue, ValueCell},
     },
-    indicator_group_key::NodeName,
+    indicator_keys::steam_game_indicators::SteamGameIndicatorKey,
     localized_text::localized_quantities::Quantity,
-    shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
     Source,
@@ -34,8 +37,7 @@ use sottomano_system_readings::{
 };
 use sottomano_toml_config::Config;
 
-pub(super) const PROTONDB_NAME: &str = "ProtonDB";
-
+use super::{RunningGameActivity, SteamGame, SteamGameIndicatorMessage};
 const fn tier_text(tier: ProtonDbTier) -> &'static str {
     match tier {
         ProtonDbTier::Platinum => "Platinum",
@@ -92,106 +94,104 @@ fn compatibility_section(app_id: SteamAppId, compatibility: &ProtonDbCompatibili
     }
 }
 
-pub struct ProtonDbRow {
+pub struct ProtonDbRating {
     pub app_id: SteamAppId,
     pub compatibility: LatestSourceValue<ProtonDbCompatibilitySource>,
-    pub state: IndicatorState,
+    pub sections: BTreeMap<ProtonDbSection, SectionNode<ProtonDbRating>>,
 }
 
-#[derive(Debug, Clone)]
-pub enum ProtonDbMessage {
-    Compatibility(
-        Result<ProtonDbCompatibility, <ProtonDbCompatibilitySource as Source>::SourceError>,
-    ),
-    State(NodeStateMessage),
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum ProtonDbSection {
+    Compatibility,
 }
 
-impl From<NodeStateMessage> for ProtonDbMessage {
-    fn from(message: NodeStateMessage) -> Self {
-        ProtonDbMessage::State(message)
+impl From<SteamAppId> for ProtonDbRating {
+    fn from(app_id: SteamAppId) -> Self {
+        Self {
+            app_id,
+            compatibility: LatestSourceValue::default(),
+            sections: BTreeMap::from([(
+                ProtonDbSection::Compatibility,
+                SectionNode::<ProtonDbRating>::listed(
+                    ProtonDbCompatibilitySource::NAME,
+                    |node, _activity, _config, _clock| {
+                        node.compatibility.section(|compatibility| {
+                            compatibility_section(node.app_id, compatibility)
+                        })
+                    },
+                ),
+            )]),
+        }
     }
 }
 
-impl PanelNode for ProtonDbRow {
-    type Message = ProtonDbMessage;
-    type FromParent<'parent> = ();
-    type ParentState<'parent> = &'parent GroupState;
+impl Display for ProtonDbRating {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        SteamGameIndicatorKey::ProtonDb.fmt(formatter)
+    }
+}
 
-    fn view<'node>(
+impl Index<ProtonDbSection> for ProtonDbRating {
+    type Output = SectionNode<ProtonDbRating>;
+
+    fn index(&self, section: ProtonDbSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for ProtonDbRating {
+    type ChildKey = ProtonDbSection;
+    type Child = SectionNode<ProtonDbRating>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = RunningGameActivity<'parent>;
+    type Message = Infallible;
+
+    fn child_keys(&self) -> impl Iterator<Item = ProtonDbSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<SteamGame> for ProtonDbRating {
+    fn icon<'node>(
         &'node self,
+        _input: RunningGameActivity<'node>,
+        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
-        placement: DrawPlacement,
-        _from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, ProtonDbMessage> {
-        fn icon_view<'node>(config: &Config) -> Element<'node, ProtonDbMessage> {
-            IconGlyph::from(Phosphor::LinuxLogo(Weight::Regular))
-                .view(config.theme.font.icon_size_px, text_color)
-        }
-
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| icon_view(config))
-                    .toggles(self.state.toggles(config)),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => {
-                PanelItem::new(icon_view(config)).view(&self.state, parent_state, config)
-            }
-            DrawPlacement::Handle(_) => Space::new().into(),
-        }
+    ) -> Element<'node, SteamGameIndicatorMessage> {
+        IconGlyph::from(Phosphor::LinuxLogo(Weight::Regular))
+            .view(config.theme.font.icon_size_px, text_color)
     }
 
     fn update(
         &mut self,
-        message: ProtonDbMessage,
+        message: SteamGameIndicatorMessage,
+        _activity: RunningGameActivity<'_>,
+        _state: &mut ChildState,
         _config: &Config,
         clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<ProtonDbMessage> {
+    ) -> NodeAction<ChildEvent<SteamGameIndicatorMessage>> {
         match message {
-            ProtonDbMessage::Compatibility(delivery) => {
+            SteamGameIndicatorMessage::Compatibility(delivery) => {
                 self.compatibility.receive(delivery, clock);
-                NodeAction::None
             }
-            ProtonDbMessage::State(message) => self.state.update(message, parent_state),
+            SteamGameIndicatorMessage::OpenPage(_) => {}
         }
+        NodeAction::None
     }
 
     fn subscription(
         &self,
+        _activity: RunningGameActivity<'_>,
+        liveness: Liveness,
         _config: &Config,
-        parent_state: Self::ParentState<'_>,
-    ) -> Subscription<ProtonDbMessage> {
-        match self.state.liveness(parent_state) {
+    ) -> Subscription<SteamGameIndicatorMessage> {
+        match liveness {
             Liveness::Open => source_subscription(ProtonDbCompatibilitySource {
                 steam_app_id: self.app_id,
             })
-            .map(ProtonDbMessage::Compatibility),
+            .map(SteamGameIndicatorMessage::Compatibility),
             Liveness::Shown | Liveness::Closed => Subscription::none(),
         }
-    }
-}
-
-impl CardedNode for ProtonDbRow {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(PROTONDB_NAME)
-    }
-
-    fn hover_card<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        let sections = {
-            let app_id = self.app_id;
-            self.compatibility
-                .section(|compatibility| compatibility_section(app_id, compatibility))
-        };
-        self.gestures(config, from_parent).hover_card([sections])
     }
 }

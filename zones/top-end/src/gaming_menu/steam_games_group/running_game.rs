@@ -1,11 +1,14 @@
-use corredo::{
-    popovers::{MenuRow, MenuRowContent},
-    theming::text_color,
+use std::{
+    collections::BTreeMap,
+    convert::Infallible,
+    fmt::{self, Display, Formatter},
+    ops::Index,
 };
+
+use corredo::{popovers::ControlledValue, theming::text_color};
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, PanelItem,
-    PanelNode,
+    IndicatorNode, IndicatorState, SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -14,107 +17,99 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{SectionBody, dictionary_table, shown_hover_card::HoverCard},
+        hover_card_body::{SectionBody, dictionary_table},
         value_cells::LabeledValue,
     },
-    indicator_group_key::NodeName,
-    shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_text},
+    indicator_keys::steam_game_indicators::SteamGameIndicatorKey,
+    shell_theme::themed_text::panel_text,
 };
 use sottomano_system_readings::steam_client_files::running_steam_games::RunningSteamGame;
 use sottomano_toml_config::Config;
 
-use super::{GameRowFromParent, RunningGameActivity};
-
-pub(super) const RUNNING_GAME_NAME: &str = "Running game";
-
+use super::{RunningGameActivity, SteamGame, SteamGameIndicatorMessage};
 fn launched_at(running_game: &RunningSteamGame) -> String {
     running_game.launched_at.format("%H:%M").to_string()
 }
 
-pub struct RunningGameRow {
-    pub state: IndicatorState,
+pub struct RunningGame {
+    pub sections: BTreeMap<RunningGameSection, SectionNode<RunningGame>>,
 }
 
-impl RunningGameRow {
-    pub fn value_view<'node>(
-        config: &Config,
-        activity: RunningGameActivity<'_>,
-    ) -> Element<'node, NodeStateMessage> {
-        panel_text(
-            &config.theme.font,
-            format!("since {}", launched_at(activity.running_game)),
-        )
-        .into()
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum RunningGameSection {
+    Game,
+}
+
+impl Default for RunningGame {
+    fn default() -> Self {
+        Self {
+            sections: BTreeMap::from([(
+                RunningGameSection::Game,
+                SectionNode::<RunningGame>::listed("Game", |_node, activity, _config, _clock| {
+                    activity.running_games.titled_section("Game", |_| {
+                        let running_game = activity.running_game;
+                        SectionBody::from(dictionary_table([
+                            LabeledValue::new("Name", running_game.installed_app.name.clone()),
+                            LabeledValue::new("App id", running_game.app_id.number.to_string()),
+                            LabeledValue::new("Launched", launched_at(running_game)),
+                        ]))
+                    })
+                }),
+            )]),
+        }
     }
 }
 
-impl PanelNode for RunningGameRow {
-    type Message = NodeStateMessage;
-    type FromParent<'parent> = GameRowFromParent<'parent>;
-    type ParentState<'parent> = &'parent GroupState;
+impl Display for RunningGame {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        SteamGameIndicatorKey::RunningGame.fmt(formatter)
+    }
+}
 
-    fn view<'node>(
+impl Index<RunningGameSection> for RunningGame {
+    type Output = SectionNode<RunningGame>;
+
+    fn index(&self, section: RunningGameSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for RunningGame {
+    type ChildKey = RunningGameSection;
+    type Child = SectionNode<RunningGame>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = RunningGameActivity<'parent>;
+    type Message = Infallible;
+
+    fn child_keys(&self) -> impl Iterator<Item = RunningGameSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<SteamGame> for RunningGame {
+    fn icon<'node>(
         &'node self,
+        _input: RunningGameActivity<'node>,
+        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, NodeStateMessage> {
-        fn icon_view<'node>(config: &Config) -> Element<'node, NodeStateMessage> {
-            IconGlyph::from(Phosphor::Play(Weight::Regular))
-                .view(config.theme.font.icon_size_px, text_color)
-        }
-
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| icon_view(config))
-                    .value(Self::value_view(config, from_parent.activity))
-                    .toggles(self.state.toggles(config)),
+    ) -> Element<'node, SteamGameIndicatorMessage> {
+        IconGlyph::from(Phosphor::Play(Weight::Regular))
+            .view(config.theme.font.icon_size_px, text_color)
+    }
+    fn value<'node>(
+        &'node self,
+        input: RunningGameActivity<'node>,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> ControlledValue<'node, SteamGameIndicatorMessage> {
+        ControlledValue::Uncontrolled(
+            panel_text(
+                &config.theme.font,
+                format!("since {}", launched_at(input.running_game)),
             )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(icon_view(config))
-                .value(Self::value_view(config, from_parent.activity))
-                .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => Self::value_view(config, from_parent.activity),
-        }
-    }
-
-    fn update(
-        &mut self,
-        message: NodeStateMessage,
-        _config: &Config,
-        _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message, parent_state)
-    }
-}
-
-impl CardedNode for RunningGameRow {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(RUNNING_GAME_NAME)
-    }
-
-    fn hover_card<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        let activity = from_parent.activity;
-        let running_game = activity.running_game;
-        let sections = {
-            vec![activity.running_games.titled_section("Game", |_| {
-                SectionBody::from(dictionary_table([
-                    LabeledValue::new("Name", running_game.installed_app.name.clone()),
-                    LabeledValue::new("App id", running_game.app_id.number.to_string()),
-                    LabeledValue::new("Launched", launched_at(running_game)),
-                ]))
-            })]
-        };
-        self.gestures(config, from_parent).hover_card(sections)
+            .into(),
+        )
     }
 }
