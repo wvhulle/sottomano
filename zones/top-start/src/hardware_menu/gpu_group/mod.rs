@@ -11,12 +11,12 @@ use iced::{
     widget::{Column, Row, Space},
 };
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardOffer, CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, RestoredStates,
-    panel_node::PanelNode,
+    CardOffer, CascadeGroup, DrawPlacement, GroupNode, MenuGroup, NodeAction, NodeStateMessage,
+    RestoredStates, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
-    hover_cards::latest_source_value::LatestSourceValue,
+    hover_cards::{IndicatorKey, latest_source_value::LatestSourceValue},
     indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
     menu_handles::node_key::NodeKey,
 };
@@ -25,6 +25,7 @@ use sottomano_system_readings::{
     cpu_memory_compute::pci_gpu_samples::{
         GpuDiscovery, GpuDiscoverySource, GpuRuntimePower, PciBusId,
     },
+    host_machine_identity::udev_hardware_identity::HostHardwareSource,
 };
 use sottomano_toml_config::Config;
 
@@ -32,6 +33,7 @@ use self::{
     gpu_card::{GpuCard, GpuCardMessage},
     gpu_device_access::{GpuDevice, GpuDeviceAccess},
 };
+use crate::hardware_menu::{HardwareMenu, menu_routing::HardwareMenuMessage};
 
 mod gpu_card;
 mod gpu_clock_speed;
@@ -51,7 +53,6 @@ pub struct GpuGroup {
 pub enum GpuMessage {
     Discovered(Result<GpuDiscovery, <GpuDiscoverySource as Source>::SourceError>),
     Instance(PciBusId, GpuCardMessage),
-    Shared(NodeStateMessage),
 }
 
 fn instance_action(bus: &PciBusId, action: NodeAction<GpuCardMessage>) -> NodeAction<GpuMessage> {
@@ -113,6 +114,7 @@ impl GpuGroup {
                         gpu.bus.bus_address.clone(),
                     ),
                     GpuDevice {
+                        bus: gpu.bus.clone(),
                         model: gpu.model.clone(),
                         access: match &gpu.handle {
                             Ok(handle) => GpuDeviceAccess::Readable {
@@ -168,95 +170,81 @@ impl GpuGroup {
             .filter(|(_bus, card)| card.device.runtime_power == GpuRuntimePower::Awake)
             .map(|(bus, _card)| bus)
     }
+}
 
-    #[must_use]
-    pub fn cascade_groups<'node>(
+impl MenuGroup<HardwareMenu> for GpuGroup {
+    fn view<'node>(
         &'node self,
+        _hardware: &'node LatestSourceValue<HostHardwareSource>,
+        config: &'node Config,
+        clock: Clock,
+        placement: DrawPlacement,
+    ) -> Element<'node, HardwareMenuMessage> {
+        let cards = self.awake_buses().map(|bus| {
+            let instance_key = bus.clone();
+            self.cards[bus]
+                .view(&self.discovery, config, clock, placement)
+                .map(move |message| {
+                    HardwareMenuMessage::Gpu(GpuMessage::Instance(instance_key.clone(), message))
+                })
+        });
+        match placement {
+            DrawPlacement::PanelItem => Row::with_children(cards).into(),
+            DrawPlacement::IndicatorRow(_) | DrawPlacement::GroupRow(_) => {
+                Column::with_children(cards).into()
+            }
+            DrawPlacement::Handle(_) => Space::new().into(),
+        }
+    }
+
+    fn cascade_groups<'node>(
+        &'node self,
+        _hardware: &'node LatestSourceValue<HostHardwareSource>,
         config: &'node Config,
         clock: Clock,
         layout: MenuRowLayout,
         open_submenus: &[NodeKey],
-    ) -> Vec<CascadeGroup<'node, GpuMessage>> {
+    ) -> Vec<CascadeGroup<'node, HardwareMenuMessage>> {
         self.awake_buses()
             .map(|bus| {
-                let card = &self.cards[bus];
                 let instance_key = bus.clone();
-                CascadeGroup::with_rows_when_open(
-                    card.state.key.clone(),
-                    card.view(
-                        config,
-                        clock,
-                        DrawPlacement::GroupRow(layout),
-                        &self.discovery,
-                    ),
-                    open_submenus,
-                    || card.rows_view(&self.discovery, config, clock, layout),
-                )
-                .map(move |message| GpuMessage::Instance(instance_key.clone(), message))
+                self.cards[bus]
+                    .cascade_group(&self.discovery, config, clock, layout, open_submenus)
+                    .map(move |message| {
+                        HardwareMenuMessage::Gpu(GpuMessage::Instance(
+                            instance_key.clone(),
+                            message,
+                        ))
+                    })
             })
             .collect()
     }
 
-    #[must_use]
-    pub fn card(
-        &self,
-        group_key: &IndicatorGroupKey,
-        row: &NodeName,
-        config: &Config,
-        clock: Clock,
-    ) -> CardOffer {
-        match self
-            .cards
-            .values()
-            .find(|card| card.state.key == *group_key)
-        {
-            Some(card) => card.card(&self.discovery, row, config, clock),
-            None => CardOffer::NoCard,
-        }
-    }
-}
-
-impl GpuGroup {
-    #[must_use]
-    pub fn view<'node>(
+    fn card<'node>(
         &'node self,
+        key: &IndicatorKey,
+        _hardware: &'node LatestSourceValue<HostHardwareSource>,
         config: &'node Config,
         clock: Clock,
-        placement: DrawPlacement,
-    ) -> Element<'node, GpuMessage> {
-        let layout = match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => layout,
-            DrawPlacement::PanelItem => {
-                return Row::with_children(self.awake_buses().map(|bus| {
-                    let card = &self.cards[bus];
-                    let instance_key = bus.clone();
-                    card.view(config, clock, DrawPlacement::PanelItem, &self.discovery)
-                        .map(move |message| GpuMessage::Instance(instance_key.clone(), message))
-                }))
-                .into();
-            }
-            DrawPlacement::Handle(_) => return Space::new().into(),
-        };
-        Column::with_children(self.awake_buses().map(|bus| {
-            let card = &self.cards[bus];
-            let bus = bus.clone();
-            card.view(
-                config,
-                clock,
-                DrawPlacement::GroupRow(layout),
-                &self.discovery,
-            )
-            .map(move |message| GpuMessage::Instance(bus.clone(), message))
-        }))
-        .into()
+    ) -> CardOffer {
+        self.cards
+            .values()
+            .find(|card| card.state.key == key.group)
+            .map_or(CardOffer::NoCard, |card| {
+                card.card(key, &self.discovery, config, clock)
+            })
     }
 
-    pub fn update(
+    fn update(
         &mut self,
-        message: GpuMessage,
+        message: HardwareMenuMessage,
+        _hardware: &LatestSourceValue<HostHardwareSource>,
         config: &Config,
         clock: Clock,
-    ) -> NodeAction<GpuMessage> {
+    ) -> NodeAction<HardwareMenuMessage> {
+        let HardwareMenuMessage::Gpu(message) = message else {
+            return NodeAction::None;
+        };
         match message {
             GpuMessage::Discovered(delivery) => {
                 self.discovery.receive(delivery, clock);
@@ -268,37 +256,49 @@ impl GpuGroup {
                 }
                 None => NodeAction::None,
             },
-            GpuMessage::Shared(shared) => {
-                self.stored.update(&shared);
-                NodeAction::Batch(
-                    self.cards
-                        .iter_mut()
-                        .map(|(bus, card)| {
-                            instance_action(
-                                bus,
-                                card.update(
-                                    GpuCardMessage::State(shared.clone()),
-                                    &self.discovery,
-                                    config,
-                                    clock,
-                                ),
-                            )
-                        })
-                        .collect(),
-                )
-            }
         }
+        .map(HardwareMenuMessage::Gpu)
     }
 
-    pub fn subscription(&self, config: &Config) -> Subscription<GpuMessage> {
+    fn state_changed(
+        &mut self,
+        message: NodeStateMessage,
+        _hardware: &LatestSourceValue<HostHardwareSource>,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<HardwareMenuMessage> {
+        self.stored.update(&message);
+        self.cards
+            .iter_mut()
+            .map(|(bus, card)| {
+                instance_action(
+                    bus,
+                    card.update(
+                        GpuCardMessage::State(message.clone()),
+                        &self.discovery,
+                        config,
+                        clock,
+                    ),
+                )
+            })
+            .collect::<NodeAction<GpuMessage>>()
+            .map(HardwareMenuMessage::Gpu)
+    }
+
+    fn subscription(
+        &self,
+        _hardware: &LatestSourceValue<HostHardwareSource>,
+        config: &Config,
+    ) -> Subscription<HardwareMenuMessage> {
         Subscription::batch(
             once(source_subscription(GpuDiscoverySource).map(GpuMessage::Discovered)).chain(
                 self.cards.iter().map(|(bus, card)| {
-                    card.subscription(bus, &self.discovery, config)
+                    card.subscription(&self.discovery, config)
                         .with(bus.clone())
                         .map(|(bus, message)| GpuMessage::Instance(bus, message))
                 }),
             ),
         )
+        .map(HardwareMenuMessage::Gpu)
     }
 }

@@ -8,6 +8,7 @@ use sottomano_system_readings::{
     cpu_memory_compute::pci_gpu_samples::{
         Error as GpuHandleError, GpuClockSpeed, GpuHandle, GpuMemory, GpuModel, GpuPowerDraw,
         GpuPowerReading, GpuRuntimePower, GpuSnapshot, GpuSnapshotSource, GpuTemperatureReading,
+        PciBusId,
     },
 };
 
@@ -24,6 +25,7 @@ pub enum GpuDeviceAccess {
 }
 
 pub struct GpuDevice {
+    pub bus: PciBusId,
     pub model: GpuModel,
     pub access: GpuDeviceAccess,
     pub runtime_power: GpuRuntimePower,

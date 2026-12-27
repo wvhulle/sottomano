@@ -3,14 +3,11 @@ use std::{
     ops::Index,
 };
 
-use corredo::{
-    popovers::{MenuItem, MenuRowLayout},
-    theming::text_color,
-};
-use iced::{Element, Subscription};
+use corredo::theming::text_color;
+use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardOffer, ChildEntry, ChildNodes, DrawPlacement, GroupHeadline, GroupState, HeadlineValue,
-    KeyedChildEvent, Liveness, NodeAction, NodeGestures, panel_node::PanelNode,
+    CardOffer, ChildEntry, ChildNodes, GroupHeadline, GroupNode, GroupState, KeyedChildEvent,
+    Liveness, NodeAction, NodeGestures, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -21,7 +18,7 @@ use sottomano_surfaces::{
     hover_cards::{
         hover_card_body::shown_hover_card::AlertWatch, latest_source_value::LatestSourceValue,
     },
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
     indicator_keys::compute_indicators::ComputeIndicatorKey,
 };
 use sottomano_system_readings::{
@@ -45,6 +42,7 @@ use self::{
     cpu_power_draw::CpuPowerDraw, cpu_process_load::CpuProcessLoad,
     cpu_temperature::CpuTemperature, x3d_cache_mode::X3dCacheMode,
 };
+use crate::hardware_menu::HardwareMenu;
 
 mod chiplet_clock_table;
 mod chiplet_live_state;
@@ -149,43 +147,6 @@ pub struct ComputeGroup {
 }
 
 impl ComputeGroup {
-    fn headline_view<'node>(
-        &'node self,
-        hardware: &'node LatestSourceValue<HostHardwareSource>,
-        config: &'node Config,
-        clock: Clock,
-    ) -> HeadlineValue<'node, ComputeMessage> {
-        self.indicators.value(
-            ComputeIndicatorKey::CpuLoad,
-            self.input(hardware),
-            config,
-            clock,
-        )
-    }
-
-    fn input<'group>(
-        &'group self,
-        hardware: &'group LatestSourceValue<HostHardwareSource>,
-    ) -> ComputeInput<'group> {
-        ComputeInput {
-            readings: &self.readings,
-            hardware,
-            group_state: &self.state,
-        }
-    }
-
-    #[must_use]
-    pub fn rows_view<'node>(
-        &'node self,
-        hardware: &'node LatestSourceValue<HostHardwareSource>,
-        config: &'node Config,
-        clock: Clock,
-        layout: MenuRowLayout,
-    ) -> Vec<MenuItem<'node, ComputeMessage>> {
-        self.indicators
-            .menu_rows(self.input(hardware), &self.state, config, clock, layout)
-    }
-
     fn reading_changed(
         &mut self,
         key: ComputeIndicatorKey,
@@ -202,37 +163,63 @@ impl ComputeGroup {
     }
 }
 
-impl ComputeGroup {
-    #[must_use]
-    pub fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        placement: DrawPlacement,
-        hardware: &'node LatestSourceValue<HostHardwareSource>,
-    ) -> Element<'node, ComputeMessage> {
-        self.indicators.group_view(
-            GroupHeadline {
-                title: self.to_string(),
-                icon: IconGlyph::from(Phosphor::Circuitry(Weight::Regular))
-                    .view(config.theme.font.icon_size_px, text_color),
-                value: self.headline_view(hardware, config, clock),
-                gestures: NodeGestures::default(),
-            },
-            self.input(hardware),
-            &self.state,
-            config,
-            clock,
-            placement,
-        )
+impl GroupNode for ComputeGroup {
+    type Parent = HardwareMenu;
+
+    fn children(&self) -> &ChildNodes<Self> {
+        &self.indicators
     }
 
-    pub fn update(
+    fn group_state(&self) -> &GroupState {
+        &self.state
+    }
+
+    fn child_input<'node>(
+        &'node self,
+        hardware: &'node LatestSourceValue<HostHardwareSource>,
+    ) -> ComputeInput<'node> {
+        ComputeInput {
+            readings: &self.readings,
+            hardware,
+            group_state: &self.state,
+        }
+    }
+
+    fn headline<'node>(
+        &'node self,
+        input: &'node LatestSourceValue<HostHardwareSource>,
+        config: &'node Config,
+        clock: Clock,
+    ) -> GroupHeadline<'node, Self::Message> {
+        GroupHeadline {
+            title: self.to_string(),
+            icon: IconGlyph::from(Phosphor::Circuitry(Weight::Regular))
+                .view(config.theme.font.icon_size_px, text_color),
+            value: self.indicators.value(
+                ComputeIndicatorKey::CpuLoad,
+                self.child_input(input),
+                config,
+                clock,
+            ),
+            gestures: NodeGestures::default(),
+        }
+    }
+
+    fn headline_card<'node>(
+        &'node self,
+        input: &'node LatestSourceValue<HostHardwareSource>,
+        config: &'node Config,
+        clock: Clock,
+    ) -> CardOffer {
+        self[ComputeIndicatorKey::CpuLoad].hover_card(self.child_input(input), config, clock)
+    }
+
+    fn update(
         &mut self,
         message: ComputeMessage,
+        hardware: &LatestSourceValue<HostHardwareSource>,
         config: &Config,
         clock: Clock,
-        hardware: &LatestSourceValue<HostHardwareSource>,
     ) -> NodeAction<ComputeMessage> {
         match message {
             ComputeMessage::CpuClock(delivery) => {
@@ -266,10 +253,16 @@ impl ComputeGroup {
         }
     }
 
-    pub fn subscription(
+    fn parent_reading_liveness(&self) -> Liveness {
+        self[ComputeIndicatorKey::CpuIdentity]
+            .state
+            .liveness(&self.state)
+    }
+
+    fn subscription(
         &self,
-        config: &Config,
         hardware: &LatestSourceValue<HostHardwareSource>,
+        config: &Config,
     ) -> Subscription<ComputeMessage> {
         let readers = self.indicators.liveness_among(
             [
@@ -302,25 +295,7 @@ impl ComputeGroup {
         Subscription::batch([
             shared_readings,
             self.indicators
-                .subscription(self.input(hardware), &self.state, config),
+                .subscription(self.child_input(hardware), &self.state, config),
         ])
-    }
-}
-
-impl ComputeGroup {
-    #[must_use]
-    pub fn card(
-        &self,
-        hardware: &LatestSourceValue<HostHardwareSource>,
-        config: &Config,
-        clock: Clock,
-        row: &NodeName,
-    ) -> CardOffer {
-        let input = self.input(hardware);
-        if row.to_string() == self.to_string() {
-            self[ComputeIndicatorKey::CpuLoad].hover_card(input, config, clock)
-        } else {
-            self.indicators.named_card(row, input, config, clock)
-        }
     }
 }

@@ -3,15 +3,12 @@ use std::{
     ops::Index,
 };
 
-use corredo::{
-    popovers::{MenuItem, MenuRowLayout},
-    theming::text_color,
-};
+use corredo::theming::text_color;
 use iced::{Element, Subscription, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardOffer, ChildEntry, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
-    HeadlineValue, KeyedChildEvent, Liveness, NodeAction, NodeGestures, NodeOpening,
-    NodeStateMessage, panel_node::PanelNode,
+    ChildEntry, ChildEvent, ChildNodes, GroupHeadline, GroupNode, GroupState, HeadlineValue,
+    KeyedChildEvent, Liveness, NodeAction, NodeGestures, NodeOpening, NodeStateMessage,
+    panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -19,13 +16,18 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::hover_card_body::shown_hover_card::AlertWatch,
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
+    hover_cards::{
+        hover_card_body::shown_hover_card::AlertWatch, latest_source_value::LatestSourceValue,
+    },
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
     indicator_keys::power_indicators::PowerIndicatorKey,
 };
-use sottomano_system_readings::battery_power_profiles::{
-    power_profiles_daemon::{ConditionsSource, ProfileStatusSource},
-    upower_battery_state::BatterySource,
+use sottomano_system_readings::{
+    battery_power_profiles::{
+        power_profiles_daemon::{ConditionsSource, ProfileStatusSource},
+        upower_battery_state::BatterySource,
+    },
+    host_machine_identity::udev_hardware_identity::HostHardwareSource,
 };
 use sottomano_toml_config::Config;
 
@@ -43,6 +45,7 @@ pub use self::{
     power_messages::{PowerIndicatorMessage, PowerMessage},
     power_readings::{PowerInput, PowerReadings},
 };
+use crate::hardware_menu::HardwareMenu;
 
 mod battery_charge;
 mod battery_delivery;
@@ -119,7 +122,7 @@ impl Display for PowerGroup {
 }
 
 impl PowerGroup {
-    fn input(&self) -> PowerInput<'_> {
+    fn power_input(&self) -> PowerInput<'_> {
         PowerInput {
             readings: &self.readings,
             group_state: &self.state,
@@ -142,45 +145,12 @@ impl PowerGroup {
         match self.readings.battery.get() {
             Some(_) => self.indicators.value(
                 PowerIndicatorKey::BatteryCharge,
-                self.input(),
+                self.power_input(),
                 config,
                 clock,
             ),
             None => HeadlineValue::Shown(Space::new().into()),
         }
-    }
-
-    #[must_use]
-    pub fn rows_view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        layout: MenuRowLayout,
-    ) -> Vec<MenuItem<'node, PowerMessage>> {
-        self.indicators
-            .menu_rows(self.input(), &self.state, config, clock, layout)
-    }
-
-    #[must_use]
-    pub fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        placement: DrawPlacement,
-    ) -> Element<'node, PowerMessage> {
-        self.indicators.group_view(
-            GroupHeadline {
-                title: self.to_string(),
-                icon: self.icon_view(config),
-                value: self.headline_view(config, clock),
-                gestures: NodeGestures::default(),
-            },
-            self.input(),
-            &self.state,
-            config,
-            clock,
-            placement,
-        )
     }
 
     fn reading_changed(
@@ -208,10 +178,44 @@ impl PowerGroup {
         }
         changed
     }
+}
 
-    pub fn update(
+impl GroupNode for PowerGroup {
+    type Parent = HardwareMenu;
+
+    fn children(&self) -> &ChildNodes<Self> {
+        &self.indicators
+    }
+
+    fn group_state(&self) -> &GroupState {
+        &self.state
+    }
+
+    fn child_input<'node>(
+        &'node self,
+        _hardware: &'node LatestSourceValue<HostHardwareSource>,
+    ) -> PowerInput<'node> {
+        self.power_input()
+    }
+
+    fn headline<'node>(
+        &'node self,
+        _hardware: &'node LatestSourceValue<HostHardwareSource>,
+        config: &'node Config,
+        clock: Clock,
+    ) -> GroupHeadline<'node, Self::Message> {
+        GroupHeadline {
+            title: self.to_string(),
+            icon: self.icon_view(config),
+            value: self.headline_view(config, clock),
+            gestures: NodeGestures::default(),
+        }
+    }
+
+    fn update(
         &mut self,
         message: PowerMessage,
+        _hardware: &LatestSourceValue<HostHardwareSource>,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<PowerMessage> {
@@ -259,7 +263,11 @@ impl PowerGroup {
         }
     }
 
-    pub fn subscription(&self, config: &Config) -> Subscription<PowerMessage> {
+    fn subscription(
+        &self,
+        _hardware: &LatestSourceValue<HostHardwareSource>,
+        config: &Config,
+    ) -> Subscription<PowerMessage> {
         let system_bus = &self.readings.system_bus;
         let battery_readers = self
             .indicators
@@ -298,12 +306,7 @@ impl PowerGroup {
             battery,
             profile_feeds,
             self.indicators
-                .subscription(self.input(), &self.state, config),
+                .subscription(self.power_input(), &self.state, config),
         ])
-    }
-
-    #[must_use]
-    pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> CardOffer {
-        self.indicators.named_card(row, self.input(), config, clock)
     }
 }

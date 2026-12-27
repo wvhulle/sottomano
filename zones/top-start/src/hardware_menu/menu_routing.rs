@@ -1,17 +1,11 @@
-use std::iter;
-
 use corredo::popovers::MenuRowLayout;
-use iced::{
-    Element, Subscription,
-    widget::{Column, Row, Space},
-};
+use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::node_tree::{
     CascadeGroup, DrawPlacement, Liveness, NodeAction, NodeStateMessage, PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
-    indicator_keys::compute_indicators::ComputeIndicatorKey,
-    menu_handles::node_key::NodeKey,
+    menu_handles::{menu_group_keys::HardwareGroupKey, node_key::NodeKey},
 };
 use sottomano_system_readings::{
     Source,
@@ -34,6 +28,57 @@ pub enum HardwareMenuMessage {
     Shared(NodeStateMessage),
 }
 
+impl From<ComputeMessage> for HardwareMenuMessage {
+    fn from(message: ComputeMessage) -> Self {
+        HardwareMenuMessage::Compute(message)
+    }
+}
+
+impl TryFrom<HardwareMenuMessage> for ComputeMessage {
+    type Error = HardwareMenuMessage;
+
+    fn try_from(message: HardwareMenuMessage) -> Result<Self, HardwareMenuMessage> {
+        match message {
+            HardwareMenuMessage::Compute(message) => Ok(message),
+            other => Err(other),
+        }
+    }
+}
+
+impl From<MemoryBoardMessage> for HardwareMenuMessage {
+    fn from(message: MemoryBoardMessage) -> Self {
+        HardwareMenuMessage::MemoryBoard(message)
+    }
+}
+
+impl TryFrom<HardwareMenuMessage> for MemoryBoardMessage {
+    type Error = HardwareMenuMessage;
+
+    fn try_from(message: HardwareMenuMessage) -> Result<Self, HardwareMenuMessage> {
+        match message {
+            HardwareMenuMessage::MemoryBoard(message) => Ok(message),
+            other => Err(other),
+        }
+    }
+}
+
+impl From<PowerMessage> for HardwareMenuMessage {
+    fn from(message: PowerMessage) -> Self {
+        HardwareMenuMessage::Power(message)
+    }
+}
+
+impl TryFrom<HardwareMenuMessage> for PowerMessage {
+    type Error = HardwareMenuMessage;
+
+    fn try_from(message: HardwareMenuMessage) -> Result<Self, HardwareMenuMessage> {
+        match message {
+            HardwareMenuMessage::Power(message) => Ok(message),
+            other => Err(other),
+        }
+    }
+}
+
 impl PanelNode for HardwareMenu {
     type Message = HardwareMenuMessage;
     type FromParent<'parent> = ();
@@ -44,135 +89,52 @@ impl PanelNode for HardwareMenu {
         config: &'node Config,
         clock: Clock,
         placement: DrawPlacement,
-        _from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
+        (): (),
+        (): (),
     ) -> Element<'node, HardwareMenuMessage> {
-        let child_place = match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => {
-                DrawPlacement::GroupRow(layout)
-            }
-            DrawPlacement::PanelItem => DrawPlacement::PanelItem,
-            DrawPlacement::Handle(_) => return Space::new().into(),
-        };
-        let children = [
-            self.power_group
-                .view(config, clock, child_place)
-                .map(HardwareMenuMessage::Power),
-            self.compute_group
-                .view(config, clock, child_place, &self.host_hardware)
-                .map(HardwareMenuMessage::Compute),
-            self.memory_board_group
-                .view(config, clock, child_place, &self.host_hardware)
-                .map(HardwareMenuMessage::MemoryBoard),
-            self.gpu_group
-                .view(config, clock, child_place)
-                .map(HardwareMenuMessage::Gpu),
-        ];
-        match child_place {
-            DrawPlacement::PanelItem => Row::with_children(children).into(),
-            DrawPlacement::IndicatorRow(_)
-            | DrawPlacement::GroupRow(_)
-            | DrawPlacement::Handle(_) => Column::with_children(children).into(),
-        }
+        self.groups
+            .view(&self.host_hardware, config, clock, placement)
     }
+
     fn update(
         &mut self,
         message: HardwareMenuMessage,
         config: &Config,
         clock: Clock,
-        _parent_state: Self::ParentState<'_>,
+        (): (),
     ) -> NodeAction<HardwareMenuMessage> {
-        match message {
+        let group_key = match &message {
+            HardwareMenuMessage::Compute(_) => HardwareGroupKey::Compute,
+            HardwareMenuMessage::MemoryBoard(_) => HardwareGroupKey::MemoryBoard,
+            HardwareMenuMessage::Gpu(_) => HardwareGroupKey::Gpu,
+            HardwareMenuMessage::Power(_) => HardwareGroupKey::Power,
             HardwareMenuMessage::HostHardware(delivery) => {
-                self.host_hardware.receive(*delivery, clock);
-                self.memory_board_group
-                    .update(
-                        MemoryBoardMessage::HardwareRenewed,
-                        config,
-                        clock,
-                        &self.host_hardware,
-                    )
-                    .map(HardwareMenuMessage::MemoryBoard)
+                self.host_hardware.receive(delivery.as_ref().clone(), clock);
+                return self
+                    .groups
+                    .menu_reading_changed(&self.host_hardware, config, clock);
             }
-            HardwareMenuMessage::Compute(message) => self
-                .compute_group
-                .update(message, config, clock, &self.host_hardware)
-                .map(HardwareMenuMessage::Compute),
-            HardwareMenuMessage::MemoryBoard(message) => self
-                .memory_board_group
-                .update(message, config, clock, &self.host_hardware)
-                .map(HardwareMenuMessage::MemoryBoard),
-            HardwareMenuMessage::Gpu(message) => self
-                .gpu_group
-                .update(message, config, clock)
-                .map(HardwareMenuMessage::Gpu),
-            HardwareMenuMessage::Power(message) => self
-                .power_group
-                .update(message, config, clock)
-                .map(HardwareMenuMessage::Power),
             HardwareMenuMessage::Shared(shared) => {
-                self.system_bus.adopt(&shared);
-                NodeAction::Batch(vec![
-                    self.compute_group
-                        .update(
-                            ComputeMessage::State(shared.clone()),
-                            config,
-                            clock,
-                            &self.host_hardware,
-                        )
-                        .map(HardwareMenuMessage::Compute),
-                    self.memory_board_group
-                        .update(
-                            MemoryBoardMessage::State(shared.clone()),
-                            config,
-                            clock,
-                            &self.host_hardware,
-                        )
-                        .map(HardwareMenuMessage::MemoryBoard),
-                    self.power_group
-                        .update(PowerMessage::State(shared.clone()), config, clock)
-                        .map(HardwareMenuMessage::Power),
-                    self.gpu_group
-                        .update(GpuMessage::Shared(shared), config, clock)
-                        .map(HardwareMenuMessage::Gpu),
-                ])
+                self.system_bus.adopt(shared);
+                return self
+                    .groups
+                    .state_changed(shared, &self.host_hardware, config, clock);
             }
-        }
+        };
+        self.groups[group_key].update(message, &self.host_hardware, config, clock)
     }
 
-    fn subscription(
-        &self,
-        config: &Config,
-        _parent_state: Self::ParentState<'_>,
-    ) -> Subscription<HardwareMenuMessage> {
-        let host_hardware_live = iter::once(
-            self.compute_group[ComputeIndicatorKey::CpuIdentity]
-                .state
-                .liveness(&self.compute_group.state),
-        )
-        .chain(self.memory_board_group.hardware_readers())
-        .any(|liveness| liveness != Liveness::Closed);
-        let host_hardware = if host_hardware_live {
-            self.system_bus
+    fn subscription(&self, config: &Config, (): ()) -> Subscription<HardwareMenuMessage> {
+        let host_hardware = match self.groups.menu_reading_liveness() {
+            Liveness::Closed => Subscription::none(),
+            Liveness::Open | Liveness::Shown => self
+                .system_bus
                 .subscription(|system_bus| source_subscription(HostHardwareSource { system_bus }))
-                .map(|delivery| HardwareMenuMessage::HostHardware(Box::new(delivery)))
-        } else {
-            Subscription::none()
+                .map(|delivery| HardwareMenuMessage::HostHardware(Box::new(delivery))),
         };
         Subscription::batch([
             host_hardware,
-            self.compute_group
-                .subscription(config, &self.host_hardware)
-                .map(HardwareMenuMessage::Compute),
-            self.memory_board_group
-                .subscription(config, &self.host_hardware)
-                .map(HardwareMenuMessage::MemoryBoard),
-            self.power_group
-                .subscription(config)
-                .map(HardwareMenuMessage::Power),
-            self.gpu_group
-                .subscription(config)
-                .map(HardwareMenuMessage::Gpu),
+            self.groups.subscription(&self.host_hardware, config),
         ])
     }
 }
@@ -185,56 +147,7 @@ impl HardwareMenu {
         layout: MenuRowLayout,
         open_submenus: &[NodeKey],
     ) -> Vec<CascadeGroup<'node, HardwareMenuMessage>> {
-        iter::once(
-            CascadeGroup::with_rows_when_open(
-                self.power_group.state.key.clone(),
-                self.power_group
-                    .view(config, clock, DrawPlacement::GroupRow(layout)),
-                open_submenus,
-                || self.power_group.rows_view(config, clock, layout),
-            )
-            .map(HardwareMenuMessage::Power),
-        )
-        .chain(iter::once(
-            CascadeGroup::with_rows_when_open(
-                self.compute_group.state.key.clone(),
-                self.compute_group.view(
-                    config,
-                    clock,
-                    DrawPlacement::GroupRow(layout),
-                    &self.host_hardware,
-                ),
-                open_submenus,
-                || {
-                    self.compute_group
-                        .rows_view(&self.host_hardware, config, clock, layout)
-                },
-            )
-            .map(HardwareMenuMessage::Compute),
-        ))
-        .chain(iter::once(
-            CascadeGroup::with_rows_when_open(
-                self.memory_board_group.state.key.clone(),
-                self.memory_board_group.view(
-                    config,
-                    clock,
-                    DrawPlacement::GroupRow(layout),
-                    &self.host_hardware,
-                ),
-                open_submenus,
-                || {
-                    self.memory_board_group
-                        .rows_view(&self.host_hardware, config, clock, layout)
-                },
-            )
-            .map(HardwareMenuMessage::MemoryBoard),
-        ))
-        .chain(
-            self.gpu_group
-                .cascade_groups(config, clock, layout, open_submenus)
-                .into_iter()
-                .map(|group| group.map(HardwareMenuMessage::Gpu)),
-        )
-        .collect()
+        self.groups
+            .cascade_groups(&self.host_hardware, config, clock, layout, open_submenus)
     }
 }

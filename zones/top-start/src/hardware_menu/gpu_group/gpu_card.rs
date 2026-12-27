@@ -3,13 +3,10 @@ use std::{
     ops::Index,
 };
 
-use corredo::{
-    popovers::{MenuItem, MenuRowLayout},
-    theming::text_color,
-};
-use iced::{Element, Subscription};
+use corredo::theming::text_color;
+use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardOffer, ChildEntry, ChildNodes, DrawPlacement, GroupHeadline, GroupState, KeyedChildEvent,
+    CardOffer, ChildEntry, ChildNodes, GroupHeadline, GroupNode, GroupState, KeyedChildEvent,
     Liveness, NodeAction, NodeGestures, NodeStateMessage, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
@@ -28,12 +25,13 @@ use sottomano_system_readings::{
     Source,
     cpu_memory_compute::pci_gpu_samples::{
         GpuClocks, GpuClocksSource, GpuDiscoverySource, GpuProcesses, GpuProcessesSource,
-        GpuRuntimePower, GpuRuntimePowerSource, GpuSnapshot, GpuSnapshotSource, PciBusId,
+        GpuRuntimePower, GpuRuntimePowerSource, GpuSnapshot, GpuSnapshotSource,
     },
 };
 use sottomano_toml_config::Config;
 
 use super::{
+    GpuGroup,
     gpu_clock_speed::GpuCoreClock,
     gpu_device_access::{GpuDevice, GpuDeviceAccess},
     gpu_load::GpuLoad,
@@ -141,11 +139,23 @@ impl GpuCard {
             state,
         }
     }
+}
 
-    fn input<'card>(
-        &'card self,
-        discovery: &'card LatestSourceValue<GpuDiscoverySource>,
-    ) -> GpuInput<'card> {
+impl GroupNode for GpuCard {
+    type Parent = GpuGroup;
+
+    fn children(&self) -> &ChildNodes<Self> {
+        &self.indicators
+    }
+
+    fn group_state(&self) -> &GroupState {
+        &self.state
+    }
+
+    fn child_input<'node>(
+        &'node self,
+        discovery: &'node LatestSourceValue<GpuDiscoverySource>,
+    ) -> GpuInput<'node> {
         GpuInput {
             device: &self.device,
             discovery,
@@ -153,44 +163,36 @@ impl GpuCard {
         }
     }
 
-    pub fn rows_view<'node>(
+    fn headline<'node>(
         &'node self,
-        discovery: &'node LatestSourceValue<GpuDiscoverySource>,
+        input: &'node LatestSourceValue<GpuDiscoverySource>,
         config: &'node Config,
         clock: Clock,
-        layout: MenuRowLayout,
-    ) -> Vec<MenuItem<'node, GpuCardMessage>> {
-        self.indicators
-            .menu_rows(self.input(discovery), &self.state, config, clock, layout)
+    ) -> GroupHeadline<'node, Self::Message> {
+        GroupHeadline {
+            title: self.to_string(),
+            icon: IconGlyph::from(Phosphor::CubeTransparent(Weight::Regular))
+                .view(config.theme.font.icon_size_px, text_color),
+            value: self.indicators.value(
+                GpuIndicatorKey::GpuLoad,
+                self.child_input(input),
+                config,
+                clock,
+            ),
+            gestures: NodeGestures::default(),
+        }
     }
 
-    pub fn view<'node>(
+    fn headline_card<'node>(
         &'node self,
+        input: &'node LatestSourceValue<GpuDiscoverySource>,
         config: &'node Config,
         clock: Clock,
-        placement: DrawPlacement,
-        discovery: &'node LatestSourceValue<GpuDiscoverySource>,
-    ) -> Element<'node, GpuCardMessage> {
-        let input = self.input(discovery);
-        self.indicators.group_view(
-            GroupHeadline {
-                title: self.to_string(),
-                icon: IconGlyph::from(Phosphor::CubeTransparent(Weight::Regular))
-                    .view(config.theme.font.icon_size_px, text_color),
-                value: self
-                    .indicators
-                    .value(GpuIndicatorKey::GpuLoad, input, config, clock),
-                gestures: NodeGestures::default(),
-            },
-            input,
-            &self.state,
-            config,
-            clock,
-            placement,
-        )
+    ) -> CardOffer {
+        self[GpuIndicatorKey::GpuLoad].hover_card(self.child_input(input), config, clock)
     }
 
-    pub fn update(
+    fn update(
         &mut self,
         message: GpuCardMessage,
         discovery: &LatestSourceValue<GpuDiscoverySource>,
@@ -236,14 +238,13 @@ impl GpuCard {
         }
     }
 
-    pub fn subscription(
+    fn subscription(
         &self,
-        bus: &PciBusId,
         discovery: &LatestSourceValue<GpuDiscoverySource>,
         config: &Config,
     ) -> Subscription<GpuCardMessage> {
         let runtime_power = source_subscription(GpuRuntimePowerSource {
-            pci_bus_id: bus.clone(),
+            pci_bus_id: self.device.bus.clone(),
         })
         .map(GpuCardMessage::RuntimePower);
         let snapshot_readers = self
@@ -262,23 +263,7 @@ impl GpuCard {
             runtime_power,
             snapshot,
             self.indicators
-                .subscription(self.input(discovery), &self.state, config),
+                .subscription(self.child_input(discovery), &self.state, config),
         ])
-    }
-
-    pub fn card(
-        &self,
-        discovery: &LatestSourceValue<GpuDiscoverySource>,
-        row: &NodeName,
-        config: &Config,
-        clock: Clock,
-    ) -> CardOffer {
-        let headline = NodeName::Named(GpuIndicatorKey::GpuLoad.to_string().into());
-        self.indicators.named_card(
-            self.state.headline_row(row, &headline),
-            self.input(discovery),
-            config,
-            clock,
-        )
     }
 }

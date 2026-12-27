@@ -15,7 +15,6 @@ use sottomano_system_readings::{
 
 #[derive(Debug, Clone)]
 pub enum MemoryBoardMessage {
-    HardwareRenewed,
     ModuleTemperatures(
         Result<MemoryModuleTemperatures, <MemoryModuleTemperaturesSource as Source>::SourceError>,
     ),

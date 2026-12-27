@@ -577,7 +577,7 @@ impl ShowcasedMenus {
     ) -> Option<HoverCard> {
         let menus = &self.menus;
         match family_topic(key.group.family) {
-            GroupMenuTopic::Hardware => menus.top_start.hardware.card(key, config, clock),
+            GroupMenuTopic::Hardware => menus.top_start.hardware.card(key, config, clock).into(),
             GroupMenuTopic::Storage => menus.top_start.storage.card(key, config, clock),
             GroupMenuTopic::Network => menus.top_start.network.card(
                 key,

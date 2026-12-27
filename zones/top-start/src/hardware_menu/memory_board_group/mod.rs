@@ -4,13 +4,10 @@ use std::{
     ops::Index,
 };
 
-use corredo::{
-    popovers::{MenuItem, MenuRowLayout},
-    theming::text_color,
-};
-use iced::{Element, Subscription};
+use corredo::theming::text_color;
+use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardOffer, ChildEntry, ChildNodes, DrawPlacement, GroupHeadline, GroupState, KeyedChildEvent,
+    CardOffer, ChildEntry, ChildNodes, GroupHeadline, GroupNode, GroupState, KeyedChildEvent,
     Liveness, NodeAction, NodeGestures, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
@@ -22,7 +19,7 @@ use sottomano_surfaces::{
     hover_cards::{
         hover_card_body::shown_hover_card::AlertWatch, latest_source_value::LatestSourceValue,
     },
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
     indicator_keys::memory_indicators::MemoryIndicatorKey,
 };
 use sottomano_system_readings::{
@@ -36,6 +33,7 @@ use self::{
     memory_growth::MemoryGrowthTrend, memory_usage::MemoryUsage, stall_pressure::StallPressure,
     swap_activity::SwapPaging,
 };
+use crate::hardware_menu::HardwareMenu;
 
 mod discovered_memory_modules;
 mod memory_growth;
@@ -119,11 +117,21 @@ impl Display for MemoryBoardGroup {
     }
 }
 
-impl MemoryBoardGroup {
-    fn input<'group>(
-        &'group self,
-        hardware: &'group LatestSourceValue<HostHardwareSource>,
-    ) -> MemoryInput<'group> {
+impl GroupNode for MemoryBoardGroup {
+    type Parent = HardwareMenu;
+
+    fn children(&self) -> &ChildNodes<Self> {
+        &self.indicators
+    }
+
+    fn group_state(&self) -> &GroupState {
+        &self.state
+    }
+
+    fn child_input<'node>(
+        &'node self,
+        hardware: &'node LatestSourceValue<HostHardwareSource>,
+    ) -> MemoryInput<'node> {
         MemoryInput {
             module_temperatures: &self.module_temperatures,
             hardware,
@@ -131,57 +139,43 @@ impl MemoryBoardGroup {
         }
     }
 
-    #[must_use]
-    pub fn rows_view<'node>(
+    fn headline<'node>(
         &'node self,
-        hardware: &'node LatestSourceValue<HostHardwareSource>,
+        input: &'node LatestSourceValue<HostHardwareSource>,
         config: &'node Config,
         clock: Clock,
-        layout: MenuRowLayout,
-    ) -> Vec<MenuItem<'node, MemoryBoardMessage>> {
-        self.indicators
-            .menu_rows(self.input(hardware), &self.state, config, clock, layout)
+    ) -> GroupHeadline<'node, Self::Message> {
+        GroupHeadline {
+            title: self.to_string(),
+            icon: IconGlyph::from(Phosphor::Database(Weight::Regular))
+                .view(config.theme.font.icon_size_px, text_color),
+            value: self.indicators.value(
+                MemoryIndicatorKey::MemoryUsage,
+                self.child_input(input),
+                config,
+                clock,
+            ),
+            gestures: NodeGestures::default(),
+        }
     }
 
-    #[must_use]
-    pub fn view<'node>(
+    fn headline_card<'node>(
         &'node self,
+        input: &'node LatestSourceValue<HostHardwareSource>,
         config: &'node Config,
         clock: Clock,
-        placement: DrawPlacement,
-        hardware: &'node LatestSourceValue<HostHardwareSource>,
-    ) -> Element<'node, MemoryBoardMessage> {
-        let input = self.input(hardware);
-        self.indicators.group_view(
-            GroupHeadline {
-                title: self.to_string(),
-                icon: IconGlyph::from(Phosphor::Database(Weight::Regular))
-                    .view(config.theme.font.icon_size_px, text_color),
-                value: self
-                    .indicators
-                    .value(MemoryIndicatorKey::MemoryUsage, input, config, clock),
-                gestures: NodeGestures::default(),
-            },
-            input,
-            &self.state,
-            config,
-            clock,
-            placement,
-        )
+    ) -> CardOffer {
+        self[MemoryIndicatorKey::MemoryUsage].hover_card(self.child_input(input), config, clock)
     }
 
-    pub fn update(
+    fn update(
         &mut self,
         message: MemoryBoardMessage,
+        hardware: &LatestSourceValue<HostHardwareSource>,
         config: &Config,
         clock: Clock,
-        hardware: &LatestSourceValue<HostHardwareSource>,
     ) -> NodeAction<MemoryBoardMessage> {
         match message {
-            MemoryBoardMessage::HardwareRenewed => {
-                self.reconcile_slots(hardware);
-                NodeAction::None
-            }
             MemoryBoardMessage::ModuleTemperatures(delivery) => {
                 self.module_temperatures.receive(delivery, clock);
                 self.reconcile_modules();
@@ -202,10 +196,29 @@ impl MemoryBoardGroup {
         }
     }
 
-    pub fn subscription(
-        &self,
-        config: &Config,
+    fn parent_reading_changed(
+        &mut self,
         hardware: &LatestSourceValue<HostHardwareSource>,
+        _config: &Config,
+        _clock: Clock,
+    ) -> NodeAction<MemoryBoardMessage> {
+        self.reconcile_slots(hardware);
+        NodeAction::None
+    }
+
+    fn parent_reading_liveness(&self) -> Liveness {
+        self.indicators
+            .entries
+            .iter()
+            .filter(|(key, _entry)| matches!(key, MemoryIndicatorKey::MemorySlot { .. }))
+            .map(|(_key, entry)| entry.state.liveness(&self.state))
+            .fold(self.state.liveness(), Liveness::min)
+    }
+
+    fn subscription(
+        &self,
+        hardware: &LatestSourceValue<HostHardwareSource>,
+        config: &Config,
     ) -> Subscription<MemoryBoardMessage> {
         let temperature_readers = iter::once(self.state.liveness())
             .chain(
@@ -226,34 +239,7 @@ impl MemoryBoardGroup {
         Subscription::batch([
             module_temperatures,
             self.indicators
-                .subscription(self.input(hardware), &self.state, config),
+                .subscription(self.child_input(hardware), &self.state, config),
         ])
-    }
-
-    pub fn hardware_readers(&self) -> impl Iterator<Item = Liveness> {
-        iter::once(self.state.liveness()).chain(
-            self.indicators
-                .entries
-                .iter()
-                .filter(|(key, _entry)| matches!(key, MemoryIndicatorKey::MemorySlot { .. }))
-                .map(|(_key, entry)| entry.state.liveness(&self.state)),
-        )
-    }
-
-    #[must_use]
-    pub fn card(
-        &self,
-        hardware: &LatestSourceValue<HostHardwareSource>,
-        config: &Config,
-        clock: Clock,
-        row: &NodeName,
-    ) -> CardOffer {
-        let headline = NodeName::Named(MemoryIndicatorKey::MemoryUsage.to_string().into());
-        self.indicators.named_card(
-            self.state.headline_row(row, &headline),
-            self.input(hardware),
-            config,
-            clock,
-        )
     }
 }
