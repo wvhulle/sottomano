@@ -1,21 +1,20 @@
-use std::iter::once;
-
-use corredo::{
-    gauges::DurationTimeline,
-    popovers::{MenuRow, MenuRowContent},
-    theming::text_color,
+use std::{
+    collections::BTreeMap,
+    convert::Infallible,
+    fmt::{self, Display, Formatter},
+    ops::Index,
 };
+
+use corredo::{gauges::DurationTimeline, popovers::ControlledValue, theming::text_color};
 use iced::Element;
 use sottomano_panel_nodes::{
     group_indicators::{
-        node_tree::{
-            CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
-            PanelItem, PanelNode,
-        },
+        node_tree::{IndicatorNode, IndicatorState, SectionNode, panel_node::PanelNode},
         slider_control::SliderActivity,
     },
     idle_chain::idle_notify_ladder::timer::IdleTimer,
     menu_update::ScreenOffOverride,
+    setting_indicators::SettingMessage,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -26,13 +25,12 @@ use sottomano_surfaces::{
     hover_cards::{
         hover_card_body::{
             Caption, Section, SectionBody, SectionContent,
-            hover_card_figure_payloads::timeline_widget, shown_hover_card::HoverCard,
+            hover_card_figure_payloads::timeline_widget,
         },
         latest_source_value::combined_section,
     },
-    indicator_group_key::NodeName,
+    indicator_keys::idle_pause_indicators::IdlePauseIndicatorKey,
     shell_theme::{
-        menu_row_metrics::menu_metrics,
         status_look::{Activity, StatusLook},
         themed_text::{panel_figures, resolved_text_face},
     },
@@ -41,18 +39,13 @@ use sottomano_system_readings::login_session_presence::idle_session_actions::Idl
 use sottomano_toml_config::{Config, severity::Severity};
 
 use super::{
-    IdleChainState,
+    IdleChainState, IdlePauseGroups,
     idle_timeline::{first_stage_text, idle_timeline},
-    pause_blocker_indicators::{
-        PauseBlocker, blocker_sections, sleep_state_answers::sleep_state_section,
-    },
+    pause_blocker_indicators::PauseBlocker,
     stage_schedule_cards::schedule_body,
+    stage_sections::STAGE_SCHEDULE_TITLE,
 };
 
-pub(super) const IDLE_CHAIN_INSTANCE: &str = "chain";
-pub(super) const IDLE_CHAIN_TITLE: &str = "Idle";
-pub(super) const TIMELINE_NAME: &str = "Timeline";
-const STAGE_SCHEDULE_TITLE: &str = "Schedule";
 const TIMELINE_SECTION_TITLE: &str = "From last input";
 
 pub(super) fn pause_glyph(pause: IdleAction) -> Phosphor {
@@ -96,14 +89,9 @@ impl IdleChainState {
         }
     }
 
-    fn stage_schedule_section(
-        &self,
-        section_title: &'static str,
-        kind: IdleAction,
-        clock: Clock,
-    ) -> Section {
+    pub(super) fn stage_schedule_section(&self, kind: IdleAction, clock: Clock) -> Section {
         combined_section(
-            section_title,
+            STAGE_SCHEDULE_TITLE,
             &self.sleep_obstacles,
             &self.hibernate_delay,
             |_sleep_obstacles, hibernate_delay| {
@@ -117,26 +105,6 @@ impl IdleChainState {
         )
     }
 
-    #[must_use]
-    pub fn pause_sections(&self, kind: IdleAction, clock: Clock) -> Vec<Section> {
-        let sleep_states = match kind {
-            IdleAction::Sleep => vec![self.sleep_obstacles.section(sleep_state_section)],
-            IdleAction::Lock
-            | IdleAction::ScreenOff
-            | IdleAction::Hibernate
-            | IdleAction::PowerOff => Vec::new(),
-        };
-        once(self.stage_schedule_section(STAGE_SCHEDULE_TITLE, kind, clock))
-            .chain(sleep_states)
-            .chain(blocker_sections(
-                &self.sleep_obstacles,
-                &self.idle_inhibitors,
-                &self.idle_inhibition,
-                self.pause_blockers_for(kind),
-            ))
-            .collect()
-    }
-
     fn shown_idle_timeline(&self, config: &Config, clock: Clock) -> DurationTimeline {
         idle_timeline(
             &self.resolved_chain_with(IdleTimer::shown_setting),
@@ -146,9 +114,8 @@ impl IdleChainState {
         )
     }
 
-    #[must_use]
-    pub fn timeline_sections(&self, config: &Config, clock: Clock) -> Vec<Section> {
-        vec![combined_section(
+    fn timeline_section(&self, config: &Config, clock: Clock) -> Section {
+        combined_section(
             TIMELINE_SECTION_TITLE,
             &self.sleep_obstacles,
             &self.hibernate_delay,
@@ -158,7 +125,7 @@ impl IdleChainState {
                     self.shown_idle_timeline(config, clock),
                 )),
             },
-        )]
+        )
     }
 
     #[must_use]
@@ -183,81 +150,83 @@ impl IdleChainState {
     }
 }
 
-pub struct IdleTimelineRow {
-    pub state: IndicatorState,
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum IdleTimelineSection {
+    FromLastInput,
 }
 
-impl PanelNode for IdleTimelineRow {
-    type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent IdleChainState;
-    type ParentState<'parent> = &'parent GroupState;
+pub struct IdleTimelineIndicator {
+    pub sections: BTreeMap<IdleTimelineSection, SectionNode<IdleTimelineIndicator>>,
+}
 
-    fn view<'node>(
+impl Default for IdleTimelineIndicator {
+    fn default() -> Self {
+        Self {
+            sections: BTreeMap::from([(
+                IdleTimelineSection::FromLastInput,
+                SectionNode::<IdleTimelineIndicator>::listed(
+                    TIMELINE_SECTION_TITLE,
+                    |_node, input, config, clock| input.timeline_section(config, clock),
+                ),
+            )]),
+        }
+    }
+}
+
+impl Display for IdleTimelineIndicator {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        IdlePauseIndicatorKey::Timeline.fmt(formatter)
+    }
+}
+
+impl Index<IdleTimelineSection> for IdleTimelineIndicator {
+    type Output = SectionNode<IdleTimelineIndicator>;
+
+    fn index(&self, section: IdleTimelineSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for IdleTimelineIndicator {
+    type ChildKey = IdleTimelineSection;
+    type Child = SectionNode<IdleTimelineIndicator>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = &'parent IdleChainState;
+    type Message = SettingMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = IdleTimelineSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<IdlePauseGroups> for IdleTimelineIndicator {
+    fn icon<'node>(
         &'node self,
+        _input: &'node IdleChainState,
+        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, NodeStateMessage> {
-        fn value_view<'node>(
-            config: &Config,
-            chain_state: &IdleChainState,
-        ) -> Element<'node, NodeStateMessage> {
+    ) -> Element<'node, SettingMessage> {
+        IconGlyph::from(Phosphor::ClockCountdown(Weight::Regular))
+            .view(config.theme.font.icon_size_px, text_color)
+    }
+
+    fn value<'node>(
+        &'node self,
+        input: &'node IdleChainState,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> ControlledValue<'node, SettingMessage> {
+        ControlledValue::Uncontrolled(
             panel_figures(
                 &config.theme.font,
                 first_stage_text(
-                    &chain_state.resolved_chain_with(IdleTimer::shown_setting),
+                    &input.resolved_chain_with(IdleTimer::shown_setting),
                     config.calendar.locale,
                 ),
             )
-            .into()
-        }
-
-        fn icon_view<'node>(config: &Config) -> Element<'node, NodeStateMessage> {
-            IconGlyph::from(Phosphor::ClockCountdown(Weight::Regular))
-                .view(config.theme.font.icon_size_px, text_color)
-        }
-
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| icon_view(config))
-                    .value(value_view(config, from_parent))
-                    .toggles(self.state.toggles(config)),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(icon_view(config))
-                .value(value_view(config, from_parent))
-                .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => value_view(config, from_parent),
-        }
-    }
-
-    fn update(
-        &mut self,
-        message: NodeStateMessage,
-        _config: &Config,
-        _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message, parent_state)
-    }
-}
-
-impl CardedNode for IdleTimelineRow {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(TIMELINE_NAME)
-    }
-
-    fn hover_card<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        self.gestures(config, from_parent)
-            .hover_card(from_parent.timeline_sections(config, clock))
+            .into(),
+        )
     }
 }

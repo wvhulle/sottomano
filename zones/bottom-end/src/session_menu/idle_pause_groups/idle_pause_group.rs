@@ -1,18 +1,27 @@
+use std::{
+    fmt::{self, Display, Formatter},
+    ops::Index,
+};
+
+use corredo::popovers::{MenuItem, MenuRowLayout};
 use iced::{Element, Task};
 use sottomano_panel_nodes::{
-    group_indicators::{
-        node_tree::{BusLink, GroupState, IndicatorState, NodeStateMessage, RestoredStates},
-        slider_control::ControlMessage,
+    group_indicators::node_tree::{
+        BusLink, CardOffer, ChildEntry, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
+        HeadlineValue, KeyedChildEvent, NodeGestures, NodeStateMessage, panel_node::PanelNode,
     },
     menu_update::ScreenOffOverride,
+    setting_indicators::SettingMessage,
 };
 use sottomano_surfaces::{
+    background_runtime::clock::Clock,
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
     indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
-    shell_theme::{engaged_looks::status_glyph, status_look::StatusLook},
+    indicator_keys::idle_pause_indicators::IdlePauseIndicatorKey,
+    shell_theme::engaged_looks::status_glyph,
 };
 use sottomano_system_ids::ProcessId;
 use sottomano_system_readings::{
@@ -20,7 +29,7 @@ use sottomano_system_readings::{
     login_session_presence::{
         compositor_idle_inhibition::{CompositorIdleInhibition, CompositorIdleInhibitionSource},
         focus_time_ledger::ScreenEdge,
-        idle_session_actions::{IdleAction, IdleStages},
+        idle_session_actions::IdleAction,
         kernel_sleep_obstacles::{SleepObstacles, SleepObstaclesSource},
         screensaver_bus_idle_inhibitors::{ScreenSaverInhibitors, ScreenSaverInhibitorsSource},
         session_power_actions::SessionAction,
@@ -33,30 +42,19 @@ use sottomano_toml_config::Config;
 
 use super::{
     IdleChainState, Timeouts,
-    external_power_standby::{
-        ExternalPowerStandby, STANDBY_ON_MAINS_NAME, StandbyMessage, StandbyRow,
-    },
-    hibernate_delay::{
-        HIBERNATE_DELAY_FAILURE_NAME, HibernateDelayFailureRow, SYSTEM_HIBERNATE_DELAY_NAME,
-        SystemHibernateDelayRow,
-    },
-    pause_blocker_indicators::{
-        pause_title,
-        scheduled_shutdown::{SCHEDULED_SHUTDOWN_NAME, ScheduledShutdownRow},
-    },
-    pause_group_elements::{IDLE_CHAIN_INSTANCE, IdleTimelineRow, TIMELINE_NAME},
-    stage_timer_row::{StageTimerMessage, StageTimerRow},
+    external_power_standby::{ExternalPowerStandby, standby_on_mains_switch},
+    hibernate_delay::{HibernateDelayFailure, SystemHibernateDelay},
+    pause_blocker_indicators::scheduled_shutdown::ScheduledShutdownIndicator,
+    pause_group_elements::IdleTimelineIndicator,
+    stage_timer::StageTimer,
 };
+
+const IDLE_CHAIN_INSTANCE: &str = "chain";
+const IDLE_CHAIN_TITLE: &str = "Idle";
 
 pub struct IdlePauseGroups {
     pub chain_state: IdleChainState,
-    pub timeline: IdleTimelineRow,
-    pub timer_rows: IdleStages<StageTimerRow>,
-    pub standby: StandbyRow,
-    pub system_hibernate_delay: SystemHibernateDelayRow,
-    pub hibernate_delay_failure: HibernateDelayFailureRow,
-    pub scheduled_shutdown: ScheduledShutdownRow,
-    pub stored: RestoredStates,
+    pub indicators: ChildNodes<IdlePauseGroups>,
     pub state: GroupState,
     pub session_bus: BusLink<SessionBus>,
     pub system_bus: BusLink<SystemBus>,
@@ -85,20 +83,8 @@ pub enum IdlePauseMessage {
     ),
     HibernateDelay(Box<Result<HibernateDelay, <HibernateDelaySource as Source>::SourceError>>),
     HibernateDelayApplied(Result<(), UnitChangeFailure>),
-    TimeoutPersisted(IdleAction, ControlMessage),
-    Timeline(NodeStateMessage),
-    StageTimer(IdleAction, StageTimerMessage),
-    Standby(StandbyMessage),
-    SystemHibernateDelay(NodeStateMessage),
-    HibernateDelayFailure(NodeStateMessage),
-    ScheduledShutdown(NodeStateMessage),
+    Indicator(KeyedChildEvent<IdlePauseIndicatorKey, SettingMessage>),
     State(NodeStateMessage),
-}
-
-impl From<NodeStateMessage> for IdlePauseMessage {
-    fn from(message: NodeStateMessage) -> Self {
-        IdlePauseMessage::State(message)
-    }
 }
 
 impl Default for IdlePauseGroups {
@@ -107,34 +93,93 @@ impl Default for IdlePauseGroups {
             IndicatorGroupFamily::IdleTimeouts,
             IDLE_CHAIN_INSTANCE,
         ));
-        let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
+        let stage_timers = [
+            IdleAction::Lock,
+            IdleAction::ScreenOff,
+            IdleAction::Sleep,
+            IdleAction::Hibernate,
+            IdleAction::PowerOff,
+        ]
+        .into_iter()
+        .fold(ChildNodes::default(), |indicators, stage| {
+            indicators.quiet(
+                &state,
+                IdlePauseIndicatorKey::from(stage),
+                StageTimer::from(stage),
+            )
+        });
+        let indicators = stage_timers
+            .quiet(
+                &state,
+                IdlePauseIndicatorKey::Timeline,
+                IdleTimelineIndicator::default(),
+            )
+            .quiet(
+                &state,
+                IdlePauseIndicatorKey::StandbyOnMains,
+                standby_on_mains_switch(),
+            )
+            .quiet(
+                &state,
+                IdlePauseIndicatorKey::SystemHibernateDelay,
+                SystemHibernateDelay::default(),
+            )
+            .quiet(
+                &state,
+                IdlePauseIndicatorKey::HibernateDelayFailure,
+                HibernateDelayFailure::default(),
+            )
+            .quiet(
+                &state,
+                IdlePauseIndicatorKey::ScheduledShutdown,
+                ScheduledShutdownIndicator::default(),
+            );
         Self {
             session_bus: BusLink::Connecting,
             system_bus: BusLink::Connecting,
             compositor_window_pids: Vec::new(),
             chain_state: IdleChainState::default(),
-            timeline: IdleTimelineRow {
-                state: row_state(TIMELINE_NAME),
-            },
-            timer_rows: IdleStages::per_stage(|stage| StageTimerRow {
-                stage,
-                state: row_state(pause_title(stage)),
-            }),
-            standby: StandbyRow {
-                state: row_state(STANDBY_ON_MAINS_NAME),
-            },
-            system_hibernate_delay: SystemHibernateDelayRow {
-                state: row_state(SYSTEM_HIBERNATE_DELAY_NAME),
-            },
-            hibernate_delay_failure: HibernateDelayFailureRow {
-                state: row_state(HIBERNATE_DELAY_FAILURE_NAME),
-            },
-            scheduled_shutdown: ScheduledShutdownRow {
-                state: row_state(SCHEDULED_SHUTDOWN_NAME),
-            },
-            stored: RestoredStates::Unrestored,
+            indicators,
             state,
         }
+    }
+}
+
+impl From<KeyedChildEvent<IdlePauseIndicatorKey, SettingMessage>> for IdlePauseMessage {
+    fn from(event: KeyedChildEvent<IdlePauseIndicatorKey, SettingMessage>) -> Self {
+        IdlePauseMessage::Indicator(event)
+    }
+}
+
+impl From<NodeStateMessage> for IdlePauseMessage {
+    fn from(message: NodeStateMessage) -> Self {
+        IdlePauseMessage::State(message)
+    }
+}
+
+impl Index<IdlePauseIndicatorKey> for IdlePauseGroups {
+    type Output = ChildEntry<IdlePauseGroups>;
+
+    fn index(&self, key: IdlePauseIndicatorKey) -> &Self::Output {
+        &self.indicators[key]
+    }
+}
+
+impl PanelNode for IdlePauseGroups {
+    type ChildKey = IdlePauseIndicatorKey;
+    type Child = ChildEntry<IdlePauseGroups>;
+    type ChildMessage = SettingMessage;
+    type ChildInput<'parent> = &'parent IdleChainState;
+    type Message = IdlePauseMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = IdlePauseIndicatorKey> {
+        self.indicators.entries.keys().copied()
+    }
+}
+
+impl Display for IdlePauseGroups {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(IDLE_CHAIN_TITLE)
     }
 }
 
@@ -144,15 +189,45 @@ impl IdlePauseGroups {
     }
 
     #[must_use]
-    pub fn icon_view<'node>(
-        &self,
-        config: &Config,
-        look: StatusLook,
+    pub fn rows_view<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        layout: MenuRowLayout,
+    ) -> Vec<MenuItem<'node, IdlePauseMessage>> {
+        self.indicators
+            .menu_rows(&self.chain_state, &self.state, config, clock, layout)
+    }
+
+    #[must_use]
+    pub fn view<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        placement: DrawPlacement,
     ) -> Element<'node, IdlePauseMessage> {
-        status_glyph(
-            IconGlyph::from(Phosphor::Moon(Weight::Regular)),
-            look,
-            config.theme.font.icon_size_px,
+        self.indicators.group_view(
+            GroupHeadline {
+                title: self.to_string(),
+                icon: status_glyph(
+                    IconGlyph::from(Phosphor::Moon(Weight::Regular)),
+                    self.chain_state.headline_state(),
+                    config.theme.font.icon_size_px,
+                ),
+                value: HeadlineValue::Absent,
+                gestures: NodeGestures::default(),
+            },
+            &self.chain_state,
+            &self.state,
+            config,
+            clock,
+            placement,
         )
+    }
+
+    #[must_use]
+    pub fn card(&self, row: &NodeName, config: &Config, clock: Clock) -> CardOffer {
+        self.indicators
+            .named_card(row, &self.chain_state, config, clock)
     }
 }

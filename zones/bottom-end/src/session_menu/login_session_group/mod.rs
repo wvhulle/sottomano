@@ -1,77 +1,154 @@
-use sottomano_panel_nodes::group_indicators::node_tree::BusLink;
-use sottomano_surfaces::background_runtime::background_work::source_subscription;
-use sottomano_system_readings::{
-    Source, login_session_presence::logind_session_facts::SessionIdentitySource,
-    system_protocol_clients::dbus_desktop_buses::SystemBus,
+use std::{
+    fmt::{self, Display, Formatter},
+    ops::Index,
 };
-mod account;
-pub mod compositor;
-mod desktop_services;
-pub mod kernel;
-mod login;
-mod login_card;
-mod seat;
-mod service_manager;
 
 use corredo::{
-    popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowLayout},
+    popovers::{MenuItem, MenuRowLayout},
     theming::text_color,
 };
-use iced::{Alignment, Element, Subscription, widget::Row};
-use sottomano_panel_nodes::group_indicators::{
-    node_tree::{
-        DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction, NodeStateMessage,
-        PanelItem, PanelNode, PinState, Presence,
-    },
-    row_selection::RowSelection,
+use iced::{Element, Subscription};
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    BusLink, CardOffer, ChildEntry, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
+    HeadlineValue, KeyedChildEvent, Liveness, NodeAction, NodeGestures, NodeStateMessage, Presence,
+    panel_node::PanelNode,
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
+    background_runtime::{background_work::source_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
     hover_cards::latest_source_value::LatestSourceValue,
     indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
-    shell_theme::menu_row_metrics::menu_metrics,
+    indicator_keys::login_session_indicators::LoginSessionIndicatorKey,
 };
-use sottomano_system_readings::login_session_presence::logind_session_facts::SessionIdentity;
+use sottomano_system_readings::{
+    Source,
+    host_machine_identity::hostname1_os_identity::{
+        OperatingSystemIdentity, OperatingSystemIdentitySource,
+    },
+    login_session_presence::logind_session_facts::{
+        SessionIdentity, SessionIdentitySource, SessionInfo, SessionInfoSource,
+    },
+    system_protocol_clients::dbus_desktop_buses::{SessionBus, SystemBus},
+    systemd_units_journal::{
+        graphical_session_target::{
+            GraphicalSession, GraphicalSessionSource, GraphicalSessionTarget,
+            GraphicalSessionTargetSource,
+        },
+        user_service_manager::{UserServiceManager, UserServiceManagerSource},
+    },
+};
 use sottomano_toml_config::Config;
 
 use self::{
-    account::{ACCOUNT_NAME, AccountRow},
-    compositor::{COMPOSITOR_NAME, CompositorMessage, CompositorRow, CompositorVersion},
-    desktop_services::{DESKTOP_SERVICES_NAME, DesktopServicesMessage, DesktopServicesRow},
-    kernel::{KERNEL_NAME, KernelMessage, KernelRow},
-    login::{LOGIN_NAME, LoginMessage, LoginRow},
-    seat::{SEAT_NAME, SeatRow},
-    service_manager::{SERVICE_MANAGER_NAME, ServiceManagerMessage, ServiceManagerRow},
+    account::AccountIndicator, compositor::CompositorIndicator,
+    desktop_services::DesktopServicesIndicator, kernel::KernelIndicator, login::LoginIndicator,
+    seat::SeatIndicator, service_manager::ServiceManagerIndicator,
 };
 
-pub struct LoginSessionGroup {
-    pub identity: LatestSourceValue<SessionIdentitySource>,
-    pub kernel: KernelRow,
-    pub seat: SeatRow,
-    pub login: LoginRow,
-    pub account: AccountRow,
-    pub service_manager: ServiceManagerRow,
-    pub compositor: CompositorRow,
-    pub desktop_services: DesktopServicesRow,
-    pub state: GroupState,
-    pub system_bus: BusLink<SystemBus>,
+mod account;
+mod compositor;
+mod desktop_services;
+mod kernel;
+mod login;
+mod seat;
+mod service_manager;
+
+#[derive(Debug, Clone)]
+pub enum LoginSessionReading {
+    System(Result<OperatingSystemIdentity, <OperatingSystemIdentitySource as Source>::SourceError>),
+    Session(Box<Result<SessionInfo, <SessionInfoSource as Source>::SourceError>>),
+    ServiceManager(Result<UserServiceManager, <UserServiceManagerSource as Source>::SourceError>),
+    Graphical(Result<GraphicalSession, <GraphicalSessionSource as Source>::SourceError>),
+    CompositorVersion(String),
+    GraphicalTarget(
+        Result<GraphicalSessionTarget, <GraphicalSessionTargetSource as Source>::SourceError>,
+    ),
 }
 
 #[derive(Debug, Clone)]
 pub enum LoginSessionMessage {
     Identity(Result<SessionIdentity, <SessionIdentitySource as Source>::SourceError>),
-    Kernel(KernelMessage),
-    Seat(NodeStateMessage),
-    Login(LoginMessage),
-    Account(NodeStateMessage),
-    ServiceManager(ServiceManagerMessage),
-    Compositor(CompositorMessage),
-    DesktopServices(DesktopServicesMessage),
+    Indicator(KeyedChildEvent<LoginSessionIndicatorKey, LoginSessionReading>),
     State(NodeStateMessage),
+}
+
+#[derive(Clone, Copy)]
+pub struct LoginSessionInput<'parent> {
+    pub identity: &'parent LatestSourceValue<SessionIdentitySource>,
+    pub system_bus: &'parent BusLink<SystemBus>,
+    pub session_bus: &'parent BusLink<SessionBus>,
+}
+
+pub struct LoginSessionReadings {
+    pub identity: LatestSourceValue<SessionIdentitySource>,
+    pub system_bus: BusLink<SystemBus>,
+    pub session_bus: BusLink<SessionBus>,
+}
+
+pub struct LoginSessionGroup {
+    pub readings: LoginSessionReadings,
+    pub indicators: ChildNodes<LoginSessionGroup>,
+    pub state: GroupState,
+}
+
+impl Default for LoginSessionGroup {
+    fn default() -> Self {
+        let state = GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::LoginSession));
+        let indicators = ChildNodes::default()
+            .quiet(
+                &state,
+                LoginSessionIndicatorKey::Kernel,
+                KernelIndicator::default(),
+            )
+            .quiet(
+                &state,
+                LoginSessionIndicatorKey::Seat,
+                SeatIndicator::default(),
+            )
+            .quiet(
+                &state,
+                LoginSessionIndicatorKey::Login,
+                LoginIndicator::default(),
+            )
+            .quiet(
+                &state,
+                LoginSessionIndicatorKey::Account,
+                AccountIndicator::default(),
+            )
+            .quiet(
+                &state,
+                LoginSessionIndicatorKey::ServiceManager,
+                ServiceManagerIndicator::default(),
+            )
+            .quiet(
+                &state,
+                LoginSessionIndicatorKey::Compositor,
+                CompositorIndicator::default(),
+            )
+            .quiet(
+                &state,
+                LoginSessionIndicatorKey::DesktopServices,
+                DesktopServicesIndicator::default(),
+            );
+        Self {
+            readings: LoginSessionReadings {
+                identity: LatestSourceValue::default(),
+                system_bus: BusLink::Connecting,
+                session_bus: BusLink::Connecting,
+            },
+            indicators,
+            state,
+        }
+    }
+}
+
+impl From<KeyedChildEvent<LoginSessionIndicatorKey, LoginSessionReading>> for LoginSessionMessage {
+    fn from(event: KeyedChildEvent<LoginSessionIndicatorKey, LoginSessionReading>) -> Self {
+        LoginSessionMessage::Indicator(event)
+    }
 }
 
 impl From<NodeStateMessage> for LoginSessionMessage {
@@ -80,58 +157,52 @@ impl From<NodeStateMessage> for LoginSessionMessage {
     }
 }
 
-impl Default for LoginSessionGroup {
-    fn default() -> Self {
-        let state = GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::LoginSession));
-        let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
-        Self {
-            system_bus: BusLink::Connecting,
-            identity: LatestSourceValue::default(),
-            kernel: KernelRow {
-                system_bus: BusLink::Connecting,
-                system: LatestSourceValue::default(),
-                state: row_state(KERNEL_NAME),
-            },
-            seat: SeatRow {
-                state: row_state(SEAT_NAME),
-            },
-            login: LoginRow {
-                system_bus: BusLink::Connecting,
-                session: LatestSourceValue::default(),
-                state: row_state(LOGIN_NAME),
-            },
-            account: AccountRow {
-                state: row_state(ACCOUNT_NAME),
-            },
-            service_manager: ServiceManagerRow {
-                session_bus: BusLink::Connecting,
-                service_manager: LatestSourceValue::default(),
-                state: row_state(SERVICE_MANAGER_NAME),
-            },
-            compositor: CompositorRow {
-                graphical: LatestSourceValue::default(),
-                compositor_version: CompositorVersion::Unreported,
-                state: row_state(COMPOSITOR_NAME),
-            },
-            desktop_services: DesktopServicesRow {
-                session_bus: BusLink::Connecting,
-                graphical_target: LatestSourceValue::default(),
-                state: row_state(DESKTOP_SERVICES_NAME),
-            },
-            state,
-        }
+impl Index<LoginSessionIndicatorKey> for LoginSessionGroup {
+    type Output = ChildEntry<LoginSessionGroup>;
+
+    fn index(&self, key: LoginSessionIndicatorKey) -> &Self::Output {
+        &self.indicators[key]
     }
 }
 
-impl LoginSessionGroup {
-    #[must_use]
-    pub fn identity_presence(&self) -> Presence {
+impl PanelNode for LoginSessionGroup {
+    type ChildKey = LoginSessionIndicatorKey;
+    type Child = ChildEntry<LoginSessionGroup>;
+    type ChildMessage = LoginSessionReading;
+    type ChildInput<'parent> = LoginSessionInput<'parent>;
+    type Message = LoginSessionMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = LoginSessionIndicatorKey> {
+        self.indicators.entries.keys().copied()
+    }
+}
+
+impl Display for LoginSessionGroup {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(IndicatorGroupFamily::LoginSession.title())
+    }
+}
+
+impl LoginSessionInput<'_> {
+    fn identity_presence(&self) -> Presence {
         match self.identity.get() {
             Some(_) => Presence::Listed,
             None => Presence::Unlisted,
         }
     }
+}
 
+impl LoginSessionReadings {
+    const fn input(&self) -> LoginSessionInput<'_> {
+        LoginSessionInput {
+            identity: &self.identity,
+            system_bus: &self.system_bus,
+            session_bus: &self.session_bus,
+        }
+    }
+}
+
+impl LoginSessionGroup {
     #[must_use]
     pub fn rows_view<'node>(
         &'node self,
@@ -139,309 +210,94 @@ impl LoginSessionGroup {
         clock: Clock,
         layout: MenuRowLayout,
     ) -> Vec<MenuItem<'node, LoginSessionMessage>> {
-        self.placed_rows(
-            config,
-            clock,
-            DrawPlacement::IndicatorRow(layout),
-            RowSelection::Listed,
-            |row_state: &IndicatorState, element| row_state.menu_item(element, &self.state),
-        )
+        self.indicators
+            .menu_rows(self.readings.input(), &self.state, config, clock, layout)
     }
 
-    fn placed_rows<'node, Placed>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        place: DrawPlacement,
-        selection: RowSelection,
-        placed: impl Fn(&IndicatorState, Element<'node, LoginSessionMessage>) -> Placed,
-    ) -> Vec<Placed> {
-        let kernel_rows = match self.kernel.presence() {
-            Presence::Listed if selection.admits(self.kernel.state.effective_pin(&self.state)) => {
-                vec![placed(
-                    &self.kernel.state,
-                    self.kernel
-                        .view(config, clock, place, (), &self.state)
-                        .map(LoginSessionMessage::Kernel),
-                )]
-            }
-            Presence::Listed | Presence::Unlisted => Vec::new(),
-        };
-        let identity_rows: Vec<Placed> = match self.identity_presence() {
-            Presence::Listed => [
-                selection
-                    .admits(self.seat.state.effective_pin(&self.state))
-                    .then(|| {
-                        placed(
-                            &self.seat.state,
-                            self.seat
-                                .view(config, clock, place, &self.identity, &self.state)
-                                .map(LoginSessionMessage::Seat),
-                        )
-                    }),
-                selection
-                    .admits(self.login.state.effective_pin(&self.state))
-                    .then(|| {
-                        placed(
-                            &self.login.state,
-                            self.login
-                                .view(config, clock, place, &self.identity, &self.state)
-                                .map(LoginSessionMessage::Login),
-                        )
-                    }),
-                selection
-                    .admits(self.account.state.effective_pin(&self.state))
-                    .then(|| {
-                        placed(
-                            &self.account.state,
-                            self.account
-                                .view(config, clock, place, &self.identity, &self.state)
-                                .map(LoginSessionMessage::Account),
-                        )
-                    }),
-                selection
-                    .admits(self.service_manager.state.effective_pin(&self.state))
-                    .then(|| {
-                        placed(
-                            &self.service_manager.state,
-                            self.service_manager
-                                .view(config, clock, place, &self.identity, &self.state)
-                                .map(LoginSessionMessage::ServiceManager),
-                        )
-                    }),
-                selection
-                    .admits(self.compositor.state.effective_pin(&self.state))
-                    .then(|| {
-                        placed(
-                            &self.compositor.state,
-                            self.compositor
-                                .view(config, clock, place, &self.identity, &self.state)
-                                .map(LoginSessionMessage::Compositor),
-                        )
-                    }),
-                selection
-                    .admits(self.desktop_services.state.effective_pin(&self.state))
-                    .then(|| {
-                        placed(
-                            &self.desktop_services.state,
-                            self.desktop_services
-                                .view(config, clock, place, &self.identity, &self.state)
-                                .map(LoginSessionMessage::DesktopServices),
-                        )
-                    }),
-            ]
-            .into_iter()
-            .flatten()
-            .collect(),
-            Presence::Unlisted => Vec::new(),
-        };
-        kernel_rows.into_iter().chain(identity_rows).collect()
-    }
-
-    fn forward_to_rows(
-        &mut self,
-        message: &NodeStateMessage,
-        config: &Config,
-        clock: Clock,
-    ) -> NodeAction<LoginSessionMessage> {
-        NodeAction::Batch(vec![
-            self.kernel
-                .update(
-                    KernelMessage::State(message.clone()),
-                    config,
-                    clock,
-                    &self.state,
-                )
-                .map(LoginSessionMessage::Kernel),
-            self.seat
-                .update(message.clone(), config, clock, &self.state)
-                .map(LoginSessionMessage::Seat),
-            self.login
-                .update(
-                    LoginMessage::State(message.clone()),
-                    config,
-                    clock,
-                    &self.state,
-                )
-                .map(LoginSessionMessage::Login),
-            self.account
-                .update(message.clone(), config, clock, &self.state)
-                .map(LoginSessionMessage::Account),
-            self.service_manager
-                .update(
-                    ServiceManagerMessage::State(message.clone()),
-                    config,
-                    clock,
-                    &self.state,
-                )
-                .map(LoginSessionMessage::ServiceManager),
-            self.compositor
-                .update(
-                    CompositorMessage::State(message.clone()),
-                    config,
-                    clock,
-                    &self.state,
-                )
-                .map(LoginSessionMessage::Compositor),
-            self.desktop_services
-                .update(
-                    DesktopServicesMessage::State(message.clone()),
-                    config,
-                    clock,
-                    &self.state,
-                )
-                .map(LoginSessionMessage::DesktopServices),
-        ])
-    }
-}
-
-impl PanelNode for LoginSessionGroup {
-    type Message = LoginSessionMessage;
-    type FromParent<'parent> = ();
-    type ParentState<'parent> = ();
-
-    fn view<'node>(
+    #[must_use]
+    pub fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
         placement: DrawPlacement,
-        _from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, LoginSessionMessage> {
-        fn icon_view<'node>(config: &Config) -> Element<'node, LoginSessionMessage> {
-            IconGlyph::from(Phosphor::StackSimple(Weight::Regular))
-                .view(config.theme.font.icon_size_px, text_color)
-        }
-
-        match placement {
-            DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| icon_view(config))
-                    .toggles(self.state.toggles(config, [])),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => {
-                let headline = (self.state.pin == PinState::Pinned)
-                    .then(|| PanelItem::new(icon_view(config)).group_view(&self.state, config));
-                Row::with_children(headline.into_iter().chain(self.placed_rows(
-                    config,
-                    clock,
-                    placement,
-                    RowSelection::Pinned,
-                    |_row_state, element| element,
-                )))
-                .align_y(Alignment::Center)
-                .into()
-            }
-            DrawPlacement::Handle(_) => icon_view(config),
-        }
+        self.indicators.group_view(
+            GroupHeadline {
+                title: self.to_string(),
+                icon: IconGlyph::from(Phosphor::StackSimple(Weight::Regular))
+                    .view(config.theme.font.icon_size_px, text_color),
+                value: HeadlineValue::Absent,
+                gestures: NodeGestures::default(),
+            },
+            self.readings.input(),
+            &self.state,
+            config,
+            clock,
+            placement,
+        )
     }
 
-    fn update(
+    #[must_use]
+    pub fn card(&self, row: &NodeName, config: &Config, clock: Clock) -> CardOffer {
+        self.indicators
+            .named_card(row, self.readings.input(), config, clock)
+    }
+
+    pub fn update(
         &mut self,
         message: LoginSessionMessage,
         config: &Config,
         clock: Clock,
-        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<LoginSessionMessage> {
         match message {
             LoginSessionMessage::Identity(delivery) => {
-                self.identity.receive(delivery, clock);
+                self.readings.identity.receive(delivery, clock);
                 NodeAction::None
             }
-            LoginSessionMessage::Kernel(message) => self
-                .kernel
-                .update(message, config, clock, &self.state)
-                .map(LoginSessionMessage::Kernel),
-            LoginSessionMessage::Seat(message) => self
-                .seat
-                .update(message, config, clock, &self.state)
-                .map(LoginSessionMessage::Seat),
-            LoginSessionMessage::Login(message) => self
-                .login
-                .update(message, config, clock, &self.state)
-                .map(LoginSessionMessage::Login),
-            LoginSessionMessage::Account(message) => self
-                .account
-                .update(message, config, clock, &self.state)
-                .map(LoginSessionMessage::Account),
-            LoginSessionMessage::ServiceManager(message) => self
-                .service_manager
-                .update(message, config, clock, &self.state)
-                .map(LoginSessionMessage::ServiceManager),
-            LoginSessionMessage::Compositor(message) => self
-                .compositor
-                .update(message, config, clock, &self.state)
-                .map(LoginSessionMessage::Compositor),
-            LoginSessionMessage::DesktopServices(message) => self
-                .desktop_services
-                .update(message, config, clock, &self.state)
-                .map(LoginSessionMessage::DesktopServices),
-            LoginSessionMessage::State(
-                message
-                @ (NodeStateMessage::Restore(_) | NodeStateMessage::BusConnectionChanged(_)),
-            ) => {
-                self.system_bus.adopt(&message);
-
-                let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![
-                    restored,
-                    self.forward_to_rows(&message, config, clock),
-                ])
+            LoginSessionMessage::Indicator(KeyedChildEvent { key, event }) => {
+                self.indicators.update(
+                    key,
+                    event,
+                    self.readings.input(),
+                    &self.state,
+                    config,
+                    clock,
+                )
             }
             LoginSessionMessage::State(message) => {
-                self.system_bus.adopt(&message);
-
-                let changed = self.state.update(message);
-                NodeAction::Batch(vec![
-                    changed,
-                    self.forward_to_rows(&NodeStateMessage::GroupChanged, config, clock),
-                ])
+                self.readings.system_bus.adopt(&message);
+                self.readings.session_bus.adopt(&message);
+                self.indicators.state_changed(message, &mut self.state)
             }
         }
     }
 
-    fn subscription(
-        &self,
-        config: &Config,
-        _parent_state: Self::ParentState<'_>,
-    ) -> Subscription<LoginSessionMessage> {
-        let readers_live = [
-            self.seat.state.liveness(&self.state),
-            self.login.state.liveness(&self.state),
-            self.account.state.liveness(&self.state),
-            self.service_manager.state.liveness(&self.state),
-            self.compositor.state.liveness(&self.state),
-            self.desktop_services.state.liveness(&self.state),
-        ]
-        .iter()
-        .any(|liveness| *liveness != Liveness::Closed);
-        let shared_readings = if readers_live {
-            self.system_bus
+    pub fn subscription(&self, config: &Config) -> Subscription<LoginSessionMessage> {
+        let identity_readers = [
+            LoginSessionIndicatorKey::Seat,
+            LoginSessionIndicatorKey::Login,
+            LoginSessionIndicatorKey::Account,
+            LoginSessionIndicatorKey::ServiceManager,
+            LoginSessionIndicatorKey::Compositor,
+            LoginSessionIndicatorKey::DesktopServices,
+        ];
+        let identity = match self
+            .indicators
+            .liveness_among(identity_readers, &self.state)
+        {
+            Liveness::Open | Liveness::Shown => self
+                .readings
+                .system_bus
                 .subscription(|system_bus| {
                     source_subscription(SessionIdentitySource { system_bus })
                 })
-                .map(LoginSessionMessage::Identity)
-        } else {
-            Subscription::none()
+                .map(LoginSessionMessage::Identity),
+            Liveness::Closed => Subscription::none(),
         };
         Subscription::batch([
-            shared_readings,
-            self.kernel
-                .subscription(config, &self.state)
-                .map(LoginSessionMessage::Kernel),
-            self.login
-                .subscription(config, &self.state)
-                .map(LoginSessionMessage::Login),
-            self.service_manager
-                .subscription(config, &self.state)
-                .map(LoginSessionMessage::ServiceManager),
-            self.compositor
-                .subscription(config, &self.state)
-                .map(LoginSessionMessage::Compositor),
-            self.desktop_services
-                .subscription(config, &self.state)
-                .map(LoginSessionMessage::DesktopServices),
+            identity,
+            self.indicators
+                .subscription(self.readings.input(), &self.state, config),
         ])
     }
 }

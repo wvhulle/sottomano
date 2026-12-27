@@ -13,14 +13,14 @@ mod chain_settings;
 mod external_power_standby;
 mod hibernate_delay;
 mod idle_group_update;
-mod idle_group_views;
 mod idle_pause_group;
 mod idle_timeline;
 mod pause_blocker_indicators;
 mod pause_group_elements;
 mod sqlite_idle_delays;
 mod stage_schedule_cards;
-mod stage_timer_row;
+mod stage_sections;
+mod stage_timer;
 
 use std::convert::identity;
 
@@ -39,10 +39,12 @@ use sottomano_panel_nodes::{
         relative_idle_chain::StageSetting,
     },
     menu_update::ScreenOffOverride,
+    setting_indicators::controlled_setting,
 };
 use sottomano_surfaces::{
     background_runtime::{clock::Clock, sqlite_singleton_flag},
     hover_cards::latest_source_value::LatestSourceValue,
+    indicator_keys::idle_pause_indicators::IdlePauseIndicatorKey,
 };
 use sottomano_system_readings::{
     login_session_presence::{
@@ -233,10 +235,10 @@ impl IdleChainState {
             TimerChange::Persist(value) => {
                 let persist = Task::future(sqlite_idle_delays::save(self.timeouts())).map(
                     move |store_outcome| {
-                        IdlePauseMessage::TimeoutPersisted(
-                            kind,
+                        IdlePauseMessage::Indicator(controlled_setting(
+                            IdlePauseIndicatorKey::from(kind),
                             ControlMessage::persisted(value, store_outcome),
-                        )
+                        ))
                     },
                 );
                 Task::batch([

@@ -1,13 +1,15 @@
-use std::iter::once;
-
-use corredo::{
-    popovers::{MenuRow, MenuRowContent},
-    theming::text_color,
+use std::{
+    collections::BTreeMap,
+    convert::Infallible,
+    fmt::{self, Display, Formatter},
+    ops::Index,
 };
-use iced::{Element, Subscription, widget::Space};
+
+use corredo::theming::text_color;
+use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    BusLink, CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
-    NodeStateMessage, NodeValue, PanelItem, PanelNode,
+    ChildEvent, ChildState, IndicatorNode, IndicatorState, Liveness, NodeAction, Presence,
+    SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -17,21 +19,16 @@ use sottomano_surfaces::{
         simple_icons::SimpleIcon,
     },
     hover_cards::{
-        hover_card_body::{
-            Caption, Section, SectionBody, SectionContent, dictionary_table,
-            shown_hover_card::HoverCard,
-        },
+        hover_card_body::{Caption, SectionBody, SectionContent, dictionary_table},
         latest_source_value::LatestSourceValue,
         value_cells::{LabeledValue, ValueCell},
     },
-    indicator_group_key::NodeName,
+    indicator_keys::login_session_indicators::LoginSessionIndicatorKey,
     localized_text::localized_time::LocalizedTimeFormat,
-    shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
     Source,
     login_session_presence::logind_session_facts::SessionIdentitySource,
-    system_protocol_clients::dbus_desktop_buses::SessionBus,
     systemd_units_journal::{
         SystemdTimestamp,
         user_service_manager::{UserServiceManager, UserServiceManagerSource},
@@ -39,7 +36,7 @@ use sottomano_system_readings::{
 };
 use sottomano_toml_config::Config;
 
-pub(super) const SERVICE_MANAGER_NAME: &str = "Service manager";
+use super::{LoginSessionGroup, LoginSessionInput, LoginSessionReading};
 
 fn service_manager_section() -> SectionBody {
     SectionBody {
@@ -82,120 +79,117 @@ fn user_service_manager_section(user_service_manager: &UserServiceManager) -> Se
     }
 }
 
-pub struct ServiceManagerRow {
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum ServiceManagerIndicatorSection {
+    Supervisor,
+    UserInstance,
+}
+
+pub struct ServiceManagerIndicator {
     pub service_manager: LatestSourceValue<UserServiceManagerSource>,
-    pub state: IndicatorState,
-    pub session_bus: BusLink<SessionBus>,
+    pub sections: BTreeMap<ServiceManagerIndicatorSection, SectionNode<ServiceManagerIndicator>>,
 }
 
-#[derive(Debug, Clone)]
-pub enum ServiceManagerMessage {
-    ServiceManager(Result<UserServiceManager, <UserServiceManagerSource as Source>::SourceError>),
-    State(NodeStateMessage),
-}
-
-impl From<NodeStateMessage> for ServiceManagerMessage {
-    fn from(message: NodeStateMessage) -> Self {
-        ServiceManagerMessage::State(message)
+impl Default for ServiceManagerIndicator {
+    fn default() -> Self {
+        Self {
+            service_manager: LatestSourceValue::default(),
+            sections: BTreeMap::from([
+                (
+                    ServiceManagerIndicatorSection::Supervisor,
+                    SectionNode::<ServiceManagerIndicator>::listed(
+                        SessionIdentitySource::NAME,
+                        |_node, input, _config, _clock| {
+                            input
+                                .identity
+                                .section(|_identity| service_manager_section())
+                        },
+                    ),
+                ),
+                (
+                    ServiceManagerIndicatorSection::UserInstance,
+                    SectionNode::<ServiceManagerIndicator>::listed(
+                        UserServiceManagerSource::NAME,
+                        |node, _input, _config, _clock| {
+                            node.service_manager.section(user_service_manager_section)
+                        },
+                    ),
+                ),
+            ]),
+        }
     }
 }
 
-impl PanelNode for ServiceManagerRow {
-    type Message = ServiceManagerMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<SessionIdentitySource>;
-    type ParentState<'parent> = &'parent GroupState;
+impl Display for ServiceManagerIndicator {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        LoginSessionIndicatorKey::ServiceManager.fmt(formatter)
+    }
+}
 
-    fn view<'node>(
+impl Index<ServiceManagerIndicatorSection> for ServiceManagerIndicator {
+    type Output = SectionNode<ServiceManagerIndicator>;
+
+    fn index(&self, section: ServiceManagerIndicatorSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for ServiceManagerIndicator {
+    type ChildKey = ServiceManagerIndicatorSection;
+    type Child = SectionNode<ServiceManagerIndicator>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = LoginSessionInput<'parent>;
+    type Message = LoginSessionReading;
+
+    fn child_keys(&self) -> impl Iterator<Item = ServiceManagerIndicatorSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<LoginSessionGroup> for ServiceManagerIndicator {
+    fn presence(&self, input: LoginSessionInput<'_>) -> Presence {
+        input.identity_presence()
+    }
+
+    fn icon<'node>(
         &'node self,
+        _input: LoginSessionInput<'node>,
+        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, ServiceManagerMessage> {
-        fn value_view<'node>(
-            config: &'node Config,
-            session_identity: &'node LatestSourceValue<SessionIdentitySource>,
-        ) -> Element<'node, ServiceManagerMessage> {
-            NodeValue::from(session_identity).view(config, |_| Space::new().into())
-        }
-
-        fn icon_view<'node>(config: &Config) -> Element<'node, ServiceManagerMessage> {
-            IconGlyph::from(Phosphor::GearSix(Weight::Regular))
-                .view(config.theme.font.icon_size_px, text_color)
-        }
-
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| icon_view(config))
-                    .value(value_view(config, from_parent))
-                    .toggles(self.state.toggles(config)),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(icon_view(config))
-                .value(value_view(config, from_parent))
-                .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => value_view(config, from_parent),
-        }
+    ) -> Element<'node, LoginSessionReading> {
+        IconGlyph::from(Phosphor::GearSix(Weight::Regular))
+            .view(config.theme.font.icon_size_px, text_color)
     }
 
     fn update(
         &mut self,
-        message: ServiceManagerMessage,
+        message: LoginSessionReading,
+        _input: LoginSessionInput<'_>,
+        _state: &mut ChildState,
         _config: &Config,
         clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<ServiceManagerMessage> {
-        match message {
-            ServiceManagerMessage::ServiceManager(delivery) => {
-                self.service_manager.receive(delivery, clock);
-                NodeAction::None
-            }
-            ServiceManagerMessage::State(message) => {
-                self.session_bus.adopt(&message);
-                self.state.update(message, parent_state)
-            }
+    ) -> NodeAction<ChildEvent<LoginSessionReading>> {
+        if let LoginSessionReading::ServiceManager(delivery) = message {
+            self.service_manager.receive(delivery, clock);
         }
+        NodeAction::None
     }
 
     fn subscription(
         &self,
+        input: LoginSessionInput<'_>,
+        liveness: Liveness,
         _config: &Config,
-        parent_state: Self::ParentState<'_>,
-    ) -> Subscription<ServiceManagerMessage> {
-        match self.state.liveness(parent_state) {
-            Liveness::Open => self
+    ) -> Subscription<LoginSessionReading> {
+        match liveness {
+            Liveness::Open => input
                 .session_bus
                 .subscription(|session_bus| {
                     source_subscription(UserServiceManagerSource { session_bus })
                 })
-                .map(ServiceManagerMessage::ServiceManager),
+                .map(LoginSessionReading::ServiceManager),
             Liveness::Shown | Liveness::Closed => Subscription::none(),
         }
-    }
-}
-
-impl CardedNode for ServiceManagerRow {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(SERVICE_MANAGER_NAME)
-    }
-
-    fn hover_card<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        let session_identity = from_parent;
-        let sections: Vec<Section> = {
-            once(session_identity.section(|_| service_manager_section()))
-                .chain(once(
-                    self.service_manager.section(user_service_manager_section),
-                ))
-                .collect()
-        };
-        self.gestures(config, from_parent).hover_card(sections)
     }
 }

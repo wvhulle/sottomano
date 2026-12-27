@@ -1,14 +1,16 @@
-mod copied_content_preview;
-pub mod current_clipboard;
+use std::{
+    fmt::{self, Display, Formatter},
+    ops::Index,
+};
 
 use corredo::{
-    popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowLayout},
+    popovers::{MenuItem, MenuRowLayout},
     theming::text_color,
 };
-use iced::{Alignment, Element, Subscription, widget::Row};
+use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, PanelItem,
-    PanelNode, PinState,
+    CardOffer, ChildEntry, ChildNodes, DrawPlacement, GroupHeadline, GroupState, HeadlineValue,
+    KeyedChildEvent, NodeAction, NodeGestures, NodeStateMessage, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -16,25 +18,45 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::{
-        hover_card_body::shown_hover_card::HoverCard, latest_source_value::LatestSourceValue,
-    },
     indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
-    shell_theme::menu_row_metrics::menu_metrics,
+    indicator_keys::clipboard_indicators::ClipboardIndicatorKey,
 };
 use sottomano_toml_config::Config;
 
-use self::current_clipboard::{CURRENT_CLIPBOARD_NAME, CurrentClipboard, CurrentClipboardMessage};
+use self::current_clipboard::{CurrentClipboard, CurrentClipboardMessage};
+
+mod copied_content_preview;
+pub mod current_clipboard;
 
 pub struct ClipboardGroup {
-    pub current: CurrentClipboard,
+    pub indicators: ChildNodes<ClipboardGroup>,
     pub state: GroupState,
 }
 
 #[derive(Debug, Clone)]
 pub enum ClipboardMessage {
-    Current(CurrentClipboardMessage),
+    Indicator(KeyedChildEvent<ClipboardIndicatorKey, CurrentClipboardMessage>),
     State(NodeStateMessage),
+}
+
+impl Default for ClipboardGroup {
+    fn default() -> Self {
+        let state = GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::Clipboard));
+        Self {
+            indicators: ChildNodes::default().quiet(
+                &state,
+                ClipboardIndicatorKey::CurrentClipboard,
+                CurrentClipboard::default(),
+            ),
+            state,
+        }
+    }
+}
+
+impl From<KeyedChildEvent<ClipboardIndicatorKey, CurrentClipboardMessage>> for ClipboardMessage {
+    fn from(event: KeyedChildEvent<ClipboardIndicatorKey, CurrentClipboardMessage>) -> Self {
+        ClipboardMessage::Indicator(event)
+    }
 }
 
 impl From<NodeStateMessage> for ClipboardMessage {
@@ -43,36 +65,33 @@ impl From<NodeStateMessage> for ClipboardMessage {
     }
 }
 
-impl Default for ClipboardGroup {
-    fn default() -> Self {
-        let state = GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::Clipboard));
-        Self {
-            current: CurrentClipboard {
-                selection: LatestSourceValue::default(),
-                state: IndicatorState::from(
-                    state.row_key(&NodeName::fixed(CURRENT_CLIPBOARD_NAME)),
-                ),
-            },
-            state,
-        }
+impl Index<ClipboardIndicatorKey> for ClipboardGroup {
+    type Output = ChildEntry<ClipboardGroup>;
+
+    fn index(&self, key: ClipboardIndicatorKey) -> &Self::Output {
+        &self.indicators[key]
+    }
+}
+
+impl PanelNode for ClipboardGroup {
+    type ChildKey = ClipboardIndicatorKey;
+    type Child = ChildEntry<ClipboardGroup>;
+    type ChildMessage = CurrentClipboardMessage;
+    type ChildInput<'parent> = ();
+    type Message = ClipboardMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = ClipboardIndicatorKey> {
+        self.indicators.entries.keys().copied()
+    }
+}
+
+impl Display for ClipboardGroup {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(IndicatorGroupFamily::Clipboard.title())
     }
 }
 
 impl ClipboardGroup {
-    #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(IndicatorGroupFamily::Clipboard.title())
-    }
-
-    #[must_use]
-    pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
-        if *row == self.current.name() {
-            Some(self.current.hover_card(config, clock, (), &self.state))
-        } else {
-            Some(self.gestures(config, ()).hover_card(Vec::new()))
-        }
-    }
-
     #[must_use]
     pub fn rows_view<'node>(
         &'node self,
@@ -80,117 +99,56 @@ impl ClipboardGroup {
         clock: Clock,
         layout: MenuRowLayout,
     ) -> Vec<MenuItem<'node, ClipboardMessage>> {
-        vec![
-            self.current.state.menu_item(
-                self.current
-                    .view(
-                        config,
-                        clock,
-                        DrawPlacement::IndicatorRow(layout),
-                        (),
-                        &self.state,
-                    )
-                    .map(ClipboardMessage::Current),
-                &self.state,
-            ),
-        ]
+        self.indicators
+            .menu_rows((), &self.state, config, clock, layout)
     }
-}
 
-impl PanelNode for ClipboardGroup {
-    type Message = ClipboardMessage;
-    type FromParent<'parent> = ();
-    type ParentState<'parent> = ();
-
-    fn view<'node>(
+    #[must_use]
+    pub fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
         placement: DrawPlacement,
-        _from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, ClipboardMessage> {
-        fn icon_view<'node>(config: &Config) -> Element<'node, ClipboardMessage> {
-            IconGlyph::from(Phosphor::Clipboard(Weight::Regular))
-                .view(config.theme.font.icon_size_px, text_color)
-        }
-
-        match placement {
-            DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| icon_view(config))
-                    .toggles(self.state.toggles(config, [])),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => {
-                let headline = (self.state.pin == PinState::Pinned)
-                    .then(|| PanelItem::new(icon_view(config)).group_view(&self.state, config));
-                Row::with_children(
-                    headline.into_iter().chain([self
-                        .current
-                        .view(config, clock, placement, (), &self.state)
-                        .map(ClipboardMessage::Current)]),
-                )
-                .align_y(Alignment::Center)
-                .into()
-            }
-            DrawPlacement::Handle(_) => icon_view(config),
-        }
+        self.indicators.group_view(
+            GroupHeadline {
+                title: self.to_string(),
+                icon: IconGlyph::from(Phosphor::Clipboard(Weight::Regular))
+                    .view(config.theme.font.icon_size_px, text_color),
+                value: HeadlineValue::Absent,
+                gestures: NodeGestures::default(),
+            },
+            (),
+            &self.state,
+            config,
+            clock,
+            placement,
+        )
     }
 
-    fn update(
+    #[must_use]
+    pub fn card(&self, row: &NodeName, config: &Config, clock: Clock) -> CardOffer {
+        self.indicators.named_card(row, (), config, clock)
+    }
+
+    pub fn update(
         &mut self,
         message: ClipboardMessage,
         config: &Config,
         clock: Clock,
-        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<ClipboardMessage> {
         match message {
-            ClipboardMessage::Current(message) => self
-                .current
-                .update(message, config, clock, &self.state)
-                .map(ClipboardMessage::Current),
-            ClipboardMessage::State(
-                message
-                @ (NodeStateMessage::Restore(_) | NodeStateMessage::BusConnectionChanged(_)),
-            ) => {
-                let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![
-                    restored,
-                    self.current
-                        .update(
-                            CurrentClipboardMessage::State(message),
-                            config,
-                            clock,
-                            &self.state,
-                        )
-                        .map(ClipboardMessage::Current),
-                ])
+            ClipboardMessage::Indicator(KeyedChildEvent { key, event }) => {
+                self.indicators
+                    .update(key, event, (), &self.state, config, clock)
             }
             ClipboardMessage::State(message) => {
-                let changed = self.state.update(message);
-                NodeAction::Batch(vec![
-                    changed,
-                    self.current
-                        .update(
-                            CurrentClipboardMessage::State(NodeStateMessage::GroupChanged),
-                            config,
-                            clock,
-                            &self.state,
-                        )
-                        .map(ClipboardMessage::Current),
-                ])
+                self.indicators.state_changed(message, &mut self.state)
             }
         }
     }
 
-    fn subscription(
-        &self,
-        config: &Config,
-        _parent_state: Self::ParentState<'_>,
-    ) -> Subscription<ClipboardMessage> {
-        self.current
-            .subscription(config, &self.state)
-            .map(ClipboardMessage::Current)
+    pub fn subscription(&self, config: &Config) -> Subscription<ClipboardMessage> {
+        self.indicators.subscription((), &self.state, config)
     }
 }

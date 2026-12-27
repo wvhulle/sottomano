@@ -1,13 +1,12 @@
-use sottomano_surfaces::hover_cards::{
-    hover_card_body::{Caption, SectionBody, SectionContent},
-    latest_source_value::LatestSourceValue,
+use std::iter::once;
+
+use sottomano_surfaces::{
+    hover_cards::hover_card_body::{Caption, SectionBody, SectionContent},
+    indicator_keys::idle_pause_indicators::IdlePauseIndicatorKey,
 };
 use sottomano_system_ids::ProcessId;
-use sottomano_system_readings::login_session_presence::{
-    compositor_idle_inhibition::CompositorIdleInhibitionSource,
-    kernel_sleep_obstacles::SleepObstaclesSource,
-    screensaver_bus_idle_inhibitors::ScreenSaverInhibitorsSource,
-};
+
+use super::IdleChainState;
 pub(super) mod scheduled_shutdown;
 pub(super) mod sleep_obstacle_blockers;
 pub(super) mod sleep_state_answers;
@@ -40,19 +39,44 @@ pub enum BlockerCause {
     UnnamedIdleHold,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum BlockerOrigin {
+    Kernel,
+    SleepState,
+    SleepLock,
+    ShutdownLock,
+    LogindIdleAction,
+    IdleTimers,
+}
+
+impl BlockerOrigin {
+    pub(super) const fn title(self) -> &'static str {
+        match self {
+            BlockerOrigin::Kernel => "Kernel",
+            BlockerOrigin::SleepState => "Sleep state",
+            BlockerOrigin::SleepLock => "Sleep",
+            BlockerOrigin::ShutdownLock => "Power-down",
+            BlockerOrigin::LogindIdleAction => "logind idle action",
+            BlockerOrigin::IdleTimers => "Idle timers",
+        }
+    }
+}
+
 impl BlockerCause {
-    fn section_heading(self) -> &'static str {
+    const fn origin(self) -> BlockerOrigin {
         match self {
             BlockerCause::KernelSecretMemory
             | BlockerCause::KernelBootFlag
             | BlockerCause::KernelLockdown
             | BlockerCause::KernelUnidentified
-            | BlockerCause::KernelUninspected => "Kernel",
-            BlockerCause::LogindRefusal => "Sleep state",
-            BlockerCause::SleepLock => "Sleep",
-            BlockerCause::ShutdownLock => "Power-down",
-            BlockerCause::LogindIdleLock => "logind idle action",
-            BlockerCause::ScreenSaverHold | BlockerCause::UnnamedIdleHold => "Idle timers",
+            | BlockerCause::KernelUninspected => BlockerOrigin::Kernel,
+            BlockerCause::LogindRefusal => BlockerOrigin::SleepState,
+            BlockerCause::SleepLock => BlockerOrigin::SleepLock,
+            BlockerCause::ShutdownLock => BlockerOrigin::ShutdownLock,
+            BlockerCause::LogindIdleLock => BlockerOrigin::LogindIdleAction,
+            BlockerCause::ScreenSaverHold | BlockerCause::UnnamedIdleHold => {
+                BlockerOrigin::IdleTimers
+            }
         }
     }
 
@@ -121,14 +145,15 @@ pub struct HolderProcess {
 }
 
 #[must_use]
-pub(super) fn pause_title(pause: IdleAction) -> &'static str {
+pub(super) const fn pause_title(pause: IdleAction) -> &'static str {
     match pause {
-        IdleAction::Lock => "Lock",
-        IdleAction::ScreenOff => "Screen off",
-        IdleAction::Sleep => "Standby",
-        IdleAction::Hibernate => "Hibernate",
-        IdleAction::PowerOff => "Power-down",
+        IdleAction::Lock => IdlePauseIndicatorKey::Lock,
+        IdleAction::ScreenOff => IdlePauseIndicatorKey::ScreenOff,
+        IdleAction::Sleep => IdlePauseIndicatorKey::Standby,
+        IdleAction::Hibernate => IdlePauseIndicatorKey::Hibernate,
+        IdleAction::PowerOff => IdlePauseIndicatorKey::PowerDown,
     }
+    .title()
 }
 
 impl PauseBlocker {
@@ -181,67 +206,68 @@ impl From<&PauseBlocker> for TableRecord<2> {
     }
 }
 
-pub(super) fn blocker_sections<'view>(
-    sleep_obstacles: &LatestSourceValue<SleepObstaclesSource>,
-    idle_inhibitors: &LatestSourceValue<ScreenSaverInhibitorsSource>,
-    idle_inhibition: &LatestSourceValue<CompositorIdleInhibitionSource>,
-    blockers: impl IntoIterator<Item = &'view PauseBlocker>,
-) -> Vec<Section> {
-    let blockers: Vec<&PauseBlocker> = blockers.into_iter().collect();
-    let mut causes: Vec<BlockerCause> = Vec::new();
-    for blocker in &blockers {
-        if !causes.contains(&blocker.cause) {
-            causes.push(blocker.cause);
+fn blocker_body<'chain>(
+    first_blocker: &'chain PauseBlocker,
+    further_blockers: impl Iterator<Item = &'chain PauseBlocker>,
+) -> SectionBody {
+    let blockers = once(first_blocker).chain(further_blockers);
+    let blocker_table = if first_blocker.cause == BlockerCause::KernelSecretMemory {
+        headed_table(
+            [
+                ColumnHeading::titled("PID"),
+                ColumnHeading::titled("Window").align_x(Horizontal::Left),
+            ],
+            blockers,
+        )
+    } else {
+        headed_table(
+            [ColumnHeading::titled("Why").align_x(Horizontal::Left)],
+            blockers,
+        )
+    };
+    SectionBody {
+        caption: Caption::Captioned(first_blocker.cause.section_caption().into()),
+        content: SectionContent::Table(blocker_table),
+    }
+}
+
+impl IdleChainState {
+    pub(super) fn stage_blockers(
+        &self,
+        stage: IdleAction,
+        origin: BlockerOrigin,
+    ) -> impl Iterator<Item = &PauseBlocker> {
+        self.pause_blockers_for(stage)
+            .filter(move |blocker| blocker.cause.origin() == origin)
+    }
+
+    pub(super) fn blocker_section(&self, stage: IdleAction, origin: BlockerOrigin) -> Section {
+        let title = origin.title();
+        let mut blockers = self.stage_blockers(stage, origin);
+        let Some(first_blocker) = blockers.next() else {
+            return Section::note(title, "nothing blocks this step");
+        };
+        let body = blocker_body(first_blocker, blockers);
+        match first_blocker.cause {
+            BlockerCause::ScreenSaverHold => self
+                .idle_inhibitors
+                .titled_section(title, |_inhibitors| body),
+            BlockerCause::UnnamedIdleHold => self
+                .idle_inhibition
+                .titled_section(title, |_inhibition| body),
+            BlockerCause::KernelSecretMemory
+            | BlockerCause::KernelBootFlag
+            | BlockerCause::KernelLockdown
+            | BlockerCause::KernelUnidentified
+            | BlockerCause::KernelUninspected
+            | BlockerCause::LogindRefusal
+            | BlockerCause::SleepLock
+            | BlockerCause::ShutdownLock
+            | BlockerCause::LogindIdleLock => self
+                .sleep_obstacles
+                .titled_section(title, |_obstacles| body),
         }
     }
-    causes
-        .into_iter()
-        .map(|cause| {
-            let rows = blockers
-                .iter()
-                .copied()
-                .filter(|blocker| blocker.cause == cause);
-            let blocker_table = if cause == BlockerCause::KernelSecretMemory {
-                headed_table(
-                    [
-                        ColumnHeading::titled("PID"),
-                        ColumnHeading::titled("Window").align_x(Horizontal::Left),
-                    ],
-                    rows,
-                )
-            } else {
-                headed_table(
-                    [ColumnHeading::titled("Why").align_x(Horizontal::Left)],
-                    rows,
-                )
-            };
-            let heading = cause.section_heading();
-            let caption = cause.section_caption();
-            let blocker_body = SectionBody {
-                caption: Caption::Captioned(caption.into()),
-                content: SectionContent::Table(blocker_table),
-            };
-            match cause {
-                BlockerCause::ScreenSaverHold => {
-                    idle_inhibitors.titled_section(heading, |_| blocker_body)
-                }
-                BlockerCause::UnnamedIdleHold => {
-                    idle_inhibition.titled_section(heading, |_| blocker_body)
-                }
-                BlockerCause::KernelSecretMemory
-                | BlockerCause::KernelBootFlag
-                | BlockerCause::KernelLockdown
-                | BlockerCause::KernelUnidentified
-                | BlockerCause::KernelUninspected
-                | BlockerCause::LogindRefusal
-                | BlockerCause::SleepLock
-                | BlockerCause::ShutdownLock
-                | BlockerCause::LogindIdleLock => {
-                    sleep_obstacles.titled_section(heading, |_| blocker_body)
-                }
-            }
-        })
-        .collect()
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

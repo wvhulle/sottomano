@@ -1,11 +1,14 @@
-use corredo::{
-    popovers::{MenuRow, MenuRowContent},
-    theming::text_color,
+use std::{
+    collections::BTreeMap,
+    convert::Infallible,
+    fmt::{self, Display, Formatter},
+    ops::Index,
 };
+
+use corredo::{popovers::ControlledValue, theming::text_color};
 use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, NodeValue,
-    PanelItem, PanelNode,
+    IndicatorNode, IndicatorState, NodeValue, Presence, SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -14,21 +17,19 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{
-            Caption, SectionBody, SectionContent, dictionary_table, shown_hover_card::HoverCard,
-        },
-        latest_source_value::LatestSourceValue,
+        hover_card_body::{Caption, SectionBody, SectionContent, dictionary_table},
         value_cells::LabeledValue,
     },
-    indicator_group_key::NodeName,
-    shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_text},
+    indicator_keys::login_session_indicators::LoginSessionIndicatorKey,
+    shell_theme::themed_text::panel_text,
 };
-use sottomano_system_readings::login_session_presence::logind_session_facts::{
-    SessionIdentity, SessionIdentitySource,
+use sottomano_system_readings::{
+    Source,
+    login_session_presence::logind_session_facts::{SessionIdentity, SessionIdentitySource},
 };
 use sottomano_toml_config::Config;
 
-pub(super) const ACCOUNT_NAME: &str = "Account";
+use super::{LoginSessionGroup, LoginSessionInput, LoginSessionReading};
 
 fn account_section(identity: &SessionIdentity) -> SectionBody {
     SectionBody {
@@ -42,81 +43,84 @@ fn account_section(identity: &SessionIdentity) -> SectionBody {
     }
 }
 
-pub struct AccountRow {
-    pub state: IndicatorState,
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum AccountIndicatorSection {
+    User,
 }
 
-impl PanelNode for AccountRow {
-    type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<SessionIdentitySource>;
-    type ParentState<'parent> = &'parent GroupState;
+pub struct AccountIndicator {
+    pub sections: BTreeMap<AccountIndicatorSection, SectionNode<AccountIndicator>>,
+}
 
-    fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, NodeStateMessage> {
-        fn value_view<'node>(
-            config: &'node Config,
-            session_identity: &'node LatestSourceValue<SessionIdentitySource>,
-        ) -> Element<'node, NodeStateMessage> {
-            NodeValue::from(session_identity).view(config, |identity| {
-                if identity.user.is_empty() {
-                    Space::new().into()
-                } else {
-                    panel_text(&config.theme.font, identity.user.clone()).into()
-                }
-            })
+impl Default for AccountIndicator {
+    fn default() -> Self {
+        Self {
+            sections: BTreeMap::from([(
+                AccountIndicatorSection::User,
+                SectionNode::<AccountIndicator>::listed(
+                    SessionIdentitySource::NAME,
+                    |_node, input, _config, _clock| input.identity.section(account_section),
+                ),
+            )]),
         }
-
-        fn icon_view<'node>(config: &Config) -> Element<'node, NodeStateMessage> {
-            IconGlyph::from(Phosphor::User(Weight::Regular))
-                .view(config.theme.font.icon_size_px, text_color)
-        }
-
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| icon_view(config))
-                    .value(value_view(config, from_parent))
-                    .toggles(self.state.toggles(config)),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(icon_view(config))
-                .value(value_view(config, from_parent))
-                .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => value_view(config, from_parent),
-        }
-    }
-
-    fn update(
-        &mut self,
-        message: NodeStateMessage,
-        _config: &Config,
-        _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message, parent_state)
     }
 }
 
-impl CardedNode for AccountRow {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(ACCOUNT_NAME)
+impl Display for AccountIndicator {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        LoginSessionIndicatorKey::Account.fmt(formatter)
+    }
+}
+
+impl Index<AccountIndicatorSection> for AccountIndicator {
+    type Output = SectionNode<AccountIndicator>;
+
+    fn index(&self, section: AccountIndicatorSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for AccountIndicator {
+    type ChildKey = AccountIndicatorSection;
+    type Child = SectionNode<AccountIndicator>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = LoginSessionInput<'parent>;
+    type Message = LoginSessionReading;
+
+    fn child_keys(&self) -> impl Iterator<Item = AccountIndicatorSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<LoginSessionGroup> for AccountIndicator {
+    fn presence(&self, input: LoginSessionInput<'_>) -> Presence {
+        input.identity_presence()
     }
 
-    fn hover_card<'node>(
+    fn icon<'node>(
         &'node self,
+        _input: LoginSessionInput<'node>,
+        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        let session_identity = from_parent;
-        let sections = { session_identity.section(account_section) };
-        self.gestures(config, from_parent).hover_card([sections])
+    ) -> Element<'node, LoginSessionReading> {
+        IconGlyph::from(Phosphor::User(Weight::Regular))
+            .view(config.theme.font.icon_size_px, text_color)
+    }
+
+    fn value<'node>(
+        &'node self,
+        input: LoginSessionInput<'node>,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> ControlledValue<'node, LoginSessionReading> {
+        ControlledValue::Uncontrolled(NodeValue::from(input.identity).view(config, |identity| {
+            if identity.user.is_empty() {
+                Space::new().into()
+            } else {
+                panel_text(&config.theme.font, identity.user.clone()).into()
+            }
+        }))
     }
 }

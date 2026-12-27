@@ -1,23 +1,23 @@
-use corredo::{
-    popovers::{MenuRow, MenuRowContent},
-    press_actions::MouseGesture,
+use std::{
+    collections::BTreeMap,
+    convert::Infallible,
+    fmt::{self, Display, Formatter},
+    ops::Index,
 };
+
+use corredo::press_actions::{MouseGesture, PressAction};
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction,
-    NodeGesture, NodeGestures, NodeStateMessage, PanelItem, PanelNode,
+    GestureResponse, IndicatorNode, IndicatorState, NodeGesture, NodeGestures, Presence,
+    SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    hover_cards::{
-        hover_card_body::{Caption, SectionBody, SectionContent, shown_hover_card::HoverCard},
-        latest_source_value::LatestSourceValue,
-    },
+    hover_cards::hover_card_body::{Caption, SectionBody, SectionContent},
     icon_catalog::drawable_icon_catalog::{DrawableIcon, DrawableIconSources, ShownIcon},
-    indicator_group_key::NodeName,
-    shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{
+    Source,
     desktop_windows_apps::{
         status_notifier_tray::{TrayItem, TrayItemIcon, TrayItemsSource, TrayTooltip},
         window_edge_placement::{Placement, WindowOwner},
@@ -27,8 +27,11 @@ use sottomano_system_readings::{
 };
 use sottomano_toml_config::{
     Config,
+    element_visibility::ElementVisibility,
     panel_menus::session_menu::tray::{ClickAction, TrayRule},
 };
+
+use super::{TrayGroup, TrayInput};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum TrayItemWindow {
@@ -107,7 +110,7 @@ fn tray_item_icon(
     }
 }
 
-pub(super) fn tray_item_section(item: &TrayItem) -> SectionBody {
+fn tray_item_section(item: &TrayItem) -> SectionBody {
     match &item.tooltip {
         TrayTooltip::NoTooltip if item.name.is_empty() => SectionBody {
             caption: Caption::Uncaptioned,
@@ -132,124 +135,130 @@ pub(super) fn tray_item_section(item: &TrayItem) -> SectionBody {
     }
 }
 
-#[derive(Clone, Copy)]
-pub struct TrayRowFromParent<'parent> {
-    pub item: &'parent TrayItem,
-    pub items: &'parent LatestSourceValue<TrayItemsSource>,
-    pub icon_sources: DrawableIconSources<'parent>,
-    pub window_placement: &'parent Placement,
-}
-
-pub struct TrayItemRow {
-    pub state: IndicatorState,
-}
-
 #[derive(Debug, Clone)]
 pub enum TrayItemMessage {
     Activate,
     Secondary,
     FocusWindow(WindowOwner),
-    State(NodeStateMessage),
 }
 
-impl From<NodeStateMessage> for TrayItemMessage {
-    fn from(message: NodeStateMessage) -> Self {
-        TrayItemMessage::State(message)
+struct ConfiguredClick {
+    gesture: MouseGesture,
+    action: ClickAction,
+}
+
+fn configured_clicks(rule: &TrayRule) -> [ConfiguredClick; 3] {
+    [
+        ConfiguredClick {
+            gesture: MouseGesture::LeftClick,
+            action: rule.left_click,
+        },
+        ConfiguredClick {
+            gesture: MouseGesture::MiddleClick,
+            action: rule.middle_click,
+        },
+        ConfiguredClick {
+            gesture: MouseGesture::RightClick,
+            action: rule.right_click,
+        },
+    ]
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum TrayItemSection {
+    Tooltip,
+}
+
+pub struct TrayItemIndicator {
+    pub item: TrayItem,
+    pub sections: BTreeMap<TrayItemSection, SectionNode<TrayItemIndicator>>,
+}
+
+impl From<TrayItem> for TrayItemIndicator {
+    fn from(item: TrayItem) -> Self {
+        Self {
+            item,
+            sections: BTreeMap::from([(
+                TrayItemSection::Tooltip,
+                SectionNode::<TrayItemIndicator>::listed(
+                    TrayItemsSource::NAME,
+                    |node, input, _config, _clock| {
+                        input.items.section(|_items| tray_item_section(&node.item))
+                    },
+                ),
+            )]),
+        }
     }
 }
 
-impl TrayItemRow {
-    pub fn item_row_name(item: &TrayItem) -> NodeName {
-        NodeName::Named(item.name.clone().into())
+impl Display for TrayItemIndicator {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(&self.item.name)
     }
 }
 
-impl PanelNode for TrayItemRow {
+impl Index<TrayItemSection> for TrayItemIndicator {
+    type Output = SectionNode<TrayItemIndicator>;
+
+    fn index(&self, section: TrayItemSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for TrayItemIndicator {
+    type ChildKey = TrayItemSection;
+    type Child = SectionNode<TrayItemIndicator>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = TrayInput<'parent>;
     type Message = TrayItemMessage;
-    type FromParent<'parent> = TrayRowFromParent<'parent>;
-    type ParentState<'parent> = &'parent GroupState;
 
-    fn view<'node>(
+    fn child_keys(&self) -> impl Iterator<Item = TrayItemSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<TrayGroup> for TrayItemIndicator {
+    fn presence(&self, input: TrayInput<'_>) -> Presence {
+        match input.tray_config.rule(&self.item.id).icon {
+            ElementVisibility::Shown => Presence::Listed,
+            ElementVisibility::Hidden => Presence::Unlisted,
+        }
+    }
+
+    fn icon<'node>(
         &'node self,
+        input: TrayInput<'node>,
+        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, TrayItemMessage> {
-        fn icon_view<'node>(
-            config: &Config,
-            from_parent: TrayRowFromParent<'_>,
-        ) -> Element<'node, TrayItemMessage> {
-            tray_item_icon(from_parent.icon_sources, &from_parent.item.icon, config)
-                .view(config.theme.font.icon_size_px)
-        }
-
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => self
-                .gestures(config, from_parent)
-                .menu_row(MenuRow::new(
-                    MenuRowContent::new(Self::item_row_name(from_parent.item).to_string())
-                        .icon(move |_engagement| icon_view(config, from_parent))
-                        .toggles(self.state.toggles(config)),
-                ))
-                .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(icon_view(config, from_parent))
-                .pressed_by(self.gestures(config, from_parent))
-                .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => icon_view(config, from_parent),
-        }
+        tray_item_icon(input.icon_sources, &self.item.icon, config)
+            .view(config.theme.font.icon_size_px)
     }
 
     fn gestures<'node>(
         &'node self,
-        config: &'node Config,
-        from_parent: Self::FromParent<'node>,
+        input: TrayInput<'node>,
+        _config: &'node Config,
     ) -> NodeGestures<'node, TrayItemMessage> {
-        let rule = config.panel_menus.session.tray.rule(&from_parent.item.id);
-        let window = TrayItemWindow::resolve(&rule, from_parent.item, from_parent.window_placement);
+        let rule = input.tray_config.rule(&self.item.id);
+        let window = TrayItemWindow::resolve(&rule, &self.item, input.window_placement);
         NodeGestures {
-            gestures: [
-                tray_gesture(MouseGesture::LeftClick, rule.left_click, &window),
-                tray_gesture(MouseGesture::MiddleClick, rule.middle_click, &window),
-                tray_gesture(MouseGesture::RightClick, rule.right_click, &window),
-            ]
+            gestures: configured_clicks(&rule)
+                .into_iter()
+                .filter_map(|click| tray_gesture(click.gesture, click.action, &window))
+                .collect(),
+        }
+    }
+
+    fn press_actions(&self) -> Vec<PressAction> {
+        configured_clicks(&TrayRule::default())
             .into_iter()
-            .flatten()
-            .collect(),
-        }
-    }
-
-    fn update(
-        &mut self,
-        message: TrayItemMessage,
-        _config: &Config,
-        _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<TrayItemMessage> {
-        match message {
-            TrayItemMessage::State(message) => self.state.update(message, parent_state),
-            TrayItemMessage::Activate
-            | TrayItemMessage::Secondary
-            | TrayItemMessage::FocusWindow(_) => NodeAction::None,
-        }
-    }
-}
-
-impl CardedNode for TrayItemRow {
-    fn name(&self) -> NodeName {
-        NodeName::Named(self.state.key.name.clone())
-    }
-
-    fn hover_card<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        self.gestures(config, from_parent).hover_card([from_parent
-            .items
-            .section(|_| tray_item_section(from_parent.item))])
+            .filter(|click| !matches!(click.action, ClickAction::Ignore))
+            .map(|click| PressAction {
+                gesture: click.gesture,
+                does: click.action.press_hint().into(),
+            })
+            .collect()
     }
 }

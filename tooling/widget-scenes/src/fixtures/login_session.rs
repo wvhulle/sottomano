@@ -3,16 +3,18 @@ use std::num::NonZeroU32;
 use sottomano_bottom_end_zone::{
     BottomEndMessage,
     session_menu::{
-        login_session_group::{
-            LoginSessionMessage, compositor::CompositorMessage, kernel::KernelMessage,
-        },
+        login_session_group::{LoginSessionMessage, LoginSessionReading},
         menu_routing::SessionMenuMessage,
     },
 };
 use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
-use sottomano_panel_nodes::group_menus::group_menu_state::GroupMenuTopic;
+use sottomano_panel_nodes::{
+    group_indicators::node_tree::{ChildEvent, KeyedChildEvent},
+    group_menus::group_menu_state::GroupMenuTopic,
+};
 use sottomano_surfaces::{
     background_runtime::clock::Clock, indicator_group_key::IndicatorGroupFamily,
+    indicator_keys::login_session_indicators::LoginSessionIndicatorKey,
 };
 use sottomano_system_ids::UserId;
 use sottomano_system_readings::{
@@ -23,6 +25,16 @@ use sottomano_system_readings::{
 use sottomano_toml_config::{Config, screen_edges::Position};
 
 use crate::showcased_group::{MenuSeed, ShowcasedGroup};
+
+const fn indicator_reading(
+    key: LoginSessionIndicatorKey,
+    reading: LoginSessionReading,
+) -> LoginSessionMessage {
+    LoginSessionMessage::Indicator(KeyedChildEvent {
+        key,
+        event: ChildEvent::Node(reading),
+    })
+}
 
 fn session_message(message: LoginSessionMessage) -> PanelMenusMessage {
     PanelMenusMessage::BottomEnd(BottomEndMessage::Session(SessionMenuMessage::LoginSession(
@@ -49,13 +61,16 @@ pub fn group(config: &Config, clock: Clock) -> ShowcasedGroup {
 
 fn session_indicators() -> [LoginSessionMessage; 2] {
     [
-        LoginSessionMessage::Kernel(KernelMessage::System(Ok(OperatingSystemIdentity {
-            hostname: "workstation".to_owned(),
-            kernel: "6.18.2".to_owned(),
-            operating_system: "NixOS 26.05 (Yarara)".to_owned(),
-            distribution_ids: vec!["nixos".to_owned()],
-            chassis: Chassis::Desktop,
-        }))),
+        indicator_reading(
+            LoginSessionIndicatorKey::Kernel,
+            LoginSessionReading::System(Ok(OperatingSystemIdentity {
+                hostname: "workstation".to_owned(),
+                kernel: "6.18.2".to_owned(),
+                operating_system: "NixOS 26.05 (Yarara)".to_owned(),
+                distribution_ids: vec!["nixos".to_owned()],
+                chassis: Chassis::Desktop,
+            })),
+        ),
         LoginSessionMessage::Identity(Ok(SessionIdentity {
             user: "demo".to_owned(),
             uid: UserId::known(1000),
@@ -71,8 +86,9 @@ fn session_indicators() -> [LoginSessionMessage; 2] {
 }
 
 pub fn on_hover() -> Vec<PanelMenusMessage> {
-    vec![session_message(LoginSessionMessage::Compositor(
-        CompositorMessage::Graphical(Ok(niri_graphical_session())),
+    vec![session_message(indicator_reading(
+        LoginSessionIndicatorKey::Compositor,
+        LoginSessionReading::Graphical(Ok(niri_graphical_session())),
     ))]
 }
 

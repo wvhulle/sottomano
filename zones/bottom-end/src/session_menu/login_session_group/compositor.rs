@@ -1,13 +1,15 @@
-use std::iter::once;
-
-use corredo::{
-    popovers::{MenuRow, MenuRowContent},
-    theming::text_color,
+use std::{
+    collections::BTreeMap,
+    convert::Infallible,
+    fmt::{self, Display, Formatter},
+    ops::Index,
 };
+
+use corredo::{popovers::ControlledValue, theming::text_color};
 use iced::{Element, Subscription, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction, NodeStateMessage,
-    NodeValue, PanelItem, PanelNode,
+    ChildEvent, ChildState, IndicatorNode, IndicatorState, Liveness, NodeAction, NodeValue,
+    Presence, SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -17,15 +19,12 @@ use sottomano_surfaces::{
         simple_icons::SimpleIcon,
     },
     hover_cards::{
-        hover_card_body::{
-            Caption, Section, SectionBody, SectionContent, dictionary_table,
-            shown_hover_card::HoverCard,
-        },
+        hover_card_body::{Caption, SectionBody, SectionContent, dictionary_table},
         latest_source_value::LatestSourceValue,
         value_cells::{LabeledValue, ValueCell},
     },
-    indicator_group_key::NodeName,
-    shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_text},
+    indicator_keys::login_session_indicators::LoginSessionIndicatorKey,
+    shell_theme::themed_text::panel_text,
 };
 use sottomano_system_readings::{
     Source,
@@ -36,7 +35,7 @@ use sottomano_system_readings::{
 };
 use sottomano_toml_config::Config;
 
-pub(super) const COMPOSITOR_NAME: &str = "Compositor";
+use super::{LoginSessionGroup, LoginSessionInput, LoginSessionReading};
 
 fn compositor_glyph(identity: &SessionIdentity) -> IconGlyph {
     let DesktopName::Named(desktop_name) = &identity.desktop else {
@@ -114,130 +113,147 @@ pub enum CompositorVersion {
     Reported(String),
 }
 
-pub struct CompositorRow {
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum CompositorIndicatorSection {
+    Protocol,
+    GraphicalSession,
+}
+
+pub struct CompositorIndicator {
     pub graphical: LatestSourceValue<GraphicalSessionSource>,
     pub compositor_version: CompositorVersion,
-    pub state: IndicatorState,
+    pub sections: BTreeMap<CompositorIndicatorSection, SectionNode<CompositorIndicator>>,
 }
 
-#[derive(Debug, Clone)]
-pub enum CompositorMessage {
-    Graphical(Result<GraphicalSession, <GraphicalSessionSource as Source>::SourceError>),
-    VersionReported(String),
-    State(NodeStateMessage),
-}
-
-impl From<NodeStateMessage> for CompositorMessage {
-    fn from(message: NodeStateMessage) -> Self {
-        CompositorMessage::State(message)
+impl Default for CompositorIndicator {
+    fn default() -> Self {
+        Self {
+            graphical: LatestSourceValue::default(),
+            compositor_version: CompositorVersion::Unreported,
+            sections: BTreeMap::from([
+                (
+                    CompositorIndicatorSection::Protocol,
+                    SectionNode::<CompositorIndicator>::listed(
+                        SessionIdentitySource::NAME,
+                        |_node, input, _config, _clock| input.identity.section(compositor_section),
+                    ),
+                ),
+                (
+                    CompositorIndicatorSection::GraphicalSession,
+                    SectionNode::<CompositorIndicator>::listed(
+                        GraphicalSessionSource::NAME,
+                        |node, _input, _config, _clock| {
+                            node.graphical.section(|graphical_session| {
+                                graphical_session_section(
+                                    graphical_session,
+                                    &node.compositor_version,
+                                )
+                            })
+                        },
+                    ),
+                ),
+            ]),
+        }
     }
 }
 
-impl PanelNode for CompositorRow {
-    type Message = CompositorMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<SessionIdentitySource>;
-    type ParentState<'parent> = &'parent GroupState;
+impl Display for CompositorIndicator {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        LoginSessionIndicatorKey::Compositor.fmt(formatter)
+    }
+}
 
-    fn view<'node>(
+impl Index<CompositorIndicatorSection> for CompositorIndicator {
+    type Output = SectionNode<CompositorIndicator>;
+
+    fn index(&self, section: CompositorIndicatorSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for CompositorIndicator {
+    type ChildKey = CompositorIndicatorSection;
+    type Child = SectionNode<CompositorIndicator>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = LoginSessionInput<'parent>;
+    type Message = LoginSessionReading;
+
+    fn child_keys(&self) -> impl Iterator<Item = CompositorIndicatorSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<LoginSessionGroup> for CompositorIndicator {
+    fn presence(&self, input: LoginSessionInput<'_>) -> Presence {
+        input.identity_presence()
+    }
+
+    fn icon<'node>(
         &'node self,
+        input: LoginSessionInput<'node>,
+        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, CompositorMessage> {
-        fn value_view<'node>(
-            config: &'node Config,
-            session_identity: &'node LatestSourceValue<SessionIdentitySource>,
-        ) -> Element<'node, CompositorMessage> {
-            NodeValue::from(session_identity).view(config, |identity| match &identity.desktop {
+    ) -> Element<'node, LoginSessionReading> {
+        input
+            .identity
+            .get()
+            .map_or_else(
+                || IconGlyph::from(Phosphor::AppWindow(Weight::Regular)),
+                compositor_glyph,
+            )
+            .view(config.theme.font.icon_size_px, text_color)
+    }
+
+    fn value<'node>(
+        &'node self,
+        input: LoginSessionInput<'node>,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> ControlledValue<'node, LoginSessionReading> {
+        ControlledValue::Uncontrolled(NodeValue::from(input.identity).view(config, |identity| {
+            match &identity.desktop {
                 DesktopName::Named(desktop_name) => {
                     panel_text(&config.theme.font, desktop_name.clone()).into()
                 }
                 DesktopName::Unnamed => Space::new().into(),
-            })
-        }
-
-        fn icon_view<'node>(
-            config: &Config,
-            session_identity: &LatestSourceValue<SessionIdentitySource>,
-        ) -> Element<'node, CompositorMessage> {
-            match session_identity.get() {
-                Some(identity) => compositor_glyph(identity),
-                None => IconGlyph::from(Phosphor::AppWindow(Weight::Regular)),
             }
-            .view(config.theme.font.icon_size_px, text_color)
-        }
-
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| icon_view(config, from_parent))
-                    .value(value_view(config, from_parent))
-                    .toggles(self.state.toggles(config)),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(icon_view(config, from_parent))
-                .value(value_view(config, from_parent))
-                .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => value_view(config, from_parent),
-        }
+        }))
     }
 
     fn update(
         &mut self,
-        message: CompositorMessage,
+        message: LoginSessionReading,
+        _input: LoginSessionInput<'_>,
+        _state: &mut ChildState,
         _config: &Config,
         clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<CompositorMessage> {
+    ) -> NodeAction<ChildEvent<LoginSessionReading>> {
         match message {
-            CompositorMessage::Graphical(delivery) => {
-                self.graphical.receive(delivery, clock);
-                NodeAction::None
-            }
-            CompositorMessage::VersionReported(version) => {
+            LoginSessionReading::Graphical(delivery) => self.graphical.receive(delivery, clock),
+            LoginSessionReading::CompositorVersion(version) => {
                 self.compositor_version = CompositorVersion::Reported(version);
-                NodeAction::None
             }
-            CompositorMessage::State(message) => self.state.update(message, parent_state),
+            LoginSessionReading::System(_)
+            | LoginSessionReading::Session(_)
+            | LoginSessionReading::ServiceManager(_)
+            | LoginSessionReading::GraphicalTarget(_) => {}
         }
+        NodeAction::None
     }
 
     fn subscription(
         &self,
+        _input: LoginSessionInput<'_>,
+        liveness: Liveness,
         _config: &Config,
-        parent_state: Self::ParentState<'_>,
-    ) -> Subscription<CompositorMessage> {
-        match self.state.liveness(parent_state) {
+    ) -> Subscription<LoginSessionReading> {
+        match liveness {
             Liveness::Open => {
-                source_subscription(GraphicalSessionSource).map(CompositorMessage::Graphical)
+                source_subscription(GraphicalSessionSource).map(LoginSessionReading::Graphical)
             }
             Liveness::Shown | Liveness::Closed => Subscription::none(),
         }
-    }
-}
-
-impl CardedNode for CompositorRow {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(COMPOSITOR_NAME)
-    }
-
-    fn hover_card<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        let session_identity = from_parent;
-        let sections: Vec<Section> = {
-            once(session_identity.section(compositor_section))
-                .chain(once(self.graphical.section(|graphical_session| {
-                    graphical_session_section(graphical_session, &self.compositor_version)
-                })))
-                .collect()
-        };
-        self.gestures(config, from_parent).hover_card(sections)
     }
 }

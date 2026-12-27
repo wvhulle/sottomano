@@ -60,7 +60,7 @@ impl<Group: PanelNode<ChildMessage = SettingMessage> + 'static> SettingSlider<Gr
     pub fn new(title: &'static str, reading: SliderSource<Group>) -> Self {
         let scrolls = PressNode {
             gesture: MouseGesture::Scroll,
-            does: "adjust the value",
+            does: "change the value",
             respond: |_node: &SettingSlider<Group>, _deviation, _input, _config| {
                 GestureResponse::Scrolls(Rc::new(|delta| {
                     SettingMessage::Controlled(ControlMessage::Scroll(delta))

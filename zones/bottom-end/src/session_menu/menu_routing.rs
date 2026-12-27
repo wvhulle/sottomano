@@ -6,7 +6,7 @@ use iced::{
     widget::{Column, Row},
 };
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, PanelNode,
+    CardOffer, CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -56,22 +56,26 @@ impl SessionMenu {
         window_placement: &Placement,
     ) -> Option<HoverCard> {
         let row = NodeName::Named(key.name.clone());
-        match key.group.family {
-            IndicatorGroupFamily::Clipboard => self.clipboard_group.card(config, clock, &row),
-            IndicatorGroupFamily::IdleTimeouts => self.idle_pause_groups.card(config, clock, &row),
+        let offer = match key.group.family {
+            IndicatorGroupFamily::Clipboard => self.clipboard_group.card(&row, config, clock),
+            IndicatorGroupFamily::IdleTimeouts => self.idle_pause_groups.card(&row, config, clock),
             IndicatorGroupFamily::LoginSession => {
-                self.login_session_group.card(config, clock, &row)
+                self.login_session_group.card(&row, config, clock)
             }
             IndicatorGroupFamily::Tray => self.tray_group.card(
+                &row,
                 config,
                 clock,
                 TrayFromParent {
                     icon_catalog,
                     window_placement,
                 },
-                &row,
             ),
-            _ => None,
+            _ => CardOffer::NoCard,
+        };
+        match offer {
+            CardOffer::Card(hover_card) => Some(hover_card),
+            CardOffer::NoCard => None,
         }
     }
 }
@@ -95,13 +99,13 @@ impl PanelNode for SessionMenu {
         };
         let groups = [
             self.clipboard_group
-                .view(config, clock, place, (), ())
+                .view(config, clock, place)
                 .map(SessionMenuMessage::Clipboard),
             self.idle_pause_groups
-                .view(config, clock, place, (), ())
+                .view(config, clock, place)
                 .map(SessionMenuMessage::IdlePause),
             self.login_session_group
-                .view(config, clock, place, (), ())
+                .view(config, clock, place)
                 .map(SessionMenuMessage::LoginSession),
             self.tray_group
                 .view(
@@ -112,7 +116,6 @@ impl PanelNode for SessionMenu {
                         icon_catalog: from_parent.icon_catalog,
                         window_placement: from_parent.window_placement,
                     },
-                    (),
                 )
                 .map(SessionMenuMessage::Tray),
         ];
@@ -136,37 +139,32 @@ impl PanelNode for SessionMenu {
         match message {
             SessionMenuMessage::Clipboard(message) => self
                 .clipboard_group
-                .update(message, config, clock, ())
+                .update(message, config, clock)
                 .map(SessionMenuMessage::Clipboard),
             SessionMenuMessage::IdlePause(message) => self
                 .idle_pause_groups
-                .update(message, config, clock, ())
+                .update(message, config, clock)
                 .map(SessionMenuMessage::IdlePause),
             SessionMenuMessage::LoginSession(message) => self
                 .login_session_group
-                .update(message, config, clock, ())
+                .update(message, config, clock)
                 .map(SessionMenuMessage::LoginSession),
             SessionMenuMessage::Tray(message) => self
                 .tray_group
-                .update(message, config, clock, ())
+                .update(message, clock)
                 .map(SessionMenuMessage::Tray),
             SessionMenuMessage::Shared(shared) => NodeAction::Batch(vec![
                 self.clipboard_group
-                    .update(ClipboardMessage::State(shared.clone()), config, clock, ())
+                    .update(ClipboardMessage::State(shared.clone()), config, clock)
                     .map(SessionMenuMessage::Clipboard),
                 self.idle_pause_groups
-                    .update(IdlePauseMessage::State(shared.clone()), config, clock, ())
+                    .update(IdlePauseMessage::State(shared.clone()), config, clock)
                     .map(SessionMenuMessage::IdlePause),
                 self.login_session_group
-                    .update(
-                        LoginSessionMessage::State(shared.clone()),
-                        config,
-                        clock,
-                        (),
-                    )
+                    .update(LoginSessionMessage::State(shared.clone()), config, clock)
                     .map(SessionMenuMessage::LoginSession),
                 self.tray_group
-                    .update(TrayMessage::State(shared), config, clock, ())
+                    .update(TrayMessage::State(shared), clock)
                     .map(SessionMenuMessage::Tray),
             ]),
         }
@@ -179,17 +177,15 @@ impl PanelNode for SessionMenu {
     ) -> Subscription<SessionMenuMessage> {
         Subscription::batch([
             self.clipboard_group
-                .subscription(config, ())
+                .subscription(config)
                 .map(SessionMenuMessage::Clipboard),
             self.idle_pause_groups
-                .subscription(config, ())
+                .subscription(config)
                 .map(SessionMenuMessage::IdlePause),
             self.login_session_group
-                .subscription(config, ())
+                .subscription(config)
                 .map(SessionMenuMessage::LoginSession),
-            self.tray_group
-                .subscription(config, ())
-                .map(SessionMenuMessage::Tray),
+            self.tray_group.subscription().map(SessionMenuMessage::Tray),
         ])
     }
 }
@@ -208,7 +204,7 @@ impl SessionMenu {
             CascadeGroup::with_rows_when_open(
                 self.clipboard_group.state.key.clone(),
                 self.clipboard_group
-                    .view(config, clock, DrawPlacement::GroupRow(layout), (), ()),
+                    .view(config, clock, DrawPlacement::GroupRow(layout)),
                 open_submenus,
                 || self.clipboard_group.rows_view(config, clock, layout),
             )
@@ -218,7 +214,7 @@ impl SessionMenu {
             CascadeGroup::with_rows_when_open(
                 self.idle_pause_groups.state.key.clone(),
                 self.idle_pause_groups
-                    .view(config, clock, DrawPlacement::GroupRow(layout), (), ()),
+                    .view(config, clock, DrawPlacement::GroupRow(layout)),
                 open_submenus,
                 || self.idle_pause_groups.rows_view(config, clock, layout),
             )
@@ -227,13 +223,8 @@ impl SessionMenu {
         .chain(iter::once(
             CascadeGroup::with_rows_when_open(
                 self.login_session_group.state.key.clone(),
-                self.login_session_group.view(
-                    config,
-                    clock,
-                    DrawPlacement::GroupRow(layout),
-                    (),
-                    (),
-                ),
+                self.login_session_group
+                    .view(config, clock, DrawPlacement::GroupRow(layout)),
                 open_submenus,
                 || self.login_session_group.rows_view(config, clock, layout),
             )
@@ -250,18 +241,17 @@ impl SessionMenu {
                         icon_catalog,
                         window_placement,
                     },
-                    (),
                 ),
                 open_submenus,
                 || {
                     self.tray_group.rows_view(
                         config,
                         clock,
+                        layout,
                         TrayFromParent {
                             icon_catalog,
                             window_placement,
                         },
-                        layout,
                     )
                 },
             )

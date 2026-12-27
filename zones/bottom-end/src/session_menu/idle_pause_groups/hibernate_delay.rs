@@ -1,17 +1,21 @@
-use std::time::Duration;
+use std::{
+    collections::BTreeMap,
+    convert::Infallible,
+    fmt::{self, Display, Formatter},
+    ops::Index,
+    time::Duration,
+};
 
 use chrono::Locale;
-use corredo::popovers::{MenuRow, MenuRowContent};
-use iced::{Element, widget::Space};
+use corredo::popovers::ControlledValue;
+use iced::Element;
 use sottomano_panel_nodes::{
     group_indicators::{
         indicator_drawing::failure_marker,
-        node_tree::{
-            CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
-            PanelItem, PanelNode,
-        },
+        node_tree::{IndicatorNode, IndicatorState, Presence, SectionNode, panel_node::PanelNode},
     },
     idle_chain::relative_idle_chain::StageSchedule,
+    setting_indicators::SettingMessage,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -19,12 +23,10 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::hover_card_body::shown_hover_card::HoverCard,
-    indicator_group_key::NodeName,
+    indicator_keys::idle_pause_indicators::IdlePauseIndicatorKey,
     localized_text::localized_durations::duration_text,
     shell_theme::{
         engaged_looks::status_glyph,
-        menu_row_metrics::menu_metrics,
         status_look::{Activity, StatusLook},
         themed_text::panel_figures,
     },
@@ -34,10 +36,15 @@ use sottomano_system_readings::login_session_presence::{
 };
 use sottomano_toml_config::{Config, severity::Severity};
 
-use super::IdleChainState;
+use super::{
+    IdleChainState, IdlePauseGroups,
+    stage_sections::{StageSection, stage_sections},
+};
 
-pub(super) const SYSTEM_HIBERNATE_DELAY_NAME: &str = "System hibernate delay";
-pub(super) const HIBERNATE_DELAY_FAILURE_NAME: &str = "Hibernate delay not changed";
+const FAILED_LOOK: StatusLook = StatusLook {
+    activity: Activity::Off,
+    severity: Severity::Critical,
+};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum HibernateDelayApply {
@@ -46,37 +53,37 @@ pub enum HibernateDelayApply {
     Failed(String),
 }
 
-struct HibernateDelayFace {
+struct HibernateDelayReadout {
     readout_text: String,
     status_look: StatusLook,
 }
 
-fn hibernate_delay_face(
+fn hibernate_delay_readout(
     wanted_delay: Duration,
     system_delay: HibernateDelay,
     apply_progress: &HibernateDelayApply,
     locale: Locale,
-) -> HibernateDelayFace {
+) -> HibernateDelayReadout {
     match (system_delay, apply_progress) {
-        (_, HibernateDelayApply::Applying) => HibernateDelayFace {
+        (_, HibernateDelayApply::Applying) => HibernateDelayReadout {
             readout_text: "applying…".to_owned(),
             status_look: StatusLook {
                 activity: Activity::Pending,
                 ..StatusLook::default()
             },
         },
-        (HibernateDelay::Configured(delay), _) if delay == wanted_delay => HibernateDelayFace {
+        (HibernateDelay::Configured(delay), _) if delay == wanted_delay => HibernateDelayReadout {
             readout_text: duration_text(delay, locale),
             status_look: StatusLook::default(),
         },
-        (HibernateDelay::Configured(delay), _) => HibernateDelayFace {
+        (HibernateDelay::Configured(delay), _) => HibernateDelayReadout {
             readout_text: duration_text(delay, locale),
             status_look: StatusLook {
                 severity: Severity::Warning,
                 ..StatusLook::default()
             },
         },
-        (HibernateDelay::BatteryEstimated, _) => HibernateDelayFace {
+        (HibernateDelay::BatteryEstimated, _) => HibernateDelayReadout {
             readout_text: "battery estimate".to_owned(),
             status_look: StatusLook {
                 severity: Severity::Warning,
@@ -138,184 +145,179 @@ impl IdleChainState {
     }
 }
 
-pub struct SystemHibernateDelayRow {
-    pub state: IndicatorState,
+fn shown_delay_readout(chain_state: &IdleChainState, locale: Locale) -> HibernateDelayReadout {
+    match chain_state.system_delay_shown() {
+        SystemDelayShown::Shown {
+            wanted_delay,
+            system_delay,
+        } => hibernate_delay_readout(
+            wanted_delay,
+            system_delay,
+            &chain_state.hibernate_delay_apply,
+            locale,
+        ),
+        SystemDelayShown::Hidden => HibernateDelayReadout {
+            readout_text: String::new(),
+            status_look: StatusLook::default(),
+        },
+    }
 }
 
-impl SystemHibernateDelayRow {
-    fn shown_face(chain_state: &IdleChainState, locale: Locale) -> HibernateDelayFace {
-        match chain_state.system_delay_shown() {
-            SystemDelayShown::Shown {
-                wanted_delay,
-                system_delay,
-            } => hibernate_delay_face(
-                wanted_delay,
-                system_delay,
-                &chain_state.hibernate_delay_apply,
-                locale,
-            ),
-            SystemDelayShown::Hidden => HibernateDelayFace {
-                readout_text: String::new(),
-                status_look: StatusLook::default(),
-            },
+pub struct SystemHibernateDelay {
+    pub sections: BTreeMap<StageSection, SectionNode<SystemHibernateDelay>>,
+}
+
+impl Default for SystemHibernateDelay {
+    fn default() -> Self {
+        Self {
+            sections: stage_sections(IdleAction::Hibernate),
         }
     }
 }
 
-impl PanelNode for SystemHibernateDelayRow {
-    type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent IdleChainState;
-    type ParentState<'parent> = &'parent GroupState;
+impl From<&SystemHibernateDelay> for IdleAction {
+    fn from(_indicator: &SystemHibernateDelay) -> Self {
+        IdleAction::Hibernate
+    }
+}
 
-    fn view<'node>(
+impl Display for SystemHibernateDelay {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        IdlePauseIndicatorKey::SystemHibernateDelay.fmt(formatter)
+    }
+}
+
+impl Index<StageSection> for SystemHibernateDelay {
+    type Output = SectionNode<SystemHibernateDelay>;
+
+    fn index(&self, section: StageSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for SystemHibernateDelay {
+    type ChildKey = StageSection;
+    type Child = SectionNode<SystemHibernateDelay>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = &'parent IdleChainState;
+    type Message = SettingMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = StageSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<IdlePauseGroups> for SystemHibernateDelay {
+    fn presence(&self, input: &IdleChainState) -> Presence {
+        match input.system_delay_shown() {
+            SystemDelayShown::Shown { .. } => Presence::Listed,
+            SystemDelayShown::Hidden => Presence::Unlisted,
+        }
+    }
+
+    fn icon<'node>(
         &'node self,
+        input: &'node IdleChainState,
+        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, NodeStateMessage> {
-        fn value_view<'node>(
-            config: &Config,
-            chain_state: &IdleChainState,
-        ) -> Element<'node, NodeStateMessage> {
-            let face = SystemHibernateDelayRow::shown_face(chain_state, config.calendar.locale);
-            panel_figures(&config.theme.font, face.readout_text)
-                .style(face.status_look.text_style())
-                .into()
-        }
-
-        fn icon_view<'node>(config: &Config, look: StatusLook) -> Element<'node, NodeStateMessage> {
-            status_glyph(
-                IconGlyph::from(Phosphor::Snowflake(Weight::Regular)),
-                look,
-                config.theme.font.icon_size_px,
-            )
-        }
-
-        let look = Self::shown_face(from_parent, config.calendar.locale).status_look;
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |engagement| icon_view(config, look.engaged_as(engagement)))
-                    .value(value_view(config, from_parent))
-                    .toggles(self.state.toggles(config)),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(icon_view(config, look))
-                .value(value_view(config, from_parent))
-                .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => value_view(config, from_parent),
-        }
+    ) -> Element<'node, SettingMessage> {
+        status_glyph(
+            IconGlyph::from(Phosphor::Snowflake(Weight::Regular)),
+            shown_delay_readout(input, config.calendar.locale).status_look,
+            config.theme.font.icon_size_px,
+        )
     }
 
-    fn update(
-        &mut self,
-        message: NodeStateMessage,
-        _config: &Config,
-        _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message, parent_state)
-    }
-}
-
-impl CardedNode for SystemHibernateDelayRow {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(SYSTEM_HIBERNATE_DELAY_NAME)
-    }
-
-    fn hover_card<'node>(
+    fn value<'node>(
         &'node self,
-        config: &'node Config,
-        clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        self.gestures(config, from_parent)
-            .hover_card(from_parent.pause_sections(IdleAction::Hibernate, clock))
-    }
-}
-
-pub struct HibernateDelayFailureRow {
-    pub state: IndicatorState,
-}
-
-const FAILED_LOOK: StatusLook = StatusLook {
-    activity: Activity::Off,
-    severity: Severity::Critical,
-};
-
-impl PanelNode for HibernateDelayFailureRow {
-    type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent IdleChainState;
-    type ParentState<'parent> = &'parent GroupState;
-
-    fn view<'node>(
-        &'node self,
+        input: &'node IdleChainState,
+        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, NodeStateMessage> {
-        fn value_view<'node>(
-            config: &Config,
-            chain_state: &IdleChainState,
-        ) -> Element<'node, NodeStateMessage> {
-            match chain_state.delay_failure_shown() {
-                DelayFailureShown::Shown(_) => failure_marker(config, FAILED_LOOK),
-                DelayFailureShown::Hidden => Space::new().into(),
-            }
-        }
-
-        fn icon_view<'node>(config: &Config, look: StatusLook) -> Element<'node, NodeStateMessage> {
-            status_glyph(
-                IconGlyph::from(Phosphor::Warning(Weight::Regular)),
-                look,
-                config.theme.font.icon_size_px,
-            )
-        }
-
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |engagement| icon_view(config, FAILED_LOOK.engaged_as(engagement)))
-                    .value(value_view(config, from_parent))
-                    .toggles(self.state.toggles(config)),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(icon_view(config, FAILED_LOOK))
-                .value(value_view(config, from_parent))
-                .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => value_view(config, from_parent),
-        }
-    }
-
-    fn update(
-        &mut self,
-        message: NodeStateMessage,
-        _config: &Config,
-        _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message, parent_state)
+    ) -> ControlledValue<'node, SettingMessage> {
+        let readout = shown_delay_readout(input, config.calendar.locale);
+        ControlledValue::Uncontrolled(
+            panel_figures(&config.theme.font, readout.readout_text)
+                .style(readout.status_look.text_style())
+                .into(),
+        )
     }
 }
 
-impl CardedNode for HibernateDelayFailureRow {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(HIBERNATE_DELAY_FAILURE_NAME)
+pub struct HibernateDelayFailure {
+    pub sections: BTreeMap<StageSection, SectionNode<HibernateDelayFailure>>,
+}
+
+impl Default for HibernateDelayFailure {
+    fn default() -> Self {
+        Self {
+            sections: stage_sections(IdleAction::Hibernate),
+        }
+    }
+}
+
+impl From<&HibernateDelayFailure> for IdleAction {
+    fn from(_indicator: &HibernateDelayFailure) -> Self {
+        IdleAction::Hibernate
+    }
+}
+
+impl Display for HibernateDelayFailure {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        IdlePauseIndicatorKey::HibernateDelayFailure.fmt(formatter)
+    }
+}
+
+impl Index<StageSection> for HibernateDelayFailure {
+    type Output = SectionNode<HibernateDelayFailure>;
+
+    fn index(&self, section: StageSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for HibernateDelayFailure {
+    type ChildKey = StageSection;
+    type Child = SectionNode<HibernateDelayFailure>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = &'parent IdleChainState;
+    type Message = SettingMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = StageSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<IdlePauseGroups> for HibernateDelayFailure {
+    fn presence(&self, input: &IdleChainState) -> Presence {
+        match input.delay_failure_shown() {
+            DelayFailureShown::Shown(_) => Presence::Listed,
+            DelayFailureShown::Hidden => Presence::Unlisted,
+        }
     }
 
-    fn hover_card<'node>(
+    fn icon<'node>(
         &'node self,
+        _input: &'node IdleChainState,
+        _state: &IndicatorState,
         config: &'node Config,
-        clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        self.gestures(config, from_parent)
-            .hover_card(from_parent.pause_sections(IdleAction::Hibernate, clock))
+        _clock: Clock,
+    ) -> Element<'node, SettingMessage> {
+        status_glyph(
+            IconGlyph::from(Phosphor::Warning(Weight::Regular)),
+            FAILED_LOOK,
+            config.theme.font.icon_size_px,
+        )
+    }
+
+    fn value<'node>(
+        &'node self,
+        _input: &'node IdleChainState,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> ControlledValue<'node, SettingMessage> {
+        ControlledValue::Uncontrolled(failure_marker(config, FAILED_LOOK))
     }
 }

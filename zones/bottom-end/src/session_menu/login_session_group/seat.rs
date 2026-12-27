@@ -1,13 +1,14 @@
-use std::iter::once;
-
-use corredo::{
-    popovers::{MenuRow, MenuRowContent},
-    theming::text_color,
+use std::{
+    collections::BTreeMap,
+    convert::Infallible,
+    fmt::{self, Display, Formatter},
+    ops::Index,
 };
+
+use corredo::{popovers::ControlledValue, theming::text_color};
 use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, NodeValue,
-    PanelItem, PanelNode,
+    IndicatorNode, IndicatorState, NodeValue, Presence, SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -17,21 +18,18 @@ use sottomano_surfaces::{
         simple_icons::SimpleIcon,
     },
     hover_cards::{
-        hover_card_body::{
-            Caption, SectionBody, SectionContent, dictionary_table, shown_hover_card::HoverCard,
-        },
-        latest_source_value::LatestSourceValue,
+        hover_card_body::{Caption, SectionBody, SectionContent, dictionary_table},
         value_cells::{LabeledValue, ValueCell},
     },
-    indicator_group_key::NodeName,
-    shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_text},
+    indicator_keys::login_session_indicators::LoginSessionIndicatorKey,
+    shell_theme::themed_text::panel_text,
 };
 use sottomano_system_readings::login_session_presence::logind_session_facts::{
-    HardwareSeat, SessionConsole, SessionIdentitySource, VirtualTerminal,
+    HardwareSeat, SessionConsole, VirtualTerminal,
 };
 use sottomano_toml_config::Config;
 
-pub(super) const SEAT_NAME: &str = "Seat";
+use super::{LoginSessionGroup, LoginSessionInput, LoginSessionReading};
 
 fn hardware_seat_section(hardware_seat: &HardwareSeat) -> SectionBody {
     SectionBody {
@@ -76,95 +74,108 @@ fn session_console_section(session_console: SessionConsole) -> SectionBody {
     }
 }
 
-pub struct SeatRow {
-    pub state: IndicatorState,
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum SeatIndicatorSection {
+    HardwareSeat,
+    VirtualConsole,
 }
 
-impl PanelNode for SeatRow {
-    type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<SessionIdentitySource>;
-    type ParentState<'parent> = &'parent GroupState;
+pub struct SeatIndicator {
+    pub sections: BTreeMap<SeatIndicatorSection, SectionNode<SeatIndicator>>,
+}
 
-    fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, NodeStateMessage> {
-        fn value_view<'node>(
-            config: &'node Config,
-            session_identity: &'node LatestSourceValue<SessionIdentitySource>,
-        ) -> Element<'node, NodeStateMessage> {
-            NodeValue::from(session_identity).view(config, |identity| {
-                let seat_text = match identity.virtual_terminal {
-                    VirtualTerminal::Console(console) => format!("tty{console}"),
-                    VirtualTerminal::NoConsole => identity.seat.clone(),
-                };
-                if seat_text.is_empty() {
-                    Space::new().into()
-                } else {
-                    panel_text(&config.theme.font, seat_text).into()
-                }
-            })
+impl Default for SeatIndicator {
+    fn default() -> Self {
+        Self {
+            sections: BTreeMap::from([
+                (
+                    SeatIndicatorSection::HardwareSeat,
+                    SectionNode::<SeatIndicator>::listed(
+                        "Hardware seat",
+                        |_node, input, _config, _clock| {
+                            input.identity.titled_section("Hardware seat", |identity| {
+                                hardware_seat_section(&HardwareSeat::from(identity))
+                            })
+                        },
+                    ),
+                ),
+                (
+                    SeatIndicatorSection::VirtualConsole,
+                    SectionNode::<SeatIndicator>::listed(
+                        "Virtual console",
+                        |_node, input, _config, _clock| {
+                            input
+                                .identity
+                                .titled_section("Virtual console", |identity| {
+                                    session_console_section(SessionConsole::from(identity))
+                                })
+                        },
+                    ),
+                ),
+            ]),
         }
-
-        fn icon_view<'node>(config: &Config) -> Element<'node, NodeStateMessage> {
-            IconGlyph::from(Phosphor::Keyboard(Weight::Regular))
-                .view(config.theme.font.icon_size_px, text_color)
-        }
-
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| icon_view(config))
-                    .value(value_view(config, from_parent))
-                    .toggles(self.state.toggles(config)),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(icon_view(config))
-                .value(value_view(config, from_parent))
-                .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => value_view(config, from_parent),
-        }
-    }
-
-    fn update(
-        &mut self,
-        message: NodeStateMessage,
-        _config: &Config,
-        _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message, parent_state)
     }
 }
 
-impl CardedNode for SeatRow {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(SEAT_NAME)
+impl Display for SeatIndicator {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        LoginSessionIndicatorKey::Seat.fmt(formatter)
+    }
+}
+
+impl Index<SeatIndicatorSection> for SeatIndicator {
+    type Output = SectionNode<SeatIndicator>;
+
+    fn index(&self, section: SeatIndicatorSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for SeatIndicator {
+    type ChildKey = SeatIndicatorSection;
+    type Child = SectionNode<SeatIndicator>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = LoginSessionInput<'parent>;
+    type Message = LoginSessionReading;
+
+    fn child_keys(&self) -> impl Iterator<Item = SeatIndicatorSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<LoginSessionGroup> for SeatIndicator {
+    fn presence(&self, input: LoginSessionInput<'_>) -> Presence {
+        input.identity_presence()
     }
 
-    fn hover_card<'node>(
+    fn icon<'node>(
         &'node self,
+        _input: LoginSessionInput<'node>,
+        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        let session_identity = from_parent;
-        self.gestures(config, from_parent).hover_card(
-            once(
-                session_identity.titled_section("Hardware seat", |identity_value| {
-                    hardware_seat_section(&HardwareSeat::from(identity_value))
-                }),
-            )
-            .chain(once(
-                session_identity.titled_section("Virtual console", |identity_value| {
-                    session_console_section(SessionConsole::from(identity_value))
-                }),
-            )),
-        )
+    ) -> Element<'node, LoginSessionReading> {
+        IconGlyph::from(Phosphor::Keyboard(Weight::Regular))
+            .view(config.theme.font.icon_size_px, text_color)
+    }
+
+    fn value<'node>(
+        &'node self,
+        input: LoginSessionInput<'node>,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> ControlledValue<'node, LoginSessionReading> {
+        ControlledValue::Uncontrolled(NodeValue::from(input.identity).view(config, |identity| {
+            let seat_text = match identity.virtual_terminal {
+                VirtualTerminal::Console(console) => format!("tty{console}"),
+                VirtualTerminal::NoConsole => identity.seat.clone(),
+            };
+            if seat_text.is_empty() {
+                Space::new().into()
+            } else {
+                panel_text(&config.theme.font, seat_text).into()
+            }
+        }))
     }
 }

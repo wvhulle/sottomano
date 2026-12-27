@@ -1,13 +1,15 @@
-use std::iter::once;
-
-use corredo::{
-    popovers::{MenuRow, MenuRowContent},
-    theming::text_color,
+use std::{
+    collections::BTreeMap,
+    convert::Infallible,
+    fmt::{self, Display, Formatter},
+    ops::Index,
 };
+
+use corredo::{popovers::ControlledValue, theming::text_color};
 use iced::{Element, Subscription, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    BusLink, CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
-    NodeStateMessage, NodeValue, PanelItem, PanelNode,
+    ChildEvent, ChildState, IndicatorNode, IndicatorState, Liveness, NodeAction, NodeValue,
+    Presence, SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -17,15 +19,13 @@ use sottomano_surfaces::{
         simple_icons::SimpleIcon,
     },
     hover_cards::{
-        hover_card_body::{
-            Caption, SectionBody, SectionContent, dictionary_table, shown_hover_card::HoverCard,
-        },
+        hover_card_body::{Caption, SectionBody, SectionContent, dictionary_table},
         latest_source_value::LatestSourceValue,
         value_cells::{LabeledValue, ValueCell},
     },
-    indicator_group_key::NodeName,
+    indicator_keys::login_session_indicators::LoginSessionIndicatorKey,
     localized_text::localized_time::LocalizedTimeFormat,
-    shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_text},
+    shell_theme::themed_text::panel_text,
 };
 use sottomano_system_readings::{
     Source,
@@ -33,11 +33,10 @@ use sottomano_system_readings::{
         GreeterProgram, LeaderName, SessionGreeter, SessionIdentity, SessionIdentitySource,
         SessionIdleness, SessionInfo, SessionInfoSource, SessionProcesses,
     },
-    system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
 use sottomano_toml_config::Config;
 
-pub(super) const LOGIN_NAME: &str = "Login";
+use super::{LoginSessionGroup, LoginSessionInput, LoginSessionReading};
 
 fn login_manager_section(identity: &SessionIdentity) -> SectionBody {
     SectionBody {
@@ -127,132 +126,151 @@ fn session_processes_section(session_processes: &SessionProcesses) -> SectionBod
     }
 }
 
-pub struct LoginRow {
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum LoginIndicatorSection {
+    LoginManager,
+    LoginScreen,
+    Session,
+    SessionProcesses,
+}
+
+pub struct LoginIndicator {
     pub session: LatestSourceValue<SessionInfoSource>,
-    pub state: IndicatorState,
-    pub system_bus: BusLink<SystemBus>,
+    pub sections: BTreeMap<LoginIndicatorSection, SectionNode<LoginIndicator>>,
 }
 
-#[derive(Debug, Clone)]
-pub enum LoginMessage {
-    Session(Box<Result<SessionInfo, <SessionInfoSource as Source>::SourceError>>),
-    State(NodeStateMessage),
-}
-
-impl From<NodeStateMessage> for LoginMessage {
-    fn from(message: NodeStateMessage) -> Self {
-        LoginMessage::State(message)
+impl Default for LoginIndicator {
+    fn default() -> Self {
+        Self {
+            session: LatestSourceValue::default(),
+            sections: BTreeMap::from([
+                (
+                    LoginIndicatorSection::LoginManager,
+                    SectionNode::<LoginIndicator>::listed(
+                        SessionIdentitySource::NAME,
+                        |_node, input, _config, _clock| {
+                            input.identity.section(login_manager_section)
+                        },
+                    ),
+                ),
+                (
+                    LoginIndicatorSection::LoginScreen,
+                    SectionNode::<LoginIndicator>::listed(
+                        "Login screen",
+                        |node, _input, _config, _clock| {
+                            node.session.titled_section("Login screen", |session| {
+                                session_greeter_section(&SessionGreeter::from(session))
+                            })
+                        },
+                    ),
+                ),
+                (
+                    LoginIndicatorSection::Session,
+                    SectionNode::<LoginIndicator>::listed(
+                        SessionInfoSource::NAME,
+                        |node, _input, _config, _clock| node.session.section(session_info_section),
+                    ),
+                ),
+                (
+                    LoginIndicatorSection::SessionProcesses,
+                    SectionNode::<LoginIndicator>::listed(
+                        "Session processes",
+                        |node, _input, _config, _clock| {
+                            node.session.titled_section("Session processes", |session| {
+                                session_processes_section(&SessionProcesses::from(session))
+                            })
+                        },
+                    ),
+                ),
+            ]),
+        }
     }
 }
 
-impl PanelNode for LoginRow {
-    type Message = LoginMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<SessionIdentitySource>;
-    type ParentState<'parent> = &'parent GroupState;
+impl Display for LoginIndicator {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        LoginSessionIndicatorKey::Login.fmt(formatter)
+    }
+}
 
-    fn view<'node>(
+impl Index<LoginIndicatorSection> for LoginIndicator {
+    type Output = SectionNode<LoginIndicator>;
+
+    fn index(&self, section: LoginIndicatorSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for LoginIndicator {
+    type ChildKey = LoginIndicatorSection;
+    type Child = SectionNode<LoginIndicator>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = LoginSessionInput<'parent>;
+    type Message = LoginSessionReading;
+
+    fn child_keys(&self) -> impl Iterator<Item = LoginIndicatorSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<LoginSessionGroup> for LoginIndicator {
+    fn presence(&self, input: LoginSessionInput<'_>) -> Presence {
+        input.identity_presence()
+    }
+
+    fn icon<'node>(
         &'node self,
+        _input: LoginSessionInput<'node>,
+        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, LoginMessage> {
-        fn value_view<'node>(
-            config: &'node Config,
-            session_identity: &'node LatestSourceValue<SessionIdentitySource>,
-        ) -> Element<'node, LoginMessage> {
-            NodeValue::from(session_identity).view(config, |identity| {
-                if identity.login_manager.is_empty() {
-                    Space::new().into()
-                } else {
-                    panel_text(&config.theme.font, identity.login_manager.clone()).into()
-                }
-            })
-        }
+    ) -> Element<'node, LoginSessionReading> {
+        IconGlyph::from(Phosphor::SignIn(Weight::Regular))
+            .view(config.theme.font.icon_size_px, text_color)
+    }
 
-        fn icon_view<'node>(config: &Config) -> Element<'node, LoginMessage> {
-            IconGlyph::from(Phosphor::SignIn(Weight::Regular))
-                .view(config.theme.font.icon_size_px, text_color)
-        }
-
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| icon_view(config))
-                    .value(value_view(config, from_parent))
-                    .toggles(self.state.toggles(config)),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(icon_view(config))
-                .value(value_view(config, from_parent))
-                .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => value_view(config, from_parent),
-        }
+    fn value<'node>(
+        &'node self,
+        input: LoginSessionInput<'node>,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> ControlledValue<'node, LoginSessionReading> {
+        ControlledValue::Uncontrolled(NodeValue::from(input.identity).view(config, |identity| {
+            if identity.login_manager.is_empty() {
+                Space::new().into()
+            } else {
+                panel_text(&config.theme.font, identity.login_manager.clone()).into()
+            }
+        }))
     }
 
     fn update(
         &mut self,
-        message: LoginMessage,
+        message: LoginSessionReading,
+        _input: LoginSessionInput<'_>,
+        _state: &mut ChildState,
         _config: &Config,
         clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<LoginMessage> {
-        match message {
-            LoginMessage::Session(delivery) => {
-                self.session.receive(*delivery, clock);
-                NodeAction::None
-            }
-            LoginMessage::State(message) => {
-                self.system_bus.adopt(&message);
-                self.state.update(message, parent_state)
-            }
+    ) -> NodeAction<ChildEvent<LoginSessionReading>> {
+        if let LoginSessionReading::Session(delivery) = message {
+            self.session.receive(*delivery, clock);
         }
+        NodeAction::None
     }
 
     fn subscription(
         &self,
+        input: LoginSessionInput<'_>,
+        liveness: Liveness,
         _config: &Config,
-        parent_state: Self::ParentState<'_>,
-    ) -> Subscription<LoginMessage> {
-        match self.state.liveness(parent_state) {
-            Liveness::Open => self
+    ) -> Subscription<LoginSessionReading> {
+        match liveness {
+            Liveness::Open => input
                 .system_bus
                 .subscription(|system_bus| source_subscription(SessionInfoSource { system_bus }))
-                .map(|delivery| LoginMessage::Session(Box::new(delivery))),
+                .map(|delivery| LoginSessionReading::Session(Box::new(delivery))),
             Liveness::Shown | Liveness::Closed => Subscription::none(),
         }
-    }
-}
-
-impl CardedNode for LoginRow {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(LOGIN_NAME)
-    }
-
-    fn hover_card<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        let session_identity = from_parent;
-        self.gestures(config, from_parent).hover_card(
-            once(session_identity.section(login_manager_section))
-                .chain(once(
-                    self.session
-                        .titled_section("Login screen", |session_value| {
-                            session_greeter_section(&SessionGreeter::from(session_value))
-                        }),
-                ))
-                .chain(once(self.session.section(session_info_section)))
-                .chain(once(self.session.titled_section(
-                    "Session processes",
-                    |session_value| {
-                        session_processes_section(&SessionProcesses::from(session_value))
-                    },
-                ))),
-        )
     }
 }

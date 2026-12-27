@@ -1,8 +1,18 @@
-use corredo::popovers::{MenuRow, MenuRowContent};
-use iced::{Element, widget::Space};
-use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, PanelItem,
-    PanelNode,
+use std::{
+    collections::BTreeMap,
+    convert::Infallible,
+    fmt::{self, Display, Formatter},
+    ops::Index,
+};
+
+use corredo::popovers::ControlledValue;
+use iced::Element;
+use sottomano_panel_nodes::{
+    group_indicators::node_tree::{
+        ChildEvent, ChildState, IndicatorNode, IndicatorState, NodeAction, Presence, SectionNode,
+        panel_node::PanelNode,
+    },
+    setting_indicators::SettingMessage,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -10,12 +20,10 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::hover_card_body::shown_hover_card::HoverCard,
-    indicator_group_key::NodeName,
+    indicator_keys::idle_pause_indicators::IdlePauseIndicatorKey,
     notification_toasts::ongoing_toast::moment_text,
     shell_theme::{
         engaged_looks::status_glyph,
-        menu_row_metrics::menu_metrics,
         status_look::{Activity, StatusLook},
         themed_text::panel_figures,
     },
@@ -26,9 +34,10 @@ use sottomano_system_readings::login_session_presence::{
 };
 use sottomano_toml_config::{Config, severity::Severity};
 
-use super::super::IdleChainState;
-
-pub(in super::super) const SCHEDULED_SHUTDOWN_NAME: &str = "Shutdown scheduled";
+use super::super::{
+    IdleChainState, IdlePauseGroups,
+    stage_sections::{StageSection, stage_sections},
+};
 
 const SCHEDULED_SHUTDOWN_LOOK: StatusLook = StatusLook {
     activity: Activity::On,
@@ -45,106 +54,114 @@ impl IdleChainState {
     }
 }
 
-pub struct ScheduledShutdownRow {
-    pub state: IndicatorState,
+fn scheduled_title(shutdown: &ScheduledShutdown) -> &'static str {
+    match shutdown.kind.as_str() {
+        "poweroff" | "dry-poweroff" => "Power off scheduled",
+        "reboot" | "dry-reboot" => "Reboot scheduled",
+        "halt" | "dry-halt" => "Halt scheduled",
+        _ => IdlePauseIndicatorKey::ScheduledShutdown.title(),
+    }
 }
 
-impl ScheduledShutdownRow {
-    fn shown_title(shutdown: &ScheduledShutdown) -> &'static str {
-        match shutdown.kind.as_str() {
-            "poweroff" | "dry-poweroff" => "Power off scheduled",
-            "reboot" | "dry-reboot" => "Reboot scheduled",
-            "halt" | "dry-halt" => "Halt scheduled",
-            _ => SCHEDULED_SHUTDOWN_NAME,
+pub struct ScheduledShutdownIndicator {
+    pub title: &'static str,
+    pub sections: BTreeMap<StageSection, SectionNode<ScheduledShutdownIndicator>>,
+}
+
+impl Default for ScheduledShutdownIndicator {
+    fn default() -> Self {
+        Self {
+            title: IdlePauseIndicatorKey::ScheduledShutdown.title(),
+            sections: stage_sections(IdleAction::PowerOff),
         }
     }
 }
 
-impl PanelNode for ScheduledShutdownRow {
-    type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent IdleChainState;
-    type ParentState<'parent> = &'parent GroupState;
+impl From<&ScheduledShutdownIndicator> for IdleAction {
+    fn from(_indicator: &ScheduledShutdownIndicator) -> Self {
+        IdleAction::PowerOff
+    }
+}
 
-    fn view<'node>(
+impl Display for ScheduledShutdownIndicator {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(self.title)
+    }
+}
+
+impl Index<StageSection> for ScheduledShutdownIndicator {
+    type Output = SectionNode<ScheduledShutdownIndicator>;
+
+    fn index(&self, section: StageSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for ScheduledShutdownIndicator {
+    type ChildKey = StageSection;
+    type Child = SectionNode<ScheduledShutdownIndicator>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = &'parent IdleChainState;
+    type Message = SettingMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = StageSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<IdlePauseGroups> for ScheduledShutdownIndicator {
+    fn presence(&self, input: &IdleChainState) -> Presence {
+        match input.scheduled_shutdown() {
+            Some(_) => Presence::Listed,
+            None => Presence::Unlisted,
+        }
+    }
+
+    fn icon<'node>(
         &'node self,
+        _input: &'node IdleChainState,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> Element<'node, SettingMessage> {
+        status_glyph(
+            IconGlyph::from(Phosphor::Clock(Weight::Regular)),
+            SCHEDULED_SHUTDOWN_LOOK,
+            config.theme.font.icon_size_px,
+        )
+    }
+
+    fn value<'node>(
+        &'node self,
+        input: &'node IdleChainState,
+        _state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, NodeStateMessage> {
-        fn value_view<'node>(
-            config: &Config,
-            chain_state: &IdleChainState,
-            clock: Clock,
-        ) -> Element<'node, NodeStateMessage> {
-            match chain_state
-                .scheduled_shutdown()
-                .map(|shutdown| shutdown.moment)
-            {
-                Some(ShutdownMoment::At(at)) => panel_figures(
+    ) -> ControlledValue<'node, SettingMessage> {
+        match input.scheduled_shutdown().map(|shutdown| shutdown.moment) {
+            Some(ShutdownMoment::At(at)) => ControlledValue::Uncontrolled(
+                panel_figures(
                     &config.theme.font,
                     moment_text(at, clock.utc(), config.calendar.locale),
                 )
                 .style(SCHEDULED_SHUTDOWN_LOOK.text_style())
                 .into(),
-                Some(ShutdownMoment::Unreported) | None => Space::new().into(),
-            }
-        }
-
-        fn icon_view<'node>(config: &Config, look: StatusLook) -> Element<'node, NodeStateMessage> {
-            status_glyph(
-                IconGlyph::from(Phosphor::Clock(Weight::Regular)),
-                look,
-                config.theme.font.icon_size_px,
-            )
-        }
-
-        let title = match from_parent.scheduled_shutdown() {
-            Some(shutdown) => Self::shown_title(shutdown),
-            None => SCHEDULED_SHUTDOWN_NAME,
-        };
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(title)
-                    .icon(move |engagement| {
-                        icon_view(config, SCHEDULED_SHUTDOWN_LOOK.engaged_as(engagement))
-                    })
-                    .value(value_view(config, from_parent, clock))
-                    .toggles(self.state.toggles(config)),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(icon_view(config, SCHEDULED_SHUTDOWN_LOOK))
-                .value(value_view(config, from_parent, clock))
-                .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => value_view(config, from_parent, clock),
+            ),
+            Some(ShutdownMoment::Unreported) | None => ControlledValue::Absent,
         }
     }
 
-    fn update(
+    fn reading_changed(
         &mut self,
-        message: NodeStateMessage,
+        input: &IdleChainState,
+        _state: &mut ChildState,
         _config: &Config,
         _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message, parent_state)
-    }
-}
-
-impl CardedNode for ScheduledShutdownRow {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(SCHEDULED_SHUTDOWN_NAME)
-    }
-
-    fn hover_card<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        self.gestures(config, from_parent)
-            .hover_card(from_parent.pause_sections(IdleAction::PowerOff, clock))
+    ) -> NodeAction<ChildEvent<SettingMessage>> {
+        self.title = input.scheduled_shutdown().map_or(
+            IdlePauseIndicatorKey::ScheduledShutdown.title(),
+            scheduled_title,
+        );
+        NodeAction::None
     }
 }

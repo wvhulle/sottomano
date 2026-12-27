@@ -1,11 +1,15 @@
-use corredo::{
-    popovers::{MenuRow, MenuRowContent},
-    theming::text_color,
+use std::{
+    collections::BTreeMap,
+    convert::Infallible,
+    fmt::{self, Display, Formatter},
+    ops::Index,
 };
+
+use corredo::{popovers::ControlledValue, theming::text_color};
 use iced::{Element, Subscription, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    BusLink, CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
-    NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
+    ChildEvent, ChildState, IndicatorNode, IndicatorState, Liveness, NodeAction, NodeValue,
+    Presence, SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -15,26 +19,23 @@ use sottomano_surfaces::{
         simple_icons::SimpleIcon,
     },
     hover_cards::{
-        hover_card_body::{
-            Caption, SectionBody, SectionContent, dictionary_table, shown_hover_card::HoverCard,
-        },
+        hover_card_body::{Caption, SectionBody, SectionContent, dictionary_table},
         latest_source_value::LatestSourceValue,
         value_cells::{LabeledValue, ValueCell},
         vendor_logo::{DistributionIds, VendorLogo},
     },
-    indicator_group_key::NodeName,
-    shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_text},
+    indicator_keys::login_session_indicators::LoginSessionIndicatorKey,
+    shell_theme::themed_text::panel_text,
 };
 use sottomano_system_readings::{
     Source,
     host_machine_identity::hostname1_os_identity::{
         Chassis, OperatingSystemIdentity, OperatingSystemIdentitySource,
     },
-    system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
 use sottomano_toml_config::Config;
 
-pub(super) const KERNEL_NAME: &str = "Kernel";
+use super::{LoginSessionGroup, LoginSessionInput, LoginSessionReading};
 
 fn kernel_section(system: &OperatingSystemIdentity) -> SectionBody {
     SectionBody {
@@ -69,134 +70,128 @@ fn kernel_section(system: &OperatingSystemIdentity) -> SectionBody {
     }
 }
 
-pub struct KernelRow {
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum KernelIndicatorSection {
+    OperatingSystem,
+}
+
+pub struct KernelIndicator {
     pub system: LatestSourceValue<OperatingSystemIdentitySource>,
-    pub state: IndicatorState,
-    pub system_bus: BusLink<SystemBus>,
+    pub sections: BTreeMap<KernelIndicatorSection, SectionNode<KernelIndicator>>,
 }
 
-#[derive(Debug, Clone)]
-pub enum KernelMessage {
-    System(Result<OperatingSystemIdentity, <OperatingSystemIdentitySource as Source>::SourceError>),
-    State(NodeStateMessage),
-}
-
-impl From<NodeStateMessage> for KernelMessage {
-    fn from(message: NodeStateMessage) -> Self {
-        KernelMessage::State(message)
+impl Default for KernelIndicator {
+    fn default() -> Self {
+        Self {
+            system: LatestSourceValue::default(),
+            sections: BTreeMap::from([(
+                KernelIndicatorSection::OperatingSystem,
+                SectionNode::<KernelIndicator>::listed(
+                    OperatingSystemIdentitySource::NAME,
+                    |node, _input, _config, _clock| node.system.section(kernel_section),
+                ),
+            )]),
+        }
     }
 }
 
-impl KernelRow {
-    #[must_use]
-    pub fn presence(&self) -> Presence {
+impl Display for KernelIndicator {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        LoginSessionIndicatorKey::Kernel.fmt(formatter)
+    }
+}
+
+impl Index<KernelIndicatorSection> for KernelIndicator {
+    type Output = SectionNode<KernelIndicator>;
+
+    fn index(&self, section: KernelIndicatorSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for KernelIndicator {
+    type ChildKey = KernelIndicatorSection;
+    type Child = SectionNode<KernelIndicator>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = LoginSessionInput<'parent>;
+    type Message = LoginSessionReading;
+
+    fn child_keys(&self) -> impl Iterator<Item = KernelIndicatorSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<LoginSessionGroup> for KernelIndicator {
+    fn presence(&self, _input: LoginSessionInput<'_>) -> Presence {
         match self.system.get() {
             Some(_) => Presence::Listed,
             None => Presence::Unlisted,
         }
     }
 
-    pub fn icon_view<'node>(&self, config: &Config) -> Element<'node, KernelMessage> {
+    fn icon<'node>(
+        &'node self,
+        _input: LoginSessionInput<'node>,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> Element<'node, LoginSessionReading> {
+        let penguin = IconGlyph::from(Phosphor::LinuxLogo(Weight::Regular));
         let glyph = match self.system.get() {
             Some(system) => DistributionIds {
                 distribution_names: &system.distribution_ids,
             }
             .vendor_logo()
-            .glyph_or(IconGlyph::from(Phosphor::LinuxLogo(Weight::Regular))),
-            None => IconGlyph::from(Phosphor::LinuxLogo(Weight::Regular)),
+            .glyph_or(penguin),
+            None => penguin,
         };
         glyph.view(config.theme.font.icon_size_px, text_color)
     }
 
-    #[must_use]
-    pub fn value_view<'node>(&'node self, config: &'node Config) -> Element<'node, KernelMessage> {
-        NodeValue::from(&self.system).view(config, |system| {
+    fn value<'node>(
+        &'node self,
+        _input: LoginSessionInput<'node>,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> ControlledValue<'node, LoginSessionReading> {
+        ControlledValue::Uncontrolled(NodeValue::from(&self.system).view(config, |system| {
             if system.kernel.is_empty() {
                 Space::new().into()
             } else {
                 panel_text(&config.theme.font, system.kernel.clone()).into()
             }
-        })
-    }
-}
-
-impl PanelNode for KernelRow {
-    type Message = KernelMessage;
-    type FromParent<'parent> = ();
-    type ParentState<'parent> = &'parent GroupState;
-
-    fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        placement: DrawPlacement,
-        _from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, KernelMessage> {
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config))
-                    .value(self.value_view(config))
-                    .toggles(self.state.toggles(config)),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config))
-                .value(self.value_view(config))
-                .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => self.value_view(config),
-        }
+        }))
     }
 
     fn update(
         &mut self,
-        message: KernelMessage,
+        message: LoginSessionReading,
+        _input: LoginSessionInput<'_>,
+        _state: &mut ChildState,
         _config: &Config,
         clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<KernelMessage> {
-        match message {
-            KernelMessage::System(delivery) => {
-                self.system.receive(delivery, clock);
-                NodeAction::None
-            }
-            KernelMessage::State(message) => {
-                self.system_bus.adopt(&message);
-                self.state.update(message, parent_state)
-            }
+    ) -> NodeAction<ChildEvent<LoginSessionReading>> {
+        if let LoginSessionReading::System(delivery) = message {
+            self.system.receive(delivery, clock);
         }
+        NodeAction::None
     }
 
     fn subscription(
         &self,
+        input: LoginSessionInput<'_>,
+        liveness: Liveness,
         _config: &Config,
-        parent_state: Self::ParentState<'_>,
-    ) -> Subscription<KernelMessage> {
-        match self.state.liveness(parent_state) {
+    ) -> Subscription<LoginSessionReading> {
+        match liveness {
             Liveness::Closed => Subscription::none(),
-            Liveness::Open | Liveness::Shown => self
+            Liveness::Open | Liveness::Shown => input
                 .system_bus
                 .subscription(|system_bus| {
                     source_subscription(OperatingSystemIdentitySource { system_bus })
                 })
-                .map(KernelMessage::System),
+                .map(LoginSessionReading::System),
         }
-    }
-}
-
-impl CardedNode for KernelRow {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(KERNEL_NAME)
-    }
-
-    fn hover_card<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        let sections = { self.system.section(kernel_section) };
-        self.gestures(config, from_parent).hover_card([sections])
     }
 }

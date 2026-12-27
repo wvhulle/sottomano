@@ -5,7 +5,7 @@ use sottomano_bottom_end_zone::{
     BottomEndMessage,
     session_menu::{
         idle_pause_groups::IdlePauseMessage,
-        login_session_group::{LoginSessionMessage, compositor::CompositorMessage},
+        login_session_group::{LoginSessionMessage, LoginSessionReading},
         menu_routing::SessionMenuMessage,
     },
 };
@@ -24,9 +24,15 @@ use sottomano_panel_menus::{
     indicator_group_interaction::IndicatorGroupInteraction,
     panel_menus::menu_routing::PanelMenusMessage,
 };
-use sottomano_panel_nodes::group_menus::group_menu_state::GroupMenuTopic;
-use sottomano_surfaces::workspace_switcher::{
-    captured_window_images::workspace_window_capture, switcher_state::WorkspaceSwitcherMessage,
+use sottomano_panel_nodes::{
+    group_indicators::node_tree::{ChildEvent, KeyedChildEvent},
+    group_menus::group_menu_state::GroupMenuTopic,
+};
+use sottomano_surfaces::{
+    indicator_keys::login_session_indicators::LoginSessionIndicatorKey,
+    workspace_switcher::{
+        captured_window_images::workspace_window_capture, switcher_state::WorkspaceSwitcherMessage,
+    },
 };
 use sottomano_system_ids::ProcessId;
 use sottomano_system_readings::{
@@ -241,7 +247,10 @@ pub(crate) fn reported_compositor_version(compositor: &impl CompositorBackend) -
     Task::future(compositor.compositor_version()).then(|reported_version| match reported_version {
         Some(version) => Task::done(Message::PanelMenus(PanelMenusMessage::BottomEnd(
             BottomEndMessage::Session(SessionMenuMessage::LoginSession(
-                LoginSessionMessage::Compositor(CompositorMessage::VersionReported(version)),
+                LoginSessionMessage::Indicator(KeyedChildEvent {
+                    key: LoginSessionIndicatorKey::Compositor,
+                    event: ChildEvent::Node(LoginSessionReading::CompositorVersion(version)),
+                }),
             )),
         ))),
         None => Task::none(),

@@ -1,7 +1,13 @@
-use std::{borrow::Cow, iter::once};
+use std::{
+    collections::BTreeMap,
+    convert::Infallible,
+    fmt::{self, Display, Formatter},
+    ops::Index,
+};
 
 use corredo::{
-    popovers::{MenuRow, MenuRowContent},
+    popovers::ControlledValue,
+    press_actions::{MouseGesture, PressAction},
     theming::text_color,
 };
 use iced::{
@@ -15,8 +21,10 @@ use sottomano_panel_nodes::{
     group_indicators::{
         group_notices::{ActionableShellNotice, ShellNotice},
         node_tree::{
-            CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction,
-            NodeGesture, NodeGestures, NodeStateMessage, NodeValue, PanelItem, PanelNode,
+            ChildEvent, ChildState, GestureResponse, IndicatorNode, IndicatorState, Liveness,
+            NodeAction, NodeGestures, NodeValue, PressStates, SectionNode,
+            panel_node::PanelNode,
+            press_states::{PressNode, PressOffer},
         },
     },
     group_menus::group_menu_state::GroupMenuMessage,
@@ -28,15 +36,13 @@ use sottomano_surfaces::{
         clock::Clock,
     },
     hover_cards::{
-        MouseGesture,
-        hover_card_body::{
-            Caption, SectionBody, SectionContent, dictionary_table, shown_hover_card::HoverCard,
-        },
+        hover_card_body::{Caption, SectionBody, SectionContent, dictionary_table},
         latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
-    indicator_group_key::{IndicatorGroupFamily, NodeName},
-    shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_text},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
+    indicator_keys::clipboard_indicators::ClipboardIndicatorKey,
+    shell_theme::themed_text::panel_text,
 };
 use sottomano_system_commands::desktop_windows_apps::{
     clipboard_share_command::share_copied_text,
@@ -51,17 +57,26 @@ use sottomano_system_readings::{
 };
 use sottomano_toml_config::{Config, notification_categories::NotificationCategory};
 
-use super::copied_content_preview::{
-    CopiedContentKind, PREVIEW_WIDTH_PX, copied_content_preview, copy_toast_actions,
-    copy_toast_body, text_block, type_actions,
+use super::{
+    ClipboardGroup,
+    copied_content_preview::{
+        CopiedContentKind, PREVIEW_WIDTH_PX, copied_content_preview, copy_toast_actions,
+        copy_toast_body, text_block, type_actions,
+    },
 };
 
-pub(super) const CURRENT_CLIPBOARD_NAME: &str = "Current";
 const COPY_TOAST_SUMMARY: &str = "Copied";
+const CLIPBOARD_TITLE: &str = "Clipboard";
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum CurrentClipboardSection {
+    Contents,
+}
 
 pub struct CurrentClipboard {
     pub selection: LatestSourceValue<ClipboardSelectionWatchSource>,
-    pub state: IndicatorState,
+    pub sections: BTreeMap<CurrentClipboardSection, SectionNode<CurrentClipboard>>,
+    pub press_states: PressStates<CurrentClipboard, ()>,
 }
 
 #[derive(Debug, Clone)]
@@ -73,12 +88,36 @@ pub enum CurrentClipboardMessage {
     Search(String),
     SearchLaunchResolved(Result<ProgramLaunch, DefaultBrowserSearchError>),
     Share(Vec<String>),
-    State(NodeStateMessage),
 }
 
-impl From<NodeStateMessage> for CurrentClipboardMessage {
-    fn from(message: NodeStateMessage) -> Self {
-        CurrentClipboardMessage::State(message)
+impl Default for CurrentClipboard {
+    fn default() -> Self {
+        Self {
+            selection: LatestSourceValue::default(),
+            sections: BTreeMap::from([(
+                CurrentClipboardSection::Contents,
+                SectionNode::<CurrentClipboard>::listed(
+                    CLIPBOARD_TITLE,
+                    |node, (), _config, _clock| {
+                        node.selection
+                            .titled_section(CLIPBOARD_TITLE, clipboard_section)
+                    },
+                ),
+            )]),
+            press_states: PressStates {
+                current: |_node, ()| PressOffer::Offered(()),
+                presses: BTreeMap::from([(
+                    (),
+                    vec![PressNode {
+                        gesture: MouseGesture::LeftClick,
+                        does: "Show the copy toast",
+                        respond: |_node, (), (), _config| {
+                            GestureResponse::Sends(CurrentClipboardMessage::ShowCopyToast)
+                        },
+                    }],
+                )]),
+            },
+        }
     }
 }
 
@@ -146,11 +185,7 @@ impl CurrentClipboard {
         }
     }
 
-    fn copy_toast(
-        &self,
-        config: &Config,
-        group_state: &GroupState,
-    ) -> NodeAction<CurrentClipboardMessage> {
+    fn copy_toast(&self, config: &Config) -> NodeAction<CurrentClipboardMessage> {
         let Some(watched) = self.selection.get() else {
             return NodeAction::None;
         };
@@ -161,7 +196,9 @@ impl CurrentClipboard {
                 content_kind(watched).glyph(),
                 COPY_TOAST_SUMMARY,
                 NotificationCategory::Unspecified,
-                GroupMenuMessage::expand_group(group_state.key.clone()),
+                GroupMenuMessage::expand_group(IndicatorGroupKey::sole(
+                    IndicatorGroupFamily::Clipboard,
+                )),
             )
         };
         match watched {
@@ -187,91 +224,12 @@ impl CurrentClipboard {
             }
         }
     }
-}
 
-impl PanelNode for CurrentClipboard {
-    type Message = CurrentClipboardMessage;
-    type FromParent<'parent> = ();
-    type ParentState<'parent> = &'parent GroupState;
-
-    fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        placement: DrawPlacement,
-        _from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, CurrentClipboardMessage> {
-        fn value_view<'node>(
-            config: &'node Config,
-            selection: &'node LatestSourceValue<ClipboardSelectionWatchSource>,
-        ) -> Element<'node, CurrentClipboardMessage> {
-            NodeValue::from(selection).view(config, |watched| match watched {
-                WatchedSelection::Copied(copied) => container(
-                    panel_text(&config.theme.font, copied_content_preview(copied).headline)
-                        .wrapping(Wrapping::None),
-                )
-                .max_width(PREVIEW_WIDTH_PX)
-                .clip(true)
-                .into(),
-                WatchedSelection::Secret(CopiedSecret::Text(secret)) => container(
-                    panel_text(&config.theme.font, secret.masked()).wrapping(Wrapping::None),
-                )
-                .max_width(PREVIEW_WIDTH_PX)
-                .clip(true)
-                .into(),
-                WatchedSelection::Empty | WatchedSelection::Secret(CopiedSecret::NotText) => {
-                    Space::new().into()
-                }
-            })
-        }
-
-        fn icon_view<'node>(
-            config: &Config,
-            selection: &LatestSourceValue<ClipboardSelectionWatchSource>,
-        ) -> Element<'node, CurrentClipboardMessage> {
-            selection
-                .get()
-                .map_or(CopiedContentKind::OtherFormats, content_kind)
-                .glyph()
-                .view(config.theme.font.icon_size_px, text_color)
-        }
-
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| icon_view(config, &self.selection))
-                    .value(value_view(config, &self.selection))
-                    .toggles(self.state.toggles(config)),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(icon_view(config, &self.selection))
-                .value(value_view(config, &self.selection))
-                .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => value_view(config, &self.selection),
-        }
-    }
-
-    fn gestures<'node>(
-        &'node self,
-        _config: &'node Config,
-        _from_parent: Self::FromParent<'node>,
-    ) -> NodeGestures<'node, CurrentClipboardMessage> {
-        NodeGestures {
-            gestures: vec![NodeGesture {
-                gesture: MouseGesture::LeftClick,
-                does: Cow::Borrowed("Show the copy toast"),
-                response: GestureResponse::Sends(CurrentClipboardMessage::ShowCopyToast),
-            }],
-        }
-    }
-
-    fn update(
+    fn handled(
         &mut self,
         message: CurrentClipboardMessage,
         config: &Config,
         clock: Clock,
-        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<CurrentClipboardMessage> {
         match message {
             CurrentClipboardMessage::Watched(delivery) => {
@@ -282,12 +240,12 @@ impl PanelNode for CurrentClipboard {
                     );
                 self.selection.receive(delivery, clock);
                 if announced_copy {
-                    self.copy_toast(config, parent_state)
+                    self.copy_toast(config)
                 } else {
                     NodeAction::None
                 }
             }
-            CurrentClipboardMessage::ShowCopyToast => self.copy_toast(config, parent_state),
+            CurrentClipboardMessage::ShowCopyToast => self.copy_toast(config),
             CurrentClipboardMessage::TypeCopiedText => {
                 let Some(typed_text) = self.typed_text() else {
                     return NodeAction::None;
@@ -320,34 +278,112 @@ impl PanelNode for CurrentClipboard {
                     share_copied_text(command, copied_text.to_owned()),
                 ))
             }
-            CurrentClipboardMessage::State(message) => self.state.update(message, parent_state),
         }
+    }
+}
+
+impl Display for CurrentClipboard {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        ClipboardIndicatorKey::CurrentClipboard.fmt(formatter)
+    }
+}
+
+impl Index<CurrentClipboardSection> for CurrentClipboard {
+    type Output = SectionNode<CurrentClipboard>;
+
+    fn index(&self, section: CurrentClipboardSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for CurrentClipboard {
+    type ChildKey = CurrentClipboardSection;
+    type Child = SectionNode<CurrentClipboard>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = ();
+    type Message = CurrentClipboardMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = CurrentClipboardSection> {
+        self.sections.keys().copied()
+    }
+}
+
+fn clipped_text<'node>(
+    shown_text: String,
+    config: &Config,
+) -> Element<'node, CurrentClipboardMessage> {
+    container(panel_text(&config.theme.font, shown_text).wrapping(Wrapping::None))
+        .max_width(PREVIEW_WIDTH_PX)
+        .clip(true)
+        .into()
+}
+
+impl IndicatorNode<ClipboardGroup> for CurrentClipboard {
+    fn icon<'node>(
+        &'node self,
+        _input: (),
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> Element<'node, CurrentClipboardMessage> {
+        self.selection
+            .get()
+            .map_or(CopiedContentKind::OtherFormats, content_kind)
+            .glyph()
+            .view(config.theme.font.icon_size_px, text_color)
+    }
+
+    fn value<'node>(
+        &'node self,
+        _input: (),
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> ControlledValue<'node, CurrentClipboardMessage> {
+        ControlledValue::Uncontrolled(NodeValue::from(&self.selection).view(config, |watched| {
+            match watched {
+                WatchedSelection::Copied(copied) => {
+                    clipped_text(copied_content_preview(copied).headline, config)
+                }
+                WatchedSelection::Secret(CopiedSecret::Text(secret)) => {
+                    clipped_text(secret.masked(), config)
+                }
+                WatchedSelection::Empty | WatchedSelection::Secret(CopiedSecret::NotText) => {
+                    Space::new().into()
+                }
+            }
+        }))
+    }
+
+    fn gestures<'node>(
+        &'node self,
+        input: (),
+        config: &'node Config,
+    ) -> NodeGestures<'node, CurrentClipboardMessage> {
+        self.press_states.offered(self, input, config)
+    }
+
+    fn press_actions(&self) -> Vec<PressAction> {
+        self.press_states.press_actions()
+    }
+
+    fn update(
+        &mut self,
+        message: CurrentClipboardMessage,
+        _input: (),
+        _state: &mut ChildState,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<ChildEvent<CurrentClipboardMessage>> {
+        self.handled(message, config, clock).map(ChildEvent::Node)
     }
 
     fn subscription(
         &self,
+        _input: (),
+        _liveness: Liveness,
         _config: &Config,
-        _parent_state: Self::ParentState<'_>,
     ) -> Subscription<CurrentClipboardMessage> {
         source_subscription(ClipboardSelectionWatchSource).map(CurrentClipboardMessage::Watched)
-    }
-}
-
-impl CardedNode for CurrentClipboard {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(CURRENT_CLIPBOARD_NAME)
-    }
-
-    fn hover_card<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        self.gestures(config, from_parent).hover_card(once(
-            self.selection
-                .titled_section("Clipboard", clipboard_section),
-        ))
     }
 }
