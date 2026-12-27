@@ -44,6 +44,9 @@ Panels declare what they contain: a menu or group never says where it sits.
 - Widget state lives in its widget and routes through its group's action type —
   no application-level carve-outs, no shadow copies of a cell's state.
 - Names describe structure, not appearance.
+- Animated content is built inside the transition widget from a value the
+  view already has. Only a container widget whose motion follows layout or
+  pointer input animates on its own, and it lives in the widget library.
 - `README.md` holds the pitch, a short tour linking to `docs/guide/` and
   pointers into `docs/`. It is also the first page of the documentation site,
   so its links and images use absolute URLs. Installation, configuration, development and the full

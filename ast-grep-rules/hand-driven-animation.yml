@@ -1,0 +1,19 @@
+id: hand-driven-animation
+language: rust
+severity: error
+message: An animation is driven by hand outside the transition widget.
+note: Build the animated content inside `corredo::transitions::transition`, or implement its `Program` for the animation state. A container widget whose motion follows layout or pointer input belongs in corredo.
+files:
+  - surfaces/src/**/*.rs
+  - panel-nodes/src/**/*.rs
+  - panel-menus/src/**/*.rs
+  - zones/**/src/**/*.rs
+  - sottomano/src/**/*.rs
+rule:
+  any:
+    - pattern: $ANIMATION.go_mut($$$)
+    - pattern: $ANIMATION.go($TARGET, $INSTANT)
+  not:
+    inside:
+      pattern: impl Program for $PROGRAM { $$$ }
+      stopBy: end

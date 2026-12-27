@@ -1,7 +1,7 @@
 mod card_slot_tracking;
 
 use corredo::{
-    transitions::MotionState,
+    transitions::{KeyedPointDrifts, MotionState},
     width_layout::{ChildView, ChildViewMut},
 };
 use iced::{
@@ -20,7 +20,7 @@ use iced::{
 use sottomano_shell_themes::layer_appearance::LayerAppearance;
 use sottomano_toml_config::Config;
 
-use self::card_slot_tracking::{ChildOrder, Drifts};
+use self::card_slot_tracking::ChildOrder;
 use super::{
     toast_anchor_geometry,
     toast_anchor_geometry::ToastAnchorSpacing,
@@ -93,7 +93,7 @@ pub struct WindowAnchoredToasts<'view> {
 #[derive(Default)]
 struct FieldState {
     order: ChildOrder,
-    drift: Drifts,
+    drift: KeyedPointDrifts<ToastId>,
     last_redraw: LastRedraw,
     published_cards: Vec<Rectangle>,
 }

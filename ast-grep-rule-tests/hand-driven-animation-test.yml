@@ -1,0 +1,8 @@
+id: hand-driven-animation
+valid:
+  - "fn revealed(named: Named) -> Element { transition(named, move || eased_animation(named, duration), view).into() }"
+  - "impl Program for ToastReveal { type Value = ToastPresence; fn go(&mut self, presence: ToastPresence, now: Instant) { self.slot = Animation::new(true).go(false, now); } }"
+  - "impl Program for SpanTravel { type Value = Span; fn go(&mut self, span: Span, now: Instant) { self.start.go_mut(span.start, now); } }"
+invalid:
+  - "impl Drift { fn advance(&mut self, frame: Instant) { self.x.go_mut(self.target.x, frame); } }"
+  - "fn opening(duration: Duration, now: Instant) -> Animation<bool> { eased_animation(false, duration).go(true, now) }"
