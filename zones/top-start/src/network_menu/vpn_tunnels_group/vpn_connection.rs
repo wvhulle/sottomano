@@ -126,12 +126,12 @@ pub enum VpnConnectionRowSection {
 
 pub fn vpn_connection_indicator(
     connection: VpnConnection,
-) -> IndexedIndicator<VpnConnectionRow, VpnConnectionRowSection, SwitchPosition, VpnTunnelsGroup> {
+) -> IndexedIndicator<VpnConnectionRow, VpnConnectionRowSection, SwitchPosition> {
     IndexedIndicator {
         node: VpnConnectionRow { connection },
         sections: BTreeMap::from([(
             VpnConnectionRowSection::Connection,
-            SectionNode::<VpnConnectionRow, VpnTunnelsGroup>::listed(
+            SectionNode::<VpnConnectionRow>::listed(
                 NetworkManagerVpnsSource::NAME,
                 |node, input, _config, _clock| {
                     input
@@ -140,7 +140,7 @@ pub fn vpn_connection_indicator(
                 },
             ),
         )]),
-        press_states: PressStates::switched(
+        press_states: PressStates::<VpnConnectionRow, SwitchPosition>::switched(
             |node, _input| PressOffer::Offered(SwitchPosition::from(&node.connection.switch())),
             SwitchPressTexts {
                 turns_on: "connect the VPN",
@@ -160,7 +160,9 @@ impl Display for VpnConnectionRow {
     }
 }
 
-impl IndicatorNode<VpnTunnelsGroup> for VpnConnectionRow {
+impl IndicatorNode for VpnConnectionRow {
+    type Group = VpnTunnelsGroup;
+
     fn icon<'node>(
         &'node self,
         _input: VpnTunnelsInput<'node>,

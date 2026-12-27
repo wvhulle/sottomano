@@ -124,7 +124,7 @@ pub enum OutsideTemperatureSection {
 
 #[must_use]
 pub fn outside_temperature_indicator()
--> IndexedIndicator<OutsideTemperature, OutsideTemperatureSection, (), WeatherGroup> {
+-> IndexedIndicator<OutsideTemperature, OutsideTemperatureSection, ()> {
     IndexedIndicator {
         node: OutsideTemperature {
             temperature: LatestSourceValue::default(),
@@ -132,14 +132,14 @@ pub fn outside_temperature_indicator()
         sections: BTreeMap::from([
             (
                 OutsideTemperatureSection::Current,
-                SectionNode::<OutsideTemperature, WeatherGroup>::listed(
+                SectionNode::<OutsideTemperature>::listed(
                     OutdoorTemperatureSource::NAME,
                     |node, _input, _config, _clock| node.temperature.section(temperature_section),
                 ),
             ),
             (
                 OutsideTemperatureSection::Hourly,
-                SectionNode::<OutsideTemperature, WeatherGroup>::listed(
+                SectionNode::<OutsideTemperature>::listed(
                     HOURLY_TEMPERATURE_TITLE,
                     |node, _input, _config, _clock| {
                         node.temperature
@@ -160,7 +160,9 @@ impl Display for OutsideTemperature {
     }
 }
 
-impl IndicatorNode<WeatherGroup> for OutsideTemperature {
+impl IndicatorNode for OutsideTemperature {
+    type Group = WeatherGroup;
+
     fn presence(&self, input: WeatherInput<'_>) -> Presence {
         presence_once_located(input, Presence::Listed)
     }

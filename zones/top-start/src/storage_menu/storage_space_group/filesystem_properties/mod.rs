@@ -231,12 +231,12 @@ pub enum MountedPropertySection {
 
 pub fn filesystem_property_indicator(
     property: FilesystemProperty,
-) -> IndexedIndicator<MountedProperty, MountedPropertySection, (), FilesystemCard> {
+) -> IndexedIndicator<MountedProperty, MountedPropertySection, ()> {
     IndexedIndicator {
         node: MountedProperty { property },
         sections: BTreeMap::from([(
             MountedPropertySection::Property,
-            SectionNode::<MountedProperty, FilesystemCard>::listed(
+            SectionNode::<MountedProperty>::listed(
                 FilesystemUsageSource::NAME,
                 |node, input, _config, _clock| {
                     input.usage.section(|usage| match node.property.row(usage) {
@@ -261,7 +261,9 @@ impl Display for MountedProperty {
     }
 }
 
-impl IndicatorNode<FilesystemCard> for MountedProperty {
+impl IndicatorNode for MountedProperty {
+    type Group = FilesystemCard;
+
     fn presence(&self, input: FilesystemInput<'_>) -> Presence {
         match input.usage.get().and_then(|usage| self.property.row(usage)) {
             Some(_) => Presence::Listed,

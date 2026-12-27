@@ -117,12 +117,12 @@ pub enum BcachefsMemberSection {
 
 pub fn bcachefs_member_indicator(
     partition: String,
-) -> IndexedIndicator<BcachefsMember, BcachefsMemberSection, (), DiskDriveCard> {
+) -> IndexedIndicator<BcachefsMember, BcachefsMemberSection, ()> {
     IndexedIndicator {
         node: BcachefsMember { partition },
         sections: BTreeMap::from([(
             BcachefsMemberSection::Member,
-            SectionNode::<BcachefsMember, DiskDriveCard>::listed(
+            SectionNode::<BcachefsMember>::listed(
                 DiskSpaceOccupancySource::NAME,
                 |node, input, _config, _clock| {
                     input
@@ -169,7 +169,9 @@ impl BcachefsMember {
     }
 }
 
-impl IndicatorNode<DiskDriveCard> for BcachefsMember {
+impl IndicatorNode for BcachefsMember {
+    type Group = DiskDriveCard;
+
     fn icon<'node>(
         &'node self,
         input: DriveInput<'node>,

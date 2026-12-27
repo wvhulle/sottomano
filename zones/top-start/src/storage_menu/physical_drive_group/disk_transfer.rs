@@ -80,12 +80,12 @@ pub enum DiskTransferSection {
 
 pub fn disk_transfer_indicator(
     direction: DiskTransferDirection,
-) -> IndexedIndicator<DiskTransferRate, DiskTransferSection, (), DiskDriveCard> {
+) -> IndexedIndicator<DiskTransferRate, DiskTransferSection, ()> {
     IndexedIndicator {
         node: DiskTransferRate { direction },
         sections: BTreeMap::from([(
             DiskTransferSection::Transfer,
-            SectionNode::<DiskTransferRate, DiskDriveCard>::listed(
+            SectionNode::<DiskTransferRate>::listed(
                 DiskActivitySource::NAME,
                 |node, input, _config, _clock| {
                     input
@@ -127,7 +127,9 @@ impl DiskTransferRate {
     }
 }
 
-impl IndicatorNode<DiskDriveCard> for DiskTransferRate {
+impl IndicatorNode for DiskTransferRate {
+    type Group = DiskDriveCard;
+
     fn icon<'node>(
         &'node self,
         input: DriveInput<'node>,

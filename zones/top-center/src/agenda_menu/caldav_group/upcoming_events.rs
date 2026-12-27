@@ -261,14 +261,13 @@ pub enum UpcomingEventsSection {
 }
 
 #[must_use]
-pub fn upcoming_events_indicator()
--> IndexedIndicator<UpcomingEvents, UpcomingEventsSection, (), CaldavGroup> {
+pub fn upcoming_events_indicator() -> IndexedIndicator<UpcomingEvents, UpcomingEventsSection, ()> {
     IndexedIndicator {
         node: UpcomingEvents,
         sections: BTreeMap::from([
             (
                 UpcomingEventsSection::Events,
-                SectionNode::<UpcomingEvents, CaldavGroup>::listed(
+                SectionNode::<UpcomingEvents>::listed(
                     UpcomingEventListSource::NAME,
                     |_node, input, config, clock| {
                         input.events.section(|events| {
@@ -283,7 +282,7 @@ pub fn upcoming_events_indicator()
             ),
             (
                 UpcomingEventsSection::CalendarApp,
-                SectionNode::<UpcomingEvents, CaldavGroup>::listed(
+                SectionNode::<UpcomingEvents>::listed(
                     "Calendar app",
                     |_node, input, _config, _clock| {
                         input
@@ -303,7 +302,9 @@ impl Display for UpcomingEvents {
     }
 }
 
-impl IndicatorNode<CaldavGroup> for UpcomingEvents {
+impl IndicatorNode for UpcomingEvents {
+    type Group = CaldavGroup;
+
     fn presence(&self, input: CaldavInput<'_>) -> Presence {
         match NodeValue::from(input.events) {
             NodeValue::Missing(cause) => match input.configured {

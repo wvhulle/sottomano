@@ -40,13 +40,13 @@ pub enum PortAddressSection {
 
 pub fn port_address_indicator(
     family: AddressFamily,
-) -> IndexedIndicator<PortAddress, PortAddressSection, (), EthernetPortGroup> {
+) -> IndexedIndicator<PortAddress, PortAddressSection, ()> {
     IndexedIndicator {
         node: PortAddress { family },
         sections: BTreeMap::from([
             (
                 PortAddressSection::Address,
-                SectionNode::<PortAddress, EthernetPortGroup>::listed(
+                SectionNode::<PortAddress>::listed(
                     EthernetDetailsSource::NAME,
                     |node, input, _config, _clock| {
                         input.port_detail_section(|details| {
@@ -63,7 +63,7 @@ pub fn port_address_indicator(
             ),
             (
                 PortAddressSection::Router,
-                SectionNode::<PortAddress, EthernetPortGroup>::listed(
+                SectionNode::<PortAddress>::listed(
                     GatewayLatenciesSource::NAME,
                     |node, input, config, _clock| {
                         input.gateways.gateway_latencies.section(|latencies| {
@@ -88,7 +88,9 @@ impl Display for PortAddress {
     }
 }
 
-impl IndicatorNode<EthernetPortGroup> for PortAddress {
+impl IndicatorNode for PortAddress {
+    type Group = EthernetPortGroup;
+
     fn presence(&self, input: EthernetPortInput<'_>) -> Presence {
         match input.port.link_state {
             LinkPhase::Up => Presence::Listed,

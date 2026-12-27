@@ -29,11 +29,11 @@ pub enum AlertSoundSwitchSection {}
 
 #[must_use]
 pub fn alert_sound_indicator()
--> IndexedIndicator<AlertSoundSwitch, AlertSoundSwitchSection, SwitchPosition, NotificationGroup> {
+-> IndexedIndicator<AlertSoundSwitch, AlertSoundSwitchSection, SwitchPosition> {
     IndexedIndicator {
         node: AlertSoundSwitch,
         sections: BTreeMap::from([]),
-        press_states: PressStates::switched(
+        press_states: PressStates::<AlertSoundSwitch, SwitchPosition>::switched(
             |_node, input| PressOffer::Offered(SwitchPosition::from(input.alert_sound)),
             SwitchPressTexts {
                 turns_on: "play a sound with each notification",
@@ -53,7 +53,9 @@ impl Display for AlertSoundSwitch {
     }
 }
 
-impl IndicatorNode<NotificationGroup> for AlertSoundSwitch {
+impl IndicatorNode for AlertSoundSwitch {
+    type Group = NotificationGroup;
+
     fn icon<'node>(
         &'node self,
         input: NotificationInput<'node>,

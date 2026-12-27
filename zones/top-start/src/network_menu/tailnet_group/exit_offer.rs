@@ -95,18 +95,17 @@ pub enum ExitOfferSection {
     Offer,
 }
 
-pub fn exit_offer_indicator()
--> IndexedIndicator<ExitOffer, ExitOfferSection, SwitchPosition, TailnetGroup> {
+pub fn exit_offer_indicator() -> IndexedIndicator<ExitOffer, ExitOfferSection, SwitchPosition> {
     IndexedIndicator {
         node: ExitOffer,
         sections: BTreeMap::from([(
             ExitOfferSection::Offer,
-            SectionNode::<ExitOffer, TailnetGroup>::listed(
+            SectionNode::<ExitOffer>::listed(
                 TailscaleSource::NAME,
                 |_node, input, _config, _clock| input.tailscale.section(exit_offer_section),
             ),
         )]),
-        press_states: PressStates::switched(
+        press_states: PressStates::<ExitOffer, SwitchPosition>::switched(
             |_node, input| match input.tailscale.get() {
                 Some(Tailscale::Running(tailnet)) => offer_position(tailnet.offer_control()),
                 Some(Tailscale::Stopped | Tailscale::Starting) | None => PressOffer::Unoffered,
@@ -136,7 +135,9 @@ impl Display for ExitOffer {
     }
 }
 
-impl IndicatorNode<TailnetGroup> for ExitOffer {
+impl IndicatorNode for ExitOffer {
+    type Group = TailnetGroup;
+
     fn presence(&self, input: TailnetInput<'_>) -> Presence {
         running_presence(input.tailscale)
     }

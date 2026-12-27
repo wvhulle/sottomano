@@ -82,17 +82,17 @@ pub enum ExitLanAccessSection {
 }
 
 pub fn exit_lan_access_indicator()
--> IndexedIndicator<ExitLanAccess, ExitLanAccessSection, SwitchPosition, TailnetGroup> {
+-> IndexedIndicator<ExitLanAccess, ExitLanAccessSection, SwitchPosition> {
     IndexedIndicator {
         node: ExitLanAccess,
         sections: BTreeMap::from([(
             ExitLanAccessSection::LocalNetwork,
-            SectionNode::<ExitLanAccess, TailnetGroup>::listed(
+            SectionNode::<ExitLanAccess>::listed(
                 TailscaleExitNodesSource::NAME,
                 |_node, input, _config, _clock| input.exit_nodes.section(lan_access_section),
             ),
         )]),
-        press_states: PressStates::switched(
+        press_states: PressStates::<ExitLanAccess, SwitchPosition>::switched(
             |_node, input| lan_access_position(input),
             SwitchPressTexts {
                 turns_on: "keep local network access through exit nodes",
@@ -119,7 +119,9 @@ impl Display for ExitLanAccess {
     }
 }
 
-impl IndicatorNode<TailnetGroup> for ExitLanAccess {
+impl IndicatorNode for ExitLanAccess {
+    type Group = TailnetGroup;
+
     fn presence(&self, input: TailnetInput<'_>) -> Presence {
         match running_exit_node_choices(input.exit_nodes) {
             Some(exit_node_choices) if !exit_node_choices.options.is_empty() => Presence::Listed,

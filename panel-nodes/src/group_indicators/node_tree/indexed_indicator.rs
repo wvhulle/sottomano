@@ -1,5 +1,6 @@
 use std::{
     collections::BTreeMap,
+    convert::Infallible,
     fmt::{Display, Formatter, Result},
     ops::Index,
 };
@@ -11,126 +12,130 @@ use sottomano_toml_config::Config;
 
 use super::{
     ChildEvent, ChildState, IndicatorNode, IndicatorState, Liveness, NodeAction, NodeGestures,
-    Presence, panel_node::PanelNode, press_states::PressStates, section_node::SectionNode,
+    Presence,
+    indicator_node::{ParentInput, ParentMessage},
+    panel_node::PanelNode,
+    press_states::PressStates,
+    section_node::SectionNode,
 };
 
-pub struct IndexedIndicator<Node, SectionKey, PressState, Group: PanelNode> {
+pub struct IndexedIndicator<Node: IndicatorNode, SectionKey, PressState> {
     pub node: Node,
-    pub sections: BTreeMap<SectionKey, SectionNode<Node, Group>>,
-    pub press_states: PressStates<Node, PressState, Group>,
+    pub sections: BTreeMap<SectionKey, SectionNode<Node>>,
+    pub press_states: PressStates<Node, PressState>,
 }
 
-impl<Node: Display, SectionKey, PressState, Group: PanelNode> Display
-    for IndexedIndicator<Node, SectionKey, PressState, Group>
+impl<Node: IndicatorNode, SectionKey, PressState> Display
+    for IndexedIndicator<Node, SectionKey, PressState>
 {
     fn fmt(&self, formatter: &mut Formatter<'_>) -> Result {
         self.node.fmt(formatter)
     }
 }
 
-impl<Node, SectionKey: Ord, PressState, Group: PanelNode> Index<SectionKey>
-    for IndexedIndicator<Node, SectionKey, PressState, Group>
+impl<Node: IndicatorNode, SectionKey: Ord, PressState> Index<SectionKey>
+    for IndexedIndicator<Node, SectionKey, PressState>
 {
-    type Output = SectionNode<Node, Group>;
+    type Output = SectionNode<Node>;
 
     fn index(&self, key: SectionKey) -> &Self::Output {
         &self.sections[&key]
     }
 }
 
-impl<Node: Display, SectionKey: Copy + Ord, PressState, Group: PanelNode> PanelNode
-    for IndexedIndicator<Node, SectionKey, PressState, Group>
+impl<Node: IndicatorNode, SectionKey: Copy + Ord, PressState> PanelNode
+    for IndexedIndicator<Node, SectionKey, PressState>
 {
     type ChildKey = SectionKey;
-    type Child = SectionNode<Node, Group>;
-    type ChildMessage = !;
-    type ChildInput<'parent> = Group::ChildInput<'parent>;
-    type Message = Group::ChildMessage;
+    type Child = SectionNode<Node>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = ParentInput<'parent, Node>;
+    type Message = ParentMessage<Node>;
 }
 
-impl<Node, SectionKey, PressState, Group> IndicatorNode<Group>
-    for IndexedIndicator<Node, SectionKey, PressState, Group>
+impl<Node, SectionKey, PressState> IndicatorNode for IndexedIndicator<Node, SectionKey, PressState>
 where
-    Node: IndicatorNode<Group>,
+    Node: IndicatorNode,
     SectionKey: Copy + Ord,
     PressState: Copy + Ord,
-    Group: PanelNode,
 {
-    fn presence(&self, input: Group::ChildInput<'_>) -> Presence {
+    type Group = Node::Group;
+
+    fn presence(&self, input: ParentInput<'_, Node>) -> Presence {
         self.node.presence(input)
     }
 
     fn icon<'node>(
         &'node self,
-        input: Group::ChildInput<'node>,
+        input: ParentInput<'node, Node>,
         state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
-    ) -> Element<'node, Group::ChildMessage> {
+    ) -> Element<'node, ParentMessage<Node>> {
         self.node.icon(input, state, config, clock)
     }
 
     fn value<'node>(
         &'node self,
-        input: Group::ChildInput<'node>,
+        input: ParentInput<'node, Node>,
         state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
-    ) -> ControlledValue<'node, Group::ChildMessage> {
+    ) -> ControlledValue<'node, ParentMessage<Node>> {
         self.node.value(input, state, config, clock)
     }
 
     fn pinned_view<'node>(
         &'node self,
-        input: Group::ChildInput<'node>,
+        input: ParentInput<'node, Node>,
         state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
-    ) -> Element<'node, Group::ChildMessage> {
+    ) -> Element<'node, ParentMessage<Node>> {
         self.node.pinned_view(input, state, config, clock)
     }
 
     fn update(
         &mut self,
-        message: Group::ChildMessage,
-        input: Group::ChildInput<'_>,
+        message: ParentMessage<Node>,
+        input: ParentInput<'_, Node>,
         state: &mut ChildState,
         config: &Config,
         clock: Clock,
-    ) -> NodeAction<ChildEvent<Group::ChildMessage>> {
+    ) -> NodeAction<ChildEvent<ParentMessage<Node>>> {
         self.node.update(message, input, state, config, clock)
     }
 
     fn reading_changed(
         &mut self,
-        input: Group::ChildInput<'_>,
+        input: ParentInput<'_, Node>,
         state: &mut ChildState,
         config: &Config,
         clock: Clock,
-    ) -> NodeAction<ChildEvent<Group::ChildMessage>> {
+    ) -> NodeAction<ChildEvent<ParentMessage<Node>>> {
         self.node.reading_changed(input, state, config, clock)
     }
 
     fn subscription(
         &self,
-        input: Group::ChildInput<'_>,
+        input: ParentInput<'_, Node>,
         liveness: Liveness,
         config: &Config,
-    ) -> Subscription<Group::ChildMessage> {
+    ) -> Subscription<ParentMessage<Node>> {
         self.node.subscription(input, liveness, config)
     }
 
     fn gestures<'node>(
         &'node self,
-        input: Group::ChildInput<'node>,
+        input: ParentInput<'node, Node>,
         config: &'node Config,
-    ) -> NodeGestures<'node, Group::ChildMessage> {
+    ) -> NodeGestures<'node, ParentMessage<Node>> {
         self.press_states.offered(&self.node, input, config)
     }
 
     fn sections<'node>(
         &'node self,
-        input: Group::ChildInput<'node>,
+        input: ParentInput<'node, Node>,
         config: &'node Config,
         clock: Clock,
     ) -> Vec<Section> {

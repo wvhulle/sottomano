@@ -224,13 +224,13 @@ pub enum ConnectedPeripheralSection {
 
 pub fn connected_peripheral_indicator(
     device: ConnectedDevice,
-) -> IndexedIndicator<ConnectedPeripheral, ConnectedPeripheralSection, (), BluetoothAdapterGroup> {
+) -> IndexedIndicator<ConnectedPeripheral, ConnectedPeripheralSection, ()> {
     IndexedIndicator {
         node: ConnectedPeripheral { device },
         sections: BTreeMap::from([
             (
                 ConnectedPeripheralSection::Device,
-                SectionNode::<ConnectedPeripheral, BluetoothAdapterGroup> {
+                SectionNode::<ConnectedPeripheral> {
                     title: "Device",
                     presence: |node, _input| {
                         if node.device.name.is_empty() {
@@ -249,7 +249,7 @@ pub fn connected_peripheral_indicator(
             ),
             (
                 ConnectedPeripheralSection::InputReports,
-                SectionNode::<ConnectedPeripheral, BluetoothAdapterGroup> {
+                SectionNode::<ConnectedPeripheral> {
                     title: "Input reports, last 2 s",
                     presence: |node, input| match node.input_reports(input.connected_controllers) {
                         InputReports::Streamed(_) => Presence::Listed,
@@ -264,7 +264,7 @@ pub fn connected_peripheral_indicator(
             ),
             (
                 ConnectedPeripheralSection::Link,
-                SectionNode::<ConnectedPeripheral, BluetoothAdapterGroup>::listed(
+                SectionNode::<ConnectedPeripheral>::listed(
                     "Link",
                     |node, input, _config, clock| {
                         input.discovery.section(|_| node.link_section(input, clock))
@@ -273,7 +273,7 @@ pub fn connected_peripheral_indicator(
             ),
             (
                 ConnectedPeripheralSection::KernelMessages,
-                SectionNode::<ConnectedPeripheral, BluetoothAdapterGroup>::listed(
+                SectionNode::<ConnectedPeripheral>::listed(
                     "Kernel messages",
                     |node, input, _config, clock| {
                         input
@@ -284,7 +284,7 @@ pub fn connected_peripheral_indicator(
             ),
             (
                 ConnectedPeripheralSection::Battery,
-                SectionNode::<ConnectedPeripheral, BluetoothAdapterGroup> {
+                SectionNode::<ConnectedPeripheral> {
                     title: "Battery",
                     presence: |node, _input| match node.device.battery {
                         DeviceBattery::Reported { .. } => Presence::Listed,
@@ -318,7 +318,9 @@ impl Display for ConnectedPeripheral {
     }
 }
 
-impl IndicatorNode<BluetoothAdapterGroup> for ConnectedPeripheral {
+impl IndicatorNode for ConnectedPeripheral {
+    type Group = BluetoothAdapterGroup;
+
     fn icon<'node>(
         &'node self,
         input: BluetoothAdapterInput<'node>,

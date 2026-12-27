@@ -161,8 +161,7 @@ pub enum RainOutlookSection {
 }
 
 #[must_use]
-pub fn rain_outlook_indicator()
--> IndexedIndicator<RainOutlook, RainOutlookSection, (), WeatherGroup> {
+pub fn rain_outlook_indicator() -> IndexedIndicator<RainOutlook, RainOutlookSection, ()> {
     IndexedIndicator {
         node: RainOutlook {
             rain: LatestSourceValue::default(),
@@ -171,7 +170,7 @@ pub fn rain_outlook_indicator()
         sections: BTreeMap::from([
             (
                 RainOutlookSection::Model,
-                SectionNode::<RainOutlook, WeatherGroup> {
+                SectionNode::<RainOutlook> {
                     title: PrecipitationModelSource::NAME,
                     presence: |node, _input| node.model_presence(),
                     draw: |node, _input, config, clock| node.model_section(config, clock),
@@ -179,7 +178,7 @@ pub fn rain_outlook_indicator()
             ),
             (
                 RainOutlookSection::Radar,
-                SectionNode::<RainOutlook, WeatherGroup> {
+                SectionNode::<RainOutlook> {
                     title: RainSource::NAME,
                     presence: |node, _input| node.radar_presence(),
                     draw: |node, _input, config, clock| node.radar_section(config, clock),
@@ -187,7 +186,7 @@ pub fn rain_outlook_indicator()
             ),
             (
                 RainOutlookSection::Timeline,
-                SectionNode::<RainOutlook, WeatherGroup> {
+                SectionNode::<RainOutlook> {
                     title: TIMELINE_TITLE,
                     presence: |node, input| node.timeline_presence(input.clock),
                     draw: |node, _input, config, clock| node.timeline_section(config, clock),
@@ -204,7 +203,9 @@ impl Display for RainOutlook {
     }
 }
 
-impl IndicatorNode<WeatherGroup> for RainOutlook {
+impl IndicatorNode for RainOutlook {
+    type Group = WeatherGroup;
+
     fn presence(&self, input: WeatherInput<'_>) -> Presence {
         presence_once_located(input, self.outlook_value().presence(|_| Presence::Listed))
     }

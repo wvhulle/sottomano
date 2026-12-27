@@ -136,7 +136,7 @@ pub enum PolicyFileSection {
 
 pub fn policy_file_indicator(
     token_path: PathBuf,
-) -> IndexedIndicator<PolicyFile, PolicyFileSection, (), TailnetGroup> {
+) -> IndexedIndicator<PolicyFile, PolicyFileSection, ()> {
     IndexedIndicator {
         node: PolicyFile {
             token_path,
@@ -145,7 +145,7 @@ pub fn policy_file_indicator(
         sections: BTreeMap::from([
             (
                 PolicyFileSection::Administration,
-                SectionNode::<PolicyFile, TailnetGroup>::listed(
+                SectionNode::<PolicyFile>::listed(
                     TailscalePolicyFileSource::NAME,
                     |node, _input, _config, _clock| {
                         node.policy_file.section(tailscale_policy_file_section)
@@ -154,33 +154,24 @@ pub fn policy_file_indicator(
             ),
             (
                 PolicyFileSection::Grants,
-                SectionNode::<PolicyFile, TailnetGroup>::listed(
-                    "Grants",
-                    |node, _input, _config, _clock| {
-                        node.policy_file
-                            .section(|policy| policy_rule_section(&policy.grant_rules))
-                    },
-                ),
+                SectionNode::<PolicyFile>::listed("Grants", |node, _input, _config, _clock| {
+                    node.policy_file
+                        .section(|policy| policy_rule_section(&policy.grant_rules))
+                }),
             ),
             (
                 PolicyFileSection::Acls,
-                SectionNode::<PolicyFile, TailnetGroup>::listed(
-                    "ACLs",
-                    |node, _input, _config, _clock| {
-                        node.policy_file
-                            .section(|policy| policy_rule_section(&policy.acl_rules))
-                    },
-                ),
+                SectionNode::<PolicyFile>::listed("ACLs", |node, _input, _config, _clock| {
+                    node.policy_file
+                        .section(|policy| policy_rule_section(&policy.acl_rules))
+                }),
             ),
             (
                 PolicyFileSection::SshRules,
-                SectionNode::<PolicyFile, TailnetGroup>::listed(
-                    "SSH rules",
-                    |node, _input, _config, _clock| {
-                        node.policy_file
-                            .section(|policy| policy_ssh_section(&policy.ssh_rules))
-                    },
-                ),
+                SectionNode::<PolicyFile>::listed("SSH rules", |node, _input, _config, _clock| {
+                    node.policy_file
+                        .section(|policy| policy_ssh_section(&policy.ssh_rules))
+                }),
             ),
         ]),
         press_states: PressStates::default(),
@@ -193,7 +184,9 @@ impl Display for PolicyFile {
     }
 }
 
-impl IndicatorNode<TailnetGroup> for PolicyFile {
+impl IndicatorNode for PolicyFile {
+    type Group = TailnetGroup;
+
     fn presence(&self, input: TailnetInput<'_>) -> Presence {
         running_presence(input.tailscale)
     }

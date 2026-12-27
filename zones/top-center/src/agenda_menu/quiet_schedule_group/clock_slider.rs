@@ -162,12 +162,12 @@ pub enum ScheduleSliderSection {
 
 pub fn schedule_slider_indicator(
     slider: QuietSlider,
-) -> IndexedIndicator<ScheduleSlider, ScheduleSliderSection, (), QuietScheduleGroup> {
+) -> IndexedIndicator<ScheduleSlider, ScheduleSliderSection, ()> {
     IndexedIndicator {
         node: ScheduleSlider { slider },
         sections: BTreeMap::from([(
             ScheduleSliderSection::Readout,
-            SectionNode::<ScheduleSlider, QuietScheduleGroup>::listed(
+            SectionNode::<ScheduleSlider>::listed(
                 SLIDER_READOUT_TITLE,
                 |node, input, config, clock| {
                     input.sliders[node.slider].readout_section(config, clock)
@@ -199,7 +199,9 @@ impl Display for ScheduleSlider {
     }
 }
 
-impl IndicatorNode<QuietScheduleGroup> for ScheduleSlider {
+impl IndicatorNode for ScheduleSlider {
+    type Group = QuietScheduleGroup;
+
     fn icon<'node>(
         &'node self,
         input: QuietScheduleInput<'node>,

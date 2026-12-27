@@ -127,28 +127,21 @@ pub enum CpuTemperatureSection {
     CoreTemperatures,
 }
 
-pub fn cpu_temperature_indicator()
--> IndexedIndicator<CpuTemperature, CpuTemperatureSection, (), ComputeGroup> {
+pub fn cpu_temperature_indicator() -> IndexedIndicator<CpuTemperature, CpuTemperatureSection, ()> {
     IndexedIndicator {
         node: CpuTemperature::default(),
         sections: BTreeMap::from([
             (
                 CpuTemperatureSection::Sensors,
-                SectionNode::<CpuTemperature, ComputeGroup>::listed(
-                    CpuTemperatureSource::NAME,
-                    sensors_section,
-                ),
+                SectionNode::<CpuTemperature>::listed(CpuTemperatureSource::NAME, sensors_section),
             ),
             (
                 CpuTemperatureSection::ThermalThrottling,
-                SectionNode::<CpuTemperature, ComputeGroup>::listed(
-                    "Thermal throttling",
-                    throttling_section,
-                ),
+                SectionNode::<CpuTemperature>::listed("Thermal throttling", throttling_section),
             ),
             (
                 CpuTemperatureSection::CoreTemperatures,
-                SectionNode::<CpuTemperature, ComputeGroup>::listed(
+                SectionNode::<CpuTemperature>::listed(
                     CpuCoreTemperaturesSource::NAME,
                     CpuTemperature::core_temperatures_section,
                 ),
@@ -243,7 +236,9 @@ fn throttling_section(
         })
 }
 
-impl IndicatorNode<ComputeGroup> for CpuTemperature {
+impl IndicatorNode for CpuTemperature {
+    type Group = ComputeGroup;
+
     fn icon<'node>(
         &'node self,
         input: ComputeInput<'node>,

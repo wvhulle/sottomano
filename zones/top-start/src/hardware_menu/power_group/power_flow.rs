@@ -167,20 +167,17 @@ pub enum PowerFlowSection {
     ChargerSupply,
 }
 
-pub fn power_flow_indicator() -> IndexedIndicator<PowerFlow, PowerFlowSection, (), PowerGroup> {
+pub fn power_flow_indicator() -> IndexedIndicator<PowerFlow, PowerFlowSection, ()> {
     IndexedIndicator {
         node: PowerFlow::default(),
         sections: BTreeMap::from([
             (
                 PowerFlowSection::PowerSplit,
-                SectionNode::<PowerFlow, PowerGroup>::listed(
-                    BatterySource::NAME,
-                    power_split_section,
-                ),
+                SectionNode::<PowerFlow>::listed(BatterySource::NAME, power_split_section),
             ),
             (
                 PowerFlowSection::ChargerSupply,
-                SectionNode::<PowerFlow, PowerGroup>::listed(
+                SectionNode::<PowerFlow>::listed(
                     ChargerSupplySource::NAME,
                     |node, _input, _config, _clock| node.charger.section(charger_supply_section),
                 ),
@@ -219,7 +216,9 @@ impl Display for PowerFlow {
     }
 }
 
-impl IndicatorNode<PowerGroup> for PowerFlow {
+impl IndicatorNode for PowerFlow {
+    type Group = PowerGroup;
+
     fn presence(&self, input: PowerInput<'_>) -> Presence {
         match input.readings.battery.get() {
             Some(_) => Presence::Listed,

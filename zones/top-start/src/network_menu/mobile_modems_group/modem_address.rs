@@ -45,27 +45,27 @@ pub enum ModemAddressSection {
 
 pub fn modem_address_indicator(
     family: AddressFamily,
-) -> IndexedIndicator<ModemAddress, ModemAddressSection, (), MobileModemGroup> {
+) -> IndexedIndicator<ModemAddress, ModemAddressSection, ()> {
     IndexedIndicator {
         node: ModemAddress { family },
         sections: BTreeMap::from([(
             ModemAddressSection::Address,
-            SectionNode::<ModemAddress, MobileModemGroup>::listed(
-                "Address",
-                |node, input, _config, _clock| {
-                    input
-                        .discovery
-                        .section(|_| match node.bearer_address(input.modem) {
-                            BearerAddress::Assigned(address) => SectionBody::from(
-                                dictionary_table([LabeledValue::new("Address", address.as_str())]),
-                            ),
-                            BearerAddress::Unassigned => SectionBody {
-                                caption: Caption::Uncaptioned,
-                                content: SectionContent::Paragraph("not reported".into()),
-                            },
-                        })
-                },
-            ),
+            SectionNode::<ModemAddress>::listed("Address", |node, input, _config, _clock| {
+                input
+                    .discovery
+                    .section(|_| match node.bearer_address(input.modem) {
+                        BearerAddress::Assigned(address) => {
+                            SectionBody::from(dictionary_table([LabeledValue::new(
+                                "Address",
+                                address.as_str(),
+                            )]))
+                        }
+                        BearerAddress::Unassigned => SectionBody {
+                            caption: Caption::Uncaptioned,
+                            content: SectionContent::Paragraph("not reported".into()),
+                        },
+                    })
+            }),
         )]),
         press_states: PressStates::default(),
     }
@@ -77,7 +77,9 @@ impl Display for ModemAddress {
     }
 }
 
-impl IndicatorNode<MobileModemGroup> for ModemAddress {
+impl IndicatorNode for ModemAddress {
+    type Group = MobileModemGroup;
+
     fn presence(&self, input: MobileModemInput<'_>) -> Presence {
         match (input.modem.link_state(), self.bearer_address(input.modem)) {
             (LinkPhase::Up, BearerAddress::Assigned(_)) => Presence::Listed,

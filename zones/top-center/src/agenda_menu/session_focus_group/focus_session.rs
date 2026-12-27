@@ -251,14 +251,13 @@ pub enum FocusSessionRunSection {
     SessionAlerts,
 }
 
-pub fn focus_session_indicator()
--> IndexedIndicator<FocusSessionRun, FocusSessionRunSection, (), SessionFocusGroup> {
+pub fn focus_session_indicator() -> IndexedIndicator<FocusSessionRun, FocusSessionRunSection, ()> {
     IndexedIndicator {
         node: FocusSessionRun,
         sections: BTreeMap::from([
             (
                 FocusSessionRunSection::CurrentSession,
-                SectionNode::<FocusSessionRun, SessionFocusGroup> {
+                SectionNode::<FocusSessionRun> {
                     title: CURRENT_SESSION_TITLE,
                     presence: |_node, input| match input
                         .focus_session
@@ -284,7 +283,7 @@ pub fn focus_session_indicator()
             ),
             (
                 FocusSessionRunSection::SessionAlerts,
-                SectionNode::<FocusSessionRun, SessionFocusGroup>::listed(
+                SectionNode::<FocusSessionRun>::listed(
                     SESSION_ALERTS_TITLE,
                     |_node, input, config, clock| {
                         Section::shell(
@@ -308,7 +307,9 @@ impl Display for FocusSessionRun {
     }
 }
 
-impl IndicatorNode<SessionFocusGroup> for FocusSessionRun {
+impl IndicatorNode for FocusSessionRun {
+    type Group = SessionFocusGroup;
+
     fn presence(&self, _input: SessionFocusInput<'_>) -> Presence {
         Presence::Unlisted
     }

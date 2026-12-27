@@ -35,16 +35,12 @@ pub enum CpuIdentitySection {
     Hardware,
 }
 
-pub fn cpu_identity_indicator()
--> IndexedIndicator<CpuIdentity, CpuIdentitySection, (), ComputeGroup> {
+pub fn cpu_identity_indicator() -> IndexedIndicator<CpuIdentity, CpuIdentitySection, ()> {
     IndexedIndicator {
         node: CpuIdentity,
         sections: BTreeMap::from([(
             CpuIdentitySection::Hardware,
-            SectionNode::<CpuIdentity, ComputeGroup>::listed(
-                HostHardwareSource::NAME,
-                hardware_section,
-            ),
+            SectionNode::<CpuIdentity>::listed(HostHardwareSource::NAME, hardware_section),
         )]),
         press_states: PressStates::default(),
     }
@@ -67,7 +63,9 @@ fn hardware_section(
         .section(|hardware| SectionBody::from(&hardware.cpu))
 }
 
-impl IndicatorNode<ComputeGroup> for CpuIdentity {
+impl IndicatorNode for CpuIdentity {
+    type Group = ComputeGroup;
+
     fn presence(&self, input: ComputeInput<'_>) -> Presence {
         match input
             .hardware

@@ -190,13 +190,13 @@ pub enum MemorySlotSection {
 
 pub fn memory_slot_indicator(
     slot: MemorySlot,
-) -> IndexedIndicator<MemorySlot, MemorySlotSection, (), MemoryBoardGroup> {
+) -> IndexedIndicator<MemorySlot, MemorySlotSection, ()> {
     IndexedIndicator {
         node: slot,
         sections: BTreeMap::from([
             (
                 MemorySlotSection::Module,
-                SectionNode::<MemorySlot, MemoryBoardGroup>::listed(
+                SectionNode::<MemorySlot>::listed(
                     HostHardwareSource::NAME,
                     |node, input, _config, _clock| {
                         input.hardware.section(|_| SectionBody::from(&node.bank))
@@ -205,16 +205,13 @@ pub fn memory_slot_indicator(
             ),
             (
                 MemorySlotSection::Slots,
-                SectionNode::<MemorySlot, MemoryBoardGroup>::listed(
-                    "Slots",
-                    |node, input, _config, _clock| {
-                        input.hardware.section(|_| slots_section(&node.bank))
-                    },
-                ),
+                SectionNode::<MemorySlot>::listed("Slots", |node, input, _config, _clock| {
+                    input.hardware.section(|_| slots_section(&node.bank))
+                }),
             ),
             (
                 MemorySlotSection::Board,
-                SectionNode::<MemorySlot, MemoryBoardGroup> {
+                SectionNode::<MemorySlot> {
                     title: "Board",
                     presence: |node, _input| {
                         if node.board.entries().is_empty() {
@@ -241,7 +238,9 @@ impl Display for MemorySlot {
     }
 }
 
-impl IndicatorNode<MemoryBoardGroup> for MemorySlot {
+impl IndicatorNode for MemorySlot {
+    type Group = MemoryBoardGroup;
+
     fn icon<'node>(
         &'node self,
         _input: MemoryInput<'node>,

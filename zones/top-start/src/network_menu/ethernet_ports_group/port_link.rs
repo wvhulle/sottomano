@@ -107,31 +107,28 @@ pub enum PortLinkSection {
     Hardware,
 }
 
-pub fn port_link_indicator() -> IndexedIndicator<PortLink, PortLinkSection, (), EthernetPortGroup> {
+pub fn port_link_indicator() -> IndexedIndicator<PortLink, PortLinkSection, ()> {
     IndexedIndicator {
         node: PortLink,
         sections: BTreeMap::from([
             (
                 PortLinkSection::Port,
-                SectionNode::<PortLink, EthernetPortGroup>::listed(
-                    "Port",
-                    |_node, input, _config, _clock| {
-                        input.discovery.section(|_| {
-                            SectionBody::from(dictionary_table([
-                                LabeledValue::new("Port", input.port.name.as_str()),
-                                LabeledValue::new(
-                                    "Attachment",
-                                    attachment_description(input.port.attachment),
-                                ),
-                                LabeledValue::new("Connection", input.port.link_state.label()),
-                            ]))
-                        })
-                    },
-                ),
+                SectionNode::<PortLink>::listed("Port", |_node, input, _config, _clock| {
+                    input.discovery.section(|_| {
+                        SectionBody::from(dictionary_table([
+                            LabeledValue::new("Port", input.port.name.as_str()),
+                            LabeledValue::new(
+                                "Attachment",
+                                attachment_description(input.port.attachment),
+                            ),
+                            LabeledValue::new("Connection", input.port.link_state.label()),
+                        ]))
+                    })
+                }),
             ),
             (
                 PortLinkSection::Identity,
-                SectionNode::<PortLink, EthernetPortGroup>::listed(
+                SectionNode::<PortLink>::listed(
                     EthernetDetailsSource::NAME,
                     |_node, input, _config, _clock| {
                         input.port_detail_section(port_identity_section)
@@ -140,7 +137,7 @@ pub fn port_link_indicator() -> IndexedIndicator<PortLink, PortLinkSection, (), 
             ),
             (
                 PortLinkSection::Hardware,
-                SectionNode::<PortLink, EthernetPortGroup> {
+                SectionNode::<PortLink> {
                     title: "Hardware",
                     presence: |_node, input| match port_adapter(input) {
                         Some(AdapterIdentity::Identified(_)) => Presence::Listed,
@@ -162,7 +159,9 @@ impl Display for PortLink {
     }
 }
 
-impl IndicatorNode<EthernetPortGroup> for PortLink {
+impl IndicatorNode for PortLink {
+    type Group = EthernetPortGroup;
+
     fn icon<'node>(
         &'node self,
         input: EthernetPortInput<'node>,

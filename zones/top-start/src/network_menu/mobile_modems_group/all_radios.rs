@@ -37,24 +37,21 @@ pub enum AllMobileRadiosSection {
 }
 
 pub fn all_mobile_radios_indicator()
--> IndexedIndicator<AllMobileRadios, AllMobileRadiosSection, SwitchPosition, MobileModemGroup> {
+-> IndexedIndicator<AllMobileRadios, AllMobileRadiosSection, SwitchPosition> {
     IndexedIndicator {
         node: AllMobileRadios,
         sections: BTreeMap::from([(
             AllMobileRadiosSection::RadioPower,
-            SectionNode::<AllMobileRadios, MobileModemGroup>::listed(
-                "Status",
-                |_node, input, _config, _clock| {
-                    input.discovery.section(|_| {
-                        SectionBody::from(dictionary_table([LabeledValue::new(
-                            "All mobile radios",
-                            input.any_radio_power.label(),
-                        )]))
-                    })
-                },
-            ),
+            SectionNode::<AllMobileRadios>::listed("Status", |_node, input, _config, _clock| {
+                input.discovery.section(|_| {
+                    SectionBody::from(dictionary_table([LabeledValue::new(
+                        "All mobile radios",
+                        input.any_radio_power.label(),
+                    )]))
+                })
+            }),
         )]),
-        press_states: PressStates::switched(
+        press_states: PressStates::<AllMobileRadios, SwitchPosition>::switched(
             |_node, input| PressOffer::Offered(SwitchPosition::from(input.any_radio_power)),
             SwitchPressTexts {
                 turns_on: "turn all mobile radios on",
@@ -74,7 +71,9 @@ impl Display for AllMobileRadios {
     }
 }
 
-impl IndicatorNode<MobileModemGroup> for AllMobileRadios {
+impl IndicatorNode for AllMobileRadios {
+    type Group = MobileModemGroup;
+
     fn icon<'node>(
         &'node self,
         input: MobileModemInput<'node>,

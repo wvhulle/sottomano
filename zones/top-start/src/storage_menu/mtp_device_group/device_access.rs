@@ -97,26 +97,21 @@ pub enum DeviceLockSection {
     Device,
 }
 
-pub fn device_lock_indicator()
--> IndexedIndicator<DeviceLock, DeviceLockSection, (), PortableDeviceCard> {
+pub fn device_lock_indicator() -> IndexedIndicator<DeviceLock, DeviceLockSection, ()> {
     IndexedIndicator {
         node: DeviceLock,
         sections: BTreeMap::from([
             (
                 DeviceLockSection::Access,
-                SectionNode::<DeviceLock, PortableDeviceCard>::listed(
-                    "Locked",
-                    |_node, input, _config, _clock| {
-                        access_section(input, "listed once the device is unlocked")
-                    },
-                ),
+                SectionNode::<DeviceLock>::listed("Locked", |_node, input, _config, _clock| {
+                    access_section(input, "listed once the device is unlocked")
+                }),
             ),
             (
                 DeviceLockSection::Device,
-                SectionNode::<DeviceLock, PortableDeviceCard>::listed(
-                    "Device",
-                    |_node, input, _config, _clock| device_section(input),
-                ),
+                SectionNode::<DeviceLock>::listed("Device", |_node, input, _config, _clock| {
+                    device_section(input)
+                }),
             ),
         ]),
         press_states: PressStates::default(),
@@ -129,7 +124,9 @@ impl Display for DeviceLock {
     }
 }
 
-impl IndicatorNode<PortableDeviceCard> for DeviceLock {
+impl IndicatorNode for DeviceLock {
+    type Group = PortableDeviceCard;
+
     fn icon<'node>(
         &'node self,
         _input: PortableDeviceInput<'node>,
@@ -163,26 +160,21 @@ pub enum DeviceAccessSection {
     Device,
 }
 
-pub fn device_access_indicator()
--> IndexedIndicator<DeviceAccess, DeviceAccessSection, (), PortableDeviceCard> {
+pub fn device_access_indicator() -> IndexedIndicator<DeviceAccess, DeviceAccessSection, ()> {
     IndexedIndicator {
         node: DeviceAccess,
         sections: BTreeMap::from([
             (
                 DeviceAccessSection::Access,
-                SectionNode::<DeviceAccess, PortableDeviceCard>::listed(
-                    "In use",
-                    |_node, input, _config, _clock| {
-                        access_section(input, "another program holds the MTP session")
-                    },
-                ),
+                SectionNode::<DeviceAccess>::listed("In use", |_node, input, _config, _clock| {
+                    access_section(input, "another program holds the MTP session")
+                }),
             ),
             (
                 DeviceAccessSection::Device,
-                SectionNode::<DeviceAccess, PortableDeviceCard>::listed(
-                    "Device",
-                    |_node, input, _config, _clock| device_section(input),
-                ),
+                SectionNode::<DeviceAccess>::listed("Device", |_node, input, _config, _clock| {
+                    device_section(input)
+                }),
             ),
         ]),
         press_states: PressStates::default(),
@@ -195,7 +187,9 @@ impl Display for DeviceAccess {
     }
 }
 
-impl IndicatorNode<PortableDeviceCard> for DeviceAccess {
+impl IndicatorNode for DeviceAccess {
+    type Group = PortableDeviceCard;
+
     fn icon<'node>(
         &'node self,
         _input: PortableDeviceInput<'node>,
@@ -248,33 +242,29 @@ pub enum StorageSpaceSection {
 
 pub fn storage_space_indicator(
     description: String,
-) -> IndexedIndicator<StorageSpace, StorageSpaceSection, (), PortableDeviceCard> {
+) -> IndexedIndicator<StorageSpace, StorageSpaceSection, ()> {
     IndexedIndicator {
         node: StorageSpace { description },
         sections: BTreeMap::from([
             (
                 StorageSpaceSection::Storage,
-                SectionNode::<StorageSpace, PortableDeviceCard>::listed(
-                    "Storage",
-                    |node, input, _config, _clock| {
-                        input.devices.section(|_| match node.storage(input.device) {
-                            Some(storage) => storage_section(storage),
-                            None => SectionBody {
-                                caption: Caption::Uncaptioned,
-                                content: SectionContent::Paragraph(
-                                    "the storage is no longer listed".into(),
-                                ),
-                            },
-                        })
-                    },
-                ),
+                SectionNode::<StorageSpace>::listed("Storage", |node, input, _config, _clock| {
+                    input.devices.section(|_| match node.storage(input.device) {
+                        Some(storage) => storage_section(storage),
+                        None => SectionBody {
+                            caption: Caption::Uncaptioned,
+                            content: SectionContent::Paragraph(
+                                "the storage is no longer listed".into(),
+                            ),
+                        },
+                    })
+                }),
             ),
             (
                 StorageSpaceSection::Device,
-                SectionNode::<StorageSpace, PortableDeviceCard>::listed(
-                    "Device",
-                    |_node, input, _config, _clock| device_section(input),
-                ),
+                SectionNode::<StorageSpace>::listed("Device", |_node, input, _config, _clock| {
+                    device_section(input)
+                }),
             ),
         ]),
         press_states: PressStates::default(),
@@ -287,7 +277,9 @@ impl Display for StorageSpace {
     }
 }
 
-impl IndicatorNode<PortableDeviceCard> for StorageSpace {
+impl IndicatorNode for StorageSpace {
+    type Group = PortableDeviceCard;
+
     fn icon<'node>(
         &'node self,
         _input: PortableDeviceInput<'node>,

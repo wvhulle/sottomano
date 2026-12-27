@@ -199,13 +199,13 @@ pub enum OpenTasksSection {
     TasksApp,
 }
 
-pub fn open_tasks_indicator() -> IndexedIndicator<OpenTasks, OpenTasksSection, (), CaldavGroup> {
+pub fn open_tasks_indicator() -> IndexedIndicator<OpenTasks, OpenTasksSection, ()> {
     IndexedIndicator {
         node: OpenTasks,
         sections: BTreeMap::from([
             (
                 OpenTasksSection::Tasks,
-                SectionNode::<OpenTasks, CaldavGroup>::listed(
+                SectionNode::<OpenTasks>::listed(
                     OpenTaskListSource::NAME,
                     |_node, input, config, clock| {
                         input.tasks.section(|open_tasks| {
@@ -220,14 +220,11 @@ pub fn open_tasks_indicator() -> IndexedIndicator<OpenTasks, OpenTasksSection, (
             ),
             (
                 OpenTasksSection::TasksApp,
-                SectionNode::<OpenTasks, CaldavGroup>::listed(
-                    "Tasks app",
-                    |_node, input, _config, _clock| {
-                        input.tasks.section(|open_tasks| {
-                            tasks_app_section(&TasksAppLink::from(open_tasks))
-                        })
-                    },
-                ),
+                SectionNode::<OpenTasks>::listed("Tasks app", |_node, input, _config, _clock| {
+                    input
+                        .tasks
+                        .section(|open_tasks| tasks_app_section(&TasksAppLink::from(open_tasks)))
+                }),
             ),
         ]),
         press_states: PressStates::default(),
@@ -240,7 +237,9 @@ impl Display for OpenTasks {
     }
 }
 
-impl IndicatorNode<CaldavGroup> for OpenTasks {
+impl IndicatorNode for OpenTasks {
+    type Group = CaldavGroup;
+
     fn presence(&self, input: CaldavInput<'_>) -> Presence {
         match NodeValue::from(input.tasks) {
             NodeValue::Missing(cause) => match input.configured {

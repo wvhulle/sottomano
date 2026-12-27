@@ -174,13 +174,13 @@ pub enum DirectionThroughputSection {
 
 pub fn direction_throughput_indicator(
     direction: NetworkTrafficDirection,
-) -> IndexedIndicator<DirectionThroughput, DirectionThroughputSection, (), ReachabilityGroup> {
+) -> IndexedIndicator<DirectionThroughput, DirectionThroughputSection, ()> {
     IndexedIndicator {
         node: DirectionThroughput { direction },
         sections: BTreeMap::from([
             (
                 DirectionThroughputSection::Rate,
-                SectionNode::<DirectionThroughput, ReachabilityGroup>::listed(
+                SectionNode::<DirectionThroughput>::listed(
                     InterfaceThroughputSource::NAME,
                     |node, input, _config, _clock| {
                         input
@@ -191,7 +191,7 @@ pub fn direction_throughput_indicator(
             ),
             (
                 DirectionThroughputSection::Metered,
-                SectionNode::<DirectionThroughput, ReachabilityGroup> {
+                SectionNode::<DirectionThroughput> {
                     title: "Metered connection",
                     presence: |_node, input| match metered_totals(input) {
                         Some(_) => Presence::Listed,
@@ -218,7 +218,9 @@ impl Display for DirectionThroughput {
     }
 }
 
-impl IndicatorNode<ReachabilityGroup> for DirectionThroughput {
+impl IndicatorNode for DirectionThroughput {
+    type Group = ReachabilityGroup;
+
     fn presence(&self, input: ReachabilityInput<'_>) -> Presence {
         self.reading(input.throughput)
             .presence(|_| Presence::Listed)

@@ -62,15 +62,12 @@ pub enum CpuLoadSection {
     Usage,
 }
 
-pub fn cpu_load_indicator() -> IndexedIndicator<CpuLoad, CpuLoadSection, (), ComputeGroup> {
+pub fn cpu_load_indicator() -> IndexedIndicator<CpuLoad, CpuLoadSection, ()> {
     IndexedIndicator {
         node: CpuLoad::default(),
         sections: BTreeMap::from([(
             CpuLoadSection::Usage,
-            SectionNode::<CpuLoad, ComputeGroup>::listed(
-                CpuUsageSource::NAME,
-                CpuLoad::usage_section,
-            ),
+            SectionNode::<CpuLoad>::listed(CpuUsageSource::NAME, CpuLoad::usage_section),
         )]),
         press_states: PressStates::default(),
     }
@@ -93,7 +90,9 @@ impl CpuLoad {
     }
 }
 
-impl IndicatorNode<ComputeGroup> for CpuLoad {
+impl IndicatorNode for CpuLoad {
+    type Group = ComputeGroup;
+
     fn icon<'node>(
         &'node self,
         _input: ComputeInput<'node>,

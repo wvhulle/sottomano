@@ -98,14 +98,13 @@ pub enum ModemSignalSection {
     Hardware,
 }
 
-pub fn modem_signal_indicator()
--> IndexedIndicator<ModemSignal, ModemSignalSection, (), MobileModemGroup> {
+pub fn modem_signal_indicator() -> IndexedIndicator<ModemSignal, ModemSignalSection, ()> {
     IndexedIndicator {
         node: ModemSignal,
         sections: BTreeMap::from([
             (
                 ModemSignalSection::Network,
-                SectionNode::<ModemSignal, MobileModemGroup> {
+                SectionNode::<ModemSignal> {
                     title: "Network",
                     presence: |_node, input| {
                         if network_entries(input.modem).is_empty() {
@@ -123,7 +122,7 @@ pub fn modem_signal_indicator()
             ),
             (
                 ModemSignalSection::Hardware,
-                SectionNode::<ModemSignal, MobileModemGroup> {
+                SectionNode::<ModemSignal> {
                     title: "Hardware",
                     presence: |_node, input| {
                         if HardwareIdentity::from(input.modem).identity_rows.is_empty() {
@@ -152,7 +151,9 @@ impl Display for ModemSignal {
     }
 }
 
-impl IndicatorNode<MobileModemGroup> for ModemSignal {
+impl IndicatorNode for ModemSignal {
+    type Group = MobileModemGroup;
+
     fn icon<'node>(
         &'node self,
         input: MobileModemInput<'node>,

@@ -112,9 +112,7 @@ pub enum X3dCacheModeSection {
     ChipletRoles,
 }
 
-fn preference_press(
-    preference: X3dCachePreference,
-) -> PressNode<X3dCacheMode, X3dCachePreference, ComputeGroup> {
+fn preference_press(preference: X3dCachePreference) -> PressNode<X3dCacheMode, X3dCachePreference> {
     PressNode {
         gesture: MouseGesture::LeftClick,
         does: X3dCachePreferenceSource::press_action_text(&preference),
@@ -126,23 +124,20 @@ fn preference_press(
 }
 
 pub fn x3d_cache_mode_indicator()
--> IndexedIndicator<X3dCacheMode, X3dCacheModeSection, X3dCachePreference, ComputeGroup> {
+-> IndexedIndicator<X3dCacheMode, X3dCacheModeSection, X3dCachePreference> {
     IndexedIndicator {
         node: X3dCacheMode::default(),
         sections: BTreeMap::from([
             (
                 X3dCacheModeSection::Preference,
-                SectionNode::<X3dCacheMode, ComputeGroup>::listed(
+                SectionNode::<X3dCacheMode>::listed(
                     X3dCachePreferenceSource::NAME,
                     X3dCacheMode::preference_section,
                 ),
             ),
             (
                 X3dCacheModeSection::ChipletRoles,
-                SectionNode::<X3dCacheMode, ComputeGroup>::listed(
-                    "Chiplet roles",
-                    drawn_roles_section,
-                ),
+                SectionNode::<X3dCacheMode>::listed("Chiplet roles", drawn_roles_section),
             ),
         ]),
         press_states: PressStates {
@@ -187,7 +182,9 @@ fn drawn_roles_section(
         .section(|cpu_clock| chiplet_roles_section(&ChipletRoles::from(cpu_clock)))
 }
 
-impl IndicatorNode<ComputeGroup> for X3dCacheMode {
+impl IndicatorNode for X3dCacheMode {
+    type Group = ComputeGroup;
+
     fn icon<'node>(
         &'node self,
         _input: ComputeInput<'node>,

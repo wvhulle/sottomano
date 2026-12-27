@@ -54,12 +54,12 @@ pub enum ModemConnectionSection {
 }
 
 pub fn modem_connection_indicator()
--> IndexedIndicator<ModemConnection, ModemConnectionSection, SwitchPosition, MobileModemGroup> {
+-> IndexedIndicator<ModemConnection, ModemConnectionSection, SwitchPosition> {
     IndexedIndicator {
         node: ModemConnection,
         sections: BTreeMap::from([(
             ModemConnectionSection::Status,
-            SectionNode::<ModemConnection, MobileModemGroup> {
+            SectionNode::<ModemConnection> {
                 title: "Status",
                 presence: |_node, input| match input.modem.state {
                     ModemState::Unreported => Presence::Unlisted,
@@ -70,7 +70,7 @@ pub fn modem_connection_indicator()
                 },
             },
         )]),
-        press_states: PressStates::switched(
+        press_states: PressStates::<ModemConnection, SwitchPosition>::switched(
             |_node, input| PressOffer::Offered(SwitchPosition::from(input.modem.link_state())),
             SwitchPressTexts {
                 turns_on: "connect this modem",
@@ -90,7 +90,9 @@ impl Display for ModemConnection {
     }
 }
 
-impl IndicatorNode<MobileModemGroup> for ModemConnection {
+impl IndicatorNode for ModemConnection {
+    type Group = MobileModemGroup;
+
     fn presence(&self, input: MobileModemInput<'_>) -> Presence {
         match input.modem.radio_power() {
             RadioPower::On => Presence::Listed,

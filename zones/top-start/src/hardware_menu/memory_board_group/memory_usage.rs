@@ -125,21 +125,20 @@ pub enum MemoryUsageSection {
     Processes,
 }
 
-pub fn memory_usage_indicator()
--> IndexedIndicator<MemoryUsage, MemoryUsageSection, (), MemoryBoardGroup> {
+pub fn memory_usage_indicator() -> IndexedIndicator<MemoryUsage, MemoryUsageSection, ()> {
     IndexedIndicator {
         node: MemoryUsage::default(),
         sections: BTreeMap::from([
             (
                 MemoryUsageSection::Usage,
-                SectionNode::<MemoryUsage, MemoryBoardGroup>::listed(
+                SectionNode::<MemoryUsage>::listed(
                     MemorySource::NAME,
                     |node, _input, _config, _clock| node.memory.section(memory_section),
                 ),
             ),
             (
                 MemoryUsageSection::Processes,
-                SectionNode::<MemoryUsage, MemoryBoardGroup>::listed(
+                SectionNode::<MemoryUsage>::listed(
                     MemoryProcessesSource::NAME,
                     |node, _input, config, _clock| {
                         node.memory_processes.section(|memory_processes| {
@@ -162,7 +161,9 @@ impl Display for MemoryUsage {
     }
 }
 
-impl IndicatorNode<MemoryBoardGroup> for MemoryUsage {
+impl IndicatorNode for MemoryUsage {
+    type Group = MemoryBoardGroup;
+
     fn icon<'node>(
         &'node self,
         _input: MemoryInput<'node>,

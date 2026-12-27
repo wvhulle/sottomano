@@ -32,12 +32,12 @@ pub enum PortDnsSection {
     Servers,
 }
 
-pub fn port_dns_indicator() -> IndexedIndicator<PortDns, PortDnsSection, (), EthernetPortGroup> {
+pub fn port_dns_indicator() -> IndexedIndicator<PortDns, PortDnsSection, ()> {
     IndexedIndicator {
         node: PortDns,
         sections: BTreeMap::from([(
             PortDnsSection::Servers,
-            SectionNode::<PortDns, EthernetPortGroup>::listed(
+            SectionNode::<PortDns>::listed(
                 EthernetDetailsSource::NAME,
                 |_node, input, _config, _clock| {
                     input.port_detail_section(|details| {
@@ -62,7 +62,9 @@ impl Display for PortDns {
     }
 }
 
-impl IndicatorNode<EthernetPortGroup> for PortDns {
+impl IndicatorNode for PortDns {
+    type Group = EthernetPortGroup;
+
     fn presence(&self, input: EthernetPortInput<'_>) -> Presence {
         match input.port.link_state {
             LinkPhase::Up => Presence::Listed,

@@ -61,13 +61,13 @@ pub enum AdapterConnectionSection {
 }
 
 pub fn adapter_connection_indicator()
--> IndexedIndicator<AdapterConnection, AdapterConnectionSection, SwitchPosition, WifiAdapterGroup> {
+-> IndexedIndicator<AdapterConnection, AdapterConnectionSection, SwitchPosition> {
     IndexedIndicator {
         node: AdapterConnection,
         sections: BTreeMap::from([
             (
                 AdapterConnectionSection::Adapter,
-                SectionNode::<AdapterConnection, WifiAdapterGroup>::listed(
+                SectionNode::<AdapterConnection>::listed(
                     "Adapter",
                     |_node, input, _config, _clock| {
                         input.discovery.section(|_| {
@@ -81,7 +81,7 @@ pub fn adapter_connection_indicator()
             ),
             (
                 AdapterConnectionSection::RadioStatistics,
-                SectionNode::<AdapterConnection, WifiAdapterGroup>::listed(
+                SectionNode::<AdapterConnection>::listed(
                     WifiDetailsSource::NAME,
                     |_node, input, _config, _clock| {
                         input.adapter_detail_section(adapter_radio_stats_section)
@@ -89,7 +89,7 @@ pub fn adapter_connection_indicator()
                 ),
             ),
         ]),
-        press_states: PressStates::switched(
+        press_states: PressStates::<AdapterConnection, SwitchPosition>::switched(
             |_node, input| PressOffer::Offered(SwitchPosition::from(input.adapter.link_state)),
             SwitchPressTexts {
                 turns_on: "connect this Wi-Fi adapter",
@@ -109,7 +109,9 @@ impl Display for AdapterConnection {
     }
 }
 
-impl IndicatorNode<WifiAdapterGroup> for AdapterConnection {
+impl IndicatorNode for AdapterConnection {
+    type Group = WifiAdapterGroup;
+
     fn presence(&self, input: WifiAdapterInput<'_>) -> Presence {
         match input.radio_power {
             RadioPower::On => Presence::Listed,

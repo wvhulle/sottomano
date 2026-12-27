@@ -52,12 +52,12 @@ pub enum ExitNodesProblemSection {
 }
 
 pub fn exit_nodes_problem_indicator()
--> IndexedIndicator<ExitNodesProblem, ExitNodesProblemSection, (), TailnetGroup> {
+-> IndexedIndicator<ExitNodesProblem, ExitNodesProblemSection, ()> {
     IndexedIndicator {
         node: ExitNodesProblem,
         sections: BTreeMap::from([(
             ExitNodesProblemSection::ExitNodes,
-            SectionNode::<ExitNodesProblem, TailnetGroup>::listed(
+            SectionNode::<ExitNodesProblem>::listed(
                 TailscaleExitNodesSource::NAME,
                 |_node, input, _config, _clock| input.exit_nodes.section(exit_node_count_section),
             ),
@@ -72,7 +72,9 @@ impl Display for ExitNodesProblem {
     }
 }
 
-impl IndicatorNode<TailnetGroup> for ExitNodesProblem {
+impl IndicatorNode for ExitNodesProblem {
+    type Group = TailnetGroup;
+
     fn presence(&self, input: TailnetInput<'_>) -> Presence {
         match input.exit_nodes.failure() {
             Some(_read_failure) => Presence::Listed,

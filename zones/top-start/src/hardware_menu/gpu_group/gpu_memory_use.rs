@@ -122,14 +122,13 @@ pub enum GpuMemoryUseSection {
     Processes,
 }
 
-pub fn gpu_memory_use_indicator() -> IndexedIndicator<GpuMemoryUse, GpuMemoryUseSection, (), GpuCard>
-{
+pub fn gpu_memory_use_indicator() -> IndexedIndicator<GpuMemoryUse, GpuMemoryUseSection, ()> {
     IndexedIndicator {
         node: GpuMemoryUse::default(),
         sections: BTreeMap::from([
             (
                 GpuMemoryUseSection::Usage,
-                SectionNode::<GpuMemoryUse, GpuCard>::listed(
+                SectionNode::<GpuMemoryUse>::listed(
                     GpuSnapshotSource::NAME,
                     |_node, input, _config, _clock| {
                         input.device.snapshot_section(|gpu_snapshot| {
@@ -140,7 +139,7 @@ pub fn gpu_memory_use_indicator() -> IndexedIndicator<GpuMemoryUse, GpuMemoryUse
             ),
             (
                 GpuMemoryUseSection::Processes,
-                SectionNode::<GpuMemoryUse, GpuCard>::listed(
+                SectionNode::<GpuMemoryUse>::listed(
                     GpuProcessesSource::NAME,
                     |node, _input, _config, _clock| node.processes.section(gpu_processes_section),
                 ),
@@ -159,7 +158,9 @@ impl Display for GpuMemoryUse {
     }
 }
 
-impl IndicatorNode<GpuCard> for GpuMemoryUse {
+impl IndicatorNode for GpuMemoryUse {
+    type Group = GpuCard;
+
     fn icon<'node>(
         &'node self,
         _input: GpuInput<'node>,

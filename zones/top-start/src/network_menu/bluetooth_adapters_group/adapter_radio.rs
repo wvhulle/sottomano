@@ -140,25 +140,21 @@ pub enum AdapterRadioSection {
     KernelMessages,
 }
 
-pub fn adapter_radio_indicator()
--> IndexedIndicator<AdapterRadio, AdapterRadioSection, (), BluetoothAdapterGroup> {
+pub fn adapter_radio_indicator() -> IndexedIndicator<AdapterRadio, AdapterRadioSection, ()> {
     IndexedIndicator {
         node: AdapterRadio,
         sections: BTreeMap::from([
             (
                 AdapterRadioSection::Adapter,
-                SectionNode::<AdapterRadio, BluetoothAdapterGroup>::listed(
-                    "Adapter",
-                    |_node, input, _config, _clock| {
-                        input
-                            .discovery
-                            .section(|_| adapter_overview_section(input.adapter))
-                    },
-                ),
+                SectionNode::<AdapterRadio>::listed("Adapter", |_node, input, _config, _clock| {
+                    input
+                        .discovery
+                        .section(|_| adapter_overview_section(input.adapter))
+                }),
             ),
             (
                 AdapterRadioSection::KernelMessages,
-                SectionNode::<AdapterRadio, BluetoothAdapterGroup>::listed(
+                SectionNode::<AdapterRadio>::listed(
                     "Kernel messages",
                     |_node, input, _config, clock| {
                         input.kernel_errors.section(|_| {
@@ -178,7 +174,9 @@ impl Display for AdapterRadio {
     }
 }
 
-impl IndicatorNode<BluetoothAdapterGroup> for AdapterRadio {
+impl IndicatorNode for AdapterRadio {
+    type Group = BluetoothAdapterGroup;
+
     fn icon<'node>(
         &'node self,
         input: BluetoothAdapterInput<'node>,

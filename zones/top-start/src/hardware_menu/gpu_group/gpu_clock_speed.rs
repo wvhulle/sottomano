@@ -131,21 +131,20 @@ pub enum GpuCoreClockSection {
     ClockLimits,
 }
 
-pub fn gpu_core_clock_indicator() -> IndexedIndicator<GpuCoreClock, GpuCoreClockSection, (), GpuCard>
-{
+pub fn gpu_core_clock_indicator() -> IndexedIndicator<GpuCoreClock, GpuCoreClockSection, ()> {
     IndexedIndicator {
         node: GpuCoreClock::default(),
         sections: BTreeMap::from([
             (
                 GpuCoreClockSection::GraphicsClock,
-                SectionNode::<GpuCoreClock, GpuCard>::listed(
+                SectionNode::<GpuCoreClock>::listed(
                     GpuSnapshotSource::NAME,
                     graphics_clock_section,
                 ),
             ),
             (
                 GpuCoreClockSection::ClockLimits,
-                SectionNode::<GpuCoreClock, GpuCard>::listed(
+                SectionNode::<GpuCoreClock>::listed(
                     GpuClocksSource::NAME,
                     |node, _input, _config, _clock| node.clocks.section(gpu_clocks_section),
                 ),
@@ -161,7 +160,9 @@ impl Display for GpuCoreClock {
     }
 }
 
-impl IndicatorNode<GpuCard> for GpuCoreClock {
+impl IndicatorNode for GpuCoreClock {
+    type Group = GpuCard;
+
     fn presence(&self, input: GpuInput<'_>) -> Presence {
         match input.device.clock_label() {
             Some(_) => Presence::Listed,

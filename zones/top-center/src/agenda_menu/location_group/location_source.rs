@@ -30,13 +30,12 @@ pub enum LocationSourceSection {
     Fix,
 }
 
-pub fn location_source_indicator()
--> IndexedIndicator<LocationSource, LocationSourceSection, (), LocationGroup> {
+pub fn location_source_indicator() -> IndexedIndicator<LocationSource, LocationSourceSection, ()> {
     IndexedIndicator {
         node: LocationSource,
         sections: BTreeMap::from([(
             LocationSourceSection::Fix,
-            SectionNode::<LocationSource, LocationGroup>::listed(
+            SectionNode::<LocationSource>::listed(
                 LocationUpdateSource::NAME,
                 |_node, input, _config, _clock| {
                     input.section(|fix| {
@@ -64,7 +63,9 @@ impl Display for LocationSource {
     }
 }
 
-impl IndicatorNode<LocationGroup> for LocationSource {
+impl IndicatorNode for LocationSource {
+    type Group = LocationGroup;
+
     fn presence(&self, input: &LatestSourceValue<LocationUpdateSource>) -> Presence {
         NodeValue::from(input).presence(|_| Presence::Unlisted)
     }

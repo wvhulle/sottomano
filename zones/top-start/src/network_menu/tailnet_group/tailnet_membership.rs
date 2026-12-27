@@ -226,7 +226,7 @@ pub enum MembershipPressState {
     Switchable(SwitchPosition),
 }
 
-fn admin_console_press() -> PressNode<TailscaleMembership, MembershipPressState, TailnetGroup> {
+fn admin_console_press() -> PressNode<TailscaleMembership, MembershipPressState> {
     PressNode {
         gesture: MouseGesture::RightClick,
         does: "open the Tailscale admin console",
@@ -246,18 +246,14 @@ pub enum TailscaleMembershipSection {
     OnlinePeers,
 }
 
-pub fn tailscale_membership_indicator() -> IndexedIndicator<
-    TailscaleMembership,
-    TailscaleMembershipSection,
-    MembershipPressState,
-    TailnetGroup,
-> {
+pub fn tailscale_membership_indicator()
+-> IndexedIndicator<TailscaleMembership, TailscaleMembershipSection, MembershipPressState> {
     IndexedIndicator {
         node: TailscaleMembership,
         sections: BTreeMap::from([
             (
                 TailscaleMembershipSection::Tailnet,
-                SectionNode::<TailscaleMembership, TailnetGroup>::listed(
+                SectionNode::<TailscaleMembership>::listed(
                     TailscaleSource::NAME,
                     |_node, input, _config, clock| {
                         input
@@ -268,7 +264,7 @@ pub fn tailscale_membership_indicator() -> IndexedIndicator<
             ),
             (
                 TailscaleMembershipSection::OnlinePeers,
-                SectionNode::<TailscaleMembership, TailnetGroup>::listed(
+                SectionNode::<TailscaleMembership>::listed(
                     "Online peers",
                     |_node, input, _config, _clock| {
                         input.tailscale.section(|tailscale| {
@@ -332,7 +328,9 @@ impl Display for TailscaleMembership {
     }
 }
 
-impl IndicatorNode<TailnetGroup> for TailscaleMembership {
+impl IndicatorNode for TailscaleMembership {
+    type Group = TailnetGroup;
+
     fn icon<'node>(
         &'node self,
         input: TailnetInput<'node>,

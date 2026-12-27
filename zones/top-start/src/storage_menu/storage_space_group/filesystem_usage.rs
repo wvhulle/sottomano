@@ -92,13 +92,13 @@ pub enum FilesystemSpaceSection {
     Usage,
 }
 
-pub fn filesystem_space_indicator()
--> IndexedIndicator<FilesystemSpace, FilesystemSpaceSection, (), FilesystemCard> {
+pub fn filesystem_space_indicator() -> IndexedIndicator<FilesystemSpace, FilesystemSpaceSection, ()>
+{
     IndexedIndicator {
         node: FilesystemSpace,
         sections: BTreeMap::from([(
             FilesystemSpaceSection::Usage,
-            SectionNode::<FilesystemSpace, FilesystemCard>::listed(
+            SectionNode::<FilesystemSpace>::listed(
                 FilesystemUsageSource::NAME,
                 |_node, input, config, _clock| {
                     input.usage.section(|usage| {
@@ -133,7 +133,9 @@ fn free_space_look(usage: &FilesystemUsage, config: &Config) -> StatusLook {
     }
 }
 
-impl IndicatorNode<FilesystemCard> for FilesystemSpace {
+impl IndicatorNode for FilesystemSpace {
+    type Group = FilesystemCard;
+
     fn icon<'node>(
         &'node self,
         input: FilesystemInput<'node>,

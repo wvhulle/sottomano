@@ -54,13 +54,12 @@ pub enum CpuPowerDrawSection {
     PowerZones,
 }
 
-pub fn cpu_power_draw_indicator()
--> IndexedIndicator<CpuPowerDraw, CpuPowerDrawSection, (), ComputeGroup> {
+pub fn cpu_power_draw_indicator() -> IndexedIndicator<CpuPowerDraw, CpuPowerDrawSection, ()> {
     IndexedIndicator {
         node: CpuPowerDraw::default(),
         sections: BTreeMap::from([(
             CpuPowerDrawSection::PowerZones,
-            SectionNode::<CpuPowerDraw, ComputeGroup>::listed(
+            SectionNode::<CpuPowerDraw>::listed(
                 CpuPowerSource::NAME,
                 CpuPowerDraw::power_zones_section,
             ),
@@ -105,7 +104,9 @@ impl CpuPowerDraw {
     }
 }
 
-impl IndicatorNode<ComputeGroup> for CpuPowerDraw {
+impl IndicatorNode for CpuPowerDraw {
+    type Group = ComputeGroup;
+
     fn presence(&self, _input: ComputeInput<'_>) -> Presence {
         match self.power.get().map(package_draw) {
             Some(Some(_)) => Presence::Listed,

@@ -150,21 +150,20 @@ pub enum DriveHealthSection {
     Hardware,
 }
 
-pub fn drive_health_indicator()
--> IndexedIndicator<DriveHealthState, DriveHealthSection, (), DiskDriveCard> {
+pub fn drive_health_indicator() -> IndexedIndicator<DriveHealthState, DriveHealthSection, ()> {
     IndexedIndicator {
         node: DriveHealthState::default(),
         sections: BTreeMap::from([
             (
                 DriveHealthSection::Health,
-                SectionNode::<DriveHealthState, DiskDriveCard>::listed(
+                SectionNode::<DriveHealthState>::listed(
                     DriveHealthSource::NAME,
                     |node, _input, _config, _clock| node.health.section(drive_health_section),
                 ),
             ),
             (
                 DriveHealthSection::IoErrors,
-                SectionNode::<DriveHealthState, DiskDriveCard>::listed(
+                SectionNode::<DriveHealthState>::listed(
                     "I/O errors",
                     |node, _input, _config, _clock| {
                         node.health
@@ -174,7 +173,7 @@ pub fn drive_health_indicator()
             ),
             (
                 DriveHealthSection::Hardware,
-                SectionNode::<DriveHealthState, DiskDriveCard> {
+                SectionNode::<DriveHealthState> {
                     title: "Hardware",
                     presence: hardware_presence,
                     draw: |node, _input, _config, _clock| {
@@ -197,7 +196,9 @@ impl Display for DriveHealthState {
     }
 }
 
-impl IndicatorNode<DiskDriveCard> for DriveHealthState {
+impl IndicatorNode for DriveHealthState {
+    type Group = DiskDriveCard;
+
     fn icon<'node>(
         &'node self,
         _input: DriveInput<'node>,

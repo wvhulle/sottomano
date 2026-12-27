@@ -61,13 +61,13 @@ pub enum FocusTimelineChartSection {
 }
 
 pub fn focus_timeline_indicator()
--> IndexedIndicator<FocusTimelineChart, FocusTimelineChartSection, (), SessionFocusGroup> {
+-> IndexedIndicator<FocusTimelineChart, FocusTimelineChartSection, ()> {
     IndexedIndicator {
         node: FocusTimelineChart,
         sections: BTreeMap::from([
             (
                 FocusTimelineChartSection::LastDay,
-                SectionNode::<FocusTimelineChart, SessionFocusGroup>::listed(
+                SectionNode::<FocusTimelineChart>::listed(
                     LAST_DAY_TITLE,
                     |_node, input, config, clock| {
                         Section::shell(
@@ -94,7 +94,7 @@ pub fn focus_timeline_indicator()
             ),
             (
                 FocusTimelineChartSection::Settings,
-                SectionNode::<FocusTimelineChart, SessionFocusGroup>::listed(
+                SectionNode::<FocusTimelineChart>::listed(
                     SETTINGS_TITLE,
                     |_node, input, config, clock| {
                         Section::shell(
@@ -123,7 +123,9 @@ impl Display for FocusTimelineChart {
     }
 }
 
-impl IndicatorNode<SessionFocusGroup> for FocusTimelineChart {
+impl IndicatorNode for FocusTimelineChart {
+    type Group = SessionFocusGroup;
+
     fn icon<'node>(
         &'node self,
         input: SessionFocusInput<'node>,

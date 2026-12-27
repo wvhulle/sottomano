@@ -1,5 +1,3 @@
-#![feature(never_type)]
-
 pub mod edge_layer_behaviour;
 pub mod gamepad_steer_properties;
 pub mod group_indicators;

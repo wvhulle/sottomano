@@ -47,12 +47,12 @@ pub enum SnapshotDeletionSection {
 }
 
 pub fn snapshot_deletion_indicator()
--> IndexedIndicator<SnapshotDeletionState, SnapshotDeletionSection, (), FilesystemCard> {
+-> IndexedIndicator<SnapshotDeletionState, SnapshotDeletionSection, ()> {
     IndexedIndicator {
         node: SnapshotDeletionState,
         sections: BTreeMap::from([(
             SnapshotDeletionSection::Progress,
-            SectionNode::<SnapshotDeletionState, FilesystemCard>::listed(
+            SectionNode::<SnapshotDeletionState>::listed(
                 FilesystemUsageSource::NAME,
                 |_node, input, _config, _clock| {
                     input.usage.section(|_| snapshot_deletion_section())
@@ -69,7 +69,9 @@ impl Display for SnapshotDeletionState {
     }
 }
 
-impl IndicatorNode<FilesystemCard> for SnapshotDeletionState {
+impl IndicatorNode for SnapshotDeletionState {
+    type Group = FilesystemCard;
+
     fn presence(&self, input: FilesystemInput<'_>) -> Presence {
         match input.usage.get().map(|usage| &usage.filesystem) {
             Some(Filesystem::Bcachefs(space))

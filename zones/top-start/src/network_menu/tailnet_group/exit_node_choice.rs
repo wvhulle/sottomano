@@ -107,12 +107,12 @@ pub enum ExitNodeChoiceSection {
 
 pub fn exit_node_choice_indicator(
     option: ExitNodeOption,
-) -> IndexedIndicator<ExitNodeChoice, ExitNodeChoiceSection, SwitchPosition, TailnetGroup> {
+) -> IndexedIndicator<ExitNodeChoice, ExitNodeChoiceSection, SwitchPosition> {
     IndexedIndicator {
         node: ExitNodeChoice { option },
         sections: BTreeMap::from([(
             ExitNodeChoiceSection::Status,
-            SectionNode::<ExitNodeChoice, TailnetGroup>::listed(
+            SectionNode::<ExitNodeChoice>::listed(
                 TailscaleExitNodesSource::NAME,
                 |node, input, _config, _clock| {
                     input
@@ -121,8 +121,8 @@ pub fn exit_node_choice_indicator(
                 },
             ),
         )]),
-        press_states: PressStates::switched(
-            |node, input| node.use_position(input),
+        press_states: PressStates::<ExitNodeChoice, SwitchPosition>::switched(
+            ExitNodeChoice::use_position,
             SwitchPressTexts {
                 turns_on: "use the exit node",
                 turns_off: "stop using the exit node",
@@ -150,7 +150,9 @@ impl Display for ExitNodeChoice {
     }
 }
 
-impl IndicatorNode<TailnetGroup> for ExitNodeChoice {
+impl IndicatorNode for ExitNodeChoice {
+    type Group = TailnetGroup;
+
     fn icon<'node>(
         &'node self,
         _input: TailnetInput<'node>,

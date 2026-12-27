@@ -180,8 +180,7 @@ pub enum InboundAccessSection {
     ExitNodeUsers,
 }
 
-pub fn inbound_access_indicator()
--> IndexedIndicator<InboundAccess, InboundAccessSection, (), TailnetGroup> {
+pub fn inbound_access_indicator() -> IndexedIndicator<InboundAccess, InboundAccessSection, ()> {
     IndexedIndicator {
         node: InboundAccess {
             inbound_access: LatestSourceValue::default(),
@@ -189,7 +188,7 @@ pub fn inbound_access_indicator()
         sections: BTreeMap::from([
             (
                 InboundAccessSection::ThisMachine,
-                SectionNode::<InboundAccess, TailnetGroup>::listed(
+                SectionNode::<InboundAccess>::listed(
                     "This machine",
                     |node, _input, _config, _clock| {
                         node.inbound_access
@@ -199,7 +198,7 @@ pub fn inbound_access_indicator()
             ),
             (
                 InboundAccessSection::HostedServices,
-                SectionNode::<InboundAccess, TailnetGroup>::listed(
+                SectionNode::<InboundAccess>::listed(
                     "Services hosted here",
                     |node, _input, _config, _clock| {
                         node.inbound_access.section(|access| {
@@ -217,7 +216,7 @@ pub fn inbound_access_indicator()
             ),
             (
                 InboundAccessSection::SubnetRoutes,
-                SectionNode::<InboundAccess, TailnetGroup>::listed(
+                SectionNode::<InboundAccess>::listed(
                     "Subnet routes",
                     |node, _input, _config, _clock| {
                         node.inbound_access.section(|access| {
@@ -233,7 +232,7 @@ pub fn inbound_access_indicator()
             ),
             (
                 InboundAccessSection::ExitNodeUsers,
-                SectionNode::<InboundAccess, TailnetGroup>::listed(
+                SectionNode::<InboundAccess>::listed(
                     "Exit node used by",
                     |node, _input, _config, _clock| {
                         node.inbound_access
@@ -252,7 +251,9 @@ impl Display for InboundAccess {
     }
 }
 
-impl IndicatorNode<TailnetGroup> for InboundAccess {
+impl IndicatorNode for InboundAccess {
+    type Group = TailnetGroup;
+
     fn presence(&self, input: TailnetInput<'_>) -> Presence {
         running_presence(input.tailscale)
     }

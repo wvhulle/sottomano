@@ -170,16 +170,12 @@ pub enum CpuChipletLoadSection {
     CoreLoads,
 }
 
-pub fn cpu_chiplet_load_indicator()
--> IndexedIndicator<CpuChipletLoad, CpuChipletLoadSection, (), ComputeGroup> {
+pub fn cpu_chiplet_load_indicator() -> IndexedIndicator<CpuChipletLoad, CpuChipletLoadSection, ()> {
     IndexedIndicator {
         node: CpuChipletLoad,
         sections: BTreeMap::from([(
             CpuChipletLoadSection::CoreLoads,
-            SectionNode::<CpuChipletLoad, ComputeGroup>::listed(
-                CpuCoreLoadsSource::NAME,
-                core_loads_section,
-            ),
+            SectionNode::<CpuChipletLoad>::listed(CpuCoreLoadsSource::NAME, core_loads_section),
         )]),
         press_states: PressStates::default(),
     }
@@ -205,7 +201,9 @@ fn core_loads_section(
     })
 }
 
-impl IndicatorNode<ComputeGroup> for CpuChipletLoad {
+impl IndicatorNode for CpuChipletLoad {
+    type Group = ComputeGroup;
+
     fn icon<'node>(
         &'node self,
         input: ComputeInput<'node>,

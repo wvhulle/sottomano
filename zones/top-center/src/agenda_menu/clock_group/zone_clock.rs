@@ -144,9 +144,7 @@ pub enum ZoneClockSection {
     Reading,
 }
 
-pub fn zone_clock_indicator(
-    zone: Tz,
-) -> IndexedIndicator<ZoneClock, ZoneClockSection, (), ClockGroup> {
+pub fn zone_clock_indicator(zone: Tz) -> IndexedIndicator<ZoneClock, ZoneClockSection, ()> {
     IndexedIndicator {
         node: ZoneClock {
             zone,
@@ -154,7 +152,7 @@ pub fn zone_clock_indicator(
         },
         sections: BTreeMap::from([(
             ZoneClockSection::Reading,
-            SectionNode::<ZoneClock, ClockGroup>::listed(
+            SectionNode::<ZoneClock>::listed(
                 ZoneTimeSource::NAME,
                 |node, _input, _config, _clock| {
                     node.time.section(|reading| SectionBody::from(reading))
@@ -171,7 +169,9 @@ impl Display for ZoneClock {
     }
 }
 
-impl IndicatorNode<ClockGroup> for ZoneClock {
+impl IndicatorNode for ZoneClock {
+    type Group = ClockGroup;
+
     fn icon<'node>(
         &'node self,
         _input: (),

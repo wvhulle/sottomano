@@ -57,17 +57,13 @@ pub enum AdapterPowerControlSection {
     Status,
 }
 
-pub fn adapter_power_indicator() -> IndexedIndicator<
-    AdapterPowerControl,
-    AdapterPowerControlSection,
-    SwitchPosition,
-    BluetoothAdapterGroup,
-> {
+pub fn adapter_power_indicator()
+-> IndexedIndicator<AdapterPowerControl, AdapterPowerControlSection, SwitchPosition> {
     IndexedIndicator {
         node: AdapterPowerControl,
         sections: BTreeMap::from([(
             AdapterPowerControlSection::Status,
-            SectionNode::<AdapterPowerControl, BluetoothAdapterGroup>::listed(
+            SectionNode::<AdapterPowerControl>::listed(
                 "Status",
                 |_node, input, _config, _clock| {
                     input.discovery.section(|_| {
@@ -79,7 +75,7 @@ pub fn adapter_power_indicator() -> IndexedIndicator<
                 },
             ),
         )]),
-        press_states: PressStates::switched(
+        press_states: PressStates::<AdapterPowerControl, SwitchPosition>::switched(
             |_node, input| PressOffer::Offered(SwitchPosition::from(&input.adapter.power)),
             SwitchPressTexts {
                 turns_on: "turn this Bluetooth adapter on",
@@ -99,7 +95,9 @@ impl Display for AdapterPowerControl {
     }
 }
 
-impl IndicatorNode<BluetoothAdapterGroup> for AdapterPowerControl {
+impl IndicatorNode for AdapterPowerControl {
+    type Group = BluetoothAdapterGroup;
+
     fn icon<'node>(
         &'node self,
         input: BluetoothAdapterInput<'node>,

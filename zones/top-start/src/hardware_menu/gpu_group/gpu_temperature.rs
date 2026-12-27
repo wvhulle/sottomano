@@ -127,16 +127,12 @@ pub enum GpuTemperatureSection {
     Temperature,
 }
 
-pub fn gpu_temperature_indicator()
--> IndexedIndicator<GpuTemperature, GpuTemperatureSection, (), GpuCard> {
+pub fn gpu_temperature_indicator() -> IndexedIndicator<GpuTemperature, GpuTemperatureSection, ()> {
     IndexedIndicator {
         node: GpuTemperature,
         sections: BTreeMap::from([(
             GpuTemperatureSection::Temperature,
-            SectionNode::<GpuTemperature, GpuCard>::listed(
-                GpuSnapshotSource::NAME,
-                temperature_section,
-            ),
+            SectionNode::<GpuTemperature>::listed(GpuSnapshotSource::NAME, temperature_section),
         )]),
         press_states: PressStates::default(),
     }
@@ -148,7 +144,9 @@ impl Display for GpuTemperature {
     }
 }
 
-impl IndicatorNode<GpuCard> for GpuTemperature {
+impl IndicatorNode for GpuTemperature {
+    type Group = GpuCard;
+
     fn presence(&self, input: GpuInput<'_>) -> Presence {
         match input.device.temperature_label() {
             Some(_) => Presence::Listed,

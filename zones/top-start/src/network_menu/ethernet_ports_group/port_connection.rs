@@ -64,33 +64,30 @@ pub enum PortConnectionSection {
 }
 
 pub fn port_connection_indicator()
--> IndexedIndicator<PortConnection, PortConnectionSection, SwitchPosition, EthernetPortGroup> {
+-> IndexedIndicator<PortConnection, PortConnectionSection, SwitchPosition> {
     IndexedIndicator {
         node: PortConnection,
         sections: BTreeMap::from([
             (
                 PortConnectionSection::Port,
-                SectionNode::<PortConnection, EthernetPortGroup>::listed(
-                    "Port",
-                    |_node, input, _config, _clock| {
-                        input.discovery.section(|_| {
-                            SectionBody::from(dictionary_table([
-                                LabeledValue::new("Port", input.port.name.as_str()),
-                                LabeledValue::new("Connection", input.port.link_state.label()),
-                            ]))
-                        })
-                    },
-                ),
+                SectionNode::<PortConnection>::listed("Port", |_node, input, _config, _clock| {
+                    input.discovery.section(|_| {
+                        SectionBody::from(dictionary_table([
+                            LabeledValue::new("Port", input.port.name.as_str()),
+                            LabeledValue::new("Connection", input.port.link_state.label()),
+                        ]))
+                    })
+                }),
             ),
             (
                 PortConnectionSection::LinkDetail,
-                SectionNode::<PortConnection, EthernetPortGroup>::listed(
+                SectionNode::<PortConnection>::listed(
                     EthernetDetailsSource::NAME,
                     |_node, input, _config, _clock| input.port_detail_section(link_detail_section),
                 ),
             ),
         ]),
-        press_states: PressStates::switched(
+        press_states: PressStates::<PortConnection, SwitchPosition>::switched(
             |_node, input| PressOffer::Offered(SwitchPosition::from(input.port.link_state)),
             SwitchPressTexts {
                 turns_on: "connect this Ethernet port",
@@ -110,7 +107,9 @@ impl Display for PortConnection {
     }
 }
 
-impl IndicatorNode<EthernetPortGroup> for PortConnection {
+impl IndicatorNode for PortConnection {
+    type Group = EthernetPortGroup;
+
     fn icon<'node>(
         &'node self,
         input: EthernetPortInput<'node>,

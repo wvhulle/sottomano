@@ -107,15 +107,14 @@ pub enum CalendarDateSection {
     Reading,
 }
 
-pub fn calendar_date_indicator()
--> IndexedIndicator<CalendarDate, CalendarDateSection, (), ClockGroup> {
+pub fn calendar_date_indicator() -> IndexedIndicator<CalendarDate, CalendarDateSection, ()> {
     IndexedIndicator {
         node: CalendarDate {
             date: LatestSourceValue::default(),
         },
         sections: BTreeMap::from([(
             CalendarDateSection::Reading,
-            SectionNode::<CalendarDate, ClockGroup>::listed(
+            SectionNode::<CalendarDate>::listed(
                 LocalDateSource::NAME,
                 |node, _input, _config, _clock| {
                     node.date.section(|reading| SectionBody::from(reading))
@@ -132,7 +131,9 @@ impl Display for CalendarDate {
     }
 }
 
-impl IndicatorNode<ClockGroup> for CalendarDate {
+impl IndicatorNode for CalendarDate {
+    type Group = ClockGroup;
+
     fn icon<'node>(
         &'node self,
         _input: (),

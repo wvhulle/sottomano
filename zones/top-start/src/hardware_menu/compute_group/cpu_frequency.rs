@@ -58,24 +58,17 @@ pub enum CpuFrequencySection {
     PerCoreClocks,
 }
 
-pub fn cpu_frequency_indicator()
--> IndexedIndicator<CpuFrequency, CpuFrequencySection, (), ComputeGroup> {
+pub fn cpu_frequency_indicator() -> IndexedIndicator<CpuFrequency, CpuFrequencySection, ()> {
     IndexedIndicator {
         node: CpuFrequency,
         sections: BTreeMap::from([
             (
                 CpuFrequencySection::Summary,
-                SectionNode::<CpuFrequency, ComputeGroup>::listed(
-                    CpuClockSource::NAME,
-                    summary_section,
-                ),
+                SectionNode::<CpuFrequency>::listed(CpuClockSource::NAME, summary_section),
             ),
             (
                 CpuFrequencySection::PerCoreClocks,
-                SectionNode::<CpuFrequency, ComputeGroup>::listed(
-                    "Per-core clocks",
-                    per_core_section,
-                ),
+                SectionNode::<CpuFrequency>::listed("Per-core clocks", per_core_section),
             ),
         ]),
         press_states: PressStates::default(),
@@ -145,7 +138,9 @@ fn per_core_section(
         })
 }
 
-impl IndicatorNode<ComputeGroup> for CpuFrequency {
+impl IndicatorNode for CpuFrequency {
+    type Group = ComputeGroup;
+
     fn icon<'node>(
         &'node self,
         _input: ComputeInput<'node>,

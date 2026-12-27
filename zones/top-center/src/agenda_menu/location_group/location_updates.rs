@@ -144,13 +144,13 @@ pub enum LocationUpdatesSection {
     Updates,
 }
 
-pub fn location_updates_indicator()
--> IndexedIndicator<LocationUpdates, LocationUpdatesSection, (), LocationGroup> {
+pub fn location_updates_indicator() -> IndexedIndicator<LocationUpdates, LocationUpdatesSection, ()>
+{
     IndexedIndicator {
         node: LocationUpdates,
         sections: BTreeMap::from([(
             LocationUpdatesSection::Updates,
-            SectionNode::<LocationUpdates, LocationGroup>::listed(
+            SectionNode::<LocationUpdates>::listed(
                 LocationUpdateSource::NAME,
                 |_node, input, _config, _clock| {
                     input.section(|fix| SectionBody::from(&UpdatesIndicator { location: fix }))
@@ -167,7 +167,9 @@ impl Display for LocationUpdates {
     }
 }
 
-impl IndicatorNode<LocationGroup> for LocationUpdates {
+impl IndicatorNode for LocationUpdates {
+    type Group = LocationGroup;
+
     fn presence(&self, input: &LatestSourceValue<LocationUpdateSource>) -> Presence {
         NodeValue::from(input)
             .unlisted_while_missing()

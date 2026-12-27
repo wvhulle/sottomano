@@ -86,12 +86,12 @@ pub enum GpuPowerSection {
     PowerDraw,
 }
 
-pub fn gpu_power_indicator() -> IndexedIndicator<GpuPower, GpuPowerSection, (), GpuCard> {
+pub fn gpu_power_indicator() -> IndexedIndicator<GpuPower, GpuPowerSection, ()> {
     IndexedIndicator {
         node: GpuPower,
         sections: BTreeMap::from([(
             GpuPowerSection::PowerDraw,
-            SectionNode::<GpuPower, GpuCard>::listed(GpuSnapshotSource::NAME, power_draw_section),
+            SectionNode::<GpuPower>::listed(GpuSnapshotSource::NAME, power_draw_section),
         )]),
         press_states: PressStates::default(),
     }
@@ -103,7 +103,9 @@ impl Display for GpuPower {
     }
 }
 
-impl IndicatorNode<GpuCard> for GpuPower {
+impl IndicatorNode for GpuPower {
+    type Group = GpuCard;
+
     fn presence(&self, input: GpuInput<'_>) -> Presence {
         match input.device.power_label() {
             Some(_) => Presence::Listed,

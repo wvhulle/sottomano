@@ -131,23 +131,19 @@ pub enum AdapterSignalSection {
     Hardware,
 }
 
-pub fn adapter_signal_indicator()
--> IndexedIndicator<AdapterSignal, AdapterSignalSection, (), WifiAdapterGroup> {
+pub fn adapter_signal_indicator() -> IndexedIndicator<AdapterSignal, AdapterSignalSection, ()> {
     IndexedIndicator {
         node: AdapterSignal,
         sections: BTreeMap::from([
             (
                 AdapterSignalSection::Link,
-                SectionNode::<AdapterSignal, WifiAdapterGroup>::listed(
-                    "Link",
-                    |_node, input, _config, _clock| {
-                        input.discovery.section(|_| signal_link_section(input))
-                    },
-                ),
+                SectionNode::<AdapterSignal>::listed("Link", |_node, input, _config, _clock| {
+                    input.discovery.section(|_| signal_link_section(input))
+                }),
             ),
             (
                 AdapterSignalSection::Identity,
-                SectionNode::<AdapterSignal, WifiAdapterGroup>::listed(
+                SectionNode::<AdapterSignal>::listed(
                     WifiDetailsSource::NAME,
                     |_node, input, _config, _clock| {
                         input.adapter_detail_section(adapter_identity_section)
@@ -156,7 +152,7 @@ pub fn adapter_signal_indicator()
             ),
             (
                 AdapterSignalSection::Hardware,
-                SectionNode::<AdapterSignal, WifiAdapterGroup> {
+                SectionNode::<AdapterSignal> {
                     title: "Hardware",
                     presence: |_node, input| match adapter_identity(input) {
                         Some(AdapterIdentity::Identified(_)) => Presence::Listed,
@@ -178,7 +174,9 @@ impl Display for AdapterSignal {
     }
 }
 
-impl IndicatorNode<WifiAdapterGroup> for AdapterSignal {
+impl IndicatorNode for AdapterSignal {
+    type Group = WifiAdapterGroup;
+
     fn icon<'node>(
         &'node self,
         input: WifiAdapterInput<'node>,

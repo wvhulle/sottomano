@@ -45,21 +45,20 @@ pub enum PowerProfileSection {
     CpuTuning,
 }
 
-pub fn power_profile_indicator()
--> IndexedIndicator<PowerProfile, PowerProfileSection, (), PowerGroup> {
+pub fn power_profile_indicator() -> IndexedIndicator<PowerProfile, PowerProfileSection, ()> {
     IndexedIndicator {
         node: PowerProfile::default(),
         sections: BTreeMap::from([
             (
                 PowerProfileSection::Status,
-                SectionNode::<PowerProfile, PowerGroup>::listed(
+                SectionNode::<PowerProfile>::listed(
                     ProfileStatusSource::NAME,
                     |_node, input, _config, _clock| input.readings.profile.status_section(),
                 ),
             ),
             (
                 PowerProfileSection::BatteryLife,
-                SectionNode::<PowerProfile, PowerGroup> {
+                SectionNode::<PowerProfile> {
                     title: "Battery life",
                     presence: battery_life_presence,
                     draw: |_node, input, _config, _clock| {
@@ -72,7 +71,7 @@ pub fn power_profile_indicator()
             ),
             (
                 PowerProfileSection::CpuTuning,
-                SectionNode::<PowerProfile, PowerGroup>::listed(
+                SectionNode::<PowerProfile>::listed(
                     CpuTuningSource::NAME,
                     |node, _input, _config, _clock| node.cpu_tuning.section(cpu_tuning_section),
                 ),
@@ -121,7 +120,9 @@ impl Display for PowerProfile {
     }
 }
 
-impl IndicatorNode<PowerGroup> for PowerProfile {
+impl IndicatorNode for PowerProfile {
+    type Group = PowerGroup;
+
     fn icon<'node>(
         &'node self,
         input: PowerInput<'node>,

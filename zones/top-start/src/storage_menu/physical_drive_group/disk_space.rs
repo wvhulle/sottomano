@@ -66,20 +66,20 @@ pub enum DiskSpaceSection {
     FilesystemShares,
 }
 
-pub fn disk_space_indicator() -> IndexedIndicator<DiskSpace, DiskSpaceSection, (), DiskDriveCard> {
+pub fn disk_space_indicator() -> IndexedIndicator<DiskSpace, DiskSpaceSection, ()> {
     IndexedIndicator {
         node: DiskSpace,
         sections: BTreeMap::from([
             (
                 DiskSpaceSection::Occupancy,
-                SectionNode::<DiskSpace, DiskDriveCard>::listed(
+                SectionNode::<DiskSpace>::listed(
                     DiskSpaceOccupancySource::NAME,
                     |_node, input, _config, _clock| input.space.section(disk_space_section),
                 ),
             ),
             (
                 DiskSpaceSection::FilesystemShares,
-                SectionNode::<DiskSpace, DiskDriveCard>::listed(
+                SectionNode::<DiskSpace>::listed(
                     "Used by filesystem",
                     |_node, input, _config, _clock| {
                         input.space.section(|occupancy| {
@@ -99,7 +99,9 @@ impl Display for DiskSpace {
     }
 }
 
-impl IndicatorNode<DiskDriveCard> for DiskSpace {
+impl IndicatorNode for DiskSpace {
+    type Group = DiskDriveCard;
+
     fn icon<'node>(
         &'node self,
         _input: DriveInput<'node>,

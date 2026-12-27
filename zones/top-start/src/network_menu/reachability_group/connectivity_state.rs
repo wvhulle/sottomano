@@ -50,15 +50,14 @@ pub enum UplinkStateSection {
     Connectivity,
 }
 
-pub fn uplink_state_indicator()
--> IndexedIndicator<UplinkState, UplinkStateSection, (), ReachabilityGroup> {
+pub fn uplink_state_indicator() -> IndexedIndicator<UplinkState, UplinkStateSection, ()> {
     IndexedIndicator {
         node: UplinkState {
             connectivity: LatestSourceValue::default(),
         },
         sections: BTreeMap::from([(
             UplinkStateSection::Connectivity,
-            SectionNode::<UplinkState, ReachabilityGroup>::listed(
+            SectionNode::<UplinkState>::listed(
                 UplinkConnectivitySource::NAME,
                 |node, _input, _config, _clock| {
                     node.connectivity.section(|uplink| SectionBody {
@@ -86,7 +85,9 @@ impl Display for UplinkState {
     }
 }
 
-impl IndicatorNode<ReachabilityGroup> for UplinkState {
+impl IndicatorNode for UplinkState {
+    type Group = ReachabilityGroup;
+
     fn icon<'node>(
         &'node self,
         _input: ReachabilityInput<'node>,

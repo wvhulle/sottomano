@@ -60,12 +60,12 @@ pub enum PendingNotificationsSection {
 
 #[must_use]
 pub fn pending_notifications_indicator()
--> IndexedIndicator<PendingNotifications, PendingNotificationsSection, (), NotificationGroup> {
+-> IndexedIndicator<PendingNotifications, PendingNotificationsSection, ()> {
     IndexedIndicator {
         node: PendingNotifications,
         sections: BTreeMap::from([(
             PendingNotificationsSection::Counts,
-            SectionNode::<PendingNotifications, NotificationGroup> {
+            SectionNode::<PendingNotifications> {
                 title: "Counts",
                 presence: |_node, input| match input.status.held {
                     0 => Presence::Unlisted,
@@ -92,7 +92,9 @@ impl Display for PendingNotifications {
     }
 }
 
-impl IndicatorNode<NotificationGroup> for PendingNotifications {
+impl IndicatorNode for PendingNotifications {
+    type Group = NotificationGroup;
+
     fn icon<'node>(
         &'node self,
         input: NotificationInput<'node>,

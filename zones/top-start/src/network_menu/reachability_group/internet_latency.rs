@@ -53,14 +53,14 @@ pub enum InternetRoundTripSection {
 }
 
 pub fn internet_round_trip_indicator()
--> IndexedIndicator<InternetRoundTrip, InternetRoundTripSection, (), ReachabilityGroup> {
+-> IndexedIndicator<InternetRoundTrip, InternetRoundTripSection, ()> {
     IndexedIndicator {
         node: InternetRoundTrip {
             latency: LatestSourceValue::default(),
         },
         sections: BTreeMap::from([(
             InternetRoundTripSection::EchoProbes,
-            SectionNode::<InternetRoundTrip, ReachabilityGroup>::listed(
+            SectionNode::<InternetRoundTrip>::listed(
                 InternetLatencySource::NAME,
                 |node, _input, config, _clock| {
                     node.latency.section(|latency| SectionBody {
@@ -87,7 +87,9 @@ impl Display for InternetRoundTrip {
     }
 }
 
-impl IndicatorNode<ReachabilityGroup> for InternetRoundTrip {
+impl IndicatorNode for InternetRoundTrip {
+    type Group = ReachabilityGroup;
+
     fn icon<'node>(
         &'node self,
         _input: ReachabilityInput<'node>,

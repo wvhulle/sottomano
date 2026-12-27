@@ -61,17 +61,16 @@ pub enum WindForceSection {
 }
 
 #[must_use]
-pub fn wind_force_indicator() -> IndexedIndicator<WindForce, WindForceSection, (), WeatherGroup> {
+pub fn wind_force_indicator() -> IndexedIndicator<WindForce, WindForceSection, ()> {
     IndexedIndicator {
         node: WindForce {
             wind: LatestSourceValue::default(),
         },
         sections: BTreeMap::from([(
             WindForceSection::Wind,
-            SectionNode::<WindForce, WeatherGroup>::listed(
-                WindSource::NAME,
-                |node, _input, _config, _clock| node.wind.section(wind_section),
-            ),
+            SectionNode::<WindForce>::listed(WindSource::NAME, |node, _input, _config, _clock| {
+                node.wind.section(wind_section)
+            }),
         )]),
         press_states: PressStates::default(),
     }
@@ -83,7 +82,9 @@ impl Display for WindForce {
     }
 }
 
-impl IndicatorNode<WeatherGroup> for WindForce {
+impl IndicatorNode for WindForce {
+    type Group = WeatherGroup;
+
     fn presence(&self, input: WeatherInput<'_>) -> Presence {
         presence_once_located(input, Presence::Listed)
     }

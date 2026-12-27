@@ -49,27 +49,24 @@ pub enum GpuLoadSection {
     Hardware,
 }
 
-pub fn gpu_load_indicator() -> IndexedIndicator<GpuLoad, GpuLoadSection, (), GpuCard> {
+pub fn gpu_load_indicator() -> IndexedIndicator<GpuLoad, GpuLoadSection, ()> {
     IndexedIndicator {
         node: GpuLoad,
         sections: BTreeMap::from([
             (
                 GpuLoadSection::Load,
-                SectionNode::<GpuLoad, GpuCard>::listed(
+                SectionNode::<GpuLoad>::listed(
                     GpuSnapshotSource::NAME,
                     |_node, input, _config, _clock| input.device.snapshot_section(gpu_load_section),
                 ),
             ),
             (
                 GpuLoadSection::Hardware,
-                SectionNode::<GpuLoad, GpuCard>::listed(
-                    "Hardware",
-                    |_node, input, _config, _clock| {
-                        input
-                            .discovery
-                            .section(|_| SectionBody::from(&input.device.model))
-                    },
-                ),
+                SectionNode::<GpuLoad>::listed("Hardware", |_node, input, _config, _clock| {
+                    input
+                        .discovery
+                        .section(|_| SectionBody::from(&input.device.model))
+                }),
             ),
         ]),
         press_states: PressStates::default(),
@@ -82,7 +79,9 @@ impl Display for GpuLoad {
     }
 }
 
-impl IndicatorNode<GpuCard> for GpuLoad {
+impl IndicatorNode for GpuLoad {
+    type Group = GpuCard;
+
     fn icon<'node>(
         &'node self,
         input: GpuInput<'node>,

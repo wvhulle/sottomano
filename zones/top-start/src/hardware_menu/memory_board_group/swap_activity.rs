@@ -147,21 +147,20 @@ pub enum SwapPagingSection {
     SwappedProcesses,
 }
 
-pub fn swap_paging_indicator()
--> IndexedIndicator<SwapPaging, SwapPagingSection, (), MemoryBoardGroup> {
+pub fn swap_paging_indicator() -> IndexedIndicator<SwapPaging, SwapPagingSection, ()> {
     IndexedIndicator {
         node: SwapPaging::default(),
         sections: BTreeMap::from([
             (
                 SwapPagingSection::Activity,
-                SectionNode::<SwapPaging, MemoryBoardGroup>::listed(
+                SectionNode::<SwapPaging>::listed(
                     SwapActivitySource::NAME,
                     |node, _input, _config, _clock| node.activity.section(swap_activity_section),
                 ),
             ),
             (
                 SwapPagingSection::SwappedProcesses,
-                SectionNode::<SwapPaging, MemoryBoardGroup>::listed(
+                SectionNode::<SwapPaging>::listed(
                     SwappedProcessesSource::NAME,
                     |node, _input, config, _clock| {
                         node.swapped_processes.section(|swapped_processes| {
@@ -184,7 +183,9 @@ impl Display for SwapPaging {
     }
 }
 
-impl IndicatorNode<MemoryBoardGroup> for SwapPaging {
+impl IndicatorNode for SwapPaging {
+    type Group = MemoryBoardGroup;
+
     fn presence(&self, _input: MemoryInput<'_>) -> Presence {
         match self.activity.get().map(|activity| &activity.swap) {
             Some(Swap::Configured { .. }) => Presence::Listed,

@@ -166,12 +166,12 @@ pub enum AllergenLevelSection {
 
 pub fn allergen_level_indicator(
     allergen: Allergen,
-) -> IndexedIndicator<AllergenLevel, AllergenLevelSection, (), WeatherGroup> {
+) -> IndexedIndicator<AllergenLevel, AllergenLevelSection, ()> {
     IndexedIndicator {
         node: AllergenLevel { allergen },
         sections: BTreeMap::from([(
             AllergenLevelSection::Concentration,
-            SectionNode::<AllergenLevel, WeatherGroup>::listed(
+            SectionNode::<AllergenLevel>::listed(
                 PollenForecastSource::NAME,
                 |node, input, _config, _clock| {
                     input
@@ -196,7 +196,9 @@ impl Display for AllergenLevel {
     }
 }
 
-impl IndicatorNode<WeatherGroup> for AllergenLevel {
+impl IndicatorNode for AllergenLevel {
+    type Group = WeatherGroup;
+
     fn presence(&self, input: WeatherInput<'_>) -> Presence {
         match self.concentration(input.pollen) {
             Some(_) => presence_once_located(input, Presence::Listed),
@@ -265,13 +267,12 @@ pub enum PollenSourceSection {
     Pollen,
 }
 
-pub fn pollen_source_indicator()
--> IndexedIndicator<PollenSource, PollenSourceSection, (), WeatherGroup> {
+pub fn pollen_source_indicator() -> IndexedIndicator<PollenSource, PollenSourceSection, ()> {
     IndexedIndicator {
         node: PollenSource,
         sections: BTreeMap::from([(
             PollenSourceSection::Pollen,
-            SectionNode::<PollenSource, WeatherGroup>::listed(
+            SectionNode::<PollenSource>::listed(
                 PollenForecastSource::NAME,
                 |_node, input, _config, _clock| {
                     input.pollen.section(|pollen_reading| {
@@ -293,7 +294,9 @@ impl Display for PollenSource {
     }
 }
 
-impl IndicatorNode<WeatherGroup> for PollenSource {
+impl IndicatorNode for PollenSource {
+    type Group = WeatherGroup;
+
     fn presence(&self, input: WeatherInput<'_>) -> Presence {
         presence_once_located(
             input,

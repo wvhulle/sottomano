@@ -45,20 +45,16 @@ pub enum ModemDataSection {
     Transferred,
 }
 
-pub fn modem_data_indicator() -> IndexedIndicator<ModemData, ModemDataSection, (), MobileModemGroup>
-{
+pub fn modem_data_indicator() -> IndexedIndicator<ModemData, ModemDataSection, ()> {
     IndexedIndicator {
         node: ModemData,
         sections: BTreeMap::from([(
             ModemDataSection::Transferred,
-            SectionNode::<ModemData, MobileModemGroup>::listed(
-                "Transferred",
-                |_node, input, _config, _clock| {
-                    input
-                        .discovery
-                        .section(|_| transferred_section(&input.modem.traffic))
-                },
-            ),
+            SectionNode::<ModemData>::listed("Transferred", |_node, input, _config, _clock| {
+                input
+                    .discovery
+                    .section(|_| transferred_section(&input.modem.traffic))
+            }),
         )]),
         press_states: PressStates::default(),
     }
@@ -70,7 +66,9 @@ impl Display for ModemData {
     }
 }
 
-impl IndicatorNode<MobileModemGroup> for ModemData {
+impl IndicatorNode for ModemData {
+    type Group = MobileModemGroup;
+
     fn presence(&self, input: MobileModemInput<'_>) -> Presence {
         match input.modem.traffic {
             BearerTraffic::Counted { .. } => Presence::Listed,

@@ -32,13 +32,13 @@ pub enum WeatherLocationSection {
     Position,
 }
 
-pub fn weather_location_indicator()
--> IndexedIndicator<WeatherLocation, WeatherLocationSection, (), WeatherGroup> {
+pub fn weather_location_indicator() -> IndexedIndicator<WeatherLocation, WeatherLocationSection, ()>
+{
     IndexedIndicator {
         node: WeatherLocation,
         sections: BTreeMap::from([(
             WeatherLocationSection::Position,
-            SectionNode::<WeatherLocation, WeatherGroup>::listed(
+            SectionNode::<WeatherLocation>::listed(
                 LocationUpdateSource::NAME,
                 |_node, input, _config, _clock| {
                     input.location.section(|fix| {
@@ -66,7 +66,9 @@ impl Display for WeatherLocation {
     }
 }
 
-impl IndicatorNode<WeatherGroup> for WeatherLocation {
+impl IndicatorNode for WeatherLocation {
+    type Group = WeatherGroup;
+
     fn presence(&self, input: WeatherInput<'_>) -> Presence {
         NodeValue::from(input.location).presence(|_| Presence::Unlisted)
     }

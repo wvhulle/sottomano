@@ -77,12 +77,12 @@ pub enum ModuleTemperatureSection {
 
 pub fn module_temperature_indicator(
     bus_address: String,
-) -> IndexedIndicator<ModuleTemperature, ModuleTemperatureSection, (), MemoryBoardGroup> {
+) -> IndexedIndicator<ModuleTemperature, ModuleTemperatureSection, ()> {
     IndexedIndicator {
         node: ModuleTemperature { bus_address },
         sections: BTreeMap::from([(
             ModuleTemperatureSection::Temperature,
-            SectionNode::<ModuleTemperature, MemoryBoardGroup>::listed(
+            SectionNode::<ModuleTemperature>::listed(
                 MemoryModuleTemperaturesSource::NAME,
                 ModuleTemperature::temperature_section,
             ),
@@ -97,7 +97,9 @@ impl Display for ModuleTemperature {
     }
 }
 
-impl IndicatorNode<MemoryBoardGroup> for ModuleTemperature {
+impl IndicatorNode for ModuleTemperature {
+    type Group = MemoryBoardGroup;
+
     fn icon<'node>(
         &'node self,
         _input: MemoryInput<'node>,

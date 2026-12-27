@@ -74,21 +74,17 @@ pub enum BatteryChargeSection {
     Hardware,
 }
 
-pub fn battery_charge_indicator()
--> IndexedIndicator<BatteryCharge, BatteryChargeSection, (), PowerGroup> {
+pub fn battery_charge_indicator() -> IndexedIndicator<BatteryCharge, BatteryChargeSection, ()> {
     IndexedIndicator {
         node: BatteryCharge,
         sections: BTreeMap::from([
             (
                 BatteryChargeSection::Level,
-                SectionNode::<BatteryCharge, PowerGroup>::listed(
-                    BatterySource::NAME,
-                    level_section,
-                ),
+                SectionNode::<BatteryCharge>::listed(BatterySource::NAME, level_section),
             ),
             (
                 BatteryChargeSection::Hardware,
-                SectionNode::<BatteryCharge, PowerGroup> {
+                SectionNode::<BatteryCharge> {
                     title: "Hardware",
                     presence: hardware_presence,
                     draw: hardware_section,
@@ -134,7 +130,9 @@ impl Display for BatteryCharge {
     }
 }
 
-impl IndicatorNode<PowerGroup> for BatteryCharge {
+impl IndicatorNode for BatteryCharge {
+    type Group = PowerGroup;
+
     fn icon<'node>(
         &'node self,
         input: PowerInput<'node>,

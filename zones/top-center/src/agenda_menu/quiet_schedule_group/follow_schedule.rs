@@ -27,11 +27,11 @@ pub struct FollowSchedule;
 pub enum FollowScheduleSection {}
 
 pub fn follow_schedule_indicator()
--> IndexedIndicator<FollowSchedule, FollowScheduleSection, SwitchPosition, QuietScheduleGroup> {
+-> IndexedIndicator<FollowSchedule, FollowScheduleSection, SwitchPosition> {
     IndexedIndicator {
         node: FollowSchedule,
         sections: BTreeMap::from([]),
-        press_states: PressStates::switched(
+        press_states: PressStates::<FollowSchedule, SwitchPosition>::switched(
             |_node, input| PressOffer::Offered(SwitchPosition::from(input.schedule_adherence)),
             SwitchPressTexts {
                 turns_on: "start and end do not disturb on the daily schedule",
@@ -51,7 +51,9 @@ impl Display for FollowSchedule {
     }
 }
 
-impl IndicatorNode<QuietScheduleGroup> for FollowSchedule {
+impl IndicatorNode for FollowSchedule {
+    type Group = QuietScheduleGroup;
+
     fn icon<'node>(
         &'node self,
         input: QuietScheduleInput<'node>,

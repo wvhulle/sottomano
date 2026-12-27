@@ -31,12 +31,12 @@ pub enum DoNotDisturbSection {
 }
 
 pub fn do_not_disturb_indicator()
--> IndexedIndicator<DoNotDisturb, DoNotDisturbSection, SwitchPosition, NotificationGroup> {
+-> IndexedIndicator<DoNotDisturb, DoNotDisturbSection, SwitchPosition> {
     IndexedIndicator {
         node: DoNotDisturb,
         sections: BTreeMap::from([(
             DoNotDisturbSection::NextChange,
-            SectionNode::<DoNotDisturb, NotificationGroup> {
+            SectionNode::<DoNotDisturb> {
                 title: NEXT_CHANGE_TITLE,
                 presence: |_node, input| input.quiet_schedule.next_change_presence(input.now),
                 draw: |_node, input, config, clock| {
@@ -44,7 +44,7 @@ pub fn do_not_disturb_indicator()
                 },
             },
         )]),
-        press_states: PressStates::switched(
+        press_states: PressStates::<DoNotDisturb, SwitchPosition>::switched(
             |_node, input| PressOffer::Offered(SwitchPosition::from(input.status.quiet_phase)),
             SwitchPressTexts {
                 turns_on: "start do not disturb now",
@@ -64,7 +64,9 @@ impl Display for DoNotDisturb {
     }
 }
 
-impl IndicatorNode<NotificationGroup> for DoNotDisturb {
+impl IndicatorNode for DoNotDisturb {
+    type Group = NotificationGroup;
+
     fn icon<'node>(
         &'node self,
         input: NotificationInput<'node>,

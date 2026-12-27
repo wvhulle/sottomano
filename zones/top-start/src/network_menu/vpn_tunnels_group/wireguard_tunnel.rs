@@ -58,7 +58,7 @@ pub enum WireguardTunnelSection {
 
 pub fn wireguard_tunnel_indicator(
     tunnel: Tunnel,
-) -> IndexedIndicator<WireguardTunnel, WireguardTunnelSection, SwitchPosition, VpnTunnelsGroup> {
+) -> IndexedIndicator<WireguardTunnel, WireguardTunnelSection, SwitchPosition> {
     IndexedIndicator {
         node: WireguardTunnel {
             tunnel,
@@ -67,7 +67,7 @@ pub fn wireguard_tunnel_indicator(
         sections: BTreeMap::from([
             (
                 WireguardTunnelSection::Tunnel,
-                SectionNode::<WireguardTunnel, VpnTunnelsGroup>::listed(
+                SectionNode::<WireguardTunnel>::listed(
                     WireguardSource::NAME,
                     |node, input, _config, _clock| {
                         input.wireguard.section(|_| tunnel_section(&node.tunnel))
@@ -76,7 +76,7 @@ pub fn wireguard_tunnel_indicator(
             ),
             (
                 WireguardTunnelSection::Address,
-                SectionNode::<WireguardTunnel, VpnTunnelsGroup>::listed(
+                SectionNode::<WireguardTunnel>::listed(
                     TunnelAddressSource::NAME,
                     |node, _input, _config, _clock| {
                         node.tunnel_address.section(tunnel_address_section)
@@ -85,7 +85,7 @@ pub fn wireguard_tunnel_indicator(
             ),
             (
                 WireguardTunnelSection::Clients,
-                SectionNode::<WireguardTunnel, VpnTunnelsGroup> {
+                SectionNode::<WireguardTunnel> {
                     title: "Clients",
                     presence: |node, _input| server_clients_presence(&node.tunnel),
                     draw: |node, input, _config, _clock| {
@@ -96,7 +96,7 @@ pub fn wireguard_tunnel_indicator(
                 },
             ),
         ]),
-        press_states: PressStates::switched(
+        press_states: PressStates::<WireguardTunnel, SwitchPosition>::switched(
             |node, _input| switch_position(&node.tunnel),
             SwitchPressTexts {
                 turns_on: "connect the tunnel",
@@ -116,7 +116,9 @@ impl Display for WireguardTunnel {
     }
 }
 
-impl IndicatorNode<VpnTunnelsGroup> for WireguardTunnel {
+impl IndicatorNode for WireguardTunnel {
+    type Group = VpnTunnelsGroup;
+
     fn icon<'node>(
         &'node self,
         _input: VpnTunnelsInput<'node>,

@@ -36,36 +36,43 @@ pub struct KeyedChildEvent<ChildKey, ChildMessage> {
     pub event: ChildEvent<ChildMessage>,
 }
 
-pub trait IndicatorNode<Group: PanelNode>: Display {
-    fn presence(&self, _input: Group::ChildInput<'_>) -> Presence {
+pub type ParentInput<'parent, Node> =
+    <<Node as IndicatorNode>::Group as PanelNode>::ChildInput<'parent>;
+
+pub type ParentMessage<Node> = <<Node as IndicatorNode>::Group as PanelNode>::ChildMessage;
+
+pub trait IndicatorNode: Display {
+    type Group: PanelNode;
+
+    fn presence(&self, _input: ParentInput<'_, Self>) -> Presence {
         Presence::Listed
     }
 
     fn icon<'node>(
         &'node self,
-        input: Group::ChildInput<'node>,
+        input: ParentInput<'node, Self>,
         state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
-    ) -> Element<'node, Group::ChildMessage>;
+    ) -> Element<'node, ParentMessage<Self>>;
 
     fn value<'node>(
         &'node self,
-        _input: Group::ChildInput<'node>,
+        _input: ParentInput<'node, Self>,
         _state: &IndicatorState,
         _config: &'node Config,
         _clock: Clock,
-    ) -> ControlledValue<'node, Group::ChildMessage> {
+    ) -> ControlledValue<'node, ParentMessage<Self>> {
         ControlledValue::Absent
     }
 
     fn pinned_view<'node>(
         &'node self,
-        input: Group::ChildInput<'node>,
+        input: ParentInput<'node, Self>,
         state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
-    ) -> Element<'node, Group::ChildMessage> {
+    ) -> Element<'node, ParentMessage<Self>> {
         let icon = self.icon(input, state, config, clock);
         match self.value(input, state, config, clock) {
             ControlledValue::Absent => icon,
@@ -78,15 +85,15 @@ pub trait IndicatorNode<Group: PanelNode>: Display {
 
     fn gestures<'node>(
         &'node self,
-        _input: Group::ChildInput<'node>,
+        _input: ParentInput<'node, Self>,
         _config: &'node Config,
-    ) -> NodeGestures<'node, Group::ChildMessage> {
+    ) -> NodeGestures<'node, ParentMessage<Self>> {
         NodeGestures::default()
     }
 
     fn sections<'node>(
         &'node self,
-        _input: Group::ChildInput<'node>,
+        _input: ParentInput<'node, Self>,
         _config: &'node Config,
         _clock: Clock,
     ) -> Vec<Section> {
@@ -103,31 +110,31 @@ pub trait IndicatorNode<Group: PanelNode>: Display {
 
     fn update(
         &mut self,
-        _message: Group::ChildMessage,
-        _input: Group::ChildInput<'_>,
+        _message: ParentMessage<Self>,
+        _input: ParentInput<'_, Self>,
         _state: &mut ChildState,
         _config: &Config,
         _clock: Clock,
-    ) -> NodeAction<ChildEvent<Group::ChildMessage>> {
+    ) -> NodeAction<ChildEvent<ParentMessage<Self>>> {
         NodeAction::None
     }
 
     fn reading_changed(
         &mut self,
-        _input: Group::ChildInput<'_>,
+        _input: ParentInput<'_, Self>,
         _state: &mut ChildState,
         _config: &Config,
         _clock: Clock,
-    ) -> NodeAction<ChildEvent<Group::ChildMessage>> {
+    ) -> NodeAction<ChildEvent<ParentMessage<Self>>> {
         NodeAction::None
     }
 
     fn subscription(
         &self,
-        _input: Group::ChildInput<'_>,
+        _input: ParentInput<'_, Self>,
         _liveness: Liveness,
         _config: &Config,
-    ) -> Subscription<Group::ChildMessage> {
+    ) -> Subscription<ParentMessage<Self>> {
         Subscription::none()
     }
 }

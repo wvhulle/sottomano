@@ -141,21 +141,20 @@ pub enum MemoryGrowthSection {
     ChangingProcesses,
 }
 
-pub fn memory_growth_indicator()
--> IndexedIndicator<MemoryGrowthTrend, MemoryGrowthSection, (), MemoryBoardGroup> {
+pub fn memory_growth_indicator() -> IndexedIndicator<MemoryGrowthTrend, MemoryGrowthSection, ()> {
     IndexedIndicator {
         node: MemoryGrowthTrend::default(),
         sections: BTreeMap::from([
             (
                 MemoryGrowthSection::Trend,
-                SectionNode::<MemoryGrowthTrend, MemoryBoardGroup>::listed(
+                SectionNode::<MemoryGrowthTrend>::listed(
                     MemoryGrowthSource::NAME,
                     MemoryGrowthTrend::trend_section,
                 ),
             ),
             (
                 MemoryGrowthSection::ChangingProcesses,
-                SectionNode::<MemoryGrowthTrend, MemoryBoardGroup>::listed(
+                SectionNode::<MemoryGrowthTrend>::listed(
                     "Changing fastest",
                     MemoryGrowthTrend::changing_processes_section,
                 ),
@@ -221,7 +220,9 @@ impl MemoryGrowthTrend {
     }
 }
 
-impl IndicatorNode<MemoryBoardGroup> for MemoryGrowthTrend {
+impl IndicatorNode for MemoryGrowthTrend {
+    type Group = MemoryBoardGroup;
+
     fn icon<'node>(
         &'node self,
         _input: MemoryInput<'node>,

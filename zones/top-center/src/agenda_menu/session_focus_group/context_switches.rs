@@ -126,13 +126,13 @@ pub enum ContextSwitchesSection {
     WindowSwitches,
 }
 
-pub fn context_switches_indicator()
--> IndexedIndicator<ContextSwitches, ContextSwitchesSection, (), SessionFocusGroup> {
+pub fn context_switches_indicator() -> IndexedIndicator<ContextSwitches, ContextSwitchesSection, ()>
+{
     IndexedIndicator {
         node: ContextSwitches,
         sections: BTreeMap::from([(
             ContextSwitchesSection::WindowSwitches,
-            SectionNode::<ContextSwitches, SessionFocusGroup>::listed(
+            SectionNode::<ContextSwitches>::listed(
                 WINDOW_SWITCHES_TITLE,
                 |_node, input, config, clock| {
                     Section::shell(
@@ -155,7 +155,9 @@ impl Display for ContextSwitches {
     }
 }
 
-impl IndicatorNode<SessionFocusGroup> for ContextSwitches {
+impl IndicatorNode for ContextSwitches {
+    type Group = SessionFocusGroup;
+
     fn icon<'node>(
         &'node self,
         input: SessionFocusInput<'node>,

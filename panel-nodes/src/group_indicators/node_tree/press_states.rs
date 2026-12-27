@@ -3,7 +3,10 @@ use std::{borrow::Cow, collections::BTreeMap};
 use corredo::press_actions::{MouseGesture, PressAction};
 use sottomano_toml_config::Config;
 
-use super::{GestureResponse, NodeGesture, NodeGestures, panel_node::PanelNode};
+use super::{
+    GestureResponse, NodeGesture, NodeGestures,
+    indicator_node::{IndicatorNode, ParentInput, ParentMessage},
+};
 use crate::group_indicators::toggle_control::SwitchPosition;
 
 pub enum PressOffer<State> {
@@ -11,26 +14,25 @@ pub enum PressOffer<State> {
     Unoffered,
 }
 
-pub type PressResponse<Node, State, Group> =
-    for<'node> fn(
-        &'node Node,
-        State,
-        <Group as PanelNode>::ChildInput<'node>,
-        &'node Config,
-    ) -> GestureResponse<'node, <Group as PanelNode>::ChildMessage>;
+pub type PressResponse<Node, State> = for<'node> fn(
+    &'node Node,
+    State,
+    ParentInput<'node, Node>,
+    &'node Config,
+) -> GestureResponse<'node, ParentMessage<Node>>;
 
-pub struct PressNode<Node, State, Group: PanelNode> {
+pub struct PressNode<Node: IndicatorNode, State> {
     pub gesture: MouseGesture,
     pub does: &'static str,
-    pub respond: PressResponse<Node, State, Group>,
+    pub respond: PressResponse<Node, State>,
 }
 
-pub struct PressStates<Node, State, Group: PanelNode> {
-    pub current: for<'node> fn(&'node Node, Group::ChildInput<'node>) -> PressOffer<State>,
-    pub presses: BTreeMap<State, Vec<PressNode<Node, State, Group>>>,
+pub struct PressStates<Node: IndicatorNode, State> {
+    pub current: for<'node> fn(&'node Node, ParentInput<'node, Node>) -> PressOffer<State>,
+    pub presses: BTreeMap<State, Vec<PressNode<Node, State>>>,
 }
 
-impl<Node, Group: PanelNode> Default for PressStates<Node, (), Group> {
+impl<Node: IndicatorNode> Default for PressStates<Node, ()> {
     fn default() -> Self {
         Self {
             current: |_node, _input| PressOffer::Unoffered,
@@ -45,12 +47,12 @@ pub struct SwitchPressTexts {
     pub turns_off: &'static str,
 }
 
-impl<Node, Group: PanelNode> PressStates<Node, SwitchPosition, Group> {
+impl<Node: IndicatorNode> PressStates<Node, SwitchPosition> {
     #[must_use]
     pub fn switched(
-        current: for<'node> fn(&'node Node, Group::ChildInput<'node>) -> PressOffer<SwitchPosition>,
+        current: for<'node> fn(&'node Node, ParentInput<'node, Node>) -> PressOffer<SwitchPosition>,
         texts: SwitchPressTexts,
-        respond: PressResponse<Node, SwitchPosition, Group>,
+        respond: PressResponse<Node, SwitchPosition>,
     ) -> Self {
         let press = |does| {
             vec![PressNode {
@@ -69,13 +71,13 @@ impl<Node, Group: PanelNode> PressStates<Node, SwitchPosition, Group> {
     }
 }
 
-impl<Node, State: Copy + Ord, Group: PanelNode> PressStates<Node, State, Group> {
+impl<Node: IndicatorNode, State: Copy + Ord> PressStates<Node, State> {
     pub fn offered<'node>(
         &self,
         node: &'node Node,
-        input: Group::ChildInput<'node>,
+        input: ParentInput<'node, Node>,
         config: &'node Config,
-    ) -> NodeGestures<'node, Group::ChildMessage> {
+    ) -> NodeGestures<'node, ParentMessage<Node>> {
         match (self.current)(node, input) {
             PressOffer::Unoffered => NodeGestures::default(),
             PressOffer::Offered(state) => NodeGestures {

@@ -183,12 +183,12 @@ pub enum SubvolumeSpaceSection {
 
 pub fn subvolume_space_indicator(
     path: PathBuf,
-) -> IndexedIndicator<SubvolumeSpace, SubvolumeSpaceSection, (), FilesystemCard> {
+) -> IndexedIndicator<SubvolumeSpace, SubvolumeSpaceSection, ()> {
     IndexedIndicator {
         node: SubvolumeSpace { path },
         sections: BTreeMap::from([(
             SubvolumeSpaceSection::Usage,
-            SectionNode::<SubvolumeSpace, FilesystemCard>::listed(
+            SectionNode::<SubvolumeSpace>::listed(
                 BcachefsSubvolumeUsageSource::NAME,
                 SubvolumeSpace::usage_section,
             ),
@@ -203,7 +203,9 @@ impl Display for SubvolumeSpace {
     }
 }
 
-impl IndicatorNode<FilesystemCard> for SubvolumeSpace {
+impl IndicatorNode for SubvolumeSpace {
+    type Group = FilesystemCard;
+
     fn icon<'node>(
         &'node self,
         _input: FilesystemInput<'node>,
@@ -245,12 +247,12 @@ pub enum SubvolumeUsageFailureSection {
 }
 
 pub fn subvolume_failure_indicator()
--> IndexedIndicator<SubvolumeUsageFailure, SubvolumeUsageFailureSection, (), FilesystemCard> {
+-> IndexedIndicator<SubvolumeUsageFailure, SubvolumeUsageFailureSection, ()> {
     IndexedIndicator {
         node: SubvolumeUsageFailure,
         sections: BTreeMap::from([(
             SubvolumeUsageFailureSection::Failure,
-            SectionNode::<SubvolumeUsageFailure, FilesystemCard>::listed(
+            SectionNode::<SubvolumeUsageFailure>::listed(
                 BcachefsSubvolumeUsageSource::NAME,
                 |_node, input, _config, _clock| {
                     input.subvolume_usage.section(subvolume_usage_section)
@@ -267,7 +269,9 @@ impl Display for SubvolumeUsageFailure {
     }
 }
 
-impl IndicatorNode<FilesystemCard> for SubvolumeUsageFailure {
+impl IndicatorNode for SubvolumeUsageFailure {
+    type Group = FilesystemCard;
+
     fn presence(&self, input: FilesystemInput<'_>) -> Presence {
         match input.subvolume_usage.failure() {
             Some(_) => Presence::Listed,

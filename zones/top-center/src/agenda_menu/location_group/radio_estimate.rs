@@ -190,14 +190,13 @@ pub enum RadioEstimateSection {
     ServingCells,
 }
 
-pub fn radio_estimate_indicator()
--> IndexedIndicator<RadioEstimate, RadioEstimateSection, (), LocationGroup> {
+pub fn radio_estimate_indicator() -> IndexedIndicator<RadioEstimate, RadioEstimateSection, ()> {
     IndexedIndicator {
         node: RadioEstimate,
         sections: BTreeMap::from([
             (
                 RadioEstimateSection::Observations,
-                SectionNode::<RadioEstimate, LocationGroup>::listed(
+                SectionNode::<RadioEstimate>::listed(
                     "Radio observations",
                     |_node, input, _config, _clock| {
                         input.section(|update| {
@@ -208,7 +207,7 @@ pub fn radio_estimate_indicator()
             ),
             (
                 RadioEstimateSection::HeldBackAccessPoints,
-                SectionNode::<RadioEstimate, LocationGroup>::listed(
+                SectionNode::<RadioEstimate>::listed(
                     "Held-back access points",
                     |_node, input, _config, _clock| {
                         input.section(|update| {
@@ -219,7 +218,7 @@ pub fn radio_estimate_indicator()
             ),
             (
                 RadioEstimateSection::ServingCells,
-                SectionNode::<RadioEstimate, LocationGroup>::listed(
+                SectionNode::<RadioEstimate>::listed(
                     "Serving cells",
                     |_node, input, _config, _clock| {
                         input.section(|update| serving_cells_section(&ServingCells::from(update)))
@@ -237,7 +236,9 @@ impl Display for RadioEstimate {
     }
 }
 
-impl IndicatorNode<LocationGroup> for RadioEstimate {
+impl IndicatorNode for RadioEstimate {
+    type Group = LocationGroup;
+
     fn presence(&self, input: &LatestSourceValue<LocationUpdateSource>) -> Presence {
         NodeValue::from(input)
             .unlisted_while_missing()

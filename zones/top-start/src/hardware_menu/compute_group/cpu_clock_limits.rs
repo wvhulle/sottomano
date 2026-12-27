@@ -98,16 +98,12 @@ pub enum CpuClockLimitsSection {
     LimitCauses,
 }
 
-pub fn cpu_clock_limits_indicator()
--> IndexedIndicator<CpuClockLimits, CpuClockLimitsSection, (), ComputeGroup> {
+pub fn cpu_clock_limits_indicator() -> IndexedIndicator<CpuClockLimits, CpuClockLimitsSection, ()> {
     IndexedIndicator {
         node: CpuClockLimits,
         sections: BTreeMap::from([(
             CpuClockLimitsSection::LimitCauses,
-            SectionNode::<CpuClockLimits, ComputeGroup>::listed(
-                CpuClockSource::NAME,
-                limit_causes_section,
-            ),
+            SectionNode::<CpuClockLimits>::listed(CpuClockSource::NAME, limit_causes_section),
         )]),
         press_states: PressStates::default(),
     }
@@ -145,7 +141,9 @@ fn limit_causes_section(
     })
 }
 
-impl IndicatorNode<ComputeGroup> for CpuClockLimits {
+impl IndicatorNode for CpuClockLimits {
+    type Group = ComputeGroup;
+
     fn presence(&self, input: ComputeInput<'_>) -> Presence {
         match input.readings.cpu_clock.get() {
             Some(cpu_clock) if cpu_clock.limited_cores() > 0 => Presence::Listed,

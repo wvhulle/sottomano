@@ -32,13 +32,12 @@ pub enum AdapterDnsSection {
     Servers,
 }
 
-pub fn adapter_dns_indicator()
--> IndexedIndicator<AdapterDns, AdapterDnsSection, (), WifiAdapterGroup> {
+pub fn adapter_dns_indicator() -> IndexedIndicator<AdapterDns, AdapterDnsSection, ()> {
     IndexedIndicator {
         node: AdapterDns,
         sections: BTreeMap::from([(
             AdapterDnsSection::Servers,
-            SectionNode::<AdapterDns, WifiAdapterGroup>::listed(
+            SectionNode::<AdapterDns>::listed(
                 WifiDetailsSource::NAME,
                 |_node, input, _config, _clock| {
                     input.adapter_detail_section(|details| {
@@ -63,7 +62,9 @@ impl Display for AdapterDns {
     }
 }
 
-impl IndicatorNode<WifiAdapterGroup> for AdapterDns {
+impl IndicatorNode for AdapterDns {
+    type Group = WifiAdapterGroup;
+
     fn presence(&self, input: WifiAdapterInput<'_>) -> Presence {
         match input.adapter.link_state {
             LinkPhase::Up => Presence::Listed,

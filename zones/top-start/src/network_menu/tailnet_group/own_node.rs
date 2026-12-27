@@ -155,23 +155,22 @@ pub enum OwnNodeSection {
     Capabilities,
 }
 
-pub fn own_node_indicator() -> IndexedIndicator<OwnNode, OwnNodeSection, (), TailnetGroup> {
+pub fn own_node_indicator() -> IndexedIndicator<OwnNode, OwnNodeSection, ()> {
     IndexedIndicator {
         node: OwnNode,
         sections: BTreeMap::from([
             (
                 OwnNodeSection::Machine,
-                SectionNode::<OwnNode, TailnetGroup>::listed(
+                SectionNode::<OwnNode>::listed(
                     TailscaleSource::NAME,
                     |_node, input, _config, _clock| input.tailscale.section(own_machine_section),
                 ),
             ),
             (
                 OwnNodeSection::Capabilities,
-                SectionNode::<OwnNode, TailnetGroup>::listed(
-                    "Capabilities",
-                    |_node, input, _config, _clock| input.tailscale.section(capabilities_section),
-                ),
+                SectionNode::<OwnNode>::listed("Capabilities", |_node, input, _config, _clock| {
+                    input.tailscale.section(capabilities_section)
+                }),
             ),
         ]),
         press_states: PressStates::default(),
@@ -184,7 +183,9 @@ impl Display for OwnNode {
     }
 }
 
-impl IndicatorNode<TailnetGroup> for OwnNode {
+impl IndicatorNode for OwnNode {
+    type Group = TailnetGroup;
+
     fn presence(&self, input: TailnetInput<'_>) -> Presence {
         running_presence(input.tailscale)
     }

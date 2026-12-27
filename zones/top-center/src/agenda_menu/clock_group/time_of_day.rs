@@ -112,14 +112,14 @@ pub enum TimeOfDaySection {
 }
 
 #[must_use]
-pub fn time_of_day_indicator() -> IndexedIndicator<TimeOfDay, TimeOfDaySection, (), ClockGroup> {
+pub fn time_of_day_indicator() -> IndexedIndicator<TimeOfDay, TimeOfDaySection, ()> {
     IndexedIndicator {
         node: TimeOfDay {
             time: LatestSourceValue::default(),
         },
         sections: BTreeMap::from([(
             TimeOfDaySection::Reading,
-            SectionNode::<TimeOfDay, ClockGroup>::listed(
+            SectionNode::<TimeOfDay>::listed(
                 LocalTimeSource::NAME,
                 |node, _input, _config, _clock| {
                     node.time.section(|reading| SectionBody::from(reading))
@@ -136,7 +136,9 @@ impl Display for TimeOfDay {
     }
 }
 
-impl IndicatorNode<ClockGroup> for TimeOfDay {
+impl IndicatorNode for TimeOfDay {
+    type Group = ClockGroup;
+
     fn icon<'node>(
         &'node self,
         _input: (),

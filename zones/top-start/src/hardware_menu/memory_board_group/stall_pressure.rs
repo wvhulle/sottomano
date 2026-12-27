@@ -95,13 +95,12 @@ pub enum StallPressureSection {
     StalledTasks,
 }
 
-pub fn stall_pressure_indicator()
--> IndexedIndicator<StallPressure, StallPressureSection, (), MemoryBoardGroup> {
+pub fn stall_pressure_indicator() -> IndexedIndicator<StallPressure, StallPressureSection, ()> {
     IndexedIndicator {
         node: StallPressure::default(),
         sections: BTreeMap::from([(
             StallPressureSection::StalledTasks,
-            SectionNode::<StallPressure, MemoryBoardGroup>::listed(
+            SectionNode::<StallPressure>::listed(
                 MemoryStallPressureSource::NAME,
                 |node, _input, _config, _clock| node.pressure.section(memory_stall_section),
             ),
@@ -116,7 +115,9 @@ impl Display for StallPressure {
     }
 }
 
-impl IndicatorNode<MemoryBoardGroup> for StallPressure {
+impl IndicatorNode for StallPressure {
+    type Group = MemoryBoardGroup;
+
     fn icon<'node>(
         &'node self,
         _input: MemoryInput<'node>,

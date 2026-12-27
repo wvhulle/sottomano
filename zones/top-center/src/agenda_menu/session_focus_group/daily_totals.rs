@@ -221,29 +221,25 @@ pub enum DailyTotalsSection {
     Projects,
 }
 
-pub fn daily_totals_indicator()
--> IndexedIndicator<DailyTotals, DailyTotalsSection, (), SessionFocusGroup> {
+pub fn daily_totals_indicator() -> IndexedIndicator<DailyTotals, DailyTotalsSection, ()> {
     IndexedIndicator {
         node: DailyTotals,
         sections: BTreeMap::from([
             (
                 DailyTotalsSection::Screen,
-                SectionNode::<DailyTotals, SessionFocusGroup>::listed(
-                    SCREEN_TITLE,
-                    |_node, input, config, clock| {
-                        Section::shell(
-                            SCREEN_TITLE,
-                            input.daily_totals,
-                            config,
-                            clock,
-                            |gauge, _config, _clock| gauge.screen(),
-                        )
-                    },
-                ),
+                SectionNode::<DailyTotals>::listed(SCREEN_TITLE, |_node, input, config, clock| {
+                    Section::shell(
+                        SCREEN_TITLE,
+                        input.daily_totals,
+                        config,
+                        clock,
+                        |gauge, _config, _clock| gauge.screen(),
+                    )
+                }),
             ),
             (
                 DailyTotalsSection::Applications,
-                SectionNode::<DailyTotals, SessionFocusGroup> {
+                SectionNode::<DailyTotals> {
                     title: APPLICATIONS_TITLE,
                     presence: |_node, input| {
                         input
@@ -267,7 +263,7 @@ pub fn daily_totals_indicator()
             ),
             (
                 DailyTotalsSection::Projects,
-                SectionNode::<DailyTotals, SessionFocusGroup> {
+                SectionNode::<DailyTotals> {
                     title: PROJECTS_TITLE,
                     presence: |_node, input| {
                         input
@@ -300,7 +296,9 @@ impl Display for DailyTotals {
     }
 }
 
-impl IndicatorNode<SessionFocusGroup> for DailyTotals {
+impl IndicatorNode for DailyTotals {
+    type Group = SessionFocusGroup;
+
     fn icon<'node>(
         &'node self,
         input: SessionFocusInput<'node>,

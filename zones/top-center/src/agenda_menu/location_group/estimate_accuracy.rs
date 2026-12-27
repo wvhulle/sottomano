@@ -167,20 +167,20 @@ pub enum EstimateAccuracySection {
 }
 
 pub fn estimate_accuracy_indicator()
--> IndexedIndicator<EstimateAccuracy, EstimateAccuracySection, (), LocationGroup> {
+-> IndexedIndicator<EstimateAccuracy, EstimateAccuracySection, ()> {
     IndexedIndicator {
         node: EstimateAccuracy,
         sections: BTreeMap::from([
             (
                 EstimateAccuracySection::BeaconDbAnswer,
-                SectionNode::<EstimateAccuracy, LocationGroup>::listed(
+                SectionNode::<EstimateAccuracy>::listed(
                     LocationUpdateSource::NAME,
                     |_node, input, _config, _clock| input.section(beacondb_answer_section),
                 ),
             ),
             (
                 EstimateAccuracySection::SourceLookups,
-                SectionNode::<EstimateAccuracy, LocationGroup>::listed(
+                SectionNode::<EstimateAccuracy>::listed(
                     "Source lookups",
                     |_node, input, _config, _clock| {
                         input.section(|update| source_lookups_section(&SourceLookups::from(update)))
@@ -198,7 +198,9 @@ impl Display for EstimateAccuracy {
     }
 }
 
-impl IndicatorNode<LocationGroup> for EstimateAccuracy {
+impl IndicatorNode for EstimateAccuracy {
+    type Group = LocationGroup;
+
     fn presence(&self, input: &LatestSourceValue<LocationUpdateSource>) -> Presence {
         NodeValue::from(input)
             .unlisted_while_missing()

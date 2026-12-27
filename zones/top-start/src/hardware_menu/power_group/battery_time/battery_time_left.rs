@@ -75,16 +75,13 @@ pub enum BatteryTimeLeftSection {
     Forecast,
 }
 
-pub fn battery_time_left_indicator()
--> IndexedIndicator<BatteryTimeLeft, BatteryTimeLeftSection, (), PowerGroup> {
+pub fn battery_time_left_indicator() -> IndexedIndicator<BatteryTimeLeft, BatteryTimeLeftSection, ()>
+{
     IndexedIndicator {
         node: BatteryTimeLeft,
         sections: BTreeMap::from([(
             BatteryTimeLeftSection::Forecast,
-            SectionNode::<BatteryTimeLeft, PowerGroup>::listed(
-                BatterySource::NAME,
-                forecast_section,
-            ),
+            SectionNode::<BatteryTimeLeft>::listed(BatterySource::NAME, forecast_section),
         )]),
         press_states: PressStates::default(),
     }
@@ -114,7 +111,9 @@ impl Display for BatteryTimeLeft {
     }
 }
 
-impl IndicatorNode<PowerGroup> for BatteryTimeLeft {
+impl IndicatorNode for BatteryTimeLeft {
+    type Group = PowerGroup;
+
     fn presence(&self, input: PowerInput<'_>) -> Presence {
         match battery_time(input.readings) {
             Some(_) => Presence::Listed,

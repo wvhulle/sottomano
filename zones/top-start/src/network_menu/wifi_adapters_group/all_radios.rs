@@ -37,24 +37,21 @@ pub enum AllWifiRadiosSection {
 }
 
 pub fn all_wifi_radios_indicator()
--> IndexedIndicator<AllWifiRadios, AllWifiRadiosSection, SwitchPosition, WifiAdapterGroup> {
+-> IndexedIndicator<AllWifiRadios, AllWifiRadiosSection, SwitchPosition> {
     IndexedIndicator {
         node: AllWifiRadios,
         sections: BTreeMap::from([(
             AllWifiRadiosSection::RadioPower,
-            SectionNode::<AllWifiRadios, WifiAdapterGroup>::listed(
-                "Radio power",
-                |_node, input, _config, _clock| {
-                    input.discovery.section(|_| {
-                        SectionBody::from(dictionary_table([LabeledValue::new(
-                            "All Wi-Fi radios",
-                            input.radio_power.label(),
-                        )]))
-                    })
-                },
-            ),
+            SectionNode::<AllWifiRadios>::listed("Radio power", |_node, input, _config, _clock| {
+                input.discovery.section(|_| {
+                    SectionBody::from(dictionary_table([LabeledValue::new(
+                        "All Wi-Fi radios",
+                        input.radio_power.label(),
+                    )]))
+                })
+            }),
         )]),
-        press_states: PressStates::switched(
+        press_states: PressStates::<AllWifiRadios, SwitchPosition>::switched(
             |_node, input| PressOffer::Offered(SwitchPosition::from(input.radio_power)),
             SwitchPressTexts {
                 turns_on: "turn all Wi-Fi radios on",
@@ -74,7 +71,9 @@ impl Display for AllWifiRadios {
     }
 }
 
-impl IndicatorNode<WifiAdapterGroup> for AllWifiRadios {
+impl IndicatorNode for AllWifiRadios {
+    type Group = WifiAdapterGroup;
+
     fn icon<'node>(
         &'node self,
         input: WifiAdapterInput<'node>,

@@ -40,13 +40,13 @@ pub enum AdapterAddressSection {
 
 pub fn adapter_address_indicator(
     family: AddressFamily,
-) -> IndexedIndicator<AdapterAddress, AdapterAddressSection, (), WifiAdapterGroup> {
+) -> IndexedIndicator<AdapterAddress, AdapterAddressSection, ()> {
     IndexedIndicator {
         node: AdapterAddress { family },
         sections: BTreeMap::from([
             (
                 AdapterAddressSection::Address,
-                SectionNode::<AdapterAddress, WifiAdapterGroup>::listed(
+                SectionNode::<AdapterAddress>::listed(
                     WifiDetailsSource::NAME,
                     |node, input, _config, _clock| {
                         input.adapter_detail_section(|details| {
@@ -64,7 +64,7 @@ pub fn adapter_address_indicator(
             ),
             (
                 AdapterAddressSection::Router,
-                SectionNode::<AdapterAddress, WifiAdapterGroup>::listed(
+                SectionNode::<AdapterAddress>::listed(
                     GatewayLatenciesSource::NAME,
                     |node, input, config, _clock| {
                         input.gateways.gateway_latencies.section(|latencies| {
@@ -89,7 +89,9 @@ impl Display for AdapterAddress {
     }
 }
 
-impl IndicatorNode<WifiAdapterGroup> for AdapterAddress {
+impl IndicatorNode for AdapterAddress {
+    type Group = WifiAdapterGroup;
+
     fn presence(&self, input: WifiAdapterInput<'_>) -> Presence {
         match input.adapter.link_state {
             LinkPhase::Up => Presence::Listed,
