@@ -12,13 +12,7 @@ use crate::desktop_windows_apps::{
     nix_store_packages::{StorePackage, below_derivation},
 };
 
-const NIXPKGS_META: &str = "p: {
-  storePath = p.outPath;
-  inherit (p) version;
-  position = p.meta.position or null;
-  homepage = let h = p.meta.homepage or null; in if builtins.isList h then builtins.head h else h;
-  license = p.meta.license.spdxId or null;
-}";
+const NIXPKGS_META: &str = include_str!("nixpkgs_package_meta.nix");
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -72,7 +66,19 @@ async fn nixpkgs_entry(
     let raw = successful_stdout(
         "nix",
         Command::new("nix")
-            .args(["eval", "--json", &installable, "--apply", NIXPKGS_META])
+            .args([
+                "eval",
+                "--impure",
+                "--json",
+                &installable,
+                "--apply",
+                NIXPKGS_META,
+            ])
+            .envs([
+                ("NIXPKGS_ALLOW_UNFREE", "1"),
+                ("NIXPKGS_ALLOW_INSECURE", "1"),
+                ("NIXPKGS_ALLOW_BROKEN", "1"),
+            ])
             .output()
             .await,
     )
