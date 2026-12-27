@@ -1,3 +1,5 @@
+mod kinetic_glide;
+mod scroll_builder;
 pub(super) mod scroll_motion;
 mod scroll_offset_steering;
 mod scroll_requests;
@@ -13,11 +15,14 @@ use iced::{
         widget::{Operation, Tree, tree},
     },
     mouse::Cursor,
+    time::Duration,
     window,
 };
+use iced_exwlshell::gesture::GestureReceiver;
 
 pub use self::scroll_motion::ScrollPacing;
 use self::{
+    kinetic_glide::{FingerScrollTrack, KineticGlide},
     scroll_motion::ScrollMotion,
     scroll_offset_steering::{FollowedSelection, PointerButton, ScrollerState, content_layout},
     scroll_requests::ScrollRequest,
@@ -55,6 +60,7 @@ pub struct SelectionFollowingScroll<'view, Message, Shown = ()> {
     axis: Axis,
     edge_fade: ScrollEdgeFade,
     pacing: ScrollPacing,
+    glide_decay: Duration,
     wheel_line_travel_px: f32,
     wheel_axes: WheelAxes,
     ownership: ScrollOwnership<'view, Message>,
@@ -77,73 +83,12 @@ pub fn selection_following_scroll<'view, Message: 'view>(
         axis,
         edge_fade: ScrollEdgeFade::away_from_frame(FrameStyle::default(), DEFAULT_FADE_EXTENT_PX),
         pacing: ScrollPacing::Instant,
+        glide_decay: Duration::ZERO,
         wheel_line_travel_px: SCROLL_LINE_STEP_PX,
         wheel_axes: WheelAxes::default(),
         ownership: ScrollOwnership::SelfOwned,
         selection: ScrollSelection::Unselected,
         shown: (),
-    }
-}
-
-impl<'view, Message: 'view, Shown> SelectionFollowingScroll<'view, Message, Shown> {
-    #[must_use]
-    pub fn edge_fade(self, edge_fade: ScrollEdgeFade) -> Self {
-        Self { edge_fade, ..self }
-    }
-
-    #[must_use]
-    pub fn wheel_line_travel(self, wheel_line_travel_px: f32) -> Self {
-        Self {
-            wheel_line_travel_px,
-            ..self
-        }
-    }
-
-    #[must_use]
-    pub fn wheel_axes(self, wheel_axes: WheelAxes) -> Self {
-        Self { wheel_axes, ..self }
-    }
-
-    #[must_use]
-    pub fn paced(self, pacing: ScrollPacing) -> Self {
-        Self { pacing, ..self }
-    }
-
-    #[must_use]
-    pub fn selected(self, selected_position: usize) -> Self {
-        Self {
-            selection: ScrollSelection::SelectedAt(selected_position),
-            ..self
-        }
-    }
-
-    #[must_use]
-    pub fn showing<Identity>(
-        self,
-        shown: Identity,
-    ) -> SelectionFollowingScroll<'view, Message, Identity> {
-        SelectionFollowingScroll {
-            content: self.content,
-            axis: self.axis,
-            edge_fade: self.edge_fade,
-            pacing: self.pacing,
-            wheel_line_travel_px: self.wheel_line_travel_px,
-            wheel_axes: self.wheel_axes,
-            ownership: self.ownership,
-            selection: self.selection,
-            shown,
-        }
-    }
-
-    #[must_use]
-    pub fn controlled(self, offset: f32, on_scroll: impl Fn(f32) -> Message + 'view) -> Self {
-        Self {
-            ownership: ScrollOwnership::Controlled {
-                offset,
-                on_scroll: Box::new(on_scroll),
-            },
-            ..self
-        }
     }
 }
 
@@ -173,6 +118,9 @@ impl<Message, Shown: Clone + PartialEq + 'static> Widget<Message, iced::Theme, i
             followed_selection: FollowedSelection::AwaitingJump,
             pointer_button: PointerButton::Released,
             scroll_request: ScrollRequest::Settled,
+            gesture_receiver: GestureReceiver::new(),
+            finger_scroll_track: FingerScrollTrack::Untracked,
+            kinetic_glide: KineticGlide::Resting,
         })
     }
 
@@ -188,6 +136,10 @@ impl<Message, Shown: Clone + PartialEq + 'static> Widget<Message, iced::Theme, i
             state.shown = self.shown.clone();
             state.scroll_motion.jump_to(0.0);
             state.followed_selection = FollowedSelection::AwaitingJump;
+            state.kinetic_glide = KineticGlide::Resting;
+        }
+        if let ScrollOwnership::Controlled { offset, .. } = &self.ownership {
+            state.scroll_motion.set_target(*offset);
         }
     }
 
@@ -208,9 +160,6 @@ impl<Message, Shown: Clone + PartialEq + 'static> Widget<Message, iced::Theme, i
             .state
             .downcast_mut::<ScrollerState<Shown>>()
             .scroll_motion;
-        if let ScrollOwnership::Controlled { offset, .. } = &self.ownership {
-            scroll_motion.set_target(*offset);
-        }
         scroll_motion.settle_if_instant(max_offset);
         let drawn_offset = scroll_motion.drawn_offset.clamp(0.0, max_offset);
         Node::with_children(
@@ -286,11 +235,14 @@ impl<Message, Shown: Clone + PartialEq + 'static> Widget<Message, iced::Theme, i
             let state = tree.state.downcast_mut::<ScrollerState<Shown>>();
             match event {
                 Event::Window(window::Event::RedrawRequested(now)) => {
+                    self.receive_scroll_gestures(state, *now);
+                    self.advance_kinetic_glide(state, layout, *now, shell);
                     self.fulfil_scroll_request(state, layout, shell);
                     self.advance_scroll(state, layout, cursor, *now, shell);
                 }
                 Event::Mouse(mouse::Event::ButtonPressed(_)) => {
                     state.pointer_button = PointerButton::Held;
+                    state.kinetic_glide = KineticGlide::Resting;
                 }
                 _ => {}
             }
@@ -353,13 +305,15 @@ impl<Message, Shown: Clone + PartialEq + 'static> Widget<Message, iced::Theme, i
         renderer: &iced::Renderer,
         operation: &mut dyn Operation,
     ) {
+        let state = tree.state.downcast_mut::<ScrollerState<Shown>>();
         operation.scrollable(
             None,
             layout.bounds(),
             content_layout(layout).bounds(),
             Vector::ZERO,
-            tree.state.downcast_mut::<ScrollerState<Shown>>(),
+            state,
         );
+        operation.custom(None, layout.bounds(), &mut state.gesture_receiver);
         operation.traverse(&mut |operation| {
             self.content.as_widget_mut().operate(
                 &mut tree.children[0],

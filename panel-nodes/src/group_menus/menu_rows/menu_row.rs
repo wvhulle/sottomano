@@ -118,6 +118,7 @@ where
         config.scrolling.wheel_line_px,
         ScrollPacing::Eased(config.scrolling.wheel_easing),
     )
+    .touchpad_glide(config.scrolling.touchpad_glide)
     .publishes_regions(move |regions: &NotchedPanelRegions| {
         satellite_regions(regions, satellite_blur)
     })

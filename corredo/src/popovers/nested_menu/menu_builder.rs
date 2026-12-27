@@ -124,6 +124,7 @@ where
         selection_following_scroll(equal_width_column(rows), Axis::Vertical)
             .wheel_line_travel(self.chrome.wheel_line_px)
             .paced(self.chrome.pacing)
+            .kinetic_glide(self.chrome.glide_decay)
             .edge_fade(ScrollEdgeFade::within_frame(
                 self.chrome.style.submenu_frame,
                 self.chrome.metrics.outline_width_px,

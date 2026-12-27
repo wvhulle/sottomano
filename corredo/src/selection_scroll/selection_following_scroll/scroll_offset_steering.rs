@@ -1,11 +1,13 @@
 use iced::{
     advanced::{Layout, Shell, mouse},
     mouse::Cursor,
-    time::Instant,
+    time::{Duration, Instant},
 };
+use iced_exwlshell::gesture::{self, GestureReceiver, Source};
 
 use super::{
     NEGLIGIBLE_SCROLL_PX, ScrollOwnership, ScrollSelection, SelectionFollowingScroll, WheelAxes,
+    kinetic_glide::{FingerScrollTrack, KineticGlide},
     scroll_motion::{OffsetChange, ScrollFrame, ScrollMotion},
     scroll_requests::ScrollRequest,
 };
@@ -60,6 +62,9 @@ pub(super) struct ScrollerState<Shown> {
     pub(super) followed_selection: FollowedSelection,
     pub(super) pointer_button: PointerButton,
     pub(super) scroll_request: ScrollRequest,
+    pub(super) gesture_receiver: GestureReceiver,
+    pub(super) finger_scroll_track: FingerScrollTrack,
+    pub(super) kinetic_glide: KineticGlide,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -85,6 +90,23 @@ impl<Shown> ScrollerState<Shown> {
     }
 }
 
+impl<Shown> ScrollerState<Shown> {
+    fn track_finger_scroll(&mut self, travel_px: f32) {
+        let Some(scroll_frame) = gesture::current() else {
+            return;
+        };
+        if scroll_frame.source != Some(Source::Finger) {
+            return;
+        }
+        let Some(frame_time_ms) = scroll_frame.time else {
+            return;
+        };
+        self.finger_scroll_track
+            .record(travel_px, Duration::from_millis(u64::from(frame_time_ms)));
+        self.gesture_receiver.claim();
+    }
+}
+
 pub(super) fn content_layout(layout: Layout<'_>) -> Layout<'_> {
     layout.children().next().unwrap()
 }
@@ -101,9 +123,9 @@ impl<Message, Shown> SelectionFollowingScroll<'_, Message, Shown> {
         offset: f32,
         shell: &mut Shell<'_, Message>,
     ) {
-        match &self.ownership {
-            ScrollOwnership::SelfOwned => state.scroll_motion.set_target(offset),
-            ScrollOwnership::Controlled { on_scroll, .. } => shell.publish(on_scroll(offset)),
+        state.scroll_motion.set_target(offset);
+        if let ScrollOwnership::Controlled { on_scroll, .. } = &self.ownership {
+            shell.publish(on_scroll(offset));
         }
         shell.request_redraw();
     }
@@ -169,6 +191,7 @@ impl<Message, Shown> SelectionFollowingScroll<'_, Message, Shown> {
         if (target - current).abs() <= NEGLIGIBLE_SCROLL_PX {
             return;
         }
+        state.kinetic_glide = KineticGlide::Resting;
         if previously_followed == FollowedSelection::AwaitingJump {
             state.scroll_motion.jump_to(target);
             shell.invalidate_layout();
@@ -183,6 +206,7 @@ impl<Message, Shown> SelectionFollowingScroll<'_, Message, Shown> {
         delta: mouse::ScrollDelta,
         shell: &mut Shell<'_, Message>,
     ) {
+        state.kinetic_glide = KineticGlide::Resting;
         let current = state.scroll_motion.target_offset;
         let next = (current
             - self
@@ -192,6 +216,7 @@ impl<Message, Shown> SelectionFollowingScroll<'_, Message, Shown> {
         if (next - current).abs() <= f32::EPSILON {
             return;
         }
+        state.track_finger_scroll(next - current);
         if matches!(delta, mouse::ScrollDelta::Pixels { .. }) {
             state.scroll_motion.jump_to(next);
             shell.invalidate_layout();

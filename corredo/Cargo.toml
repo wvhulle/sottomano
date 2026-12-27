@@ -16,6 +16,7 @@ workspace = true
 [dependencies]
 chrono = { version = "0.4.45", default-features = false, features = ["std", "unstable-locales"], optional = true }
 iced = { version = "0.14.0", default-features = false, features = ["advanced", "canvas", "svg", "thread-pool", "tiny-skia", "wayland", "wgpu", "x11"] }
+iced_exwlshell = { workspace = true }
 iced_wgpu = "0.14.0"
 quick-xml = { version = "0.42", optional = true }
 unicode-segmentation = { version = "1", optional = true }

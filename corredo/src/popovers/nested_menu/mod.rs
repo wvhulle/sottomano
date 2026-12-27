@@ -108,6 +108,7 @@ pub(crate) struct MenuChrome {
     pub(crate) style: NestedMenuStyle,
     pub(crate) wheel_line_px: f32,
     pub(crate) pacing: ScrollPacing,
+    pub(crate) glide_decay: Duration,
 }
 
 pub fn nested_menu<'view, SubmenuKey: Clone + PartialEq, Message: 'view>(
@@ -136,6 +137,7 @@ pub fn nested_menu<'view, SubmenuKey: Clone + PartialEq, Message: 'view>(
             style: NestedMenuStyle::default(),
             wheel_line_px: DEFAULT_WHEEL_LINE_PX,
             pacing: ScrollPacing::Instant,
+            glide_decay: Duration::ZERO,
         },
         publish: regions_unpublished,
     }
@@ -187,6 +189,15 @@ impl<'view, SubmenuKey, Message, Publish> NestedMenu<'view, SubmenuKey, Message,
         let chrome = MenuChrome {
             wheel_line_px,
             pacing,
+            ..self.chrome
+        };
+        self.with_chrome(chrome)
+    }
+
+    #[must_use]
+    pub fn touchpad_glide(self, glide_decay: Duration) -> Self {
+        let chrome = MenuChrome {
+            glide_decay,
             ..self.chrome
         };
         self.with_chrome(chrome)

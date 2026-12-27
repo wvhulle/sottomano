@@ -150,6 +150,7 @@ pub fn run_shell() -> Result<ExitCode, ShellFailure> {
             WaylandLink::Connected(connection) => Some(connection.clone().into()),
             WaylandLink::Unconnected => None,
         },
+        gestures: true,
         ..Default::default()
     };
     let default_font = resolved_font_faces(&config.theme.font).regular;
