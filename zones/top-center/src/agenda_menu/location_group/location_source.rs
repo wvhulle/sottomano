@@ -1,107 +1,91 @@
-use corredo::{
-    popovers::{MenuRow, MenuRowContent},
-    theming::text_color,
+use std::{
+    collections::BTreeMap,
+    convert::Infallible,
+    fmt::{self, Display, Formatter},
 };
+
+use corredo::{popovers::ControlledValue, theming::text_color};
 use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, NodeValue,
-    PanelItem, PanelNode,
+    IndexedIndicator, IndicatorNode, IndicatorState, NodeValue, Presence, PressStates, SectionNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     hover_cards::{
-        hover_card_body::{SectionBody, dictionary_table, shown_hover_card::HoverCard},
+        hover_card_body::{SectionBody, dictionary_table},
         latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
-    indicator_group_key::NodeName,
     localized_text::localized_quantities::Quantity,
-    shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::{Source, weather::situo_location_fix::LocationUpdateSource};
 use sottomano_toml_config::Config;
 
-use super::LOCATION_GLYPH;
+use super::{LOCATION_GLYPH, LocationGroup};
 
-pub struct LocationSource {
-    pub state: IndicatorState,
+pub struct LocationSource;
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum LocationSourceSection {
+    Fix,
 }
 
-impl PanelNode for LocationSource {
-    type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<LocationUpdateSource>;
-    type ParentState<'parent> = &'parent GroupState;
-
-    fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, NodeStateMessage> {
-        fn value_view<'node>(
-            config: &'node Config,
-            location: &'node LatestSourceValue<LocationUpdateSource>,
-        ) -> Element<'node, NodeStateMessage> {
-            NodeValue::from(location).view(config, |_| Space::new().into())
-        }
-
-        fn icon_view<'node>(config: &Config) -> Element<'node, NodeStateMessage> {
-            LOCATION_GLYPH.view(config.theme.font.icon_size_px, text_color)
-        }
-
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| icon_view(config))
-                    .value(value_view(config, from_parent))
-                    .toggles(self.state.toggles(config)),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(icon_view(config))
-                .value(value_view(config, from_parent))
-                .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => value_view(config, from_parent),
-        }
-    }
-
-    fn update(
-        &mut self,
-        message: NodeStateMessage,
-        _config: &Config,
-        _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message, parent_state)
+pub fn location_source_indicator()
+-> IndexedIndicator<LocationSource, LocationSourceSection, (), LocationGroup> {
+    IndexedIndicator {
+        node: LocationSource,
+        sections: BTreeMap::from([(
+            LocationSourceSection::Fix,
+            SectionNode::<LocationSource, LocationGroup>::listed(
+                LocationUpdateSource::NAME,
+                |_node, input, _config, _clock| {
+                    input.section(|fix| {
+                        SectionBody::from(dictionary_table([
+                            LabeledValue::new(
+                                "Latitude",
+                                Quantity::angle(fix.fix.position.latitude).decimals(4),
+                            ),
+                            LabeledValue::new(
+                                "Longitude",
+                                Quantity::angle(fix.fix.position.longitude).decimals(4),
+                            ),
+                        ]))
+                    })
+                },
+            ),
+        )]),
+        press_states: PressStates::default(),
     }
 }
 
-impl CardedNode for LocationSource {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(LocationUpdateSource::NAME)
+impl Display for LocationSource {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(LocationUpdateSource::NAME)
+    }
+}
+
+impl IndicatorNode<LocationGroup> for LocationSource {
+    fn presence(&self, input: &LatestSourceValue<LocationUpdateSource>) -> Presence {
+        NodeValue::from(input).presence(|_| Presence::Unlisted)
     }
 
-    fn hover_card<'node>(
+    fn icon<'node>(
         &'node self,
+        _input: &'node LatestSourceValue<LocationUpdateSource>,
+        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        let location = from_parent;
-        self.gestures(config, from_parent)
-            .hover_card([location.section(|fix| {
-                SectionBody::from(dictionary_table([
-                    LabeledValue::new(
-                        "Latitude",
-                        Quantity::angle(fix.fix.position.latitude).decimals(4),
-                    ),
-                    LabeledValue::new(
-                        "Longitude",
-                        Quantity::angle(fix.fix.position.longitude).decimals(4),
-                    ),
-                ]))
-            })])
+    ) -> Element<'node, Infallible> {
+        LOCATION_GLYPH.view(config.theme.font.icon_size_px, text_color)
+    }
+
+    fn value<'node>(
+        &'node self,
+        input: &'node LatestSourceValue<LocationUpdateSource>,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> ControlledValue<'node, Infallible> {
+        ControlledValue::Uncontrolled(NodeValue::from(input).view(config, |_| Space::new().into()))
     }
 }

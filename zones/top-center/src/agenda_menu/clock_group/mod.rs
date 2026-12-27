@@ -1,21 +1,18 @@
-use corredo::engagement::Engagement;
-use sottomano_panel_nodes::group_indicators::node_tree::CardedNode;
-use sottomano_surfaces::hover_cards::hover_card_body::shown_hover_card::HoverCard;
-mod calendar_date;
-pub mod time_of_day;
-mod zone_clock;
-mod zone_clocks;
+use std::{
+    fmt::{self, Display, Formatter},
+    ops::Index,
+    time::Duration,
+};
 
-use std::time::Duration;
-
+use chrono_tz::Tz;
 use corredo::{
-    popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowLayout},
+    popovers::{MenuItem, MenuRowLayout},
     theming::text_color,
 };
-use iced::{Alignment, Element, Subscription, widget::row};
+use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, PanelItem, PanelNode,
-    PinState,
+    CardOffer, ChildEntry, ChildNodes, DrawPlacement, GroupHeadline, GroupState, KeyedChildEvent,
+    NodeAction, NodeStateMessage, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -23,34 +20,46 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::latest_source_value::LatestSourceValue,
     indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
-    shell_theme::menu_row_metrics::menu_metrics,
+    indicator_keys::clock_indicators::ClockIndicatorKey,
 };
 use sottomano_system_readings::Source;
 use sottomano_toml_config::Config;
 
 use self::{
-    calendar_date::{CalendarDate, CalendarDateMessage, LocalDateSource},
-    time_of_day::{LocalTimeSource, TimeOfDay, TimeOfDayMessage, local_time_pinning},
-    zone_clocks::{ZoneClocks, ZoneClocksMessage},
+    calendar_date::{LocalDate, LocalDateSource, calendar_date_indicator},
+    time_of_day::{LocalTime, LocalTimeSource, local_time_pinning, time_of_day_indicator},
+    zone_clock::{ZoneTime, ZoneTimeSource, city_name, zone_clock_indicator},
 };
+
+mod calendar_date;
+pub mod time_of_day;
+mod zone_clock;
 
 pub const TICK: Duration = Duration::from_secs(1);
 
 pub struct ClockGroup {
-    pub time_of_day: TimeOfDay,
-    pub calendar_date: CalendarDate,
-    pub zone_clocks: ZoneClocks,
+    pub indicators: ChildNodes<ClockGroup>,
     pub state: GroupState,
 }
 
 #[derive(Debug, Clone)]
+pub enum ClockIndicatorMessage {
+    Time(Result<LocalTime, <LocalTimeSource as Source>::SourceError>),
+    Date(Result<LocalDate, <LocalDateSource as Source>::SourceError>),
+    ZoneTime(Result<ZoneTime, <ZoneTimeSource as Source>::SourceError>),
+}
+
+#[derive(Debug, Clone)]
 pub enum ClockMessage {
-    TimeOfDay(TimeOfDayMessage),
-    CalendarDate(CalendarDateMessage),
-    ZoneClocks(ZoneClocksMessage),
+    Indicator(KeyedChildEvent<ClockIndicatorKey, ClockIndicatorMessage>),
     State(NodeStateMessage),
+}
+
+impl From<KeyedChildEvent<ClockIndicatorKey, ClockIndicatorMessage>> for ClockMessage {
+    fn from(event: KeyedChildEvent<ClockIndicatorKey, ClockIndicatorMessage>) -> Self {
+        ClockMessage::Indicator(event)
+    }
 }
 
 impl From<NodeStateMessage> for ClockMessage {
@@ -59,270 +68,140 @@ impl From<NodeStateMessage> for ClockMessage {
     }
 }
 
+impl Index<ClockIndicatorKey> for ClockGroup {
+    type Output = ChildEntry<ClockGroup>;
+
+    fn index(&self, key: ClockIndicatorKey) -> &Self::Output {
+        &self.indicators[key]
+    }
+}
+
+impl PanelNode for ClockGroup {
+    type ChildKey = ClockIndicatorKey;
+    type Child = ChildEntry<ClockGroup>;
+    type ChildMessage = ClockIndicatorMessage;
+    type ChildInput<'parent> = ();
+    type Message = ClockMessage;
+}
+
+impl Display for ClockGroup {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(IndicatorGroupFamily::Clock.title())
+    }
+}
+
+fn zone_clock_keys(zones: &[Tz]) -> impl Iterator<Item = ClockIndicatorKey> {
+    zones
+        .iter()
+        .enumerate()
+        .map(|(listed_position, zone)| ClockIndicatorKey::ZoneClock {
+            listed_position,
+            city: city_name(*zone),
+        })
+}
+
 impl ClockGroup {
     #[must_use]
     pub fn new(config: &Config) -> Self {
         let state = GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::Clock));
-        Self {
-            time_of_day: TimeOfDay {
-                time: LatestSourceValue::default(),
-                state: IndicatorState {
-                    pinning: local_time_pinning(config),
-                    ..IndicatorState::from(state.row_key(&NodeName::fixed(LocalTimeSource::NAME)))
-                },
-            },
-            calendar_date: CalendarDate {
-                date: LatestSourceValue::default(),
-                state: IndicatorState::from(state.row_key(&NodeName::fixed(LocalDateSource::NAME))),
-            },
-            zone_clocks: ZoneClocks::new(state.key.clone(), config),
+        let mut clock_group = Self {
+            indicators: ChildNodes::default()
+                .quiet(
+                    &state,
+                    ClockIndicatorKey::LocalTime,
+                    time_of_day_indicator(),
+                )
+                .quiet(
+                    &state,
+                    ClockIndicatorKey::LocalDate,
+                    calendar_date_indicator(),
+                ),
             state,
-        }
+        };
+        clock_group.follow_config(config);
+        clock_group
     }
 
-    fn headline_view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        place: DrawPlacement,
-    ) -> Element<'node, ClockMessage> {
-        self.time_of_day
-            .view(config, clock, place, (), &self.state)
-            .map(ClockMessage::TimeOfDay)
+    fn follow_config(&mut self, config: &Config) {
+        self.indicators[ClockIndicatorKey::LocalTime]
+            .state
+            .indicator_mut()
+            .pinning = local_time_pinning(config);
+        let zones = &config.calendar.other_time_zones;
+        self.indicators.entries.retain(|key, _entry| match key {
+            ClockIndicatorKey::ZoneClock { .. } => {
+                zone_clock_keys(zones).any(|configured| configured == *key)
+            }
+            ClockIndicatorKey::LocalTime | ClockIndicatorKey::LocalDate => true,
+        });
+        zone_clock_keys(zones).zip(zones).for_each(|(key, zone)| {
+            if !self.indicators.entries.contains_key(&key) {
+                self.indicators
+                    .renew_quiet(&self.state, key, zone_clock_indicator(*zone));
+            }
+        });
     }
 
+    #[must_use]
     pub fn rows_view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
         layout: MenuRowLayout,
     ) -> Vec<MenuItem<'node, ClockMessage>> {
-        let place = DrawPlacement::IndicatorRow(layout);
-        [
-            self.time_of_day.state.menu_item(
-                self.time_of_day
-                    .view(config, clock, place, (), &self.state)
-                    .map(ClockMessage::TimeOfDay),
-                &self.state,
-            ),
-            self.calendar_date.state.menu_item(
-                self.calendar_date
-                    .view(config, clock, place, (), &self.state)
-                    .map(ClockMessage::CalendarDate),
-                &self.state,
-            ),
-        ]
-        .into_iter()
-        .chain(
-            self.zone_clocks
-                .rows_view(config, clock, layout, &self.state)
-                .into_iter()
-                .map(|row| row.map(ClockMessage::ZoneClocks)),
-        )
-        .collect()
+        self.indicators
+            .menu_rows((), &self.state, config, clock, layout)
     }
 
-    fn forward_to_rows(
-        &mut self,
-        message: &NodeStateMessage,
-        config: &Config,
-        clock: Clock,
-    ) -> NodeAction<ClockMessage> {
-        NodeAction::Batch(
-            [
-                self.time_of_day
-                    .update(
-                        TimeOfDayMessage::State(message.clone()),
-                        config,
-                        clock,
-                        &self.state,
-                    )
-                    .map(ClockMessage::TimeOfDay),
-                self.calendar_date
-                    .update(
-                        CalendarDateMessage::State(message.clone()),
-                        config,
-                        clock,
-                        &self.state,
-                    )
-                    .map(ClockMessage::CalendarDate),
-            ]
-            .into_iter()
-            .chain([self
-                .zone_clocks
-                .update(
-                    ZoneClocksMessage::State(message.clone()),
-                    config,
-                    clock,
-                    &self.state,
-                )
-                .map(ClockMessage::ZoneClocks)])
-            .collect(),
-        )
-    }
-}
-
-impl PanelNode for ClockGroup {
-    type Message = ClockMessage;
-    type FromParent<'parent> = ();
-    type ParentState<'parent> = ();
-
-    fn view<'node>(
+    #[must_use]
+    pub fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
         placement: DrawPlacement,
-        _from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, ClockMessage> {
-        fn icon_view<'node>(config: &Config) -> Element<'node, ClockMessage> {
-            IconGlyph::from(Phosphor::Watch(Weight::Regular))
-                .view(config.theme.font.icon_size_px, text_color)
-        }
-
-        match placement {
-            DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| icon_view(config))
-                    .value(self.headline_view(
-                        config,
-                        clock,
-                        DrawPlacement::Handle(Engagement::default()),
-                    ))
-                    .toggles(self.state.toggles(config, [])),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::Handle(_) => row![
-                icon_view(config),
-                self.headline_view(config, clock, placement)
-            ]
-            .spacing(config.theme.spacing.item_gap)
-            .align_y(Alignment::Center)
-            .into(),
-            DrawPlacement::PanelItem => row((self.state.pin == PinState::Pinned)
-                .then(|| {
-                    PanelItem::new(icon_view(config))
-                        .value(self.headline_view(config, clock, placement))
-                        .group_view(&self.state, config)
-                })
-                .into_iter()
-                .chain(
-                    [
-                        (self.time_of_day.state.effective_pin(&self.state) == PinState::Pinned)
-                            .then(|| {
-                                self.time_of_day
-                                    .view(config, clock, DrawPlacement::PanelItem, (), &self.state)
-                                    .map(ClockMessage::TimeOfDay)
-                            }),
-                        (self.calendar_date.state.effective_pin(&self.state) == PinState::Pinned)
-                            .then(|| {
-                                self.calendar_date
-                                    .view(config, clock, DrawPlacement::PanelItem, (), &self.state)
-                                    .map(ClockMessage::CalendarDate)
-                            }),
-                        Some(
-                            self.zone_clocks
-                                .view(config, clock, DrawPlacement::PanelItem, (), &self.state)
-                                .map(ClockMessage::ZoneClocks),
-                        ),
-                    ]
-                    .into_iter()
-                    .flatten(),
-                ))
-            .align_y(Alignment::Center)
-            .into(),
-        }
+        let icon = IconGlyph::from(Phosphor::Watch(Weight::Regular))
+            .view(config.theme.font.icon_size_px, text_color);
+        self.indicators.group_view(
+            GroupHeadline {
+                title: self.to_string(),
+                icon,
+                value: self
+                    .indicators
+                    .value(ClockIndicatorKey::LocalTime, (), config, clock),
+            },
+            (),
+            &self.state,
+            config,
+            clock,
+            placement,
+        )
     }
 
-    fn update(
+    #[must_use]
+    pub fn card(&self, row: &NodeName, config: &Config, clock: Clock) -> CardOffer {
+        let headline = NodeName::Named(ClockIndicatorKey::LocalTime.to_string().into());
+        self.indicators
+            .named_card(self.state.headline_row(row, &headline), (), config, clock)
+    }
+
+    pub fn update(
         &mut self,
         message: ClockMessage,
         config: &Config,
         clock: Clock,
-        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<ClockMessage> {
+        self.follow_config(config);
         match message {
-            ClockMessage::TimeOfDay(message) => self
-                .time_of_day
-                .update(message, config, clock, &self.state)
-                .map(ClockMessage::TimeOfDay),
-            ClockMessage::CalendarDate(message) => self
-                .calendar_date
-                .update(message, config, clock, &self.state)
-                .map(ClockMessage::CalendarDate),
-            ClockMessage::ZoneClocks(message) => self
-                .zone_clocks
-                .update(message, config, clock, &self.state)
-                .map(ClockMessage::ZoneClocks),
-            ClockMessage::State(
-                message
-                @ (NodeStateMessage::Restore(_) | NodeStateMessage::BusConnectionChanged(_)),
-            ) => {
-                let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![
-                    restored,
-                    self.forward_to_rows(&message, config, clock),
-                ])
+            ClockMessage::Indicator(KeyedChildEvent { key, event }) => {
+                self.indicators
+                    .update(key, event, (), &self.state, config, clock)
             }
-            ClockMessage::State(message) => {
-                let changed = self.state.update(message);
-                NodeAction::Batch(vec![
-                    changed,
-                    self.forward_to_rows(&NodeStateMessage::GroupChanged, config, clock),
-                ])
-            }
+            ClockMessage::State(message) => self.indicators.state_changed(message, &mut self.state),
         }
     }
 
-    fn subscription(
-        &self,
-        config: &Config,
-        _parent_state: Self::ParentState<'_>,
-    ) -> Subscription<ClockMessage> {
-        Subscription::batch(
-            [
-                self.time_of_day
-                    .subscription(config, &self.state)
-                    .map(ClockMessage::TimeOfDay),
-                self.calendar_date
-                    .subscription(config, &self.state)
-                    .map(ClockMessage::CalendarDate),
-            ]
-            .into_iter()
-            .chain([self
-                .zone_clocks
-                .subscription(config, &self.state)
-                .map(ClockMessage::ZoneClocks)]),
-        )
-    }
-}
-
-impl ClockGroup {
-    #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(IndicatorGroupFamily::Clock.title())
-    }
-
-    #[must_use]
-    pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
-        let headline_name = self.time_of_day.name();
-        let row = self.state.headline_row(row, &headline_name);
-        match row {
-            name if *name == self.time_of_day.name() => {
-                Some(self.time_of_day.hover_card(config, clock, (), &self.state))
-            }
-            name if *name == self.calendar_date.name() => {
-                Some(
-                    self.calendar_date
-                        .hover_card(config, clock, (), &self.state),
-                )
-            }
-            name => self
-                .zone_clocks
-                .clocks
-                .iter()
-                .find(|zone_clock| zone_clock.name() == *name)
-                .map(|zone_clock| zone_clock.hover_card(config, clock, (), &self.state)),
-        }
+    pub fn subscription(&self, config: &Config) -> Subscription<ClockMessage> {
+        self.indicators.subscription((), &self.state, config)
     }
 }

@@ -1,11 +1,16 @@
-use std::num::NonZeroUsize;
+use std::{
+    collections::BTreeMap,
+    convert::Infallible,
+    fmt::{self, Display, Formatter},
+    num::NonZeroUsize,
+};
 
 use chrono::{DateTime, Local, NaiveDate};
-use corredo::popovers::{MenuRow, MenuRowContent};
+use corredo::popovers::ControlledValue;
 use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, NodeValue,
-    PanelItem, PanelNode, Presence,
+    ChildEvent, ChildState, IndexedIndicator, IndicatorNode, IndicatorState, NodeAction, NodeValue,
+    Presence, PressStates, SectionNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -16,16 +21,12 @@ use sottomano_surfaces::{
     hover_cards::{
         hover_card_body::{
             Caption, SectionBody, SectionContent, dictionary_table, headed_grouped_table,
-            shown_hover_card::HoverCard,
         },
         keyed_record_table::{ColumnHeading, TableRecord},
-        latest_source_value::LatestSourceValue,
         value_cells::ValueCell,
     },
-    indicator_group_key::NodeName,
     shell_theme::{
-        engaged_looks::status_glyph, menu_row_metrics::menu_metrics, status_look::StatusLook,
-        themed_text::panel_figures,
+        engaged_looks::status_glyph, status_look::StatusLook, themed_text::panel_figures,
     },
 };
 use sottomano_system_readings::{
@@ -39,7 +40,10 @@ use sottomano_system_readings::{
 };
 use sottomano_toml_config::{Config, severity::Severity};
 
-use super::upcoming_events::{event_date_cell, event_time_cell, linked_title, nextcloud_app_link};
+use super::{
+    CaldavGroup, CaldavInput,
+    upcoming_events::{event_date_cell, event_time_cell, linked_title, nextcloud_app_link},
+};
 
 struct TaskRow<'snapshot> {
     task: &'snapshot OpenTask,
@@ -180,148 +184,130 @@ fn tasks_app_section(tasks_app: &TasksAppLink) -> SectionBody {
     }
 }
 
-pub struct OpenTasks {
-    pub tasks: LatestSourceValue<OpenTaskListSource>,
-    pub state: IndicatorState,
-}
-
-#[derive(Debug, Clone)]
-pub enum OpenTasksMessage {
-    Tasks(Box<Result<OpenTaskList, <OpenTaskListSource as Source>::SourceError>>),
-    State(NodeStateMessage),
-}
-
-impl From<NodeStateMessage> for OpenTasksMessage {
-    fn from(message: NodeStateMessage) -> Self {
-        OpenTasksMessage::State(message)
+fn overdue_severity(open_tasks: &OpenTaskList, clock: Clock) -> Severity {
+    match open_tasks.overdue_task_count(clock.local()) {
+        0 => Severity::Normal,
+        _ => Severity::Warning,
     }
 }
 
-impl OpenTasks {
-    #[must_use]
-    pub fn presence(&self, configured: Presence) -> Presence {
-        match (NodeValue::from(&self.tasks), configured) {
-            (NodeValue::Missing(_), Presence::Unlisted) => Presence::Unlisted,
-            (NodeValue::Missing(cause), Presence::Listed) => cause.presence(),
-            (NodeValue::Fresh(open_tasks) | NodeValue::Stale(open_tasks), _)
+pub struct OpenTasks;
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum OpenTasksSection {
+    Tasks,
+    TasksApp,
+}
+
+pub fn open_tasks_indicator() -> IndexedIndicator<OpenTasks, OpenTasksSection, (), CaldavGroup> {
+    IndexedIndicator {
+        node: OpenTasks,
+        sections: BTreeMap::from([
+            (
+                OpenTasksSection::Tasks,
+                SectionNode::<OpenTasks, CaldavGroup>::listed(
+                    OpenTaskListSource::NAME,
+                    |_node, input, config, clock| {
+                        input.tasks.section(|open_tasks| {
+                            open_tasks_section(
+                                open_tasks,
+                                config.hover_cards.maximum_table_rows,
+                                clock,
+                            )
+                        })
+                    },
+                ),
+            ),
+            (
+                OpenTasksSection::TasksApp,
+                SectionNode::<OpenTasks, CaldavGroup>::listed(
+                    "Tasks app",
+                    |_node, input, _config, _clock| {
+                        input.tasks.section(|open_tasks| {
+                            tasks_app_section(&TasksAppLink::from(open_tasks))
+                        })
+                    },
+                ),
+            ),
+        ]),
+        press_states: PressStates::default(),
+    }
+}
+
+impl Display for OpenTasks {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(OpenTaskListSource::NAME)
+    }
+}
+
+impl IndicatorNode<CaldavGroup> for OpenTasks {
+    fn presence(&self, input: CaldavInput<'_>) -> Presence {
+        match NodeValue::from(input.tasks) {
+            NodeValue::Missing(cause) => match input.configured {
+                Presence::Unlisted => Presence::Unlisted,
+                Presence::Listed => cause.presence(),
+            },
+            NodeValue::Fresh(open_tasks) | NodeValue::Stale(open_tasks)
                 if open_tasks.tasks.is_empty() =>
             {
                 Presence::Unlisted
             }
-            (NodeValue::Fresh(_) | NodeValue::Stale(_), _) => Presence::Listed,
+            NodeValue::Fresh(_) | NodeValue::Stale(_) => Presence::Listed,
         }
     }
 
-    fn overdue_severity(open_tasks: &OpenTaskList, clock: Clock) -> Severity {
-        match open_tasks.overdue_task_count(clock.local()) {
-            0 => Severity::Normal,
-            _ => Severity::Warning,
-        }
-    }
-
-    fn icon_view<'node>(&self, config: &Config, clock: Clock) -> Element<'node, OpenTasksMessage> {
+    fn icon<'node>(
+        &'node self,
+        input: CaldavInput<'node>,
+        state: &IndicatorState,
+        config: &'node Config,
+        clock: Clock,
+    ) -> Element<'node, Infallible> {
         let look = StatusLook {
-            severity: match self.tasks.get() {
-                Some(open_tasks) => OpenTasks::overdue_severity(open_tasks, clock),
+            severity: match input.tasks.get() {
+                Some(open_tasks) => overdue_severity(open_tasks, clock),
                 None => Severity::Normal,
             },
             ..StatusLook::default()
         };
-        let look = self.state.recovery.shown_look(look, clock);
         status_glyph(
             IconGlyph::from(Phosphor::ListChecks(Weight::Regular)),
-            look,
+            state.recovery.shown_look(look, clock),
             config.theme.font.icon_size_px,
         )
     }
 
-    fn value_view<'node>(
+    fn value<'node>(
         &'node self,
+        input: CaldavInput<'node>,
+        _state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
-    ) -> Element<'node, OpenTasksMessage> {
-        NodeValue::from(&self.tasks).view(config, |open_tasks| {
+    ) -> ControlledValue<'node, Infallible> {
+        ControlledValue::Uncontrolled(NodeValue::from(input.tasks).view(config, |open_tasks| {
             match open_tasks.overdue_task_count(clock.local()) {
                 0 => Space::new().into(),
                 overdue_count => {
                     panel_figures(&config.theme.font, overdue_count.to_string()).into()
                 }
             }
-        })
-    }
-}
-
-impl PanelNode for OpenTasks {
-    type Message = OpenTasksMessage;
-    type FromParent<'parent> = ();
-    type ParentState<'parent> = &'parent GroupState;
-
-    fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        placement: DrawPlacement,
-        _from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, OpenTasksMessage> {
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config, clock))
-                    .value(self.value_view(config, clock))
-                    .toggles(self.state.toggles(config)),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config, clock))
-                .value(self.value_view(config, clock))
-                .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => self.value_view(config, clock),
-        }
+        }))
     }
 
-    fn update(
+    fn reading_changed(
         &mut self,
-        message: OpenTasksMessage,
+        input: CaldavInput<'_>,
+        state: &mut ChildState,
         config: &Config,
         clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<OpenTasksMessage> {
-        match message {
-            OpenTasksMessage::Tasks(delivery) => {
-                self.tasks.receive(*delivery, clock);
-                match self.tasks.get() {
-                    Some(found) => self.state.observed(
-                        OpenTasks::overdue_severity(found, clock),
-                        config,
-                        clock,
-                    ),
-                    None => NodeAction::None,
-                }
+    ) -> NodeAction<ChildEvent<Infallible>> {
+        match input.tasks.get() {
+            Some(found) => {
+                state
+                    .indicator_mut()
+                    .observed(overdue_severity(found, clock), config, clock)
             }
-            OpenTasksMessage::State(message) => self.state.update(message, parent_state),
+            None => NodeAction::None,
         }
-    }
-}
-
-impl CardedNode for OpenTasks {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(OpenTaskListSource::NAME)
-    }
-
-    fn hover_card<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        self.gestures(config, from_parent).hover_card([
-            self.tasks.section(|open_tasks| {
-                open_tasks_section(open_tasks, config.hover_cards.maximum_table_rows, clock)
-            }),
-            self.tasks.titled_section("Tasks app", |tasks_value| {
-                tasks_app_section(&TasksAppLink::from(tasks_value))
-            }),
-        ])
     }
 }

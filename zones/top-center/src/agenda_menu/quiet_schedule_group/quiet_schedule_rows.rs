@@ -1,4 +1,5 @@
-use chrono::Utc;
+use chrono::{DateTime, Local, Utc};
+use sottomano_panel_nodes::group_indicators::node_tree::Presence;
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
@@ -16,35 +17,42 @@ use super::{
     quiet_window::{QuietPhase, QuietScheduleAdherence},
 };
 
+pub const NEXT_CHANGE_TITLE: &str = "Next change";
+
 impl ShellSource for QuietScheduleGroup {}
 
 impl QuietScheduleGroup {
     #[must_use]
-    pub fn do_not_disturb_hover_card(&self, config: &Config, clock: Clock) -> Vec<Section> {
-        if next_change_rows(self, clock).is_empty() {
-            return Vec::new();
+    pub fn next_change_presence(&self, now: DateTime<Local>) -> Presence {
+        if next_change_rows(self, now).is_empty() {
+            Presence::Unlisted
+        } else {
+            Presence::Listed
         }
-        vec![Section::shell(
-            "Next change",
+    }
+
+    #[must_use]
+    pub fn next_change_section(&self, config: &Config, clock: Clock) -> Section {
+        Section::shell(
+            NEXT_CHANGE_TITLE,
             self,
             config,
             clock,
             |schedule, _config, clock| {
-                SectionBody::from(dictionary_table(next_change_rows(schedule, clock)))
+                SectionBody::from(dictionary_table(next_change_rows(schedule, clock.local())))
             },
-        )]
+        )
     }
 
     pub(super) fn face_icon(&self) -> Phosphor {
-        match self.follow_schedule.schedule_adherence {
+        match self.schedule_adherence {
             QuietScheduleAdherence::Followed => Phosphor::ClockUser(Weight::Fill),
             QuietScheduleAdherence::Ignored => Phosphor::ClockUser(Weight::Regular),
         }
     }
 }
 
-fn next_change_rows(schedule: &QuietScheduleGroup, clock: Clock) -> Vec<LabeledValue> {
-    let now = clock.local();
+fn next_change_rows(schedule: &QuietScheduleGroup, now: DateTime<Local>) -> Vec<LabeledValue> {
     let manual = schedule
         .manual_at(now)
         .map(|_| LabeledValue::new("Set", "by hand, until the schedule next changes"));

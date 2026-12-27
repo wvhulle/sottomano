@@ -1,14 +1,19 @@
-use std::{cmp::Ordering, iter::once};
+use std::{
+    cmp::Ordering,
+    collections::BTreeMap,
+    fmt::{self, Display, Formatter},
+    iter::once,
+};
 
 use chrono::{DateTime, TimeDelta, Utc};
-use corredo::popovers::{MenuRow, MenuRowContent};
+use corredo::popovers::ControlledValue;
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::{
     gauge::Gauge,
     indicator_alert::NodeAlert,
     node_tree::{
-        CardedNode, DrawPlacement, GroupState, NodeAction, NodeStateMessage, PanelItem, PanelNode,
-        ToastingState,
+        ChildEvent, ChildState, IndexedIndicator, IndicatorNode, IndicatorState, NodeAction,
+        Presence, PressStates, SectionNode,
     },
 };
 use sottomano_surfaces::{
@@ -17,16 +22,13 @@ use sottomano_surfaces::{
     hover_cards::{
         hover_card_body::{
             Caption, Section, SectionBody, SectionContent, dictionary_table, headed_table,
-            shown_hover_card::HoverCard,
         },
         keyed_record_table::{ColumnHeading, TableRecord},
         value_cells::{LabeledValue, ValueCell},
     },
-    indicator_group_key::NodeName,
     localized_text::localized_durations::duration_text,
     shell_theme::{
-        alert_recovery::ShownLook, engaged_looks::status_glyph, menu_row_metrics::menu_metrics,
-        status_look::StatusLook, themed_text::panel_figures,
+        engaged_looks::status_glyph, status_look::StatusLook, themed_text::panel_figures,
     },
 };
 use sottomano_system_readings::{
@@ -38,9 +40,13 @@ use sottomano_system_readings::{
 };
 use sottomano_toml_config::Config;
 
-use crate::agenda_menu::session_focus_group::SessionFocusState;
+use crate::agenda_menu::session_focus_group::{
+    FocusIndicatorMessage, SessionFocusGroup, SessionFocusInput,
+};
 
-pub(super) const DAILY_BUDGET_NAME: &str = "Daily focus budget";
+const SCREEN_TITLE: &str = "Screen";
+const APPLICATIONS_TITLE: &str = "Applications";
+const PROJECTS_TITLE: &str = "Projects";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum FocusUnitListing {
@@ -84,43 +90,12 @@ impl DailyTotalsGauge {
         })
     }
 
-    pub fn sections(&self, config: &Config, clock: Clock) -> Vec<Section> {
-        let applications = if self.unit_records(FocusUnitListing::Applications).is_empty() {
-            Vec::new()
+    fn listing_presence(&self, listing: FocusUnitListing) -> Presence {
+        if self.unit_records(listing).is_empty() {
+            Presence::Unlisted
         } else {
-            vec![Section::shell(
-                "Applications",
-                self,
-                config,
-                clock,
-                |gauge, _config, _clock| {
-                    UnitSpendRecord::body(&gauge.unit_records(FocusUnitListing::Applications))
-                },
-            )]
-        };
-        let projects = if self.unit_records(FocusUnitListing::Projects).is_empty() {
-            Vec::new()
-        } else {
-            vec![Section::shell(
-                "Projects",
-                self,
-                config,
-                clock,
-                |gauge, _config, _clock| {
-                    UnitSpendRecord::body(&gauge.unit_records(FocusUnitListing::Projects))
-                },
-            )]
-        };
-        once(Section::shell(
-            "Screen",
-            self,
-            config,
-            clock,
-            |gauge, _config, _clock| gauge.screen(),
-        ))
-        .chain(applications)
-        .chain(projects)
-        .collect()
+            Presence::Listed
+        }
     }
 
     fn unit_records(&self, listing: FocusUnitListing) -> Vec<&UnitSpendRecord> {
@@ -224,7 +199,7 @@ impl DailyTotalsGauge {
 
 impl DailyTotalsGauge {
     #[must_use]
-    pub fn alert(&self) -> NodeAlert<NodeStateMessage> {
+    pub fn alert(&self) -> NodeAlert<ChildEvent<FocusIndicatorMessage>> {
         let quotas = self.quotas();
         NodeAlert::quota_pace(Quota::worst_severity(&quotas).unwrap_or_default(), quotas)
     }
@@ -237,115 +212,155 @@ impl DailyTotalsGauge {
     }
 }
 
-pub struct DailyTotals {
-    pub state: ToastingState,
+pub struct DailyTotals;
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum DailyTotalsSection {
+    Screen,
+    Applications,
+    Projects,
 }
 
-impl DailyTotals {
-    pub fn sections(totals: &DailyTotalsGauge, config: &Config, clock: Clock) -> Vec<Section> {
-        totals.sections(config, clock)
-    }
-}
-
-impl PanelNode for DailyTotals {
-    type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent SessionFocusState;
-    type ParentState<'parent> = &'parent GroupState;
-
-    fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, NodeStateMessage> {
-        fn value_view<'node>(
-            config: &Config,
-            totals: &DailyTotalsGauge,
-            look: ShownLook,
-        ) -> Element<'node, NodeStateMessage> {
-            if let Some(quota) = totals.worst() {
-                Gauge::new(
-                    quota.used,
-                    look,
-                    config.theme.font.icon_size_px,
-                    config.theme.line_widths.fill_gauges,
-                )
-                .into()
-            } else {
-                let coarse = |length| duration_text(length, config.calendar.locale);
-                let spent = coarse(totals.screen_spent);
-                panel_figures(
-                    &config.theme.font,
-                    match &totals.screen_budget {
-                        BudgetStanding::Budgeted(status) => {
-                            format!("{spent} / {}", coarse(status.budget))
-                        }
-                        BudgetStanding::Unbudgeted => spent,
+pub fn daily_totals_indicator()
+-> IndexedIndicator<DailyTotals, DailyTotalsSection, (), SessionFocusGroup> {
+    IndexedIndicator {
+        node: DailyTotals,
+        sections: BTreeMap::from([
+            (
+                DailyTotalsSection::Screen,
+                SectionNode::<DailyTotals, SessionFocusGroup>::listed(
+                    SCREEN_TITLE,
+                    |_node, input, config, clock| {
+                        Section::shell(
+                            SCREEN_TITLE,
+                            input.daily_totals,
+                            config,
+                            clock,
+                            |gauge, _config, _clock| gauge.screen(),
+                        )
                     },
-                )
-                .into()
-            }
-        }
-
-        fn icon_view<'node>(config: &Config, look: ShownLook) -> Element<'node, NodeStateMessage> {
-            status_glyph(
-                Phosphor::HourglassMedium(Weight::Regular).into(),
-                look,
-                config.theme.font.icon_size_px,
-            )
-        }
-
-        let totals = &from_parent.daily_totals;
-        let look = self
-            .state
-            .indicator
-            .recovery
-            .shown_look(totals.look(), clock);
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| icon_view(config, look))
-                    .value(value_view(config, totals, look))
-                    .toggles(self.state.toggles(config, parent_state)),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(icon_view(config, look))
-                .value(value_view(config, totals, look))
-                .view(&self.state.indicator, parent_state, config),
-            DrawPlacement::Handle(_) => value_view(config, totals, look),
-        }
-    }
-
-    fn update(
-        &mut self,
-        message: NodeStateMessage,
-        _config: &Config,
-        _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message, parent_state)
+                ),
+            ),
+            (
+                DailyTotalsSection::Applications,
+                SectionNode::<DailyTotals, SessionFocusGroup> {
+                    title: APPLICATIONS_TITLE,
+                    presence: |_node, input| {
+                        input
+                            .daily_totals
+                            .listing_presence(FocusUnitListing::Applications)
+                    },
+                    draw: |_node, input, config, clock| {
+                        Section::shell(
+                            APPLICATIONS_TITLE,
+                            input.daily_totals,
+                            config,
+                            clock,
+                            |gauge, _config, _clock| {
+                                UnitSpendRecord::body(
+                                    &gauge.unit_records(FocusUnitListing::Applications),
+                                )
+                            },
+                        )
+                    },
+                },
+            ),
+            (
+                DailyTotalsSection::Projects,
+                SectionNode::<DailyTotals, SessionFocusGroup> {
+                    title: PROJECTS_TITLE,
+                    presence: |_node, input| {
+                        input
+                            .daily_totals
+                            .listing_presence(FocusUnitListing::Projects)
+                    },
+                    draw: |_node, input, config, clock| {
+                        Section::shell(
+                            PROJECTS_TITLE,
+                            input.daily_totals,
+                            config,
+                            clock,
+                            |gauge, _config, _clock| {
+                                UnitSpendRecord::body(
+                                    &gauge.unit_records(FocusUnitListing::Projects),
+                                )
+                            },
+                        )
+                    },
+                },
+            ),
+        ]),
+        press_states: PressStates::default(),
     }
 }
 
-impl CardedNode for DailyTotals {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(DAILY_BUDGET_NAME)
+impl Display for DailyTotals {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str("Daily focus budget")
     }
+}
 
-    fn hover_card<'node>(
+impl IndicatorNode<SessionFocusGroup> for DailyTotals {
+    fn icon<'node>(
         &'node self,
+        input: SessionFocusInput<'node>,
+        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        self.gestures(config, from_parent)
-            .hover_card(DailyTotals::sections(
-                &from_parent.daily_totals,
-                config,
-                clock,
-            ))
+    ) -> Element<'node, FocusIndicatorMessage> {
+        status_glyph(
+            Phosphor::HourglassMedium(Weight::Regular).into(),
+            state.recovery.shown_look(input.daily_totals.look(), clock),
+            config.theme.font.icon_size_px,
+        )
+    }
+
+    fn value<'node>(
+        &'node self,
+        input: SessionFocusInput<'node>,
+        state: &IndicatorState,
+        config: &'node Config,
+        clock: Clock,
+    ) -> ControlledValue<'node, FocusIndicatorMessage> {
+        let totals = input.daily_totals;
+        let shown_value = if let Some(quota) = totals.worst() {
+            Gauge::new(
+                quota.used,
+                state.recovery.shown_look(totals.look(), clock),
+                config.theme.font.icon_size_px,
+                config.theme.line_widths.fill_gauges,
+            )
+            .into()
+        } else {
+            let coarse = |length| duration_text(length, config.calendar.locale);
+            let spent = coarse(totals.screen_spent);
+            panel_figures(
+                &config.theme.font,
+                match &totals.screen_budget {
+                    BudgetStanding::Budgeted(status) => {
+                        format!("{spent} / {}", coarse(status.budget))
+                    }
+                    BudgetStanding::Unbudgeted => spent,
+                },
+            )
+            .into()
+        };
+        ControlledValue::Uncontrolled(shown_value)
+    }
+
+    fn reading_changed(
+        &mut self,
+        input: SessionFocusInput<'_>,
+        state: &mut ChildState,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<ChildEvent<FocusIndicatorMessage>> {
+        state.raised(
+            &input.daily_totals.alert(),
+            self.to_string(),
+            config,
+            clock,
+            input.group_state,
+        )
     }
 }

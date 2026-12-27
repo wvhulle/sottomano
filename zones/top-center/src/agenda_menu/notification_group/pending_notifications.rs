@@ -1,24 +1,26 @@
-use corredo::popovers::{MenuRow, MenuRowContent};
+use std::{
+    collections::BTreeMap,
+    fmt::{self, Display, Formatter},
+};
+
+use corredo::popovers::ControlledValue;
 use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::{
     indicator_drawing::{ReadoutBadge, badged},
     node_tree::{
-        CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
-        PanelItem, PanelNode,
+        IndexedIndicator, IndicatorNode, IndicatorState, Presence, PressStates, SectionNode,
     },
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{Section, SectionBody, dictionary_table, shown_hover_card::HoverCard},
+        hover_card_body::{Section, SectionBody, dictionary_table},
         value_cells::LabeledValue,
     },
-    indicator_group_key::NodeName,
     localized_text::localized_quantities::Quantity,
     shell_theme::{
         engaged_looks::status_glyph,
-        menu_row_metrics::menu_metrics,
         status_look::{Activity, StatusLook},
         themed_text::panel_figures,
     },
@@ -26,10 +28,8 @@ use sottomano_surfaces::{
 use sottomano_system_readings::ShellSource;
 use sottomano_toml_config::Config;
 
-use super::NotificationFromParent;
+use super::{NotificationGroup, NotificationIndicatorMessage, NotificationInput};
 use crate::agenda_menu::quiet_schedule_group::quiet_window::QuietPhase;
-
-pub(super) const PENDING_NOTIFICATIONS_NAME: &str = "Pending notifications";
 
 #[derive(Debug, Clone, Copy)]
 pub struct NotificationStatus {
@@ -51,16 +51,56 @@ fn held_notifications_body(
     )]))
 }
 
-pub struct PendingNotifications {
-    pub state: IndicatorState,
+pub struct PendingNotifications;
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum PendingNotificationsSection {
+    Counts,
 }
 
-impl PendingNotifications {
-    #[must_use]
-    pub fn icon_view<'node, Message: 'node>(
-        config: &Config,
-        status: NotificationStatus,
-    ) -> Element<'node, Message> {
+#[must_use]
+pub fn pending_notifications_indicator()
+-> IndexedIndicator<PendingNotifications, PendingNotificationsSection, (), NotificationGroup> {
+    IndexedIndicator {
+        node: PendingNotifications,
+        sections: BTreeMap::from([(
+            PendingNotificationsSection::Counts,
+            SectionNode::<PendingNotifications, NotificationGroup> {
+                title: "Counts",
+                presence: |_node, input| match input.status.held {
+                    0 => Presence::Unlisted,
+                    _ => Presence::Listed,
+                },
+                draw: |_node, input, config, clock| {
+                    Section::shell(
+                        "Counts",
+                        &input.status,
+                        config,
+                        clock,
+                        held_notifications_body,
+                    )
+                },
+            },
+        )]),
+        press_states: PressStates::default(),
+    }
+}
+
+impl Display for PendingNotifications {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str("Pending notifications")
+    }
+}
+
+impl IndicatorNode<NotificationGroup> for PendingNotifications {
+    fn icon<'node>(
+        &'node self,
+        input: NotificationInput<'node>,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> Element<'node, NotificationIndicatorMessage> {
+        let status = input.status;
         let glyph = match status.quiet_phase {
             QuietPhase::Active => Phosphor::ChatCircleSlash(Weight::Regular),
             QuietPhase::Inactive => Phosphor::ChatCircle(Weight::Regular),
@@ -75,87 +115,34 @@ impl PendingNotifications {
         status_glyph(glyph.into(), look, config.theme.font.icon_size_px)
     }
 
-    #[must_use]
-    pub fn value_view<'node, Message: 'node>(
-        config: &Config,
-        status: NotificationStatus,
-    ) -> Element<'node, Message> {
-        match status.live + status.held {
+    fn value<'node>(
+        &'node self,
+        input: NotificationInput<'node>,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> ControlledValue<'node, NotificationIndicatorMessage> {
+        ControlledValue::Uncontrolled(match input.status.live + input.status.held {
             0 => Space::new().into(),
             count => panel_figures(&config.theme.font, count.to_string()).into(),
-        }
+        })
     }
-}
 
-impl PanelNode for PendingNotifications {
-    type Message = NodeStateMessage;
-    type FromParent<'parent> = NotificationFromParent<'parent>;
-    type ParentState<'parent> = &'parent GroupState;
-
-    fn view<'node>(
+    fn pinned_view<'node>(
         &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, NodeStateMessage> {
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| Self::icon_view(config, from_parent.status))
-                    .value(Self::value_view(config, from_parent.status))
-                    .toggles(self.state.toggles(config)),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(badged(
-                config,
-                Self::icon_view(config, from_parent.status),
-                match from_parent.status.live + from_parent.status.held {
-                    0 => ReadoutBadge::Unbadged,
-                    count => ReadoutBadge::Counted(count),
-                },
-                StatusLook::default(),
-            ))
-            .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => Self::value_view(config, from_parent.status),
-        }
-    }
-
-    fn update(
-        &mut self,
-        message: NodeStateMessage,
-        _config: &Config,
-        _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message, parent_state)
-    }
-}
-
-impl CardedNode for PendingNotifications {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(PENDING_NOTIFICATIONS_NAME)
-    }
-
-    fn hover_card<'node>(
-        &'node self,
+        input: NotificationInput<'node>,
+        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        let status = from_parent.status;
-        let sections = match status.held {
-            0 => Vec::new(),
-            _ => vec![Section::shell(
-                "Counts",
-                &status,
-                config,
-                clock,
-                held_notifications_body,
-            )],
-        };
-        self.gestures(config, from_parent).hover_card(sections)
+    ) -> Element<'node, NotificationIndicatorMessage> {
+        badged(
+            config,
+            self.icon(input, state, config, clock),
+            match input.status.live + input.status.held {
+                0 => ReadoutBadge::Unbadged,
+                count => ReadoutBadge::Counted(count),
+            },
+            StatusLook::default(),
+        )
     }
 }

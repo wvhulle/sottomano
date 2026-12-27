@@ -1,15 +1,17 @@
-use corredo::{
-    popovers::{MenuRow, MenuRowContent},
-    theming::text_color,
+use std::{
+    collections::BTreeMap,
+    convert::Infallible,
+    fmt::{self, Display, Formatter},
 };
+
+use corredo::{popovers::ControlledValue, theming::text_color};
 use iced::{Element, alignment::Horizontal, widget::Space};
 use situo_location_proxy::{
     DecidingSource, FixOrigin, GeoCoordinates, LocationUpdate, RadioSource, SourceLookup,
     SourceLookupOutcome,
 };
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, NodeValue,
-    PanelItem, PanelNode,
+    IndexedIndicator, IndicatorNode, IndicatorState, NodeValue, Presence, PressStates, SectionNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -18,21 +20,19 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{
-            Caption, SectionBody, SectionContent, dictionary_table, headed_table,
-            shown_hover_card::HoverCard,
-        },
+        hover_card_body::{Caption, SectionBody, SectionContent, dictionary_table, headed_table},
         keyed_record_table::{ColumnHeading, TableRecord},
         latest_source_value::LatestSourceValue,
         value_cells::{LabeledValue, ValueCell},
     },
-    indicator_group_key::NodeName,
     localized_text::localized_quantities::Quantity,
-    shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_figures},
+    shell_theme::themed_text::panel_figures,
 };
-use sottomano_system_readings::weather::situo_location_fix::LocationUpdateSource;
+use sottomano_system_readings::{Source, weather::situo_location_fix::LocationUpdateSource};
 use sottomano_toml_config::Config;
 use uom::{fmt::DisplayStyle::Abbreviation, si::length::meter};
+
+use super::LocationGroup;
 
 pub struct SourceLookups {
     pub origin: FixOrigin,
@@ -158,30 +158,78 @@ fn beacondb_answer_section(location: &LocationUpdate) -> SectionBody {
     }
 }
 
-pub struct EstimateAccuracy {
-    pub state: IndicatorState,
+pub struct EstimateAccuracy;
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum EstimateAccuracySection {
+    BeaconDbAnswer,
+    SourceLookups,
 }
 
-impl PanelNode for EstimateAccuracy {
-    type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<LocationUpdateSource>;
-    type ParentState<'parent> = &'parent GroupState;
+pub fn estimate_accuracy_indicator()
+-> IndexedIndicator<EstimateAccuracy, EstimateAccuracySection, (), LocationGroup> {
+    IndexedIndicator {
+        node: EstimateAccuracy,
+        sections: BTreeMap::from([
+            (
+                EstimateAccuracySection::BeaconDbAnswer,
+                SectionNode::<EstimateAccuracy, LocationGroup>::listed(
+                    LocationUpdateSource::NAME,
+                    |_node, input, _config, _clock| input.section(beacondb_answer_section),
+                ),
+            ),
+            (
+                EstimateAccuracySection::SourceLookups,
+                SectionNode::<EstimateAccuracy, LocationGroup>::listed(
+                    "Source lookups",
+                    |_node, input, _config, _clock| {
+                        input.section(|update| source_lookups_section(&SourceLookups::from(update)))
+                    },
+                ),
+            ),
+        ]),
+        press_states: PressStates::default(),
+    }
+}
 
-    fn view<'node>(
+impl Display for EstimateAccuracy {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str("Estimate")
+    }
+}
+
+impl IndicatorNode<LocationGroup> for EstimateAccuracy {
+    fn presence(&self, input: &LatestSourceValue<LocationUpdateSource>) -> Presence {
+        NodeValue::from(input)
+            .unlisted_while_missing()
+            .presence(|fix| match fix.fix.origin {
+                FixOrigin::Estimated(_) => Presence::Listed,
+                FixOrigin::Manual | FixOrigin::Pinned => Presence::Unlisted,
+            })
+    }
+
+    fn icon<'node>(
         &'node self,
+        _input: &'node LatestSourceValue<LocationUpdateSource>,
+        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, NodeStateMessage> {
-        fn value_view<'node>(
-            config: &'node Config,
-            location: &'node LatestSourceValue<LocationUpdateSource>,
-        ) -> Element<'node, NodeStateMessage> {
-            NodeValue::from(location)
-                .unlisted_while_missing()
-                .view(config, |fix| match &fix.fix.origin {
+    ) -> Element<'node, Infallible> {
+        IconGlyph::from(Phosphor::Crosshair(Weight::Regular))
+            .view(config.theme.font.icon_size_px, text_color)
+    }
+
+    fn value<'node>(
+        &'node self,
+        input: &'node LatestSourceValue<LocationUpdateSource>,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> ControlledValue<'node, Infallible> {
+        ControlledValue::Uncontrolled(NodeValue::from(input).unlisted_while_missing().view(
+            config,
+            |fix| {
+                match &fix.fix.origin {
                     FixOrigin::Estimated(estimate) => panel_figures(
                         &config.theme.font,
                         format!(
@@ -191,62 +239,8 @@ impl PanelNode for EstimateAccuracy {
                     )
                     .into(),
                     FixOrigin::Manual | FixOrigin::Pinned => Space::new().into(),
-                })
-        }
-
-        fn icon_view<'node>(
-            config: &Config,
-            _location: &LatestSourceValue<LocationUpdateSource>,
-        ) -> Element<'node, NodeStateMessage> {
-            IconGlyph::from(Phosphor::Crosshair(Weight::Regular))
-                .view(config.theme.font.icon_size_px, text_color)
-        }
-
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| icon_view(config, from_parent))
-                    .value(value_view(config, from_parent))
-                    .toggles(self.state.toggles(config)),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(icon_view(config, from_parent))
-                .value(value_view(config, from_parent))
-                .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => value_view(config, from_parent),
-        }
-    }
-
-    fn update(
-        &mut self,
-        message: NodeStateMessage,
-        _config: &Config,
-        _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message, parent_state)
-    }
-}
-
-impl CardedNode for EstimateAccuracy {
-    fn name(&self) -> NodeName {
-        NodeName::fixed("Estimate")
-    }
-
-    fn hover_card<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        let location = from_parent;
-        let sections = [
-            location.section(beacondb_answer_section),
-            location.titled_section("Source lookups", |location_value| {
-                source_lookups_section(&SourceLookups::from(location_value))
-            }),
-        ];
-        self.gestures(config, from_parent).hover_card(sections)
+                }
+            },
+        ))
     }
 }

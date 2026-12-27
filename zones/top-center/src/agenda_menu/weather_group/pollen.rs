@@ -1,13 +1,15 @@
-use corredo::{
-    popovers::{MenuRow, MenuRowContent},
-    theming::text_color,
+use std::{
+    collections::BTreeMap,
+    fmt::{self, Display, Formatter},
 };
+
+use corredo::{popovers::ControlledValue, theming::text_color};
 use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::{
     gauge::Gauge,
     node_tree::{
-        CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
-        NodeValue, PanelItem, PanelNode, Presence,
+        ChildEvent, ChildState, IndexedIndicator, IndicatorNode, IndicatorState, NodeAction,
+        NodeValue, Presence, PressStates, SectionNode,
     },
 };
 use sottomano_surfaces::{
@@ -17,17 +19,12 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{
-            Caption, SectionBody, SectionContent, dictionary_table, shown_hover_card::HoverCard,
-        },
+        hover_card_body::{Caption, SectionBody, SectionContent, dictionary_table},
         latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
-    indicator_group_key::NodeName,
     localized_text::localized_quantities::{DisplayUnit, Quantity},
-    shell_theme::{
-        engaged_looks::status_glyph, menu_row_metrics::menu_metrics, status_look::StatusLook,
-    },
+    shell_theme::{engaged_looks::status_glyph, status_look::StatusLook},
 };
 use sottomano_system_readings::{
     Source,
@@ -38,6 +35,10 @@ use sottomano_toml_config::{
     severity::{Crossing, Severity, SeverityLimits},
 };
 use uom::si::{f64::Ratio, ratio::ratio};
+
+use crate::agenda_menu::weather_group::{
+    WeatherGroup, WeatherIndicatorMessage, WeatherInput, presence_once_located,
+};
 
 struct ConcentrationThresholds {
     moderate: f64,
@@ -125,7 +126,7 @@ pub fn allergen_section(concentration: &AllergenConcentration) -> SectionBody {
 
 pub const POLLEN_FALLBACK_GLYPH: IconGlyph = IconGlyph::Phosphor(Phosphor::Flower(Weight::Regular));
 
-pub(super) fn allergen_severity(concentration: &AllergenConcentration) -> Severity {
+fn allergen_severity(concentration: &AllergenConcentration) -> Severity {
     Crossing::AtOrAbove.severity(
         &concentration.grains_per_cubic_metre,
         &allergen_limits(concentration),
@@ -134,11 +135,10 @@ pub(super) fn allergen_severity(concentration: &AllergenConcentration) -> Severi
 
 pub struct AllergenLevel {
     pub allergen: Allergen,
-    pub state: IndicatorState,
 }
 
 impl AllergenLevel {
-    pub fn concentration<'pollen>(
+    fn concentration<'pollen>(
         &self,
         pollen: &'pollen LatestSourceValue<PollenForecastSource>,
     ) -> Option<&'pollen AllergenConcentration> {
@@ -146,13 +146,6 @@ impl AllergenLevel {
             .get()?
             .airborne()
             .find(|concentration| concentration.allergen == self.allergen)
-    }
-
-    pub fn presence(&self, pollen: &LatestSourceValue<PollenForecastSource>) -> Presence {
-        match self.concentration(pollen) {
-            Some(_) => Presence::Listed,
-            None => Presence::Unlisted,
-        }
     }
 
     fn look(&self, pollen: &LatestSourceValue<PollenForecastSource>) -> StatusLook {
@@ -164,175 +157,169 @@ impl AllergenLevel {
             ..StatusLook::default()
         }
     }
+}
 
-    fn icon_view<'node>(
-        &self,
-        config: &Config,
-        pollen: &LatestSourceValue<PollenForecastSource>,
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum AllergenLevelSection {
+    Concentration,
+}
+
+pub fn allergen_level_indicator(
+    allergen: Allergen,
+) -> IndexedIndicator<AllergenLevel, AllergenLevelSection, (), WeatherGroup> {
+    IndexedIndicator {
+        node: AllergenLevel { allergen },
+        sections: BTreeMap::from([(
+            AllergenLevelSection::Concentration,
+            SectionNode::<AllergenLevel, WeatherGroup>::listed(
+                PollenForecastSource::NAME,
+                |node, input, _config, _clock| {
+                    input
+                        .pollen
+                        .section(|_| match node.concentration(input.pollen) {
+                            Some(concentration) => allergen_section(concentration),
+                            None => SectionBody {
+                                caption: Caption::Uncaptioned,
+                                content: SectionContent::Paragraph("not in the air today".into()),
+                            },
+                        })
+                },
+            ),
+        )]),
+        press_states: PressStates::default(),
+    }
+}
+
+impl Display for AllergenLevel {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(self.allergen.name())
+    }
+}
+
+impl IndicatorNode<WeatherGroup> for AllergenLevel {
+    fn presence(&self, input: WeatherInput<'_>) -> Presence {
+        match self.concentration(input.pollen) {
+            Some(_) => presence_once_located(input, Presence::Listed),
+            None => Presence::Unlisted,
+        }
+    }
+
+    fn icon<'node>(
+        &'node self,
+        input: WeatherInput<'node>,
+        state: &IndicatorState,
+        config: &'node Config,
         clock: Clock,
-    ) -> Element<'node, NodeStateMessage> {
+    ) -> Element<'node, WeatherIndicatorMessage> {
         status_glyph(
             allergen_glyph(self.allergen),
-            self.state.recovery.shown_look(self.look(pollen), clock),
+            state.recovery.shown_look(self.look(input.pollen), clock),
             config.theme.font.icon_size_px,
         )
     }
 
-    fn value_view<'node>(
+    fn value<'node>(
         &'node self,
-        config: &'node Config,
-        pollen: &'node LatestSourceValue<PollenForecastSource>,
-        clock: Clock,
-    ) -> Element<'node, NodeStateMessage> {
-        NodeValue::from(pollen).view(config, move |_| match self.concentration(pollen) {
-            Some(concentration) => Gauge::new(
-                allergen_gauge_fill(concentration),
-                self.state.recovery.shown_look(self.look(pollen), clock),
-                config.theme.font.icon_size_px,
-                config.theme.line_widths.fill_gauges,
-            )
-            .into(),
-            None => Space::new().into(),
-        })
-    }
-}
-
-impl PanelNode for AllergenLevel {
-    type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<PollenForecastSource>;
-    type ParentState<'parent> = &'parent GroupState;
-
-    fn view<'node>(
-        &'node self,
+        input: WeatherInput<'node>,
+        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, NodeStateMessage> {
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config, from_parent, clock))
-                    .value(self.value_view(config, from_parent, clock))
-                    .toggles(self.state.toggles(config)),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config, from_parent, clock))
-                .value(self.value_view(config, from_parent, clock))
-                .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => self.value_view(config, from_parent, clock),
-        }
+    ) -> ControlledValue<'node, WeatherIndicatorMessage> {
+        let shown_look = state.recovery.shown_look(self.look(input.pollen), clock);
+        ControlledValue::Uncontrolled(NodeValue::from(input.pollen).view(config, move |_| {
+            match self.concentration(input.pollen) {
+                Some(concentration) => Gauge::new(
+                    allergen_gauge_fill(concentration),
+                    shown_look,
+                    config.theme.font.icon_size_px,
+                    config.theme.line_widths.fill_gauges,
+                )
+                .into(),
+                None => Space::new().into(),
+            }
+        }))
     }
 
-    fn update(
+    fn reading_changed(
         &mut self,
-        message: NodeStateMessage,
-        _config: &Config,
-        _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message, parent_state)
-    }
-}
-
-impl CardedNode for AllergenLevel {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(self.allergen.name())
-    }
-
-    fn hover_card<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        let pollen = from_parent;
-        let sections = [pollen.section(|_| match self.concentration(pollen) {
-            Some(concentration) => allergen_section(concentration),
-            None => SectionBody {
-                caption: Caption::Uncaptioned,
-                content: SectionContent::Paragraph("not in the air today".into()),
-            },
-        })];
-        self.gestures(config, from_parent).hover_card(sections)
-    }
-}
-
-pub struct PollenSource {
-    pub state: IndicatorState,
-}
-
-impl PanelNode for PollenSource {
-    type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<PollenForecastSource>;
-    type ParentState<'parent> = &'parent GroupState;
-
-    fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, NodeStateMessage> {
-        fn value_view<'node>(
-            config: &'node Config,
-            pollen: &'node LatestSourceValue<PollenForecastSource>,
-        ) -> Element<'node, NodeStateMessage> {
-            NodeValue::from(pollen).view(config, |_| Space::new().into())
-        }
-
-        fn icon_view<'node>(config: &Config) -> Element<'node, NodeStateMessage> {
-            POLLEN_FALLBACK_GLYPH.view(config.theme.font.icon_size_px, text_color)
-        }
-
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| icon_view(config))
-                    .value(value_view(config, from_parent))
-                    .toggles(self.state.toggles(config)),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(icon_view(config))
-                .value(value_view(config, from_parent))
-                .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => value_view(config, from_parent),
+        input: WeatherInput<'_>,
+        state: &mut ChildState,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<ChildEvent<WeatherIndicatorMessage>> {
+        match self.concentration(input.pollen) {
+            Some(concentration) => {
+                state
+                    .indicator_mut()
+                    .observed(allergen_severity(concentration), config, clock)
+            }
+            None => NodeAction::None,
         }
     }
+}
 
-    fn update(
-        &mut self,
-        message: NodeStateMessage,
-        _config: &Config,
-        _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message, parent_state)
+pub struct PollenSource;
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum PollenSourceSection {
+    Pollen,
+}
+
+pub fn pollen_source_indicator()
+-> IndexedIndicator<PollenSource, PollenSourceSection, (), WeatherGroup> {
+    IndexedIndicator {
+        node: PollenSource,
+        sections: BTreeMap::from([(
+            PollenSourceSection::Pollen,
+            SectionNode::<PollenSource, WeatherGroup>::listed(
+                PollenForecastSource::NAME,
+                |_node, input, _config, _clock| {
+                    input.pollen.section(|pollen_reading| {
+                        SectionBody::from(dictionary_table([LabeledValue::new(
+                            "Allergens in the air",
+                            Quantity::count(pollen_reading.airborne().count()),
+                        )]))
+                    })
+                },
+            ),
+        )]),
+        press_states: PressStates::default(),
     }
 }
 
-impl CardedNode for PollenSource {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(PollenForecastSource::NAME)
+impl Display for PollenSource {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(PollenForecastSource::NAME)
+    }
+}
+
+impl IndicatorNode<WeatherGroup> for PollenSource {
+    fn presence(&self, input: WeatherInput<'_>) -> Presence {
+        presence_once_located(
+            input,
+            NodeValue::from(input.pollen).presence(|_| Presence::Unlisted),
+        )
     }
 
-    fn hover_card<'node>(
+    fn icon<'node>(
         &'node self,
+        _input: WeatherInput<'node>,
+        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        let pollen = from_parent;
-        self.gestures(config, from_parent)
-            .hover_card([pollen.section(|pollen_reading| {
-                SectionBody::from(dictionary_table([LabeledValue::new(
-                    "Allergens in the air",
-                    Quantity::count(pollen_reading.airborne().count()),
-                )]))
-            })])
+    ) -> Element<'node, WeatherIndicatorMessage> {
+        POLLEN_FALLBACK_GLYPH.view(config.theme.font.icon_size_px, text_color)
+    }
+
+    fn value<'node>(
+        &'node self,
+        input: WeatherInput<'node>,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> ControlledValue<'node, WeatherIndicatorMessage> {
+        ControlledValue::Uncontrolled(
+            NodeValue::from(input.pollen).view(config, |_| Space::new().into()),
+        )
     }
 }

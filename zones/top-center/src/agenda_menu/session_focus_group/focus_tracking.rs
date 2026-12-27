@@ -4,7 +4,7 @@ use sottomano_compositor_model::{
     compositor_styling_model::{HeatLevelBorder, WindowHeat},
     compositor_window_state::CompositorWindowState,
 };
-use sottomano_panel_nodes::group_indicators::node_tree::{NodeAction, PanelNode};
+use sottomano_panel_nodes::group_indicators::node_tree::NodeAction;
 use sottomano_surfaces::background_runtime::clock::Clock;
 use sottomano_system_readings::{
     desktop_windows_apps::terminal_pairing::WindowProcesses,
@@ -44,7 +44,6 @@ impl SessionFocusGroup {
             SessionFocusMessage::Tracker(TrackerMessage::Signal(signal)),
             config,
             clock,
-            (),
         )
     }
 

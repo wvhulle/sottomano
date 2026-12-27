@@ -1,24 +1,26 @@
+use std::{
+    collections::BTreeMap,
+    fmt::{self, Display, Formatter},
+};
+
 use chrono::{DateTime, Locale, TimeDelta, Utc};
-use corredo::popovers::{MenuRow, MenuRowContent};
+use corredo::popovers::ControlledValue;
 use iced::{Element, widget::Space};
 use maud::Markup;
 use sottomano_panel_nodes::group_indicators::{
     indicator_alert::{NodeAlert, ToastSource},
     node_tree::{
-        CardedNode, DrawPlacement, GroupState, NodeAction, PanelItem, PanelNode, ToastingState,
+        ChildEvent, ChildState, IndexedIndicator, IndicatorNode, IndicatorState, NodeAction,
+        Presence, PressStates, SectionNode,
     },
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{
-            Caption, Section, SectionBody, SectionContent, dictionary_table,
-            shown_hover_card::HoverCard,
-        },
+        hover_card_body::{Caption, Section, SectionBody, SectionContent, dictionary_table},
         value_cells::{LabeledValue, ValueCell},
     },
-    indicator_group_key::NodeName,
     localized_text::{localized_durations::duration_text, localized_time::LocalizedTimeFormat},
     notification_toasts::{
         ongoing_toast::{ToastBody, moment_text},
@@ -26,8 +28,7 @@ use sottomano_surfaces::{
         toast_body::definition_list,
     },
     shell_theme::{
-        engaged_looks::status_glyph, menu_row_metrics::menu_metrics, status_look::StatusLook,
-        themed_text::panel_figures,
+        engaged_looks::status_glyph, status_look::StatusLook, themed_text::panel_figures,
     },
 };
 use sottomano_system_readings::{
@@ -41,12 +42,15 @@ use sottomano_toml_config::{
     severity::{Crossing, Severity, SeverityLimits},
 };
 
-use super::{
-    FocusAlertMessage, SessionFocusState, WarningSnooze, focus_alerts::break_action_buttons,
+use super::{SessionFocusState, WarningSnooze, focus_alerts::break_action_buttons};
+use crate::agenda_menu::session_focus_group::{
+    FocusIndicatorMessage, SessionFocusGroup, SessionFocusInput,
 };
 
-pub const FOCUS_SESSION_NAME: &str = "Current focus";
+const CURRENT_SESSION_TITLE: &str = "Current session";
+const SESSION_ALERTS_TITLE: &str = "Session alerts";
 
+#[derive(Clone, Copy)]
 pub struct FocusSession<'view> {
     pub accounting: Accounting<'view>,
     pub snooze: WarningSnooze,
@@ -141,33 +145,6 @@ impl FocusSession<'_> {
         }
     }
 
-    pub fn sections(&self, config: &Config, clock: Clock) -> Vec<Section> {
-        let current_session = match self.current_session_body(clock.utc()) {
-            Some(_) => vec![Section::shell(
-                "Current session",
-                self,
-                config,
-                clock,
-                |session, _config, clock| {
-                    session
-                        .current_session_body(clock.utc())
-                        .expect("the session had rows a moment ago")
-                },
-            )],
-            None => Vec::new(),
-        };
-        current_session
-            .into_iter()
-            .chain([Section::shell(
-                "Session alerts",
-                self,
-                config,
-                clock,
-                |session, _config, _clock| session.session_alerts(),
-            )])
-            .collect()
-    }
-
     pub(super) fn long_session_toast(
         &self,
         severity: Severity,
@@ -235,7 +212,11 @@ impl FocusSession<'_> {
 
 impl FocusSession<'_> {
     #[must_use]
-    pub fn alert(&self, clock: Clock, locale: Locale) -> NodeAlert<FocusAlertMessage> {
+    pub fn alert(
+        &self,
+        clock: Clock,
+        locale: Locale,
+    ) -> NodeAlert<ChildEvent<FocusIndicatorMessage>> {
         let severity = self.severity(clock.utc());
         NodeAlert::new(
             severity,
@@ -262,114 +243,130 @@ impl SessionFocusState {
     }
 }
 
-pub struct FocusSessionRun {
-    pub state: ToastingState,
+pub struct FocusSessionRun;
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum FocusSessionRunSection {
+    CurrentSession,
+    SessionAlerts,
 }
 
-impl FocusSessionRun {
-    pub fn icon_view<'node, Message: 'node>(
-        &self,
-        config: &Config,
-        focus_state: &SessionFocusState,
+pub fn focus_session_indicator()
+-> IndexedIndicator<FocusSessionRun, FocusSessionRunSection, (), SessionFocusGroup> {
+    IndexedIndicator {
+        node: FocusSessionRun,
+        sections: BTreeMap::from([
+            (
+                FocusSessionRunSection::CurrentSession,
+                SectionNode::<FocusSessionRun, SessionFocusGroup> {
+                    title: CURRENT_SESSION_TITLE,
+                    presence: |_node, input| match input
+                        .focus_session
+                        .current_session_body(input.now)
+                    {
+                        Some(_) => Presence::Listed,
+                        None => Presence::Unlisted,
+                    },
+                    draw: |_node, input, config, clock| {
+                        Section::shell(
+                            CURRENT_SESSION_TITLE,
+                            &input.focus_session,
+                            config,
+                            clock,
+                            |session, _config, clock| {
+                                session
+                                    .current_session_body(clock.utc())
+                                    .expect("the session is listed only while it has rows")
+                            },
+                        )
+                    },
+                },
+            ),
+            (
+                FocusSessionRunSection::SessionAlerts,
+                SectionNode::<FocusSessionRun, SessionFocusGroup>::listed(
+                    SESSION_ALERTS_TITLE,
+                    |_node, input, config, clock| {
+                        Section::shell(
+                            SESSION_ALERTS_TITLE,
+                            &input.focus_session,
+                            config,
+                            clock,
+                            |session, _config, _clock| session.session_alerts(),
+                        )
+                    },
+                ),
+            ),
+        ]),
+        press_states: PressStates::default(),
+    }
+}
+
+impl Display for FocusSessionRun {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str("Current focus")
+    }
+}
+
+impl IndicatorNode<SessionFocusGroup> for FocusSessionRun {
+    fn presence(&self, _input: SessionFocusInput<'_>) -> Presence {
+        Presence::Unlisted
+    }
+
+    fn icon<'node>(
+        &'node self,
+        input: SessionFocusInput<'node>,
+        state: &IndicatorState,
+        config: &'node Config,
         clock: Clock,
-    ) -> Element<'node, Message> {
+    ) -> Element<'node, FocusIndicatorMessage> {
+        let look = StatusLook {
+            severity: input.focus_session.severity(input.now),
+            ..StatusLook::default()
+        };
         status_glyph(
             Phosphor::UserFocus(Weight::Regular).into(),
-            self.state.indicator.recovery.shown_look(
-                StatusLook {
-                    severity: focus_state.focus_session(config).severity(clock.utc()),
-                    ..StatusLook::default()
-                },
-                clock,
-            ),
+            state.recovery.shown_look(look, clock),
             config.theme.font.icon_size_px,
         )
     }
 
-    pub fn value_view<'node, Message: 'node>(
-        config: &Config,
-        focus_state: &SessionFocusState,
-        clock: Clock,
-    ) -> Element<'node, Message> {
-        let whole_minutes = focus_state
-            .focus_session(config)
-            .run_length(clock.utc())
-            .map(|run_length| TimeDelta::minutes(run_length.num_minutes()));
-        match whole_minutes {
-            Some(whole_minutes) if !whole_minutes.is_zero() => panel_figures(
-                &config.theme.font,
-                duration_text(whole_minutes, config.calendar.locale),
-            )
-            .into(),
-            Some(_) | None => Space::new().into(),
-        }
-    }
-}
-
-impl PanelNode for FocusSessionRun {
-    type Message = FocusAlertMessage;
-    type FromParent<'parent> = &'parent SessionFocusState;
-    type ParentState<'parent> = &'parent GroupState;
-
-    fn view<'node>(
+    fn value<'node>(
         &'node self,
+        input: SessionFocusInput<'node>,
+        _state: &IndicatorState,
         config: &'node Config,
-        clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, FocusAlertMessage> {
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config, from_parent, clock))
-                    .value(Self::value_view(config, from_parent, clock))
-                    .toggles(self.state.toggles(config, parent_state)),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config, from_parent, clock))
-                .value(Self::value_view(config, from_parent, clock))
-                .view(&self.state.indicator, parent_state, config),
-            DrawPlacement::Handle(_) => Self::value_view(config, from_parent, clock),
-        }
-    }
-
-    fn update(
-        &mut self,
-        message: FocusAlertMessage,
-        _config: &Config,
         _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<FocusAlertMessage> {
-        match message {
-            FocusAlertMessage::State(message) => self.state.update(message, parent_state),
-            FocusAlertMessage::BreakStarted(_) | FocusAlertMessage::WarningSnoozed => {
-                NodeAction::None
-            }
-        }
+    ) -> ControlledValue<'node, FocusIndicatorMessage> {
+        ControlledValue::Uncontrolled(
+            match input
+                .focus_session
+                .run_length(input.now)
+                .map(|run_length| TimeDelta::minutes(run_length.num_minutes()))
+            {
+                Some(whole_minutes) if !whole_minutes.is_zero() => panel_figures(
+                    &config.theme.font,
+                    duration_text(whole_minutes, config.calendar.locale),
+                )
+                .into(),
+                Some(_) | None => Space::new().into(),
+            },
+        )
     }
-}
 
-impl CardedNode for FocusSessionRun {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(FOCUS_SESSION_NAME)
-    }
-
-    fn hover_card<'node>(
-        &'node self,
-        config: &'node Config,
+    fn reading_changed(
+        &mut self,
+        input: SessionFocusInput<'_>,
+        state: &mut ChildState,
+        config: &Config,
         clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        let focus_state = from_parent;
-        let sections: Vec<Section> = {
-            focus_state
-                .focus_session(config)
-                .sections(config, clock)
-                .into_iter()
-                .collect()
-        };
-        self.gestures(config, from_parent).hover_card(sections)
+    ) -> NodeAction<ChildEvent<FocusIndicatorMessage>> {
+        state.raised(
+            &input.focus_session.alert(clock, config.calendar.locale),
+            self.to_string(),
+            config,
+            clock,
+            input.group_state,
+        )
     }
 }

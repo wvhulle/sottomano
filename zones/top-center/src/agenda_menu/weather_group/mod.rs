@@ -1,31 +1,16 @@
-use corredo::engagement::Engagement;
-use sottomano_panel_nodes::group_indicators::node_tree::{
-    BusLink, NodeValue, ToastingState, WatchSetting,
+use std::{
+    fmt::{self, Display, Formatter},
+    ops::Index,
 };
-use sottomano_system_readings::{
-    system_protocol_clients::dbus_desktop_buses::SystemBus,
-    weather::{
-        open_meteo_pollen::PollenForecastSource, open_meteo_temperature::OutdoorTemperatureSource,
-        open_meteo_wind::WindSource, situo_location_fix::LocationUpdateSource,
-    },
-};
-mod allergen_levels;
-mod pollen;
-pub mod rain;
-pub mod temperature;
-mod weather_feeds;
-mod weather_location;
-mod weather_rows;
-pub mod wind;
 
 use corredo::{
-    popovers::{MenuRow, MenuRowContent},
+    popovers::{MenuItem, MenuRowLayout},
     theming::text_color,
 };
-use iced::{Alignment, Element, Subscription, widget::row};
+use iced::Element;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, PanelItem, PanelNode,
-    PinState, Presence,
+    BusLink, CardOffer, ChildEntry, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
+    KeyedChildEvent, NodeAction, NodeStateMessage, Presence, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -37,43 +22,81 @@ use sottomano_surfaces::{
         hover_card_body::shown_hover_card::AlertWatch, latest_source_value::LatestSourceValue,
     },
     indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
-    shell_theme::menu_row_metrics::menu_metrics,
+    indicator_keys::weather_indicators::WeatherIndicatorKey,
 };
-use sottomano_system_readings::{Source, weather::open_meteo_pollen::Pollen};
+use sottomano_system_readings::{
+    Source,
+    system_protocol_clients::dbus_desktop_buses::SystemBus,
+    weather::{
+        buienradar_rain::{Rain, RainSource},
+        open_meteo_pollen::{Allergen, Pollen, PollenForecastSource},
+        open_meteo_precipitation_model::{PrecipitationModel, PrecipitationModelSource},
+        open_meteo_temperature::{OutdoorTemperatureSource, Temperature},
+        open_meteo_wind::{Wind, WindSource},
+        situo_location_fix::LocationUpdateSource,
+    },
+};
 use sottomano_toml_config::Config;
 
 use self::{
-    allergen_levels::{AllergenLevels, AllergenLevelsMessage},
-    pollen::PollenSource,
-    rain::rain_outlook::{RainOutlook, RainOutlookMessage},
-    temperature::{OutsideTemperature, OutsideTemperatureMessage},
-    weather_location::WeatherLocation,
-    wind::{WindForce, WindForceMessage},
+    pollen::{allergen_level_indicator, pollen_source_indicator},
+    rain::rain_outlook::rain_outlook_indicator,
+    temperature::outside_temperature_indicator,
+    weather_location::weather_location_indicator,
+    wind::wind_force_indicator,
 };
+
+mod pollen;
+pub mod rain;
+pub mod temperature;
+mod weather_feeds;
+mod weather_location;
+pub mod wind;
 
 pub struct WeatherGroup {
     pub pollen: LatestSourceValue<PollenForecastSource>,
-    pub weather_location: WeatherLocation,
-    pub outside_temperature: OutsideTemperature,
-    pub rain_outlook: RainOutlook,
-    pub wind_force: WindForce,
-    pub allergen_levels: AllergenLevels,
-    pub pollen_source: PollenSource,
+    pub indicators: ChildNodes<WeatherGroup>,
     pub state: GroupState,
     pub system_bus: BusLink<SystemBus>,
+}
+
+#[derive(Clone, Copy)]
+pub struct WeatherInput<'parent> {
+    pub location: &'parent LatestSourceValue<LocationUpdateSource>,
+    pub pollen: &'parent LatestSourceValue<PollenForecastSource>,
+    pub group_state: &'parent GroupState,
+    pub clock: Clock,
+}
+
+#[derive(Debug, Clone)]
+pub enum WeatherIndicatorMessage {
+    Temperature(Result<Temperature, <OutdoorTemperatureSource as Source>::SourceError>),
+    Rain(Result<Rain, <RainSource as Source>::SourceError>),
+    PrecipitationModel(
+        Result<PrecipitationModel, <PrecipitationModelSource as Source>::SourceError>,
+    ),
+    Wind(Result<Wind, <WindSource as Source>::SourceError>),
 }
 
 #[derive(Debug, Clone)]
 pub enum WeatherMessage {
     LocationRenewed,
     Pollen(Result<Pollen, <PollenForecastSource as Source>::SourceError>),
-    WeatherLocation(NodeStateMessage),
-    OutsideTemperature(OutsideTemperatureMessage),
-    RainOutlook(RainOutlookMessage),
-    WindForce(WindForceMessage),
-    AllergenLevels(AllergenLevelsMessage),
-    PollenSource(NodeStateMessage),
+    Indicator(KeyedChildEvent<WeatherIndicatorKey, WeatherIndicatorMessage>),
     State(NodeStateMessage),
+}
+
+fn presence_once_located(input: WeatherInput<'_>, presence: Presence) -> Presence {
+    match input.location.get() {
+        Some(_) => presence,
+        None => Presence::Unlisted,
+    }
+}
+
+impl From<KeyedChildEvent<WeatherIndicatorKey, WeatherIndicatorMessage>> for WeatherMessage {
+    fn from(event: KeyedChildEvent<WeatherIndicatorKey, WeatherIndicatorMessage>) -> Self {
+        WeatherMessage::Indicator(event)
+    }
 }
 
 impl From<NodeStateMessage> for WeatherMessage {
@@ -82,319 +105,217 @@ impl From<NodeStateMessage> for WeatherMessage {
     }
 }
 
+impl Index<WeatherIndicatorKey> for WeatherGroup {
+    type Output = ChildEntry<WeatherGroup>;
+
+    fn index(&self, key: WeatherIndicatorKey) -> &Self::Output {
+        &self.indicators[key]
+    }
+}
+
+impl PanelNode for WeatherGroup {
+    type ChildKey = WeatherIndicatorKey;
+    type Child = ChildEntry<WeatherGroup>;
+    type ChildMessage = WeatherIndicatorMessage;
+    type ChildInput<'parent> = WeatherInput<'parent>;
+    type Message = WeatherMessage;
+}
+
+impl Display for WeatherGroup {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(IndicatorGroupFamily::Weather.title())
+    }
+}
+
 impl Default for WeatherGroup {
     fn default() -> Self {
         let state = GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::Weather));
-        let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
         Self {
             system_bus: BusLink::Connecting,
             pollen: LatestSourceValue::default(),
-            weather_location: WeatherLocation {
-                state: row_state(LocationUpdateSource::NAME),
-            },
-            outside_temperature: OutsideTemperature {
-                temperature: LatestSourceValue::default(),
-                state: row_state(OutdoorTemperatureSource::NAME),
-            },
-            rain_outlook: RainOutlook {
-                rain: LatestSourceValue::default(),
-                precipitation_model: LatestSourceValue::default(),
-                state: ToastingState {
-                    indicator: row_state("Rain"),
-                    watch: WatchSetting::Unset,
-                    default_watch: AlertWatch::Unwatched,
-                },
-            },
-            wind_force: WindForce {
-                wind: LatestSourceValue::default(),
-                state: row_state(WindSource::NAME),
-            },
-            allergen_levels: AllergenLevels::new(state.key.clone()),
-            pollen_source: PollenSource {
-                state: row_state(PollenForecastSource::NAME),
-            },
+            indicators: ChildNodes::default()
+                .quiet(
+                    &state,
+                    WeatherIndicatorKey::WeatherLocation,
+                    weather_location_indicator(),
+                )
+                .quiet(
+                    &state,
+                    WeatherIndicatorKey::OutsideTemperature,
+                    outside_temperature_indicator(),
+                )
+                .toasting(
+                    &state,
+                    WeatherIndicatorKey::RainOutlook,
+                    AlertWatch::Unwatched,
+                    rain_outlook_indicator(),
+                )
+                .quiet(
+                    &state,
+                    WeatherIndicatorKey::WindForce,
+                    wind_force_indicator(),
+                )
+                .quiet(
+                    &state,
+                    WeatherIndicatorKey::Allergen(Allergen::Alder),
+                    allergen_level_indicator(Allergen::Alder),
+                )
+                .quiet(
+                    &state,
+                    WeatherIndicatorKey::Allergen(Allergen::Birch),
+                    allergen_level_indicator(Allergen::Birch),
+                )
+                .quiet(
+                    &state,
+                    WeatherIndicatorKey::Allergen(Allergen::Grass),
+                    allergen_level_indicator(Allergen::Grass),
+                )
+                .quiet(
+                    &state,
+                    WeatherIndicatorKey::Allergen(Allergen::Mugwort),
+                    allergen_level_indicator(Allergen::Mugwort),
+                )
+                .quiet(
+                    &state,
+                    WeatherIndicatorKey::Allergen(Allergen::Olive),
+                    allergen_level_indicator(Allergen::Olive),
+                )
+                .quiet(
+                    &state,
+                    WeatherIndicatorKey::Allergen(Allergen::Ragweed),
+                    allergen_level_indicator(Allergen::Ragweed),
+                )
+                .quiet(
+                    &state,
+                    WeatherIndicatorKey::PollenSource,
+                    pollen_source_indicator(),
+                ),
             state,
         }
     }
 }
 
 impl WeatherGroup {
-    fn headline_view<'node>(
+    fn input<'node>(
+        &'node self,
+        location: &'node LatestSourceValue<LocationUpdateSource>,
+        clock: Clock,
+    ) -> WeatherInput<'node> {
+        WeatherInput {
+            location,
+            pollen: &self.pollen,
+            group_state: &self.state,
+            clock,
+        }
+    }
+
+    #[must_use]
+    pub fn rows_view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
-        place: DrawPlacement,
-    ) -> Element<'node, WeatherMessage> {
-        self.outside_temperature
-            .view(config, clock, place, (), &self.state)
-            .map(WeatherMessage::OutsideTemperature)
-    }
-
-    fn forward_to_rows(
-        &mut self,
-        message: &NodeStateMessage,
-        config: &Config,
-        clock: Clock,
-    ) -> NodeAction<WeatherMessage> {
-        NodeAction::Batch(
-            [
-                self.weather_location
-                    .update(message.clone(), config, clock, &self.state)
-                    .map(WeatherMessage::WeatherLocation),
-                self.outside_temperature
-                    .update(
-                        OutsideTemperatureMessage::State(message.clone()),
-                        config,
-                        clock,
-                        &self.state,
-                    )
-                    .map(WeatherMessage::OutsideTemperature),
-                self.rain_outlook
-                    .update(
-                        RainOutlookMessage::State(message.clone()),
-                        config,
-                        clock,
-                        &self.state,
-                    )
-                    .map(WeatherMessage::RainOutlook),
-                self.wind_force
-                    .update(
-                        WindForceMessage::State(message.clone()),
-                        config,
-                        clock,
-                        &self.state,
-                    )
-                    .map(WeatherMessage::WindForce),
-                self.pollen_source
-                    .update(message.clone(), config, clock, &self.state)
-                    .map(WeatherMessage::PollenSource),
-            ]
-            .into_iter()
-            .chain([self
-                .allergen_levels
-                .update(
-                    AllergenLevelsMessage::State(message.clone()),
-                    config,
-                    clock,
-                    &self.state,
-                )
-                .map(WeatherMessage::AllergenLevels)])
-            .collect(),
+        layout: MenuRowLayout,
+        location: &'node LatestSourceValue<LocationUpdateSource>,
+    ) -> Vec<MenuItem<'node, WeatherMessage>> {
+        self.indicators.menu_rows(
+            self.input(location, clock),
+            &self.state,
+            config,
+            clock,
+            layout,
         )
     }
 
     #[must_use]
-    pub fn presence_of_pollen_source(&self) -> Presence {
-        let pollen = &self.pollen;
-        NodeValue::from(pollen).presence(|_| Presence::Unlisted)
-    }
-
-    #[must_use]
-    pub fn presence_of_weather_location(
-        &self,
-        location: &LatestSourceValue<LocationUpdateSource>,
-    ) -> Presence {
-        NodeValue::from(location).presence(|_| Presence::Unlisted)
-    }
-}
-
-impl PanelNode for WeatherGroup {
-    type Message = WeatherMessage;
-    type FromParent<'parent> = ();
-    type ParentState<'parent> = &'parent LatestSourceValue<LocationUpdateSource>;
-
-    fn view<'node>(
+    pub fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
         placement: DrawPlacement,
-        _from_parent: Self::FromParent<'node>,
-        location: Self::ParentState<'node>,
+        location: &'node LatestSourceValue<LocationUpdateSource>,
     ) -> Element<'node, WeatherMessage> {
-        fn icon_view<'node>(config: &Config) -> Element<'node, WeatherMessage> {
-            IconGlyph::from(Phosphor::Umbrella(Weight::Regular))
-                .view(config.theme.font.icon_size_px, text_color)
-        }
-
-        match placement {
-            DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| icon_view(config))
-                    .value(self.headline_view(
-                        config,
-                        clock,
-                        DrawPlacement::Handle(Engagement::default()),
-                    ))
-                    .toggles(self.state.toggles(config, [&self.rain_outlook.state])),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::Handle(_) => row![
-                self.outside_temperature.icon_view(config),
-                self.headline_view(config, clock, DrawPlacement::Handle(Engagement::default()))
-            ]
-            .spacing(config.theme.spacing.item_gap)
-            .align_y(Alignment::Center)
-            .into(),
-            DrawPlacement::PanelItem => row((self.state.pin == PinState::Pinned)
-                .then(|| {
-                    PanelItem::new(self.outside_temperature.icon_view(config))
-                        .value(self.headline_view(
-                            config,
-                            clock,
-                            DrawPlacement::Handle(Engagement::default()),
-                        ))
-                        .group_view(&self.state, config)
-                })
-                .into_iter()
-                .chain(
-                    [
-                        (self.weather_location.state.effective_pin(&self.state)
-                            == PinState::Pinned
-                            && self.presence_of_weather_location(location) == Presence::Listed)
-                            .then(|| {
-                                self.weather_location
-                                    .view(
-                                        config,
-                                        clock,
-                                        DrawPlacement::PanelItem,
-                                        location,
-                                        &self.state,
-                                    )
-                                    .map(WeatherMessage::WeatherLocation)
-                            }),
-                        (self.outside_temperature.state.effective_pin(&self.state)
-                            == PinState::Pinned)
-                            .then(|| {
-                                self.outside_temperature
-                                    .view(config, clock, DrawPlacement::PanelItem, (), &self.state)
-                                    .map(WeatherMessage::OutsideTemperature)
-                            }),
-                        (self.rain_outlook.state.indicator.effective_pin(&self.state)
-                            == PinState::Pinned
-                            && self.rain_outlook.presence() == Presence::Listed)
-                            .then(|| {
-                                self.rain_outlook
-                                    .view(config, clock, DrawPlacement::PanelItem, (), &self.state)
-                                    .map(WeatherMessage::RainOutlook)
-                            }),
-                        (self.wind_force.state.effective_pin(&self.state) == PinState::Pinned)
-                            .then(|| {
-                                self.wind_force
-                                    .view(config, clock, DrawPlacement::PanelItem, (), &self.state)
-                                    .map(WeatherMessage::WindForce)
-                            }),
-                        Some(
-                            self.allergen_levels
-                                .view(
-                                    config,
-                                    clock,
-                                    DrawPlacement::PanelItem,
-                                    &self.pollen,
-                                    &self.state,
-                                )
-                                .map(WeatherMessage::AllergenLevels),
-                        ),
-                        (self.pollen_source.state.effective_pin(&self.state) == PinState::Pinned
-                            && self.presence_of_pollen_source() == Presence::Listed)
-                            .then(|| {
-                                self.pollen_source
-                                    .view(
-                                        config,
-                                        clock,
-                                        DrawPlacement::PanelItem,
-                                        &self.pollen,
-                                        &self.state,
-                                    )
-                                    .map(WeatherMessage::PollenSource)
-                            }),
-                    ]
-                    .into_iter()
-                    .flatten(),
-                ))
-            .align_y(Alignment::Center)
-            .into(),
-        }
+        let input = self.input(location, clock);
+        let icon = match placement {
+            DrawPlacement::PanelItem | DrawPlacement::Handle(_) => self.indicators.icon(
+                WeatherIndicatorKey::OutsideTemperature,
+                input,
+                config,
+                clock,
+            ),
+            DrawPlacement::GroupRow(_) | DrawPlacement::IndicatorRow(_) => {
+                IconGlyph::from(Phosphor::Umbrella(Weight::Regular))
+                    .view(config.theme.font.icon_size_px, text_color)
+            }
+        };
+        self.indicators.group_view(
+            GroupHeadline {
+                title: self.to_string(),
+                icon,
+                value: self.indicators.value(
+                    WeatherIndicatorKey::OutsideTemperature,
+                    input,
+                    config,
+                    clock,
+                ),
+            },
+            input,
+            &self.state,
+            config,
+            clock,
+            placement,
+        )
     }
 
-    fn update(
+    #[must_use]
+    pub fn card(
+        &self,
+        row: &NodeName,
+        config: &Config,
+        clock: Clock,
+        location: &LatestSourceValue<LocationUpdateSource>,
+    ) -> CardOffer {
+        let headline = NodeName::Named(WeatherIndicatorKey::OutsideTemperature.to_string().into());
+        self.indicators.named_card(
+            self.state.headline_row(row, &headline),
+            self.input(location, clock),
+            config,
+            clock,
+        )
+    }
+
+    pub fn update(
         &mut self,
         message: WeatherMessage,
         config: &Config,
         clock: Clock,
-        _location: Self::ParentState<'_>,
+        location: &LatestSourceValue<LocationUpdateSource>,
     ) -> NodeAction<WeatherMessage> {
         match message {
             WeatherMessage::LocationRenewed => NodeAction::None,
             WeatherMessage::Pollen(delivery) => {
                 self.pollen.receive(delivery, clock);
-                let airborne = self
-                    .pollen
-                    .get()
-                    .into_iter()
-                    .flat_map(|pollen| pollen.airborne().cloned())
-                    .collect();
-                self.allergen_levels
-                    .update(
-                        AllergenLevelsMessage::Airborne(airborne),
-                        config,
-                        clock,
-                        &self.state,
-                    )
-                    .map(WeatherMessage::AllergenLevels)
+                let input = WeatherInput {
+                    location,
+                    pollen: &self.pollen,
+                    group_state: &self.state,
+                    clock,
+                };
+                self.indicators.all_readings_changed(input, config, clock)
             }
-            WeatherMessage::WeatherLocation(message) => self
-                .weather_location
-                .update(message, config, clock, &self.state)
-                .map(WeatherMessage::WeatherLocation),
-            WeatherMessage::OutsideTemperature(message) => self
-                .outside_temperature
-                .update(message, config, clock, &self.state)
-                .map(WeatherMessage::OutsideTemperature),
-            WeatherMessage::RainOutlook(message) => self
-                .rain_outlook
-                .update(message, config, clock, &self.state)
-                .map(WeatherMessage::RainOutlook),
-            WeatherMessage::WindForce(message) => self
-                .wind_force
-                .update(message, config, clock, &self.state)
-                .map(WeatherMessage::WindForce),
-            WeatherMessage::AllergenLevels(message) => self
-                .allergen_levels
-                .update(message, config, clock, &self.state)
-                .map(WeatherMessage::AllergenLevels),
-            WeatherMessage::PollenSource(message) => self
-                .pollen_source
-                .update(message, config, clock, &self.state)
-                .map(WeatherMessage::PollenSource),
-            WeatherMessage::State(
-                message
-                @ (NodeStateMessage::Restore(_) | NodeStateMessage::BusConnectionChanged(_)),
-            ) => {
-                self.system_bus.adopt(&message);
-
-                let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![
-                    restored,
-                    self.forward_to_rows(&message, config, clock),
-                ])
+            WeatherMessage::Indicator(KeyedChildEvent { key, event }) => {
+                let input = WeatherInput {
+                    location,
+                    pollen: &self.pollen,
+                    group_state: &self.state,
+                    clock,
+                };
+                self.indicators
+                    .update(key, event, input, &self.state, config, clock)
             }
             WeatherMessage::State(message) => {
                 self.system_bus.adopt(&message);
-
-                let changed = self.state.update(message);
-                NodeAction::Batch(vec![
-                    changed,
-                    self.forward_to_rows(&NodeStateMessage::GroupChanged, config, clock),
-                ])
+                self.indicators.state_changed(message, &mut self.state)
             }
         }
-    }
-
-    fn subscription(
-        &self,
-        _config: &Config,
-        location: Self::ParentState<'_>,
-    ) -> Subscription<WeatherMessage> {
-        self.feeds(location)
     }
 }

@@ -25,7 +25,7 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::{icon_glyph::IconGlyph, weather_icons::WeatherIcon},
     hover_cards::{
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::dictionary_table,
         value_cells::{LabeledValue, ValueCell},
     },
     localized_text::{

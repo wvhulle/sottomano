@@ -1,18 +1,17 @@
 use std::{
+    collections::BTreeMap,
     convert::Infallible,
+    fmt::{self, Display, Formatter},
     future::{Future, ready},
     time::Duration,
 };
 
 use chrono::{DateTime, Datelike, Local, Utc};
-use corredo::{
-    popovers::{MenuRow, MenuRowContent},
-    theming::text_color,
-};
+use corredo::{popovers::ControlledValue, theming::text_color};
 use iced::{Element, Subscription, futures::Stream};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction, NodeStateMessage,
-    NodeValue, PanelItem, PanelNode,
+    ChildEvent, ChildState, IndexedIndicator, IndicatorNode, IndicatorState, Liveness, NodeAction,
+    NodeValue, PressStates, SectionNode,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -21,18 +20,19 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{SectionBody, dictionary_table, shown_hover_card::HoverCard},
+        hover_card_body::{SectionBody, dictionary_table},
         latest_source_value::LatestSourceValue,
         value_cells::{LabeledValue, ValueCell},
     },
-    indicator_group_key::NodeName,
     localized_text::localized_time::LocalizedTimeFormat,
-    shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_figures},
+    shell_theme::themed_text::panel_figures,
 };
 use sottomano_system_readings::{
     PollAlignment, PolledSource, ReadCadence, Source, source_loops::poll_loop,
 };
 use sottomano_toml_config::Config;
+
+use super::{ClockGroup, ClockIndicatorMessage};
 
 const LOCAL_DATE_GLYPH: Phosphor = Phosphor::CalendarBlank(Weight::Regular);
 
@@ -100,111 +100,90 @@ impl From<&LocalDate> for SectionBody {
 
 pub struct CalendarDate {
     pub date: LatestSourceValue<LocalDateSource>,
-    pub state: IndicatorState,
 }
 
-#[derive(Debug, Clone)]
-pub enum CalendarDateMessage {
-    Date(Result<LocalDate, <LocalDateSource as Source>::SourceError>),
-    State(NodeStateMessage),
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum CalendarDateSection {
+    Reading,
 }
 
-impl From<NodeStateMessage> for CalendarDateMessage {
-    fn from(message: NodeStateMessage) -> Self {
-        CalendarDateMessage::State(message)
+pub fn calendar_date_indicator()
+-> IndexedIndicator<CalendarDate, CalendarDateSection, (), ClockGroup> {
+    IndexedIndicator {
+        node: CalendarDate {
+            date: LatestSourceValue::default(),
+        },
+        sections: BTreeMap::from([(
+            CalendarDateSection::Reading,
+            SectionNode::<CalendarDate, ClockGroup>::listed(
+                LocalDateSource::NAME,
+                |node, _input, _config, _clock| {
+                    node.date.section(|reading| SectionBody::from(reading))
+                },
+            ),
+        )]),
+        press_states: PressStates::default(),
     }
 }
 
-impl CalendarDate {
-    fn value_view<'node>(
-        &'node self,
-        config: &'node Config,
-    ) -> Element<'node, CalendarDateMessage> {
-        NodeValue::from(&self.date).view(config, |date| {
-            panel_figures(
-                &config.theme.font,
-                LocalizedTimeFormat::Date.format(&date.at, config.calendar.locale),
-            )
-            .into()
-        })
+impl Display for CalendarDate {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(LocalDateSource::NAME)
     }
 }
 
-impl PanelNode for CalendarDate {
-    type Message = CalendarDateMessage;
-    type FromParent<'parent> = ();
-    type ParentState<'parent> = &'parent GroupState;
-
-    fn view<'node>(
+impl IndicatorNode<ClockGroup> for CalendarDate {
+    fn icon<'node>(
         &'node self,
+        _input: (),
+        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
-        placement: DrawPlacement,
-        _from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, CalendarDateMessage> {
-        fn icon_view<'node>(config: &Config) -> Element<'node, CalendarDateMessage> {
-            IconGlyph::from(LOCAL_DATE_GLYPH).view(config.theme.font.icon_size_px, text_color)
-        }
+    ) -> Element<'node, ClockIndicatorMessage> {
+        IconGlyph::from(LOCAL_DATE_GLYPH).view(config.theme.font.icon_size_px, text_color)
+    }
 
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| icon_view(config))
-                    .value(self.value_view(config))
-                    .toggles(self.state.toggles(config)),
+    fn value<'node>(
+        &'node self,
+        _input: (),
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> ControlledValue<'node, ClockIndicatorMessage> {
+        ControlledValue::Uncontrolled(NodeValue::from(&self.date).view(config, |reading| {
+            panel_figures(
+                &config.theme.font,
+                LocalizedTimeFormat::Date.format(&reading.at, config.calendar.locale),
             )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(icon_view(config))
-                .value(self.value_view(config))
-                .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => self.value_view(config),
-        }
+            .into()
+        }))
     }
 
     fn update(
         &mut self,
-        message: CalendarDateMessage,
+        message: ClockIndicatorMessage,
+        _input: (),
+        _state: &mut ChildState,
         _config: &Config,
         clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<CalendarDateMessage> {
-        match message {
-            CalendarDateMessage::Date(delivery) => {
-                self.date.receive(delivery, clock);
-                NodeAction::None
-            }
-            CalendarDateMessage::State(message) => self.state.update(message, parent_state),
+    ) -> NodeAction<ChildEvent<ClockIndicatorMessage>> {
+        if let ClockIndicatorMessage::Date(delivery) = message {
+            self.date.receive(delivery, clock);
         }
+        NodeAction::None
     }
 
     fn subscription(
         &self,
+        _input: (),
+        liveness: Liveness,
         _config: &Config,
-        parent_state: Self::ParentState<'_>,
-    ) -> Subscription<CalendarDateMessage> {
-        match self.state.liveness(parent_state) {
+    ) -> Subscription<ClockIndicatorMessage> {
+        match liveness {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Shown => {
-                source_subscription(LocalDateSource).map(CalendarDateMessage::Date)
+                source_subscription(LocalDateSource).map(ClockIndicatorMessage::Date)
             }
         }
-    }
-}
-
-impl CardedNode for CalendarDate {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(LocalDateSource::NAME)
-    }
-
-    fn hover_card<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        let sections = self.date.section(|snapshot| SectionBody::from(snapshot));
-        self.gestures(config, from_parent).hover_card([sections])
     }
 }

@@ -1,20 +1,19 @@
 use std::{
+    collections::BTreeMap,
     convert::Infallible,
+    fmt::{self, Display, Formatter},
     future::{Future, ready},
     time::Duration,
 };
 
 use chrono::{DateTime, Local};
-use corredo::{
-    popovers::{MenuRow, MenuRowContent},
-    theming::text_color,
-};
+use corredo::{popovers::ControlledValue, theming::text_color};
 use iced::{Element, Subscription, futures::Stream};
 use sottomano_panel_nodes::group_indicators::{
     indicator_controls::IndicatorPinning,
     node_tree::{
-        CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
-        NodeStateMessage, NodeValue, PanelItem, PanelNode,
+        ChildEvent, ChildState, IndexedIndicator, IndicatorNode, IndicatorState, Liveness,
+        NodeAction, NodeValue, PressStates, SectionNode,
     },
 };
 use sottomano_surfaces::{
@@ -24,20 +23,19 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{SectionBody, dictionary_table, shown_hover_card::HoverCard},
+        hover_card_body::{SectionBody, dictionary_table},
         latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
-    indicator_group_key::NodeName,
     localized_text::localized_time::LocalizedTimeFormat,
-    shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_figures},
+    shell_theme::themed_text::panel_figures,
 };
 use sottomano_system_readings::{
     PollAlignment, PolledSource, ReadCadence, Source, source_loops::poll_loop,
 };
 use sottomano_toml_config::{Config, panel_pin_setting::PanelPinSetting};
 
-use super::TICK;
+use super::{ClockGroup, ClockIndicatorMessage, TICK};
 
 const LOCAL_TIME_PIN_SETTING: &str = "panel_menus.agenda.clock.local_time.pin";
 
@@ -106,109 +104,90 @@ pub(super) fn local_time_pinning(config: &Config) -> IndicatorPinning {
 
 pub struct TimeOfDay {
     pub time: LatestSourceValue<LocalTimeSource>,
-    pub state: IndicatorState,
 }
 
-#[derive(Debug, Clone)]
-pub enum TimeOfDayMessage {
-    Time(Result<LocalTime, <LocalTimeSource as Source>::SourceError>),
-    State(NodeStateMessage),
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum TimeOfDaySection {
+    Reading,
 }
 
-impl From<NodeStateMessage> for TimeOfDayMessage {
-    fn from(message: NodeStateMessage) -> Self {
-        TimeOfDayMessage::State(message)
+#[must_use]
+pub fn time_of_day_indicator() -> IndexedIndicator<TimeOfDay, TimeOfDaySection, (), ClockGroup> {
+    IndexedIndicator {
+        node: TimeOfDay {
+            time: LatestSourceValue::default(),
+        },
+        sections: BTreeMap::from([(
+            TimeOfDaySection::Reading,
+            SectionNode::<TimeOfDay, ClockGroup>::listed(
+                LocalTimeSource::NAME,
+                |node, _input, _config, _clock| {
+                    node.time.section(|reading| SectionBody::from(reading))
+                },
+            ),
+        )]),
+        press_states: PressStates::default(),
     }
 }
 
-impl TimeOfDay {
-    fn value_view<'node>(&'node self, config: &'node Config) -> Element<'node, TimeOfDayMessage> {
-        NodeValue::from(&self.time).view(config, |time| {
-            panel_figures(
-                &config.theme.font,
-                LocalizedTimeFormat::TimeOfDay.format(&time.at, config.calendar.locale),
-            )
-            .into()
-        })
+impl Display for TimeOfDay {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(LocalTimeSource::NAME)
     }
 }
 
-impl PanelNode for TimeOfDay {
-    type Message = TimeOfDayMessage;
-    type FromParent<'parent> = ();
-    type ParentState<'parent> = &'parent GroupState;
-
-    fn view<'node>(
+impl IndicatorNode<ClockGroup> for TimeOfDay {
+    fn icon<'node>(
         &'node self,
+        _input: (),
+        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
-        placement: DrawPlacement,
-        _from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, TimeOfDayMessage> {
-        fn icon_view<'node>(config: &Config) -> Element<'node, TimeOfDayMessage> {
-            IconGlyph::from(LOCAL_TIME_GLYPH).view(config.theme.font.icon_size_px, text_color)
-        }
+    ) -> Element<'node, ClockIndicatorMessage> {
+        IconGlyph::from(LOCAL_TIME_GLYPH).view(config.theme.font.icon_size_px, text_color)
+    }
 
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| icon_view(config))
-                    .value(self.value_view(config))
-                    .toggles(self.state.toggles(config)),
+    fn value<'node>(
+        &'node self,
+        _input: (),
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> ControlledValue<'node, ClockIndicatorMessage> {
+        ControlledValue::Uncontrolled(NodeValue::from(&self.time).view(config, |reading| {
+            panel_figures(
+                &config.theme.font,
+                LocalizedTimeFormat::TimeOfDay.format(&reading.at, config.calendar.locale),
             )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(icon_view(config))
-                .value(self.value_view(config))
-                .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => self.value_view(config),
-        }
+            .into()
+        }))
     }
 
     fn update(
         &mut self,
-        message: TimeOfDayMessage,
-        config: &Config,
+        message: ClockIndicatorMessage,
+        _input: (),
+        _state: &mut ChildState,
+        _config: &Config,
         clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<TimeOfDayMessage> {
-        self.state.pinning = local_time_pinning(config);
-        match message {
-            TimeOfDayMessage::Time(delivery) => {
-                self.time.receive(delivery, clock);
-                NodeAction::None
-            }
-            TimeOfDayMessage::State(message) => self.state.update(message, parent_state),
+    ) -> NodeAction<ChildEvent<ClockIndicatorMessage>> {
+        if let ClockIndicatorMessage::Time(delivery) = message {
+            self.time.receive(delivery, clock);
         }
+        NodeAction::None
     }
 
     fn subscription(
         &self,
+        _input: (),
+        liveness: Liveness,
         _config: &Config,
-        parent_state: Self::ParentState<'_>,
-    ) -> Subscription<TimeOfDayMessage> {
-        match self.state.liveness(parent_state) {
+    ) -> Subscription<ClockIndicatorMessage> {
+        match liveness {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Shown => {
-                source_subscription(LocalTimeSource).map(TimeOfDayMessage::Time)
+                source_subscription(LocalTimeSource).map(ClockIndicatorMessage::Time)
             }
         }
-    }
-}
-
-impl CardedNode for TimeOfDay {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(LocalTimeSource::NAME)
-    }
-
-    fn hover_card<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        let sections = self.time.section(|snapshot| SectionBody::from(snapshot));
-        self.gestures(config, from_parent).hover_card([sections])
     }
 }

@@ -68,6 +68,8 @@ pub struct SliderControl {
     pub caption: SliderCaption,
 }
 
+pub const SLIDER_READOUT_TITLE: &str = "Value";
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum SliderGauge {
     Gauged,
@@ -287,14 +289,13 @@ impl SliderControl {
     }
 
     #[must_use]
+    pub fn readout_section(&self, config: &Config, clock: Clock) -> Section {
+        Section::shell(SLIDER_READOUT_TITLE, self, config, clock, slider_value_body)
+    }
+
+    #[must_use]
     pub fn readout_hover_card(&self, config: &Config, clock: Clock) -> Vec<Section> {
-        vec![Section::shell(
-            "Value",
-            self,
-            config,
-            clock,
-            slider_value_body,
-        )]
+        vec![self.readout_section(config, clock)]
     }
 }
 

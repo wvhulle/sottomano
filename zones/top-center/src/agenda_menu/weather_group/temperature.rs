@@ -1,11 +1,13 @@
-use corredo::{
-    popovers::{MenuRow, MenuRowContent},
-    theming::text_color,
+use std::{
+    collections::BTreeMap,
+    fmt::{self, Display, Formatter},
 };
+
+use corredo::{popovers::ControlledValue, theming::text_color};
 use iced::{Element, alignment::Horizontal};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, NodeValue,
-    PanelItem, PanelNode,
+    ChildEvent, ChildState, IndexedIndicator, IndicatorNode, IndicatorState, NodeAction, NodeValue,
+    Presence, PressStates, SectionNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -13,15 +15,13 @@ use sottomano_surfaces::{
     hover_cards::{
         hover_card_body::{
             Caption, SectionBody, SectionContent, dictionary_table, headed_grouped_table,
-            shown_hover_card::HoverCard,
         },
         keyed_record_table::{ColumnHeading, TableRecord},
         latest_source_value::LatestSourceValue,
         value_cells::{LabeledValue, ValueCell},
     },
-    indicator_group_key::NodeName,
     localized_text::{localized_quantities::Quantity, localized_time::LocalizedTimeFormat},
-    shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_figures},
+    shell_theme::themed_text::panel_figures,
 };
 use sottomano_system_readings::{
     Source,
@@ -33,6 +33,10 @@ use sottomano_toml_config::Config;
 use uom::{
     fmt::DisplayStyle::Abbreviation,
     si::{f64::ThermodynamicTemperature, thermodynamic_temperature::degree_celsius},
+};
+
+use crate::agenda_menu::weather_group::{
+    WeatherGroup, WeatherIndicatorMessage, WeatherInput, presence_once_located,
 };
 
 pub const TEMPERATURE_FALLBACK_GLYPH: IconGlyph = IconGlyph::WeatherIcon(WeatherIcon::Thermometer);
@@ -67,6 +71,8 @@ fn hourly_temperature_section(hourly: &HourlyForecast) -> SectionBody {
         ),
     }
 }
+
+const HOURLY_TEMPERATURE_TITLE: &str = "Hourly temperature";
 
 const HOURLY_HEADINGS: [ColumnHeading; 3] = [
     ColumnHeading::titled("Temp"),
@@ -108,23 +114,64 @@ fn weather_temperature(temperature: ThermodynamicTemperature) -> Quantity {
 
 pub struct OutsideTemperature {
     pub temperature: LatestSourceValue<OutdoorTemperatureSource>,
-    pub state: IndicatorState,
 }
 
-#[derive(Debug, Clone)]
-pub enum OutsideTemperatureMessage {
-    Temperature(Result<Temperature, <OutdoorTemperatureSource as Source>::SourceError>),
-    State(NodeStateMessage),
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum OutsideTemperatureSection {
+    Current,
+    Hourly,
 }
 
-impl From<NodeStateMessage> for OutsideTemperatureMessage {
-    fn from(message: NodeStateMessage) -> Self {
-        OutsideTemperatureMessage::State(message)
+#[must_use]
+pub fn outside_temperature_indicator()
+-> IndexedIndicator<OutsideTemperature, OutsideTemperatureSection, (), WeatherGroup> {
+    IndexedIndicator {
+        node: OutsideTemperature {
+            temperature: LatestSourceValue::default(),
+        },
+        sections: BTreeMap::from([
+            (
+                OutsideTemperatureSection::Current,
+                SectionNode::<OutsideTemperature, WeatherGroup>::listed(
+                    OutdoorTemperatureSource::NAME,
+                    |node, _input, _config, _clock| node.temperature.section(temperature_section),
+                ),
+            ),
+            (
+                OutsideTemperatureSection::Hourly,
+                SectionNode::<OutsideTemperature, WeatherGroup>::listed(
+                    HOURLY_TEMPERATURE_TITLE,
+                    |node, _input, _config, _clock| {
+                        node.temperature
+                            .titled_section(HOURLY_TEMPERATURE_TITLE, |temperature| {
+                                hourly_temperature_section(&HourlyForecast::from(temperature))
+                            })
+                    },
+                ),
+            ),
+        ]),
+        press_states: PressStates::default(),
     }
 }
 
-impl OutsideTemperature {
-    pub fn icon_view<'node, Message: 'node>(&self, config: &Config) -> Element<'node, Message> {
+impl Display for OutsideTemperature {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(OutdoorTemperatureSource::NAME)
+    }
+}
+
+impl IndicatorNode<WeatherGroup> for OutsideTemperature {
+    fn presence(&self, input: WeatherInput<'_>) -> Presence {
+        presence_once_located(input, Presence::Listed)
+    }
+
+    fn icon<'node>(
+        &'node self,
+        _input: WeatherInput<'node>,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> Element<'node, WeatherIndicatorMessage> {
         let glyph = match self.temperature.get() {
             Some(temperature) => match temperature.condition {
                 SkyCondition::Recognized(condition) => {
@@ -137,79 +184,31 @@ impl OutsideTemperature {
         glyph.view(config.theme.font.icon_size_px, text_color)
     }
 
-    fn value_view<'node>(
+    fn value<'node>(
         &'node self,
-        config: &'node Config,
-    ) -> Element<'node, OutsideTemperatureMessage> {
-        NodeValue::from(&self.temperature).view(config, |temperature| {
-            panel_figures(&config.theme.font, celsius_text(temperature.temp)).into()
-        })
-    }
-}
-
-impl PanelNode for OutsideTemperature {
-    type Message = OutsideTemperatureMessage;
-    type FromParent<'parent> = ();
-    type ParentState<'parent> = &'parent GroupState;
-
-    fn view<'node>(
-        &'node self,
+        _input: WeatherInput<'node>,
+        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
-        placement: DrawPlacement,
-        _from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, OutsideTemperatureMessage> {
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config))
-                    .value(self.value_view(config))
-                    .toggles(self.state.toggles(config)),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config))
-                .value(self.value_view(config))
-                .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => self.value_view(config),
-        }
+    ) -> ControlledValue<'node, WeatherIndicatorMessage> {
+        ControlledValue::Uncontrolled(
+            NodeValue::from(&self.temperature).view(config, |temperature| {
+                panel_figures(&config.theme.font, celsius_text(temperature.temp)).into()
+            }),
+        )
     }
 
     fn update(
         &mut self,
-        message: OutsideTemperatureMessage,
+        message: WeatherIndicatorMessage,
+        _input: WeatherInput<'_>,
+        _state: &mut ChildState,
         _config: &Config,
         clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<OutsideTemperatureMessage> {
-        match message {
-            OutsideTemperatureMessage::Temperature(delivery) => {
-                self.temperature.receive(delivery, clock);
-                NodeAction::None
-            }
-            OutsideTemperatureMessage::State(message) => self.state.update(message, parent_state),
+    ) -> NodeAction<ChildEvent<WeatherIndicatorMessage>> {
+        if let WeatherIndicatorMessage::Temperature(delivery) = message {
+            self.temperature.receive(delivery, clock);
         }
-    }
-}
-
-impl CardedNode for OutsideTemperature {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(OutdoorTemperatureSource::NAME)
-    }
-
-    fn hover_card<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        self.gestures(config, from_parent).hover_card([
-            self.temperature.section(temperature_section),
-            self.temperature
-                .titled_section("Hourly temperature", |temperature_value| {
-                    hourly_temperature_section(&HourlyForecast::from(temperature_value))
-                }),
-        ])
+        NodeAction::None
     }
 }

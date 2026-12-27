@@ -1,33 +1,23 @@
 use iced::Task;
-use sottomano_panel_nodes::group_indicators::{
-    node_tree::CardedNode,
-    slider_control::{Action, ControlMessage, SliderControl},
+use sottomano_panel_nodes::group_indicators::slider_control::{
+    Action, ControlMessage, SliderControl,
 };
-use sottomano_surfaces::{
-    background_runtime::clock::Clock,
-    hover_cards::hover_card_body::shown_hover_card::HoverCard,
-    indicator_group_key::{IndicatorGroupFamily, NodeName},
-};
-use sottomano_toml_config::Config;
 
 use super::{
-    QuietScheduleGroup, QuietScheduleMessage, QuietSlider,
-    clock_slider::{
-        ScheduleSlider, ScheduleSliderMessage, clock_at, clock_minutes, screen_off_at,
-        screen_off_position,
-    },
+    QuietScheduleGroup, QuietScheduleMessage,
+    clock_slider::{QuietSlider, clock_at, clock_minutes, screen_off_at, screen_off_position},
     quiet_window::QuietWindow,
-    slider_message, sqlite_quiet_hours,
+    sqlite_quiet_hours,
     sqlite_quiet_hours::QuietHoursSchedule,
 };
 
 impl QuietScheduleGroup {
     pub(super) fn schedule_at(&self, value_of: fn(&SliderControl) -> f32) -> QuietHoursSchedule {
         QuietHoursSchedule {
-            schedule_adherence: self.follow_schedule.schedule_adherence,
-            start: clock_at(value_of(&self.quiet_from.slider)),
-            end: clock_at(value_of(&self.quiet_until.slider)),
-            screen_off: screen_off_at(value_of(&self.screen_off.slider)),
+            schedule_adherence: self.schedule_adherence,
+            start: clock_at(value_of(&self.sliders.quiet_from)),
+            end: clock_at(value_of(&self.sliders.quiet_until)),
+            screen_off: screen_off_at(value_of(&self.sliders.screen_off)),
         }
     }
 
@@ -41,20 +31,20 @@ impl QuietScheduleGroup {
     }
 
     pub(super) fn adopt_schedule(&mut self, schedule: QuietHoursSchedule) {
-        self.follow_schedule.schedule_adherence = schedule.schedule_adherence;
-        self.quiet_from
-            .slider
+        self.schedule_adherence = schedule.schedule_adherence;
+        self.sliders
+            .quiet_from
             .update(ControlMessage::Sample(clock_minutes(schedule.start)));
-        self.quiet_until
-            .slider
+        self.sliders
+            .quiet_until
             .update(ControlMessage::Sample(clock_minutes(schedule.end)));
-        self.screen_off
-            .slider
+        self.sliders
+            .screen_off
             .update(ControlMessage::Sample(screen_off_position(
                 schedule.screen_off,
             )));
-        self.screen_off
-            .slider
+        self.sliders
+            .screen_off
             .update(ControlMessage::Activity(schedule.screen_off.into()));
     }
 
@@ -66,76 +56,33 @@ impl QuietScheduleGroup {
         }
     }
 
-    pub(super) fn slider_row(&self, slider: QuietSlider) -> &ScheduleSlider {
-        match slider {
-            QuietSlider::Start => &self.quiet_from,
-            QuietSlider::End => &self.quiet_until,
-            QuietSlider::ScreenOff => &self.screen_off,
-        }
-    }
-
-    pub(super) fn slider_row_mut(&mut self, slider: QuietSlider) -> &mut ScheduleSlider {
-        match slider {
-            QuietSlider::Start => &mut self.quiet_from,
-            QuietSlider::End => &mut self.quiet_until,
-            QuietSlider::ScreenOff => &mut self.screen_off,
-        }
-    }
-
     pub(super) fn update_slider(
         &mut self,
         slider: QuietSlider,
         control: ControlMessage,
     ) -> Task<QuietScheduleMessage> {
-        match self.slider_row_mut(slider).slider.update(control) {
+        match self.sliders[slider].update(control) {
             Action::Opened => {
                 [QuietSlider::Start, QuietSlider::End, QuietSlider::ScreenOff]
                     .into_iter()
                     .filter(|other| *other != slider)
-                    .for_each(|other| self.slider_row_mut(other).slider.close());
+                    .for_each(|other| self.sliders[other].close());
                 Task::none()
             }
             Action::Commit(value) => {
                 if slider == QuietSlider::ScreenOff {
-                    self.screen_off
-                        .slider
+                    self.sliders
+                        .screen_off
                         .update(ControlMessage::Activity(screen_off_at(value).into()));
                 }
-                let delivered = slider_message(slider);
                 Task::future(sqlite_quiet_hours::save(self.requested_schedule())).map(
-                    move |store_outcome| {
-                        delivered(ScheduleSliderMessage::Control(ControlMessage::persisted(
-                            value,
-                            store_outcome,
-                        )))
+                    move |store_outcome| QuietScheduleMessage::SliderChanged {
+                        slider,
+                        control: ControlMessage::persisted(value, store_outcome),
                     },
                 )
             }
             Action::None | Action::Right | Action::Adjust(_) => Task::none(),
-        }
-    }
-}
-
-impl QuietScheduleGroup {
-    #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(IndicatorGroupFamily::QuietSchedule.title())
-    }
-
-    #[must_use]
-    pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
-        match row {
-            name if *name == self.follow_schedule.name() => {
-                Some(
-                    self.follow_schedule
-                        .hover_card(config, clock, (), &self.state),
-                )
-            }
-            name => [QuietSlider::Start, QuietSlider::End, QuietSlider::ScreenOff]
-                .into_iter()
-                .map(|slider| self.slider_row(slider))
-                .find(|slider_row| slider_row.name() == *name)
-                .map(|slider_row| slider_row.hover_card(config, clock, (), &self.state)),
         }
     }
 }

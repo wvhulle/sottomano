@@ -81,7 +81,7 @@ impl QuietScheduleGroup {
         if let Some(manual_phase) = self.manual_at(now) {
             manual_phase
         } else {
-            match self.follow_schedule.schedule_adherence {
+            match self.schedule_adherence {
                 QuietScheduleAdherence::Followed => self.window().phase_at(now),
                 QuietScheduleAdherence::Ignored => QuietPhase::Inactive,
             }
@@ -93,7 +93,7 @@ impl QuietScheduleGroup {
             QuietControl::Manual(manual) => manual.until.deadline(),
             QuietControl::Scheduled => None,
         };
-        let scheduled = match self.follow_schedule.schedule_adherence {
+        let scheduled = match self.schedule_adherence {
             QuietScheduleAdherence::Followed => Some(self.window().next_edge(now)),
             QuietScheduleAdherence::Ignored => None,
         };
@@ -106,7 +106,7 @@ impl QuietScheduleGroup {
     }
 
     fn override_until_schedule_edge(&mut self, phase: QuietPhase, now: DateTime<Local>) {
-        let until = match self.follow_schedule.schedule_adherence {
+        let until = match self.schedule_adherence {
             QuietScheduleAdherence::Followed => ManualOverrideEnd::ScheduleEdge(
                 self.window().next_transition_into(phase.opposite(), now),
             ),

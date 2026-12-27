@@ -1,11 +1,16 @@
-use std::{fmt::Write, num::NonZeroUsize};
+use std::{
+    collections::BTreeMap,
+    convert::Infallible,
+    fmt::{self, Display, Formatter, Write},
+    num::NonZeroUsize,
+};
 
 use chrono::{DateTime, Local, Locale, NaiveDate};
-use corredo::popovers::{MenuRow, MenuRowContent};
+use corredo::popovers::ControlledValue;
 use iced::{Element, alignment::Horizontal};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, NodeValue,
-    PanelItem, PanelNode, Presence,
+    ChildEvent, ChildState, IndexedIndicator, IndicatorNode, IndicatorState, NodeAction, NodeValue,
+    Presence, PressStates, SectionNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -17,20 +22,16 @@ use sottomano_surfaces::{
     hover_cards::{
         hover_card_body::{
             Caption, SectionBody, SectionContent, dictionary_table, headed_grouped_table,
-            shown_hover_card::HoverCard,
         },
         keyed_record_table::{ColumnHeading, TableRecord},
-        latest_source_value::LatestSourceValue,
         value_cells::{LabeledValue, ValueCell},
     },
-    indicator_group_key::NodeName,
     localized_text::{
         localized_durations::{relative_day_word, relative_moment_text},
         localized_time::LocalizedTimeFormat,
     },
     shell_theme::{
         engaged_looks::status_glyph,
-        menu_row_metrics::menu_metrics,
         status_look::{Activity, StatusLook},
         themed_text::panel_figures,
     },
@@ -46,6 +47,8 @@ use sottomano_system_readings::{
     },
 };
 use sottomano_toml_config::{Config, severity::Severity};
+
+use super::{CaldavGroup, CaldavInput};
 
 struct EventRow<'snapshot> {
     event: &'snapshot UpcomingEvent,
@@ -249,136 +252,116 @@ fn calendar_app_section(calendar_app: &CalendarAppLink) -> SectionBody {
     }
 }
 
-pub struct UpcomingEvents {
-    pub events: LatestSourceValue<UpcomingEventListSource>,
-    pub state: IndicatorState,
+pub struct UpcomingEvents;
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum UpcomingEventsSection {
+    Events,
+    CalendarApp,
 }
 
-#[derive(Debug, Clone)]
-pub enum UpcomingEventsMessage {
-    Events(Box<Result<UpcomingEventList, <UpcomingEventListSource as Source>::SourceError>>),
-    State(NodeStateMessage),
-}
-
-impl From<NodeStateMessage> for UpcomingEventsMessage {
-    fn from(message: NodeStateMessage) -> Self {
-        UpcomingEventsMessage::State(message)
+#[must_use]
+pub fn upcoming_events_indicator()
+-> IndexedIndicator<UpcomingEvents, UpcomingEventsSection, (), CaldavGroup> {
+    IndexedIndicator {
+        node: UpcomingEvents,
+        sections: BTreeMap::from([
+            (
+                UpcomingEventsSection::Events,
+                SectionNode::<UpcomingEvents, CaldavGroup>::listed(
+                    UpcomingEventListSource::NAME,
+                    |_node, input, config, clock| {
+                        input.events.section(|events| {
+                            upcoming_events_section(
+                                events,
+                                config.hover_cards.maximum_table_rows,
+                                clock,
+                            )
+                        })
+                    },
+                ),
+            ),
+            (
+                UpcomingEventsSection::CalendarApp,
+                SectionNode::<UpcomingEvents, CaldavGroup>::listed(
+                    "Calendar app",
+                    |_node, input, _config, _clock| {
+                        input
+                            .events
+                            .section(|events| calendar_app_section(&CalendarAppLink::from(events)))
+                    },
+                ),
+            ),
+        ]),
+        press_states: PressStates::default(),
     }
 }
 
-impl UpcomingEvents {
-    #[must_use]
-    pub fn presence(&self, configured: Presence) -> Presence {
-        match (NodeValue::from(&self.events), configured) {
-            (NodeValue::Missing(_), Presence::Unlisted) => Presence::Unlisted,
-            (NodeValue::Missing(cause), Presence::Listed) => cause.presence(),
-            (NodeValue::Fresh(_) | NodeValue::Stale(_), _) => Presence::Listed,
+impl Display for UpcomingEvents {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(UpcomingEventListSource::NAME)
+    }
+}
+
+impl IndicatorNode<CaldavGroup> for UpcomingEvents {
+    fn presence(&self, input: CaldavInput<'_>) -> Presence {
+        match NodeValue::from(input.events) {
+            NodeValue::Missing(cause) => match input.configured {
+                Presence::Unlisted => Presence::Unlisted,
+                Presence::Listed => cause.presence(),
+            },
+            NodeValue::Fresh(_) | NodeValue::Stale(_) => Presence::Listed,
         }
     }
 
-    fn icon_view<'node>(
-        &self,
-        config: &Config,
+    fn icon<'node>(
+        &'node self,
+        input: CaldavInput<'node>,
+        state: &IndicatorState,
+        config: &'node Config,
         clock: Clock,
-    ) -> Element<'node, UpcomingEventsMessage> {
-        let look = match self.events.get() {
+    ) -> Element<'node, Infallible> {
+        let look = match input.events.get() {
             Some(events) => upcoming_events_state(events, clock),
             None => StatusLook::default(),
         };
-        let look = self.state.recovery.shown_look(look, clock);
         status_glyph(
             UPCOMING_EVENT_LIST_FALLBACK_GLYPH,
-            look,
+            state.recovery.shown_look(look, clock),
             config.theme.font.icon_size_px,
         )
     }
 
-    fn value_view<'node>(
+    fn value<'node>(
         &'node self,
+        input: CaldavInput<'node>,
+        _state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
-    ) -> Element<'node, UpcomingEventsMessage> {
-        NodeValue::from(&self.events).view(config, |events| {
+    ) -> ControlledValue<'node, Infallible> {
+        ControlledValue::Uncontrolled(NodeValue::from(input.events).view(config, |events| {
             panel_figures(
                 &config.theme.font,
                 upcoming_events_label(events, clock, config.calendar.locale),
             )
             .into()
-        })
-    }
-}
-
-impl PanelNode for UpcomingEvents {
-    type Message = UpcomingEventsMessage;
-    type FromParent<'parent> = ();
-    type ParentState<'parent> = &'parent GroupState;
-
-    fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        placement: DrawPlacement,
-        _from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, UpcomingEventsMessage> {
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config, clock))
-                    .value(self.value_view(config, clock))
-                    .toggles(self.state.toggles(config)),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config, clock))
-                .value(self.value_view(config, clock))
-                .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => self.value_view(config, clock),
-        }
+        }))
     }
 
-    fn update(
+    fn reading_changed(
         &mut self,
-        message: UpcomingEventsMessage,
+        input: CaldavInput<'_>,
+        state: &mut ChildState,
         config: &Config,
         clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<UpcomingEventsMessage> {
-        match message {
-            UpcomingEventsMessage::Events(delivery) => {
-                self.events.receive(*delivery, clock);
-                match self.events.get() {
-                    Some(found) => self.state.observed(
-                        upcoming_events_state(found, clock).severity,
-                        config,
-                        clock,
-                    ),
-                    None => NodeAction::None,
-                }
-            }
-            UpcomingEventsMessage::State(message) => self.state.update(message, parent_state),
+    ) -> NodeAction<ChildEvent<Infallible>> {
+        match input.events.get() {
+            Some(found) => state.indicator_mut().observed(
+                upcoming_events_state(found, clock).severity,
+                config,
+                clock,
+            ),
+            None => NodeAction::None,
         }
-    }
-}
-
-impl CardedNode for UpcomingEvents {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(UpcomingEventListSource::NAME)
-    }
-
-    fn hover_card<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        self.gestures(config, from_parent).hover_card([
-            self.events.section(|events| {
-                upcoming_events_section(events, config.hover_cards.maximum_table_rows, clock)
-            }),
-            self.events.titled_section("Calendar app", |events_value| {
-                calendar_app_section(&CalendarAppLink::from(events_value))
-            }),
-        ])
     }
 }

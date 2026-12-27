@@ -1,78 +1,65 @@
-use std::iter::once;
+use std::{
+    collections::BTreeMap,
+    fmt::{self, Display, Formatter},
+};
 
-use corredo::popovers::{MenuRow, MenuRowContent};
+use corredo::popovers::ControlledValue;
 use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardedNode, DrawPlacement, GroupState, MissingCause, NodeAction, NodeStateMessage, NodeValue,
-    PanelItem, PanelNode, Presence, ToastingState,
+    ChildEvent, ChildState, IndexedIndicator, IndicatorNode, IndicatorState, MissingCause,
+    NodeAction, NodeValue, Presence, PressStates, SectionNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    hover_cards::{
-        hover_card_body::shown_hover_card::HoverCard, latest_source_value::LatestSourceValue,
-    },
-    indicator_group_key::NodeName,
-    shell_theme::{
-        engaged_looks::status_glyph, menu_row_metrics::menu_metrics, status_look::StatusLook,
-        themed_text::panel_text,
-    },
+    hover_cards::{hover_card_body::Section, latest_source_value::LatestSourceValue},
+    shell_theme::{engaged_looks::status_glyph, status_look::StatusLook, themed_text::panel_text},
 };
 use sottomano_system_readings::{
     Source,
     weather::{
-        buienradar_rain::{Rain, RainSource},
-        open_meteo_precipitation_model::{PrecipitationModel, PrecipitationModelSource},
+        buienradar_rain::RainSource, open_meteo_precipitation_model::PrecipitationModelSource,
     },
 };
-use sottomano_toml_config::Config;
+use sottomano_toml_config::{Config, panel_menus::agenda_menu::rain_alerts::DEFAULT_RAIN_ALERTS};
 
 use super::{
     RAIN_FALLBACK_GLYPH, RAIN_INDICATOR_NAME, RainForecast, RainSources,
     precipitation_model_section, rain_section,
 };
-use crate::agenda_menu::weather_group::rain::Section;
+use crate::agenda_menu::weather_group::{
+    WeatherGroup, WeatherIndicatorMessage, WeatherInput, presence_once_located,
+};
+
+const TIMELINE_TITLE: &str = "Timeline";
 
 pub struct RainOutlook {
     pub rain: LatestSourceValue<RainSource>,
     pub precipitation_model: LatestSourceValue<PrecipitationModelSource>,
-    pub state: ToastingState,
-}
-
-#[derive(Debug, Clone)]
-pub enum RainOutlookMessage {
-    Rain(Result<Rain, <RainSource as Source>::SourceError>),
-    PrecipitationModel(
-        Result<PrecipitationModel, <PrecipitationModelSource as Source>::SourceError>,
-    ),
-    State(NodeStateMessage),
-}
-
-impl From<NodeStateMessage> for RainOutlookMessage {
-    fn from(message: NodeStateMessage) -> Self {
-        RainOutlookMessage::State(message)
-    }
 }
 
 impl RainOutlook {
+    fn sources(&self) -> Option<RainSources<'_>> {
+        let modelled = self.precipitation_model.get();
+        match self.rain.get() {
+            Some(radar) => Some(match modelled {
+                Some(model) => RainSources::RadarAndModel { radar, model },
+                None => RainSources::Radar(radar),
+            }),
+            None => modelled.map(RainSources::Model),
+        }
+    }
+
     fn rain_forecast<'forecast>(
         &'forecast self,
         config: &'forecast Config,
     ) -> Option<RainForecast<'forecast>> {
-        let visible_model = self.precipitation_model.get();
-        let sources = match self.rain.get() {
-            Some(radar) => match visible_model {
-                Some(model) => RainSources::RadarAndModel { radar, model },
-                None => RainSources::Radar(radar),
-            },
-            None => RainSources::Model(visible_model?),
-        };
         Some(RainForecast {
-            sources,
+            sources: self.sources()?,
             alerts: &config.panel_menus.agenda.weather.rain_alerts,
         })
     }
 
-    fn value(&self) -> NodeValue<'_, Self> {
+    fn outlook_value(&self) -> NodeValue<'_, Self> {
         if self.rain.get().is_some() || self.precipitation_model.get().is_some() {
             return NodeValue::Fresh(self);
         }
@@ -87,21 +74,152 @@ impl RainOutlook {
         }
     }
 
-    #[must_use]
-    pub fn presence(&self) -> Presence {
-        self.value().presence(|_| Presence::Listed)
+    fn radar_presence(&self) -> Presence {
+        match self.sources() {
+            Some(RainSources::Model(_)) if self.rain.failure().is_none() => Presence::Unlisted,
+            Some(_) | None => Presence::Listed,
+        }
     }
 
-    fn icon_view<'node>(
+    fn model_presence(&self) -> Presence {
+        match self.sources() {
+            Some(RainSources::RadarAndModel { .. } | RainSources::Radar(_)) => Presence::Unlisted,
+            Some(RainSources::Model(_)) | None => Presence::Listed,
+        }
+    }
+
+    fn timeline_presence(&self, clock: Clock) -> Presence {
+        let timeline = self.sources().and_then(|sources| {
+            RainForecast {
+                sources,
+                alerts: &DEFAULT_RAIN_ALERTS,
+            }
+            .timeline_body(clock)
+        });
+        match timeline {
+            Some(_) => Presence::Listed,
+            None => Presence::Unlisted,
+        }
+    }
+
+    fn radar_section(&self, config: &Config, clock: Clock) -> Section {
+        self.rain.section(|rain| match self.rain_forecast(config) {
+            Some(forecast) => forecast.summary_section(clock),
+            None => rain_section(rain, clock),
+        })
+    }
+
+    fn model_section(&self, config: &Config, clock: Clock) -> Section {
+        self.precipitation_model
+            .section(|model| match self.rain_forecast(config) {
+                Some(forecast) => forecast.summary_section(clock),
+                None => precipitation_model_section(model, clock),
+            })
+    }
+
+    fn timeline_section(&self, config: &Config, clock: Clock) -> Section {
+        let timeline_body = || {
+            self.rain_forecast(config)
+                .and_then(|forecast| forecast.timeline_body(clock))
+                .expect("the timeline is listed only while rain is ahead")
+        };
+        match self.sources() {
+            Some(RainSources::RadarAndModel { .. } | RainSources::Radar(_)) => self
+                .rain
+                .titled_section(TIMELINE_TITLE, |_| timeline_body()),
+            Some(RainSources::Model(_)) | None => self
+                .precipitation_model
+                .titled_section(TIMELINE_TITLE, |_| timeline_body()),
+        }
+    }
+
+    fn raised_alert(
         &self,
+        input: WeatherInput<'_>,
+        state: &mut ChildState,
         config: &Config,
         clock: Clock,
-    ) -> Element<'node, RainOutlookMessage> {
+    ) -> NodeAction<ChildEvent<WeatherIndicatorMessage>> {
+        match self.rain_forecast(config) {
+            Some(forecast) => state.raised(
+                &forecast.alert(clock, config.calendar.locale),
+                self.to_string(),
+                config,
+                clock,
+                input.group_state,
+            ),
+            None => NodeAction::None,
+        }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum RainOutlookSection {
+    Model,
+    Radar,
+    Timeline,
+}
+
+#[must_use]
+pub fn rain_outlook_indicator()
+-> IndexedIndicator<RainOutlook, RainOutlookSection, (), WeatherGroup> {
+    IndexedIndicator {
+        node: RainOutlook {
+            rain: LatestSourceValue::default(),
+            precipitation_model: LatestSourceValue::default(),
+        },
+        sections: BTreeMap::from([
+            (
+                RainOutlookSection::Model,
+                SectionNode::<RainOutlook, WeatherGroup> {
+                    title: PrecipitationModelSource::NAME,
+                    presence: |node, _input| node.model_presence(),
+                    draw: |node, _input, config, clock| node.model_section(config, clock),
+                },
+            ),
+            (
+                RainOutlookSection::Radar,
+                SectionNode::<RainOutlook, WeatherGroup> {
+                    title: RainSource::NAME,
+                    presence: |node, _input| node.radar_presence(),
+                    draw: |node, _input, config, clock| node.radar_section(config, clock),
+                },
+            ),
+            (
+                RainOutlookSection::Timeline,
+                SectionNode::<RainOutlook, WeatherGroup> {
+                    title: TIMELINE_TITLE,
+                    presence: |node, input| node.timeline_presence(input.clock),
+                    draw: |node, _input, config, clock| node.timeline_section(config, clock),
+                },
+            ),
+        ]),
+        press_states: PressStates::default(),
+    }
+}
+
+impl Display for RainOutlook {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(RAIN_INDICATOR_NAME)
+    }
+}
+
+impl IndicatorNode<WeatherGroup> for RainOutlook {
+    fn presence(&self, input: WeatherInput<'_>) -> Presence {
+        presence_once_located(input, self.outlook_value().presence(|_| Presence::Listed))
+    }
+
+    fn icon<'node>(
+        &'node self,
+        _input: WeatherInput<'node>,
+        state: &IndicatorState,
+        config: &'node Config,
+        clock: Clock,
+    ) -> Element<'node, WeatherIndicatorMessage> {
         match self.rain_forecast(config) {
             Some(forecast) => status_glyph(
                 forecast.glyph(),
-                self.state
-                    .indicator
+                state
                     .recovery
                     .shown_look(forecast.status_look(clock), clock),
                 config.theme.font.icon_size_px,
@@ -114,12 +232,14 @@ impl RainOutlook {
         }
     }
 
-    fn value_view<'node>(
+    fn value<'node>(
         &'node self,
+        _input: WeatherInput<'node>,
+        _state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
-    ) -> Element<'node, RainOutlookMessage> {
-        self.value().view(config, |outlook| {
+    ) -> ControlledValue<'node, WeatherIndicatorMessage> {
+        ControlledValue::Uncontrolled(self.outlook_value().view(config, |outlook| {
             let label = outlook
                 .rain_forecast(config)
                 .and_then(|forecast| forecast.label_text(clock, config.calendar.locale));
@@ -127,125 +247,26 @@ impl RainOutlook {
                 Some(label) if !label.is_empty() => panel_text(&config.theme.font, label).into(),
                 Some(_) | None => Space::new().into(),
             }
-        })
-    }
-
-    fn raised_alert(
-        &mut self,
-        config: &Config,
-        clock: Clock,
-        parent_state: &GroupState,
-    ) -> NodeAction<RainOutlookMessage> {
-        match self.rain_forecast(config) {
-            Some(forecast) => self.state.raised(
-                &forecast.alert(clock, config.calendar.locale),
-                &self.name(),
-                config,
-                clock,
-                parent_state,
-            ),
-            None => NodeAction::None,
-        }
-    }
-}
-
-impl PanelNode for RainOutlook {
-    type Message = RainOutlookMessage;
-    type FromParent<'parent> = ();
-    type ParentState<'parent> = &'parent GroupState;
-
-    fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        placement: DrawPlacement,
-        _from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, RainOutlookMessage> {
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config, clock))
-                    .value(self.value_view(config, clock))
-                    .toggles(self.state.toggles(config, parent_state)),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config, clock))
-                .value(self.value_view(config, clock))
-                .view(&self.state.indicator, parent_state, config),
-            DrawPlacement::Handle(_) => self.value_view(config, clock),
-        }
+        }))
     }
 
     fn update(
         &mut self,
-        message: RainOutlookMessage,
+        message: WeatherIndicatorMessage,
+        input: WeatherInput<'_>,
+        state: &mut ChildState,
         config: &Config,
         clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<RainOutlookMessage> {
+    ) -> NodeAction<ChildEvent<WeatherIndicatorMessage>> {
         match message {
-            RainOutlookMessage::Rain(delivery) => {
-                self.rain.receive(delivery, clock);
-                self.raised_alert(config, clock, parent_state)
-            }
-            RainOutlookMessage::PrecipitationModel(delivery) => {
+            WeatherIndicatorMessage::Rain(delivery) => self.rain.receive(delivery, clock),
+            WeatherIndicatorMessage::PrecipitationModel(delivery) => {
                 self.precipitation_model.receive(delivery, clock);
-                self.raised_alert(config, clock, parent_state)
             }
-            RainOutlookMessage::State(message) => self.state.update(message, parent_state),
+            WeatherIndicatorMessage::Temperature(_) | WeatherIndicatorMessage::Wind(_) => {
+                return NodeAction::None;
+            }
         }
-    }
-}
-
-impl CardedNode for RainOutlook {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(RAIN_INDICATOR_NAME)
-    }
-
-    fn hover_card<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        let sections: Vec<Section> = match self.rain_forecast(config) {
-            Some(forecast) => {
-                let forecast_section = match forecast.sources {
-                    RainSources::Model(_) => self
-                        .precipitation_model
-                        .section(|_| forecast.summary_section(clock)),
-                    RainSources::RadarAndModel { .. } | RainSources::Radar(_) => {
-                        self.rain.section(|_| forecast.summary_section(clock))
-                    }
-                };
-                let radar_failure = self
-                    .rain
-                    .failure()
-                    .map(|_| self.rain.section(|rain| rain_section(rain, clock)));
-                let timeline_section =
-                    forecast
-                        .timeline_body(clock)
-                        .map(|timeline_body| match forecast.sources {
-                            RainSources::Model(_) => self
-                                .precipitation_model
-                                .titled_section("Timeline", |_| timeline_body),
-                            RainSources::RadarAndModel { .. } | RainSources::Radar(_) => {
-                                self.rain.titled_section("Timeline", |_| timeline_body)
-                            }
-                        });
-                once(forecast_section)
-                    .chain(timeline_section)
-                    .chain(radar_failure)
-                    .collect()
-            }
-            None => vec![
-                self.rain.section(|rain| rain_section(rain, clock)),
-                self.precipitation_model
-                    .section(|model| precipitation_model_section(model, clock)),
-            ],
-        };
-        self.gestures(config, from_parent).hover_card(sections)
+        self.raised_alert(input, state, config, clock)
     }
 }

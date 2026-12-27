@@ -1,19 +1,6 @@
 mod break_log;
 mod timeline_chart;
 
-pub use self::timeline_chart::{FOCUS_TIMELINE_NAME, FocusTimelineChart};
-
-impl SessionFocusState {
-    pub(super) fn focus_timeline<'view>(
-        &'view self,
-        config: &'view Config,
-    ) -> FocusTimeline<'view> {
-        FocusTimeline {
-            focus_session: self.focus_session(config),
-        }
-    }
-}
-
 use std::borrow::Cow;
 
 use chrono::{DateTime, Locale, TimeDelta, Utc};
@@ -34,9 +21,9 @@ use sottomano_surfaces::{
 use sottomano_system_readings::login_session_presence::focus_time_ledger::{
     Accounting, BreakCause, FocusRun, FocusUnit, Interval, LAST_DAY, ScreenRun, TakenBreak,
 };
-use sottomano_toml_config::Config;
 
-use super::{SessionFocusState, focus_session::FocusSession};
+pub use self::timeline_chart::focus_timeline_indicator;
+use super::focus_session::FocusSession;
 
 const FOCUS_TIMELINE_LOOKBACK: TimeDelta = TimeDelta::hours(24);
 const END_MARGIN_FRACTION: f64 = 1.0 / 12.0;

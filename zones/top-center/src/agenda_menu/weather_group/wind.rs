@@ -1,22 +1,25 @@
-use corredo::popovers::{MenuRow, MenuRowContent};
+use std::{
+    collections::BTreeMap,
+    fmt::{self, Display, Formatter},
+};
+
+use corredo::popovers::ControlledValue;
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, NodeValue,
-    PanelItem, PanelNode,
+    ChildEvent, ChildState, IndexedIndicator, IndicatorNode, IndicatorState, NodeAction, NodeValue,
+    Presence, PressStates, SectionNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::{icon_glyph::IconGlyph, weather_icons::WeatherIcon},
     hover_cards::{
-        hover_card_body::{SectionBody, dictionary_table, shown_hover_card::HoverCard},
+        hover_card_body::{SectionBody, dictionary_table},
         latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
-    indicator_group_key::NodeName,
     localized_text::localized_quantities::Quantity,
     shell_theme::{
-        engaged_looks::status_glyph, menu_row_metrics::menu_metrics, status_look::StatusLook,
-        themed_text::panel_figures,
+        engaged_looks::status_glyph, status_look::StatusLook, themed_text::panel_figures,
     },
 };
 use sottomano_system_readings::{
@@ -24,6 +27,10 @@ use sottomano_system_readings::{
     weather::open_meteo_wind::{Wind, WindSource},
 };
 use sottomano_toml_config::{Config, severity::Severity};
+
+use crate::agenda_menu::weather_group::{
+    WeatherGroup, WeatherIndicatorMessage, WeatherInput, presence_once_located,
+};
 
 #[must_use]
 pub fn wind_section(wind: &Wind) -> SectionBody {
@@ -46,23 +53,48 @@ fn wind_severity(wind: &Wind) -> Severity {
 
 pub struct WindForce {
     pub wind: LatestSourceValue<WindSource>,
-    pub state: IndicatorState,
 }
 
-#[derive(Debug, Clone)]
-pub enum WindForceMessage {
-    Wind(Result<Wind, <WindSource as Source>::SourceError>),
-    State(NodeStateMessage),
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum WindForceSection {
+    Wind,
 }
 
-impl From<NodeStateMessage> for WindForceMessage {
-    fn from(message: NodeStateMessage) -> Self {
-        WindForceMessage::State(message)
+#[must_use]
+pub fn wind_force_indicator() -> IndexedIndicator<WindForce, WindForceSection, (), WeatherGroup> {
+    IndexedIndicator {
+        node: WindForce {
+            wind: LatestSourceValue::default(),
+        },
+        sections: BTreeMap::from([(
+            WindForceSection::Wind,
+            SectionNode::<WindForce, WeatherGroup>::listed(
+                WindSource::NAME,
+                |node, _input, _config, _clock| node.wind.section(wind_section),
+            ),
+        )]),
+        press_states: PressStates::default(),
     }
 }
 
-impl WindForce {
-    fn icon_view<'node>(&self, config: &Config, clock: Clock) -> Element<'node, WindForceMessage> {
+impl Display for WindForce {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(WindSource::NAME)
+    }
+}
+
+impl IndicatorNode<WeatherGroup> for WindForce {
+    fn presence(&self, input: WeatherInput<'_>) -> Presence {
+        presence_once_located(input, Presence::Listed)
+    }
+
+    fn icon<'node>(
+        &'node self,
+        _input: WeatherInput<'node>,
+        state: &IndicatorState,
+        config: &'node Config,
+        clock: Clock,
+    ) -> Element<'node, WeatherIndicatorMessage> {
         let look = StatusLook {
             severity: match self.wind.get() {
                 Some(wind) => wind_severity(wind),
@@ -70,86 +102,46 @@ impl WindForce {
             },
             ..StatusLook::default()
         };
-        let look = self.state.recovery.shown_look(look, clock);
         status_glyph(
             IconGlyph::from(WeatherIcon::StrongWind),
-            look,
+            state.recovery.shown_look(look, clock),
             config.theme.font.icon_size_px,
         )
     }
 
-    fn value_view<'node>(&'node self, config: &'node Config) -> Element<'node, WindForceMessage> {
-        NodeValue::from(&self.wind).view(config, |wind| {
+    fn value<'node>(
+        &'node self,
+        _input: WeatherInput<'node>,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> ControlledValue<'node, WeatherIndicatorMessage> {
+        ControlledValue::Uncontrolled(NodeValue::from(&self.wind).view(config, |wind| {
             panel_figures(
                 &config.theme.font,
                 format!("{} Bft {}", wind.beaufort(), wind.compass_point()),
             )
             .into()
-        })
-    }
-}
-
-impl PanelNode for WindForce {
-    type Message = WindForceMessage;
-    type FromParent<'parent> = ();
-    type ParentState<'parent> = &'parent GroupState;
-
-    fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        placement: DrawPlacement,
-        _from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, WindForceMessage> {
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config, clock))
-                    .value(self.value_view(config))
-                    .toggles(self.state.toggles(config)),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config, clock))
-                .value(self.value_view(config))
-                .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => self.value_view(config),
-        }
+        }))
     }
 
     fn update(
         &mut self,
-        message: WindForceMessage,
+        message: WeatherIndicatorMessage,
+        _input: WeatherInput<'_>,
+        state: &mut ChildState,
         config: &Config,
         clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<WindForceMessage> {
-        match message {
-            WindForceMessage::Wind(delivery) => {
-                self.wind.receive(delivery, clock);
-                match self.wind.get() {
-                    Some(wind) => self.state.observed(wind_severity(wind), config, clock),
-                    None => NodeAction::None,
-                }
-            }
-            WindForceMessage::State(message) => self.state.update(message, parent_state),
+    ) -> NodeAction<ChildEvent<WeatherIndicatorMessage>> {
+        let WeatherIndicatorMessage::Wind(delivery) = message else {
+            return NodeAction::None;
+        };
+        self.wind.receive(delivery, clock);
+        match self.wind.get() {
+            Some(wind) => state
+                .indicator_mut()
+                .observed(wind_severity(wind), config, clock),
+            None => NodeAction::None,
         }
-    }
-}
-
-impl CardedNode for WindForce {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(WindSource::NAME)
-    }
-
-    fn hover_card<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        let sections = { self.wind.section(wind_section) };
-        self.gestures(config, from_parent).hover_card([sections])
     }
 }

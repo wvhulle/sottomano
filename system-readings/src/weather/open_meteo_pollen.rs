@@ -35,7 +35,7 @@ pub struct PollenSamples {
     ragweed: Option<f64>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Allergen {
     Alder,
     Birch,

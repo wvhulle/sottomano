@@ -1,10 +1,15 @@
-use corredo::popovers::{MenuRow, MenuRowContent};
+use std::{
+    collections::BTreeMap,
+    fmt::{self, Display, Formatter},
+};
+
+use corredo::popovers::ControlledValue;
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::{
     indicator_alert::{NodeAlert, ToastSource},
     node_tree::{
-        CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, PanelItem, PanelNode,
-        ToastingState,
+        ChildEvent, ChildState, IndexedIndicator, IndicatorNode, IndicatorState, NodeAction,
+        PressStates, SectionNode,
     },
 };
 use sottomano_surfaces::{
@@ -12,175 +17,163 @@ use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::hover_card_body::{
         Caption, Section, SectionBody, SectionContent, hover_card_figure_payloads::timeline_widget,
-        shown_hover_card::HoverCard,
     },
-    indicator_group_key::NodeName,
     shell_theme::{
         engaged_looks::status_glyph,
-        menu_row_metrics::menu_metrics,
         status_look::StatusLook,
         themed_text::{panel_text, resolved_text_face},
     },
 };
 use sottomano_toml_config::Config;
 
-use super::break_log::BreakLog;
+use super::{FocusTimeline, break_log::BreakLog};
 use crate::agenda_menu::session_focus_group::{
-    FocusAlertMessage, SessionFocusState, focus_alerts::break_action_buttons,
+    FocusIndicatorMessage, SessionFocusGroup, SessionFocusInput, focus_alerts::break_action_buttons,
 };
 
-pub const FOCUS_TIMELINE_NAME: &str = "Timeline";
+const LAST_DAY_TITLE: &str = "Last 24 hours";
+const SETTINGS_TITLE: &str = "Settings";
 
-pub struct FocusTimelineChart {
-    pub state: ToastingState,
+fn timeline_alert(
+    input: SessionFocusInput<'_>,
+    config: &Config,
+) -> NodeAlert<ChildEvent<FocusIndicatorMessage>> {
+    let severity = input.focus_session.severity(input.now);
+    NodeAlert::new(
+        severity,
+        ToastSource::State {
+            toast: input.focus_session.long_session_toast(
+                severity,
+                input.now,
+                config.calendar.locale,
+            ),
+            action_buttons: break_action_buttons().into(),
+        },
+    )
 }
 
-impl FocusTimelineChart {
-    pub fn alert(
-        focus_state: &SessionFocusState,
-        config: &Config,
+pub struct FocusTimelineChart;
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum FocusTimelineChartSection {
+    LastDay,
+    Settings,
+}
+
+pub fn focus_timeline_indicator()
+-> IndexedIndicator<FocusTimelineChart, FocusTimelineChartSection, (), SessionFocusGroup> {
+    IndexedIndicator {
+        node: FocusTimelineChart,
+        sections: BTreeMap::from([
+            (
+                FocusTimelineChartSection::LastDay,
+                SectionNode::<FocusTimelineChart, SessionFocusGroup>::listed(
+                    LAST_DAY_TITLE,
+                    |_node, input, config, clock| {
+                        Section::shell(
+                            LAST_DAY_TITLE,
+                            &input.focus_session,
+                            config,
+                            clock,
+                            |focus_session, config, clock| SectionBody {
+                                caption: Caption::Uncaptioned,
+                                content: SectionContent::Drawn(timeline_widget(
+                                    FocusTimeline {
+                                        focus_session: *focus_session,
+                                    }
+                                    .timeline(
+                                        clock.utc(),
+                                        config.calendar.locale,
+                                        resolved_text_face(&config.theme.font),
+                                    ),
+                                )),
+                            },
+                        )
+                    },
+                ),
+            ),
+            (
+                FocusTimelineChartSection::Settings,
+                SectionNode::<FocusTimelineChart, SessionFocusGroup>::listed(
+                    SETTINGS_TITLE,
+                    |_node, input, config, clock| {
+                        Section::shell(
+                            SETTINGS_TITLE,
+                            &input.focus_session,
+                            config,
+                            clock,
+                            |focus_session, _config, _clock| {
+                                BreakLog {
+                                    accounting: focus_session.accounting,
+                                }
+                                .focus_settings()
+                            },
+                        )
+                    },
+                ),
+            ),
+        ]),
+        press_states: PressStates::default(),
+    }
+}
+
+impl Display for FocusTimelineChart {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str("Timeline")
+    }
+}
+
+impl IndicatorNode<SessionFocusGroup> for FocusTimelineChart {
+    fn icon<'node>(
+        &'node self,
+        input: SessionFocusInput<'node>,
+        state: &IndicatorState,
+        config: &'node Config,
         clock: Clock,
-    ) -> NodeAlert<FocusAlertMessage> {
-        let focus_session = focus_state.focus_session(config);
-        let now = clock.utc();
-        let severity = focus_session.severity(now);
-        NodeAlert::new(
-            severity,
-            ToastSource::State {
-                toast: focus_session.long_session_toast(severity, now, config.calendar.locale),
-                action_buttons: break_action_buttons().into(),
-            },
+    ) -> Element<'node, FocusIndicatorMessage> {
+        let look = StatusLook {
+            severity: input.focus_session.severity(input.now),
+            ..StatusLook::default()
+        };
+        status_glyph(
+            Phosphor::ChartBar(Weight::Regular).into(),
+            state.recovery.shown_look(look, clock),
+            config.theme.font.icon_size_px,
         )
     }
-}
 
-impl PanelNode for FocusTimelineChart {
-    type Message = FocusAlertMessage;
-    type FromParent<'parent> = &'parent SessionFocusState;
-    type ParentState<'parent> = &'parent GroupState;
-
-    fn view<'node>(
+    fn value<'node>(
         &'node self,
+        input: SessionFocusInput<'node>,
+        _state: &IndicatorState,
         config: &'node Config,
-        clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, FocusAlertMessage> {
-        fn value_view<'node>(
-            config: &Config,
-            focus_state: &SessionFocusState,
-            clock: Clock,
-        ) -> Element<'node, FocusAlertMessage> {
+        _clock: Clock,
+    ) -> ControlledValue<'node, FocusIndicatorMessage> {
+        ControlledValue::Uncontrolled(
             panel_text(
                 &config.theme.font,
-                focus_state
-                    .focus_timeline(config)
-                    .break_due_text(clock.utc(), config.calendar.locale),
+                FocusTimeline {
+                    focus_session: input.focus_session,
+                }
+                .break_due_text(input.now, config.calendar.locale),
             )
-            .into()
-        }
-
-        fn icon_view<'node>(
-            state: &IndicatorState,
-            config: &Config,
-            focus_state: &SessionFocusState,
-            clock: Clock,
-        ) -> Element<'node, FocusAlertMessage> {
-            status_glyph(
-                Phosphor::ChartBar(Weight::Regular).into(),
-                state.recovery.shown_look(
-                    StatusLook {
-                        severity: focus_state.focus_session(config).severity(clock.utc()),
-                        ..StatusLook::default()
-                    },
-                    clock,
-                ),
-                config.theme.font.icon_size_px,
-            )
-        }
-
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| {
-                        icon_view(&self.state.indicator, config, from_parent, clock)
-                    })
-                    .value(value_view(config, from_parent, clock))
-                    .toggles(self.state.toggles(config, parent_state)),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => {
-                PanelItem::new(icon_view(&self.state.indicator, config, from_parent, clock))
-                    .value(value_view(config, from_parent, clock))
-                    .view(&self.state.indicator, parent_state, config)
-            }
-            DrawPlacement::Handle(_) => value_view(config, from_parent, clock),
-        }
+            .into(),
+        )
     }
 
-    fn update(
+    fn reading_changed(
         &mut self,
-        message: FocusAlertMessage,
-        _config: &Config,
-        _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<FocusAlertMessage> {
-        match message {
-            FocusAlertMessage::State(message) => self.state.update(message, parent_state),
-            FocusAlertMessage::BreakStarted(_) | FocusAlertMessage::WarningSnoozed => {
-                NodeAction::None
-            }
-        }
-    }
-}
-
-impl CardedNode for FocusTimelineChart {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(FOCUS_TIMELINE_NAME)
-    }
-
-    fn hover_card<'node>(
-        &'node self,
-        config: &'node Config,
+        input: SessionFocusInput<'_>,
+        state: &mut ChildState,
+        config: &Config,
         clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        let focus_state = from_parent;
-        let sections = vec![
-            Section::shell(
-                "Last 24 hours",
-                focus_state,
-                config,
-                clock,
-                |focus_state, config, clock| SectionBody {
-                    caption: Caption::Uncaptioned,
-                    content: SectionContent::Drawn(timeline_widget(
-                        focus_state.focus_timeline(config).timeline(
-                            clock.utc(),
-                            config.calendar.locale,
-                            resolved_text_face(&config.theme.font),
-                        ),
-                    )),
-                },
-            ),
-            Section::shell(
-                "Settings",
-                focus_state,
-                config,
-                clock,
-                |focus_state, config, _clock| {
-                    BreakLog {
-                        accounting: focus_state
-                            .tracker
-                            .ledger
-                            .accounted(&config.panel_menus.agenda.focus_session),
-                    }
-                    .focus_settings()
-                },
-            ),
-        ];
-        self.gestures(config, from_parent).hover_card(sections)
+    ) -> NodeAction<ChildEvent<FocusIndicatorMessage>> {
+        state.raised(
+            &timeline_alert(input, config),
+            self.to_string(),
+            config,
+            clock,
+            input.group_state,
+        )
     }
 }

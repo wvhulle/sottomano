@@ -1,25 +1,25 @@
+use std::{
+    collections::BTreeMap,
+    fmt::{self, Display, Formatter},
+};
+
 use chrono::{DateTime, Utc};
-use corredo::popovers::{MenuRow, MenuRowContent};
+use corredo::popovers::ControlledValue;
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, PanelItem,
-    PanelNode,
+    ChildEvent, ChildState, IndexedIndicator, IndicatorNode, IndicatorState, NodeAction,
+    PressStates, SectionNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{
-            Caption, Section, SectionBody, SectionContent, dictionary_table,
-            shown_hover_card::HoverCard,
-        },
+        hover_card_body::{Caption, Section, SectionBody, SectionContent, dictionary_table},
         value_cells::{LabeledValue, ValueCell},
     },
-    indicator_group_key::NodeName,
     localized_text::localized_quantities::Quantity,
     shell_theme::{
-        engaged_looks::status_glyph, menu_row_metrics::menu_metrics, status_look::StatusLook,
-        themed_text::panel_figures,
+        engaged_looks::status_glyph, status_look::StatusLook, themed_text::panel_figures,
     },
 };
 use sottomano_system_readings::{
@@ -31,9 +31,11 @@ use sottomano_toml_config::{
     severity::{Crossing, Severity, SeverityLimits},
 };
 
-use super::SessionFocusState;
+use crate::agenda_menu::session_focus_group::{
+    FocusIndicatorMessage, SessionFocusGroup, SessionFocusInput,
+};
 
-pub(super) const CONTEXT_SWITCHES_NAME: &str = "Context switches";
+const WINDOW_SWITCHES_TITLE: &str = "Window switches";
 
 pub struct ContextSwitchRate<'view> {
     pub accounting: Accounting<'view>,
@@ -57,14 +59,8 @@ impl ContextSwitchRate<'_> {
         }
     }
 
-    pub fn sections(&self, config: &Config, clock: Clock) -> [Section; 1] {
-        [Section::shell(
-            "Window switches",
-            self,
-            config,
-            clock,
-            |switch_rate, _config, clock| switch_rate.switches_body(clock.utc()),
-        )]
+    fn severity(&self, now: DateTime<Utc>) -> Severity {
+        Crossing::Above.severity(&self.per_hour(now), &self.switch_limits())
     }
 
     fn switches_body(&self, now: DateTime<Utc>) -> SectionBody {
@@ -115,130 +111,96 @@ impl ContextSwitchRate<'_> {
     }
 }
 
-impl SessionFocusState {
-    pub(super) fn context_switch_rate<'view>(
-        &'view self,
-        config: &'view Config,
-    ) -> ContextSwitchRate<'view> {
+impl<'view> From<SessionFocusInput<'view>> for ContextSwitchRate<'view> {
+    fn from(input: SessionFocusInput<'view>) -> Self {
         ContextSwitchRate {
-            accounting: self
-                .tracker
-                .ledger
-                .accounted(&config.panel_menus.agenda.focus_session),
+            accounting: input.focus_session.accounting,
         }
     }
 }
 
-pub struct ContextSwitches {
-    pub state: IndicatorState,
+pub struct ContextSwitches;
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum ContextSwitchesSection {
+    WindowSwitches,
 }
 
-impl ContextSwitches {
-    pub fn severity(focus_state: &SessionFocusState, config: &Config, clock: Clock) -> Severity {
-        let rate = focus_state.context_switch_rate(config);
-        Crossing::Above.severity(&rate.per_hour(clock.utc()), &rate.switch_limits())
+pub fn context_switches_indicator()
+-> IndexedIndicator<ContextSwitches, ContextSwitchesSection, (), SessionFocusGroup> {
+    IndexedIndicator {
+        node: ContextSwitches,
+        sections: BTreeMap::from([(
+            ContextSwitchesSection::WindowSwitches,
+            SectionNode::<ContextSwitches, SessionFocusGroup>::listed(
+                WINDOW_SWITCHES_TITLE,
+                |_node, input, config, clock| {
+                    Section::shell(
+                        WINDOW_SWITCHES_TITLE,
+                        &ContextSwitchRate::from(input),
+                        config,
+                        clock,
+                        |switch_rate, _config, clock| switch_rate.switches_body(clock.utc()),
+                    )
+                },
+            ),
+        )]),
+        press_states: PressStates::default(),
     }
 }
 
-impl PanelNode for ContextSwitches {
-    type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent SessionFocusState;
-    type ParentState<'parent> = &'parent GroupState;
+impl Display for ContextSwitches {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str("Context switches")
+    }
+}
 
-    fn view<'node>(
+impl IndicatorNode<SessionFocusGroup> for ContextSwitches {
+    fn icon<'node>(
         &'node self,
+        input: SessionFocusInput<'node>,
+        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, NodeStateMessage> {
-        fn value_view<'node>(
-            config: &Config,
-            focus_state: &SessionFocusState,
-            clock: Clock,
-        ) -> Element<'node, NodeStateMessage> {
+    ) -> Element<'node, FocusIndicatorMessage> {
+        let look = StatusLook {
+            severity: ContextSwitchRate::from(input).severity(input.now),
+            ..StatusLook::default()
+        };
+        status_glyph(
+            Phosphor::Shuffle(Weight::Regular).into(),
+            state.recovery.shown_look(look, clock),
+            config.theme.font.icon_size_px,
+        )
+    }
+
+    fn value<'node>(
+        &'node self,
+        input: SessionFocusInput<'node>,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> ControlledValue<'node, FocusIndicatorMessage> {
+        ControlledValue::Uncontrolled(
             panel_figures(
                 &config.theme.font,
-                format!(
-                    "{}/h",
-                    focus_state
-                        .context_switch_rate(config)
-                        .per_hour(clock.utc())
-                ),
+                format!("{}/h", ContextSwitchRate::from(input).per_hour(input.now)),
             )
-            .into()
-        }
-
-        fn icon_view<'node>(
-            state: &IndicatorState,
-            config: &Config,
-            focus_state: &SessionFocusState,
-            clock: Clock,
-        ) -> Element<'node, NodeStateMessage> {
-            let rate = focus_state.context_switch_rate(config);
-            status_glyph(
-                Phosphor::Shuffle(Weight::Regular).into(),
-                state.recovery.shown_look(
-                    StatusLook {
-                        severity: Crossing::Above
-                            .severity(&rate.per_hour(clock.utc()), &rate.switch_limits()),
-                        ..StatusLook::default()
-                    },
-                    clock,
-                ),
-                config.theme.font.icon_size_px,
-            )
-        }
-
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| icon_view(&self.state, config, from_parent, clock))
-                    .value(value_view(config, from_parent, clock))
-                    .toggles(self.state.toggles(config)),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => {
-                PanelItem::new(icon_view(&self.state, config, from_parent, clock))
-                    .value(value_view(config, from_parent, clock))
-                    .view(&self.state, parent_state, config)
-            }
-            DrawPlacement::Handle(_) => value_view(config, from_parent, clock),
-        }
+            .into(),
+        )
     }
 
-    fn update(
+    fn reading_changed(
         &mut self,
-        message: NodeStateMessage,
-        _config: &Config,
-        _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message, parent_state)
-    }
-}
-
-impl CardedNode for ContextSwitches {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(CONTEXT_SWITCHES_NAME)
-    }
-
-    fn hover_card<'node>(
-        &'node self,
-        config: &'node Config,
+        input: SessionFocusInput<'_>,
+        state: &mut ChildState,
+        config: &Config,
         clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        let focus_state = from_parent;
-        let sections: Vec<Section> = {
-            focus_state
-                .context_switch_rate(config)
-                .sections(config, clock)
-                .into_iter()
-                .collect()
-        };
-        self.gestures(config, from_parent).hover_card(sections)
+    ) -> NodeAction<ChildEvent<FocusIndicatorMessage>> {
+        state.indicator_mut().observed(
+            ContextSwitchRate::from(input).severity(input.now),
+            config,
+            clock,
+        )
     }
 }

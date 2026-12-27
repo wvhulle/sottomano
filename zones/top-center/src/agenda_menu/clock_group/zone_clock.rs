@@ -1,42 +1,40 @@
 use std::{
     cmp::Ordering,
+    collections::BTreeMap,
     convert::Infallible,
+    fmt::{self, Display, Formatter},
     future::{Future, ready},
     time::Duration,
 };
 
 use chrono::{DateTime, Local, Offset, TimeDelta, Utc};
 use chrono_tz::Tz;
-use corredo::{
-    popovers::{MenuRow, MenuRowContent},
-    theming::text_color,
-};
-use iced::{Element, futures::Stream};
+use corredo::{popovers::ControlledValue, theming::text_color};
+use iced::{Element, Subscription, futures::Stream};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, NodeValue,
-    PanelItem, PanelNode,
+    ChildEvent, ChildState, IndexedIndicator, IndicatorNode, IndicatorState, Liveness, NodeAction,
+    NodeValue, PressStates, SectionNode,
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
+    background_runtime::{background_work::source_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{SectionBody, dictionary_table, shown_hover_card::HoverCard},
+        hover_card_body::{SectionBody, dictionary_table},
         latest_source_value::LatestSourceValue,
         value_cells::{LabeledValue, ValueCell},
     },
-    indicator_group_key::NodeName,
     localized_text::localized_time::LocalizedTimeFormat,
-    shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_figures},
+    shell_theme::themed_text::panel_figures,
 };
 use sottomano_system_readings::{
     PollAlignment, PolledSource, ReadCadence, Source, source_loops::poll_loop,
 };
 use sottomano_toml_config::Config;
 
-use super::TICK;
+use super::{ClockGroup, ClockIndicatorMessage, TICK};
 
 const ZONE_TIME_GLYPH: Phosphor = Phosphor::GlobeHemisphereWest(Weight::Regular);
 
@@ -128,7 +126,7 @@ impl From<&ZoneTime> for SectionBody {
     }
 }
 
-fn city_name(zone: Tz) -> String {
+pub(super) fn city_name(zone: Tz) -> String {
     zone.name()
         .rsplit('/')
         .next()
@@ -136,103 +134,97 @@ fn city_name(zone: Tz) -> String {
         .replace('_', " ")
 }
 
-pub(super) fn zone_clock_name(zone: Tz) -> NodeName {
-    NodeName::Named(city_name(zone).into())
-}
-
 pub struct ZoneClock {
     pub zone: Tz,
     pub time: LatestSourceValue<ZoneTimeSource>,
-    pub state: IndicatorState,
 }
 
-#[derive(Debug, Clone)]
-pub enum ZoneClockMessage {
-    Time(Result<ZoneTime, <ZoneTimeSource as Source>::SourceError>),
-    State(NodeStateMessage),
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum ZoneClockSection {
+    Reading,
 }
 
-impl From<NodeStateMessage> for ZoneClockMessage {
-    fn from(message: NodeStateMessage) -> Self {
-        ZoneClockMessage::State(message)
+pub fn zone_clock_indicator(
+    zone: Tz,
+) -> IndexedIndicator<ZoneClock, ZoneClockSection, (), ClockGroup> {
+    IndexedIndicator {
+        node: ZoneClock {
+            zone,
+            time: LatestSourceValue::default(),
+        },
+        sections: BTreeMap::from([(
+            ZoneClockSection::Reading,
+            SectionNode::<ZoneClock, ClockGroup>::listed(
+                ZoneTimeSource::NAME,
+                |node, _input, _config, _clock| {
+                    node.time.section(|reading| SectionBody::from(reading))
+                },
+            ),
+        )]),
+        press_states: PressStates::default(),
     }
 }
 
-impl ZoneClock {
-    fn value_view<'node>(&'node self, config: &'node Config) -> Element<'node, ZoneClockMessage> {
-        NodeValue::from(&self.time).view(config, |zone_time| {
+impl Display for ZoneClock {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(&city_name(self.zone))
+    }
+}
+
+impl IndicatorNode<ClockGroup> for ZoneClock {
+    fn icon<'node>(
+        &'node self,
+        _input: (),
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> Element<'node, ClockIndicatorMessage> {
+        IconGlyph::from(ZONE_TIME_GLYPH).view(config.theme.font.icon_size_px, text_color)
+    }
+
+    fn value<'node>(
+        &'node self,
+        _input: (),
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> ControlledValue<'node, ClockIndicatorMessage> {
+        ControlledValue::Uncontrolled(NodeValue::from(&self.time).view(config, |reading| {
             panel_figures(
                 &config.theme.font,
                 LocalizedTimeFormat::TimeOfDay
-                    .format_in_own_zone(&zone_time.there(), config.calendar.locale),
+                    .format_in_own_zone(&reading.there(), config.calendar.locale),
             )
             .into()
-        })
-    }
-}
-
-impl PanelNode for ZoneClock {
-    type Message = ZoneClockMessage;
-    type FromParent<'parent> = ();
-    type ParentState<'parent> = &'parent GroupState;
-
-    fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        placement: DrawPlacement,
-        _from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, ZoneClockMessage> {
-        fn icon_view<'node>(config: &Config) -> Element<'node, ZoneClockMessage> {
-            IconGlyph::from(ZONE_TIME_GLYPH).view(config.theme.font.icon_size_px, text_color)
-        }
-
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| icon_view(config))
-                    .value(self.value_view(config))
-                    .toggles(self.state.toggles(config)),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(icon_view(config))
-                .value(self.value_view(config))
-                .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => self.value_view(config),
-        }
+        }))
     }
 
     fn update(
         &mut self,
-        message: ZoneClockMessage,
+        message: ClockIndicatorMessage,
+        _input: (),
+        _state: &mut ChildState,
         _config: &Config,
         clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<ZoneClockMessage> {
-        match message {
-            ZoneClockMessage::Time(delivery) => {
-                self.time.receive(delivery, clock);
-                NodeAction::None
-            }
-            ZoneClockMessage::State(message) => self.state.update(message, parent_state),
+    ) -> NodeAction<ChildEvent<ClockIndicatorMessage>> {
+        if let ClockIndicatorMessage::ZoneTime(delivery) = message {
+            self.time.receive(delivery, clock);
         }
-    }
-}
-
-impl CardedNode for ZoneClock {
-    fn name(&self) -> NodeName {
-        zone_clock_name(self.zone)
+        NodeAction::None
     }
 
-    fn hover_card<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        let sections = self.time.section(|snapshot| SectionBody::from(snapshot));
-        self.gestures(config, from_parent).hover_card([sections])
+    fn subscription(
+        &self,
+        _input: (),
+        liveness: Liveness,
+        _config: &Config,
+    ) -> Subscription<ClockIndicatorMessage> {
+        match liveness {
+            Liveness::Closed => Subscription::none(),
+            Liveness::Open | Liveness::Shown => {
+                source_subscription(ZoneTimeSource { zone: self.zone })
+                    .map(ClockIndicatorMessage::ZoneTime)
+            }
+        }
     }
 }

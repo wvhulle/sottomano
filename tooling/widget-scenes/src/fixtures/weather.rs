@@ -2,9 +2,13 @@ use std::iter;
 
 use chrono::{DurationRound, TimeDelta};
 use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
-use sottomano_panel_nodes::group_menus::group_menu_state::GroupMenuTopic;
+use sottomano_panel_nodes::{
+    group_indicators::node_tree::{ChildEvent, KeyedChildEvent},
+    group_menus::group_menu_state::GroupMenuTopic,
+};
 use sottomano_surfaces::{
     background_runtime::clock::Clock, indicator_group_key::IndicatorGroupFamily,
+    indicator_keys::weather_indicators::WeatherIndicatorKey,
 };
 use sottomano_system_readings::weather::{
     buienradar_rain::precipitation::millimeter_per_hour,
@@ -20,10 +24,7 @@ use sottomano_top_center_zone::{
     TopCenterMessage,
     agenda_menu::{
         menu_routing::AgendaMenuMessage,
-        weather_group::{
-            WeatherMessage, rain::rain_outlook::RainOutlookMessage,
-            temperature::OutsideTemperatureMessage, wind::WindForceMessage,
-        },
+        weather_group::{WeatherIndicatorMessage, WeatherMessage},
     },
 };
 use uom::si::{
@@ -142,19 +143,31 @@ fn pollen_counts() -> Pollen {
     }
 }
 
+fn indicator_reading(key: WeatherIndicatorKey, message: WeatherIndicatorMessage) -> WeatherMessage {
+    WeatherMessage::Indicator(KeyedChildEvent {
+        key,
+        event: ChildEvent::Node(message),
+    })
+}
+
 fn fixture_messages(clock: Clock) -> [WeatherMessage; 4] {
     [
-        WeatherMessage::WindForce(WindForceMessage::Wind(Ok(Wind {
-            speed: Velocity::new::<kilometer_per_hour>(18.0),
-            gusts: Velocity::new::<kilometer_per_hour>(31.0),
-            direction: Angle::new::<degree>(320.0),
-        }))),
-        WeatherMessage::RainOutlook(RainOutlookMessage::PrecipitationModel(Ok(
-            precipitation_model(clock),
-        ))),
+        indicator_reading(
+            WeatherIndicatorKey::WindForce,
+            WeatherIndicatorMessage::Wind(Ok(Wind {
+                speed: Velocity::new::<kilometer_per_hour>(18.0),
+                gusts: Velocity::new::<kilometer_per_hour>(31.0),
+                direction: Angle::new::<degree>(320.0),
+            })),
+        ),
+        indicator_reading(
+            WeatherIndicatorKey::RainOutlook,
+            WeatherIndicatorMessage::PrecipitationModel(Ok(precipitation_model(clock))),
+        ),
         WeatherMessage::Pollen(Ok(pollen_counts())),
-        WeatherMessage::OutsideTemperature(OutsideTemperatureMessage::Temperature(Ok(
-            Temperature {
+        indicator_reading(
+            WeatherIndicatorKey::OutsideTemperature,
+            WeatherIndicatorMessage::Temperature(Ok(Temperature {
                 condition: SkyCondition::Recognized(WeatherCondition::PartlyCloudy),
                 daylight: Daylight::Day,
                 temp: celsius(18.0),
@@ -185,7 +198,7 @@ fn fixture_messages(clock: Clock) -> [WeatherMessage; 4] {
                         hourly(3, 14.0, WeatherCondition::Clear, Daylight::Day, clock),
                     ],
                 },
-            },
-        ))),
+            })),
+        ),
     ]
 }

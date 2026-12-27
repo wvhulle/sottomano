@@ -149,6 +149,23 @@ where
         })
     }
 
+    pub fn child_state_changed(
+        &mut self,
+        key: Group::ChildKey,
+        message: NodeStateMessage,
+        group_state: &GroupState,
+    ) -> NodeAction<Group::Message> {
+        let Some(entry) = self.entries.get_mut(&key) else {
+            return NodeAction::None;
+        };
+        entry.state.update(message, group_state).map(move |event| {
+            Group::Message::from(KeyedChildEvent {
+                key: key.clone(),
+                event,
+            })
+        })
+    }
+
     pub fn state_changed(
         &mut self,
         message: NodeStateMessage,

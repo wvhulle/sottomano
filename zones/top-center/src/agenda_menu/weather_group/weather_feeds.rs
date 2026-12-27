@@ -1,8 +1,9 @@
 use iced::Subscription;
-use sottomano_panel_nodes::group_indicators::node_tree::Liveness;
+use sottomano_panel_nodes::group_indicators::node_tree::{ChildEvent, KeyedChildEvent, Liveness};
 use sottomano_surfaces::{
     background_runtime::background_work::source_subscription,
     hover_cards::latest_source_value::LatestSourceValue,
+    indicator_keys::weather_indicators::WeatherIndicatorKey,
 };
 use sottomano_system_readings::weather::{
     buienradar_rain::RainSource,
@@ -13,10 +14,17 @@ use sottomano_system_readings::weather::{
     situo_location_fix::{ForecastGrid, LocationUpdateSource},
 };
 
-use super::{
-    WeatherGroup, WeatherMessage, rain::rain_outlook::RainOutlookMessage,
-    temperature::OutsideTemperatureMessage, wind::WindForceMessage,
-};
+use super::{WeatherGroup, WeatherIndicatorMessage, WeatherMessage};
+
+fn indicator_delivery(
+    key: WeatherIndicatorKey,
+    message: WeatherIndicatorMessage,
+) -> WeatherMessage {
+    WeatherMessage::Indicator(KeyedChildEvent {
+        key,
+        event: ChildEvent::Node(message),
+    })
+}
 
 fn while_live(
     liveness: Liveness,
@@ -29,7 +37,7 @@ fn while_live(
 }
 
 impl WeatherGroup {
-    pub(super) fn feeds(
+    pub fn subscription(
         &self,
         location: &LatestSourceValue<LocationUpdateSource>,
     ) -> Subscription<WeatherMessage> {
@@ -38,19 +46,26 @@ impl WeatherGroup {
         };
         let open_meteo = ForecastGrid::OpenMeteo.snapped(here.fix.position);
         let buienradar = ForecastGrid::Buienradar.snapped(here.fix.position);
-        let pollen_liveness = self
-            .allergen_levels
-            .levels
-            .iter()
-            .map(|allergen_level| allergen_level.state.liveness(&self.state))
-            .chain([
-                self.pollen_source.state.liveness(&self.state),
-                self.state.liveness(),
-            ])
-            .find(|liveness| *liveness != Liveness::Closed)
-            .unwrap_or(Liveness::Closed);
+        let live = |key| self.indicators.liveness_among([key], &self.state);
+        let shows_pollen = |key: &WeatherIndicatorKey| match key {
+            WeatherIndicatorKey::Allergen(_) | WeatherIndicatorKey::PollenSource => true,
+            WeatherIndicatorKey::WeatherLocation
+            | WeatherIndicatorKey::OutsideTemperature
+            | WeatherIndicatorKey::RainOutlook
+            | WeatherIndicatorKey::WindForce => false,
+        };
+        let pollen_keys = self
+            .indicators
+            .entries
+            .keys()
+            .filter(|key| shows_pollen(key))
+            .cloned();
+        let pollen_liveness = match self.indicators.liveness_among(pollen_keys, &self.state) {
+            Liveness::Closed => self.state.liveness(),
+            open => open,
+        };
         Subscription::batch([
-            while_live(self.outside_temperature.state.liveness(&self.state), || {
+            while_live(live(WeatherIndicatorKey::OutsideTemperature), || {
                 self.system_bus
                     .subscription(|bus| {
                         source_subscription(OutdoorTemperatureSource {
@@ -59,12 +74,13 @@ impl WeatherGroup {
                         })
                     })
                     .map(|delivery| {
-                        WeatherMessage::OutsideTemperature(OutsideTemperatureMessage::Temperature(
-                            delivery,
-                        ))
+                        indicator_delivery(
+                            WeatherIndicatorKey::OutsideTemperature,
+                            WeatherIndicatorMessage::Temperature(delivery),
+                        )
                     })
             }),
-            while_live(self.rain_outlook.state.liveness(&self.state), || {
+            while_live(live(WeatherIndicatorKey::RainOutlook), || {
                 Subscription::batch([
                     self.system_bus
                         .subscription(|bus| {
@@ -74,7 +90,10 @@ impl WeatherGroup {
                             })
                         })
                         .map(|delivery| {
-                            WeatherMessage::RainOutlook(RainOutlookMessage::Rain(delivery))
+                            indicator_delivery(
+                                WeatherIndicatorKey::RainOutlook,
+                                WeatherIndicatorMessage::Rain(delivery),
+                            )
                         }),
                     self.system_bus
                         .subscription(|bus| {
@@ -84,13 +103,14 @@ impl WeatherGroup {
                             })
                         })
                         .map(|delivery| {
-                            WeatherMessage::RainOutlook(RainOutlookMessage::PrecipitationModel(
-                                delivery,
-                            ))
+                            indicator_delivery(
+                                WeatherIndicatorKey::RainOutlook,
+                                WeatherIndicatorMessage::PrecipitationModel(delivery),
+                            )
                         }),
                 ])
             }),
-            while_live(self.wind_force.state.liveness(&self.state), || {
+            while_live(live(WeatherIndicatorKey::WindForce), || {
                 self.system_bus
                     .subscription(|bus| {
                         source_subscription(WindSource {
@@ -98,7 +118,12 @@ impl WeatherGroup {
                             geo_coordinates: open_meteo,
                         })
                     })
-                    .map(|delivery| WeatherMessage::WindForce(WindForceMessage::Wind(delivery)))
+                    .map(|delivery| {
+                        indicator_delivery(
+                            WeatherIndicatorKey::WindForce,
+                            WeatherIndicatorMessage::Wind(delivery),
+                        )
+                    })
             }),
             while_live(pollen_liveness, || {
                 self.system_bus

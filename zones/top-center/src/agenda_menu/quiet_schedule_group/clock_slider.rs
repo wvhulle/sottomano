@@ -1,33 +1,47 @@
-use std::rc::Rc;
+use std::{
+    collections::BTreeMap,
+    fmt::{self, Display, Formatter},
+    ops::{Index, IndexMut, RangeInclusive},
+    rc::Rc,
+};
 
 use chrono::{NaiveTime, TimeDelta, Timelike};
-use corredo::{
-    popovers::{MenuRow, MenuRowContent},
-    press_actions::MouseGesture,
-};
-use iced::{Element, widget::Space};
+use corredo::{popovers::ControlledValue, press_actions::MouseGesture};
+use iced::Element;
 use sottomano_panel_nodes::{
     group_indicators::{
         node_tree::{
-            CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction,
-            NodeGesture, NodeGestures, NodeStateMessage, PanelItem, PanelNode,
+            GestureResponse, IndexedIndicator, IndicatorNode, IndicatorState, PressStates,
+            SectionNode,
+            press_states::{PressNode, PressOffer},
         },
-        slider_control::{ControlMessage, SliderControl, SliderShownIndicator},
+        slider_control::{
+            ControlMessage, SLIDER_READOUT_TITLE, SliderControl, SliderShownIndicator,
+        },
     },
-    idle_chain::idle_notify_ladder::{IdleTimeout, position, timeout_at},
+    idle_chain::idle_notify_ladder::{IdleTimeout, MAX_POSITION, position, timeout_at},
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    glyph_icons::weather_icons::WeatherIcon,
-    hover_cards::hover_card_body::shown_hover_card::HoverCard,
-    indicator_group_key::NodeName,
-    shell_theme::{engaged_looks::status_glyph, menu_row_metrics::menu_metrics},
+    glyph_icons::{
+        phosphor::{Phosphor, Weight},
+        weather_icons::WeatherIcon,
+    },
+    localized_text::localized_durations::duration_text,
+    shell_theme::engaged_looks::status_glyph,
 };
 use sottomano_toml_config::Config;
 
-use super::{CLOCK_MINUTES, CLOCK_STEP_MINUTES, sqlite_quiet_hours::ScreenOffWhileQuiet};
+use super::{
+    QuietIndicatorMessage, QuietScheduleGroup, QuietScheduleInput,
+    sqlite_quiet_hours::ScreenOffWhileQuiet,
+};
 
-pub(super) fn new_clock_slider(name: &'static str, icon: WeatherIcon) -> SliderControl {
+const MINUTES_PER_DAY: f32 = 24.0 * 60.0;
+const CLOCK_STEP_MINUTES: f32 = 15.0;
+const CLOCK_MINUTES: RangeInclusive<f32> = 0.0..=(MINUTES_PER_DAY - CLOCK_STEP_MINUTES);
+
+fn new_clock_slider(name: &'static str, icon: WeatherIcon) -> SliderControl {
     SliderControl::new(name, CLOCK_MINUTES, icon)
         .scroll_step(CLOCK_STEP_MINUTES)
         .slider_step(CLOCK_STEP_MINUTES)
@@ -45,7 +59,7 @@ pub(super) fn clock_at(minutes: f32) -> NaiveTime {
     NaiveTime::MIN + TimeDelta::minutes(minutes.round().max(0.0) as i64)
 }
 
-pub(super) fn clock_text(time: NaiveTime) -> String {
+fn clock_text(time: NaiveTime) -> String {
     time.format("%H:%M").to_string()
 }
 
@@ -63,129 +77,174 @@ pub(super) fn screen_off_position(screen_off: ScreenOffWhileQuiet) -> f32 {
     }
 }
 
-pub struct ScheduleSlider {
-    pub slider: SliderControl,
-    pub state: IndicatorState,
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum QuietSlider {
+    Start,
+    End,
+    ScreenOff,
 }
 
-#[derive(Debug, Clone)]
-pub enum ScheduleSliderMessage {
-    Control(ControlMessage),
-    State(NodeStateMessage),
-}
-
-impl From<NodeStateMessage> for ScheduleSliderMessage {
-    fn from(message: NodeStateMessage) -> Self {
-        ScheduleSliderMessage::State(message)
+impl QuietSlider {
+    const fn title(self) -> &'static str {
+        match self {
+            QuietSlider::Start => "Quiet from",
+            QuietSlider::End => "Quiet until",
+            QuietSlider::ScreenOff => "Screen off while quiet",
+        }
     }
+}
+
+pub struct QuietSliders {
+    pub quiet_from: SliderControl,
+    pub quiet_until: SliderControl,
+    pub screen_off: SliderControl,
+}
+
+impl Default for QuietSliders {
+    fn default() -> Self {
+        Self {
+            quiet_from: new_clock_slider(QuietSlider::Start.title(), WeatherIcon::Sunset),
+            quiet_until: new_clock_slider(QuietSlider::End.title(), WeatherIcon::Sunrise),
+            screen_off: SliderControl::new(
+                QuietSlider::ScreenOff.title(),
+                0.0..=MAX_POSITION,
+                Phosphor::Monitor(Weight::Regular),
+            )
+            .readout(|value, locale| match timeout_at(value) {
+                IdleTimeout::After(offset) => format!("+{}", duration_text(offset, locale)),
+                IdleTimeout::Never => "∞".to_owned(),
+            })
+            .label(|value, locale| match timeout_at(value) {
+                IdleTimeout::After(offset) => Some(format!("+{}", duration_text(offset, locale))),
+                IdleTimeout::Never => None,
+            }),
+        }
+    }
+}
+
+impl Index<QuietSlider> for QuietSliders {
+    type Output = SliderControl;
+
+    fn index(&self, slider: QuietSlider) -> &SliderControl {
+        match slider {
+            QuietSlider::Start => &self.quiet_from,
+            QuietSlider::End => &self.quiet_until,
+            QuietSlider::ScreenOff => &self.screen_off,
+        }
+    }
+}
+
+impl IndexMut<QuietSlider> for QuietSliders {
+    fn index_mut(&mut self, slider: QuietSlider) -> &mut SliderControl {
+        match slider {
+            QuietSlider::Start => &mut self.quiet_from,
+            QuietSlider::End => &mut self.quiet_until,
+            QuietSlider::ScreenOff => &mut self.screen_off,
+        }
+    }
+}
+
+pub struct ScheduleSlider {
+    pub slider: QuietSlider,
 }
 
 impl ScheduleSlider {
-    fn icon_view<'node>(&self, config: &Config) -> Element<'node, ScheduleSliderMessage> {
+    fn changed(&self) -> impl Fn(ControlMessage) -> QuietIndicatorMessage + 'static {
+        let slider = self.slider;
+        move |control| QuietIndicatorMessage::SliderChanged { slider, control }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum ScheduleSliderSection {
+    Readout,
+}
+
+pub fn schedule_slider_indicator(
+    slider: QuietSlider,
+) -> IndexedIndicator<ScheduleSlider, ScheduleSliderSection, (), QuietScheduleGroup> {
+    IndexedIndicator {
+        node: ScheduleSlider { slider },
+        sections: BTreeMap::from([(
+            ScheduleSliderSection::Readout,
+            SectionNode::<ScheduleSlider, QuietScheduleGroup>::listed(
+                SLIDER_READOUT_TITLE,
+                |node, input, config, clock| {
+                    input.sliders[node.slider].readout_section(config, clock)
+                },
+            ),
+        )]),
+        press_states: PressStates {
+            current: |_node, _input| PressOffer::Offered(()),
+            presses: BTreeMap::from([(
+                (),
+                vec![PressNode {
+                    gesture: MouseGesture::Scroll,
+                    does: "change the value",
+                    respond: |node: &ScheduleSlider, (), _input, _config| {
+                        let changed = node.changed();
+                        GestureResponse::Scrolls(Rc::new(move |delta| {
+                            changed(ControlMessage::Scroll(delta))
+                        }))
+                    },
+                }],
+            )]),
+        },
+    }
+}
+
+impl Display for ScheduleSlider {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(self.slider.title())
+    }
+}
+
+impl IndicatorNode<QuietScheduleGroup> for ScheduleSlider {
+    fn icon<'node>(
+        &'node self,
+        input: QuietScheduleInput<'node>,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> Element<'node, QuietIndicatorMessage> {
+        let slider = &input.sliders[self.slider];
         status_glyph(
-            self.slider.effective_icon(),
-            self.slider.shown_status_look(config),
+            slider.effective_icon(),
+            slider.shown_status_look(config),
             config.theme.font.icon_size_px,
         )
     }
-}
 
-impl PanelNode for ScheduleSlider {
-    type Message = ScheduleSliderMessage;
-    type FromParent<'parent> = ();
-    type ParentState<'parent> = &'parent GroupState;
-
-    fn view<'node>(
+    fn value<'node>(
         &'node self,
+        input: QuietScheduleInput<'node>,
+        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
-        placement: DrawPlacement,
-        _from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, ScheduleSliderMessage> {
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => self
-                .gestures(config, ())
-                .menu_row(MenuRow::new(
-                    MenuRowContent::new(self.name().to_string())
-                        .icon(move |_engagement| self.icon_view(config))
-                        .value(
-                            self.slider
-                                .menu_view(config)
-                                .map(ScheduleSliderMessage::Control),
-                        )
-                        .toggles(self.state.toggles(config)),
-                ))
-                .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(
-                self.slider
-                    .view(
-                        config,
-                        SliderShownIndicator {
-                            face: self.slider.indicator_face(config),
-                            readout: self.slider.indicator_readout(config.calendar.locale),
-                        },
-                    )
-                    .map(ScheduleSliderMessage::Control),
+    ) -> ControlledValue<'node, QuietIndicatorMessage> {
+        ControlledValue::Uncontrolled(
+            input.sliders[self.slider]
+                .menu_view(config)
+                .map(self.changed()),
+        )
+    }
+
+    fn pinned_view<'node>(
+        &'node self,
+        input: QuietScheduleInput<'node>,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> Element<'node, QuietIndicatorMessage> {
+        let slider = &input.sliders[self.slider];
+        slider
+            .view(
+                config,
+                SliderShownIndicator {
+                    face: slider.indicator_face(config),
+                    readout: slider.indicator_readout(config.calendar.locale),
+                },
             )
-            .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => Space::new().into(),
-        }
-    }
-
-    fn gestures<'node>(
-        &'node self,
-        _config: &'node Config,
-        _from_parent: Self::FromParent<'node>,
-    ) -> NodeGestures<'node, ScheduleSliderMessage> {
-        NodeGestures {
-            gestures: self
-                .slider
-                .expanding_slider
-                .press_actions()
-                .into_iter()
-                .filter(|press_action| press_action.gesture == MouseGesture::Scroll)
-                .map(|press_action| NodeGesture {
-                    gesture: press_action.gesture,
-                    does: press_action.does,
-                    response: GestureResponse::Scrolls(Rc::new(|delta| {
-                        ScheduleSliderMessage::Control(ControlMessage::Scroll(delta))
-                    })),
-                })
-                .collect(),
-        }
-    }
-
-    fn update(
-        &mut self,
-        message: ScheduleSliderMessage,
-        _config: &Config,
-        _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<ScheduleSliderMessage> {
-        match message {
-            ScheduleSliderMessage::Control(control) => {
-                self.slider.update(control);
-                NodeAction::None
-            }
-            ScheduleSliderMessage::State(message) => self.state.update(message, parent_state),
-        }
-    }
-}
-
-impl CardedNode for ScheduleSlider {
-    fn name(&self) -> NodeName {
-        NodeName::Named(self.slider.name.clone())
-    }
-
-    fn hover_card<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        self.gestures(config, from_parent)
-            .hover_card(self.slider.readout_hover_card(config, clock))
+            .map(self.changed())
     }
 }

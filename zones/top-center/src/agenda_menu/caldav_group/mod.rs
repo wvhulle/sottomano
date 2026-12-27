@@ -1,28 +1,21 @@
-use sottomano_panel_nodes::group_indicators::node_tree::{BusLink, CardedNode};
-use sottomano_surfaces::{
-    background_runtime::background_work::source_subscription,
-    hover_cards::hover_card_body::shown_hover_card::HoverCard,
+use std::{
+    convert::Infallible,
+    fmt::{self, Display, Formatter},
+    ops::Index,
 };
-use sottomano_system_readings::{
-    caldav_tasks_events::{
-        caldav_open_tasks::OpenTaskListSource, caldav_upcoming_events::UpcomingEventListSource,
-    },
-    system_protocol_clients::dbus_desktop_buses::SystemBus,
-};
-pub mod open_tasks;
-pub mod upcoming_events;
 
 use corredo::{
-    popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowLayout},
+    popovers::{MenuItem, MenuRowLayout},
     theming::text_color,
 };
-use iced::{Alignment, Element, Subscription, widget::row};
+use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction, NodeStateMessage, PanelItem,
-    PanelNode, PinState, Presence,
+    BusLink, CardOffer, ChildEntry, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
+    HeadlineValue, KeyedChildEvent, Liveness, NodeAction, NodeStateMessage, Presence,
+    panel_node::PanelNode,
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
+    background_runtime::{background_work::source_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
@@ -30,35 +23,58 @@ use sottomano_surfaces::{
     },
     hover_cards::latest_source_value::LatestSourceValue,
     indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
-    shell_theme::menu_row_metrics::menu_metrics,
+    indicator_keys::caldav_indicators::CaldavIndicatorKey,
 };
 use sottomano_system_readings::{
     Source,
-    caldav_tasks_events::{caldav_agenda::CaldavAccount, caldav_server_provider::CaldavProvider},
+    caldav_tasks_events::{
+        caldav_agenda::CaldavAccount,
+        caldav_open_tasks::{OpenTaskList, OpenTaskListSource},
+        caldav_server_provider::CaldavProvider,
+        caldav_upcoming_events::{UpcomingEventList, UpcomingEventListSource},
+    },
+    system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
 use sottomano_toml_config::{
     Config, SecretPaths, panel_menus::agenda_menu::caldav_account::CaldavAccountConfig,
     secrets::StoredSecret,
 };
 
-use self::{
-    open_tasks::{OpenTasks, OpenTasksMessage},
-    upcoming_events::{UpcomingEvents, UpcomingEventsMessage},
-};
+use self::{open_tasks::open_tasks_indicator, upcoming_events::upcoming_events_indicator};
+
+mod open_tasks;
+pub mod upcoming_events;
 
 pub struct CaldavGroup {
     pub password: StoredSecret,
-    pub upcoming_events: UpcomingEvents,
-    pub open_tasks: OpenTasks,
+    pub events: LatestSourceValue<UpcomingEventListSource>,
+    pub tasks: LatestSourceValue<OpenTaskListSource>,
+    pub indicators: ChildNodes<CaldavGroup>,
     pub state: GroupState,
     pub system_bus: BusLink<SystemBus>,
 }
 
+#[derive(Clone, Copy)]
+pub struct CaldavInput<'parent> {
+    pub events: &'parent LatestSourceValue<UpcomingEventListSource>,
+    pub tasks: &'parent LatestSourceValue<OpenTaskListSource>,
+    pub configured: Presence,
+}
+
 #[derive(Debug, Clone)]
 pub enum CaldavMessage {
-    UpcomingEvents(UpcomingEventsMessage),
-    OpenTasks(OpenTasksMessage),
+    UpcomingEvents(
+        Box<Result<UpcomingEventList, <UpcomingEventListSource as Source>::SourceError>>,
+    ),
+    OpenTasks(Box<Result<OpenTaskList, <OpenTaskListSource as Source>::SourceError>>),
+    Indicator(KeyedChildEvent<CaldavIndicatorKey, Infallible>),
     State(NodeStateMessage),
+}
+
+impl From<KeyedChildEvent<CaldavIndicatorKey, Infallible>> for CaldavMessage {
+    fn from(event: KeyedChildEvent<CaldavIndicatorKey, Infallible>) -> Self {
+        CaldavMessage::Indicator(event)
+    }
 }
 
 impl From<NodeStateMessage> for CaldavMessage {
@@ -67,22 +83,48 @@ impl From<NodeStateMessage> for CaldavMessage {
     }
 }
 
+impl Index<CaldavIndicatorKey> for CaldavGroup {
+    type Output = ChildEntry<CaldavGroup>;
+
+    fn index(&self, key: CaldavIndicatorKey) -> &Self::Output {
+        &self.indicators[key]
+    }
+}
+
+impl PanelNode for CaldavGroup {
+    type ChildKey = CaldavIndicatorKey;
+    type Child = ChildEntry<CaldavGroup>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = CaldavInput<'parent>;
+    type Message = CaldavMessage;
+}
+
+impl Display for CaldavGroup {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(IndicatorGroupFamily::Caldav.title())
+    }
+}
+
 impl CaldavGroup {
     #[must_use]
     pub fn new(secrets: &SecretPaths) -> Self {
         let state = GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::Caldav));
-        let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
         Self {
             system_bus: BusLink::Connecting,
             password: secrets.caldav_password.clone(),
-            upcoming_events: UpcomingEvents {
-                events: LatestSourceValue::keyed_by_secret(&secrets.caldav_password),
-                state: row_state(UpcomingEventListSource::NAME),
-            },
-            open_tasks: OpenTasks {
-                tasks: LatestSourceValue::keyed_by_secret(&secrets.caldav_password),
-                state: row_state(OpenTaskListSource::NAME),
-            },
+            events: LatestSourceValue::keyed_by_secret(&secrets.caldav_password),
+            tasks: LatestSourceValue::keyed_by_secret(&secrets.caldav_password),
+            indicators: ChildNodes::default()
+                .quiet(
+                    &state,
+                    CaldavIndicatorKey::UpcomingEvents,
+                    upcoming_events_indicator(),
+                )
+                .quiet(
+                    &state,
+                    CaldavIndicatorKey::OpenTasks,
+                    open_tasks_indicator(),
+                ),
             state,
         }
     }
@@ -108,27 +150,28 @@ impl CaldavGroup {
         }
     }
 
-    fn icon_view<'node>(&self, config: &Config) -> Element<'node, CaldavMessage> {
+    fn input(&self, config: &Config) -> CaldavInput<'_> {
+        CaldavInput {
+            events: &self.events,
+            tasks: &self.tasks,
+            configured: self.configured(config),
+        }
+    }
+
+    fn provider_glyph(&self) -> IconGlyph {
         let provider = self
-            .upcoming_events
             .events
             .get()
             .map(|upcoming_events| &upcoming_events.provider)
-            .or_else(|| {
-                self.open_tasks
-                    .tasks
-                    .get()
-                    .map(|open_tasks| &open_tasks.provider)
-            });
-        let glyph: IconGlyph = match provider {
+            .or_else(|| self.tasks.get().map(|open_tasks| &open_tasks.provider));
+        match provider {
             Some(CaldavProvider::Nextcloud(_)) => SimpleIcon::Nextcloud.into(),
             Some(CaldavProvider::Icloud) => SimpleIcon::iCloud.into(),
             Some(CaldavProvider::GoogleCalendar) => SimpleIcon::GoogleCalendar.into(),
             Some(CaldavProvider::Zoho) => SimpleIcon::Zoho.into(),
             Some(CaldavProvider::MailboxOrg) => SimpleIcon::mailbox.into(),
             Some(CaldavProvider::Unrecognised) | None => Phosphor::Notebook(Weight::Regular).into(),
-        };
-        glyph.view(config.theme.font.icon_size_px, text_color)
+        }
     }
 
     #[must_use]
@@ -138,208 +181,125 @@ impl CaldavGroup {
         clock: Clock,
         layout: MenuRowLayout,
     ) -> Vec<MenuItem<'node, CaldavMessage>> {
-        let place = DrawPlacement::IndicatorRow(layout);
-        let configured = self.configured(config);
-        [
-            (self.upcoming_events.presence(configured) == Presence::Listed).then(|| {
-                self.upcoming_events.state.menu_item(
-                    self.upcoming_events
-                        .view(config, clock, place, (), &self.state)
-                        .map(CaldavMessage::UpcomingEvents),
-                    &self.state,
-                )
-            }),
-            (self.open_tasks.presence(configured) == Presence::Listed).then(|| {
-                self.open_tasks.state.menu_item(
-                    self.open_tasks
-                        .view(config, clock, place, (), &self.state)
-                        .map(CaldavMessage::OpenTasks),
-                    &self.state,
-                )
-            }),
-        ]
-        .into_iter()
-        .flatten()
-        .collect()
+        self.indicators
+            .menu_rows(self.input(config), &self.state, config, clock, layout)
     }
 
-    fn forward_to_rows(
-        &mut self,
-        message: &NodeStateMessage,
-        config: &Config,
-        clock: Clock,
-    ) -> NodeAction<CaldavMessage> {
-        NodeAction::Batch(vec![
-            self.upcoming_events
-                .update(
-                    UpcomingEventsMessage::State(message.clone()),
-                    config,
-                    clock,
-                    &self.state,
-                )
-                .map(CaldavMessage::UpcomingEvents),
-            self.open_tasks
-                .update(
-                    OpenTasksMessage::State(message.clone()),
-                    config,
-                    clock,
-                    &self.state,
-                )
-                .map(CaldavMessage::OpenTasks),
-        ])
-    }
-}
-
-impl PanelNode for CaldavGroup {
-    type Message = CaldavMessage;
-    type FromParent<'parent> = ();
-    type ParentState<'parent> = ();
-
-    fn view<'node>(
+    #[must_use]
+    pub fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
         placement: DrawPlacement,
-        _from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, CaldavMessage> {
-        match placement {
-            DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config))
-                    .toggles(self.state.toggles(config, [])),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::Handle(_) => self.icon_view(config),
-            DrawPlacement::PanelItem => row((self.state.pin == PinState::Pinned)
-                .then(|| PanelItem::new(self.icon_view(config)).group_view(&self.state, config))
-                .into_iter()
-                .chain(
-                    [
-                        (self.upcoming_events.state.effective_pin(&self.state) == PinState::Pinned
-                            && self.upcoming_events.presence(self.configured(config))
-                                == Presence::Listed)
-                            .then(|| {
-                                self.upcoming_events
-                                    .view(config, clock, DrawPlacement::PanelItem, (), &self.state)
-                                    .map(CaldavMessage::UpcomingEvents)
-                            }),
-                        (self.open_tasks.state.effective_pin(&self.state) == PinState::Pinned
-                            && self.open_tasks.presence(self.configured(config))
-                                == Presence::Listed)
-                            .then(|| {
-                                self.open_tasks
-                                    .view(config, clock, DrawPlacement::PanelItem, (), &self.state)
-                                    .map(CaldavMessage::OpenTasks)
-                            }),
-                    ]
-                    .into_iter()
-                    .flatten(),
-                ))
-            .align_y(Alignment::Center)
-            .into(),
-        }
+        let input = self.input(config);
+        let icon = self
+            .provider_glyph()
+            .view(config.theme.font.icon_size_px, text_color);
+        self.indicators.group_view(
+            GroupHeadline {
+                title: self.to_string(),
+                icon,
+                value: HeadlineValue::Absent,
+            },
+            input,
+            &self.state,
+            config,
+            clock,
+            placement,
+        )
     }
 
-    fn update(
+    #[must_use]
+    pub fn card(&self, row: &NodeName, config: &Config, clock: Clock) -> CardOffer {
+        self.indicators
+            .named_card(row, self.input(config), config, clock)
+    }
+
+    pub fn update(
         &mut self,
         message: CaldavMessage,
         config: &Config,
         clock: Clock,
-        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<CaldavMessage> {
         match message {
-            CaldavMessage::UpcomingEvents(message) => self
-                .upcoming_events
-                .update(message, config, clock, &self.state)
-                .map(CaldavMessage::UpcomingEvents),
-            CaldavMessage::OpenTasks(message) => self
-                .open_tasks
-                .update(message, config, clock, &self.state)
-                .map(CaldavMessage::OpenTasks),
-            CaldavMessage::State(
-                message
-                @ (NodeStateMessage::Restore(_) | NodeStateMessage::BusConnectionChanged(_)),
-            ) => {
-                self.system_bus.adopt(&message);
-
-                let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![
-                    restored,
-                    self.forward_to_rows(&message, config, clock),
-                ])
+            CaldavMessage::UpcomingEvents(delivery) => {
+                self.events.receive(*delivery, clock);
+                let configured = self.configured(config);
+                let input = CaldavInput {
+                    events: &self.events,
+                    tasks: &self.tasks,
+                    configured,
+                };
+                self.indicators.reading_changed(
+                    CaldavIndicatorKey::UpcomingEvents,
+                    input,
+                    config,
+                    clock,
+                )
+            }
+            CaldavMessage::OpenTasks(delivery) => {
+                self.tasks.receive(*delivery, clock);
+                let configured = self.configured(config);
+                let input = CaldavInput {
+                    events: &self.events,
+                    tasks: &self.tasks,
+                    configured,
+                };
+                self.indicators
+                    .reading_changed(CaldavIndicatorKey::OpenTasks, input, config, clock)
+            }
+            CaldavMessage::Indicator(KeyedChildEvent { key, event }) => {
+                let configured = self.configured(config);
+                let input = CaldavInput {
+                    events: &self.events,
+                    tasks: &self.tasks,
+                    configured,
+                };
+                self.indicators
+                    .update(key, event, input, &self.state, config, clock)
             }
             CaldavMessage::State(message) => {
                 self.system_bus.adopt(&message);
-
-                let changed = self.state.update(message);
-                NodeAction::Batch(vec![
-                    changed,
-                    self.forward_to_rows(&NodeStateMessage::GroupChanged, config, clock),
-                ])
+                self.indicators.state_changed(message, &mut self.state)
             }
         }
     }
 
-    fn subscription(
-        &self,
-        config: &Config,
-        _parent_state: Self::ParentState<'_>,
-    ) -> Subscription<CaldavMessage> {
+    pub fn subscription(&self, config: &Config) -> Subscription<CaldavMessage> {
         let Some(account) = self.account(&config.panel_menus.agenda.caldav) else {
             return Subscription::none();
         };
-        let events_feed = match self.upcoming_events.state.liveness(&self.state) {
+        let events_feed = match self
+            .indicators
+            .liveness_among([CaldavIndicatorKey::UpcomingEvents], &self.state)
+        {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Shown => self
                 .system_bus
-                .subscription(|bus| {
+                .subscription(|system_bus| {
                     source_subscription(UpcomingEventListSource {
-                        system_bus: bus,
+                        system_bus,
                         caldav_account: account.clone(),
                     })
                 })
-                .map(|delivery| {
-                    CaldavMessage::UpcomingEvents(UpcomingEventsMessage::Events(Box::new(delivery)))
-                }),
+                .map(|delivery| CaldavMessage::UpcomingEvents(Box::new(delivery))),
         };
-        let tasks_feed = match self.open_tasks.state.liveness(&self.state) {
+        let tasks_feed = match self
+            .indicators
+            .liveness_among([CaldavIndicatorKey::OpenTasks], &self.state)
+        {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Shown => self
                 .system_bus
-                .subscription(|bus| {
+                .subscription(|system_bus| {
                     source_subscription(OpenTaskListSource {
-                        system_bus: bus,
+                        system_bus,
                         caldav_account: account,
                     })
                 })
-                .map(|delivery| {
-                    CaldavMessage::OpenTasks(OpenTasksMessage::Tasks(Box::new(delivery)))
-                }),
+                .map(|delivery| CaldavMessage::OpenTasks(Box::new(delivery))),
         };
         Subscription::batch([events_feed, tasks_feed])
-    }
-}
-
-impl CaldavGroup {
-    #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(IndicatorGroupFamily::Caldav.title())
-    }
-
-    #[must_use]
-    pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
-        match row {
-            name if *name == self.upcoming_events.name() => {
-                Some(
-                    self.upcoming_events
-                        .hover_card(config, clock, (), &self.state),
-                )
-            }
-            name if *name == self.open_tasks.name() => {
-                Some(self.open_tasks.hover_card(config, clock, (), &self.state))
-            }
-            _ => None,
-        }
     }
 }

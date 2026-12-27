@@ -1,33 +1,36 @@
-use std::time::Duration;
+use std::{
+    collections::BTreeMap,
+    convert::Infallible,
+    fmt::{self, Display, Formatter},
+    time::Duration,
+};
 
-use corredo::popovers::{MenuRow, MenuRowContent};
+use corredo::popovers::ControlledValue;
 use iced::Element;
 use situo_location_proxy::{LocationUpdate, UpdateStatus, UpdateTrigger};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, NodeValue,
-    PanelItem, PanelNode,
+    ChildEvent, ChildState, IndexedIndicator, IndicatorNode, IndicatorState, NodeAction, NodeValue,
+    Presence, PressStates, SectionNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{
-            Caption, SectionBody, SectionContent, dictionary_table, shown_hover_card::HoverCard,
-        },
+        hover_card_body::{Caption, SectionBody, SectionContent, dictionary_table},
         latest_source_value::LatestSourceValue,
         value_cells::{LabeledValue, ValueCell},
     },
-    indicator_group_key::NodeName,
     shell_theme::{
         engaged_looks::status_glyph,
-        menu_row_metrics::menu_metrics,
         status_look::{Activity, StatusLook},
         themed_text::panel_text,
     },
 };
-use sottomano_system_readings::weather::situo_location_fix::LocationUpdateSource;
+use sottomano_system_readings::{Source, weather::situo_location_fix::LocationUpdateSource};
 use sottomano_toml_config::{Config, severity::Severity};
 use uom::si::time::second;
+
+use super::LocationGroup;
 
 pub struct UpdatesIndicator<'view> {
     pub location: &'view LocationUpdate,
@@ -117,7 +120,7 @@ const ALL_UPDATE_TRIGGERS: [UpdateTrigger; 4] = [
     UpdateTrigger::ModemHotplug,
 ];
 
-pub(super) fn update_status_look(update_status: UpdateStatus) -> StatusLook {
+fn update_status_look(update_status: UpdateStatus) -> StatusLook {
     match update_status {
         UpdateStatus::Locating => StatusLook {
             activity: Activity::Pending,
@@ -134,99 +137,94 @@ pub(super) fn update_status_look(update_status: UpdateStatus) -> StatusLook {
     }
 }
 
-pub struct LocationUpdates {
-    pub state: IndicatorState,
+pub struct LocationUpdates;
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum LocationUpdatesSection {
+    Updates,
 }
 
-impl PanelNode for LocationUpdates {
-    type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<LocationUpdateSource>;
-    type ParentState<'parent> = &'parent GroupState;
+pub fn location_updates_indicator()
+-> IndexedIndicator<LocationUpdates, LocationUpdatesSection, (), LocationGroup> {
+    IndexedIndicator {
+        node: LocationUpdates,
+        sections: BTreeMap::from([(
+            LocationUpdatesSection::Updates,
+            SectionNode::<LocationUpdates, LocationGroup>::listed(
+                LocationUpdateSource::NAME,
+                |_node, input, _config, _clock| {
+                    input.section(|fix| SectionBody::from(&UpdatesIndicator { location: fix }))
+                },
+            ),
+        )]),
+        press_states: PressStates::default(),
+    }
+}
 
-    fn view<'node>(
+impl Display for LocationUpdates {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str("Updates")
+    }
+}
+
+impl IndicatorNode<LocationGroup> for LocationUpdates {
+    fn presence(&self, input: &LatestSourceValue<LocationUpdateSource>) -> Presence {
+        NodeValue::from(input)
+            .unlisted_while_missing()
+            .presence(|_| Presence::Listed)
+    }
+
+    fn icon<'node>(
         &'node self,
+        input: &'node LatestSourceValue<LocationUpdateSource>,
+        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, NodeStateMessage> {
-        fn value_view<'node>(
-            config: &'node Config,
-            location: &'node LatestSourceValue<LocationUpdateSource>,
-        ) -> Element<'node, NodeStateMessage> {
-            NodeValue::from(location)
-                .unlisted_while_missing()
-                .view(config, |fix| {
-                    panel_text(
-                        &config.theme.font,
-                        update_status_label(fix.update_status).to_owned(),
-                    )
-                    .into()
-                })
-        }
-
-        fn icon_view<'node>(
-            config: &Config,
-            location: &LatestSourceValue<LocationUpdateSource>,
-            state: &IndicatorState,
-            clock: Clock,
-        ) -> Element<'node, NodeStateMessage> {
-            let look = match location.get() {
-                Some(fix) => update_status_look(fix.update_status),
-                None => StatusLook::default(),
-            };
-            let look = state.recovery.shown_look(look, clock);
-            status_glyph(
-                Phosphor::ArrowsClockwise(Weight::Regular).into(),
-                look,
-                config.theme.font.icon_size_px,
-            )
-        }
-
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| icon_view(config, from_parent, &self.state, clock))
-                    .value(value_view(config, from_parent))
-                    .toggles(self.state.toggles(config)),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => {
-                PanelItem::new(icon_view(config, from_parent, &self.state, clock))
-                    .value(value_view(config, from_parent))
-                    .view(&self.state, parent_state, config)
-            }
-            DrawPlacement::Handle(_) => value_view(config, from_parent),
-        }
+    ) -> Element<'node, Infallible> {
+        let look = match input.get() {
+            Some(fix) => update_status_look(fix.update_status),
+            None => StatusLook::default(),
+        };
+        status_glyph(
+            Phosphor::ArrowsClockwise(Weight::Regular).into(),
+            state.recovery.shown_look(look, clock),
+            config.theme.font.icon_size_px,
+        )
     }
 
-    fn update(
-        &mut self,
-        message: NodeStateMessage,
-        _config: &Config,
-        _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message, parent_state)
-    }
-}
-
-impl CardedNode for LocationUpdates {
-    fn name(&self) -> NodeName {
-        NodeName::fixed("Updates")
-    }
-
-    fn hover_card<'node>(
+    fn value<'node>(
         &'node self,
+        input: &'node LatestSourceValue<LocationUpdateSource>,
+        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        let location = from_parent;
-        let sections =
-            [location.section(|fix| SectionBody::from(&UpdatesIndicator { location: fix }))];
-        self.gestures(config, from_parent).hover_card(sections)
+    ) -> ControlledValue<'node, Infallible> {
+        ControlledValue::Uncontrolled(NodeValue::from(input).unlisted_while_missing().view(
+            config,
+            |fix| {
+                panel_text(
+                    &config.theme.font,
+                    update_status_label(fix.update_status).to_owned(),
+                )
+                .into()
+            },
+        ))
+    }
+
+    fn reading_changed(
+        &mut self,
+        input: &LatestSourceValue<LocationUpdateSource>,
+        state: &mut ChildState,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<ChildEvent<Infallible>> {
+        match input.get() {
+            Some(fix) => state.indicator_mut().observed(
+                update_status_look(fix.update_status).severity,
+                config,
+                clock,
+            ),
+            None => NodeAction::None,
+        }
     }
 }

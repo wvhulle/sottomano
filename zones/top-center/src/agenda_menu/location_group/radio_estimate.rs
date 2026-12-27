@@ -1,12 +1,14 @@
-use corredo::{
-    popovers::{MenuRow, MenuRowContent},
-    theming::text_color,
+use std::{
+    collections::BTreeMap,
+    convert::Infallible,
+    fmt::{self, Display, Formatter},
 };
+
+use corredo::{popovers::ControlledValue, theming::text_color};
 use iced::{Element, widget::Space};
 use situo_location_proxy::{BeaconDbEstimate, CellRadio, FixOrigin, LocationUpdate, ServingCell};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, NodeValue,
-    PanelItem, PanelNode,
+    IndexedIndicator, IndicatorNode, IndicatorState, NodeValue, Presence, PressStates, SectionNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -15,20 +17,18 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{
-            Caption, SectionBody, SectionContent, dictionary_table, headed_table,
-            shown_hover_card::HoverCard,
-        },
+        hover_card_body::{Caption, SectionBody, SectionContent, dictionary_table, headed_table},
         keyed_record_table::{ColumnHeading, TableRecord},
         latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
-    indicator_group_key::NodeName,
     localized_text::localized_quantities::Quantity,
-    shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_figures},
+    shell_theme::themed_text::panel_figures,
 };
 use sottomano_system_readings::weather::situo_location_fix::LocationUpdateSource;
 use sottomano_toml_config::Config;
+
+use super::LocationGroup;
 
 pub struct RadioObservations {
     pub origin: FixOrigin,
@@ -181,30 +181,94 @@ fn serving_cells_section(serving: &ServingCells) -> SectionBody {
     }
 }
 
-pub struct RadioEstimate {
-    pub state: IndicatorState,
+pub struct RadioEstimate;
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum RadioEstimateSection {
+    Observations,
+    HeldBackAccessPoints,
+    ServingCells,
 }
 
-impl PanelNode for RadioEstimate {
-    type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<LocationUpdateSource>;
-    type ParentState<'parent> = &'parent GroupState;
+pub fn radio_estimate_indicator()
+-> IndexedIndicator<RadioEstimate, RadioEstimateSection, (), LocationGroup> {
+    IndexedIndicator {
+        node: RadioEstimate,
+        sections: BTreeMap::from([
+            (
+                RadioEstimateSection::Observations,
+                SectionNode::<RadioEstimate, LocationGroup>::listed(
+                    "Radio observations",
+                    |_node, input, _config, _clock| {
+                        input.section(|update| {
+                            observations_section(&RadioObservations::from(update))
+                        })
+                    },
+                ),
+            ),
+            (
+                RadioEstimateSection::HeldBackAccessPoints,
+                SectionNode::<RadioEstimate, LocationGroup>::listed(
+                    "Held-back access points",
+                    |_node, input, _config, _clock| {
+                        input.section(|update| {
+                            held_back_access_points_section(&HeldBackAccessPoints::from(update))
+                        })
+                    },
+                ),
+            ),
+            (
+                RadioEstimateSection::ServingCells,
+                SectionNode::<RadioEstimate, LocationGroup>::listed(
+                    "Serving cells",
+                    |_node, input, _config, _clock| {
+                        input.section(|update| serving_cells_section(&ServingCells::from(update)))
+                    },
+                ),
+            ),
+        ]),
+        press_states: PressStates::default(),
+    }
+}
 
-    fn view<'node>(
+impl Display for RadioEstimate {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str("Radio")
+    }
+}
+
+impl IndicatorNode<LocationGroup> for RadioEstimate {
+    fn presence(&self, input: &LatestSourceValue<LocationUpdateSource>) -> Presence {
+        NodeValue::from(input)
+            .unlisted_while_missing()
+            .presence(|fix| match fix.fix.origin {
+                FixOrigin::Estimated(_) => Presence::Listed,
+                FixOrigin::Manual | FixOrigin::Pinned => Presence::Unlisted,
+            })
+    }
+
+    fn icon<'node>(
         &'node self,
+        _input: &'node LatestSourceValue<LocationUpdateSource>,
+        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, NodeStateMessage> {
-        fn value_view<'node>(
-            config: &'node Config,
-            location: &'node LatestSourceValue<LocationUpdateSource>,
-        ) -> Element<'node, NodeStateMessage> {
-            NodeValue::from(location)
-                .unlisted_while_missing()
-                .view(config, |fix| match &fix.fix.origin {
+    ) -> Element<'node, Infallible> {
+        IconGlyph::from(Phosphor::Broadcast(Weight::Regular))
+            .view(config.theme.font.icon_size_px, text_color)
+    }
+
+    fn value<'node>(
+        &'node self,
+        input: &'node LatestSourceValue<LocationUpdateSource>,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> ControlledValue<'node, Infallible> {
+        ControlledValue::Uncontrolled(NodeValue::from(input).unlisted_while_missing().view(
+            config,
+            |fix| {
+                match &fix.fix.origin {
                     FixOrigin::Estimated(estimate) => panel_figures(
                         &config.theme.font,
                         format!(
@@ -215,67 +279,8 @@ impl PanelNode for RadioEstimate {
                     )
                     .into(),
                     FixOrigin::Manual | FixOrigin::Pinned => Space::new().into(),
-                })
-        }
-
-        fn icon_view<'node>(
-            config: &Config,
-            _location: &LatestSourceValue<LocationUpdateSource>,
-        ) -> Element<'node, NodeStateMessage> {
-            IconGlyph::from(Phosphor::Broadcast(Weight::Regular))
-                .view(config.theme.font.icon_size_px, text_color)
-        }
-
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| icon_view(config, from_parent))
-                    .value(value_view(config, from_parent))
-                    .toggles(self.state.toggles(config)),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(icon_view(config, from_parent))
-                .value(value_view(config, from_parent))
-                .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => value_view(config, from_parent),
-        }
-    }
-
-    fn update(
-        &mut self,
-        message: NodeStateMessage,
-        _config: &Config,
-        _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message, parent_state)
-    }
-}
-
-impl CardedNode for RadioEstimate {
-    fn name(&self) -> NodeName {
-        NodeName::fixed("Radio")
-    }
-
-    fn hover_card<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        let location = from_parent;
-        let sections = [
-            location.titled_section("Radio observations", |location_value| {
-                observations_section(&RadioObservations::from(location_value))
-            }),
-            location.titled_section("Held-back access points", |location_value| {
-                held_back_access_points_section(&HeldBackAccessPoints::from(location_value))
-            }),
-            location.titled_section("Serving cells", |location_value| {
-                serving_cells_section(&ServingCells::from(location_value))
-            }),
-        ];
-        self.gestures(config, from_parent).hover_card(sections)
+                }
+            },
+        ))
     }
 }

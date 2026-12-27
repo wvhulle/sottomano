@@ -17,12 +17,7 @@ use sottomano_system_readings::caldav_tasks_events::{
 use sottomano_toml_config::{Config, screen_edges::Position};
 use sottomano_top_center_zone::{
     TopCenterMessage,
-    agenda_menu::{
-        caldav_group::{
-            CaldavMessage, open_tasks::OpenTasksMessage, upcoming_events::UpcomingEventsMessage,
-        },
-        menu_routing::AgendaMenuMessage,
-    },
+    agenda_menu::{caldav_group::CaldavMessage, menu_routing::AgendaMenuMessage},
 };
 
 use crate::showcased_group::{MenuSeed, ShowcasedGroup};
@@ -37,12 +32,8 @@ pub fn seed(clock: Clock) -> MenuSeed {
         position: Position::Top,
         families: vec![IndicatorGroupFamily::Caldav],
         messages: [
-            CaldavMessage::UpcomingEvents(UpcomingEventsMessage::Events(Box::new(Ok(
-                nextcloud_events(clock),
-            )))),
-            CaldavMessage::OpenTasks(OpenTasksMessage::Tasks(Box::new(Ok(nextcloud_tasks(
-                clock,
-            ))))),
+            CaldavMessage::UpcomingEvents(Box::new(Ok(nextcloud_events(clock)))),
+            CaldavMessage::OpenTasks(Box::new(Ok(nextcloud_tasks(clock)))),
         ]
         .into_iter()
         .map(|message| {

@@ -1,12 +1,14 @@
-use corredo::{
-    popovers::{MenuRow, MenuRowContent},
-    theming::text_color,
+use std::{
+    collections::BTreeMap,
+    convert::Infallible,
+    fmt::{self, Display, Formatter},
 };
+
+use corredo::{popovers::ControlledValue, theming::text_color};
 use iced::{Element, widget::Space};
 use situo_location_proxy::{FixOrigin, GeoCoordinates, LocationUpdate, NearestPlace};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, NodeValue,
-    PanelItem, PanelNode,
+    IndexedIndicator, IndicatorNode, IndicatorState, NodeValue, Presence, PressStates, SectionNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -16,19 +18,18 @@ use sottomano_surfaces::{
         simple_icons::SimpleIcon,
     },
     hover_cards::{
-        hover_card_body::{SectionBody, dictionary_table, shown_hover_card::HoverCard},
+        hover_card_body::{SectionBody, dictionary_table},
         latest_source_value::LatestSourceValue,
         value_cells::{LabeledValue, ValueCell},
     },
-    indicator_group_key::NodeName,
     localized_text::localized_quantities::{DisplayUnit, Quantity},
-    shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_text},
+    shell_theme::themed_text::panel_text,
 };
-use sottomano_system_readings::weather::situo_location_fix::LocationUpdateSource;
+use sottomano_system_readings::{Source, weather::situo_location_fix::LocationUpdateSource};
 use sottomano_toml_config::Config;
 use uom::si::length::kilometer;
 
-use super::estimate_accuracy::deciding_source_glyph;
+use super::{LocationGroup, estimate_accuracy::deciding_source_glyph};
 
 const OPENSTREETMAP_ZOOM: u8 = 15;
 
@@ -127,91 +128,73 @@ fn map_rows(position: GeoCoordinates) -> [LabeledValue; 2] {
     })
 }
 
-pub struct PlaceFix {
-    pub state: IndicatorState,
+pub struct PlaceFix;
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum PlaceFixSection {
+    Place,
 }
 
-impl PanelNode for PlaceFix {
-    type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<LocationUpdateSource>;
-    type ParentState<'parent> = &'parent GroupState;
-
-    fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, NodeStateMessage> {
-        fn value_view<'node>(
-            config: &'node Config,
-            location: &'node LatestSourceValue<LocationUpdateSource>,
-        ) -> Element<'node, NodeStateMessage> {
-            NodeValue::from(location)
-                .unlisted_while_missing()
-                .view(config, |fix| match &fix.fix.place {
-                    Some(place) if !place.name.is_empty() => {
-                        panel_text(&config.theme.font, place.name.clone()).into()
-                    }
-                    Some(_) | None => Space::new().into(),
-                })
-        }
-
-        fn icon_view<'node>(
-            config: &Config,
-            location: &LatestSourceValue<LocationUpdateSource>,
-        ) -> Element<'node, NodeStateMessage> {
-            let glyph = match location.get().map(|fix| &fix.fix.origin) {
-                Some(FixOrigin::Manual) => Phosphor::MapPinLine(Weight::Regular),
-                Some(FixOrigin::Pinned) => Phosphor::PushPin(Weight::Regular),
-                Some(FixOrigin::Estimated(estimate)) => deciding_source_glyph(estimate.decided_by),
-                None => Phosphor::MapPin(Weight::Regular),
-            };
-            IconGlyph::from(glyph).view(config.theme.font.icon_size_px, text_color)
-        }
-
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| icon_view(config, from_parent))
-                    .value(value_view(config, from_parent))
-                    .toggles(self.state.toggles(config)),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(icon_view(config, from_parent))
-                .value(value_view(config, from_parent))
-                .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => value_view(config, from_parent),
-        }
-    }
-
-    fn update(
-        &mut self,
-        message: NodeStateMessage,
-        _config: &Config,
-        _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message, parent_state)
+pub fn place_fix_indicator() -> IndexedIndicator<PlaceFix, PlaceFixSection, (), LocationGroup> {
+    IndexedIndicator {
+        node: PlaceFix,
+        sections: BTreeMap::from([(
+            PlaceFixSection::Place,
+            SectionNode::<PlaceFix, LocationGroup>::listed(
+                LocationUpdateSource::NAME,
+                |_node, input, _config, _clock| {
+                    input.section(|fix| SectionBody::from(&PlaceIndicator { location: fix }))
+                },
+            ),
+        )]),
+        press_states: PressStates::default(),
     }
 }
 
-impl CardedNode for PlaceFix {
-    fn name(&self) -> NodeName {
-        NodeName::fixed("Place")
+impl Display for PlaceFix {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str("Place")
+    }
+}
+
+impl IndicatorNode<LocationGroup> for PlaceFix {
+    fn presence(&self, input: &LatestSourceValue<LocationUpdateSource>) -> Presence {
+        NodeValue::from(input)
+            .unlisted_while_missing()
+            .presence(|_| Presence::Listed)
     }
 
-    fn hover_card<'node>(
+    fn icon<'node>(
         &'node self,
+        input: &'node LatestSourceValue<LocationUpdateSource>,
+        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        let location = from_parent;
-        let sections =
-            [location.section(|fix| SectionBody::from(&PlaceIndicator { location: fix }))];
-        self.gestures(config, from_parent).hover_card(sections)
+    ) -> Element<'node, Infallible> {
+        let glyph = match input.get().map(|fix| &fix.fix.origin) {
+            Some(FixOrigin::Manual) => Phosphor::MapPinLine(Weight::Regular),
+            Some(FixOrigin::Pinned) => Phosphor::PushPin(Weight::Regular),
+            Some(FixOrigin::Estimated(estimate)) => deciding_source_glyph(estimate.decided_by),
+            None => Phosphor::MapPin(Weight::Regular),
+        };
+        IconGlyph::from(glyph).view(config.theme.font.icon_size_px, text_color)
+    }
+
+    fn value<'node>(
+        &'node self,
+        input: &'node LatestSourceValue<LocationUpdateSource>,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> ControlledValue<'node, Infallible> {
+        ControlledValue::Uncontrolled(NodeValue::from(input).unlisted_while_missing().view(
+            config,
+            |fix| match &fix.fix.place {
+                Some(place) if !place.name.is_empty() => {
+                    panel_text(&config.theme.font, place.name.clone()).into()
+                }
+                Some(_) | None => Space::new().into(),
+            },
+        ))
     }
 }
