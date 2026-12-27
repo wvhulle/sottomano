@@ -1,9 +1,15 @@
-use corredo::popovers::{ControlledValue, MenuRow, MenuRowContent};
-use iced::{Alignment, Element, widget::row};
+use std::{
+    collections::BTreeMap,
+    fmt::{self, Display, Formatter},
+};
+
+use corredo::popovers::ControlledValue;
+use iced::Element;
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{
-        BusLink, CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState,
-        NodeAction, NodeGesture, NodeGestures, NodeStateMessage, PanelItem, PanelNode,
+        BusLink, ChildEvent, ChildState, GestureResponse, IndexedIndicator, IndicatorNode,
+        IndicatorState, NodeAction, PowerGlyph, PressStates, SectionNode,
+        press_states::{PressOffer, SwitchPressTexts},
     },
     toggle_control::SwitchPosition,
 };
@@ -11,30 +17,24 @@ use sottomano_surfaces::{
     background_runtime::{background_work::logged_failure_task, clock::Clock},
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        MouseGesture,
-        hover_card_body::{SectionBody, dictionary_table, shown_hover_card::HoverCard},
+        hover_card_body::{SectionBody, dictionary_table},
         value_cells::LabeledValue,
     },
-    indicator_group_key::NodeName,
     shell_theme::{
         engaged_looks::status_glyph,
-        menu_row_metrics::menu_metrics,
         status_look::{Activity, StatusLook},
         themed_text::panel_text,
     },
 };
 use sottomano_system_commands::network_connectivity::bluez_bluetooth_commands::toggle_adapter_power;
-use sottomano_system_readings::{
-    network_connectivity::bluez_bluetooth::AdapterPower,
-    system_protocol_clients::dbus_desktop_buses::SystemBus,
-};
+use sottomano_system_readings::network_connectivity::bluez_bluetooth::AdapterPower;
 use sottomano_toml_config::Config;
-use zbus::OwnedObjectPath;
 
-use super::{adapter_radio::power_description, bluetooth_adapter::BluetoothAdapterRowFromParent};
+use super::{
+    adapter_radio::power_description,
+    bluetooth_adapter::{BluetoothAdapterGroup, BluetoothAdapterInput, BluetoothIndicatorMessage},
+};
 use crate::network_menu::discovery_freshness::DiscoveryFreshness;
-
-pub(super) const BLUETOOTH_POWER_NAME: &str = "Bluetooth power";
 
 fn power_status_look(power: &AdapterPower) -> StatusLook {
     match power {
@@ -50,163 +50,103 @@ fn power_status_look(power: &AdapterPower) -> StatusLook {
     }
 }
 
-pub struct AdapterPowerControl {
-    pub system_bus: BusLink<SystemBus>,
-    pub state: IndicatorState,
+pub struct AdapterPowerControl;
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum AdapterPowerControlSection {
+    Status,
 }
 
-#[derive(Debug, Clone)]
-pub enum AdapterPowerMessage {
-    Toggle(OwnedObjectPath),
-    State(NodeStateMessage),
-}
-
-impl From<NodeStateMessage> for AdapterPowerMessage {
-    fn from(message: NodeStateMessage) -> Self {
-        AdapterPowerMessage::State(message)
-    }
-}
-
-impl PanelNode for AdapterPowerControl {
-    type Message = AdapterPowerMessage;
-    type FromParent<'parent> = BluetoothAdapterRowFromParent<'parent>;
-    type ParentState<'parent> = &'parent GroupState;
-
-    fn gestures<'node>(
-        &'node self,
-        _config: &'node Config,
-        from_parent: Self::FromParent<'node>,
-    ) -> NodeGestures<'node, AdapterPowerMessage> {
-        let row_input = from_parent;
-        let power = &row_input.adapter.power;
-        NodeGestures {
-            gestures: vec![NodeGesture {
-                gesture: MouseGesture::LeftClick,
-                does: match power {
-                    AdapterPower::On(_) | AdapterPower::SwitchingOn => {
-                        "turn this Bluetooth adapter off"
-                    }
-                    AdapterPower::Off | AdapterPower::SwitchingOff => {
-                        "turn this Bluetooth adapter on"
-                    }
-                }
-                .into(),
-                response: GestureResponse::Switches {
-                    position: SwitchPosition::from(power),
-                    message: AdapterPowerMessage::Toggle(row_input.adapter.object_path.clone()),
+pub fn adapter_power_indicator() -> IndexedIndicator<
+    AdapterPowerControl,
+    AdapterPowerControlSection,
+    SwitchPosition,
+    BluetoothAdapterGroup,
+> {
+    IndexedIndicator {
+        node: AdapterPowerControl,
+        sections: BTreeMap::from([(
+            AdapterPowerControlSection::Status,
+            SectionNode::<AdapterPowerControl, BluetoothAdapterGroup>::listed(
+                "Status",
+                |_node, input, _config, _clock| {
+                    input.discovery.section(|_| {
+                        SectionBody::from(dictionary_table([
+                            LabeledValue::new("Adapter", input.adapter.controller_name.as_str()),
+                            LabeledValue::new("Power", power_description(&input.adapter.power)),
+                        ]))
+                    })
                 },
-            }],
-        }
+            ),
+        )]),
+        press_states: PressStates::switched(
+            |_node, input| PressOffer::Offered(SwitchPosition::from(&input.adapter.power)),
+            SwitchPressTexts {
+                turns_on: "turn this Bluetooth adapter on",
+                turns_off: "turn this Bluetooth adapter off",
+            },
+            |_node, position, _input, _config| GestureResponse::Switches {
+                position,
+                message: BluetoothIndicatorMessage::PowerToggled,
+            },
+        ),
     }
+}
 
-    fn view<'node>(
+impl Display for AdapterPowerControl {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str("Bluetooth power")
+    }
+}
+
+impl IndicatorNode<BluetoothAdapterGroup> for AdapterPowerControl {
+    fn icon<'node>(
         &'node self,
+        input: BluetoothAdapterInput<'node>,
+        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, AdapterPowerMessage> {
-        fn value_view<'node>(
-            config: &'node Config,
-            row_input: BluetoothAdapterRowFromParent<'node>,
-            gestures: &NodeGestures<'node, AdapterPowerMessage>,
-        ) -> ControlledValue<'node, AdapterPowerMessage> {
-            DiscoveryFreshness::from(row_input.discovery)
-                .value(row_input.adapter)
-                .controlled_view(config, |adapter| ControlledValue::Controlled {
-                    reading: panel_text(&config.theme.font, power_description(&adapter.power))
-                        .into(),
-                    control: gestures.power_glyph().view(config),
-                })
-        }
+    ) -> Element<'node, BluetoothIndicatorMessage> {
+        status_glyph(
+            Phosphor::Power(Weight::Regular).into(),
+            power_status_look(&input.adapter.power),
+            config.theme.font.icon_size_px,
+        )
+    }
 
-        fn icon_view<'node>(
-            config: &Config,
-            row_input: BluetoothAdapterRowFromParent<'_>,
-        ) -> Element<'node, AdapterPowerMessage> {
-            status_glyph(
-                Phosphor::Power(Weight::Regular).into(),
-                power_status_look(&row_input.adapter.power),
-                config.theme.font.icon_size_px,
-            )
-        }
-
-        let gestures = self.gestures(config, from_parent);
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => gestures
-                .menu_row(MenuRow::new(
-                    MenuRowContent::new(self.name().to_string())
-                        .icon(move |_engagement| icon_view(config, from_parent))
-                        .controlled_value(value_view(config, from_parent, &gestures))
-                        .toggles(self.state.toggles(config)),
-                ))
-                .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(
-                row![
-                    icon_view(config, from_parent),
-                    value_view(config, from_parent, &gestures)
-                        .joined(config.theme.spacing.item_gap)
-                ]
-                .spacing(config.theme.spacing.item_gap)
-                .align_y(Alignment::Center)
-                .into(),
-            )
-            .pressed_by(gestures)
-            .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => {
-                value_view(config, from_parent, &gestures).joined(config.theme.spacing.item_gap)
-            }
-        }
+    fn value<'node>(
+        &'node self,
+        input: BluetoothAdapterInput<'node>,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> ControlledValue<'node, BluetoothIndicatorMessage> {
+        DiscoveryFreshness::from(input.discovery)
+            .value(input.adapter)
+            .controlled_view(config, |adapter| ControlledValue::Controlled {
+                reading: panel_text(&config.theme.font, power_description(&adapter.power)).into(),
+                control: PowerGlyph::Switch(SwitchPosition::from(&adapter.power)).view(config),
+            })
     }
 
     fn update(
         &mut self,
-        message: AdapterPowerMessage,
+        message: BluetoothIndicatorMessage,
+        input: BluetoothAdapterInput<'_>,
+        _state: &mut ChildState,
         _config: &Config,
         _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<AdapterPowerMessage> {
-        match message {
-            AdapterPowerMessage::Toggle(adapter) => {
-                let BusLink::Connected(system_bus) = &self.system_bus else {
-                    return NodeAction::None;
-                };
-                logged_failure_task(
-                    "toggle Bluetooth adapter".to_owned(),
-                    toggle_adapter_power(system_bus.clone(), adapter),
-                )
-                .into()
-            }
-            AdapterPowerMessage::State(message) => {
-                self.system_bus.adopt(&message);
-                self.state.update(message, parent_state)
-            }
-        }
-    }
-}
-
-impl CardedNode for AdapterPowerControl {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(BLUETOOTH_POWER_NAME)
-    }
-
-    fn hover_card<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        let row_input = from_parent;
-        let sections = {
-            vec![row_input.discovery.titled_section("Status", |_| {
-                SectionBody::from(dictionary_table([
-                    LabeledValue::new("Adapter", row_input.adapter.controller_name.as_str()),
-                    LabeledValue::new("Power", power_description(&row_input.adapter.power)),
-                ]))
-            })]
+    ) -> NodeAction<ChildEvent<BluetoothIndicatorMessage>> {
+        let BusLink::Connected(system_bus) = input.system_bus else {
+            return NodeAction::None;
         };
-        self.gestures(config, from_parent).hover_card(sections)
+        match message {
+            BluetoothIndicatorMessage::PowerToggled => logged_failure_task(
+                "toggle Bluetooth adapter".to_owned(),
+                toggle_adapter_power(system_bus.clone(), input.adapter.object_path.clone()),
+            )
+            .into(),
+            BluetoothIndicatorMessage::DisconnectPressed => NodeAction::None,
+        }
     }
 }

@@ -3,9 +3,13 @@ use std::collections::BTreeMap;
 use bytesize::ByteSize;
 use chrono::TimeDelta;
 use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
-use sottomano_panel_nodes::group_menus::group_menu_state::GroupMenuTopic;
+use sottomano_panel_nodes::{
+    group_indicators::node_tree::{ChildEvent, KeyedChildEvent},
+    group_menus::group_menu_state::GroupMenuTopic,
+};
 use sottomano_surfaces::{
     background_runtime::clock::Clock, indicator_group_key::IndicatorGroupFamily,
+    indicator_keys::tailnet_indicators::TailnetIndicatorKey,
 };
 use sottomano_system_readings::network_connectivity::{
     tailscale_exit_nodes::{
@@ -24,9 +28,7 @@ use sottomano_top_start_zone::{
     TopStartMessage,
     network_menu::{
         menu_routing::NetworkMenuMessage,
-        tailnet_group::{
-            TailnetMessage, inbound_access::InboundAccessMessage, tailnet_presses::TailnetPress,
-        },
+        tailnet_group::{TailnetIndicatorMessage, TailnetMessage, tailnet_presses::TailnetPress},
     },
 };
 
@@ -197,32 +199,37 @@ fn home_exit_nodes(home_server_use: ExitNodeUse, clock: Clock) -> ExitNodeChoice
 }
 
 pub fn on_hover() -> Vec<PanelMenusMessage> {
-    vec![network_message(TailnetMessage::InboundAccess(
-        InboundAccessMessage::Fetched(Ok(TailscaleInboundAccess {
-            rules: vec![
-                InboundAccessRule {
-                    source_name: "home-server".to_owned(),
-                    destination: InboundDestination::ThisMachine,
-                    ports: InboundPorts::All,
+    vec![network_message(TailnetMessage::Indicator(
+        KeyedChildEvent {
+            key: TailnetIndicatorKey::InboundAccess,
+            event: ChildEvent::Node(TailnetIndicatorMessage::InboundAccess(Ok(
+                TailscaleInboundAccess {
+                    rules: vec![
+                        InboundAccessRule {
+                            source_name: "home-server".to_owned(),
+                            destination: InboundDestination::ThisMachine,
+                            ports: InboundPorts::All,
+                        },
+                        InboundAccessRule {
+                            source_name: "office-laptop".to_owned(),
+                            destination: InboundDestination::ThisMachine,
+                            ports: InboundPorts::Single(443),
+                        },
+                        InboundAccessRule {
+                            source_name: "office-laptop".to_owned(),
+                            destination: InboundDestination::HostedService {
+                                service_name: "nextcloud".to_owned(),
+                            },
+                            ports: InboundPorts::Single(443),
+                        },
+                        InboundAccessRule {
+                            source_name: "pixel-9".to_owned(),
+                            destination: InboundDestination::ExitNodeInternet,
+                            ports: InboundPorts::All,
+                        },
+                    ],
                 },
-                InboundAccessRule {
-                    source_name: "office-laptop".to_owned(),
-                    destination: InboundDestination::ThisMachine,
-                    ports: InboundPorts::Single(443),
-                },
-                InboundAccessRule {
-                    source_name: "office-laptop".to_owned(),
-                    destination: InboundDestination::HostedService {
-                        service_name: "nextcloud".to_owned(),
-                    },
-                    ports: InboundPorts::Single(443),
-                },
-                InboundAccessRule {
-                    source_name: "pixel-9".to_owned(),
-                    destination: InboundDestination::ExitNodeInternet,
-                    ports: InboundPorts::All,
-                },
-            ],
-        })),
+            ))),
+        },
     ))]
 }

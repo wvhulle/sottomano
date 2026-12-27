@@ -112,6 +112,7 @@ impl<'node, Value> NodeValue<'node, Value> {
         match self {
             NodeValue::Fresh(value) => present(value),
             NodeValue::Stale(value) => match present(value) {
+                ControlledValue::Absent => ControlledValue::Absent,
                 ControlledValue::Uncontrolled(reading) => {
                     ControlledValue::Uncontrolled(stale_dimmed(reading))
                 }

@@ -1,54 +1,97 @@
-use corredo::{
-    popovers::{MenuRow, MenuRowContent},
-    theming::text_color,
+use std::{
+    collections::BTreeMap,
+    fmt::{self, Display, Formatter},
 };
-use iced::{Element, widget::Space};
+
+use corredo::theming::text_color;
+use iced::Element;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, PanelItem,
-    PanelNode, Presence,
+    IndexedIndicator, IndicatorNode, IndicatorState, Presence, PressStates, SectionNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::icon_glyph::IconGlyph,
     hover_cards::{
-        hover_card_body::{SectionBody, dictionary_table, shown_hover_card::HoverCard},
+        hover_card_body::{Caption, SectionBody, SectionContent, dictionary_table},
         value_cells::LabeledValue,
     },
-    indicator_group_key::NodeName,
-    shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::network_connectivity::{
-    modem_manager_mobile::BearerAddress, network_manager_proxies::LinkPhase,
+    modem_manager_mobile::{BearerAddress, Mobile},
+    network_manager_proxies::LinkPhase,
 };
 use sottomano_toml_config::Config;
 
-use super::mobile_modem::MobileModemRowFromParent;
+use super::mobile_modem::{MobileModemGroup, MobileModemInput, ModemIndicatorMessage};
 use crate::network_menu::interface_address_sections::{AddressFamily, InterfaceAddressIndicator};
 
 pub struct ModemAddress {
     pub family: AddressFamily,
-    pub state: IndicatorState,
 }
 
 impl ModemAddress {
-    fn family_address<'row_input>(
-        &self,
-        row_input: MobileModemRowFromParent<'row_input>,
-    ) -> &'row_input BearerAddress {
+    fn bearer_address<'modem>(&self, modem: &'modem Mobile) -> &'modem BearerAddress {
         match self.family {
-            AddressFamily::Ipv4 => &row_input.modem.ipv4,
-            AddressFamily::Ipv6 => &row_input.modem.ipv6,
+            AddressFamily::Ipv4 => &modem.ipv4,
+            AddressFamily::Ipv6 => &modem.ipv6,
         }
     }
+}
 
-    pub fn presence(&self, row_input: MobileModemRowFromParent<'_>) -> Presence {
-        match (row_input.modem.link_state(), self.family_address(row_input)) {
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum ModemAddressSection {
+    Address,
+}
+
+pub fn modem_address_indicator(
+    family: AddressFamily,
+) -> IndexedIndicator<ModemAddress, ModemAddressSection, (), MobileModemGroup> {
+    IndexedIndicator {
+        node: ModemAddress { family },
+        sections: BTreeMap::from([(
+            ModemAddressSection::Address,
+            SectionNode::<ModemAddress, MobileModemGroup>::listed(
+                "Address",
+                |node, input, _config, _clock| {
+                    input
+                        .discovery
+                        .section(|_| match node.bearer_address(input.modem) {
+                            BearerAddress::Assigned(address) => SectionBody::from(
+                                dictionary_table([LabeledValue::new("Address", address.as_str())]),
+                            ),
+                            BearerAddress::Unassigned => SectionBody {
+                                caption: Caption::Uncaptioned,
+                                content: SectionContent::Paragraph("not reported".into()),
+                            },
+                        })
+                },
+            ),
+        )]),
+        press_states: PressStates::default(),
+    }
+}
+
+impl Display for ModemAddress {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(self.family.title())
+    }
+}
+
+impl IndicatorNode<MobileModemGroup> for ModemAddress {
+    fn presence(&self, input: MobileModemInput<'_>) -> Presence {
+        match (input.modem.link_state(), self.bearer_address(input.modem)) {
             (LinkPhase::Up, BearerAddress::Assigned(_)) => Presence::Listed,
             (LinkPhase::Up | LinkPhase::Switching | LinkPhase::Down, _) => Presence::Unlisted,
         }
     }
 
-    fn icon_view<'node>(&self, config: &Config) -> Element<'node, NodeStateMessage> {
+    fn icon<'node>(
+        &'node self,
+        _input: MobileModemInput<'node>,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> Element<'node, ModemIndicatorMessage> {
         IconGlyph::from(
             InterfaceAddressIndicator {
                 family: self.family,
@@ -56,71 +99,5 @@ impl ModemAddress {
             .glyph(),
         )
         .view(config.theme.font.icon_size_px, text_color)
-    }
-}
-
-impl PanelNode for ModemAddress {
-    type Message = NodeStateMessage;
-    type FromParent<'parent> = MobileModemRowFromParent<'parent>;
-    type ParentState<'parent> = &'parent GroupState;
-
-    fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        placement: DrawPlacement,
-        _from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, NodeStateMessage> {
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config))
-                    .toggles(self.state.toggles(config)),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => {
-                PanelItem::new(self.icon_view(config)).view(&self.state, parent_state, config)
-            }
-            DrawPlacement::Handle(_) => Space::new().into(),
-        }
-    }
-
-    fn update(
-        &mut self,
-        message: NodeStateMessage,
-        _config: &Config,
-        _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message, parent_state)
-    }
-}
-
-impl CardedNode for ModemAddress {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(self.family.title())
-    }
-
-    fn hover_card<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        let row_input = from_parent;
-        let sections = 'sections: {
-            let BearerAddress::Assigned(address) = self.family_address(row_input) else {
-                break 'sections Vec::new();
-            };
-            vec![row_input.discovery.titled_section("Address", |_| {
-                SectionBody::from(dictionary_table([LabeledValue::new(
-                    "Address",
-                    address.as_str(),
-                )]))
-            })]
-        };
-        self.gestures(config, from_parent).hover_card(sections)
     }
 }

@@ -1,16 +1,18 @@
-use std::path::PathBuf;
+use std::{
+    fmt::{self, Display, Formatter},
+    ops::Index,
+    path::PathBuf,
+};
 
 use corredo::{
-    popovers::{MenuRow, MenuRowContent},
+    popovers::{MenuItem, MenuRowLayout},
     theming::text_color,
 };
-use iced::{
-    Alignment, Element, Subscription, Task,
-    widget::{Row, Space},
-};
+use iced::{Element, Subscription, Task};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    BusLink, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction, NodeStateMessage,
-    NodeValue, PanelItem, PanelNode, PinState, Presence,
+    BusLink, CardOffer, ChildEntry, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline,
+    GroupState, HeadlineValue, KeyedChildEvent, Liveness, NodeAction, NodeStateMessage, NodeValue,
+    Presence, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{
@@ -20,69 +22,105 @@ use sottomano_surfaces::{
     glyph_icons::{icon_glyph::IconGlyph, simple_icons::SimpleIcon},
     hover_cards::latest_source_value::LatestSourceValue,
     indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
-    shell_theme::menu_row_metrics::menu_metrics,
+    indicator_keys::tailnet_indicators::TailnetIndicatorKey,
 };
 use sottomano_system_readings::{
     Source,
     network_connectivity::{
         tailscale_exit_nodes::{TailscaleExitNodes, TailscaleExitNodesSource},
+        tailscale_inbound_access::{TailscaleInboundAccess, TailscaleInboundAccessSource},
+        tailscale_policy_file::{TailscalePolicyFile, TailscalePolicyFileSource},
         tailscale_status::{Tailscale, TailscaleSource},
     },
+    system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
 use sottomano_toml_config::Config;
 
 use self::{
-    exit_node_rows::{ExitNodeRows, ExitNodeRowsMessage},
-    exit_offer::ExitOffer,
-    inbound_access::{InboundAccess, InboundAccessMessage},
-    own_node::OwnNode,
-    policy_file::{PolicyFile, PolicyFileMessage},
-    policy_file_access::PolicyFileAccess,
-    tailnet_membership::TailscaleMembership,
-    tailnet_presses::{TailnetRowMessage, pressed_then_refreshed},
+    exit_lan_access::{exit_lan_access_indicator, running_exit_node_choices},
+    exit_node_choice::exit_node_choice_indicator,
+    exit_nodes_problem::exit_nodes_problem_indicator,
+    exit_offer::exit_offer_indicator,
+    inbound_access::inbound_access_indicator,
+    own_node::own_node_indicator,
+    policy_file::policy_file_indicator,
+    tailnet_membership::tailscale_membership_indicator,
+    tailnet_presses::{TailnetPress, pressed_then_refreshed},
 };
 
 mod exit_lan_access;
 mod exit_node_choice;
-pub mod exit_node_rows;
 mod exit_nodes_problem;
 mod exit_offer;
-pub mod inbound_access;
+mod inbound_access;
 mod own_node;
 mod policy_file;
-mod policy_file_access;
 mod tailnet_membership;
 pub mod tailnet_presses;
-mod tailnet_rows;
 
 pub struct TailnetGroup {
     pub tailscale: LatestSourceValue<TailscaleSource>,
     pub exit_nodes: LatestSourceValue<TailscaleExitNodesSource>,
-    pub membership: TailscaleMembership,
-    pub own_node: OwnNode,
-    pub inbound_access: InboundAccess,
-    pub policy_file: PolicyFile,
-    pub exit_offer: ExitOffer,
-    pub exit_node_rows: ExitNodeRows,
+    pub indicators: ChildNodes<TailnetGroup>,
     pub state: GroupState,
+    pub system_bus: BusLink<SystemBus>,
+}
+
+#[derive(Clone, Copy)]
+pub struct TailnetInput<'parent> {
+    pub tailscale: &'parent LatestSourceValue<TailscaleSource>,
+    pub exit_nodes: &'parent LatestSourceValue<TailscaleExitNodesSource>,
+    pub system_bus: &'parent BusLink<SystemBus>,
+}
+
+#[derive(Debug, Clone)]
+pub enum TailnetIndicatorMessage {
+    Press(TailnetPress),
+    InboundAccess(
+        Result<TailscaleInboundAccess, <TailscaleInboundAccessSource as Source>::SourceError>,
+    ),
+    PolicyFile(Result<TailscalePolicyFile, <TailscalePolicyFileSource as Source>::SourceError>),
 }
 
 #[derive(Debug, Clone)]
 pub enum TailnetMessage {
     Tailscale(Result<Tailscale, <TailscaleSource as Source>::SourceError>),
     ExitNodes(Result<TailscaleExitNodes, <TailscaleExitNodesSource as Source>::SourceError>),
-    Membership(TailnetRowMessage),
-    OwnNode(NodeStateMessage),
-    InboundAccess(InboundAccessMessage),
-    PolicyFile(PolicyFileMessage),
-    ExitOffer(TailnetRowMessage),
-    ExitNodeRows(ExitNodeRowsMessage),
+    Indicator(KeyedChildEvent<TailnetIndicatorKey, TailnetIndicatorMessage>),
     State(NodeStateMessage),
+}
+
+impl From<KeyedChildEvent<TailnetIndicatorKey, TailnetIndicatorMessage>> for TailnetMessage {
+    fn from(event: KeyedChildEvent<TailnetIndicatorKey, TailnetIndicatorMessage>) -> Self {
+        TailnetMessage::Indicator(event)
+    }
 }
 
 impl From<NodeStateMessage> for TailnetMessage {
     fn from(message: NodeStateMessage) -> Self {
         TailnetMessage::State(message)
+    }
+}
+
+impl Index<TailnetIndicatorKey> for TailnetGroup {
+    type Output = ChildEntry<TailnetGroup>;
+
+    fn index(&self, key: TailnetIndicatorKey) -> &Self::Output {
+        &self.indicators[key]
+    }
+}
+
+impl PanelNode for TailnetGroup {
+    type ChildKey = TailnetIndicatorKey;
+    type Child = ChildEntry<TailnetGroup>;
+    type ChildMessage = TailnetIndicatorMessage;
+    type ChildInput<'parent> = TailnetInput<'parent>;
+    type Message = TailnetMessage;
+}
+
+impl Display for TailnetGroup {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(IndicatorGroupFamily::Tailnet.title())
     }
 }
 
@@ -108,149 +146,128 @@ fn refreshed_feeds() -> Task<TailnetMessage> {
 impl TailnetGroup {
     #[must_use]
     pub fn without_policy_file() -> Self {
-        Self::with_access(PolicyFileAccess::NoApiToken)
+        let state = GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::Tailnet));
+        Self {
+            tailscale: LatestSourceValue::default(),
+            exit_nodes: LatestSourceValue::default(),
+            indicators: ChildNodes::default()
+                .quiet(
+                    &state,
+                    TailnetIndicatorKey::Membership,
+                    tailscale_membership_indicator(),
+                )
+                .quiet(&state, TailnetIndicatorKey::OwnNode, own_node_indicator())
+                .quiet(
+                    &state,
+                    TailnetIndicatorKey::InboundAccess,
+                    inbound_access_indicator(),
+                )
+                .quiet(
+                    &state,
+                    TailnetIndicatorKey::ExitOffer,
+                    exit_offer_indicator(),
+                )
+                .quiet(
+                    &state,
+                    TailnetIndicatorKey::ExitLanAccess,
+                    exit_lan_access_indicator(),
+                )
+                .quiet(
+                    &state,
+                    TailnetIndicatorKey::ExitNodesProblem,
+                    exit_nodes_problem_indicator(),
+                ),
+            state,
+            system_bus: BusLink::Connecting,
+        }
     }
 
     #[must_use]
     pub fn with_policy_file(token_path: PathBuf) -> Self {
-        Self::with_access(PolicyFileAccess::ApiToken {
-            token_path,
-            policy_file: Box::default(),
-        })
+        let mut group = Self::without_policy_file();
+        group.indicators.renew_quiet(
+            &group.state,
+            TailnetIndicatorKey::PolicyFile,
+            policy_file_indicator(token_path),
+        );
+        group
     }
 
-    fn with_access(policy_file_access: PolicyFileAccess) -> Self {
-        let state = GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::Tailnet));
-        let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
-        Self {
-            tailscale: LatestSourceValue::default(),
-            exit_nodes: LatestSourceValue::default(),
-            membership: TailscaleMembership {
-                state: row_state(TailscaleMembership::NAME),
-            },
-            own_node: OwnNode {
-                state: row_state(OwnNode::NAME),
-            },
-            inbound_access: InboundAccess {
-                inbound_access: LatestSourceValue::default(),
-                state: row_state(InboundAccess::NAME),
-            },
-            policy_file: PolicyFile {
-                system_bus: BusLink::Connecting,
-                access: policy_file_access,
-                state: row_state(PolicyFile::NAME),
-            },
-            exit_offer: ExitOffer {
-                state: row_state(ExitOffer::NAME),
-            },
-            exit_node_rows: ExitNodeRows::new(&state),
-            state,
+    fn input(&self) -> TailnetInput<'_> {
+        TailnetInput {
+            tailscale: &self.tailscale,
+            exit_nodes: &self.exit_nodes,
+            system_bus: &self.system_bus,
         }
     }
 
-    fn forward_to_rows(
-        &mut self,
-        message: &NodeStateMessage,
-        config: &Config,
+    #[must_use]
+    pub fn rows_view<'node>(
+        &'node self,
+        config: &'node Config,
         clock: Clock,
-    ) -> NodeAction<TailnetMessage> {
-        NodeAction::Batch(vec![
-            self.membership
-                .update(
-                    TailnetRowMessage::State(message.clone()),
-                    config,
-                    clock,
-                    &self.state,
-                )
-                .map(TailnetMessage::Membership),
-            self.own_node
-                .update(message.clone(), config, clock, &self.state)
-                .map(TailnetMessage::OwnNode),
-            self.inbound_access
-                .update(
-                    InboundAccessMessage::State(message.clone()),
-                    config,
-                    clock,
-                    &self.state,
-                )
-                .map(TailnetMessage::InboundAccess),
-            self.policy_file
-                .update(
-                    PolicyFileMessage::State(message.clone()),
-                    config,
-                    clock,
-                    &self.state,
-                )
-                .map(TailnetMessage::PolicyFile),
-            self.exit_offer
-                .update(
-                    TailnetRowMessage::State(message.clone()),
-                    config,
-                    clock,
-                    &self.state,
-                )
-                .map(TailnetMessage::ExitOffer),
-            self.exit_node_rows
-                .update(
-                    ExitNodeRowsMessage::EveryRow(message.clone()),
-                    config,
-                    clock,
-                    &self.state,
-                )
-                .map(TailnetMessage::ExitNodeRows),
-        ])
+        layout: MenuRowLayout,
+    ) -> Vec<MenuItem<'node, TailnetMessage>> {
+        self.indicators
+            .menu_rows(self.input(), &self.state, config, clock, layout)
     }
-}
 
-impl PanelNode for TailnetGroup {
-    type Message = TailnetMessage;
-    type FromParent<'parent> = ();
-    type ParentState<'parent> = ();
-
-    fn view<'node>(
+    #[must_use]
+    pub fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
         placement: DrawPlacement,
-        _from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, TailnetMessage> {
-        fn icon_view<'node>(config: &Config) -> Element<'node, TailnetMessage> {
-            IconGlyph::from(SimpleIcon::Tailscale).view(config.theme.font.icon_size_px, text_color)
-        }
-
-        match placement {
-            DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| icon_view(config))
-                    .value(Space::new())
-                    .toggles(self.state.toggles(config, [])),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => Row::with_children(
-                (self.state.pin == PinState::Pinned)
-                    .then(|| PanelItem::new(icon_view(config)).group_view(&self.state, config))
-                    .into_iter()
-                    .chain(self.placed_rows(
-                        config,
-                        clock,
-                        DrawPlacement::PanelItem,
-                        |state| state.effective_pin(&self.state) == PinState::Pinned,
-                        |_row_state, element| element,
-                    )),
-            )
-            .align_y(Alignment::Center)
-            .into(),
-            DrawPlacement::Handle(_) => icon_view(config),
-        }
+        let input = self.input();
+        let icon =
+            IconGlyph::from(SimpleIcon::Tailscale).view(config.theme.font.icon_size_px, text_color);
+        self.indicators.group_view(
+            GroupHeadline {
+                title: self.to_string(),
+                icon,
+                value: HeadlineValue::Absent,
+            },
+            input,
+            &self.state,
+            config,
+            clock,
+            placement,
+        )
     }
 
-    fn update(
+    #[must_use]
+    pub fn card(&self, row: &NodeName, config: &Config, clock: Clock) -> CardOffer {
+        self.indicators.named_card(row, self.input(), config, clock)
+    }
+
+    fn reconcile_exit_nodes(&mut self) {
+        let options = running_exit_node_choices(&self.exit_nodes)
+            .map_or(&[][..], |exit_node_choices| {
+                exit_node_choices.options.as_slice()
+            });
+        self.indicators.entries.retain(|key, _entry| match key {
+            TailnetIndicatorKey::ExitNode { name } => {
+                options.iter().any(|option| option.name == *name)
+            }
+            _ => true,
+        });
+        options.iter().for_each(|option| {
+            self.indicators.renew_quiet(
+                &self.state,
+                TailnetIndicatorKey::ExitNode {
+                    name: option.name.clone(),
+                },
+                exit_node_choice_indicator(option.clone()),
+            );
+        });
+    }
+
+    pub fn update(
         &mut self,
         message: TailnetMessage,
         config: &Config,
         clock: Clock,
-        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<TailnetMessage> {
         match message {
             TailnetMessage::Tailscale(delivery) => {
@@ -259,90 +276,42 @@ impl PanelNode for TailnetGroup {
             }
             TailnetMessage::ExitNodes(delivery) => {
                 self.exit_nodes.receive(delivery, clock);
-                self.exit_node_rows.reconcile(&self.exit_nodes, &self.state);
+                self.reconcile_exit_nodes();
                 NodeAction::None
             }
-            TailnetMessage::Membership(TailnetRowMessage::Press(press))
-            | TailnetMessage::ExitOffer(TailnetRowMessage::Press(press))
-            | TailnetMessage::ExitNodeRows(
-                ExitNodeRowsMessage::Choice(_, TailnetRowMessage::Press(press))
-                | ExitNodeRowsMessage::LanAccess(TailnetRowMessage::Press(press)),
-            ) => pressed_then_refreshed(press, refreshed_feeds),
-            TailnetMessage::Membership(message) => self
-                .membership
-                .update(message, config, clock, &self.state)
-                .map(TailnetMessage::Membership),
-            TailnetMessage::OwnNode(message) => self
-                .own_node
-                .update(message, config, clock, &self.state)
-                .map(TailnetMessage::OwnNode),
-            TailnetMessage::InboundAccess(message) => self
-                .inbound_access
-                .update(message, config, clock, &self.state)
-                .map(TailnetMessage::InboundAccess),
-            TailnetMessage::PolicyFile(message) => self
-                .policy_file
-                .update(message, config, clock, &self.state)
-                .map(TailnetMessage::PolicyFile),
-            TailnetMessage::ExitOffer(message) => self
-                .exit_offer
-                .update(message, config, clock, &self.state)
-                .map(TailnetMessage::ExitOffer),
-            TailnetMessage::ExitNodeRows(message) => self
-                .exit_node_rows
-                .update(message, config, clock, &self.state)
-                .map(TailnetMessage::ExitNodeRows),
-            TailnetMessage::State(
-                message
-                @ (NodeStateMessage::Restore(_) | NodeStateMessage::BusConnectionChanged(_)),
-            ) => {
-                let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![
-                    restored,
-                    self.forward_to_rows(&message, config, clock),
-                ])
+            TailnetMessage::Indicator(KeyedChildEvent {
+                event: ChildEvent::Node(TailnetIndicatorMessage::Press(press)),
+                ..
+            }) => pressed_then_refreshed(press, refreshed_feeds),
+            TailnetMessage::Indicator(KeyedChildEvent { key, event }) => {
+                let input = TailnetInput {
+                    tailscale: &self.tailscale,
+                    exit_nodes: &self.exit_nodes,
+                    system_bus: &self.system_bus,
+                };
+                self.indicators
+                    .update(key, event, input, &self.state, config, clock)
             }
             TailnetMessage::State(message) => {
-                let changed = self.state.update(message);
-                NodeAction::Batch(vec![
-                    changed,
-                    self.forward_to_rows(&NodeStateMessage::GroupChanged, config, clock),
-                ])
+                self.system_bus.adopt(&message);
+                self.indicators.state_changed(message, &mut self.state)
             }
         }
     }
 
-    fn subscription(
-        &self,
-        config: &Config,
-        _parent_state: Self::ParentState<'_>,
-    ) -> Subscription<TailnetMessage> {
-        let readers_live = [
-            self.membership.state.liveness(&self.state),
-            self.own_node.state.liveness(&self.state),
-            self.inbound_access.state.liveness(&self.state),
-            self.policy_file.state.liveness(&self.state),
-            self.exit_offer.state.liveness(&self.state),
-        ]
-        .into_iter()
-        .chain(self.exit_node_rows.liveness(&self.state))
-        .any(|liveness| liveness != Liveness::Closed);
-        let shared_readings = if readers_live {
-            Subscription::batch([
+    pub fn subscription(&self, config: &Config) -> Subscription<TailnetMessage> {
+        let every_key = self.indicators.entries.keys().cloned();
+        let shared_readings = match self.indicators.liveness_among(every_key, &self.state) {
+            Liveness::Open | Liveness::Shown => Subscription::batch([
                 source_subscription(TailscaleSource).map(TailnetMessage::Tailscale),
                 source_subscription(TailscaleExitNodesSource).map(TailnetMessage::ExitNodes),
-            ])
-        } else {
-            Subscription::none()
+            ]),
+            Liveness::Closed => Subscription::none(),
         };
         Subscription::batch([
             shared_readings,
-            self.inbound_access
-                .subscription(config, &self.state)
-                .map(TailnetMessage::InboundAccess),
-            self.policy_file
-                .subscription(config, &self.state)
-                .map(TailnetMessage::PolicyFile),
+            self.indicators
+                .subscription(self.input(), &self.state, config),
         ])
     }
 }

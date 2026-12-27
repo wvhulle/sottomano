@@ -1,51 +1,40 @@
-use std::iter::once;
-
-use corredo::popovers::{MenuRow, MenuRowContent};
-use iced::{
-    Alignment, Element,
-    widget::{Space, row},
+use std::{
+    collections::BTreeMap,
+    fmt::{self, Display, Formatter},
+    iter::once,
 };
+
+use corredo::popovers::ControlledValue;
+use iced::{Element, widget::Space};
 use sottomano_panel_nodes::{
     gamepad_steer_properties::{MeasuredReportTiming, ReportHealth},
     group_indicators::{
         gauge::{Gauge, percent_fill},
         node_tree::{
-            BusLink, CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState,
-            NodeAction, NodeGesture, NodeGestures, NodeStateMessage, PanelItem, PanelNode,
+            BusLink, ChildEvent, ChildState, GestureResponse, IndexedIndicator, IndicatorNode,
+            IndicatorState, NodeAction, Presence, PressStates, SectionNode,
+            press_states::{PressNode, PressOffer},
         },
     },
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::logged_failure_task, clock::Clock},
-    glyph_icons::{
-        icon_glyph::IconGlyph,
-        phosphor::{Phosphor, Weight},
-    },
     hover_cards::{
         MouseGesture,
-        hover_card_body::{
-            Caption, Section, SectionBody, SectionContent, dictionary_table,
-            shown_hover_card::HoverCard,
-        },
-        input_report_sections::{
-            KernelErrorListing, KernelErrorSpan, ListedKernelError, ReportTimingListing,
-        },
+        hover_card_body::{Caption, SectionBody, SectionContent, dictionary_table},
+        input_report_sections::ReportTimingListing,
         latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
-    indicator_group_key::NodeName,
     localized_text::localized_quantities::Quantity,
-    shell_theme::{
-        engaged_looks::status_glyph, menu_row_metrics::menu_metrics, status_look::StatusLook,
-        themed_text::panel_text,
-    },
+    shell_theme::{engaged_looks::status_glyph, status_look::StatusLook, themed_text::panel_text},
 };
 use sottomano_system_commands::network_connectivity::bluez_bluetooth_commands::disconnect_bluetooth_device;
 use sottomano_system_readings::{
     battery_power_profiles::upower_battery_state::ChargeStatus,
     gamepad_steer_properties::ConnectedControllersSource,
-    network_connectivity::bluez_bluetooth::{ConnectedDevice, DeviceBattery, DeviceKind},
-    system_protocol_clients::{dbus_desktop_buses::SystemBus, journal_follow::unexpired_events},
+    network_connectivity::bluez_bluetooth::{ConnectedDevice, DeviceBattery},
+    system_protocol_clients::journal_follow::unexpired_events,
     systemd_units_journal::journal_device_kernel_errors::DeviceKernelError,
 };
 use sottomano_toml_config::{
@@ -56,12 +45,12 @@ use sottomano_toml_config::{
 use uom::si::f64::Ratio;
 
 use super::{
-    bluetooth_adapter::BluetoothAdapterRowFromParent,
+    adapter_radio::kernel_message_section,
+    bluetooth_adapter::{BluetoothAdapterGroup, BluetoothAdapterInput, BluetoothIndicatorMessage},
+    peripheral_labels::{charging_description, kind_glyph, short_label},
     reconnect_churn_counting::{RECONNECT_HORIZON, ReconnectHistory},
 };
 use crate::network_menu::discovery_freshness::DiscoveryFreshness;
-
-const SHORT_LABEL_CHARACTERS: usize = 8;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum InputReports {
@@ -81,83 +70,11 @@ enum BatteryDrain {
     AboveThreshold,
 }
 
-fn leading_words(name: &str, word_count: usize) -> String {
-    let words: Vec<&str> = name.split_whitespace().take(word_count).collect();
-    words
-        .join(" ")
-        .chars()
-        .take(SHORT_LABEL_CHARACTERS * word_count)
-        .collect()
-}
-
-fn short_label(device: &ConnectedDevice, siblings: &[ConnectedDevice]) -> String {
-    let first_word = leading_words(&device.name, 1);
-    let sharing_first_word = siblings
-        .iter()
-        .filter(|sibling| leading_words(&sibling.name, 1) == first_word)
-        .count();
-    if sharing_first_word > 1 {
-        leading_words(&device.name, 2)
-    } else {
-        first_word
-    }
-}
-
-fn kind_glyph(kind: DeviceKind) -> IconGlyph {
-    match kind {
-        DeviceKind::Gamepad => Phosphor::GameController(Weight::Regular).into(),
-        DeviceKind::Headset => Phosphor::Headset(Weight::Regular).into(),
-        DeviceKind::Headphones => Phosphor::Headphones(Weight::Regular).into(),
-        DeviceKind::Speaker => Phosphor::SpeakerHigh(Weight::Regular).into(),
-        DeviceKind::Keyboard => Phosphor::Keyboard(Weight::Regular).into(),
-        DeviceKind::Mouse => Phosphor::Mouse(Weight::Regular).into(),
-        DeviceKind::Tablet => Phosphor::DeviceTablet(Weight::Regular).into(),
-        DeviceKind::Phone => Phosphor::DeviceMobile(Weight::Regular).into(),
-        DeviceKind::Computer => Phosphor::Laptop(Weight::Regular).into(),
-        DeviceKind::Unclassified => Phosphor::Devices(Weight::Regular).into(),
-    }
-}
-
-fn charging_description(charging: ChargeStatus) -> Option<&'static str> {
-    match charging {
-        ChargeStatus::Unreported => None,
-        ChargeStatus::Charging => Some("charging"),
-        ChargeStatus::Discharging => Some("discharging"),
-        ChargeStatus::NotCharging => Some("not charging"),
-        ChargeStatus::Full => Some("full"),
-    }
-}
-
-#[derive(Clone, Copy)]
-pub struct PeripheralRowFromParent<'parent> {
-    pub row_input: BluetoothAdapterRowFromParent<'parent>,
-    pub connected_controllers: &'parent LatestSourceValue<ConnectedControllersSource>,
-    pub reconnects: &'parent ReconnectHistory,
-}
-
 pub struct ConnectedPeripheral {
-    pub system_bus: BusLink<SystemBus>,
     pub device: ConnectedDevice,
-    pub state: IndicatorState,
-}
-
-#[derive(Debug, Clone)]
-pub enum ConnectedPeripheralMessage {
-    Disconnect,
-    State(NodeStateMessage),
-}
-
-impl From<NodeStateMessage> for ConnectedPeripheralMessage {
-    fn from(message: NodeStateMessage) -> Self {
-        ConnectedPeripheralMessage::State(message)
-    }
 }
 
 impl ConnectedPeripheral {
-    pub fn row_name(device: &ConnectedDevice) -> NodeName {
-        NodeName::Named(format!("{} {}", device.name, device.address).into())
-    }
-
     fn recent_reconnects(&self, reconnects: &ReconnectHistory, clock: Clock) -> usize {
         reconnects.recent_reconnects(&self.device.address, clock.utc())
     }
@@ -177,7 +94,7 @@ impl ConnectedPeripheral {
 
     fn kernel_errors<'row_input>(
         &self,
-        row_input: BluetoothAdapterRowFromParent<'row_input>,
+        row_input: BluetoothAdapterInput<'row_input>,
         clock: Clock,
     ) -> Vec<&'row_input DeviceKernelError> {
         unexpired_events(
@@ -209,7 +126,7 @@ impl ConnectedPeripheral {
 
     fn connection_stability(
         &self,
-        input: PeripheralRowFromParent<'_>,
+        input: BluetoothAdapterInput<'_>,
         clock: Clock,
     ) -> ConnectionStability {
         let lossy_reports = match self.input_reports(input.connected_controllers) {
@@ -220,7 +137,7 @@ impl ConnectedPeripheral {
         };
         if lossy_reports
             || self.recent_reconnects(input.reconnects, clock) > 0
-            || !self.kernel_errors(input.row_input, clock).is_empty()
+            || !self.kernel_errors(input, clock).is_empty()
         {
             ConnectionStability::Unstable
         } else {
@@ -230,7 +147,7 @@ impl ConnectedPeripheral {
 
     fn status_look(
         &self,
-        input: PeripheralRowFromParent<'_>,
+        input: BluetoothAdapterInput<'_>,
         device_battery: SeverityLimits<Percentage>,
         clock: Clock,
     ) -> StatusLook {
@@ -250,12 +167,165 @@ impl ConnectedPeripheral {
         }
     }
 
-    fn icon_view<'node>(
-        &self,
-        config: &Config,
-        input: PeripheralRowFromParent<'_>,
+    fn input_reports_section(&self, input: BluetoothAdapterInput<'_>) -> SectionBody {
+        match self.input_reports(input.connected_controllers) {
+            InputReports::Streamed(report_timing) => ReportTimingListing { report_timing }.body(),
+            InputReports::NotStreamed => SectionBody {
+                caption: Caption::Uncaptioned,
+                content: SectionContent::Paragraph("no input reports".into()),
+            },
+        }
+    }
+
+    fn link_section(&self, input: BluetoothAdapterInput<'_>, clock: Clock) -> SectionBody {
+        let recent_reconnects = self.recent_reconnects(input.reconnects, clock);
+        let reconnects = LabeledValue::new(
+            format!("Reconnects, last {} min", RECONNECT_HORIZON.num_minutes()),
+            Quantity::count(recent_reconnects),
+        );
+        SectionBody::from(dictionary_table([if recent_reconnects > 0 {
+            reconnects.level(Severity::Warning)
+        } else {
+            reconnects
+        }]))
+    }
+
+    fn battery_section(&self) -> SectionBody {
+        match self.device.battery {
+            DeviceBattery::Reported {
+                level_percent,
+                charging,
+            } => SectionBody::from(dictionary_table(
+                once(LabeledValue::new(
+                    "Level",
+                    Quantity::whole_percent(level_percent),
+                ))
+                .chain(
+                    charging_description(charging)
+                        .map(|description| LabeledValue::new("Status", description)),
+                ),
+            )),
+            DeviceBattery::Unreported => SectionBody {
+                caption: Caption::Uncaptioned,
+                content: SectionContent::Paragraph("no battery level reported".into()),
+            },
+        }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum ConnectedPeripheralSection {
+    Device,
+    InputReports,
+    Link,
+    KernelMessages,
+    Battery,
+}
+
+pub fn connected_peripheral_indicator(
+    device: ConnectedDevice,
+) -> IndexedIndicator<ConnectedPeripheral, ConnectedPeripheralSection, (), BluetoothAdapterGroup> {
+    IndexedIndicator {
+        node: ConnectedPeripheral { device },
+        sections: BTreeMap::from([
+            (
+                ConnectedPeripheralSection::Device,
+                SectionNode::<ConnectedPeripheral, BluetoothAdapterGroup> {
+                    title: "Device",
+                    presence: |node, _input| {
+                        if node.device.name.is_empty() {
+                            Presence::Unlisted
+                        } else {
+                            Presence::Listed
+                        }
+                    },
+                    draw: |node, input, _config, _clock| {
+                        input.discovery.section(|_| SectionBody {
+                            caption: Caption::Uncaptioned,
+                            content: SectionContent::Paragraph(node.device.name.clone()),
+                        })
+                    },
+                },
+            ),
+            (
+                ConnectedPeripheralSection::InputReports,
+                SectionNode::<ConnectedPeripheral, BluetoothAdapterGroup> {
+                    title: "Input reports, last 2 s",
+                    presence: |node, input| match node.input_reports(input.connected_controllers) {
+                        InputReports::Streamed(_) => Presence::Listed,
+                        InputReports::NotStreamed => Presence::Unlisted,
+                    },
+                    draw: |node, input, _config, _clock| {
+                        input
+                            .connected_controllers
+                            .section(|_| node.input_reports_section(input))
+                    },
+                },
+            ),
+            (
+                ConnectedPeripheralSection::Link,
+                SectionNode::<ConnectedPeripheral, BluetoothAdapterGroup>::listed(
+                    "Link",
+                    |node, input, _config, clock| {
+                        input.discovery.section(|_| node.link_section(input, clock))
+                    },
+                ),
+            ),
+            (
+                ConnectedPeripheralSection::KernelMessages,
+                SectionNode::<ConnectedPeripheral, BluetoothAdapterGroup>::listed(
+                    "Kernel messages",
+                    |node, input, _config, clock| {
+                        input
+                            .kernel_errors
+                            .section(|_| kernel_message_section(&node.kernel_errors(input, clock)))
+                    },
+                ),
+            ),
+            (
+                ConnectedPeripheralSection::Battery,
+                SectionNode::<ConnectedPeripheral, BluetoothAdapterGroup> {
+                    title: "Battery",
+                    presence: |node, _input| match node.device.battery {
+                        DeviceBattery::Reported { .. } => Presence::Listed,
+                        DeviceBattery::Unreported => Presence::Unlisted,
+                    },
+                    draw: |node, input, _config, _clock| {
+                        input.discovery.section(|_| node.battery_section())
+                    },
+                },
+            ),
+        ]),
+        press_states: PressStates {
+            current: |_node, _input| PressOffer::Offered(()),
+            presses: BTreeMap::from([(
+                (),
+                vec![PressNode {
+                    gesture: MouseGesture::LeftClick,
+                    does: "disconnect this device",
+                    respond: |_node, (), _input, _config| {
+                        GestureResponse::Sends(BluetoothIndicatorMessage::DisconnectPressed)
+                    },
+                }],
+            )]),
+        },
+    }
+}
+
+impl Display for ConnectedPeripheral {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{} {}", self.device.name, self.device.address)
+    }
+}
+
+impl IndicatorNode<BluetoothAdapterGroup> for ConnectedPeripheral {
+    fn icon<'node>(
+        &'node self,
+        input: BluetoothAdapterInput<'node>,
+        _state: &IndicatorState,
+        config: &'node Config,
         clock: Clock,
-    ) -> Element<'node, ConnectedPeripheralMessage> {
+    ) -> Element<'node, BluetoothIndicatorMessage> {
         status_glyph(
             kind_glyph(self.device.kind),
             self.status_look(
@@ -267,215 +337,59 @@ impl ConnectedPeripheral {
         )
     }
 
-    fn value_view<'node>(
+    fn value<'node>(
         &'node self,
+        input: BluetoothAdapterInput<'node>,
+        _state: &IndicatorState,
         config: &'node Config,
-        input: PeripheralRowFromParent<'node>,
         clock: Clock,
-    ) -> Element<'node, ConnectedPeripheralMessage> {
-        let look = self.status_look(
-            input,
-            config.panel_menus.network.bluetooth.device_battery,
-            clock,
-        );
-        let row_input = input.row_input;
-        DiscoveryFreshness::from(row_input.discovery)
-            .value(&self.device)
-            .view(config, move |device| match device.battery {
-                DeviceBattery::Reported { level_percent, .. } => Gauge::new(
-                    percent_fill(i64::from(level_percent)),
-                    look,
-                    config.theme.font.icon_size_px,
-                    config.theme.line_widths.fill_gauges,
-                )
-                .into(),
-                DeviceBattery::Unreported => {
-                    let label = short_label(device, row_input.adapter.power.connected_devices());
-                    if label.is_empty() {
-                        Space::new().into()
-                    } else {
-                        panel_text(&config.theme.font, label).into()
+    ) -> ControlledValue<'node, BluetoothIndicatorMessage> {
+        ControlledValue::Uncontrolled({
+            let look = self.status_look(
+                input,
+                config.panel_menus.network.bluetooth.device_battery,
+                clock,
+            );
+            DiscoveryFreshness::from(input.discovery)
+                .value(&self.device)
+                .view(config, move |device| match device.battery {
+                    DeviceBattery::Reported { level_percent, .. } => Gauge::new(
+                        percent_fill(i64::from(level_percent)),
+                        look,
+                        config.theme.font.icon_size_px,
+                        config.theme.line_widths.fill_gauges,
+                    )
+                    .into(),
+                    DeviceBattery::Unreported => {
+                        let label = short_label(device, input.adapter.power.connected_devices());
+                        if label.is_empty() {
+                            Space::new().into()
+                        } else {
+                            panel_text(&config.theme.font, label).into()
+                        }
                     }
-                }
-            })
-    }
-}
-
-impl PanelNode for ConnectedPeripheral {
-    type Message = ConnectedPeripheralMessage;
-    type FromParent<'parent> = PeripheralRowFromParent<'parent>;
-    type ParentState<'parent> = &'parent GroupState;
-
-    fn gestures<'node>(
-        &'node self,
-        _config: &'node Config,
-        _from_parent: Self::FromParent<'node>,
-    ) -> NodeGestures<'node, ConnectedPeripheralMessage> {
-        NodeGestures {
-            gestures: vec![NodeGesture {
-                gesture: MouseGesture::LeftClick,
-                does: "disconnect this device".into(),
-                response: GestureResponse::Sends(ConnectedPeripheralMessage::Disconnect),
-            }],
-        }
-    }
-
-    fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, ConnectedPeripheralMessage> {
-        let gestures = self.gestures(config, from_parent);
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => gestures
-                .menu_row(MenuRow::new(
-                    MenuRowContent::new(self.name().to_string())
-                        .icon(move |_engagement| self.icon_view(config, from_parent, clock))
-                        .value(self.value_view(config, from_parent, clock))
-                        .toggles(self.state.toggles(config)),
-                ))
-                .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(
-                row![
-                    self.icon_view(config, from_parent, clock),
-                    self.value_view(config, from_parent, clock)
-                ]
-                .spacing(config.theme.spacing.item_gap)
-                .align_y(Alignment::Center)
-                .into(),
-            )
-            .pressed_by(gestures)
-            .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => self.value_view(config, from_parent, clock),
-        }
+                })
+        })
     }
 
     fn update(
         &mut self,
-        message: ConnectedPeripheralMessage,
+        message: BluetoothIndicatorMessage,
+        input: BluetoothAdapterInput<'_>,
+        _state: &mut ChildState,
         _config: &Config,
         _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<ConnectedPeripheralMessage> {
-        match message {
-            ConnectedPeripheralMessage::Disconnect => {
-                let BusLink::Connected(system_bus) = &self.system_bus else {
-                    return NodeAction::None;
-                };
-                logged_failure_task(
-                    "disconnect Bluetooth device".to_owned(),
-                    disconnect_bluetooth_device(
-                        system_bus.clone(),
-                        self.device.object_path.clone(),
-                    ),
-                )
-                .into()
-            }
-            ConnectedPeripheralMessage::State(message) => {
-                self.system_bus.adopt(&message);
-                self.state.update(message, parent_state)
-            }
-        }
-    }
-}
-
-impl CardedNode for ConnectedPeripheral {
-    fn name(&self) -> NodeName {
-        Self::row_name(&self.device)
-    }
-
-    fn hover_card<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        let sections: Vec<Section> = {
-            let input_reports = match self.input_reports(from_parent.connected_controllers) {
-                InputReports::Streamed(report_timing) => {
-                    vec![
-                        from_parent
-                            .connected_controllers
-                            .titled_section("Input reports, last 2 s", |_| {
-                                ReportTimingListing { report_timing }.body()
-                            }),
-                    ]
-                }
-                InputReports::NotStreamed => Vec::new(),
-            };
-            let recent_reconnects = self.recent_reconnects(from_parent.reconnects, clock);
-            let reconnects = LabeledValue::new(
-                format!("Reconnects, last {} min", RECONNECT_HORIZON.num_minutes()),
-                Quantity::count(recent_reconnects),
-            );
-            let reconnects = if recent_reconnects > 0 {
-                reconnects.level(Severity::Warning)
-            } else {
-                reconnects
-            };
-            let kernel_errors = self.kernel_errors(from_parent.row_input, clock);
-            let battery = match self.device.battery {
-                DeviceBattery::Reported {
-                    level_percent,
-                    charging,
-                } => vec![
-                    from_parent
-                        .row_input
-                        .discovery
-                        .titled_section("Battery", |_| {
-                            SectionBody::from(dictionary_table(
-                                once(LabeledValue::new(
-                                    "Level",
-                                    Quantity::whole_percent(level_percent),
-                                ))
-                                .chain(
-                                    charging_description(charging).map(|description| {
-                                        LabeledValue::new("Status", description)
-                                    }),
-                                ),
-                            ))
-                        }),
-                ],
-                DeviceBattery::Unreported => Vec::new(),
-            };
-            (!self.device.name.is_empty())
-                .then(|| {
-                    from_parent
-                        .row_input
-                        .discovery
-                        .titled_section("Device", |_| SectionBody {
-                            caption: Caption::Uncaptioned,
-                            content: SectionContent::Paragraph(self.device.name.clone()),
-                        })
-                })
-                .into_iter()
-                .chain(input_reports)
-                .chain(
-                    [from_parent.row_input.discovery.titled_section("Link", |_| {
-                        SectionBody::from(dictionary_table([reconnects]))
-                    })],
-                )
-                .chain([from_parent.row_input.kernel_errors.titled_section(
-                    "Kernel messages",
-                    |_| {
-                        KernelErrorListing {
-                            span: KernelErrorSpan::LastTenMinutes,
-                            kernel_errors: kernel_errors
-                                .iter()
-                                .copied()
-                                .map(ListedKernelError::from)
-                                .collect(),
-                        }
-                        .body()
-                    },
-                )])
-                .chain(battery)
-                .collect()
+    ) -> NodeAction<ChildEvent<BluetoothIndicatorMessage>> {
+        let BusLink::Connected(system_bus) = input.system_bus else {
+            return NodeAction::None;
         };
-        self.gestures(config, from_parent).hover_card(sections)
+        match message {
+            BluetoothIndicatorMessage::DisconnectPressed => logged_failure_task(
+                "disconnect Bluetooth device".to_owned(),
+                disconnect_bluetooth_device(system_bus.clone(), self.device.object_path.clone()),
+            )
+            .into(),
+            BluetoothIndicatorMessage::PowerToggled => NodeAction::None,
+        }
     }
 }

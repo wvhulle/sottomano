@@ -1,36 +1,40 @@
-use std::iter::once;
+use std::{
+    collections::BTreeMap,
+    fmt::{self, Display, Formatter},
+};
 
-use corredo::popovers::{MenuRow, MenuRowContent};
+use corredo::popovers::ControlledValue;
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::{
     gauge::Gauge,
     node_tree::{
-        CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
-        NodeValue, PanelItem, PanelNode, Presence,
+        IndexedIndicator, IndicatorNode, IndicatorState, NodeValue, Presence, PressStates,
+        SectionNode,
     },
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{SectionBody, dictionary_table, shown_hover_card::HoverCard},
+        hover_card_body::{Caption, SectionBody, SectionContent, dictionary_table},
         latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
-    indicator_group_key::NodeName,
     localized_text::localized_quantities::Quantity,
     shell_theme::{
         engaged_looks::status_glyph,
-        menu_row_metrics::menu_metrics,
         status_look::{Activity, StatusLook},
     },
 };
-use sottomano_system_readings::network_connectivity::{
-    interface_throughput::{
-        InterfaceThroughput, InterfaceThroughputSource, LinkUsage, NetworkTrafficDirection,
-        SCALE_END_MB_PER_S, Throughput,
+use sottomano_system_readings::{
+    Source,
+    network_connectivity::{
+        interface_throughput::{
+            InterfaceThroughput, InterfaceThroughputSource, LinkUsage, NetworkTrafficDirection,
+            SCALE_END_MB_PER_S, Throughput,
+        },
+        network_manager_proxies::Metering,
     },
-    network_manager_proxies::Metering,
 };
 use sottomano_toml_config::{Config, severity::Severity};
 use uom::si::{
@@ -40,11 +44,9 @@ use uom::si::{
 };
 
 use super::{
-    metered_volume_tally::MeteredVolumeTally,
+    ReachabilityGroup, ReachabilityIndicatorMessage, ReachabilityInput,
     sqlite_daily_metered_traffic::{MeteredVolumeTotals, TransferTotals},
 };
-
-pub const METERED_CONNECTION_TITLE: &str = "Metered connection";
 
 const HI_RES_AUDIO_STREAM_KB_PER_S: f64 = 1_152.0;
 const HI_RES_VIDEO_STREAM_KB_PER_S: f64 = 3_125.0;
@@ -121,9 +123,28 @@ fn metered_section(
     ]))
 }
 
+fn metered_totals(input: ReachabilityInput<'_>) -> Option<MeteredVolumeTotals> {
+    match input.throughput.get()?.metering {
+        Metering::Metered => input.metered_volume.displayed_totals(),
+        Metering::Unmetered => None,
+    }
+}
+
+fn metered_direction_section(
+    input: ReachabilityInput<'_>,
+    direction: NetworkTrafficDirection,
+) -> SectionBody {
+    match metered_totals(input) {
+        Some(totals) => metered_section(&totals, direction),
+        None => SectionBody {
+            caption: Caption::Uncaptioned,
+            content: SectionContent::Paragraph("the connection is not metered".into()),
+        },
+    }
+}
+
 pub struct DirectionThroughput {
     pub direction: NetworkTrafficDirection,
-    pub state: IndicatorState,
 }
 
 impl DirectionThroughput {
@@ -134,7 +155,7 @@ impl DirectionThroughput {
         }
     }
 
-    fn value<'source>(
+    fn reading<'source>(
         &self,
         throughput: &'source LatestSourceValue<InterfaceThroughputSource>,
     ) -> NodeValue<'source, InterfaceThroughput> {
@@ -143,33 +164,92 @@ impl DirectionThroughput {
             NetworkTrafficDirection::Upload => NodeValue::from(throughput).unlisted_while_missing(),
         }
     }
+}
 
-    pub fn presence(&self, throughput: &LatestSourceValue<InterfaceThroughputSource>) -> Presence {
-        self.value(throughput).presence(|_| Presence::Listed)
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum DirectionThroughputSection {
+    Rate,
+    Metered,
+}
+
+pub fn direction_throughput_indicator(
+    direction: NetworkTrafficDirection,
+) -> IndexedIndicator<DirectionThroughput, DirectionThroughputSection, (), ReachabilityGroup> {
+    IndexedIndicator {
+        node: DirectionThroughput { direction },
+        sections: BTreeMap::from([
+            (
+                DirectionThroughputSection::Rate,
+                SectionNode::<DirectionThroughput, ReachabilityGroup>::listed(
+                    InterfaceThroughputSource::NAME,
+                    |node, input, _config, _clock| {
+                        input
+                            .throughput
+                            .section(|samples| throughput_rate_section(node.throughput(samples)))
+                    },
+                ),
+            ),
+            (
+                DirectionThroughputSection::Metered,
+                SectionNode::<DirectionThroughput, ReachabilityGroup> {
+                    title: "Metered connection",
+                    presence: |_node, input| match metered_totals(input) {
+                        Some(_) => Presence::Listed,
+                        None => Presence::Unlisted,
+                    },
+                    draw: |node, input, _config, _clock| {
+                        input
+                            .throughput
+                            .section(|_| metered_direction_section(input, node.direction))
+                    },
+                },
+            ),
+        ]),
+        press_states: PressStates::default(),
+    }
+}
+
+impl Display for DirectionThroughput {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(match self.direction {
+            NetworkTrafficDirection::Upload => "Upload",
+            NetworkTrafficDirection::Download => "Download",
+        })
+    }
+}
+
+impl IndicatorNode<ReachabilityGroup> for DirectionThroughput {
+    fn presence(&self, input: ReachabilityInput<'_>) -> Presence {
+        self.reading(input.throughput)
+            .presence(|_| Presence::Listed)
     }
 
-    fn icon_view<'node>(
-        &self,
-        config: &Config,
-        throughput: &LatestSourceValue<InterfaceThroughputSource>,
-    ) -> Element<'node, NodeStateMessage> {
+    fn icon<'node>(
+        &'node self,
+        input: ReachabilityInput<'node>,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> Element<'node, ReachabilityIndicatorMessage> {
         let glyph = match self.direction {
             NetworkTrafficDirection::Upload => Phosphor::UploadSimple(Weight::Regular),
             NetworkTrafficDirection::Download => Phosphor::DownloadSimple(Weight::Regular),
         };
-        let look = match throughput.get() {
+        let look = match input.throughput.get() {
             Some(samples) => throughput_state(self.throughput(samples)),
             None => StatusLook::default(),
         };
         status_glyph(glyph.into(), look, config.theme.font.icon_size_px)
     }
 
-    fn value_view<'node>(
-        &self,
+    fn value<'node>(
+        &'node self,
+        input: ReachabilityInput<'node>,
+        _state: &IndicatorState,
         config: &'node Config,
-        throughput: &'node LatestSourceValue<InterfaceThroughputSource>,
-    ) -> Element<'node, NodeStateMessage> {
-        self.value(throughput).view(config, |samples| {
+        _clock: Clock,
+    ) -> ControlledValue<'node, ReachabilityIndicatorMessage> {
+        ControlledValue::Uncontrolled(self.reading(input.throughput).view(config, |samples| {
             let throughput = self.throughput(samples);
             Gauge::new(
                 Ratio::new::<ratio>(f64::from(throughput.peak_fraction())),
@@ -181,89 +261,6 @@ impl DirectionThroughput {
                 throughput.current_fraction(),
             )))
             .into()
-        })
-    }
-}
-
-impl PanelNode for DirectionThroughput {
-    type Message = NodeStateMessage;
-    type FromParent<'parent> = ThroughputFromParent<'parent>;
-    type ParentState<'parent> = &'parent GroupState;
-
-    fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, NodeStateMessage> {
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config, from_parent.throughput))
-                    .value(self.value_view(config, from_parent.throughput))
-                    .toggles(self.state.toggles(config)),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => {
-                PanelItem::new(self.icon_view(config, from_parent.throughput))
-                    .value(self.value_view(config, from_parent.throughput))
-                    .view(&self.state, parent_state, config)
-            }
-            DrawPlacement::Handle(_) => self.value_view(config, from_parent.throughput),
-        }
-    }
-
-    fn update(
-        &mut self,
-        message: NodeStateMessage,
-        _config: &Config,
-        _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message, parent_state)
-    }
-}
-
-#[derive(Clone, Copy)]
-pub struct ThroughputFromParent<'parent> {
-    pub throughput: &'parent LatestSourceValue<InterfaceThroughputSource>,
-    pub metered_volume: &'parent MeteredVolumeTally,
-}
-
-impl CardedNode for DirectionThroughput {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(match self.direction {
-            NetworkTrafficDirection::Upload => "Upload",
-            NetworkTrafficDirection::Download => "Download",
-        })
-    }
-
-    fn hover_card<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        let metered = from_parent
-            .throughput
-            .get()
-            .and_then(|samples| match samples.metering {
-                Metering::Metered => from_parent.metered_volume.displayed_totals().map(|totals| {
-                    from_parent
-                        .throughput
-                        .titled_section(METERED_CONNECTION_TITLE, |_| {
-                            metered_section(&totals, self.throughput(samples).direction)
-                        })
-                }),
-                Metering::Unmetered => None,
-            });
-        let rate = from_parent
-            .throughput
-            .section(|samples| throughput_rate_section(self.throughput(samples)));
-        self.gestures(config, from_parent)
-            .hover_card(once(rate).chain(metered))
+        }))
     }
 }

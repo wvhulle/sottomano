@@ -1,17 +1,16 @@
-use std::{collections::BTreeMap, mem::take};
+use std::{
+    fmt::{self, Display, Formatter},
+    ops::Index,
+};
 
 use corredo::{
-    engagement::Engagement,
-    popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowLayout},
+    popovers::{MenuItem, MenuRowLayout},
     theming::text_color,
 };
-use iced::{
-    Alignment, Element,
-    widget::{Row, row},
-};
+use iced::Element;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    BusLink, CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
-    PanelItem, PanelNode, PinState, RestoredStates,
+    BusLink, CardOffer, ChildEntry, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
+    KeyedChildEvent, NodeAction, NodeStateMessage, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -19,11 +18,9 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::{
-        hover_card_body::shown_hover_card::HoverCard, latest_source_value::LatestSourceValue,
-    },
+    hover_cards::latest_source_value::LatestSourceValue,
     indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
-    shell_theme::menu_row_metrics::menu_metrics,
+    indicator_keys::bluetooth_adapter_indicators::BluetoothAdapterIndicatorKey,
 };
 use sottomano_system_readings::{
     gamepad_steer_properties::ConnectedControllersSource,
@@ -34,46 +31,69 @@ use sottomano_system_readings::{
 use sottomano_toml_config::Config;
 
 use super::{
-    adapter_power::{AdapterPowerControl, AdapterPowerMessage, BLUETOOTH_POWER_NAME},
-    adapter_radio::{AdapterNaming, AdapterRadio, BLUETOOTH_ADAPTER_NAME},
-    connected_device::{ConnectedPeripheral, ConnectedPeripheralMessage, PeripheralRowFromParent},
+    adapter_power::adapter_power_indicator,
+    adapter_radio::{AdapterNaming, adapter_radio_indicator},
+    connected_device::connected_peripheral_indicator,
     reconnect_churn_counting::ReconnectHistory,
 };
 
 #[derive(Clone, Copy)]
-pub struct BluetoothAdapterRowFromParent<'parent> {
-    pub adapter: &'parent BluetoothAdapter,
-    pub naming: &'parent AdapterNaming,
-    pub kernel_errors: &'parent LatestSourceValue<DeviceKernelErrorsSource>,
-    pub discovery: &'parent LatestSourceValue<BluetoothSource>,
-}
-
-#[derive(Clone, Copy)]
-pub struct BluetoothAdapterFromParent<'parent> {
+pub struct BluetoothReadings<'parent> {
     pub connected_controllers: &'parent LatestSourceValue<ConnectedControllersSource>,
     pub reconnects: &'parent ReconnectHistory,
     pub kernel_errors: &'parent LatestSourceValue<DeviceKernelErrorsSource>,
     pub discovery: &'parent LatestSourceValue<BluetoothSource>,
 }
 
+#[derive(Clone, Copy)]
+pub struct BluetoothAdapterInput<'parent> {
+    pub adapter: &'parent BluetoothAdapter,
+    pub naming: &'parent AdapterNaming,
+    pub connected_controllers: &'parent LatestSourceValue<ConnectedControllersSource>,
+    pub reconnects: &'parent ReconnectHistory,
+    pub kernel_errors: &'parent LatestSourceValue<DeviceKernelErrorsSource>,
+    pub discovery: &'parent LatestSourceValue<BluetoothSource>,
+    pub system_bus: &'parent BusLink<SystemBus>,
+}
+
 pub struct BluetoothAdapterGroup {
-    pub name: NodeName,
     pub adapter: BluetoothAdapter,
     pub naming: AdapterNaming,
-    pub radio: AdapterRadio,
-    pub power: AdapterPowerControl,
-    pub peripherals: BTreeMap<String, ConnectedPeripheral>,
-    pub restored: RestoredStates,
-    pub system_bus: BusLink<SystemBus>,
+    pub indicators: ChildNodes<BluetoothAdapterGroup>,
     pub state: GroupState,
+    pub system_bus: BusLink<SystemBus>,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub enum BluetoothIndicatorMessage {
+    PowerToggled,
+    DisconnectPressed,
 }
 
 #[derive(Debug, Clone)]
 pub enum BluetoothAdapterMessage {
-    Radio(NodeStateMessage),
-    Power(AdapterPowerMessage),
-    Peripheral(String, ConnectedPeripheralMessage),
+    Indicator(KeyedChildEvent<BluetoothAdapterIndicatorKey, BluetoothIndicatorMessage>),
     State(NodeStateMessage),
+}
+
+fn adapter_group_title(naming: &AdapterNaming) -> String {
+    match naming {
+        AdapterNaming::SoleAdapter => IndicatorGroupFamily::BluetoothAdapters.title().to_owned(),
+        AdapterNaming::OneOfSeveral { label } => format!(
+            "{} {label}",
+            IndicatorGroupFamily::BluetoothAdapters.title()
+        ),
+    }
+}
+
+impl From<KeyedChildEvent<BluetoothAdapterIndicatorKey, BluetoothIndicatorMessage>>
+    for BluetoothAdapterMessage
+{
+    fn from(
+        event: KeyedChildEvent<BluetoothAdapterIndicatorKey, BluetoothIndicatorMessage>,
+    ) -> Self {
+        BluetoothAdapterMessage::Indicator(event)
+    }
 }
 
 impl From<NodeStateMessage> for BluetoothAdapterMessage {
@@ -82,42 +102,29 @@ impl From<NodeStateMessage> for BluetoothAdapterMessage {
     }
 }
 
-fn adapter_group_title(naming: &AdapterNaming) -> NodeName {
-    match naming {
-        AdapterNaming::SoleAdapter => {
-            NodeName::fixed(IndicatorGroupFamily::BluetoothAdapters.title())
-        }
-        AdapterNaming::OneOfSeveral { label } => NodeName::Named(
-            format!(
-                "{} {label}",
-                IndicatorGroupFamily::BluetoothAdapters.title()
-            )
-            .into(),
-        ),
+impl Index<BluetoothAdapterIndicatorKey> for BluetoothAdapterGroup {
+    type Output = ChildEntry<BluetoothAdapterGroup>;
+
+    fn index(&self, key: BluetoothAdapterIndicatorKey) -> &Self::Output {
+        &self.indicators[key]
     }
 }
 
-fn peripheral_action(
-    address: &str,
-    action: NodeAction<ConnectedPeripheralMessage>,
-) -> NodeAction<BluetoothAdapterMessage> {
-    let address = address.to_owned();
-    action.map(move |message| BluetoothAdapterMessage::Peripheral(address.clone(), message))
+impl PanelNode for BluetoothAdapterGroup {
+    type ChildKey = BluetoothAdapterIndicatorKey;
+    type Child = ChildEntry<BluetoothAdapterGroup>;
+    type ChildMessage = BluetoothIndicatorMessage;
+    type ChildInput<'parent> = BluetoothAdapterInput<'parent>;
+    type Message = BluetoothAdapterMessage;
+}
+
+impl Display for BluetoothAdapterGroup {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(&adapter_group_title(&self.naming))
+    }
 }
 
 impl BluetoothAdapterGroup {
-    pub(super) fn row_input<'node>(
-        &'node self,
-        from_parent: BluetoothAdapterFromParent<'node>,
-    ) -> BluetoothAdapterRowFromParent<'node> {
-        BluetoothAdapterRowFromParent {
-            adapter: &self.adapter,
-            naming: &self.naming,
-            kernel_errors: from_parent.kernel_errors,
-            discovery: from_parent.discovery,
-        }
-    }
-
     #[must_use]
     pub fn new(
         adapter: BluetoothAdapter,
@@ -128,121 +135,61 @@ impl BluetoothAdapterGroup {
             IndicatorGroupFamily::BluetoothAdapters,
             adapter.controller_name.clone(),
         ));
-        let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
         Self {
-            name: adapter_group_title(&naming),
             adapter,
             naming,
-            radio: AdapterRadio {
-                state: row_state(BLUETOOTH_ADAPTER_NAME),
-            },
-            power: AdapterPowerControl {
-                system_bus: system_bus.clone(),
-                state: row_state(BLUETOOTH_POWER_NAME),
-            },
-            peripherals: BTreeMap::new(),
-            restored: RestoredStates::Unrestored,
-            system_bus: system_bus.clone(),
+            indicators: ChildNodes::default()
+                .quiet(
+                    &state,
+                    BluetoothAdapterIndicatorKey::AdapterRadio,
+                    adapter_radio_indicator(),
+                )
+                .quiet(
+                    &state,
+                    BluetoothAdapterIndicatorKey::AdapterPower,
+                    adapter_power_indicator(),
+                ),
             state,
+            system_bus: system_bus.clone(),
         }
     }
 
     pub fn renew(&mut self, adapter: BluetoothAdapter, naming: AdapterNaming) {
-        self.name = adapter_group_title(&naming);
         self.adapter = adapter;
         self.naming = naming;
-        let mut previous = take(&mut self.peripherals);
         let connected = self.adapter.power.connected_devices();
-        self.peripherals = connected
-            .iter()
-            .map(|device| {
-                let peripheral = if let Some(mut kept) = previous.remove(&device.address) {
-                    kept.device = device.clone();
-                    kept
-                } else {
-                    let mut state = IndicatorState::from(
-                        self.state.row_key(&ConnectedPeripheral::row_name(device)),
-                    );
-                    self.restored.prepare(&mut state);
-                    ConnectedPeripheral {
-                        system_bus: self.system_bus.clone(),
-                        state,
-                        device: device.clone(),
-                    }
-                };
-                (device.address.clone(), peripheral)
-            })
-            .collect();
-    }
-
-    fn headline_view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        place: DrawPlacement,
-        from_parent: BluetoothAdapterFromParent<'node>,
-    ) -> Element<'node, BluetoothAdapterMessage> {
-        self.radio
-            .view(
-                config,
-                clock,
-                place,
-                self.row_input(from_parent),
+        self.indicators.entries.retain(|key, _entry| match key {
+            BluetoothAdapterIndicatorKey::ConnectedPeripheral { address, name } => connected
+                .iter()
+                .any(|device| device.address == *address && device.name == *name),
+            BluetoothAdapterIndicatorKey::AdapterRadio
+            | BluetoothAdapterIndicatorKey::AdapterPower => true,
+        });
+        connected.iter().for_each(|device| {
+            self.indicators.renew_quiet(
                 &self.state,
-            )
-            .map(BluetoothAdapterMessage::Radio)
+                BluetoothAdapterIndicatorKey::ConnectedPeripheral {
+                    address: device.address.clone(),
+                    name: device.name.clone(),
+                },
+                connected_peripheral_indicator(device.clone()),
+            );
+        });
     }
 
-    fn placed_rows<'node, Placed>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        input: BluetoothAdapterFromParent<'node>,
-        placement: DrawPlacement,
-        shown: impl Fn(&IndicatorState) -> bool,
-        placed: impl Fn(&IndicatorState, Element<'node, BluetoothAdapterMessage>) -> Placed,
-    ) -> Vec<Placed> {
-        let row_input = self.row_input(input);
-        let peripheral_input = PeripheralRowFromParent {
-            row_input,
-            connected_controllers: input.connected_controllers,
-            reconnects: input.reconnects,
-        };
-        let radio_row = shown(&self.radio.state).then(|| {
-            placed(
-                &self.radio.state,
-                self.radio
-                    .view(config, clock, placement, row_input, &self.state)
-                    .map(BluetoothAdapterMessage::Radio),
-            )
-        });
-        let power_row = shown(&self.power.state).then(|| {
-            placed(
-                &self.power.state,
-                self.power
-                    .view(config, clock, placement, row_input, &self.state)
-                    .map(BluetoothAdapterMessage::Power),
-            )
-        });
-        radio_row
-            .into_iter()
-            .chain(power_row)
-            .chain(
-                self.peripherals
-                    .iter()
-                    .filter(|(_, peripheral)| shown(&peripheral.state))
-                    .map(|(address, peripheral)| {
-                        placed(
-                            &peripheral.state,
-                            peripheral
-                                .view(config, clock, placement, peripheral_input, &self.state)
-                                .map(move |message| {
-                                    BluetoothAdapterMessage::Peripheral(address.clone(), message)
-                                }),
-                        )
-                    }),
-            )
-            .collect()
+    fn input<'parent>(
+        &'parent self,
+        readings: BluetoothReadings<'parent>,
+    ) -> BluetoothAdapterInput<'parent> {
+        BluetoothAdapterInput {
+            adapter: &self.adapter,
+            naming: &self.naming,
+            connected_controllers: readings.connected_controllers,
+            reconnects: readings.reconnects,
+            kernel_errors: readings.kernel_errors,
+            discovery: readings.discovery,
+            system_bus: &self.system_bus,
+        }
     }
 
     #[must_use]
@@ -251,198 +198,99 @@ impl BluetoothAdapterGroup {
         config: &'node Config,
         clock: Clock,
         layout: MenuRowLayout,
-        from_parent: BluetoothAdapterFromParent<'node>,
+        readings: BluetoothReadings<'node>,
     ) -> Vec<MenuItem<'node, BluetoothAdapterMessage>> {
-        self.placed_rows(
+        self.indicators
+            .menu_rows(self.input(readings), &self.state, config, clock, layout)
+    }
+
+    #[must_use]
+    pub fn view<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        placement: DrawPlacement,
+        readings: BluetoothReadings<'node>,
+    ) -> Element<'node, BluetoothAdapterMessage> {
+        let input = self.input(readings);
+        let icon = match placement {
+            DrawPlacement::PanelItem => self.indicators.icon(
+                BluetoothAdapterIndicatorKey::AdapterRadio,
+                input,
+                config,
+                clock,
+            ),
+            DrawPlacement::GroupRow(_)
+            | DrawPlacement::IndicatorRow(_)
+            | DrawPlacement::Handle(_) => {
+                IconGlyph::from(Phosphor::BluetoothConnected(Weight::Regular))
+                    .view(config.theme.font.icon_size_px, text_color)
+            }
+        };
+        self.indicators.group_view(
+            GroupHeadline {
+                title: self.to_string(),
+                icon,
+                value: self.indicators.value(
+                    BluetoothAdapterIndicatorKey::AdapterRadio,
+                    input,
+                    config,
+                    clock,
+                ),
+            },
+            input,
+            &self.state,
             config,
             clock,
-            from_parent,
-            DrawPlacement::IndicatorRow(layout),
-            |_| true,
-            |row_state: &IndicatorState, element| row_state.menu_item(element, &self.state),
+            placement,
         )
     }
 
     #[must_use]
     pub fn card(
         &self,
-        config: &Config,
-        clock: Clock,
         row: &NodeName,
-        from_parent: BluetoothAdapterFromParent<'_>,
-    ) -> Option<HoverCard> {
-        let headline_name = self.radio.name();
-        let row = self.state.headline_row(row, &headline_name);
-        let input = self.row_input(from_parent);
-        match row {
-            name if *name == self.radio.name() => {
-                Some(self.radio.hover_card(config, clock, input, &self.state))
-            }
-            name if *name == self.power.name() => {
-                Some(self.power.hover_card(config, clock, input, &self.state))
-            }
-            name => self
-                .peripherals
-                .values()
-                .find(|peripheral| peripheral.name() == *name)
-                .map(|peripheral| {
-                    let peripheral_input = PeripheralRowFromParent {
-                        row_input: input,
-                        connected_controllers: from_parent.connected_controllers,
-                        reconnects: from_parent.reconnects,
-                    };
-                    peripheral.hover_card(config, clock, peripheral_input, &self.state)
-                }),
-        }
-    }
-
-    fn forward_to_rows(
-        &mut self,
-        message: &NodeStateMessage,
         config: &Config,
         clock: Clock,
-    ) -> NodeAction<BluetoothAdapterMessage> {
-        NodeAction::Batch(
-            [
-                self.radio
-                    .update(message.clone(), config, clock, &self.state)
-                    .map(BluetoothAdapterMessage::Radio),
-                self.power
-                    .update(
-                        AdapterPowerMessage::State(message.clone()),
-                        config,
-                        clock,
-                        &self.state,
-                    )
-                    .map(BluetoothAdapterMessage::Power),
-            ]
-            .into_iter()
-            .chain(self.peripherals.iter_mut().map(|(address, peripheral)| {
-                peripheral_action(
-                    address,
-                    peripheral.update(
-                        ConnectedPeripheralMessage::State(message.clone()),
-                        config,
-                        clock,
-                        &self.state,
-                    ),
-                )
-            }))
-            .collect(),
+        readings: BluetoothReadings<'_>,
+    ) -> CardOffer {
+        let headline = NodeName::Named(
+            BluetoothAdapterIndicatorKey::AdapterRadio
+                .to_string()
+                .into(),
+        );
+        self.indicators.named_card(
+            self.state.headline_row(row, &headline),
+            self.input(readings),
+            config,
+            clock,
         )
     }
-}
 
-impl PanelNode for BluetoothAdapterGroup {
-    type Message = BluetoothAdapterMessage;
-    type FromParent<'parent> = BluetoothAdapterFromParent<'parent>;
-    type ParentState<'parent> = ();
-
-    fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, BluetoothAdapterMessage> {
-        fn icon_view<'node>(config: &Config) -> Element<'node, BluetoothAdapterMessage> {
-            IconGlyph::from(Phosphor::BluetoothConnected(Weight::Regular))
-                .view(config.theme.font.icon_size_px, text_color)
-        }
-
-        match placement {
-            DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name.to_string())
-                    .icon(move |_engagement| icon_view(config))
-                    .value(self.headline_view(
-                        config,
-                        clock,
-                        DrawPlacement::Handle(Engagement::default()),
-                        from_parent,
-                    ))
-                    .toggles(self.state.toggles(config, [])),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => Row::with_children(
-                (self.state.pin == PinState::Pinned)
-                    .then(|| {
-                        PanelItem::new(
-                            AdapterRadio::icon_view(config, self.row_input(from_parent), clock)
-                                .map(BluetoothAdapterMessage::Radio),
-                        )
-                        .value(
-                            AdapterRadio::value_view(config, self.row_input(from_parent), clock)
-                                .map(BluetoothAdapterMessage::Radio),
-                        )
-                        .group_view(&self.state, config)
-                    })
-                    .into_iter()
-                    .chain(self.placed_rows(
-                        config,
-                        clock,
-                        from_parent,
-                        DrawPlacement::PanelItem,
-                        |state| state.effective_pin(&self.state) == PinState::Pinned,
-                        |_row_state, element| element,
-                    )),
-            )
-            .align_y(Alignment::Center)
-            .into(),
-            DrawPlacement::Handle(_) => row![
-                icon_view(config),
-                self.headline_view(config, clock, placement, from_parent)
-            ]
-            .spacing(config.theme.spacing.item_gap)
-            .align_y(Alignment::Center)
-            .into(),
-        }
-    }
-
-    fn update(
+    pub fn update(
         &mut self,
         message: BluetoothAdapterMessage,
+        readings: BluetoothReadings<'_>,
         config: &Config,
         clock: Clock,
-        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<BluetoothAdapterMessage> {
         match message {
-            BluetoothAdapterMessage::Radio(message) => self
-                .radio
-                .update(message, config, clock, &self.state)
-                .map(BluetoothAdapterMessage::Radio),
-            BluetoothAdapterMessage::Power(message) => self
-                .power
-                .update(message, config, clock, &self.state)
-                .map(BluetoothAdapterMessage::Power),
-            BluetoothAdapterMessage::Peripheral(address, message) => {
-                let Some(peripheral) = self.peripherals.get_mut(&address) else {
-                    return NodeAction::None;
+            BluetoothAdapterMessage::Indicator(KeyedChildEvent { key, event }) => {
+                let input = BluetoothAdapterInput {
+                    adapter: &self.adapter,
+                    naming: &self.naming,
+                    connected_controllers: readings.connected_controllers,
+                    reconnects: readings.reconnects,
+                    kernel_errors: readings.kernel_errors,
+                    discovery: readings.discovery,
+                    system_bus: &self.system_bus,
                 };
-                peripheral_action(
-                    &address,
-                    peripheral.update(message, config, clock, &self.state),
-                )
-            }
-            BluetoothAdapterMessage::State(NodeStateMessage::Restore(stored)) => {
-                self.restored = RestoredStates::Restored(stored.clone());
-                let message = NodeStateMessage::Restore(stored);
-                let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![
-                    restored,
-                    self.forward_to_rows(&message, config, clock),
-                ])
-            }
-            BluetoothAdapterMessage::State(message @ NodeStateMessage::BusConnectionChanged(_)) => {
-                self.system_bus.adopt(&message);
-                self.forward_to_rows(&message, config, clock)
+                self.indicators
+                    .update(key, event, input, &self.state, config, clock)
             }
             BluetoothAdapterMessage::State(message) => {
-                let changed = self.state.update(message);
-                NodeAction::Batch(vec![
-                    changed,
-                    self.forward_to_rows(&NodeStateMessage::GroupChanged, config, clock),
-                ])
+                self.system_bus.adopt(&message);
+                self.indicators.state_changed(message, &mut self.state)
             }
         }
     }

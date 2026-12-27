@@ -1,38 +1,37 @@
-use corredo::popovers::{MenuRow, MenuRowContent};
-use iced::{Element, widget::Space};
+use std::{
+    collections::BTreeMap,
+    fmt::{self, Display, Formatter},
+};
+
+use iced::Element;
 use sottomano_panel_nodes::group_indicators::{
     indicator_drawing::superscripted,
     node_tree::{
-        CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
-        PanelItem, PanelNode,
+        IndexedIndicator, IndicatorNode, IndicatorState, Presence, PressStates, SectionNode,
     },
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{
-            Caption, Section, SectionBody, SectionContent, dictionary_table,
-            shown_hover_card::HoverCard,
-        },
+        hover_card_body::{Caption, SectionBody, SectionContent, dictionary_table},
         value_cells::LabeledValue,
     },
-    indicator_group_key::NodeName,
     shell_theme::{
         engaged_looks::status_glyph,
-        menu_row_metrics::menu_metrics,
         status_look::{Activity, StatusLook},
     },
 };
-use sottomano_system_readings::network_connectivity::{
-    ethernet_connection::{Port, PortLink as PortLinkState, PortState},
-    interface_bus_attachment::{AdapterIdentity, InterfaceAttachment},
+use sottomano_system_readings::{
+    Source,
+    network_connectivity::{
+        ethernet_connection::{EthernetDetailsSource, Port, PortLink as PortLinkState, PortState},
+        interface_bus_attachment::{AdapterIdentity, InterfaceAttachment},
+    },
 };
 use sottomano_toml_config::Config;
 
-use super::ethernet_port::EthernetPortRowFromParent;
-
-pub(super) const LINK_NAME: &str = "Link";
+use super::ethernet_port::{EthernetIndicatorMessage, EthernetPortGroup, EthernetPortInput};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PortMarking {
@@ -79,42 +78,108 @@ fn port_identity_section(port: &Port) -> SectionBody {
     }
 }
 
-fn port_hardware_sections(row_input: EthernetPortRowFromParent<'_>) -> Option<Section> {
-    let port = row_input
+fn port_adapter(input: EthernetPortInput<'_>) -> Option<&AdapterIdentity> {
+    input
         .details
         .get()?
         .ports
         .iter()
-        .find(|port| port.name == row_input.port.name)?;
-    match &port.adapter {
-        AdapterIdentity::Identified(adapter) => Some(
-            row_input
-                .details
-                .titled_section("Hardware", |_| SectionBody::from(adapter)),
-        ),
-        AdapterIdentity::Virtual => None,
+        .find(|port| port.name == input.port.name)
+        .map(|port| &port.adapter)
+}
+
+fn port_hardware_section(input: EthernetPortInput<'_>) -> SectionBody {
+    match port_adapter(input) {
+        Some(AdapterIdentity::Identified(adapter)) => SectionBody::from(adapter),
+        Some(AdapterIdentity::Virtual) | None => SectionBody {
+            caption: Caption::Uncaptioned,
+            content: SectionContent::Paragraph("a virtual adapter".into()),
+        },
     }
 }
 
-pub struct PortLink {
-    pub state: IndicatorState,
+pub struct PortLink;
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum PortLinkSection {
+    Port,
+    Identity,
+    Hardware,
 }
 
-impl PortLink {
-    pub fn icon_view<'node>(
-        config: &Config,
-        row_input: EthernetPortRowFromParent<'_>,
-    ) -> Element<'node, NodeStateMessage> {
-        let glyph = match row_input.port.attachment {
+pub fn port_link_indicator() -> IndexedIndicator<PortLink, PortLinkSection, (), EthernetPortGroup> {
+    IndexedIndicator {
+        node: PortLink,
+        sections: BTreeMap::from([
+            (
+                PortLinkSection::Port,
+                SectionNode::<PortLink, EthernetPortGroup>::listed(
+                    "Port",
+                    |_node, input, _config, _clock| {
+                        input.discovery.section(|_| {
+                            SectionBody::from(dictionary_table([
+                                LabeledValue::new("Port", input.port.name.as_str()),
+                                LabeledValue::new(
+                                    "Attachment",
+                                    attachment_description(input.port.attachment),
+                                ),
+                                LabeledValue::new("Connection", input.port.link_state.label()),
+                            ]))
+                        })
+                    },
+                ),
+            ),
+            (
+                PortLinkSection::Identity,
+                SectionNode::<PortLink, EthernetPortGroup>::listed(
+                    EthernetDetailsSource::NAME,
+                    |_node, input, _config, _clock| {
+                        input.port_detail_section(port_identity_section)
+                    },
+                ),
+            ),
+            (
+                PortLinkSection::Hardware,
+                SectionNode::<PortLink, EthernetPortGroup> {
+                    title: "Hardware",
+                    presence: |_node, input| match port_adapter(input) {
+                        Some(AdapterIdentity::Identified(_)) => Presence::Listed,
+                        Some(AdapterIdentity::Virtual) | None => Presence::Unlisted,
+                    },
+                    draw: |_node, input, _config, _clock| {
+                        input.details.section(|_| port_hardware_section(input))
+                    },
+                },
+            ),
+        ]),
+        press_states: PressStates::default(),
+    }
+}
+
+impl Display for PortLink {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str("Link")
+    }
+}
+
+impl IndicatorNode<EthernetPortGroup> for PortLink {
+    fn icon<'node>(
+        &'node self,
+        input: EthernetPortInput<'node>,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> Element<'node, EthernetIndicatorMessage> {
+        let glyph = match input.port.attachment {
             InterfaceAttachment::BuiltIn => Phosphor::Network(Weight::Regular),
             InterfaceAttachment::Usb => Phosphor::Usb(Weight::Regular),
         };
         let icon = status_glyph(
             glyph.into(),
-            StatusLook::from(row_input.port.link_state),
+            StatusLook::from(input.port.link_state),
             config.theme.font.icon_size_px,
         );
-        match row_input.marking {
+        match input.marking {
             PortMarking::UniqueAttachment => icon,
             PortMarking::SharedAttachment { ordinal } => superscripted(
                 config,
@@ -126,76 +191,5 @@ impl PortLink {
                 },
             ),
         }
-    }
-}
-
-impl PanelNode for PortLink {
-    type Message = NodeStateMessage;
-    type FromParent<'parent> = EthernetPortRowFromParent<'parent>;
-    type ParentState<'parent> = &'parent GroupState;
-
-    fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, NodeStateMessage> {
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| Self::icon_view(config, from_parent))
-                    .toggles(self.state.toggles(config)),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(Self::icon_view(config, from_parent)).view(
-                &self.state,
-                parent_state,
-                config,
-            ),
-            DrawPlacement::Handle(_) => Space::new().into(),
-        }
-    }
-
-    fn update(
-        &mut self,
-        message: NodeStateMessage,
-        _config: &Config,
-        _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message, parent_state)
-    }
-}
-
-impl CardedNode for PortLink {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(LINK_NAME)
-    }
-
-    fn hover_card<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        let row_input = from_parent;
-        let sections: Vec<Section> = {
-            let port = &row_input.port;
-            [row_input.discovery.titled_section("Port", |_| {
-                SectionBody::from(dictionary_table([
-                    LabeledValue::new("Port", port.name.as_str()),
-                    LabeledValue::new("Attachment", attachment_description(port.attachment)),
-                    LabeledValue::new("Connection", port.link_state.label()),
-                ]))
-            })]
-            .into_iter()
-            .chain([row_input.port_detail_section(port_identity_section)])
-            .chain(port_hardware_sections(row_input))
-            .collect()
-        };
-        self.gestures(config, from_parent).hover_card(sections)
     }
 }

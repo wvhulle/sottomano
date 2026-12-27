@@ -1,7 +1,8 @@
 use std::{
     collections::{BTreeMap, BTreeSet},
-    iter::once,
+    fmt::{self, Display, Formatter},
     mem::take,
+    ops::Index,
 };
 
 use corredo::popovers::MenuRowLayout;
@@ -10,13 +11,12 @@ use iced::{
     widget::{Column, Row},
 };
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    BusLink, CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, PanelNode, RestoredStates,
+    BusLink, CardOffer, CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, RestoredStates,
+    panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
-    hover_cards::{
-        hover_card_body::shown_hover_card::HoverCard, latest_source_value::LatestSourceValue,
-    },
+    hover_cards::latest_source_value::LatestSourceValue,
     indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
     menu_handles::node_key::NodeKey,
 };
@@ -85,9 +85,9 @@ impl MobileModems {
                     modem
                         .update(
                             MobileModemMessage::State(NodeStateMessage::Restore(stored.clone())),
+                            &self.discovery,
                             config,
                             clock,
-                            (),
                         )
                         .map(move |message| {
                             MobileModemsMessage::Instance(modem_path.clone(), message)
@@ -109,7 +109,12 @@ impl MobileModems {
                 .map(|(modem_path, modem)| {
                     let modem_path = modem_path.clone();
                     modem
-                        .update(MobileModemMessage::State(shared.clone()), config, clock, ())
+                        .update(
+                            MobileModemMessage::State(shared.clone()),
+                            &self.discovery,
+                            config,
+                            clock,
+                        )
                         .map(move |message| {
                             MobileModemsMessage::Instance(modem_path.clone(), message)
                         })
@@ -180,7 +185,6 @@ impl MobileModems {
                         clock,
                         DrawPlacement::GroupRow(layout),
                         &self.discovery,
-                        (),
                     ),
                     open_submenus,
                     || instance.rows_view(&self.discovery, config, clock, layout),
@@ -193,30 +197,51 @@ impl MobileModems {
     #[must_use]
     pub fn card(
         &self,
-        config: &Config,
         group_key: &IndicatorGroupKey,
         row: &NodeName,
+        config: &Config,
         clock: Clock,
-    ) -> Option<HoverCard> {
-        self.modems
+    ) -> CardOffer {
+        match self
+            .modems
             .values()
             .find(|modem| modem.state.key == *group_key)
-            .and_then(|modem| modem.card(&self.discovery, config, row, clock))
+        {
+            Some(modem) => modem.card(&self.discovery, row, config, clock),
+            None => CardOffer::NoCard,
+        }
+    }
+}
+
+impl Index<String> for MobileModems {
+    type Output = MobileModemGroup;
+
+    fn index(&self, instance_key: String) -> &Self::Output {
+        &self.modems[&instance_key]
+    }
+}
+
+impl Display for MobileModems {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(IndicatorGroupFamily::MobileModems.title())
     }
 }
 
 impl PanelNode for MobileModems {
+    type ChildKey = String;
+    type Child = MobileModemGroup;
+    type ChildMessage = MobileModemMessage;
+    type ChildInput<'parent> = &'parent LatestSourceValue<modem_manager_mobile::MobileModemsSource>;
     type Message = MobileModemsMessage;
-    type FromParent<'parent> = ();
-    type ParentState<'parent> = ();
+}
 
-    fn view<'node>(
+impl MobileModems {
+    #[must_use]
+    pub fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
         placement: DrawPlacement,
-        _from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, MobileModemsMessage> {
         let instance_views = self.modems.iter().map(|(modem_path, instance)| {
             instance
@@ -230,7 +255,6 @@ impl PanelNode for MobileModems {
                         | DrawPlacement::Handle(_) => placement,
                     },
                     &self.discovery,
-                    (),
                 )
                 .map(move |message| MobileModemsMessage::Instance(modem_path.clone(), message))
         });
@@ -244,12 +268,11 @@ impl PanelNode for MobileModems {
         }
     }
 
-    fn update(
+    pub fn update(
         &mut self,
         message: MobileModemsMessage,
         config: &Config,
         clock: Clock,
-        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<MobileModemsMessage> {
         match message {
             MobileModemsMessage::Discovered(delivery) => {
@@ -267,7 +290,7 @@ impl PanelNode for MobileModems {
                     return NodeAction::None;
                 };
                 modem
-                    .update(message, config, clock, ())
+                    .update(message, &self.discovery, config, clock)
                     .map(move |message| MobileModemsMessage::Instance(modem_path.clone(), message))
             }
             MobileModemsMessage::Shared(shared) => {
@@ -279,27 +302,11 @@ impl PanelNode for MobileModems {
         }
     }
 
-    fn subscription(
-        &self,
-        config: &Config,
-        _parent_state: Self::ParentState<'_>,
-    ) -> Subscription<MobileModemsMessage> {
-        Subscription::batch(
-            once(
-                self.system_bus
-                    .subscription(|bus| {
-                        source_subscription(modem_manager_mobile::MobileModemsSource {
-                            system_bus: bus,
-                        })
-                    })
-                    .map(MobileModemsMessage::Discovered),
-            )
-            .chain(self.modems.iter().map(|(modem_path, modem)| {
-                modem
-                    .subscription(config, ())
-                    .with(modem_path.clone())
-                    .map(|(modem_path, message)| MobileModemsMessage::Instance(modem_path, message))
-            })),
-        )
+    pub fn subscription(&self) -> Subscription<MobileModemsMessage> {
+        self.system_bus
+            .subscription(|system_bus| {
+                source_subscription(modem_manager_mobile::MobileModemsSource { system_bus })
+            })
+            .map(MobileModemsMessage::Discovered)
     }
 }

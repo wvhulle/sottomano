@@ -1,15 +1,16 @@
-use std::time::Duration;
-
-use corredo::{
-    popovers::{MenuRow, MenuRowContent},
-    theming::text_color,
+use std::{
+    collections::BTreeMap,
+    fmt::{self, Display, Formatter},
+    time::Duration,
 };
+
+use corredo::{popovers::ControlledValue, theming::text_color};
 use iced::{Element, Subscription, widget::Space};
 use sottomano_panel_nodes::group_indicators::{
     gauge::Gauge,
     node_tree::{
-        CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
-        NodeStateMessage, NodeValue, PanelItem, PanelNode,
+        ChildEvent, ChildState, IndexedIndicator, IndicatorNode, IndicatorState, Liveness,
+        NodeAction, NodeValue, PressStates, SectionNode,
     },
 };
 use sottomano_surfaces::{
@@ -19,19 +20,18 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Caption, SectionBody, shown_hover_card::HoverCard},
+        hover_card_body::{Caption, SectionBody},
         latest_source_value::LatestSourceValue,
     },
-    indicator_group_key::NodeName,
-    shell_theme::{menu_row_metrics::menu_metrics, status_look::StatusLook},
+    shell_theme::status_look::StatusLook,
 };
 use sottomano_system_readings::{
-    Source,
-    network_connectivity::icmp_internet_latency::{InternetLatency, InternetLatencySource},
+    Source, network_connectivity::icmp_internet_latency::InternetLatencySource,
 };
 use sottomano_toml_config::Config;
 use uom::si::{f64::Ratio, ratio::ratio};
 
+use super::{ReachabilityGroup, ReachabilityIndicatorMessage, ReachabilityInput};
 use crate::network_menu::echo_probe_window_rows::{probe_window_section, probe_window_severity};
 
 const SCALE_START: Duration = Duration::from_millis(5);
@@ -45,32 +45,72 @@ fn fraction_of_scale(round_trip: Duration) -> f64 {
 
 pub struct InternetRoundTrip {
     pub latency: LatestSourceValue<InternetLatencySource>,
-    pub state: IndicatorState,
 }
 
-#[derive(Debug, Clone)]
-pub enum InternetRoundTripMessage {
-    Latency(Result<InternetLatency, <InternetLatencySource as Source>::SourceError>),
-    State(NodeStateMessage),
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum InternetRoundTripSection {
+    EchoProbes,
 }
 
-impl From<NodeStateMessage> for InternetRoundTripMessage {
-    fn from(message: NodeStateMessage) -> Self {
-        InternetRoundTripMessage::State(message)
+pub fn internet_round_trip_indicator()
+-> IndexedIndicator<InternetRoundTrip, InternetRoundTripSection, (), ReachabilityGroup> {
+    IndexedIndicator {
+        node: InternetRoundTrip {
+            latency: LatestSourceValue::default(),
+        },
+        sections: BTreeMap::from([(
+            InternetRoundTripSection::EchoProbes,
+            SectionNode::<InternetRoundTrip, ReachabilityGroup>::listed(
+                InternetLatencySource::NAME,
+                |node, _input, config, _clock| {
+                    node.latency.section(|latency| SectionBody {
+                        caption: Caption::Captioned(
+                            "Echo round trips every five seconds to a host on the internet, \
+                             through whichever connection carries the traffic."
+                                .into(),
+                        ),
+                        ..probe_window_section(
+                            &latency.window,
+                            config.panel_menus.network.reachability.latency,
+                        )
+                    })
+                },
+            ),
+        )]),
+        press_states: PressStates::default(),
     }
 }
 
-impl InternetRoundTrip {
-    fn value_view<'node>(
+impl Display for InternetRoundTrip {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(InternetLatencySource::NAME)
+    }
+}
+
+impl IndicatorNode<ReachabilityGroup> for InternetRoundTrip {
+    fn icon<'node>(
         &'node self,
+        _input: ReachabilityInput<'node>,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> Element<'node, ReachabilityIndicatorMessage> {
+        IconGlyph::from(Phosphor::Timer(Weight::Regular))
+            .view(config.theme.font.icon_size_px, text_color)
+    }
+
+    fn value<'node>(
+        &'node self,
+        _input: ReachabilityInput<'node>,
+        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
-    ) -> Element<'node, InternetRoundTripMessage> {
-        NodeValue::from(&self.latency).view(config, move |latency| {
+    ) -> ControlledValue<'node, ReachabilityIndicatorMessage> {
+        ControlledValue::Uncontrolled(NodeValue::from(&self.latency).view(config, |latency| {
             match latency.window.median_round_trip() {
                 Some(round_trip) => Gauge::new(
                     Ratio::new::<ratio>(fraction_of_scale(round_trip)),
-                    self.state.recovery.shown_look(
+                    state.recovery.shown_look(
                         StatusLook {
                             severity: probe_window_severity(
                                 &latency.window,
@@ -86,106 +126,46 @@ impl InternetRoundTrip {
                 .into(),
                 None => Space::new().into(),
             }
-        })
-    }
-}
-
-impl PanelNode for InternetRoundTrip {
-    type Message = InternetRoundTripMessage;
-    type FromParent<'parent> = ();
-    type ParentState<'parent> = &'parent GroupState;
-
-    fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        placement: DrawPlacement,
-        _from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, InternetRoundTripMessage> {
-        fn icon_view<'node>(config: &Config) -> Element<'node, InternetRoundTripMessage> {
-            IconGlyph::from(Phosphor::Timer(Weight::Regular))
-                .view(config.theme.font.icon_size_px, text_color)
-        }
-
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| icon_view(config))
-                    .value(self.value_view(config, clock))
-                    .toggles(self.state.toggles(config)),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(icon_view(config))
-                .value(self.value_view(config, clock))
-                .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => self.value_view(config, clock),
-        }
+        }))
     }
 
     fn update(
         &mut self,
-        message: InternetRoundTripMessage,
+        message: ReachabilityIndicatorMessage,
+        _input: ReachabilityInput<'_>,
+        state: &mut ChildState,
         config: &Config,
         clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<InternetRoundTripMessage> {
-        match message {
-            InternetRoundTripMessage::Latency(delivery) => {
-                self.latency.receive(delivery, clock);
-                let Some(latency) = self.latency.get() else {
-                    return NodeAction::None;
-                };
-                let severity = probe_window_severity(
+    ) -> NodeAction<ChildEvent<ReachabilityIndicatorMessage>> {
+        let ReachabilityIndicatorMessage::Latency(delivery) = message else {
+            return NodeAction::None;
+        };
+        self.latency.receive(delivery, clock);
+        match self.latency.get() {
+            Some(latency) => state.indicator_mut().observed(
+                probe_window_severity(
                     &latency.window,
                     config.panel_menus.network.reachability.latency,
-                );
-                self.state.observed(severity, config, clock)
-            }
-            InternetRoundTripMessage::State(message) => self.state.update(message, parent_state),
+                ),
+                config,
+                clock,
+            ),
+            None => NodeAction::None,
         }
     }
 
     fn subscription(
         &self,
+        _input: ReachabilityInput<'_>,
+        liveness: Liveness,
         config: &Config,
-        parent_state: Self::ParentState<'_>,
-    ) -> Subscription<InternetRoundTripMessage> {
-        match self.state.liveness(parent_state) {
+    ) -> Subscription<ReachabilityIndicatorMessage> {
+        match liveness {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Shown => source_subscription(InternetLatencySource {
                 internet_host: config.panel_menus.network.reachability.latency_target,
             })
-            .map(InternetRoundTripMessage::Latency),
+            .map(ReachabilityIndicatorMessage::Latency),
         }
-    }
-}
-
-impl CardedNode for InternetRoundTrip {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(InternetLatencySource::NAME)
-    }
-
-    fn hover_card<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        let sections = {
-            self.latency.section(|latency| SectionBody {
-                caption: Caption::Captioned(
-                    "Echo round trips every five seconds to a host on the internet, through \
-                     whichever connection carries the traffic."
-                        .into(),
-                ),
-                ..probe_window_section(
-                    &latency.window,
-                    config.panel_menus.network.reachability.latency,
-                )
-            })
-        };
-        self.gestures(config, from_parent).hover_card([sections])
     }
 }

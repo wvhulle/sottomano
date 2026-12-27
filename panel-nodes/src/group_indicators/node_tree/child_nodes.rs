@@ -134,7 +134,9 @@ where
         config: &Config,
         clock: Clock,
     ) -> NodeAction<Group::Message> {
-        let ChildEntry { state, node } = &mut self[key.clone()];
+        let Some(ChildEntry { state, node }) = self.entries.get_mut(&key) else {
+            return NodeAction::None;
+        };
         match event {
             ChildEvent::Node(message) => node.update(message, input, state, config, clock),
             ChildEvent::State(message) => state.update(message, group_state),

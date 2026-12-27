@@ -1,6 +1,8 @@
 use std::{
     collections::{BTreeMap, BTreeSet},
+    fmt::{self, Display, Formatter},
     mem::take,
+    ops::Index,
 };
 
 use corredo::popovers::MenuRowLayout;
@@ -9,21 +11,20 @@ use iced::{
     widget::{Column, Row},
 };
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    BusLink, CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, PanelNode, RestoredStates,
+    BusLink, CardOffer, CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, RestoredStates,
+    panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
-    hover_cards::{
-        hover_card_body::shown_hover_card::HoverCard, latest_source_value::LatestSourceValue,
-    },
-    indicator_group_key::{IndicatorGroupKey, NodeName},
+    hover_cards::latest_source_value::LatestSourceValue,
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
     menu_handles::node_key::NodeKey,
     notification_toasts::membership_changes::MemberBaseline,
 };
 use sottomano_system_readings::{
     Source,
     gamepad_steer_properties::ConnectedControllersSource,
-    network_connectivity::bluez_bluetooth::{Bluetooth, BluetoothAdapter, BluetoothSource},
+    network_connectivity::bluez_bluetooth::{Bluetooth, BluetoothSource},
     system_protocol_clients::dbus_desktop_buses::SystemBus,
     systemd_units_journal::journal_device_kernel_errors::{
         DeviceKernelErrors, DeviceKernelErrorsSource,
@@ -32,10 +33,8 @@ use sottomano_system_readings::{
 use sottomano_toml_config::Config;
 
 use self::{
-    adapter_radio::AdapterNaming,
-    bluetooth_adapter::{
-        BluetoothAdapterFromParent, BluetoothAdapterGroup, BluetoothAdapterMessage,
-    },
+    adapter_radio::adapter_naming,
+    bluetooth_adapter::{BluetoothAdapterGroup, BluetoothAdapterMessage, BluetoothReadings},
     peripheral_notices::{connected_peripherals, peripheral_notices},
     reconnect_churn_counting::ReconnectHistory,
 };
@@ -44,6 +43,7 @@ mod adapter_power;
 mod adapter_radio;
 pub mod bluetooth_adapter;
 mod connected_device;
+mod peripheral_labels;
 mod peripheral_notices;
 mod reconnect_churn_counting;
 
@@ -77,23 +77,6 @@ impl Default for BluetoothAdapters {
     }
 }
 
-fn adapter_naming(bluetooth: &Bluetooth, adapter: &BluetoothAdapter) -> AdapterNaming {
-    if bluetooth.adapters.len() < 2 {
-        return AdapterNaming::SoleAdapter;
-    }
-    let placement_label = adapter.placement.label().filter(|label| {
-        bluetooth
-            .adapters
-            .iter()
-            .filter(|sibling| sibling.placement.label() == Some(*label))
-            .count()
-            == 1
-    });
-    AdapterNaming::OneOfSeveral {
-        label: placement_label.map_or_else(|| adapter.controller_name.clone(), str::to_owned),
-    }
-}
-
 fn instance_action(
     controller_name: &str,
     action: NodeAction<BluetoothAdapterMessage>,
@@ -106,6 +89,7 @@ impl BluetoothAdapters {
     fn restored_instances(
         &mut self,
         restoring: impl Fn(&str) -> bool,
+        connected_controllers: &LatestSourceValue<ConnectedControllersSource>,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<BluetoothAdaptersMessage> {
@@ -123,9 +107,14 @@ impl BluetoothAdapters {
                             BluetoothAdapterMessage::State(NodeStateMessage::Restore(
                                 stored.clone(),
                             )),
+                            BluetoothReadings {
+                                connected_controllers,
+                                reconnects: &self.reconnects,
+                                kernel_errors: &self.kernel_errors,
+                                discovery: &self.discovery,
+                            },
                             config,
                             clock,
-                            (),
                         ),
                     )
                 })
@@ -136,6 +125,7 @@ impl BluetoothAdapters {
     fn forwarded_to_instances(
         &mut self,
         shared: &NodeStateMessage,
+        connected_controllers: &LatestSourceValue<ConnectedControllersSource>,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<BluetoothAdaptersMessage> {
@@ -147,9 +137,14 @@ impl BluetoothAdapters {
                         controller_name,
                         adapter.update(
                             BluetoothAdapterMessage::State(shared.clone()),
+                            BluetoothReadings {
+                                connected_controllers,
+                                reconnects: &self.reconnects,
+                                kernel_errors: &self.kernel_errors,
+                                discovery: &self.discovery,
+                            },
                             config,
                             clock,
-                            (),
                         ),
                     )
                 })
@@ -185,8 +180,8 @@ impl BluetoothAdapters {
     fn adapter_input<'node>(
         &'node self,
         connected_controllers: &'node LatestSourceValue<ConnectedControllersSource>,
-    ) -> BluetoothAdapterFromParent<'node> {
-        BluetoothAdapterFromParent {
+    ) -> BluetoothReadings<'node> {
+        BluetoothReadings {
             connected_controllers,
             reconnects: &self.reconnects,
             kernel_errors: &self.kernel_errors,
@@ -214,7 +209,6 @@ impl BluetoothAdapters {
                         clock,
                         DrawPlacement::GroupRow(layout),
                         self.adapter_input(connected_controllers),
-                        (),
                     ),
                     open_submenus,
                     || {
@@ -236,40 +230,60 @@ impl BluetoothAdapters {
     #[must_use]
     pub fn card(
         &self,
-        config: &Config,
-        clock: Clock,
+        connected_controllers: &LatestSourceValue<ConnectedControllersSource>,
         group_key: &IndicatorGroupKey,
         row: &NodeName,
-        connected_controllers: &LatestSourceValue<ConnectedControllersSource>,
-    ) -> Option<HoverCard> {
-        self.adapters
+        config: &Config,
+        clock: Clock,
+    ) -> CardOffer {
+        match self
+            .adapters
             .values()
             .find(|adapter| adapter.state.key == *group_key)
-            .and_then(|adapter| {
-                adapter.card(
-                    config,
-                    clock,
-                    row,
-                    self.adapter_input(connected_controllers),
-                )
-            })
+        {
+            Some(adapter) => adapter.card(
+                row,
+                config,
+                clock,
+                self.adapter_input(connected_controllers),
+            ),
+            None => CardOffer::NoCard,
+        }
+    }
+}
+
+impl Index<String> for BluetoothAdapters {
+    type Output = BluetoothAdapterGroup;
+
+    fn index(&self, controller_name: String) -> &Self::Output {
+        &self.adapters[&controller_name]
+    }
+}
+
+impl Display for BluetoothAdapters {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(IndicatorGroupFamily::BluetoothAdapters.title())
     }
 }
 
 impl PanelNode for BluetoothAdapters {
+    type ChildKey = String;
+    type Child = BluetoothAdapterGroup;
+    type ChildMessage = BluetoothAdapterMessage;
+    type ChildInput<'parent> = BluetoothReadings<'parent>;
     type Message = BluetoothAdaptersMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<ConnectedControllersSource>;
-    type ParentState<'parent> = ();
+}
 
-    fn view<'node>(
+impl BluetoothAdapters {
+    #[must_use]
+    pub fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
         placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
+        connected_controllers: &'node LatestSourceValue<ConnectedControllersSource>,
     ) -> Element<'node, BluetoothAdaptersMessage> {
-        let adapter_input = self.adapter_input(from_parent);
+        let adapter_input = self.adapter_input(connected_controllers);
         let instance_views = self.adapters.iter().map(|(controller_name, adapter)| {
             adapter
                 .view(
@@ -282,7 +296,6 @@ impl PanelNode for BluetoothAdapters {
                         | DrawPlacement::Handle(_) => placement,
                     },
                     adapter_input,
-                    (),
                 )
                 .map(move |message| {
                     BluetoothAdaptersMessage::Instance(controller_name.clone(), message)
@@ -298,12 +311,12 @@ impl PanelNode for BluetoothAdapters {
         }
     }
 
-    fn update(
+    pub fn update(
         &mut self,
         message: BluetoothAdaptersMessage,
+        connected_controllers: &LatestSourceValue<ConnectedControllersSource>,
         config: &Config,
         clock: Clock,
-        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<BluetoothAdaptersMessage> {
         match message {
             BluetoothAdaptersMessage::Discovered(delivery) => {
@@ -327,6 +340,7 @@ impl PanelNode for BluetoothAdapters {
                 self.reconcile();
                 let restored = self.restored_instances(
                     |controller_name| !kept_adapters.contains(controller_name),
+                    connected_controllers,
                     config,
                     clock,
                 );
@@ -347,39 +361,37 @@ impl PanelNode for BluetoothAdapters {
                 let Some(adapter) = self.adapters.get_mut(&controller_name) else {
                     return NodeAction::None;
                 };
-                instance_action(&controller_name, adapter.update(message, config, clock, ()))
+                instance_action(
+                    &controller_name,
+                    adapter.update(
+                        message,
+                        BluetoothReadings {
+                            connected_controllers,
+                            reconnects: &self.reconnects,
+                            kernel_errors: &self.kernel_errors,
+                            discovery: &self.discovery,
+                        },
+                        config,
+                        clock,
+                    ),
+                )
             }
             BluetoothAdaptersMessage::Shared(shared) => {
                 self.system_bus.adopt(&shared);
 
                 self.restored.update(&shared);
-                self.forwarded_to_instances(&shared, config, clock)
+                self.forwarded_to_instances(&shared, connected_controllers, config, clock)
             }
         }
     }
 
-    fn subscription(
-        &self,
-        config: &Config,
-        _parent_state: Self::ParentState<'_>,
-    ) -> Subscription<BluetoothAdaptersMessage> {
-        Subscription::batch(
-            [
-                self.system_bus
-                    .subscription(|system_bus| source_subscription(BluetoothSource { system_bus }))
-                    .map(|delivery| BluetoothAdaptersMessage::Discovered(Box::new(delivery))),
-                source_subscription(DeviceKernelErrorsSource)
-                    .map(BluetoothAdaptersMessage::KernelErrors),
-            ]
-            .into_iter()
-            .chain(self.adapters.iter().map(|(controller_name, adapter)| {
-                adapter
-                    .subscription(config, ())
-                    .with(controller_name.clone())
-                    .map(|(controller_name, message)| {
-                        BluetoothAdaptersMessage::Instance(controller_name, message)
-                    })
-            })),
-        )
+    pub fn subscription(&self) -> Subscription<BluetoothAdaptersMessage> {
+        Subscription::batch([
+            self.system_bus
+                .subscription(|system_bus| source_subscription(BluetoothSource { system_bus }))
+                .map(|delivery| BluetoothAdaptersMessage::Discovered(Box::new(delivery))),
+            source_subscription(DeviceKernelErrorsSource)
+                .map(BluetoothAdaptersMessage::KernelErrors),
+        ])
     }
 }

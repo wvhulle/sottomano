@@ -1,35 +1,38 @@
-use corredo::popovers::{MenuRow, MenuRowContent};
-use iced::{Alignment, Element, widget::row};
-use sottomano_panel_nodes::group_indicators::node_tree::{
-    BusLink, CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction,
-    NodeGesture, NodeGestures, NodeStateMessage, PanelItem, PanelNode, Presence,
+use std::{
+    collections::BTreeMap,
+    fmt::{self, Display, Formatter},
+};
+
+use corredo::popovers::ControlledValue;
+use iced::Element;
+use sottomano_panel_nodes::group_indicators::{
+    node_tree::{
+        BusLink, ChildEvent, ChildState, GestureResponse, IndexedIndicator, IndicatorNode,
+        IndicatorState, NodeAction, PowerGlyph, Presence, PressStates, SectionNode,
+        press_states::{PressOffer, SwitchPressTexts},
+    },
+    toggle_control::SwitchPosition,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::logged_failure_task, clock::Clock},
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        MouseGesture,
-        hover_card_body::{
-            Caption, SectionBody, SectionContent, dictionary_table, shown_hover_card::HoverCard,
-        },
+        hover_card_body::{Caption, SectionBody, SectionContent, dictionary_table},
         value_cells::LabeledValue,
     },
-    indicator_group_key::NodeName,
-    shell_theme::{
-        engaged_looks::status_glyph, menu_row_metrics::menu_metrics, status_look::StatusLook,
-    },
+    shell_theme::{engaged_looks::status_glyph, status_look::StatusLook},
 };
 use sottomano_system_commands::network_connectivity::network_manager_activations::toggle_wifi_adapter;
 use sottomano_system_readings::{
+    Source,
     network_connectivity::{
         network_manager_proxies::{LinkPhase, RadioPower},
-        wifi_connection::{AdapterAddressing, WifiAdapterDetails},
+        wifi_connection::{AdapterAddressing, WifiAdapterDetails, WifiDetailsSource},
     },
-    system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
 use sottomano_toml_config::Config;
 
-use super::wifi_adapter::WifiAdapterRowFromParent;
+use super::wifi_adapter::{WifiAdapterGroup, WifiAdapterInput, WifiIndicatorMessage};
 use crate::network_menu::{
     discovery_freshness::DiscoveryFreshness, interface_address_sections::link_stats_rows,
 };
@@ -49,168 +52,124 @@ fn adapter_radio_stats_section(details: &WifiAdapterDetails) -> SectionBody {
     )))
 }
 
-pub struct AdapterConnection {
-    pub system_bus: BusLink<SystemBus>,
-    pub state: IndicatorState,
+pub struct AdapterConnection;
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum AdapterConnectionSection {
+    Adapter,
+    RadioStatistics,
 }
 
-#[derive(Debug, Clone)]
-pub enum AdapterConnectionMessage {
-    Toggle(String),
-    State(NodeStateMessage),
-}
-
-impl From<NodeStateMessage> for AdapterConnectionMessage {
-    fn from(message: NodeStateMessage) -> Self {
-        AdapterConnectionMessage::State(message)
+pub fn adapter_connection_indicator()
+-> IndexedIndicator<AdapterConnection, AdapterConnectionSection, SwitchPosition, WifiAdapterGroup> {
+    IndexedIndicator {
+        node: AdapterConnection,
+        sections: BTreeMap::from([
+            (
+                AdapterConnectionSection::Adapter,
+                SectionNode::<AdapterConnection, WifiAdapterGroup>::listed(
+                    "Adapter",
+                    |_node, input, _config, _clock| {
+                        input.discovery.section(|_| {
+                            SectionBody::from(dictionary_table([
+                                LabeledValue::new("Interface Name", input.adapter.device.as_str()),
+                                LabeledValue::new("Connection", input.adapter.link_state.label()),
+                            ]))
+                        })
+                    },
+                ),
+            ),
+            (
+                AdapterConnectionSection::RadioStatistics,
+                SectionNode::<AdapterConnection, WifiAdapterGroup>::listed(
+                    WifiDetailsSource::NAME,
+                    |_node, input, _config, _clock| {
+                        input.adapter_detail_section(adapter_radio_stats_section)
+                    },
+                ),
+            ),
+        ]),
+        press_states: PressStates::switched(
+            |_node, input| PressOffer::Offered(SwitchPosition::from(input.adapter.link_state)),
+            SwitchPressTexts {
+                turns_on: "connect this Wi-Fi adapter",
+                turns_off: "disconnect this Wi-Fi adapter",
+            },
+            |_node, position, _input, _config| GestureResponse::Switches {
+                position,
+                message: WifiIndicatorMessage::ConnectionToggled,
+            },
+        ),
     }
 }
 
-impl AdapterConnection {
-    pub const NAME: &str = "Connection";
+impl Display for AdapterConnection {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str("Connection")
+    }
+}
 
-    pub fn presence(row_input: WifiAdapterRowFromParent<'_>) -> Presence {
-        match row_input.radio_power {
+impl IndicatorNode<WifiAdapterGroup> for AdapterConnection {
+    fn presence(&self, input: WifiAdapterInput<'_>) -> Presence {
+        match input.radio_power {
             RadioPower::On => Presence::Listed,
             RadioPower::Off => Presence::Unlisted,
         }
     }
-}
 
-impl PanelNode for AdapterConnection {
-    type Message = AdapterConnectionMessage;
-    type FromParent<'parent> = WifiAdapterRowFromParent<'parent>;
-    type ParentState<'parent> = &'parent GroupState;
-
-    fn gestures<'node>(
+    fn icon<'node>(
         &'node self,
-        _config: &'node Config,
-        from_parent: Self::FromParent<'node>,
-    ) -> NodeGestures<'node, AdapterConnectionMessage> {
-        let row_input = from_parent;
-        let link_state = row_input.adapter.link_state;
-        NodeGestures {
-            gestures: vec![NodeGesture {
-                gesture: MouseGesture::LeftClick,
-                does: match link_state {
-                    LinkPhase::Up => "disconnect this Wi-Fi adapter",
-                    LinkPhase::Switching | LinkPhase::Down => "connect this Wi-Fi adapter",
-                }
-                .into(),
-                response: GestureResponse::Switches {
-                    position: link_state.into(),
-                    message: AdapterConnectionMessage::Toggle(row_input.adapter.device.clone()),
-                },
-            }],
-        }
-    }
-
-    fn view<'node>(
-        &'node self,
+        input: WifiAdapterInput<'node>,
+        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, AdapterConnectionMessage> {
-        fn value_view<'node>(
-            config: &'node Config,
-            row_input: WifiAdapterRowFromParent<'node>,
-            gestures: &NodeGestures<'node, AdapterConnectionMessage>,
-        ) -> Element<'node, AdapterConnectionMessage> {
-            DiscoveryFreshness::from(row_input.discovery)
-                .value(row_input.adapter)
-                .view(config, |_| gestures.power_glyph().view(config))
-        }
+    ) -> Element<'node, WifiIndicatorMessage> {
+        let link_state = input.adapter.link_state;
+        let glyph = match link_state {
+            LinkPhase::Up => Phosphor::ToggleRight(Weight::Regular),
+            LinkPhase::Switching | LinkPhase::Down => Phosphor::ToggleLeft(Weight::Regular),
+        };
+        status_glyph(
+            glyph.into(),
+            StatusLook::from(link_state),
+            config.theme.font.icon_size_px,
+        )
+    }
 
-        fn icon_view<'node>(
-            config: &Config,
-            row_input: WifiAdapterRowFromParent<'_>,
-        ) -> Element<'node, AdapterConnectionMessage> {
-            let glyph = match row_input.adapter.link_state {
-                LinkPhase::Up => Phosphor::ToggleRight(Weight::Regular),
-                LinkPhase::Switching | LinkPhase::Down => Phosphor::ToggleLeft(Weight::Regular),
-            };
-            status_glyph(
-                glyph.into(),
-                StatusLook::from(row_input.adapter.link_state),
-                config.theme.font.icon_size_px,
-            )
-        }
-
-        let gestures = self.gestures(config, from_parent);
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => gestures
-                .menu_row(MenuRow::new(
-                    MenuRowContent::new(self.name().to_string())
-                        .icon(move |_engagement| icon_view(config, from_parent))
-                        .value(value_view(config, from_parent, &gestures))
-                        .toggles(self.state.toggles(config)),
-                ))
-                .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(
-                row![
-                    icon_view(config, from_parent),
-                    value_view(config, from_parent, &gestures)
-                ]
-                .spacing(config.theme.spacing.item_gap)
-                .align_y(Alignment::Center)
-                .into(),
-            )
-            .pressed_by(gestures)
-            .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => value_view(config, from_parent, &gestures),
-        }
+    fn value<'node>(
+        &'node self,
+        input: WifiAdapterInput<'node>,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> ControlledValue<'node, WifiIndicatorMessage> {
+        ControlledValue::Uncontrolled(
+            DiscoveryFreshness::from(input.discovery)
+                .value(&())
+                .view(config, |()| {
+                    PowerGlyph::Switch(SwitchPosition::from(input.adapter.link_state)).view(config)
+                }),
+        )
     }
 
     fn update(
         &mut self,
-        message: AdapterConnectionMessage,
+        message: WifiIndicatorMessage,
+        input: WifiAdapterInput<'_>,
+        _state: &mut ChildState,
         _config: &Config,
         _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<AdapterConnectionMessage> {
+    ) -> NodeAction<ChildEvent<WifiIndicatorMessage>> {
+        let BusLink::Connected(system_bus) = input.system_bus else {
+            return NodeAction::None;
+        };
         match message {
-            AdapterConnectionMessage::Toggle(adapter_device) => {
-                let BusLink::Connected(system_bus) = &self.system_bus else {
-                    return NodeAction::None;
-                };
-                logged_failure_task(
-                    format!("toggle Wi-Fi adapter {adapter_device}"),
-                    toggle_wifi_adapter(system_bus.clone(), adapter_device),
-                )
-                .into()
-            }
-            AdapterConnectionMessage::State(message) => {
-                self.system_bus.adopt(&message);
-                self.state.update(message, parent_state)
-            }
+            WifiIndicatorMessage::ConnectionToggled => logged_failure_task(
+                format!("toggle Wi-Fi adapter {}", input.adapter.device),
+                toggle_wifi_adapter(system_bus.clone(), input.adapter.device.clone()),
+            )
+            .into(),
+            WifiIndicatorMessage::AllRadiosToggled => NodeAction::None,
         }
-    }
-}
-
-impl CardedNode for AdapterConnection {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(Self::NAME)
-    }
-
-    fn hover_card<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        let row_input = from_parent;
-        let sections = [
-            row_input.discovery.titled_section("Adapter", |_| {
-                SectionBody::from(dictionary_table([
-                    LabeledValue::new("Interface Name", row_input.adapter.device.as_str()),
-                    LabeledValue::new("Connection", row_input.adapter.link_state.label()),
-                ]))
-            }),
-            row_input.adapter_detail_section(adapter_radio_stats_section),
-        ];
-        self.gestures(config, from_parent).hover_card(sections)
     }
 }

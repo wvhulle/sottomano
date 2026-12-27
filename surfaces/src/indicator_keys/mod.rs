@@ -1,7 +1,14 @@
+pub mod bluetooth_adapter_indicators;
 pub mod compute_indicators;
 pub mod drive_indicators;
+pub mod ethernet_port_indicators;
 pub mod filesystem_indicators;
 pub mod gpu_indicators;
 pub mod memory_indicators;
+pub mod mobile_modem_indicators;
 pub mod portable_device_indicators;
 pub mod power_indicators;
+pub mod reachability_indicators;
+pub mod tailnet_indicators;
+pub mod vpn_tunnel_indicators;
+pub mod wifi_adapter_indicators;

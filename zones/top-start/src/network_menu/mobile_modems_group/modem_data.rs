@@ -1,11 +1,12 @@
-use corredo::{
-    popovers::{MenuRow, MenuRowContent},
-    theming::text_color,
+use std::{
+    collections::BTreeMap,
+    fmt::{self, Display, Formatter},
 };
-use iced::{Element, widget::Space};
+
+use corredo::theming::text_color;
+use iced::Element;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, PanelItem,
-    PanelNode,
+    IndexedIndicator, IndicatorNode, IndicatorState, Presence, PressStates, SectionNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -14,91 +15,77 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{SectionBody, dictionary_table, shown_hover_card::HoverCard},
+        hover_card_body::{Caption, SectionBody, SectionContent, dictionary_table},
         value_cells::LabeledValue,
     },
-    indicator_group_key::NodeName,
     localized_text::localized_quantities::Quantity,
-    shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_system_readings::network_connectivity::modem_manager_mobile::BearerTraffic;
 use sottomano_toml_config::Config;
 
-use super::mobile_modem::MobileModemRowFromParent;
+use super::mobile_modem::{MobileModemGroup, MobileModemInput, ModemIndicatorMessage};
 
-pub(super) const MOBILE_DATA_NAME: &str = "Mobile data";
-
-pub struct ModemData {
-    pub state: IndicatorState,
-}
-
-impl PanelNode for ModemData {
-    type Message = NodeStateMessage;
-    type FromParent<'parent> = MobileModemRowFromParent<'parent>;
-    type ParentState<'parent> = &'parent GroupState;
-
-    fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        placement: DrawPlacement,
-        _from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, NodeStateMessage> {
-        fn icon_view<'node>(config: &Config) -> Element<'node, NodeStateMessage> {
-            IconGlyph::from(Phosphor::ArrowsDownUp(Weight::Regular))
-                .view(config.theme.font.icon_size_px, text_color)
-        }
-
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| icon_view(config))
-                    .toggles(self.state.toggles(config)),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => {
-                PanelItem::new(icon_view(config)).view(&self.state, parent_state, config)
-            }
-            DrawPlacement::Handle(_) => Space::new().into(),
-        }
-    }
-
-    fn update(
-        &mut self,
-        message: NodeStateMessage,
-        _config: &Config,
-        _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message, parent_state)
+fn transferred_section(traffic: &BearerTraffic) -> SectionBody {
+    match *traffic {
+        BearerTraffic::Counted { received, sent } => SectionBody::from(dictionary_table([
+            LabeledValue::new("Received (RX)", Quantity::size(received)),
+            LabeledValue::new("Sent (TX)", Quantity::size(sent)),
+        ])),
+        BearerTraffic::Uncounted => SectionBody {
+            caption: Caption::Uncaptioned,
+            content: SectionContent::Paragraph("not reported".into()),
+        },
     }
 }
 
-impl CardedNode for ModemData {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(MOBILE_DATA_NAME)
+pub struct ModemData;
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum ModemDataSection {
+    Transferred,
+}
+
+pub fn modem_data_indicator() -> IndexedIndicator<ModemData, ModemDataSection, (), MobileModemGroup>
+{
+    IndexedIndicator {
+        node: ModemData,
+        sections: BTreeMap::from([(
+            ModemDataSection::Transferred,
+            SectionNode::<ModemData, MobileModemGroup>::listed(
+                "Transferred",
+                |_node, input, _config, _clock| {
+                    input
+                        .discovery
+                        .section(|_| transferred_section(&input.modem.traffic))
+                },
+            ),
+        )]),
+        press_states: PressStates::default(),
+    }
+}
+
+impl Display for ModemData {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str("Mobile data")
+    }
+}
+
+impl IndicatorNode<MobileModemGroup> for ModemData {
+    fn presence(&self, input: MobileModemInput<'_>) -> Presence {
+        match input.modem.traffic {
+            BearerTraffic::Counted { .. } => Presence::Listed,
+            BearerTraffic::Uncounted => Presence::Unlisted,
+        }
     }
 
-    fn hover_card<'node>(
+    fn icon<'node>(
         &'node self,
+        _input: MobileModemInput<'node>,
+        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        let row_input = from_parent;
-        let sections = match row_input.modem.traffic {
-            BearerTraffic::Counted { received, sent } => {
-                vec![row_input.discovery.titled_section("Transferred", |_| {
-                    SectionBody::from(dictionary_table([
-                        LabeledValue::new("Received (RX)", Quantity::size(received)),
-                        LabeledValue::new("Sent (TX)", Quantity::size(sent)),
-                    ]))
-                })]
-            }
-            BearerTraffic::Uncounted => Vec::new(),
-        };
-        self.gestures(config, from_parent).hover_card(sections)
+    ) -> Element<'node, ModemIndicatorMessage> {
+        IconGlyph::from(Phosphor::ArrowsDownUp(Weight::Regular))
+            .view(config.theme.font.icon_size_px, text_color)
     }
 }

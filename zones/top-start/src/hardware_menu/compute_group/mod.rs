@@ -9,8 +9,8 @@ use corredo::{
 };
 use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardOffer, ChildEntry, ChildNodes, DrawPlacement, GroupHeadline, GroupState, KeyedChildEvent,
-    Liveness, NodeAction, panel_node::PanelNode,
+    CardOffer, ChildEntry, ChildNodes, DrawPlacement, GroupHeadline, GroupState, HeadlineValue,
+    KeyedChildEvent, Liveness, NodeAction, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -151,7 +151,7 @@ impl ComputeGroup {
         hardware: &'node LatestSourceValue<HostHardwareSource>,
         config: &'node Config,
         clock: Clock,
-    ) -> Element<'node, ComputeMessage> {
+    ) -> HeadlineValue<'node, ComputeMessage> {
         self.indicators.value(
             ComputeIndicatorKey::CpuLoad,
             self.input(hardware),

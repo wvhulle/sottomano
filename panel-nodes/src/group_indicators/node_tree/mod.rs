@@ -31,7 +31,7 @@ pub use sottomano_surfaces::shell_theme::alert_recovery::{AlertRecovery, Recover
 pub use self::{
     bus_link::{BusConnectionChange, BusLink},
     cascade_entries::CascadeGroup,
-    child_node_views::GroupHeadline,
+    child_node_views::{GroupHeadline, HeadlineValue},
     child_nodes::{ChildEntry, ChildNodes},
     child_state::ChildState,
     hovered_card_key::hovered_card_key,

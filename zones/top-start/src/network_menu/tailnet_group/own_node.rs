@@ -1,13 +1,12 @@
-use std::collections::BTreeMap;
-
-use corredo::{
-    popovers::{MenuRow, MenuRowContent},
-    theming::text_color,
+use std::{
+    collections::BTreeMap,
+    fmt::{self, Display, Formatter},
 };
+
+use corredo::{popovers::ControlledValue, theming::text_color};
 use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, NodeValue,
-    PanelItem, PanelNode,
+    IndexedIndicator, IndicatorNode, IndicatorState, NodeValue, Presence, PressStates, SectionNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -16,19 +15,20 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{
-            Caption, SectionBody, SectionContent, dictionary_table, shown_hover_card::HoverCard,
-        },
-        latest_source_value::LatestSourceValue,
+        hover_card_body::{Caption, SectionBody, SectionContent, dictionary_table},
         value_cells::LabeledValue,
     },
-    indicator_group_key::NodeName,
-    shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_text},
+    shell_theme::themed_text::panel_text,
 };
-use sottomano_system_readings::network_connectivity::tailscale_status::{
-    NodeCapabilities, OwnCapabilities, Tailnet, Tailscale, TailscaleSource,
+use sottomano_system_readings::{
+    Source,
+    network_connectivity::tailscale_status::{
+        NodeCapabilities, OwnCapabilities, Tailnet, Tailscale, TailscaleSource,
+    },
 };
 use sottomano_toml_config::Config;
+
+use super::{TailnetGroup, TailnetIndicatorMessage, TailnetInput, running_presence};
 
 const NO_TAGS_TEXT: &str = "none";
 const BARE_WORD_TEXT: &str = "enabled";
@@ -115,118 +115,105 @@ fn capability_rows(capabilities: &NodeCapabilities) -> Vec<LabeledValue> {
         .collect()
 }
 
-pub struct OwnNode {
-    pub state: IndicatorState,
+fn own_machine_section(tailscale: &Tailscale) -> SectionBody {
+    let Tailscale::Running(tailnet) = tailscale else {
+        return SectionBody {
+            caption: Caption::Uncaptioned,
+            content: SectionContent::Paragraph("Tailscale is not running".into()),
+        };
+    };
+    SectionBody::from(dictionary_table([
+        LabeledValue::new("Machine", tailnet.own_node.name.as_str()),
+        LabeledValue::new("Tags", own_tags_text(tailnet)),
+    ]))
 }
 
-impl OwnNode {
-    pub const NAME: &str = "This machine";
+fn capabilities_section(tailscale: &Tailscale) -> SectionBody {
+    match OwnCapabilities::from(tailscale) {
+        OwnCapabilities::Running(capabilities) => {
+            let rows = capability_rows(&capabilities);
+            if rows.is_empty() {
+                return SectionBody {
+                    caption: Caption::Uncaptioned,
+                    content: SectionContent::Paragraph("no special capabilities".into()),
+                };
+            }
+            SectionBody::from(dictionary_table(rows))
+        }
+        OwnCapabilities::NotRunning => SectionBody {
+            caption: Caption::Uncaptioned,
+            content: SectionContent::Paragraph("Tailscale is not running".into()),
+        },
+    }
 }
 
-impl PanelNode for OwnNode {
-    type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<TailscaleSource>;
-    type ParentState<'parent> = &'parent GroupState;
+pub struct OwnNode;
 
-    fn view<'node>(
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum OwnNodeSection {
+    Machine,
+    Capabilities,
+}
+
+pub fn own_node_indicator() -> IndexedIndicator<OwnNode, OwnNodeSection, (), TailnetGroup> {
+    IndexedIndicator {
+        node: OwnNode,
+        sections: BTreeMap::from([
+            (
+                OwnNodeSection::Machine,
+                SectionNode::<OwnNode, TailnetGroup>::listed(
+                    TailscaleSource::NAME,
+                    |_node, input, _config, _clock| input.tailscale.section(own_machine_section),
+                ),
+            ),
+            (
+                OwnNodeSection::Capabilities,
+                SectionNode::<OwnNode, TailnetGroup>::listed(
+                    "Capabilities",
+                    |_node, input, _config, _clock| input.tailscale.section(capabilities_section),
+                ),
+            ),
+        ]),
+        press_states: PressStates::default(),
+    }
+}
+
+impl Display for OwnNode {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str("This machine")
+    }
+}
+
+impl IndicatorNode<TailnetGroup> for OwnNode {
+    fn presence(&self, input: TailnetInput<'_>) -> Presence {
+        running_presence(input.tailscale)
+    }
+
+    fn icon<'node>(
         &'node self,
+        _input: TailnetInput<'node>,
+        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, NodeStateMessage> {
-        fn value_view<'node>(
-            config: &'node Config,
-            tailscale: &'node LatestSourceValue<TailscaleSource>,
-        ) -> Element<'node, NodeStateMessage> {
-            NodeValue::from(tailscale).view(config, |tailscale| match tailscale {
+    ) -> Element<'node, TailnetIndicatorMessage> {
+        IconGlyph::from(Phosphor::IdentificationBadge(Weight::Regular))
+            .view(config.theme.font.icon_size_px, text_color)
+    }
+
+    fn value<'node>(
+        &'node self,
+        input: TailnetInput<'node>,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> ControlledValue<'node, TailnetIndicatorMessage> {
+        ControlledValue::Uncontrolled(NodeValue::from(input.tailscale).view(config, |tailscale| {
+            match tailscale {
                 Tailscale::Running(tailnet) => {
                     panel_text(&config.theme.font, tailnet.own_node.name.as_str()).into()
                 }
                 Tailscale::Stopped | Tailscale::Starting => Space::new().into(),
-            })
-        }
-
-        fn icon_view<'node>(config: &Config) -> Element<'node, NodeStateMessage> {
-            IconGlyph::from(Phosphor::IdentificationBadge(Weight::Regular))
-                .view(config.theme.font.icon_size_px, text_color)
-        }
-
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| icon_view(config))
-                    .value(value_view(config, from_parent))
-                    .toggles(self.state.toggles(config)),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(icon_view(config))
-                .value(value_view(config, from_parent))
-                .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => value_view(config, from_parent),
-        }
-    }
-
-    fn update(
-        &mut self,
-        message: NodeStateMessage,
-        _config: &Config,
-        _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message, parent_state)
-    }
-}
-
-impl CardedNode for OwnNode {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(Self::NAME)
-    }
-
-    fn hover_card<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        let tailscale = from_parent;
-        let sections = [
-            tailscale.section(|tailscale| {
-                let Tailscale::Running(tailnet) = tailscale else {
-                    return SectionBody {
-                        caption: Caption::Uncaptioned,
-                        content: SectionContent::Paragraph("Tailscale is not running".into()),
-                    };
-                };
-                SectionBody::from(dictionary_table([
-                    LabeledValue::new("Machine", tailnet.own_node.name.as_str()),
-                    LabeledValue::new("Tags", own_tags_text(tailnet)),
-                ]))
-            }),
-            tailscale.titled_section("Capabilities", |tailscale_value| {
-                let own = &OwnCapabilities::from(tailscale_value);
-                match own {
-                    OwnCapabilities::Running(capabilities) => {
-                        let rows = capability_rows(capabilities);
-                        if rows.is_empty() {
-                            return SectionBody {
-                                caption: Caption::Uncaptioned,
-                                content: SectionContent::Paragraph(
-                                    "no special capabilities".into(),
-                                ),
-                            };
-                        }
-                        SectionBody::from(dictionary_table(rows))
-                    }
-                    OwnCapabilities::NotRunning => SectionBody {
-                        caption: Caption::Uncaptioned,
-                        content: SectionContent::Paragraph("Tailscale is not running".into()),
-                    },
-                }
-            }),
-        ];
-        self.gestures(config, from_parent).hover_card(sections)
+            }
+        }))
     }
 }

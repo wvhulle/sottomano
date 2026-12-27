@@ -2,23 +2,27 @@ use std::time::Duration;
 
 use bytesize::ByteSize;
 use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
-use sottomano_panel_nodes::group_menus::group_menu_state::GroupMenuTopic;
+use sottomano_panel_nodes::{
+    group_indicators::{
+        node_tree::{ChildEvent, KeyedChildEvent},
+        toggle_control::SwitchPosition,
+    },
+    group_menus::group_menu_state::GroupMenuTopic,
+};
 use sottomano_surfaces::{
     background_runtime::clock::Clock, indicator_group_key::IndicatorGroupFamily,
+    indicator_keys::vpn_tunnel_indicators::VpnTunnelIndicatorKey,
 };
-use sottomano_system_readings::network_connectivity::{
-    network_manager_proxies::NmConnectionSwitch,
-    wireguard_tunnels::{
-        self, PeerEndpoint, PeerStatistics, PeerTraffic, StatisticsAccess, Tunnel, TunnelActivity,
-        TunnelAddress, TunnelOrigin, TunnelRole, Wireguard,
-    },
+use sottomano_system_readings::network_connectivity::wireguard_tunnels::{
+    self, PeerEndpoint, PeerStatistics, PeerTraffic, StatisticsAccess, Tunnel, TunnelActivity,
+    TunnelAddress, TunnelOrigin, TunnelRole, Wireguard,
 };
 use sottomano_toml_config::screen_edges::Position;
 use sottomano_top_start_zone::{
     TopStartMessage,
     network_menu::{
         menu_routing::NetworkMenuMessage,
-        vpn_tunnels_group::{VpnTunnelsMessage, wireguard_tunnel::WireguardTunnelMessage},
+        vpn_tunnels_group::{VpnIndicatorMessage, VpnTunnelsMessage},
     },
 };
 use zbus::OwnedObjectPath;
@@ -58,10 +62,10 @@ fn tunnels_delivered(lab_link: LabTunnelLink) -> VpnTunnelsMessage {
     }))
 }
 
-pub fn on_press(pressed_switch: &NmConnectionSwitch) -> Vec<PanelMenusMessage> {
-    let lab_link = match pressed_switch {
-        NmConnectionSwitch::Connect(_) => LabTunnelLink::Connected,
-        NmConnectionSwitch::Disconnect(_) => LabTunnelLink::Disconnected,
+pub fn on_press(pressed_position: SwitchPosition) -> Vec<PanelMenusMessage> {
+    let lab_link = match pressed_position {
+        SwitchPosition::Off => LabTunnelLink::Connected,
+        SwitchPosition::On => LabTunnelLink::Disconnected,
     };
     vec![network_message(tunnels_delivered(lab_link))]
 }
@@ -146,10 +150,14 @@ pub fn on_hover() -> Vec<PanelMenusMessage> {
     ]
     .into_iter()
     .map(|(interface, tunnel_ip)| {
-        network_message(VpnTunnelsMessage::Tunnel(
-            interface.to_owned(),
-            WireguardTunnelMessage::Address(Ok(TunnelAddress::Assigned(tunnel_ip.to_owned()))),
-        ))
+        network_message(VpnTunnelsMessage::Indicator(KeyedChildEvent {
+            key: VpnTunnelIndicatorKey::WireguardTunnel {
+                name: interface.to_owned(),
+            },
+            event: ChildEvent::Node(VpnIndicatorMessage::Address(Ok(TunnelAddress::Assigned(
+                tunnel_ip.to_owned(),
+            )))),
+        }))
     })
     .collect()
 }

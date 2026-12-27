@@ -1,15 +1,16 @@
+use std::{
+    fmt::{self, Display, Formatter},
+    ops::Index,
+};
+
 use corredo::{
-    engagement::Engagement,
-    popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowLayout},
+    popovers::{MenuItem, MenuRowLayout},
     theming::text_color,
 };
-use iced::{
-    Alignment, Element, Subscription, Task,
-    widget::{Row, row},
-};
+use iced::{Element, Subscription, Task};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    BusLink, CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
-    PanelItem, PanelNode, PinState, Presence,
+    BusLink, CardOffer, ChildEntry, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
+    KeyedChildEvent, NodeAction, NodeStateMessage, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -17,31 +18,29 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::{
-        hover_card_body::shown_hover_card::HoverCard, latest_source_value::LatestSourceValue,
-    },
+    hover_cards::latest_source_value::LatestSourceValue,
     indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
-    shell_theme::menu_row_metrics::menu_metrics,
+    indicator_keys::reachability_indicators::ReachabilityIndicatorKey,
 };
 use sottomano_system_readings::{
     Source,
     network_connectivity::{
-        icmp_internet_latency::InternetLatencySource,
+        icmp_internet_latency::{InternetLatency, InternetLatencySource},
         interface_throughput::{
             InterfaceThroughput, InterfaceThroughputSource, NetworkTrafficDirection,
             ThroughputUplink, ThroughputUplinkSource,
         },
-        nm_uplink_connectivity::UplinkConnectivitySource,
+        nm_uplink_connectivity::{UplinkConnectivity, UplinkConnectivitySource},
     },
     system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
 use sottomano_toml_config::Config;
 
 use self::{
-    connectivity_state::{UplinkState, UplinkStateMessage},
-    internet_latency::{InternetRoundTrip, InternetRoundTripMessage},
+    connectivity_state::uplink_state_indicator,
+    internet_latency::internet_round_trip_indicator,
     metered_volume_tally::{MeteredVolumeTally, TallyFollowUp},
-    network_throughput::{DirectionThroughput, ThroughputFromParent},
+    network_throughput::direction_throughput_indicator,
     sqlite_daily_metered_traffic::MeteredVolumeTotals,
 };
 
@@ -55,12 +54,22 @@ pub struct ReachabilityGroup {
     pub throughput: LatestSourceValue<InterfaceThroughputSource>,
     pub uplink: LatestSourceValue<ThroughputUplinkSource>,
     pub metered_volume: MeteredVolumeTally,
-    pub uplink_state: UplinkState,
-    pub download: DirectionThroughput,
-    pub upload: DirectionThroughput,
-    pub internet_round_trip: InternetRoundTrip,
+    pub indicators: ChildNodes<ReachabilityGroup>,
     pub state: GroupState,
     pub system_bus: BusLink<SystemBus>,
+}
+
+#[derive(Clone, Copy)]
+pub struct ReachabilityInput<'parent> {
+    pub throughput: &'parent LatestSourceValue<InterfaceThroughputSource>,
+    pub metered_volume: &'parent MeteredVolumeTally,
+    pub system_bus: &'parent BusLink<SystemBus>,
+}
+
+#[derive(Debug, Clone)]
+pub enum ReachabilityIndicatorMessage {
+    Connectivity(Result<UplinkConnectivity, <UplinkConnectivitySource as Source>::SourceError>),
+    Latency(Result<InternetLatency, <InternetLatencySource as Source>::SourceError>),
 }
 
 #[derive(Debug, Clone)]
@@ -68,11 +77,18 @@ pub enum ReachabilityMessage {
     Uplink(Result<ThroughputUplink, <ThroughputUplinkSource as Source>::SourceError>),
     Throughput(Result<InterfaceThroughput, <InterfaceThroughputSource as Source>::SourceError>),
     MeteredTotalsLoaded(MeteredVolumeTotals),
-    UplinkState(UplinkStateMessage),
-    Download(NodeStateMessage),
-    Upload(NodeStateMessage),
-    InternetRoundTrip(InternetRoundTripMessage),
+    Indicator(KeyedChildEvent<ReachabilityIndicatorKey, ReachabilityIndicatorMessage>),
     State(NodeStateMessage),
+}
+
+impl From<KeyedChildEvent<ReachabilityIndicatorKey, ReachabilityIndicatorMessage>>
+    for ReachabilityMessage
+{
+    fn from(
+        event: KeyedChildEvent<ReachabilityIndicatorKey, ReachabilityIndicatorMessage>,
+    ) -> Self {
+        ReachabilityMessage::Indicator(event)
+    }
 }
 
 impl From<NodeStateMessage> for ReachabilityMessage {
@@ -81,98 +97,69 @@ impl From<NodeStateMessage> for ReachabilityMessage {
     }
 }
 
+impl Index<ReachabilityIndicatorKey> for ReachabilityGroup {
+    type Output = ChildEntry<ReachabilityGroup>;
+
+    fn index(&self, key: ReachabilityIndicatorKey) -> &Self::Output {
+        &self.indicators[key]
+    }
+}
+
+impl PanelNode for ReachabilityGroup {
+    type ChildKey = ReachabilityIndicatorKey;
+    type Child = ChildEntry<ReachabilityGroup>;
+    type ChildMessage = ReachabilityIndicatorMessage;
+    type ChildInput<'parent> = ReachabilityInput<'parent>;
+    type Message = ReachabilityMessage;
+}
+
+impl Display for ReachabilityGroup {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(IndicatorGroupFamily::Reachability.title())
+    }
+}
+
 impl Default for ReachabilityGroup {
     fn default() -> Self {
         let state = GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::Reachability));
-        let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
         Self {
             system_bus: BusLink::Connecting,
             throughput: LatestSourceValue::default(),
             uplink: LatestSourceValue::default(),
             metered_volume: MeteredVolumeTally::default(),
-            uplink_state: UplinkState {
-                system_bus: BusLink::Connecting,
-                connectivity: LatestSourceValue::default(),
-                state: row_state(UplinkConnectivitySource::NAME),
-            },
-            download: DirectionThroughput {
-                direction: NetworkTrafficDirection::Download,
-                state: row_state("Download"),
-            },
-            upload: DirectionThroughput {
-                direction: NetworkTrafficDirection::Upload,
-                state: row_state("Upload"),
-            },
-            internet_round_trip: InternetRoundTrip {
-                latency: LatestSourceValue::default(),
-                state: row_state(InternetLatencySource::NAME),
-            },
+            indicators: ChildNodes::default()
+                .quiet(
+                    &state,
+                    ReachabilityIndicatorKey::UplinkConnectivity,
+                    uplink_state_indicator(),
+                )
+                .quiet(
+                    &state,
+                    ReachabilityIndicatorKey::Download,
+                    direction_throughput_indicator(NetworkTrafficDirection::Download),
+                )
+                .quiet(
+                    &state,
+                    ReachabilityIndicatorKey::Upload,
+                    direction_throughput_indicator(NetworkTrafficDirection::Upload),
+                )
+                .quiet(
+                    &state,
+                    ReachabilityIndicatorKey::InternetLatency,
+                    internet_round_trip_indicator(),
+                ),
             state,
         }
     }
 }
 
 impl ReachabilityGroup {
-    fn headline_view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        place: DrawPlacement,
-    ) -> Element<'node, ReachabilityMessage> {
-        self.uplink_state
-            .view(config, clock, place, (), &self.state)
-            .map(ReachabilityMessage::UplinkState)
-    }
-
-    fn placed_rows<'node, Placed>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        place: DrawPlacement,
-        shown: impl Fn(&IndicatorState) -> bool,
-        placed: impl Fn(&IndicatorState, Element<'node, ReachabilityMessage>) -> Placed,
-    ) -> Vec<Placed> {
-        let input = self.throughput_input();
-        let uplink_row = shown(&self.uplink_state.state).then(|| {
-            placed(
-                &self.uplink_state.state,
-                self.uplink_state
-                    .view(config, clock, place, (), &self.state)
-                    .map(ReachabilityMessage::UplinkState),
-            )
-        });
-        let throughput_rows = [&self.download, &self.upload]
-            .into_iter()
-            .filter(|direction| {
-                direction.presence(&self.throughput) == Presence::Listed && shown(&direction.state)
-            })
-            .map(|direction| match direction.direction {
-                NetworkTrafficDirection::Download => placed(
-                    &direction.state,
-                    direction
-                        .view(config, clock, place, input, &self.state)
-                        .map(ReachabilityMessage::Download),
-                ),
-                NetworkTrafficDirection::Upload => placed(
-                    &direction.state,
-                    direction
-                        .view(config, clock, place, input, &self.state)
-                        .map(ReachabilityMessage::Upload),
-                ),
-            });
-        let round_trip_row = shown(&self.internet_round_trip.state).then(|| {
-            placed(
-                &self.internet_round_trip.state,
-                self.internet_round_trip
-                    .view(config, clock, place, (), &self.state)
-                    .map(ReachabilityMessage::InternetRoundTrip),
-            )
-        });
-        uplink_row
-            .into_iter()
-            .chain(throughput_rows)
-            .chain(round_trip_row)
-            .collect()
+    fn input(&self) -> ReachabilityInput<'_> {
+        ReachabilityInput {
+            throughput: &self.throughput,
+            metered_volume: &self.metered_volume,
+            system_bus: &self.system_bus,
+        }
     }
 
     #[must_use]
@@ -182,12 +169,61 @@ impl ReachabilityGroup {
         clock: Clock,
         layout: MenuRowLayout,
     ) -> Vec<MenuItem<'node, ReachabilityMessage>> {
-        self.placed_rows(
+        self.indicators
+            .menu_rows(self.input(), &self.state, config, clock, layout)
+    }
+
+    #[must_use]
+    pub fn view<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        placement: DrawPlacement,
+    ) -> Element<'node, ReachabilityMessage> {
+        let input = self.input();
+        let icon = match placement {
+            DrawPlacement::PanelItem => self.indicators.icon(
+                ReachabilityIndicatorKey::UplinkConnectivity,
+                input,
+                config,
+                clock,
+            ),
+            DrawPlacement::GroupRow(_)
+            | DrawPlacement::IndicatorRow(_)
+            | DrawPlacement::Handle(_) => IconGlyph::from(Phosphor::GlobeSimple(Weight::Regular))
+                .view(config.theme.font.icon_size_px, text_color),
+        };
+        self.indicators.group_view(
+            GroupHeadline {
+                title: self.to_string(),
+                icon,
+                value: self.indicators.value(
+                    ReachabilityIndicatorKey::UplinkConnectivity,
+                    input,
+                    config,
+                    clock,
+                ),
+            },
+            input,
+            &self.state,
             config,
             clock,
-            DrawPlacement::IndicatorRow(layout),
-            |_| true,
-            |row_state: &IndicatorState, element| row_state.menu_item(element, &self.state),
+            placement,
+        )
+    }
+
+    #[must_use]
+    pub fn card(&self, row: &NodeName, config: &Config, clock: Clock) -> CardOffer {
+        let headline = NodeName::Named(
+            ReachabilityIndicatorKey::UplinkConnectivity
+                .to_string()
+                .into(),
+        );
+        self.indicators.named_card(
+            self.state.headline_row(row, &headline),
+            self.input(),
+            config,
+            clock,
         )
     }
 
@@ -210,111 +246,11 @@ impl ReachabilityGroup {
         }
     }
 
-    fn forward_to_rows(
-        &mut self,
-        message: &NodeStateMessage,
-        config: &Config,
-        clock: Clock,
-    ) -> NodeAction<ReachabilityMessage> {
-        NodeAction::Batch(vec![
-            self.uplink_state
-                .update(
-                    UplinkStateMessage::State(message.clone()),
-                    config,
-                    clock,
-                    &self.state,
-                )
-                .map(ReachabilityMessage::UplinkState),
-            self.download
-                .update(message.clone(), config, clock, &self.state)
-                .map(ReachabilityMessage::Download),
-            self.upload
-                .update(message.clone(), config, clock, &self.state)
-                .map(ReachabilityMessage::Upload),
-            self.internet_round_trip
-                .update(
-                    InternetRoundTripMessage::State(message.clone()),
-                    config,
-                    clock,
-                    &self.state,
-                )
-                .map(ReachabilityMessage::InternetRoundTrip),
-        ])
-    }
-}
-
-impl PanelNode for ReachabilityGroup {
-    type Message = ReachabilityMessage;
-    type FromParent<'parent> = ();
-    type ParentState<'parent> = ();
-
-    fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        placement: DrawPlacement,
-        _from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, ReachabilityMessage> {
-        fn icon_view<'node>(config: &Config) -> Element<'node, ReachabilityMessage> {
-            IconGlyph::from(Phosphor::GlobeSimple(Weight::Regular))
-                .view(config.theme.font.icon_size_px, text_color)
-        }
-
-        match placement {
-            DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| icon_view(config))
-                    .value(self.headline_view(
-                        config,
-                        clock,
-                        DrawPlacement::Handle(Engagement::default()),
-                    ))
-                    .toggles(self.state.toggles(config, [])),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => Row::with_children(
-                (self.state.pin == PinState::Pinned)
-                    .then(|| {
-                        PanelItem::new(
-                            self.uplink_state
-                                .icon_view(config, clock)
-                                .map(ReachabilityMessage::UplinkState),
-                        )
-                        .value(
-                            self.uplink_state
-                                .value_view(config)
-                                .map(ReachabilityMessage::UplinkState),
-                        )
-                        .group_view(&self.state, config)
-                    })
-                    .into_iter()
-                    .chain(self.placed_rows(
-                        config,
-                        clock,
-                        DrawPlacement::PanelItem,
-                        |state| state.effective_pin(&self.state) == PinState::Pinned,
-                        |_row_state, element| element,
-                    )),
-            )
-            .align_y(Alignment::Center)
-            .into(),
-            DrawPlacement::Handle(_) => row![
-                icon_view(config),
-                self.headline_view(config, clock, placement)
-            ]
-            .spacing(config.theme.spacing.item_gap)
-            .align_y(Alignment::Center)
-            .into(),
-        }
-    }
-
-    fn update(
+    pub fn update(
         &mut self,
         message: ReachabilityMessage,
         config: &Config,
         clock: Clock,
-        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<ReachabilityMessage> {
         match message {
             ReachabilityMessage::Uplink(delivery) => {
@@ -333,51 +269,23 @@ impl PanelNode for ReachabilityGroup {
                 self.metered_volume.totals_loaded(loaded, clock.instant);
                 NodeAction::None
             }
-            ReachabilityMessage::UplinkState(message) => self
-                .uplink_state
-                .update(message, config, clock, &self.state)
-                .map(ReachabilityMessage::UplinkState),
-            ReachabilityMessage::Download(message) => self
-                .download
-                .update(message, config, clock, &self.state)
-                .map(ReachabilityMessage::Download),
-            ReachabilityMessage::Upload(message) => self
-                .upload
-                .update(message, config, clock, &self.state)
-                .map(ReachabilityMessage::Upload),
-            ReachabilityMessage::InternetRoundTrip(message) => self
-                .internet_round_trip
-                .update(message, config, clock, &self.state)
-                .map(ReachabilityMessage::InternetRoundTrip),
-            ReachabilityMessage::State(
-                message
-                @ (NodeStateMessage::Restore(_) | NodeStateMessage::BusConnectionChanged(_)),
-            ) => {
-                self.system_bus.adopt(&message);
-
-                let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![
-                    restored,
-                    self.forward_to_rows(&message, config, clock),
-                ])
+            ReachabilityMessage::Indicator(KeyedChildEvent { key, event }) => {
+                let input = ReachabilityInput {
+                    throughput: &self.throughput,
+                    metered_volume: &self.metered_volume,
+                    system_bus: &self.system_bus,
+                };
+                self.indicators
+                    .update(key, event, input, &self.state, config, clock)
             }
             ReachabilityMessage::State(message) => {
                 self.system_bus.adopt(&message);
-
-                let changed = self.state.update(message);
-                NodeAction::Batch(vec![
-                    changed,
-                    self.forward_to_rows(&NodeStateMessage::GroupChanged, config, clock),
-                ])
+                self.indicators.state_changed(message, &mut self.state)
             }
         }
     }
 
-    fn subscription(
-        &self,
-        config: &Config,
-        _parent_state: Self::ParentState<'_>,
-    ) -> Subscription<ReachabilityMessage> {
+    pub fn subscription(&self, config: &Config) -> Subscription<ReachabilityMessage> {
         Subscription::batch([
             self.system_bus
                 .subscription(|system_bus| {
@@ -392,49 +300,8 @@ impl PanelNode for ReachabilityGroup {
                     })
                 })
                 .map(ReachabilityMessage::Throughput),
-            self.uplink_state
-                .subscription(config, &self.state)
-                .map(ReachabilityMessage::UplinkState),
-            self.internet_round_trip
-                .subscription(config, &self.state)
-                .map(ReachabilityMessage::InternetRoundTrip),
+            self.indicators
+                .subscription(self.input(), &self.state, config),
         ])
-    }
-}
-
-impl ReachabilityGroup {
-    fn throughput_input(&self) -> ThroughputFromParent<'_> {
-        ThroughputFromParent {
-            throughput: &self.throughput,
-            metered_volume: &self.metered_volume,
-        }
-    }
-
-    #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(IndicatorGroupFamily::Reachability.title())
-    }
-
-    #[must_use]
-    pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
-        let headline_name = self.uplink_state.name();
-        let row = self.state.headline_row(row, &headline_name);
-        let input = self.throughput_input();
-        match row {
-            name if *name == self.uplink_state.name() => {
-                Some(self.uplink_state.hover_card(config, clock, (), &self.state))
-            }
-            name if *name == self.download.name() => {
-                Some(self.download.hover_card(config, clock, input, &self.state))
-            }
-            name if *name == self.upload.name() => {
-                Some(self.upload.hover_card(config, clock, input, &self.state))
-            }
-            name if *name == self.internet_round_trip.name() => Some(
-                self.internet_round_trip
-                    .hover_card(config, clock, (), &self.state),
-            ),
-            _ => None,
-        }
     }
 }

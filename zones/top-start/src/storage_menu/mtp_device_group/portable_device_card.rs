@@ -9,8 +9,8 @@ use corredo::{
 };
 use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardOffer, ChildEntry, ChildNodes, DrawPlacement, GroupHeadline, GroupState, KeyedChildEvent,
-    NodeAction, NodeStateMessage, panel_node::PanelNode,
+    CardOffer, ChildEntry, ChildNodes, DrawPlacement, GroupHeadline, GroupState, HeadlineValue,
+    KeyedChildEvent, NodeAction, NodeStateMessage, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -169,14 +169,14 @@ impl PortableDeviceCard {
                 title: self.to_string(),
                 icon: IconGlyph::from(Phosphor::DeviceTablet(Weight::Regular))
                     .view(config.theme.font.icon_size_px, text_color),
-                value: match &self.device.storage_access {
+                value: HeadlineValue::Shown(match &self.device.storage_access {
                     DeviceStorageAccess::Unlocked(storages) => {
                         used_gauge(config, whole_device_used_percent(storages))
                     }
                     DeviceStorageAccess::Locked | DeviceStorageAccess::HeldByAnotherProgram => {
                         Space::new().into()
                     }
-                },
+                }),
             },
             self.input(devices),
             &self.state,

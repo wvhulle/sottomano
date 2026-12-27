@@ -21,13 +21,19 @@ use super::{
 pub struct GroupHeadline<'node, Message> {
     pub title: String,
     pub icon: Element<'node, Message>,
-    pub value: Element<'node, Message>,
+    pub value: HeadlineValue<'node, Message>,
+}
+
+pub enum HeadlineValue<'node, Message> {
+    Absent,
+    Shown(Element<'node, Message>),
 }
 
 fn child_event<ChildMessage: 'static>(
     value: ControlledValue<'_, ChildMessage>,
 ) -> ControlledValue<'_, ChildEvent<ChildMessage>> {
     match value {
+        ControlledValue::Absent => ControlledValue::Absent,
         ControlledValue::Uncontrolled(reading) => {
             ControlledValue::Uncontrolled(reading.map(ChildEvent::Node))
         }
@@ -119,10 +125,11 @@ where
         clock: Clock,
     ) -> CardOffer {
         let sections = self.node.sections(input, config, clock);
-        if sections.is_empty() {
+        let gestures = self.node.gestures(input, config);
+        if sections.is_empty() && gestures.gestures.is_empty() {
             CardOffer::NoCard
         } else {
-            CardOffer::Card(self.node.gestures(input, config).hover_card(sections))
+            CardOffer::Card(gestures.hover_card(sections))
         }
     }
 }
@@ -183,13 +190,16 @@ where
     ) -> Element<'node, Group::Message> {
         let GroupHeadline { title, icon, value } = headline;
         match placement {
-            DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => MenuRow::new(
-                MenuRowContent::new(title)
+            DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => {
+                let content = MenuRowContent::new(title)
                     .glyph(icon)
-                    .value(value)
-                    .toggles(group_state.toggles(config, self.toasting_states())),
-            )
-            .view(layout, menu_metrics(config)),
+                    .toggles(group_state.toggles(config, self.toasting_states()));
+                MenuRow::new(match value {
+                    HeadlineValue::Absent => content,
+                    HeadlineValue::Shown(value) => content.value(value),
+                })
+                .view(layout, menu_metrics(config))
+            }
             DrawPlacement::PanelItem => Row::with_children(
                 (group_state.pin == PinState::Pinned)
                     .then(|| {
@@ -223,7 +233,7 @@ where
         }
     }
 
-    pub fn value<'node>(
+    pub fn icon<'node>(
         &'node self,
         key: Group::ChildKey,
         input: Group::ChildInput<'node>,
@@ -231,28 +241,52 @@ where
         clock: Clock,
     ) -> Element<'node, Group::Message> {
         let entry = &self[key.clone()];
-        child_event(
-            entry
-                .node
-                .value(input, entry.state.indicator(), config, clock),
-        )
-        .joined(config.theme.spacing.item_gap)
-        .map(move |event| {
-            Group::Message::from(KeyedChildEvent {
-                key: key.clone(),
-                event,
+        entry
+            .node
+            .icon(input, entry.state.indicator(), config, clock)
+            .map(move |message| {
+                Group::Message::from(KeyedChildEvent {
+                    key: key.clone(),
+                    event: ChildEvent::Node(message),
+                })
             })
-        })
+    }
+
+    pub fn value<'node>(
+        &'node self,
+        key: Group::ChildKey,
+        input: Group::ChildInput<'node>,
+        config: &'node Config,
+        clock: Clock,
+    ) -> HeadlineValue<'node, Group::Message> {
+        let entry = &self[key.clone()];
+        HeadlineValue::Shown(
+            child_event(
+                entry
+                    .node
+                    .value(input, entry.state.indicator(), config, clock),
+            )
+            .joined(config.theme.spacing.item_gap)
+            .map(move |event| {
+                Group::Message::from(KeyedChildEvent {
+                    key: key.clone(),
+                    event,
+                })
+            }),
+        )
     }
 }
 
 fn headline_handle<'node, Message: 'node>(
     icon: Element<'node, Message>,
-    value: Element<'node, Message>,
+    value: HeadlineValue<'node, Message>,
     config: &Config,
 ) -> Element<'node, Message> {
-    row![icon, value]
-        .spacing(config.theme.spacing.item_gap)
-        .align_y(Alignment::Center)
-        .into()
+    match value {
+        HeadlineValue::Absent => icon,
+        HeadlineValue::Shown(value) => row![icon, value]
+            .spacing(config.theme.spacing.item_gap)
+            .align_y(Alignment::Center)
+            .into(),
+    }
 }

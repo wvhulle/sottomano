@@ -18,13 +18,13 @@ use sottomano_system_readings::{
     Source,
     home_assistant_entities::entity_controls::EntityPower,
     network_connectivity::{
-        network_manager_proxies::{LinkPhase, RadioPower},
+        network_manager_proxies::{LinkPhase, NmConnectionSwitch, RadioPower},
         tailscale_exit_nodes::ExitNodeLanAccess,
         tailscale_status::ExitNodeUse,
     },
 };
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum SwitchPosition {
     On,
     Off,
@@ -47,6 +47,15 @@ impl From<LinkPhase> for SwitchPosition {
         match link_state {
             LinkPhase::Up => SwitchPosition::On,
             LinkPhase::Switching | LinkPhase::Down => SwitchPosition::Off,
+        }
+    }
+}
+
+impl From<&NmConnectionSwitch> for SwitchPosition {
+    fn from(connection_switch: &NmConnectionSwitch) -> Self {
+        match connection_switch {
+            NmConnectionSwitch::Connect(_) => SwitchPosition::Off,
+            NmConnectionSwitch::Disconnect(_) => SwitchPosition::On,
         }
     }
 }

@@ -1,7 +1,9 @@
 use std::{
     collections::{BTreeMap, BTreeSet},
+    fmt::{self, Display, Formatter},
     iter::once,
     mem::take,
+    ops::Index,
 };
 
 use corredo::popovers::MenuRowLayout;
@@ -10,14 +12,13 @@ use iced::{
     widget::{Column, Row},
 };
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    BusLink, CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, PanelNode, RestoredStates,
+    BusLink, CardOffer, CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, RestoredStates,
+    panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
-    hover_cards::{
-        hover_card_body::shown_hover_card::HoverCard, latest_source_value::LatestSourceValue,
-    },
-    indicator_group_key::{IndicatorGroupKey, NodeName},
+    hover_cards::latest_source_value::LatestSourceValue,
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
     menu_handles::node_key::NodeKey,
 };
 use sottomano_system_readings::{
@@ -75,6 +76,7 @@ impl EthernetPorts {
     fn restored_instances(
         &mut self,
         restoring: impl Fn(&str) -> bool,
+        gateways: GatewayReadings<'_>,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<EthernetPortsMessage> {
@@ -89,9 +91,12 @@ impl EthernetPorts {
                     let port_name = port_name.clone();
                     port.update(
                         EthernetPortMessage::State(NodeStateMessage::Restore(stored.clone())),
+                        EthernetPortReadings {
+                            discovery: &self.discovery,
+                            gateways,
+                        },
                         config,
                         clock,
-                        (),
                     )
                     .map(move |message| EthernetPortsMessage::Instance(port_name.clone(), message))
                 })
@@ -102,6 +107,7 @@ impl EthernetPorts {
     fn forwarded_to_instances(
         &mut self,
         shared: &NodeStateMessage,
+        gateways: GatewayReadings<'_>,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<EthernetPortsMessage> {
@@ -112,9 +118,12 @@ impl EthernetPorts {
                     let port_name = port_name.clone();
                     port.update(
                         EthernetPortMessage::State(shared.clone()),
+                        EthernetPortReadings {
+                            discovery: &self.discovery,
+                            gateways,
+                        },
                         config,
                         clock,
-                        (),
                     )
                     .map(move |message| EthernetPortsMessage::Instance(port_name.clone(), message))
                 })
@@ -183,7 +192,6 @@ impl EthernetPorts {
                         clock,
                         DrawPlacement::GroupRow(layout),
                         self.adapter_readings(gateways),
-                        (),
                     ),
                     open_submenus,
                     || instance.rows_view(self.adapter_readings(gateways), config, clock, layout),
@@ -197,30 +205,52 @@ impl EthernetPorts {
     pub fn card(
         &self,
         gateways: GatewayReadings<'_>,
-        config: &Config,
         group_key: &IndicatorGroupKey,
         row: &NodeName,
+        config: &Config,
         clock: Clock,
-    ) -> Option<HoverCard> {
-        self.ports
+    ) -> CardOffer {
+        match self
+            .ports
             .values()
             .find(|port| port.state.key == *group_key)
-            .and_then(|port| port.card(self.adapter_readings(gateways), config, row, clock))
+        {
+            Some(port) => port.card(self.adapter_readings(gateways), row, config, clock),
+            None => CardOffer::NoCard,
+        }
+    }
+}
+
+impl Index<String> for EthernetPorts {
+    type Output = EthernetPortGroup;
+
+    fn index(&self, instance_key: String) -> &Self::Output {
+        &self.ports[&instance_key]
+    }
+}
+
+impl Display for EthernetPorts {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(IndicatorGroupFamily::EthernetPorts.title())
     }
 }
 
 impl PanelNode for EthernetPorts {
+    type ChildKey = String;
+    type Child = EthernetPortGroup;
+    type ChildMessage = EthernetPortMessage;
+    type ChildInput<'parent> = EthernetPortReadings<'parent>;
     type Message = EthernetPortsMessage;
-    type FromParent<'parent> = ();
-    type ParentState<'parent> = GatewayReadings<'parent>;
+}
 
-    fn view<'node>(
+impl EthernetPorts {
+    #[must_use]
+    pub fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
         placement: DrawPlacement,
-        _from_parent: Self::FromParent<'node>,
-        gateways: Self::ParentState<'node>,
+        gateways: GatewayReadings<'node>,
     ) -> Element<'node, EthernetPortsMessage> {
         let instance_views = self.ports.iter().map(|(port_name, instance)| {
             instance
@@ -234,7 +264,6 @@ impl PanelNode for EthernetPorts {
                         | DrawPlacement::Handle(_) => placement,
                     },
                     self.adapter_readings(gateways),
-                    (),
                 )
                 .map(move |message| EthernetPortsMessage::Instance(port_name.clone(), message))
         });
@@ -248,41 +277,50 @@ impl PanelNode for EthernetPorts {
         }
     }
 
-    fn update(
+    pub fn update(
         &mut self,
         message: EthernetPortsMessage,
+        gateways: GatewayReadings<'_>,
         config: &Config,
         clock: Clock,
-        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<EthernetPortsMessage> {
         match message {
             EthernetPortsMessage::Discovered(delivery) => {
                 self.discovery.receive(delivery, clock);
                 let kept_ports: BTreeSet<String> = self.ports.keys().cloned().collect();
                 self.reconcile();
-                self.restored_instances(|port_name| !kept_ports.contains(port_name), config, clock)
+                self.restored_instances(
+                    |port_name| !kept_ports.contains(port_name),
+                    gateways,
+                    config,
+                    clock,
+                )
             }
             EthernetPortsMessage::Instance(port_name, message) => {
                 let Some(port) = self.ports.get_mut(&port_name) else {
                     return NodeAction::None;
                 };
-                port.update(message, config, clock, ())
-                    .map(move |message| EthernetPortsMessage::Instance(port_name.clone(), message))
+                port.update(
+                    message,
+                    EthernetPortReadings {
+                        discovery: &self.discovery,
+                        gateways,
+                    },
+                    config,
+                    clock,
+                )
+                .map(move |message| EthernetPortsMessage::Instance(port_name.clone(), message))
             }
             EthernetPortsMessage::Shared(shared) => {
                 self.system_bus.adopt(&shared);
 
                 self.restored.update(&shared);
-                self.forwarded_to_instances(&shared, config, clock)
+                self.forwarded_to_instances(&shared, gateways, config, clock)
             }
         }
     }
 
-    fn subscription(
-        &self,
-        config: &Config,
-        _parent_state: Self::ParentState<'_>,
-    ) -> Subscription<EthernetPortsMessage> {
+    pub fn subscription(&self) -> Subscription<EthernetPortsMessage> {
         Subscription::batch(
             once(
                 self.system_bus
@@ -290,7 +328,7 @@ impl PanelNode for EthernetPorts {
                     .map(EthernetPortsMessage::Discovered),
             )
             .chain(self.ports.iter().map(|(port_name, port)| {
-                port.subscription(config, ())
+                port.subscription()
                     .with(port_name.clone())
                     .map(|(port_name, message)| EthernetPortsMessage::Instance(port_name, message))
             })),

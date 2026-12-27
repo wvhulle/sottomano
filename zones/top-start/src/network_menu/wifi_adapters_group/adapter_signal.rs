@@ -1,45 +1,47 @@
-use corredo::popovers::{MenuRow, MenuRowContent};
+use std::{
+    collections::BTreeMap,
+    fmt::{self, Display, Formatter},
+};
+
+use corredo::popovers::ControlledValue;
 use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::{
     gauge::{Gauge, percent_fill},
     node_tree::{
-        CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
-        PanelItem, PanelNode,
+        IndexedIndicator, IndicatorNode, IndicatorState, Presence, PressStates, SectionNode,
     },
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{
-            Caption, Section, SectionBody, SectionContent, dictionary_table,
-            shown_hover_card::HoverCard,
-        },
+        hover_card_body::{Caption, SectionBody, SectionContent, dictionary_table},
         value_cells::LabeledValue,
     },
-    indicator_group_key::NodeName,
     localized_text::localized_quantities::Quantity,
     shell_theme::{
         engaged_looks::status_glyph,
-        menu_row_metrics::menu_metrics,
         status_look::{Activity, StatusLook},
     },
 };
-use sottomano_system_readings::network_connectivity::{
-    interface_bus_attachment::AdapterIdentity,
-    network_manager_proxies::{LinkPhase, NetworkName, RadioPower},
-    wifi_connection::{AccessPointAssociation, AdapterAddressing, WifiAdapterDetails},
+use sottomano_system_readings::{
+    Source,
+    network_connectivity::{
+        interface_bus_attachment::AdapterIdentity,
+        network_manager_proxies::{LinkPhase, NetworkName, RadioPower},
+        wifi_connection::{
+            AccessPointAssociation, AdapterAddressing, WifiAdapterDetails, WifiDetailsSource,
+        },
+    },
 };
 use sottomano_toml_config::Config;
 
-use super::wifi_adapter::WifiAdapterRowFromParent;
+use super::wifi_adapter::{WifiAdapterGroup, WifiAdapterInput, WifiIndicatorMessage};
 use crate::network_menu::{
     discovery_freshness::DiscoveryFreshness, interface_address_sections::signal_level,
 };
 
-pub(super) const SIGNAL_NAME: &str = "Signal";
-
-fn signal_link_section(row_input: WifiAdapterRowFromParent<'_>) -> SectionBody {
+fn signal_link_section(row_input: WifiAdapterInput<'_>) -> SectionBody {
     let adapter = &row_input.adapter;
     let AccessPointAssociation::Associated(link) = &adapter.link else {
         let radio_state = match row_input.radio_power {
@@ -83,138 +85,134 @@ fn adapter_identity_section(details: &WifiAdapterDetails) -> SectionBody {
     }
 }
 
-fn adapter_hardware_sections(row_input: WifiAdapterRowFromParent<'_>) -> Option<Section> {
-    let details = row_input
+fn adapter_identity(input: WifiAdapterInput<'_>) -> Option<&AdapterIdentity> {
+    input
         .details
         .get()?
         .adapters
         .iter()
-        .find(|adapter_details| adapter_details.device == row_input.adapter.device)?;
-    match &details.adapter {
-        AdapterIdentity::Identified(adapter) => Some(
-            row_input
-                .details
-                .titled_section("Hardware", |_| SectionBody::from(adapter)),
-        ),
-        AdapterIdentity::Virtual => None,
+        .find(|details| details.device == input.adapter.device)
+        .map(|details| &details.adapter)
+}
+
+fn adapter_hardware_section(input: WifiAdapterInput<'_>) -> SectionBody {
+    match adapter_identity(input) {
+        Some(AdapterIdentity::Identified(adapter)) => SectionBody::from(adapter),
+        Some(AdapterIdentity::Virtual) | None => SectionBody {
+            caption: Caption::Uncaptioned,
+            content: SectionContent::Paragraph("a virtual adapter".into()),
+        },
     }
 }
 
-pub struct AdapterSignal {
-    pub state: IndicatorState,
+fn signal_status_look(input: WifiAdapterInput<'_>) -> StatusLook {
+    match &input.adapter.link {
+        _ if input.adapter.link_state == LinkPhase::Switching => StatusLook {
+            activity: Activity::Pending,
+            ..StatusLook::default()
+        },
+        AccessPointAssociation::Associated(link) => StatusLook {
+            severity: signal_level(link.signal),
+            ..StatusLook::default()
+        },
+        AccessPointAssociation::Unassociated => StatusLook {
+            activity: Activity::Off,
+            ..StatusLook::default()
+        },
+    }
 }
 
-impl AdapterSignal {
-    fn status_look(row_input: WifiAdapterRowFromParent<'_>) -> StatusLook {
-        match &row_input.adapter.link {
-            _ if row_input.adapter.link_state == LinkPhase::Switching => StatusLook {
-                activity: Activity::Pending,
-                ..StatusLook::default()
-            },
-            AccessPointAssociation::Associated(link) => StatusLook {
-                severity: signal_level(link.signal),
-                ..StatusLook::default()
-            },
-            AccessPointAssociation::Unassociated => StatusLook {
-                activity: Activity::Off,
-                ..StatusLook::default()
-            },
-        }
-    }
+pub struct AdapterSignal;
 
-    pub fn icon_view<'node>(
-        config: &Config,
-        row_input: WifiAdapterRowFromParent<'_>,
-    ) -> Element<'node, NodeStateMessage> {
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum AdapterSignalSection {
+    Link,
+    Identity,
+    Hardware,
+}
+
+pub fn adapter_signal_indicator()
+-> IndexedIndicator<AdapterSignal, AdapterSignalSection, (), WifiAdapterGroup> {
+    IndexedIndicator {
+        node: AdapterSignal,
+        sections: BTreeMap::from([
+            (
+                AdapterSignalSection::Link,
+                SectionNode::<AdapterSignal, WifiAdapterGroup>::listed(
+                    "Link",
+                    |_node, input, _config, _clock| {
+                        input.discovery.section(|_| signal_link_section(input))
+                    },
+                ),
+            ),
+            (
+                AdapterSignalSection::Identity,
+                SectionNode::<AdapterSignal, WifiAdapterGroup>::listed(
+                    WifiDetailsSource::NAME,
+                    |_node, input, _config, _clock| {
+                        input.adapter_detail_section(adapter_identity_section)
+                    },
+                ),
+            ),
+            (
+                AdapterSignalSection::Hardware,
+                SectionNode::<AdapterSignal, WifiAdapterGroup> {
+                    title: "Hardware",
+                    presence: |_node, input| match adapter_identity(input) {
+                        Some(AdapterIdentity::Identified(_)) => Presence::Listed,
+                        Some(AdapterIdentity::Virtual) | None => Presence::Unlisted,
+                    },
+                    draw: |_node, input, _config, _clock| {
+                        input.details.section(|_| adapter_hardware_section(input))
+                    },
+                },
+            ),
+        ]),
+        press_states: PressStates::default(),
+    }
+}
+
+impl Display for AdapterSignal {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str("Signal")
+    }
+}
+
+impl IndicatorNode<WifiAdapterGroup> for AdapterSignal {
+    fn icon<'node>(
+        &'node self,
+        input: WifiAdapterInput<'node>,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> Element<'node, WifiIndicatorMessage> {
         status_glyph(
             Phosphor::WifiHigh(Weight::Regular).into(),
-            AdapterSignal::status_look(row_input),
+            signal_status_look(input),
             config.theme.font.icon_size_px,
         )
     }
 
-    pub fn value_view<'node>(
-        config: &'node Config,
-        row_input: WifiAdapterRowFromParent<'node>,
-    ) -> Element<'node, NodeStateMessage> {
-        DiscoveryFreshness::from(row_input.discovery)
-            .value(row_input.adapter)
-            .view(config, |adapter| match &adapter.link {
-                AccessPointAssociation::Associated(link) => Gauge::new(
-                    percent_fill(link.signal),
-                    AdapterSignal::status_look(row_input),
-                    config.theme.font.icon_size_px,
-                    config.theme.line_widths.fill_gauges,
-                )
-                .into(),
-                AccessPointAssociation::Unassociated => Space::new().into(),
-            })
-    }
-}
-
-impl PanelNode for AdapterSignal {
-    type Message = NodeStateMessage;
-    type FromParent<'parent> = WifiAdapterRowFromParent<'parent>;
-    type ParentState<'parent> = &'parent GroupState;
-
-    fn view<'node>(
+    fn value<'node>(
         &'node self,
+        input: WifiAdapterInput<'node>,
+        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, NodeStateMessage> {
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| Self::icon_view(config, from_parent))
-                    .value(Self::value_view(config, from_parent))
-                    .toggles(self.state.toggles(config)),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(Self::icon_view(config, from_parent))
-                .value(Self::value_view(config, from_parent))
-                .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => Self::value_view(config, from_parent),
-        }
-    }
-
-    fn update(
-        &mut self,
-        message: NodeStateMessage,
-        _config: &Config,
-        _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message, parent_state)
-    }
-}
-
-impl CardedNode for AdapterSignal {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(SIGNAL_NAME)
-    }
-
-    fn hover_card<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        let row_input = from_parent;
-        let sections: Vec<Section> = {
-            [
-                row_input
-                    .discovery
-                    .titled_section("Link", |_| signal_link_section(row_input)),
-                row_input.adapter_detail_section(adapter_identity_section),
-            ]
-            .into_iter()
-            .chain(adapter_hardware_sections(row_input))
-            .collect()
-        };
-        self.gestures(config, from_parent).hover_card(sections)
+    ) -> ControlledValue<'node, WifiIndicatorMessage> {
+        ControlledValue::Uncontrolled(
+            DiscoveryFreshness::from(input.discovery)
+                .value(input.adapter)
+                .view(config, |adapter| match &adapter.link {
+                    AccessPointAssociation::Associated(link) => Gauge::new(
+                        percent_fill(link.signal),
+                        signal_status_look(input),
+                        config.theme.font.icon_size_px,
+                        config.theme.line_widths.fill_gauges,
+                    )
+                    .into(),
+                    AccessPointAssociation::Unassociated => Space::new().into(),
+                }),
+        )
     }
 }

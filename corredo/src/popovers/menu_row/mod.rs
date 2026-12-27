@@ -287,6 +287,7 @@ enum RowControl<'view, Message> {
 }
 
 pub enum ControlledValue<'view, Message> {
+    Absent,
     Uncontrolled(Element<'view, Message>),
     Controlled {
         reading: Element<'view, Message>,
@@ -298,6 +299,7 @@ impl<'view, Message: 'view> ControlledValue<'view, Message> {
     #[must_use]
     pub fn joined(self, gap_px: f32) -> Element<'view, Message> {
         match self {
+            ControlledValue::Absent => Space::new().into(),
             ControlledValue::Uncontrolled(reading) => reading,
             ControlledValue::Controlled { reading, control } => {
                 Row::with_children([reading, control])
@@ -357,6 +359,7 @@ impl<'view, Message: 'view> MenuRowContent<'view, Message> {
     #[must_use]
     pub fn controlled_value(self, controlled_value: ControlledValue<'view, Message>) -> Self {
         match controlled_value {
+            ControlledValue::Absent => self,
             ControlledValue::Uncontrolled(reading) => self.value(reading),
             ControlledValue::Controlled { reading, control } => {
                 self.value(reading).control(control)

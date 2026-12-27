@@ -205,7 +205,12 @@ impl PanelMenus {
                 .map(PanelMenusMessage::TopCenter),
             PanelMenusMessage::TopStart(message) => self
                 .top_start
-                .update(message, config, clock, ())
+                .update(
+                    message,
+                    config,
+                    clock,
+                    &self.top_end.gaming.gamepad_group.gamepad_state.controllers,
+                )
                 .map(PanelMenusMessage::TopStart),
             PanelMenusMessage::TopCenter(message) => self
                 .top_center
@@ -225,7 +230,12 @@ impl PanelMenus {
                 .map(PanelMenusMessage::BottomEnd),
             PanelMenusMessage::Shared(shared) => NodeAction::Batch(vec![
                 self.top_start
-                    .update(TopStartMessage::Shared(shared.clone()), config, clock, ())
+                    .update(
+                        TopStartMessage::Shared(shared.clone()),
+                        config,
+                        clock,
+                        &self.top_end.gaming.gamepad_group.gamepad_state.controllers,
+                    )
                     .map(PanelMenusMessage::TopStart),
                 self.top_center
                     .update(
@@ -256,7 +266,10 @@ impl PanelMenus {
     pub fn subscription(&self, config: &Config) -> Subscription<PanelMenusMessage> {
         Subscription::batch([
             self.top_start
-                .subscription(config, ())
+                .subscription(
+                    config,
+                    &self.top_end.gaming.gamepad_group.gamepad_state.controllers,
+                )
                 .map(PanelMenusMessage::TopStart),
             self.top_center
                 .subscription(config, &self.location)

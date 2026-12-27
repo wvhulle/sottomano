@@ -1,6 +1,6 @@
 use iced::Task;
 use sottomano_app_integration::finished_commands::{self};
-use sottomano_panel_nodes::group_indicators::node_tree::{NodeAction, NodeStateMessage};
+use sottomano_panel_nodes::group_indicators::node_tree::NodeAction;
 use sottomano_system_commands::network_connectivity::tailscale_cli_switches::{
     admin_console_launch, switch_exit_offer, switch_exit_routing, switch_tailscale,
 };
@@ -15,18 +15,6 @@ pub enum TailnetPress {
     SwitchExitOffer(ExitOfferSwitch),
     SwitchExitRouting(ExitRoutingSwitch),
     OpenAdminConsole,
-}
-
-#[derive(Debug, Clone)]
-pub enum TailnetRowMessage {
-    Press(TailnetPress),
-    State(NodeStateMessage),
-}
-
-impl From<NodeStateMessage> for TailnetRowMessage {
-    fn from(message: NodeStateMessage) -> Self {
-        TailnetRowMessage::State(message)
-    }
 }
 
 fn switched_then_refreshed<Message: Send + 'static>(

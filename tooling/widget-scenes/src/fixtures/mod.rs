@@ -10,6 +10,7 @@ use sottomano_panel_menus::{
     indicator_group_interaction::IndicatorGroupInteraction,
     panel_menus::menu_routing::PanelMenusMessage,
 };
+use sottomano_panel_nodes::group_indicators::node_tree::{ChildEvent, KeyedChildEvent};
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     indicator_group_key::{IndicatorGroupFamily, IndicatorGroupInstance, IndicatorGroupKey},
@@ -19,13 +20,8 @@ use sottomano_top_start_zone::{
     TopStartMessage,
     network_menu::{
         menu_routing::NetworkMenuMessage,
-        tailnet_group::{
-            TailnetMessage, exit_node_rows::ExitNodeRowsMessage, tailnet_presses::TailnetRowMessage,
-        },
-        vpn_tunnels_group::{
-            VpnTunnelsMessage, vpn_connection::VpnConnectionMessage,
-            wireguard_tunnel::WireguardTunnelMessage,
-        },
+        tailnet_group::{TailnetIndicatorMessage, TailnetMessage},
+        vpn_tunnels_group::{VpnIndicatorMessage, VpnTunnelsMessage},
     },
 };
 
@@ -110,16 +106,17 @@ pub fn press_replies(
     };
     let replies = match pressed {
         PanelMenusMessage::TopStart(TopStartMessage::Network(NetworkMenuMessage::Tailnet(
-            TailnetMessage::ExitNodeRows(ExitNodeRowsMessage::Choice(
-                _,
-                TailnetRowMessage::Press(press),
-            ))
-            | TailnetMessage::ExitOffer(TailnetRowMessage::Press(press)),
+            TailnetMessage::Indicator(KeyedChildEvent {
+                event: ChildEvent::Node(TailnetIndicatorMessage::Press(press)),
+                ..
+            }),
         ))) => tailnet::on_press(press, clock),
         PanelMenusMessage::TopStart(TopStartMessage::Network(NetworkMenuMessage::VpnTunnels(
-            VpnTunnelsMessage::Tunnel(_, WireguardTunnelMessage::Switch(switch))
-            | VpnTunnelsMessage::Connection(_, VpnConnectionMessage::Switch(switch)),
-        ))) => vpn_tunnels::on_press(switch),
+            VpnTunnelsMessage::Indicator(KeyedChildEvent {
+                event: ChildEvent::Node(VpnIndicatorMessage::SwitchPressed { position }),
+                ..
+            }),
+        ))) => vpn_tunnels::on_press(*position),
         PanelMenusMessage::BottomEnd(BottomEndMessage::Virtualization(
             VirtualizationMenuMessage::PodmanEngines(PodmanEnginesMessage::Container(
                 container_name,

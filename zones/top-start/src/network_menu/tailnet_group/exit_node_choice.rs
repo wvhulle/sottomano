@@ -1,12 +1,15 @@
-use corredo::popovers::{MenuRow, MenuRowContent};
-use iced::{
-    Alignment, Element,
-    widget::{Space, row},
+use std::{
+    collections::BTreeMap,
+    fmt::{self, Display, Formatter},
 };
+
+use corredo::popovers::ControlledValue;
+use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{
-        CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction,
-        NodeGesture, NodeGestures, NodeValue, PanelItem, PanelNode,
+        GestureResponse, IndexedIndicator, IndicatorNode, IndicatorState, NodeValue, PowerGlyph,
+        PressStates, SectionNode,
+        press_states::{PressOffer, SwitchPressTexts},
     },
     toggle_control::SwitchPosition,
 };
@@ -14,31 +17,27 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        MouseGesture,
-        hover_card_body::{
-            Caption, SectionBody, SectionContent, dictionary_table, shown_hover_card::HoverCard,
-        },
-        latest_source_value::LatestSourceValue,
+        hover_card_body::{Caption, SectionBody, SectionContent, dictionary_table},
         value_cells::{LabeledValue, ValueCell},
     },
-    indicator_group_key::NodeName,
-    shell_theme::{
-        engaged_looks::status_glyph, menu_row_metrics::menu_metrics, status_look::StatusLook,
-        themed_text::panel_text,
-    },
+    shell_theme::{engaged_looks::status_glyph, status_look::StatusLook, themed_text::panel_text},
 };
-use sottomano_system_readings::network_connectivity::{
-    tailscale_exit_nodes::{
-        ExitNodeChoices, ExitNodeControl, ExitNodeOption, ExitNodeReachability,
-        TailscaleExitNodesSource,
+use sottomano_system_readings::{
+    Source,
+    network_connectivity::{
+        tailscale_exit_nodes::{
+            ExitNodeControl, ExitNodeOption, ExitNodeReachability, ExitRoutingSwitch,
+            TailscaleExitNodesSource,
+        },
+        tailscale_status::ExitNodeUse,
     },
-    tailscale_status::ExitNodeUse,
 };
 use sottomano_toml_config::{Config, severity::Severity};
 
 use super::{
+    TailnetGroup, TailnetIndicatorMessage, TailnetInput,
     exit_lan_access::{lan_access_entry, running_exit_node_choices},
-    tailnet_presses::{TailnetPress, TailnetRowMessage},
+    tailnet_presses::TailnetPress,
 };
 use crate::network_menu::tailnet_group::TailscaleExitNodes;
 
@@ -46,15 +45,16 @@ const OFFERING_BLOCKS_USE_TEXT: &str = "stop offering this machine as an exit no
 
 pub struct ExitNodeChoice {
     pub option: ExitNodeOption,
-    pub state: IndicatorState,
 }
 
 impl ExitNodeChoice {
-    pub fn row_name(option: &ExitNodeOption) -> NodeName {
-        NodeName::Named(format!("Exit via {}", option.name).into())
-    }
-
-    fn status_section(&self, exit_node_choices: &ExitNodeChoices) -> SectionBody {
+    fn status_section(&self, exit_nodes: &TailscaleExitNodes) -> SectionBody {
+        let TailscaleExitNodes::Running(exit_node_choices) = exit_nodes else {
+            return SectionBody {
+                caption: Caption::Uncaptioned,
+                content: SectionContent::Paragraph("Tailscale is not running".into()),
+            };
+        };
         let reachability_entry = match self.option.reachability {
             ExitNodeReachability::Online => LabeledValue::new("State", "online"),
             ExitNodeReachability::OfflineSince(last_seen) => {
@@ -87,7 +87,77 @@ impl ExitNodeChoice {
         ))
     }
 
-    fn icon_view<'node>(&self, config: &Config) -> Element<'node, TailnetRowMessage> {
+    fn use_position(&self, input: TailnetInput<'_>) -> PressOffer<SwitchPosition> {
+        let Some(exit_node_choices) = running_exit_node_choices(input.exit_nodes) else {
+            return PressOffer::Unoffered;
+        };
+        match exit_node_choices.control_for_option(&self.option) {
+            ExitNodeControl::Switchable(_) => {
+                PressOffer::Offered(SwitchPosition::from(self.option.node_use))
+            }
+            ExitNodeControl::BlockedByOffering | ExitNodeControl::Offline => PressOffer::Unoffered,
+        }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum ExitNodeChoiceSection {
+    Status,
+}
+
+pub fn exit_node_choice_indicator(
+    option: ExitNodeOption,
+) -> IndexedIndicator<ExitNodeChoice, ExitNodeChoiceSection, SwitchPosition, TailnetGroup> {
+    IndexedIndicator {
+        node: ExitNodeChoice { option },
+        sections: BTreeMap::from([(
+            ExitNodeChoiceSection::Status,
+            SectionNode::<ExitNodeChoice, TailnetGroup>::listed(
+                TailscaleExitNodesSource::NAME,
+                |node, input, _config, _clock| {
+                    input
+                        .exit_nodes
+                        .section(|exit_nodes| node.status_section(exit_nodes))
+                },
+            ),
+        )]),
+        press_states: PressStates::switched(
+            |node, input| node.use_position(input),
+            SwitchPressTexts {
+                turns_on: "use the exit node",
+                turns_off: "stop using the exit node",
+            },
+            |node, position, _input, _config| GestureResponse::Switches {
+                position,
+                message: TailnetIndicatorMessage::Press(match position {
+                    SwitchPosition::On => {
+                        TailnetPress::SwitchExitRouting(ExitRoutingSwitch::StopUsingExitNode)
+                    }
+                    SwitchPosition::Off => {
+                        TailnetPress::SwitchExitRouting(ExitRoutingSwitch::UseExitNode {
+                            ip: node.option.ip.clone(),
+                        })
+                    }
+                }),
+            },
+        ),
+    }
+}
+
+impl Display for ExitNodeChoice {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        write!(formatter, "Exit via {}", self.option.name)
+    }
+}
+
+impl IndicatorNode<TailnetGroup> for ExitNodeChoice {
+    fn icon<'node>(
+        &'node self,
+        _input: TailnetInput<'node>,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> Element<'node, TailnetIndicatorMessage> {
         status_glyph(
             Phosphor::SignOut(Weight::Regular).into(),
             StatusLook::from(SwitchPosition::from(self.option.node_use)),
@@ -95,131 +165,26 @@ impl ExitNodeChoice {
         )
     }
 
-    fn value_view<'node>(
+    fn value<'node>(
         &'node self,
+        input: TailnetInput<'node>,
+        _state: &IndicatorState,
         config: &'node Config,
-        exit_nodes: &'node LatestSourceValue<TailscaleExitNodesSource>,
-        gestures: &NodeGestures<'node, TailnetRowMessage>,
-    ) -> Element<'node, TailnetRowMessage> {
-        NodeValue::from(exit_nodes).view(config, |_| {
-            let Some(exit_node_choices) = running_exit_node_choices(exit_nodes) else {
+        _clock: Clock,
+    ) -> ControlledValue<'node, TailnetIndicatorMessage> {
+        ControlledValue::Uncontrolled(NodeValue::from(input.exit_nodes).view(config, |_| {
+            let Some(exit_node_choices) = running_exit_node_choices(input.exit_nodes) else {
                 return Space::new().into();
             };
             match exit_node_choices.control_for_option(&self.option) {
-                ExitNodeControl::Switchable(_) => gestures.power_glyph().view(config),
+                ExitNodeControl::Switchable(_) => {
+                    PowerGlyph::Switch(SwitchPosition::from(self.option.node_use)).view(config)
+                }
                 ExitNodeControl::BlockedByOffering => {
                     panel_text(&config.theme.font, "blocked").into()
                 }
                 ExitNodeControl::Offline => panel_text(&config.theme.font, "offline").into(),
             }
-        })
-    }
-}
-
-impl PanelNode for ExitNodeChoice {
-    type Message = TailnetRowMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<TailscaleExitNodesSource>;
-    type ParentState<'parent> = &'parent GroupState;
-
-    fn gestures<'node>(
-        &'node self,
-        _config: &'node Config,
-        from_parent: Self::FromParent<'node>,
-    ) -> NodeGestures<'node, TailnetRowMessage> {
-        let exit_nodes = from_parent;
-        let Some(exit_node_choices) = running_exit_node_choices(exit_nodes) else {
-            return NodeGestures::default();
-        };
-        NodeGestures {
-            gestures: match exit_node_choices.control_for_option(&self.option) {
-                ExitNodeControl::Switchable(exit_routing_switch) => vec![NodeGesture {
-                    gesture: MouseGesture::LeftClick,
-                    does: match self.option.node_use {
-                        ExitNodeUse::InUse => "stop using the exit node",
-                        ExitNodeUse::Unused => "use the exit node",
-                    }
-                    .into(),
-                    response: GestureResponse::Switches {
-                        position: self.option.node_use.into(),
-                        message: TailnetRowMessage::Press(TailnetPress::SwitchExitRouting(
-                            exit_routing_switch,
-                        )),
-                    },
-                }],
-                ExitNodeControl::BlockedByOffering | ExitNodeControl::Offline => Vec::new(),
-            },
-        }
-    }
-
-    fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, TailnetRowMessage> {
-        let gestures = self.gestures(config, from_parent);
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => gestures
-                .menu_row(MenuRow::new(
-                    MenuRowContent::new(self.name().to_string())
-                        .icon(move |_engagement| self.icon_view(config))
-                        .value(self.value_view(config, from_parent, &gestures))
-                        .toggles(self.state.toggles(config)),
-                ))
-                .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(
-                row![
-                    self.icon_view(config),
-                    self.value_view(config, from_parent, &gestures)
-                ]
-                .spacing(config.theme.spacing.item_gap)
-                .align_y(Alignment::Center)
-                .into(),
-            )
-            .pressed_by(gestures)
-            .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => self.value_view(config, from_parent, &gestures),
-        }
-    }
-
-    fn update(
-        &mut self,
-        message: TailnetRowMessage,
-        _config: &Config,
-        _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<TailnetRowMessage> {
-        match message {
-            TailnetRowMessage::Press(_) => NodeAction::None,
-            TailnetRowMessage::State(message) => self.state.update(message, parent_state),
-        }
-    }
-}
-
-impl CardedNode for ExitNodeChoice {
-    fn name(&self) -> NodeName {
-        Self::row_name(&self.option)
-    }
-
-    fn hover_card<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        let exit_nodes = from_parent;
-        let sections = [exit_nodes.section(|exit_nodes| match exit_nodes {
-            TailscaleExitNodes::Running(exit_node_choices) => {
-                self.status_section(exit_node_choices)
-            }
-            TailscaleExitNodes::NotRunning => SectionBody {
-                caption: Caption::Uncaptioned,
-                content: SectionContent::Paragraph("Tailscale is not running".into()),
-            },
-        })];
-        self.gestures(config, from_parent).hover_card(sections)
+        }))
     }
 }

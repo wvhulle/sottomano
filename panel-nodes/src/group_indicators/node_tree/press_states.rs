@@ -4,6 +4,7 @@ use corredo::press_actions::{MouseGesture, PressAction};
 use sottomano_toml_config::Config;
 
 use super::{GestureResponse, NodeGesture, NodeGestures, panel_node::PanelNode};
+use crate::group_indicators::toggle_control::SwitchPosition;
 
 pub enum PressOffer<State> {
     Offered(State),
@@ -34,6 +35,36 @@ impl<Node, Group: PanelNode> Default for PressStates<Node, (), Group> {
         Self {
             current: |_node, _input| PressOffer::Unoffered,
             presses: BTreeMap::new(),
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+pub struct SwitchPressTexts {
+    pub turns_on: &'static str,
+    pub turns_off: &'static str,
+}
+
+impl<Node, Group: PanelNode> PressStates<Node, SwitchPosition, Group> {
+    #[must_use]
+    pub fn switched(
+        current: for<'node> fn(&'node Node, Group::ChildInput<'node>) -> PressOffer<SwitchPosition>,
+        texts: SwitchPressTexts,
+        respond: PressResponse<Node, SwitchPosition, Group>,
+    ) -> Self {
+        let press = |does| {
+            vec![PressNode {
+                gesture: MouseGesture::LeftClick,
+                does,
+                respond,
+            }]
+        };
+        Self {
+            current,
+            presses: BTreeMap::from([
+                (SwitchPosition::Off, press(texts.turns_on)),
+                (SwitchPosition::On, press(texts.turns_off)),
+            ]),
         }
     }
 }

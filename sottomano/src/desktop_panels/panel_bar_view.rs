@@ -39,7 +39,6 @@ use sottomano_surfaces::{
 use sottomano_toml_config::screen_edges::Position;
 use sottomano_top_center_zone::TopCenterFromParent;
 use sottomano_top_end_zone::TopEndFromParent;
-use sottomano_top_start_zone::TopStartFromParent;
 
 use crate::{
     desktop_panels::{PanelBarComposition, PanelZone, PanelZoneEntry},
@@ -128,16 +127,8 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                     config,
                     clock,
                     DrawPlacement::PanelItem,
-                    TopStartFromParent {
-                        handles,
-                        connected_controllers: &menus
-                            .top_end
-                            .gaming
-                            .gamepad_group
-                            .gamepad_state
-                            .controllers,
-                    },
-                    (),
+                    handles,
+                    &menus.top_end.gaming.gamepad_group.gamepad_state.controllers,
                 )
                 .map(PanelMenusMessage::TopStart),
             (Position::Top, PanelZone::Center) => menus

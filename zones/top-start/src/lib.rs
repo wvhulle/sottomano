@@ -34,26 +34,19 @@ pub enum TopStartMessage {
     Shared(NodeStateMessage),
 }
 
-#[derive(Clone, Copy)]
-pub struct TopStartFromParent<'parent> {
-    pub handles: ZoneHandles<'parent>,
-    pub connected_controllers: &'parent LatestSourceValue<ConnectedControllersSource>,
-}
-
 impl PanelNode for TopStartZone {
     type Message = TopStartMessage;
-    type FromParent<'parent> = TopStartFromParent<'parent>;
-    type ParentState<'parent> = ();
+    type FromParent<'parent> = ZoneHandles<'parent>;
+    type ParentState<'parent> = &'parent LatestSourceValue<ConnectedControllersSource>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
         _placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
+        handles: Self::FromParent<'node>,
+        connected_controllers: Self::ParentState<'node>,
     ) -> Element<'node, TopStartMessage> {
-        let handles = from_parent.handles;
         handles.strip(
             config,
             [
@@ -85,8 +78,8 @@ impl PanelNode for TopStartZone {
                             config,
                             clock,
                             DrawPlacement::PanelItem,
-                            from_parent.connected_controllers,
                             (),
+                            connected_controllers,
                         )
                         .map(TopStartMessage::Network),
                 ),
@@ -99,7 +92,7 @@ impl PanelNode for TopStartZone {
         message: TopStartMessage,
         config: &Config,
         clock: Clock,
-        _parent_state: Self::ParentState<'_>,
+        connected_controllers: Self::ParentState<'_>,
     ) -> NodeAction<TopStartMessage> {
         match message {
             TopStartMessage::Hardware(message) => self
@@ -112,7 +105,7 @@ impl PanelNode for TopStartZone {
                 .map(TopStartMessage::Storage),
             TopStartMessage::Network(message) => self
                 .network
-                .update(message, config, clock, ())
+                .update(message, config, clock, connected_controllers)
                 .map(TopStartMessage::Network),
             TopStartMessage::Handle(hover) => NodeAction::Shell(ShellRequest::HoverCard(hover)),
             TopStartMessage::Shared(shared) => NodeAction::Batch(vec![
@@ -137,7 +130,7 @@ impl PanelNode for TopStartZone {
                         NetworkMenuMessage::Shared(shared.clone()),
                         config,
                         clock,
-                        (),
+                        connected_controllers,
                     )
                     .map(TopStartMessage::Network),
             ]),
@@ -147,7 +140,7 @@ impl PanelNode for TopStartZone {
     fn subscription(
         &self,
         config: &Config,
-        _parent_state: Self::ParentState<'_>,
+        connected_controllers: Self::ParentState<'_>,
     ) -> Subscription<TopStartMessage> {
         Subscription::batch([
             self.hardware
@@ -157,7 +150,7 @@ impl PanelNode for TopStartZone {
                 .subscription(config, ())
                 .map(TopStartMessage::Storage),
             self.network
-                .subscription(config, ())
+                .subscription(config, connected_controllers)
                 .map(TopStartMessage::Network),
         ])
     }

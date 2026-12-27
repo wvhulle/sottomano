@@ -1,4 +1,4 @@
-use sottomano_panel_nodes::group_indicators::node_tree::BusLink;
+use sottomano_panel_nodes::group_indicators::node_tree::{BusLink, CardOffer};
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     hover_cards::{
@@ -84,26 +84,30 @@ impl NetworkMenu {
     ) -> Option<HoverCard> {
         let group_key = &key.group;
         let row = NodeName::Named(key.name.clone());
-        match group_key.family {
+        let offer = match group_key.family {
             IndicatorGroupFamily::WifiAdapters => {
                 self.wifi_adapters
-                    .card(self.gateway_readings(), config, group_key, &row, clock)
+                    .card(self.gateway_readings(), group_key, &row, config, clock)
             }
             IndicatorGroupFamily::MobileModems => {
-                self.mobile_modems.card(config, group_key, &row, clock)
+                self.mobile_modems.card(group_key, &row, config, clock)
             }
             IndicatorGroupFamily::EthernetPorts => {
                 self.ethernet_ports
-                    .card(self.gateway_readings(), config, group_key, &row, clock)
+                    .card(self.gateway_readings(), group_key, &row, config, clock)
             }
             IndicatorGroupFamily::BluetoothAdapters => {
                 self.bluetooth_adapters
-                    .card(config, clock, group_key, &row, connected_controllers)
+                    .card(connected_controllers, group_key, &row, config, clock)
             }
-            IndicatorGroupFamily::Reachability => self.reachability.card(config, clock, &row),
-            IndicatorGroupFamily::Tailnet => self.tailnet.card(config, clock, &row),
-            IndicatorGroupFamily::VpnTunnels => self.vpn_tunnels.card(config, clock, &row),
-            _ => None,
+            IndicatorGroupFamily::Reachability => self.reachability.card(&row, config, clock),
+            IndicatorGroupFamily::Tailnet => self.tailnet.card(&row, config, clock),
+            IndicatorGroupFamily::VpnTunnels => self.vpn_tunnels.card(&row, config, clock),
+            _ => CardOffer::NoCard,
+        };
+        match offer {
+            CardOffer::Card(card) => Some(card),
+            CardOffer::NoCard => None,
         }
     }
 }

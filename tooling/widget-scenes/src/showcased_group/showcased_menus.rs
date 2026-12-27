@@ -255,8 +255,8 @@ impl ShowcasedMenus {
                     config,
                     clock,
                     place,
-                    &menus.top_end.gaming.gamepad_group.gamepad_state.controllers,
                     (),
+                    &menus.top_end.gaming.gamepad_group.gamepad_state.controllers,
                 )
                 .map(|message| {
                     lifted(PanelMenusMessage::TopStart(TopStartMessage::Network(

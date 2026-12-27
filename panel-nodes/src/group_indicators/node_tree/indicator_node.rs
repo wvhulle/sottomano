@@ -51,11 +51,13 @@ pub trait IndicatorNode<Group: PanelNode>: Display {
 
     fn value<'node>(
         &'node self,
-        input: Group::ChildInput<'node>,
-        state: &IndicatorState,
-        config: &'node Config,
-        clock: Clock,
-    ) -> ControlledValue<'node, Group::ChildMessage>;
+        _input: Group::ChildInput<'node>,
+        _state: &IndicatorState,
+        _config: &'node Config,
+        _clock: Clock,
+    ) -> ControlledValue<'node, Group::ChildMessage> {
+        ControlledValue::Absent
+    }
 
     fn pinned_view<'node>(
         &'node self,
@@ -64,14 +66,14 @@ pub trait IndicatorNode<Group: PanelNode>: Display {
         config: &'node Config,
         clock: Clock,
     ) -> Element<'node, Group::ChildMessage> {
-        row![
-            self.icon(input, state, config, clock),
-            self.value(input, state, config, clock)
-                .joined(config.theme.spacing.item_gap)
-        ]
-        .spacing(config.theme.spacing.item_gap)
-        .align_y(Alignment::Center)
-        .into()
+        let icon = self.icon(input, state, config, clock);
+        match self.value(input, state, config, clock) {
+            ControlledValue::Absent => icon,
+            shown => row![icon, shown.joined(config.theme.spacing.item_gap)]
+                .spacing(config.theme.spacing.item_gap)
+                .align_y(Alignment::Center)
+                .into(),
+        }
     }
 
     fn gestures<'node>(

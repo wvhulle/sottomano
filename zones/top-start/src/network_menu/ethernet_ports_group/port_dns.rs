@@ -1,98 +1,83 @@
-use corredo::{
-    popovers::{MenuRow, MenuRowContent},
-    theming::text_color,
+use std::{
+    collections::BTreeMap,
+    fmt::{self, Display, Formatter},
 };
-use iced::{Element, widget::Space};
+
+use corredo::theming::text_color;
+use iced::Element;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, PanelItem,
-    PanelNode,
+    IndexedIndicator, IndicatorNode, IndicatorState, Presence, PressStates, SectionNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::icon_glyph::IconGlyph,
-    hover_cards::hover_card_body::{
-        Caption, SectionBody, SectionContent, shown_hover_card::HoverCard,
-    },
-    indicator_group_key::NodeName,
-    shell_theme::menu_row_metrics::menu_metrics,
+    hover_cards::hover_card_body::{Caption, SectionBody, SectionContent},
 };
-use sottomano_system_readings::network_connectivity::ethernet_connection::PortLink;
+use sottomano_system_readings::{
+    Source,
+    network_connectivity::{
+        ethernet_connection::{EthernetDetailsSource, PortLink},
+        network_manager_proxies::LinkPhase,
+    },
+};
 use sottomano_toml_config::Config;
 
-use super::ethernet_port::EthernetPortRowFromParent;
+use super::ethernet_port::{EthernetIndicatorMessage, EthernetPortGroup, EthernetPortInput};
 use crate::network_menu::interface_address_sections::{InterfaceDnsIndicator, dns_server_section};
 
-pub struct PortDns {
-    pub state: IndicatorState,
+pub struct PortDns;
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum PortDnsSection {
+    Servers,
 }
 
-impl PanelNode for PortDns {
-    type Message = NodeStateMessage;
-    type FromParent<'parent> = EthernetPortRowFromParent<'parent>;
-    type ParentState<'parent> = &'parent GroupState;
-
-    fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        placement: DrawPlacement,
-        _from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, NodeStateMessage> {
-        fn icon_view<'node>(config: &Config) -> Element<'node, NodeStateMessage> {
-            IconGlyph::from(InterfaceDnsIndicator::GLYPH)
-                .view(config.theme.font.icon_size_px, text_color)
-        }
-
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| icon_view(config))
-                    .toggles(self.state.toggles(config)),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => {
-                PanelItem::new(icon_view(config)).view(&self.state, parent_state, config)
-            }
-            DrawPlacement::Handle(_) => Space::new().into(),
-        }
-    }
-
-    fn update(
-        &mut self,
-        message: NodeStateMessage,
-        _config: &Config,
-        _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message, parent_state)
+pub fn port_dns_indicator() -> IndexedIndicator<PortDns, PortDnsSection, (), EthernetPortGroup> {
+    IndexedIndicator {
+        node: PortDns,
+        sections: BTreeMap::from([(
+            PortDnsSection::Servers,
+            SectionNode::<PortDns, EthernetPortGroup>::listed(
+                EthernetDetailsSource::NAME,
+                |_node, input, _config, _clock| {
+                    input.port_detail_section(|details| {
+                        let PortLink::Up(addressing) = &details.link else {
+                            return SectionBody {
+                                caption: Caption::Uncaptioned,
+                                content: SectionContent::Paragraph("the link is down".into()),
+                            };
+                        };
+                        dns_server_section(&addressing.dns)
+                    })
+                },
+            ),
+        )]),
+        press_states: PressStates::default(),
     }
 }
 
-impl CardedNode for PortDns {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(InterfaceDnsIndicator::NAME)
+impl Display for PortDns {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(InterfaceDnsIndicator::NAME)
+    }
+}
+
+impl IndicatorNode<EthernetPortGroup> for PortDns {
+    fn presence(&self, input: EthernetPortInput<'_>) -> Presence {
+        match input.port.link_state {
+            LinkPhase::Up => Presence::Listed,
+            LinkPhase::Switching | LinkPhase::Down => Presence::Unlisted,
+        }
     }
 
-    fn hover_card<'node>(
+    fn icon<'node>(
         &'node self,
+        _input: EthernetPortInput<'node>,
+        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        let row_input = from_parent;
-        let sections = {
-            row_input.port_detail_section(|port| {
-                let PortLink::Up(link) = &port.link else {
-                    return SectionBody {
-                        caption: Caption::Uncaptioned,
-                        content: SectionContent::Paragraph("the link is down".into()),
-                    };
-                };
-                dns_server_section(&link.dns)
-            })
-        };
-        self.gestures(config, from_parent).hover_card([sections])
+    ) -> Element<'node, EthernetIndicatorMessage> {
+        IconGlyph::from(InterfaceDnsIndicator::GLYPH)
+            .view(config.theme.font.icon_size_px, text_color)
     }
 }

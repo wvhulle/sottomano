@@ -108,14 +108,6 @@ impl ExitNodeChoices {
             })
         }
     }
-
-    #[must_use]
-    pub fn lan_access_switch(&self) -> ExitRoutingSwitch {
-        match self.lan_access {
-            ExitNodeLanAccess::Allowed => ExitRoutingSwitch::BlockLanAccess,
-            ExitNodeLanAccess::Blocked => ExitRoutingSwitch::AllowLanAccess,
-        }
-    }
 }
 
 #[derive(Debug, Clone, Hash)]

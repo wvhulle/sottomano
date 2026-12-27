@@ -1,36 +1,36 @@
-use corredo::popovers::{MenuRow, MenuRowContent};
+use std::{
+    collections::BTreeMap,
+    fmt::{self, Display, Formatter},
+};
+
+use corredo::popovers::ControlledValue;
 use iced::{Element, Subscription, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    BusLink, CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
-    NodeStateMessage, NodeValue, PanelItem, PanelNode,
+    ChildEvent, ChildState, IndexedIndicator, IndicatorNode, IndicatorState, Liveness, NodeAction,
+    NodeValue, PressStates, SectionNode,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{
-            Caption, SectionBody, SectionContent, dictionary_table, shown_hover_card::HoverCard,
-        },
+        hover_card_body::{Caption, SectionBody, SectionContent, dictionary_table},
         latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
-    indicator_group_key::NodeName,
-    shell_theme::{
-        engaged_looks::status_glyph, menu_row_metrics::menu_metrics, status_look::StatusLook,
-    },
+    shell_theme::{engaged_looks::status_glyph, status_look::StatusLook},
 };
 use sottomano_system_readings::{
     Source,
     network_connectivity::{
-        network_manager_proxies::Connectivity,
-        nm_uplink_connectivity::{UplinkConnectivity, UplinkConnectivitySource},
+        network_manager_proxies::Connectivity, nm_uplink_connectivity::UplinkConnectivitySource,
     },
-    system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
 use sottomano_toml_config::{
     Config,
     severity::{Crossing, Severity, SeverityLimits},
 };
+
+use super::{ReachabilityGroup, ReachabilityIndicatorMessage, ReachabilityInput};
 
 const CONNECTIVITY_LIMITS: SeverityLimits<Connectivity> = SeverityLimits {
     warning: Connectivity::Portal,
@@ -43,28 +43,57 @@ fn severity(connectivity: Connectivity) -> Severity {
 
 pub struct UplinkState {
     pub connectivity: LatestSourceValue<UplinkConnectivitySource>,
-    pub state: IndicatorState,
-    pub system_bus: BusLink<SystemBus>,
 }
 
-#[derive(Debug, Clone)]
-pub enum UplinkStateMessage {
-    Connectivity(Result<UplinkConnectivity, <UplinkConnectivitySource as Source>::SourceError>),
-    State(NodeStateMessage),
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum UplinkStateSection {
+    Connectivity,
 }
 
-impl From<NodeStateMessage> for UplinkStateMessage {
-    fn from(message: NodeStateMessage) -> Self {
-        UplinkStateMessage::State(message)
+pub fn uplink_state_indicator()
+-> IndexedIndicator<UplinkState, UplinkStateSection, (), ReachabilityGroup> {
+    IndexedIndicator {
+        node: UplinkState {
+            connectivity: LatestSourceValue::default(),
+        },
+        sections: BTreeMap::from([(
+            UplinkStateSection::Connectivity,
+            SectionNode::<UplinkState, ReachabilityGroup>::listed(
+                UplinkConnectivitySource::NAME,
+                |node, _input, _config, _clock| {
+                    node.connectivity.section(|uplink| SectionBody {
+                        caption: Caption::Captioned(
+                            "NetworkManager's own check whether the internet answers or a login \
+                             portal is in the way."
+                                .into(),
+                        ),
+                        content: SectionContent::Table(dictionary_table([LabeledValue::new(
+                            "Internet",
+                            uplink.connectivity.to_string(),
+                        )
+                        .level(severity(uplink.connectivity))])),
+                    })
+                },
+            ),
+        )]),
+        press_states: PressStates::default(),
     }
 }
 
-impl UplinkState {
-    pub(super) fn icon_view<'node>(
-        &self,
-        config: &Config,
+impl Display for UplinkState {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(UplinkConnectivitySource::NAME)
+    }
+}
+
+impl IndicatorNode<ReachabilityGroup> for UplinkState {
+    fn icon<'node>(
+        &'node self,
+        _input: ReachabilityInput<'node>,
+        state: &IndicatorState,
+        config: &'node Config,
         clock: Clock,
-    ) -> Element<'node, UplinkStateMessage> {
+    ) -> Element<'node, ReachabilityIndicatorMessage> {
         let connectivity = self.connectivity.get().map(|uplink| uplink.connectivity);
         let glyph = match connectivity {
             Some(Connectivity::Full) | None => Phosphor::CloudCheck(Weight::Regular),
@@ -78,114 +107,62 @@ impl UplinkState {
             },
             None => StatusLook::default(),
         };
-        let look = self.state.recovery.shown_look(look, clock);
-        status_glyph(glyph.into(), look, config.theme.font.icon_size_px)
+        status_glyph(
+            glyph.into(),
+            state.recovery.shown_look(look, clock),
+            config.theme.font.icon_size_px,
+        )
     }
 
-    pub(super) fn value_view<'node>(
+    fn value<'node>(
         &'node self,
+        _input: ReachabilityInput<'node>,
+        _state: &IndicatorState,
         config: &'node Config,
-    ) -> Element<'node, UplinkStateMessage> {
-        NodeValue::from(&self.connectivity).view(config, |_| Space::new().into())
-    }
-}
-
-impl PanelNode for UplinkState {
-    type Message = UplinkStateMessage;
-    type FromParent<'parent> = ();
-    type ParentState<'parent> = &'parent GroupState;
-
-    fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        placement: DrawPlacement,
-        _from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, UplinkStateMessage> {
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config, clock))
-                    .value(self.value_view(config))
-                    .toggles(self.state.toggles(config)),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config, clock))
-                .value(self.value_view(config))
-                .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => self.value_view(config),
-        }
+        _clock: Clock,
+    ) -> ControlledValue<'node, ReachabilityIndicatorMessage> {
+        ControlledValue::Uncontrolled(
+            NodeValue::from(&self.connectivity).view(config, |_| Space::new().into()),
+        )
     }
 
     fn update(
         &mut self,
-        message: UplinkStateMessage,
+        message: ReachabilityIndicatorMessage,
+        _input: ReachabilityInput<'_>,
+        state: &mut ChildState,
         config: &Config,
         clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<UplinkStateMessage> {
-        match message {
-            UplinkStateMessage::Connectivity(delivery) => {
-                self.connectivity.receive(delivery, clock);
-                let Some(uplink) = self.connectivity.get() else {
-                    return NodeAction::None;
-                };
-                let severity =
-                    Crossing::AtOrAbove.severity(&uplink.connectivity, &CONNECTIVITY_LIMITS);
-                self.state.observed(severity, config, clock)
+    ) -> NodeAction<ChildEvent<ReachabilityIndicatorMessage>> {
+        let ReachabilityIndicatorMessage::Connectivity(delivery) = message else {
+            return NodeAction::None;
+        };
+        self.connectivity.receive(delivery, clock);
+        match self.connectivity.get() {
+            Some(uplink) => {
+                state
+                    .indicator_mut()
+                    .observed(severity(uplink.connectivity), config, clock)
             }
-            UplinkStateMessage::State(message) => {
-                self.system_bus.adopt(&message);
-                self.state.update(message, parent_state)
-            }
+            None => NodeAction::None,
         }
     }
 
     fn subscription(
         &self,
+        input: ReachabilityInput<'_>,
+        liveness: Liveness,
         _config: &Config,
-        parent_state: Self::ParentState<'_>,
-    ) -> Subscription<UplinkStateMessage> {
-        match self.state.liveness(parent_state) {
+    ) -> Subscription<ReachabilityIndicatorMessage> {
+        match liveness {
             Liveness::Closed => Subscription::none(),
-            Liveness::Open | Liveness::Shown => self
+            Liveness::Open | Liveness::Shown => input
                 .system_bus
                 .subscription(|system_bus| {
                     source_subscription(UplinkConnectivitySource { system_bus })
                 })
-                .map(UplinkStateMessage::Connectivity),
+                .map(ReachabilityIndicatorMessage::Connectivity),
         }
-    }
-}
-
-impl CardedNode for UplinkState {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(UplinkConnectivitySource::NAME)
-    }
-
-    fn hover_card<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        let sections = {
-            self.connectivity.section(|uplink| SectionBody {
-                caption: Caption::Captioned(
-                    "NetworkManager's own check whether the internet answers or a login portal is \
-                     in the way."
-                        .into(),
-                ),
-                content: SectionContent::Table(dictionary_table([LabeledValue::new(
-                    "Internet",
-                    uplink.connectivity.to_string(),
-                )
-                .level(severity(uplink.connectivity))])),
-            })
-        };
-        self.gestures(config, from_parent).hover_card([sections])
     }
 }
 

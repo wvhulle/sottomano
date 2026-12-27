@@ -1,200 +1,156 @@
-use corredo::popovers::{MenuRow, MenuRowContent};
-use iced::{Alignment, Element, widget::row};
-use sottomano_panel_nodes::group_indicators::node_tree::{
-    BusLink, CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction,
-    NodeGesture, NodeGestures, NodeStateMessage, PanelItem, PanelNode,
+use std::{
+    collections::BTreeMap,
+    fmt::{self, Display, Formatter},
+};
+
+use corredo::popovers::ControlledValue;
+use iced::Element;
+use sottomano_panel_nodes::group_indicators::{
+    node_tree::{
+        BusLink, ChildEvent, ChildState, GestureResponse, IndexedIndicator, IndicatorNode,
+        IndicatorState, NodeAction, PowerGlyph, Presence, PressStates, SectionNode,
+        press_states::{PressOffer, SwitchPressTexts},
+    },
+    toggle_control::SwitchPosition,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::logged_failure_task, clock::Clock},
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        MouseGesture,
-        hover_card_body::{SectionBody, dictionary_table, shown_hover_card::HoverCard},
+        hover_card_body::{SectionBody, dictionary_table},
         value_cells::LabeledValue,
     },
-    indicator_group_key::NodeName,
-    shell_theme::{
-        engaged_looks::status_glyph, menu_row_metrics::menu_metrics, status_look::StatusLook,
-    },
+    shell_theme::{engaged_looks::status_glyph, status_look::StatusLook},
 };
 use sottomano_system_commands::network_connectivity::network_manager_activations::toggle_mobile_modem;
-use sottomano_system_readings::{
-    network_connectivity::{
-        modem_manager_mobile::{ModemFailure, ModemState},
-        network_manager_proxies::LinkPhase,
-    },
-    system_protocol_clients::dbus_desktop_buses::SystemBus,
+use sottomano_system_readings::network_connectivity::{
+    modem_manager_mobile::{Mobile, ModemFailure, ModemState},
+    network_manager_proxies::{LinkPhase, RadioPower},
 };
 use sottomano_toml_config::Config;
 
-use super::mobile_modem::MobileModemRowFromParent;
+use super::mobile_modem::{MobileModemGroup, MobileModemInput, ModemIndicatorMessage};
 use crate::network_menu::discovery_freshness::DiscoveryFreshness;
 
-pub struct ModemConnection {
-    pub system_bus: BusLink<SystemBus>,
-    pub state: IndicatorState,
+fn connection_section(modem: &Mobile) -> SectionBody {
+    let failure_reason = match modem.state {
+        ModemState::Failed { reason } if reason != ModemFailure::Unspecified => {
+            vec![LabeledValue::new("Failure Reason", reason.label())]
+        }
+        _ => Vec::new(),
+    };
+    SectionBody::from(dictionary_table(
+        [LabeledValue::new("Connection State", modem.state.label())]
+            .into_iter()
+            .chain(failure_reason),
+    ))
 }
 
-#[derive(Debug, Clone)]
-pub enum ModemConnectionMessage {
-    Toggle(String),
-    State(NodeStateMessage),
+pub struct ModemConnection;
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum ModemConnectionSection {
+    Status,
 }
 
-impl From<NodeStateMessage> for ModemConnectionMessage {
-    fn from(message: NodeStateMessage) -> Self {
-        ModemConnectionMessage::State(message)
+pub fn modem_connection_indicator()
+-> IndexedIndicator<ModemConnection, ModemConnectionSection, SwitchPosition, MobileModemGroup> {
+    IndexedIndicator {
+        node: ModemConnection,
+        sections: BTreeMap::from([(
+            ModemConnectionSection::Status,
+            SectionNode::<ModemConnection, MobileModemGroup> {
+                title: "Status",
+                presence: |_node, input| match input.modem.state {
+                    ModemState::Unreported => Presence::Unlisted,
+                    _ => Presence::Listed,
+                },
+                draw: |_node, input, _config, _clock| {
+                    input.discovery.section(|_| connection_section(input.modem))
+                },
+            },
+        )]),
+        press_states: PressStates::switched(
+            |_node, input| PressOffer::Offered(SwitchPosition::from(input.modem.link_state())),
+            SwitchPressTexts {
+                turns_on: "connect this modem",
+                turns_off: "disconnect this modem",
+            },
+            |_node, position, _input, _config| GestureResponse::Switches {
+                position,
+                message: ModemIndicatorMessage::ConnectionToggled,
+            },
+        ),
     }
 }
 
-impl ModemConnection {
-    pub const NAME: &str = "Connection";
+impl Display for ModemConnection {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str("Connection")
+    }
 }
 
-impl PanelNode for ModemConnection {
-    type Message = ModemConnectionMessage;
-    type FromParent<'parent> = MobileModemRowFromParent<'parent>;
-    type ParentState<'parent> = &'parent GroupState;
-
-    fn gestures<'node>(
-        &'node self,
-        _config: &'node Config,
-        from_parent: Self::FromParent<'node>,
-    ) -> NodeGestures<'node, ModemConnectionMessage> {
-        let row_input = from_parent;
-        let link_state = row_input.modem.link_state();
-        NodeGestures {
-            gestures: vec![NodeGesture {
-                gesture: MouseGesture::LeftClick,
-                does: match link_state {
-                    LinkPhase::Up => "disconnect this modem",
-                    LinkPhase::Switching | LinkPhase::Down => "connect this modem",
-                }
-                .into(),
-                response: GestureResponse::Switches {
-                    position: link_state.into(),
-                    message: ModemConnectionMessage::Toggle(row_input.modem.modem_path.clone()),
-                },
-            }],
+impl IndicatorNode<MobileModemGroup> for ModemConnection {
+    fn presence(&self, input: MobileModemInput<'_>) -> Presence {
+        match input.modem.radio_power() {
+            RadioPower::On => Presence::Listed,
+            RadioPower::Off => Presence::Unlisted,
         }
     }
 
-    fn view<'node>(
+    fn icon<'node>(
         &'node self,
+        input: MobileModemInput<'node>,
+        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, ModemConnectionMessage> {
-        fn value_view<'node>(
-            config: &'node Config,
-            row_input: MobileModemRowFromParent<'node>,
-            gestures: &NodeGestures<'node, ModemConnectionMessage>,
-        ) -> Element<'node, ModemConnectionMessage> {
-            DiscoveryFreshness::from(row_input.discovery)
-                .value(row_input.modem)
-                .view(config, |_| gestures.power_glyph().view(config))
-        }
+    ) -> Element<'node, ModemIndicatorMessage> {
+        let link_state = input.modem.link_state();
+        let glyph = match link_state {
+            LinkPhase::Up => Phosphor::ToggleRight(Weight::Regular),
+            LinkPhase::Switching | LinkPhase::Down => Phosphor::ToggleLeft(Weight::Regular),
+        };
+        status_glyph(
+            glyph.into(),
+            StatusLook::from(link_state),
+            config.theme.font.icon_size_px,
+        )
+    }
 
-        fn icon_view<'node>(
-            config: &Config,
-            row_input: MobileModemRowFromParent<'_>,
-        ) -> Element<'node, ModemConnectionMessage> {
-            let link_state = row_input.modem.link_state();
-            let glyph = match link_state {
-                LinkPhase::Up => Phosphor::ToggleRight(Weight::Regular),
-                LinkPhase::Switching | LinkPhase::Down => Phosphor::ToggleLeft(Weight::Regular),
-            };
-            status_glyph(
-                glyph.into(),
-                StatusLook::from(link_state),
-                config.theme.font.icon_size_px,
-            )
-        }
-
-        let gestures = self.gestures(config, from_parent);
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => gestures
-                .menu_row(MenuRow::new(
-                    MenuRowContent::new(self.name().to_string())
-                        .icon(move |_engagement| icon_view(config, from_parent))
-                        .value(value_view(config, from_parent, &gestures))
-                        .toggles(self.state.toggles(config)),
-                ))
-                .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(
-                row![
-                    icon_view(config, from_parent),
-                    value_view(config, from_parent, &gestures)
-                ]
-                .spacing(config.theme.spacing.item_gap)
-                .align_y(Alignment::Center)
-                .into(),
-            )
-            .pressed_by(gestures)
-            .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => value_view(config, from_parent, &gestures),
-        }
+    fn value<'node>(
+        &'node self,
+        input: MobileModemInput<'node>,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> ControlledValue<'node, ModemIndicatorMessage> {
+        ControlledValue::Uncontrolled(
+            DiscoveryFreshness::from(input.discovery)
+                .value(&())
+                .view(config, |()| {
+                    PowerGlyph::Switch(SwitchPosition::from(input.modem.link_state())).view(config)
+                }),
+        )
     }
 
     fn update(
         &mut self,
-        message: ModemConnectionMessage,
+        message: ModemIndicatorMessage,
+        input: MobileModemInput<'_>,
+        _state: &mut ChildState,
         _config: &Config,
         _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<ModemConnectionMessage> {
-        match message {
-            ModemConnectionMessage::Toggle(modem_path) => {
-                let BusLink::Connected(system_bus) = &self.system_bus else {
-                    return NodeAction::None;
-                };
-                logged_failure_task(
-                    format!("toggle modem {modem_path}"),
-                    toggle_mobile_modem(system_bus.clone(), modem_path),
-                )
-                .into()
-            }
-            ModemConnectionMessage::State(message) => {
-                self.system_bus.adopt(&message);
-                self.state.update(message, parent_state)
-            }
-        }
-    }
-}
-
-impl CardedNode for ModemConnection {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(Self::NAME)
-    }
-
-    fn hover_card<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        let row_input = from_parent;
-        let sections = 'sections: {
-            let modem = row_input.modem;
-            if modem.state == ModemState::Unreported {
-                break 'sections Vec::new();
-            }
-            let connection_state = LabeledValue::new("Connection State", modem.state.label());
-            let failure_reason = match modem.state {
-                ModemState::Failed { reason } if reason != ModemFailure::Unspecified => {
-                    vec![LabeledValue::new("Failure Reason", reason.label())]
-                }
-                _ => Vec::new(),
-            };
-            vec![row_input.discovery.titled_section("Status", |_| {
-                SectionBody::from(dictionary_table(
-                    [connection_state].into_iter().chain(failure_reason),
-                ))
-            })]
+    ) -> NodeAction<ChildEvent<ModemIndicatorMessage>> {
+        let BusLink::Connected(system_bus) = input.system_bus else {
+            return NodeAction::None;
         };
-        self.gestures(config, from_parent).hover_card(sections)
+        match message {
+            ModemIndicatorMessage::ConnectionToggled => logged_failure_task(
+                format!("toggle modem {}", input.modem.modem_path),
+                toggle_mobile_modem(system_bus.clone(), input.modem.modem_path.clone()),
+            )
+            .into(),
+            ModemIndicatorMessage::AllRadiosToggled => NodeAction::None,
+        }
     }
 }

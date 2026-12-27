@@ -171,7 +171,7 @@ mod busy_level_tests {
     };
     use uom::si::f64::Ratio;
 
-    use super::{ComputeGroup, ComputeIndicatorMessage, ComputeInput, busy_level};
+    use super::busy_level;
 
     #[test]
     fn configured_limits_decide_the_level() {

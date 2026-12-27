@@ -1,7 +1,9 @@
 use std::{
     collections::{BTreeMap, BTreeSet},
+    fmt::{self, Display, Formatter},
     iter::once,
     mem::take,
+    ops::Index,
 };
 
 use corredo::popovers::MenuRowLayout;
@@ -10,14 +12,13 @@ use iced::{
     widget::{Column, Row},
 };
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    BusLink, CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, PanelNode, RestoredStates,
+    BusLink, CardOffer, CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, RestoredStates,
+    panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
-    hover_cards::{
-        hover_card_body::shown_hover_card::HoverCard, latest_source_value::LatestSourceValue,
-    },
-    indicator_group_key::{IndicatorGroupKey, NodeName},
+    hover_cards::latest_source_value::LatestSourceValue,
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
     menu_handles::node_key::NodeKey,
 };
 use sottomano_system_readings::{
@@ -38,7 +39,6 @@ mod adapter_dns;
 mod adapter_signal;
 mod all_radios;
 pub mod wifi_adapter;
-mod wifi_adapter_rows;
 
 pub const ADAPTER_TITLES: AttachmentTitles = AttachmentTitles {
     built_in: "Wi-Fi",
@@ -74,6 +74,7 @@ impl WifiAdapters {
     fn restored_instances(
         &mut self,
         restoring: impl Fn(&str) -> bool,
+        gateways: GatewayReadings<'_>,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<WifiAdaptersMessage> {
@@ -89,9 +90,12 @@ impl WifiAdapters {
                     adapter
                         .update(
                             WifiAdapterMessage::State(NodeStateMessage::Restore(stored.clone())),
+                            WifiAdapterReadings {
+                                discovery: &self.discovery,
+                                gateways,
+                            },
                             config,
                             clock,
-                            (),
                         )
                         .map(move |message| WifiAdaptersMessage::Instance(device.clone(), message))
                 })
@@ -102,6 +106,7 @@ impl WifiAdapters {
     fn forwarded_to_instances(
         &mut self,
         shared: &NodeStateMessage,
+        gateways: GatewayReadings<'_>,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<WifiAdaptersMessage> {
@@ -111,7 +116,15 @@ impl WifiAdapters {
                 .map(|(device, adapter)| {
                     let device = device.clone();
                     adapter
-                        .update(WifiAdapterMessage::State(shared.clone()), config, clock, ())
+                        .update(
+                            WifiAdapterMessage::State(shared.clone()),
+                            WifiAdapterReadings {
+                                discovery: &self.discovery,
+                                gateways,
+                            },
+                            config,
+                            clock,
+                        )
                         .map(move |message| WifiAdaptersMessage::Instance(device.clone(), message))
                 })
                 .collect(),
@@ -180,7 +193,6 @@ impl WifiAdapters {
                         clock,
                         DrawPlacement::GroupRow(layout),
                         self.adapter_readings(gateways),
-                        (),
                     ),
                     open_submenus,
                     || instance.rows_view(self.adapter_readings(gateways), config, clock, layout),
@@ -194,30 +206,52 @@ impl WifiAdapters {
     pub fn card(
         &self,
         gateways: GatewayReadings<'_>,
-        config: &Config,
         group_key: &IndicatorGroupKey,
         row: &NodeName,
+        config: &Config,
         clock: Clock,
-    ) -> Option<HoverCard> {
-        self.adapters
+    ) -> CardOffer {
+        match self
+            .adapters
             .values()
             .find(|adapter| adapter.state.key == *group_key)
-            .and_then(|adapter| adapter.card(self.adapter_readings(gateways), config, row, clock))
+        {
+            Some(adapter) => adapter.card(self.adapter_readings(gateways), row, config, clock),
+            None => CardOffer::NoCard,
+        }
+    }
+}
+
+impl Index<String> for WifiAdapters {
+    type Output = WifiAdapterGroup;
+
+    fn index(&self, instance_key: String) -> &Self::Output {
+        &self.adapters[&instance_key]
+    }
+}
+
+impl Display for WifiAdapters {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(IndicatorGroupFamily::WifiAdapters.title())
     }
 }
 
 impl PanelNode for WifiAdapters {
+    type ChildKey = String;
+    type Child = WifiAdapterGroup;
+    type ChildMessage = WifiAdapterMessage;
+    type ChildInput<'parent> = WifiAdapterReadings<'parent>;
     type Message = WifiAdaptersMessage;
-    type FromParent<'parent> = ();
-    type ParentState<'parent> = GatewayReadings<'parent>;
+}
 
-    fn view<'node>(
+impl WifiAdapters {
+    #[must_use]
+    pub fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
         placement: DrawPlacement,
-        _from_parent: Self::FromParent<'node>,
-        gateways: Self::ParentState<'node>,
+        gateways: GatewayReadings<'node>,
     ) -> Element<'node, WifiAdaptersMessage> {
         let instance_views = self.adapters.iter().map(|(device, instance)| {
             instance
@@ -231,7 +265,6 @@ impl PanelNode for WifiAdapters {
                         | DrawPlacement::Handle(_) => placement,
                     },
                     self.adapter_readings(gateways),
-                    (),
                 )
                 .map(move |message| WifiAdaptersMessage::Instance(device.clone(), message))
         });
@@ -245,42 +278,51 @@ impl PanelNode for WifiAdapters {
         }
     }
 
-    fn update(
+    pub fn update(
         &mut self,
         message: WifiAdaptersMessage,
+        gateways: GatewayReadings<'_>,
         config: &Config,
         clock: Clock,
-        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<WifiAdaptersMessage> {
         match message {
             WifiAdaptersMessage::Discovered(delivery) => {
                 self.discovery.receive(delivery, clock);
                 let kept_devices: BTreeSet<String> = self.adapters.keys().cloned().collect();
                 self.reconcile();
-                self.restored_instances(|device| !kept_devices.contains(device), config, clock)
+                self.restored_instances(
+                    |device| !kept_devices.contains(device),
+                    gateways,
+                    config,
+                    clock,
+                )
             }
             WifiAdaptersMessage::Instance(device, message) => {
                 let Some(adapter) = self.adapters.get_mut(&device) else {
                     return NodeAction::None;
                 };
                 adapter
-                    .update(message, config, clock, ())
+                    .update(
+                        message,
+                        WifiAdapterReadings {
+                            discovery: &self.discovery,
+                            gateways,
+                        },
+                        config,
+                        clock,
+                    )
                     .map(move |message| WifiAdaptersMessage::Instance(device.clone(), message))
             }
             WifiAdaptersMessage::Shared(shared) => {
                 self.system_bus.adopt(&shared);
 
                 self.restored.update(&shared);
-                self.forwarded_to_instances(&shared, config, clock)
+                self.forwarded_to_instances(&shared, gateways, config, clock)
             }
         }
     }
 
-    fn subscription(
-        &self,
-        config: &Config,
-        _parent_state: Self::ParentState<'_>,
-    ) -> Subscription<WifiAdaptersMessage> {
+    pub fn subscription(&self) -> Subscription<WifiAdaptersMessage> {
         Subscription::batch(
             once(
                 self.system_bus
@@ -289,7 +331,7 @@ impl PanelNode for WifiAdapters {
             )
             .chain(self.adapters.iter().map(|(device, adapter)| {
                 adapter
-                    .subscription(config, ())
+                    .subscription()
                     .with(device.clone())
                     .map(|(device, message)| WifiAdaptersMessage::Instance(device, message))
             })),

@@ -1,9 +1,15 @@
-use corredo::popovers::{MenuRow, MenuRowContent};
-use iced::{Alignment, Element, widget::row};
+use std::{
+    collections::BTreeMap,
+    fmt::{self, Display, Formatter},
+};
+
+use corredo::popovers::ControlledValue;
+use iced::Element;
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{
-        CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction,
-        NodeGesture, NodeGestures, NodeValue, PanelItem, PanelNode,
+        GestureResponse, IndexedIndicator, IndicatorNode, IndicatorState, NodeValue, PowerGlyph,
+        Presence, PressStates, SectionNode,
+        press_states::{PressOffer, SwitchPressTexts},
     },
     toggle_control::SwitchPosition,
 };
@@ -11,24 +17,22 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        MouseGesture,
-        hover_card_body::{
-            Caption, SectionBody, SectionContent, dictionary_table, shown_hover_card::HoverCard,
-        },
+        hover_card_body::{Caption, SectionBody, SectionContent, dictionary_table},
         latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
-    indicator_group_key::NodeName,
-    shell_theme::{
-        engaged_looks::status_glyph, menu_row_metrics::menu_metrics, status_look::StatusLook,
-    },
+    shell_theme::{engaged_looks::status_glyph, status_look::StatusLook},
 };
-use sottomano_system_readings::network_connectivity::tailscale_exit_nodes::{
-    ExitNodeChoices, ExitNodeLanAccess, TailscaleExitNodes, TailscaleExitNodesSource,
+use sottomano_system_readings::{
+    Source,
+    network_connectivity::tailscale_exit_nodes::{
+        ExitNodeChoices, ExitNodeLanAccess, ExitRoutingSwitch, TailscaleExitNodes,
+        TailscaleExitNodesSource,
+    },
 };
 use sottomano_toml_config::Config;
 
-use super::tailnet_presses::{TailnetPress, TailnetRowMessage};
+use super::{TailnetGroup, TailnetIndicatorMessage, TailnetInput, tailnet_presses::TailnetPress};
 
 pub fn lan_access_entry(exit_node_choices: &ExitNodeChoices) -> LabeledValue {
     LabeledValue::new(
@@ -49,140 +53,111 @@ pub fn running_exit_node_choices(
     }
 }
 
-pub struct ExitLanAccess {
-    pub state: IndicatorState,
-}
-
-impl ExitLanAccess {
-    pub const NAME: &str = "LAN while exiting";
-}
-
-impl PanelNode for ExitLanAccess {
-    type Message = TailnetRowMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<TailscaleExitNodesSource>;
-    type ParentState<'parent> = &'parent GroupState;
-
-    fn gestures<'node>(
-        &'node self,
-        _config: &'node Config,
-        from_parent: Self::FromParent<'node>,
-    ) -> NodeGestures<'node, TailnetRowMessage> {
-        let exit_nodes = from_parent;
-        let Some(exit_node_choices) = running_exit_node_choices(exit_nodes) else {
-            return NodeGestures::default();
-        };
-        NodeGestures {
-            gestures: vec![NodeGesture {
-                gesture: MouseGesture::LeftClick,
-                does: match exit_node_choices.lan_access {
-                    ExitNodeLanAccess::Allowed => "cut local network access through exit nodes",
-                    ExitNodeLanAccess::Blocked => "keep local network access through exit nodes",
-                }
-                .into(),
-                response: GestureResponse::Switches {
-                    position: exit_node_choices.lan_access.into(),
-                    message: TailnetRowMessage::Press(TailnetPress::SwitchExitRouting(
-                        exit_node_choices.lan_access_switch(),
-                    )),
-                },
-            }],
+fn lan_access_section(exit_nodes: &TailscaleExitNodes) -> SectionBody {
+    match exit_nodes {
+        TailscaleExitNodes::Running(exit_node_choices) => {
+            SectionBody::from(dictionary_table([lan_access_entry(exit_node_choices)]))
         }
-    }
-
-    fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, TailnetRowMessage> {
-        fn value_view<'node>(
-            config: &'node Config,
-            exit_nodes: &'node LatestSourceValue<TailscaleExitNodesSource>,
-            gestures: &NodeGestures<'node, TailnetRowMessage>,
-        ) -> Element<'node, TailnetRowMessage> {
-            NodeValue::from(exit_nodes).view(config, |_| gestures.power_glyph().view(config))
-        }
-
-        fn icon_view<'node>(
-            config: &Config,
-            exit_nodes: &LatestSourceValue<TailscaleExitNodesSource>,
-        ) -> Element<'node, TailnetRowMessage> {
-            let look = match running_exit_node_choices(exit_nodes) {
-                Some(exit_node_choices) => {
-                    StatusLook::from(SwitchPosition::from(exit_node_choices.lan_access))
-                }
-                None => StatusLook::default(),
-            };
-            status_glyph(
-                Phosphor::HouseLine(Weight::Regular).into(),
-                look,
-                config.theme.font.icon_size_px,
-            )
-        }
-
-        let gestures = self.gestures(config, from_parent);
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => gestures
-                .menu_row(MenuRow::new(
-                    MenuRowContent::new(self.name().to_string())
-                        .icon(move |_engagement| icon_view(config, from_parent))
-                        .value(value_view(config, from_parent, &gestures))
-                        .toggles(self.state.toggles(config)),
-                ))
-                .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(
-                row![
-                    icon_view(config, from_parent),
-                    value_view(config, from_parent, &gestures)
-                ]
-                .spacing(config.theme.spacing.item_gap)
-                .align_y(Alignment::Center)
-                .into(),
-            )
-            .pressed_by(gestures)
-            .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => value_view(config, from_parent, &gestures),
-        }
-    }
-
-    fn update(
-        &mut self,
-        message: TailnetRowMessage,
-        _config: &Config,
-        _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<TailnetRowMessage> {
-        match message {
-            TailnetRowMessage::Press(_) => NodeAction::None,
-            TailnetRowMessage::State(message) => self.state.update(message, parent_state),
-        }
+        TailscaleExitNodes::NotRunning => SectionBody {
+            caption: Caption::Uncaptioned,
+            content: SectionContent::Paragraph("Tailscale is not running".into()),
+        },
     }
 }
 
-impl CardedNode for ExitLanAccess {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(Self::NAME)
+fn lan_access_position(input: TailnetInput<'_>) -> PressOffer<SwitchPosition> {
+    match running_exit_node_choices(input.exit_nodes) {
+        Some(exit_node_choices) => {
+            PressOffer::Offered(SwitchPosition::from(exit_node_choices.lan_access))
+        }
+        None => PressOffer::Unoffered,
     }
+}
 
-    fn hover_card<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        let exit_nodes = from_parent;
-        let sections = [exit_nodes.section(|exit_nodes| match exit_nodes {
-            TailscaleExitNodes::Running(exit_node_choices) => {
-                SectionBody::from(dictionary_table([lan_access_entry(exit_node_choices)]))
-            }
-            TailscaleExitNodes::NotRunning => SectionBody {
-                caption: Caption::Uncaptioned,
-                content: SectionContent::Paragraph("Tailscale is not running".into()),
+pub struct ExitLanAccess;
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum ExitLanAccessSection {
+    LocalNetwork,
+}
+
+pub fn exit_lan_access_indicator()
+-> IndexedIndicator<ExitLanAccess, ExitLanAccessSection, SwitchPosition, TailnetGroup> {
+    IndexedIndicator {
+        node: ExitLanAccess,
+        sections: BTreeMap::from([(
+            ExitLanAccessSection::LocalNetwork,
+            SectionNode::<ExitLanAccess, TailnetGroup>::listed(
+                TailscaleExitNodesSource::NAME,
+                |_node, input, _config, _clock| input.exit_nodes.section(lan_access_section),
+            ),
+        )]),
+        press_states: PressStates::switched(
+            |_node, input| lan_access_position(input),
+            SwitchPressTexts {
+                turns_on: "keep local network access through exit nodes",
+                turns_off: "cut local network access through exit nodes",
             },
-        })];
-        self.gestures(config, from_parent).hover_card(sections)
+            |_node, position, _input, _config| GestureResponse::Switches {
+                position,
+                message: TailnetIndicatorMessage::Press(match position {
+                    SwitchPosition::On => {
+                        TailnetPress::SwitchExitRouting(ExitRoutingSwitch::BlockLanAccess)
+                    }
+                    SwitchPosition::Off => {
+                        TailnetPress::SwitchExitRouting(ExitRoutingSwitch::AllowLanAccess)
+                    }
+                }),
+            },
+        ),
+    }
+}
+
+impl Display for ExitLanAccess {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str("LAN while exiting")
+    }
+}
+
+impl IndicatorNode<TailnetGroup> for ExitLanAccess {
+    fn presence(&self, input: TailnetInput<'_>) -> Presence {
+        match running_exit_node_choices(input.exit_nodes) {
+            Some(exit_node_choices) if !exit_node_choices.options.is_empty() => Presence::Listed,
+            Some(_) | None => Presence::Unlisted,
+        }
+    }
+
+    fn icon<'node>(
+        &'node self,
+        input: TailnetInput<'node>,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> Element<'node, TailnetIndicatorMessage> {
+        let look = match lan_access_position(input) {
+            PressOffer::Offered(position) => StatusLook::from(position),
+            PressOffer::Unoffered => StatusLook::default(),
+        };
+        status_glyph(
+            Phosphor::HouseLine(Weight::Regular).into(),
+            look,
+            config.theme.font.icon_size_px,
+        )
+    }
+
+    fn value<'node>(
+        &'node self,
+        input: TailnetInput<'node>,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> ControlledValue<'node, TailnetIndicatorMessage> {
+        ControlledValue::Uncontrolled(NodeValue::from(input.exit_nodes).view(config, |_| {
+            match lan_access_position(input) {
+                PressOffer::Offered(position) => PowerGlyph::Switch(position),
+                PressOffer::Unoffered => PowerGlyph::Absent,
+            }
+            .view(config)
+        }))
     }
 }

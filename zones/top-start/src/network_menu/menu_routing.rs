@@ -50,16 +50,16 @@ pub enum NetworkMenuMessage {
 
 impl PanelNode for NetworkMenu {
     type Message = NetworkMenuMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<ConnectedControllersSource>;
-    type ParentState<'parent> = ();
+    type FromParent<'parent> = ();
+    type ParentState<'parent> = &'parent LatestSourceValue<ConnectedControllersSource>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
         placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
+        _from_parent: Self::FromParent<'node>,
+        connected_controllers: Self::ParentState<'node>,
     ) -> Element<'node, NetworkMenuMessage> {
         let group_place = match placement {
             DrawPlacement::IndicatorRow(layout) => DrawPlacement::GroupRow(layout),
@@ -69,25 +69,25 @@ impl PanelNode for NetworkMenu {
         };
         let group_views = [
             self.wifi_adapters
-                .view(config, clock, placement, (), self.gateway_readings())
+                .view(config, clock, placement, self.gateway_readings())
                 .map(NetworkMenuMessage::WifiAdapters),
             self.mobile_modems
-                .view(config, clock, placement, (), ())
+                .view(config, clock, placement)
                 .map(NetworkMenuMessage::MobileModems),
             self.ethernet_ports
-                .view(config, clock, placement, (), self.gateway_readings())
+                .view(config, clock, placement, self.gateway_readings())
                 .map(NetworkMenuMessage::EthernetPorts),
             self.bluetooth_adapters
-                .view(config, clock, placement, from_parent, ())
+                .view(config, clock, placement, connected_controllers)
                 .map(NetworkMenuMessage::BluetoothAdapters),
             self.reachability
-                .view(config, clock, group_place, (), ())
+                .view(config, clock, group_place)
                 .map(NetworkMenuMessage::Reachability),
             self.tailnet
-                .view(config, clock, group_place, (), ())
+                .view(config, clock, group_place)
                 .map(NetworkMenuMessage::Tailnet),
             self.vpn_tunnels
-                .view(config, clock, group_place, (), ())
+                .view(config, clock, group_place)
                 .map(NetworkMenuMessage::VpnTunnels),
         ];
         match placement {
@@ -105,52 +105,52 @@ impl PanelNode for NetworkMenu {
         message: NetworkMenuMessage,
         config: &Config,
         clock: Clock,
-        _parent_state: Self::ParentState<'_>,
+        connected_controllers: Self::ParentState<'_>,
     ) -> NodeAction<NetworkMenuMessage> {
         match message {
             NetworkMenuMessage::WifiAdapters(message) => self
                 .wifi_adapters
                 .update(
                     message,
-                    config,
-                    clock,
                     GatewayReadings {
                         routed_gateways: &self.routed_gateways,
                         gateway_latencies: &self.gateway_latencies,
                     },
+                    config,
+                    clock,
                 )
                 .map(NetworkMenuMessage::WifiAdapters),
             NetworkMenuMessage::MobileModems(message) => self
                 .mobile_modems
-                .update(message, config, clock, ())
+                .update(message, config, clock)
                 .map(NetworkMenuMessage::MobileModems),
             NetworkMenuMessage::EthernetPorts(message) => self
                 .ethernet_ports
                 .update(
                     message,
-                    config,
-                    clock,
                     GatewayReadings {
                         routed_gateways: &self.routed_gateways,
                         gateway_latencies: &self.gateway_latencies,
                     },
+                    config,
+                    clock,
                 )
                 .map(NetworkMenuMessage::EthernetPorts),
             NetworkMenuMessage::BluetoothAdapters(message) => self
                 .bluetooth_adapters
-                .update(message, config, clock, ())
+                .update(message, connected_controllers, config, clock)
                 .map(NetworkMenuMessage::BluetoothAdapters),
             NetworkMenuMessage::Reachability(message) => self
                 .reachability
-                .update(message, config, clock, ())
+                .update(message, config, clock)
                 .map(NetworkMenuMessage::Reachability),
             NetworkMenuMessage::Tailnet(message) => self
                 .tailnet
-                .update(message, config, clock, ())
+                .update(message, config, clock)
                 .map(NetworkMenuMessage::Tailnet),
             NetworkMenuMessage::VpnTunnels(message) => self
                 .vpn_tunnels
-                .update(message, config, clock, ())
+                .update(message, config, clock)
                 .map(NetworkMenuMessage::VpnTunnels),
             NetworkMenuMessage::RoutedGateways(delivery) => {
                 self.routed_gateways.receive(delivery, clock);
@@ -166,58 +166,46 @@ impl PanelNode for NetworkMenu {
             }
             NetworkMenuMessage::Shared(shared) => {
                 self.system_bus.adopt(&shared);
+                let gateways = GatewayReadings {
+                    routed_gateways: &self.routed_gateways,
+                    gateway_latencies: &self.gateway_latencies,
+                };
                 NodeAction::Batch(vec![
                     self.wifi_adapters
                         .update(
                             WifiAdaptersMessage::Shared(shared.clone()),
+                            gateways,
                             config,
                             clock,
-                            GatewayReadings {
-                                routed_gateways: &self.routed_gateways,
-                                gateway_latencies: &self.gateway_latencies,
-                            },
                         )
                         .map(NetworkMenuMessage::WifiAdapters),
                     self.mobile_modems
-                        .update(
-                            MobileModemsMessage::Shared(shared.clone()),
-                            config,
-                            clock,
-                            (),
-                        )
+                        .update(MobileModemsMessage::Shared(shared.clone()), config, clock)
                         .map(NetworkMenuMessage::MobileModems),
                     self.ethernet_ports
                         .update(
                             EthernetPortsMessage::Shared(shared.clone()),
+                            gateways,
                             config,
                             clock,
-                            GatewayReadings {
-                                routed_gateways: &self.routed_gateways,
-                                gateway_latencies: &self.gateway_latencies,
-                            },
                         )
                         .map(NetworkMenuMessage::EthernetPorts),
                     self.bluetooth_adapters
                         .update(
                             BluetoothAdaptersMessage::Shared(shared.clone()),
+                            connected_controllers,
                             config,
                             clock,
-                            (),
                         )
                         .map(NetworkMenuMessage::BluetoothAdapters),
                     self.reachability
-                        .update(
-                            ReachabilityMessage::State(shared.clone()),
-                            config,
-                            clock,
-                            (),
-                        )
+                        .update(ReachabilityMessage::State(shared.clone()), config, clock)
                         .map(NetworkMenuMessage::Reachability),
                     self.tailnet
-                        .update(TailnetMessage::State(shared.clone()), config, clock, ())
+                        .update(TailnetMessage::State(shared.clone()), config, clock)
                         .map(NetworkMenuMessage::Tailnet),
                     self.vpn_tunnels
-                        .update(VpnTunnelsMessage::State(shared), config, clock, ())
+                        .update(VpnTunnelsMessage::State(shared), config, clock)
                         .map(NetworkMenuMessage::VpnTunnels),
                 ])
             }
@@ -227,18 +215,18 @@ impl PanelNode for NetworkMenu {
     fn subscription(
         &self,
         config: &Config,
-        _parent_state: Self::ParentState<'_>,
+        _connected_controllers: Self::ParentState<'_>,
     ) -> Subscription<NetworkMenuMessage> {
         let adapter_card_open = self
             .wifi_adapters
             .adapters
             .values()
-            .flat_map(WifiAdapterGroup::row_livenesses)
+            .map(WifiAdapterGroup::details_liveness)
             .chain(
                 self.ethernet_ports
                     .ports
                     .values()
-                    .flat_map(EthernetPortGroup::row_livenesses),
+                    .map(EthernetPortGroup::details_liveness),
             )
             .any(|liveness| liveness == Liveness::Open);
         let gateways = if adapter_card_open {
@@ -263,25 +251,25 @@ impl PanelNode for NetworkMenu {
         Subscription::batch([
             gateways,
             self.wifi_adapters
-                .subscription(config, self.gateway_readings())
+                .subscription()
                 .map(NetworkMenuMessage::WifiAdapters),
             self.mobile_modems
-                .subscription(config, ())
+                .subscription()
                 .map(NetworkMenuMessage::MobileModems),
             self.ethernet_ports
-                .subscription(config, self.gateway_readings())
+                .subscription()
                 .map(NetworkMenuMessage::EthernetPorts),
             self.bluetooth_adapters
-                .subscription(config, ())
+                .subscription()
                 .map(NetworkMenuMessage::BluetoothAdapters),
             self.reachability
-                .subscription(config, ())
+                .subscription(config)
                 .map(NetworkMenuMessage::Reachability),
             self.tailnet
-                .subscription(config, ())
+                .subscription(config)
                 .map(NetworkMenuMessage::Tailnet),
             self.vpn_tunnels
-                .subscription(config, ())
+                .subscription(config)
                 .map(NetworkMenuMessage::VpnTunnels),
         ])
     }
@@ -334,7 +322,7 @@ impl NetworkMenu {
                 CascadeGroup::with_rows_when_open(
                     self.reachability.state.key.clone(),
                     self.reachability
-                        .view(config, clock, DrawPlacement::GroupRow(layout), (), ()),
+                        .view(config, clock, DrawPlacement::GroupRow(layout)),
                     open_submenus,
                     || self.reachability.rows_view(config, clock, layout),
                 )
@@ -344,7 +332,7 @@ impl NetworkMenu {
                 CascadeGroup::with_rows_when_open(
                     self.tailnet.state.key.clone(),
                     self.tailnet
-                        .view(config, clock, DrawPlacement::GroupRow(layout), (), ()),
+                        .view(config, clock, DrawPlacement::GroupRow(layout)),
                     open_submenus,
                     || self.tailnet.rows_view(config, clock, layout),
                 )
@@ -354,7 +342,7 @@ impl NetworkMenu {
                 CascadeGroup::with_rows_when_open(
                     self.vpn_tunnels.state.key.clone(),
                     self.vpn_tunnels
-                        .view(config, clock, DrawPlacement::GroupRow(layout), (), ()),
+                        .view(config, clock, DrawPlacement::GroupRow(layout)),
                     open_submenus,
                     || self.vpn_tunnels.rows_view(config, clock, layout),
                 )

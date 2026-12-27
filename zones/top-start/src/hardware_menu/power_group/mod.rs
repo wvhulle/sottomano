@@ -10,7 +10,8 @@ use corredo::{
 use iced::{Element, Subscription, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
     CardOffer, ChildEntry, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
-    KeyedChildEvent, Liveness, NodeAction, NodeOpening, NodeStateMessage, panel_node::PanelNode,
+    HeadlineValue, KeyedChildEvent, Liveness, NodeAction, NodeOpening, NodeStateMessage,
+    panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -133,7 +134,7 @@ impl PowerGroup {
         &'node self,
         config: &'node Config,
         clock: Clock,
-    ) -> Element<'node, PowerMessage> {
+    ) -> HeadlineValue<'node, PowerMessage> {
         match self.readings.battery.get() {
             Some(_) => self.indicators.value(
                 PowerIndicatorKey::BatteryCharge,
@@ -141,7 +142,7 @@ impl PowerGroup {
                 config,
                 clock,
             ),
-            None => Space::new().into(),
+            None => HeadlineValue::Shown(Space::new().into()),
         }
     }
 
