@@ -1,10 +1,14 @@
-use corredo::popovers::{MenuRow, MenuRowContent};
+use std::{
+    collections::BTreeMap,
+    fmt::{self, Display, Formatter},
+};
+
+use corredo::popovers::ControlledValue;
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::{
     gauge::Gauge,
     node_tree::{
-        CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
-        NodeValue, PanelItem, PanelNode,
+        IndexedIndicator, IndicatorNode, IndicatorState, NodeValue, PressStates, SectionNode,
     },
 };
 use sottomano_surfaces::{
@@ -14,19 +18,17 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{SectionBody, dictionary_table, shown_hover_card::HoverCard},
-        latest_source_value::LatestSourceValue,
+        hover_card_body::{SectionBody, dictionary_table},
         value_cells::LabeledValue,
     },
-    indicator_group_key::NodeName,
     localized_text::localized_quantities::Quantity,
-    shell_theme::{
-        menu_row_metrics::menu_metrics,
-        status_look::{Activity, StatusLook},
-    },
+    shell_theme::status_look::{Activity, StatusLook},
 };
-use sottomano_system_readings::disk_storage::disk_io_activity::{
-    DiskActivity, DiskActivitySource, DiskTransfer, DiskTransferDirection,
+use sottomano_system_readings::{
+    Source,
+    disk_storage::disk_io_activity::{
+        DiskActivity, DiskActivitySource, DiskTransfer, DiskTransferDirection,
+    },
 };
 use sottomano_toml_config::Config;
 use uom::si::{
@@ -34,6 +36,8 @@ use uom::si::{
     information_rate::{gibibyte_per_second, kibibyte_per_second},
     ratio::ratio,
 };
+
+use super::disk_drive_card::{DiskDriveCard, DriveIndicatorMessage, DriveInput};
 
 const BACKGROUND_TRANSFER_KIB_PER_S: f64 = 64.0;
 const SCALE_END_GIB_PER_S: f64 = 4.0;
@@ -65,16 +69,42 @@ fn disk_transfer_section(transfer: &DiskTransfer) -> SectionBody {
     ]))
 }
 
-pub fn transfer_row_name(direction: DiskTransferDirection) -> NodeName {
-    NodeName::fixed(match direction {
-        DiskTransferDirection::Read => "Disk reads",
-        DiskTransferDirection::Write => "Disk writes",
-    })
-}
-
 pub struct DiskTransferRate {
     pub direction: DiskTransferDirection,
-    pub state: IndicatorState,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum DiskTransferSection {
+    Transfer,
+}
+
+pub fn disk_transfer_indicator(
+    direction: DiskTransferDirection,
+) -> IndexedIndicator<DiskTransferRate, DiskTransferSection, (), DiskDriveCard> {
+    IndexedIndicator {
+        node: DiskTransferRate { direction },
+        sections: BTreeMap::from([(
+            DiskTransferSection::Transfer,
+            SectionNode::<DiskTransferRate, DiskDriveCard>::listed(
+                DiskActivitySource::NAME,
+                |node, input, _config, _clock| {
+                    input
+                        .activity
+                        .section(|activity| disk_transfer_section(node.transfer(activity)))
+                },
+            ),
+        )]),
+        press_states: PressStates::default(),
+    }
+}
+
+impl Display for DiskTransferRate {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(match self.direction {
+            DiskTransferDirection::Read => "Disk reads",
+            DiskTransferDirection::Write => "Disk writes",
+        })
+    }
 }
 
 impl DiskTransferRate {
@@ -85,19 +115,30 @@ impl DiskTransferRate {
         }
     }
 
-    fn icon_view<'node>(
-        &self,
-        config: &Config,
-        activity: &LatestSourceValue<DiskActivitySource>,
-    ) -> Element<'node, NodeStateMessage> {
-        let look = match activity.get() {
-            Some(activity) if self.transfer(activity).rate <= background_rate() => StatusLook {
+    fn look(&self, activity: &DiskActivity) -> StatusLook {
+        if self.transfer(activity).rate <= background_rate() {
+            StatusLook {
                 activity: Activity::Off,
                 ..StatusLook::default()
-            },
-            Some(_) | None => StatusLook::default(),
-        };
+            }
+        } else {
+            StatusLook::default()
+        }
+    }
+}
 
+impl IndicatorNode<DiskDriveCard> for DiskTransferRate {
+    fn icon<'node>(
+        &'node self,
+        input: DriveInput<'node>,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> Element<'node, DriveIndicatorMessage> {
+        let look = match input.activity.get() {
+            Some(activity) => self.look(activity),
+            None => StatusLook::default(),
+        };
         IconGlyph::from(match self.direction {
             DiskTransferDirection::Read => Phosphor::TrayArrowUp(Weight::Regular),
             DiskTransferDirection::Write => Phosphor::TrayArrowDown(Weight::Regular),
@@ -105,89 +146,27 @@ impl DiskTransferRate {
         .view(config.theme.font.icon_size_px, look.glyph_color())
     }
 
-    fn value_view<'node>(
+    fn value<'node>(
         &'node self,
+        input: DriveInput<'node>,
+        _state: &IndicatorState,
         config: &'node Config,
-        activity: &'node LatestSourceValue<DiskActivitySource>,
-    ) -> Element<'node, NodeStateMessage> {
+        _clock: Clock,
+    ) -> ControlledValue<'node, DriveIndicatorMessage> {
         let activity_value = match self.direction {
-            DiskTransferDirection::Read => NodeValue::from(activity),
-            DiskTransferDirection::Write => NodeValue::from(activity).unlisted_while_missing(),
+            DiskTransferDirection::Read => NodeValue::from(input.activity),
+            DiskTransferDirection::Write => {
+                NodeValue::from(input.activity).unlisted_while_missing()
+            }
         };
-        activity_value.view(config, |activity| {
-            let transfer = self.transfer(activity);
+        ControlledValue::Uncontrolled(activity_value.view(config, |activity| {
             Gauge::new(
-                transfer_fill(transfer),
-                if transfer.rate <= background_rate() {
-                    StatusLook {
-                        activity: Activity::Off,
-                        ..StatusLook::default()
-                    }
-                } else {
-                    StatusLook::default()
-                },
+                transfer_fill(self.transfer(activity)),
+                self.look(activity),
                 config.theme.font.icon_size_px,
                 config.theme.line_widths.fill_gauges,
             )
             .into()
-        })
-    }
-}
-
-impl PanelNode for DiskTransferRate {
-    type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<DiskActivitySource>;
-    type ParentState<'parent> = &'parent GroupState;
-
-    fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, NodeStateMessage> {
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config, from_parent))
-                    .value(self.value_view(config, from_parent))
-                    .toggles(self.state.toggles(config)),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config, from_parent))
-                .value(self.value_view(config, from_parent))
-                .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => self.value_view(config, from_parent),
-        }
-    }
-
-    fn update(
-        &mut self,
-        message: NodeStateMessage,
-        _config: &Config,
-        _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message, parent_state)
-    }
-}
-
-impl CardedNode for DiskTransferRate {
-    fn name(&self) -> NodeName {
-        transfer_row_name(self.direction)
-    }
-
-    fn hover_card<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        let activity = from_parent;
-        let sections =
-            { activity.section(|activity| disk_transfer_section(self.transfer(activity))) };
-        self.gestures(config, from_parent).hover_card([sections])
+        }))
     }
 }

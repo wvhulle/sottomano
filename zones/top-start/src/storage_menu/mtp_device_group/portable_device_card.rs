@@ -1,17 +1,16 @@
-use std::mem;
+use std::{
+    fmt::{self, Display, Formatter},
+    ops::Index,
+};
 
 use corredo::{
-    engagement::Engagement,
-    popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowLayout},
+    popovers::{MenuItem, MenuRowLayout},
     theming::text_color,
 };
-use iced::{
-    Alignment, Element,
-    widget::{Row, Space, row},
-};
+use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, PanelItem,
-    PanelNode, PinState, RestoredStates,
+    CardOffer, ChildEntry, ChildNodes, DrawPlacement, GroupHeadline, GroupState, KeyedChildEvent,
+    NodeAction, NodeStateMessage, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -19,33 +18,42 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::{
-        hover_card_body::shown_hover_card::HoverCard, latest_source_value::LatestSourceValue,
-    },
+    hover_cards::latest_source_value::LatestSourceValue,
     indicator_group_key::{IndicatorGroupKey, NodeName},
-    shell_theme::menu_row_metrics::menu_metrics,
+    indicator_keys::portable_device_indicators::PortableDeviceIndicatorKey,
 };
 use sottomano_system_readings::portable_media_devices::{
     DeviceStorageAccess, PortableMediaDevice, PortableMediaDevicesSource,
 };
 use sottomano_toml_config::Config;
 
-use super::device_storage::{
-    AccessKind, DeviceAccessFromParent, DeviceAccessRow, access_kinds, used_gauge,
+use super::device_access::{
+    device_access_indicator, device_lock_indicator, storage_space_indicator, used_gauge,
     whole_device_used_percent,
 };
 
 pub struct PortableDeviceCard {
     pub device: PortableMediaDevice,
-    pub access_rows: Vec<DeviceAccessRow>,
-    pub stored: RestoredStates,
+    pub indicators: ChildNodes<PortableDeviceCard>,
     pub state: GroupState,
+}
+
+#[derive(Clone, Copy)]
+pub struct PortableDeviceInput<'card> {
+    pub device: &'card PortableMediaDevice,
+    pub devices: &'card LatestSourceValue<PortableMediaDevicesSource>,
 }
 
 #[derive(Debug, Clone)]
 pub enum PortableDeviceMessage {
-    Access(AccessKind, NodeStateMessage),
+    Indicator(KeyedChildEvent<PortableDeviceIndicatorKey, NodeStateMessage>),
     State(NodeStateMessage),
+}
+
+impl From<KeyedChildEvent<PortableDeviceIndicatorKey, NodeStateMessage>> for PortableDeviceMessage {
+    fn from(event: KeyedChildEvent<PortableDeviceIndicatorKey, NodeStateMessage>) -> Self {
+        PortableDeviceMessage::Indicator(event)
+    }
 }
 
 impl From<NodeStateMessage> for PortableDeviceMessage {
@@ -54,72 +62,87 @@ impl From<NodeStateMessage> for PortableDeviceMessage {
     }
 }
 
+impl Index<PortableDeviceIndicatorKey> for PortableDeviceCard {
+    type Output = ChildEntry<PortableDeviceCard>;
+
+    fn index(&self, key: PortableDeviceIndicatorKey) -> &Self::Output {
+        &self.indicators[key]
+    }
+}
+
+impl PanelNode for PortableDeviceCard {
+    type ChildKey = PortableDeviceIndicatorKey;
+    type Child = ChildEntry<PortableDeviceCard>;
+    type ChildMessage = NodeStateMessage;
+    type ChildInput<'parent> = PortableDeviceInput<'parent>;
+    type Message = PortableDeviceMessage;
+}
+
+impl Display for PortableDeviceCard {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(&self.device.name)
+    }
+}
+
 impl PortableDeviceCard {
     #[must_use]
     pub fn new(device: PortableMediaDevice, group_key: IndicatorGroupKey) -> Self {
         Self {
             device,
-            access_rows: Vec::new(),
-            stored: RestoredStates::Unrestored,
+            indicators: ChildNodes::default(),
             state: GroupState::from(group_key),
         }
     }
 
-    pub fn reconcile_rows(&mut self, device: PortableMediaDevice) {
+    pub fn reconcile_indicators(&mut self, device: PortableMediaDevice) {
         self.device = device;
-        let mut previous_rows = mem::take(&mut self.access_rows);
-        let group_state = &self.state;
-        let stored = &self.stored;
-        self.access_rows = access_kinds(&self.device)
-            .into_iter()
-            .map(|kind| {
-                if let Some(position) = previous_rows
+        let storage_access = &self.device.storage_access;
+        self.indicators
+            .entries
+            .retain(|key, _entry| match (key, storage_access) {
+                (PortableDeviceIndicatorKey::DeviceLock, DeviceStorageAccess::Locked)
+                | (
+                    PortableDeviceIndicatorKey::DeviceAccess,
+                    DeviceStorageAccess::HeldByAnotherProgram,
+                ) => true,
+                (
+                    PortableDeviceIndicatorKey::DeviceStorage { description },
+                    DeviceStorageAccess::Unlocked(storages),
+                ) => storages
                     .iter()
-                    .position(|access_row| access_row.kind == kind)
-                {
-                    previous_rows.swap_remove(position)
-                } else {
-                    let mut fresh_state =
-                        IndicatorState::from(group_state.row_key(&kind.row_name()));
-                    stored.prepare(&mut fresh_state);
-                    DeviceAccessRow {
-                        state: fresh_state,
-                        kind,
-                    }
-                }
-            })
-            .collect();
+                    .any(|storage| storage.description == *description),
+                _ => false,
+            });
+        match storage_access {
+            DeviceStorageAccess::Locked => self.indicators.renew_quiet(
+                &self.state,
+                PortableDeviceIndicatorKey::DeviceLock,
+                device_lock_indicator(),
+            ),
+            DeviceStorageAccess::HeldByAnotherProgram => self.indicators.renew_quiet(
+                &self.state,
+                PortableDeviceIndicatorKey::DeviceAccess,
+                device_access_indicator(),
+            ),
+            DeviceStorageAccess::Unlocked(storages) => storages.iter().for_each(|storage| {
+                self.indicators.renew_quiet(
+                    &self.state,
+                    PortableDeviceIndicatorKey::DeviceStorage {
+                        description: storage.description.clone(),
+                    },
+                    storage_space_indicator(storage.description.clone()),
+                );
+            }),
+        }
     }
 
-    fn rows_update(
-        &mut self,
-        kinds: &[AccessKind],
-        message: &NodeStateMessage,
-        config: &Config,
-        clock: Clock,
-    ) -> NodeAction<PortableDeviceMessage> {
-        NodeAction::Batch(
-            self.access_rows
-                .iter_mut()
-                .filter(|access_row| kinds.contains(&access_row.kind))
-                .map(|access_row| {
-                    let kind = access_row.kind.clone();
-                    access_row
-                        .update(message.clone(), config, clock, &self.state)
-                        .map(move |message| PortableDeviceMessage::Access(kind.clone(), message))
-                })
-                .collect(),
-        )
-    }
-
-    fn headline_view<'node>(&self, config: &'node Config) -> Element<'node, PortableDeviceMessage> {
-        match &self.device.storage_access {
-            DeviceStorageAccess::Unlocked(_) => {
-                used_gauge(config, whole_device_used_percent(&self.device))
-            }
-            DeviceStorageAccess::Locked | DeviceStorageAccess::HeldByAnotherProgram => {
-                Space::new().into()
-            }
+    fn input<'card>(
+        &'card self,
+        devices: &'card LatestSourceValue<PortableMediaDevicesSource>,
+    ) -> PortableDeviceInput<'card> {
+        PortableDeviceInput {
+            device: &self.device,
+            devices,
         }
     }
 
@@ -130,165 +153,69 @@ impl PortableDeviceCard {
         clock: Clock,
         layout: MenuRowLayout,
     ) -> Vec<MenuItem<'node, PortableDeviceMessage>> {
-        self.placed_rows(
-            devices,
-            config,
-            clock,
-            DrawPlacement::IndicatorRow(layout),
-            |_row_state| true,
-            |row_state: &IndicatorState, element| row_state.menu_item(element, &self.state),
-        )
+        self.indicators
+            .menu_rows(self.input(devices), &self.state, config, clock, layout)
     }
 
-    fn placed_rows<'node, Placed>(
-        &'node self,
-        devices: &'node LatestSourceValue<PortableMediaDevicesSource>,
-        config: &'node Config,
-        clock: Clock,
-        place: DrawPlacement,
-        shown: impl Fn(&IndicatorState) -> bool,
-        placed: impl Fn(&IndicatorState, Element<'node, PortableDeviceMessage>) -> Placed,
-    ) -> Vec<Placed> {
-        self.access_rows
-            .iter()
-            .filter(|access_row| shown(&access_row.state))
-            .map(|access_row| {
-                let kind = access_row.kind.clone();
-                placed(
-                    &access_row.state,
-                    access_row
-                        .view(
-                            config,
-                            clock,
-                            place,
-                            DeviceAccessFromParent {
-                                device: &self.device,
-                                devices,
-                            },
-                            &self.state,
-                        )
-                        .map(move |message| PortableDeviceMessage::Access(kind.clone(), message)),
-                )
-            })
-            .collect()
-    }
-}
-
-impl PanelNode for PortableDeviceCard {
-    type Message = PortableDeviceMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<PortableMediaDevicesSource>;
-    type ParentState<'parent> = ();
-
-    fn view<'node>(
+    pub fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
         placement: DrawPlacement,
-        devices: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
+        devices: &'node LatestSourceValue<PortableMediaDevicesSource>,
     ) -> Element<'node, PortableDeviceMessage> {
-        fn icon_view<'node>(config: &Config) -> Element<'node, PortableDeviceMessage> {
-            IconGlyph::from(Phosphor::DeviceTablet(Weight::Regular))
-                .view(config.theme.font.icon_size_px, text_color)
-        }
-
-        match placement {
-            DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| icon_view(config))
-                    .value(self.headline_view(config))
-                    .toggles(self.state.toggles(config, [])),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => Row::with_children(
-                (self.state.pin == PinState::Pinned)
-                    .then(|| {
-                        PanelItem::new(self.view(
-                            config,
-                            clock,
-                            DrawPlacement::Handle(Engagement::default()),
-                            devices,
-                            (),
-                        ))
-                        .group_view(&self.state, config)
-                    })
-                    .into_iter()
-                    .chain(self.placed_rows(
-                        devices,
-                        config,
-                        clock,
-                        DrawPlacement::PanelItem,
-                        |row_state| row_state.effective_pin(&self.state) == PinState::Pinned,
-                        |_row_state, element| element,
-                    )),
-            )
-            .align_y(Alignment::Center)
-            .into(),
-            DrawPlacement::Handle(_) => row![icon_view(config), self.headline_view(config)]
-                .spacing(config.theme.spacing.item_gap)
-                .align_y(Alignment::Center)
-                .into(),
-        }
+        self.indicators.group_view(
+            GroupHeadline {
+                title: self.to_string(),
+                icon: IconGlyph::from(Phosphor::DeviceTablet(Weight::Regular))
+                    .view(config.theme.font.icon_size_px, text_color),
+                value: match &self.device.storage_access {
+                    DeviceStorageAccess::Unlocked(storages) => {
+                        used_gauge(config, whole_device_used_percent(storages))
+                    }
+                    DeviceStorageAccess::Locked | DeviceStorageAccess::HeldByAnotherProgram => {
+                        Space::new().into()
+                    }
+                },
+            },
+            self.input(devices),
+            &self.state,
+            config,
+            clock,
+            placement,
+        )
     }
 
-    fn update(
+    pub fn update(
         &mut self,
         message: PortableDeviceMessage,
+        devices: &LatestSourceValue<PortableMediaDevicesSource>,
         config: &Config,
         clock: Clock,
-        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<PortableDeviceMessage> {
         match message {
-            PortableDeviceMessage::Access(kind, message) => {
-                self.rows_update(&[kind], &message, config, clock)
-            }
-            PortableDeviceMessage::State(NodeStateMessage::Restore(stored)) => {
-                self.stored = RestoredStates::Restored(stored.clone());
-                let message = NodeStateMessage::Restore(stored);
-                let restored = self.state.update(message.clone());
-                let kinds = access_kinds(&self.device);
-                NodeAction::Batch(vec![
-                    restored,
-                    self.rows_update(&kinds, &message, config, clock),
-                ])
+            PortableDeviceMessage::Indicator(KeyedChildEvent { key, event }) => {
+                let input = PortableDeviceInput {
+                    device: &self.device,
+                    devices,
+                };
+                self.indicators
+                    .update(key, event, input, &self.state, config, clock)
             }
             PortableDeviceMessage::State(message) => {
-                let changed = self.state.update(message);
-                let kinds = access_kinds(&self.device);
-                NodeAction::Batch(vec![
-                    changed,
-                    self.rows_update(&kinds, &NodeStateMessage::GroupChanged, config, clock),
-                ])
+                self.indicators.state_changed(message, &mut self.state)
             }
         }
-    }
-}
-
-impl PortableDeviceCard {
-    pub fn name(&self) -> NodeName {
-        NodeName::Named(self.device.name.clone().into())
     }
 
     pub fn card(
         &self,
         devices: &LatestSourceValue<PortableMediaDevicesSource>,
+        row: &NodeName,
         config: &Config,
         clock: Clock,
-        row: &NodeName,
-    ) -> Option<HoverCard> {
-        self.access_rows
-            .iter()
-            .find(|access_row| access_row.kind.row_name() == *row)
-            .map(|access_row| {
-                access_row.hover_card(
-                    config,
-                    clock,
-                    DeviceAccessFromParent {
-                        device: &self.device,
-                        devices,
-                    },
-                    &self.state,
-                )
-            })
+    ) -> CardOffer {
+        self.indicators
+            .named_card(row, self.input(devices), config, clock)
     }
 }

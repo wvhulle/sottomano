@@ -1,53 +1,49 @@
-use std::{collections::BTreeMap, mem};
+use std::{
+    fmt::{self, Display, Formatter},
+    ops::Index,
+};
 
 use corredo::{
-    engagement::Engagement,
-    popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowLayout},
+    popovers::{MenuItem, MenuRowLayout},
     theming::text_color,
 };
-use iced::{
-    Alignment, Element,
-    widget::{Row, row},
-};
+use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::{
     indicator_drawing::superscripted,
     node_tree::{
-        CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
-        PanelItem, PanelNode, PinState, RestoredStates, ToastingState, WatchSetting,
+        CardOffer, ChildEntry, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
+        KeyedChildEvent, Liveness, NodeAction, NodeStateMessage, panel_node::PanelNode,
     },
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
+    background_runtime::{background_work::source_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::shown_hover_card::{AlertWatch, HoverCard},
-        latest_source_value::LatestSourceValue,
+        hover_card_body::shown_hover_card::AlertWatch, latest_source_value::LatestSourceValue,
     },
     indicator_group_key::{IndicatorGroupKey, NodeName},
-    shell_theme::{
-        menu_row_metrics::menu_metrics,
-        status_look::{Activity, StatusLook},
-    },
+    indicator_keys::drive_indicators::DriveIndicatorKey,
+    shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::{
     Source,
     disk_storage::{
         block_filesystem_mounts::KernelDevice,
         disk_io_activity::{DiskActivity, DiskActivitySource, DiskTransferDirection},
-        drive_temperature_health::DriveHealthSource,
+        drive_temperature_health::{DriveHealth, DriveHealthSource},
         whole_disk_space_occupancy::{DiskSpaceOccupancy, DiskSpaceOccupancySource},
     },
 };
 use sottomano_toml_config::Config;
 
 use super::{
-    bcachefs_member::{BcachefsMember, member_devices},
-    disk_space::DiskSpace,
-    disk_transfer::{DiskTransferRate, transfer_row_name},
-    drive_health::{DriveHealthMessage, DriveHealthState},
+    bcachefs_member::{bcachefs_member_indicator, member_devices},
+    disk_space::disk_space_indicator,
+    disk_transfer::disk_transfer_indicator,
+    drive_health::drive_health_indicator,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -63,31 +59,84 @@ pub struct DiskDriveCard {
     pub occupancy_source: DiskSpaceOccupancySource,
     pub space: LatestSourceValue<DiskSpaceOccupancySource>,
     pub activity: LatestSourceValue<DiskActivitySource>,
-    pub disk_space: DiskSpace,
-    pub bcachefs_members: BTreeMap<String, BcachefsMember>,
-    pub drive_health: DriveHealthState,
-    pub disk_reads: DiskTransferRate,
-    pub disk_writes: DiskTransferRate,
-    pub stored: RestoredStates,
+    pub indicators: ChildNodes<DiskDriveCard>,
     pub state: GroupState,
+}
+
+#[derive(Clone, Copy)]
+pub struct DriveInput<'card> {
+    pub disk: &'card KernelDevice,
+    pub space: &'card LatestSourceValue<DiskSpaceOccupancySource>,
+    pub activity: &'card LatestSourceValue<DiskActivitySource>,
+    pub group_state: &'card GroupState,
+}
+
+#[derive(Debug, Clone)]
+pub enum DriveIndicatorMessage {
+    Health(Result<DriveHealth, <DriveHealthSource as Source>::SourceError>),
 }
 
 #[derive(Debug, Clone)]
 pub enum DiskDriveMessage {
     Space(Box<Result<DiskSpaceOccupancy, <DiskSpaceOccupancySource as Source>::SourceError>>),
     Activity(Result<DiskActivity, <DiskActivitySource as Source>::SourceError>),
-    DiskSpace(NodeStateMessage),
-    BcachefsMember(String, NodeStateMessage),
-    DriveHealth(DriveHealthMessage),
-    DiskReads(NodeStateMessage),
-    DiskWrites(NodeStateMessage),
+    Indicator(KeyedChildEvent<DriveIndicatorKey, DriveIndicatorMessage>),
     State(NodeStateMessage),
+}
+
+impl From<KeyedChildEvent<DriveIndicatorKey, DriveIndicatorMessage>> for DiskDriveMessage {
+    fn from(event: KeyedChildEvent<DriveIndicatorKey, DriveIndicatorMessage>) -> Self {
+        DiskDriveMessage::Indicator(event)
+    }
 }
 
 impl From<NodeStateMessage> for DiskDriveMessage {
     fn from(message: NodeStateMessage) -> Self {
         DiskDriveMessage::State(message)
     }
+}
+
+impl Index<DriveIndicatorKey> for DiskDriveCard {
+    type Output = ChildEntry<DiskDriveCard>;
+
+    fn index(&self, key: DriveIndicatorKey) -> &Self::Output {
+        &self.indicators[key]
+    }
+}
+
+impl PanelNode for DiskDriveCard {
+    type ChildKey = DriveIndicatorKey;
+    type Child = ChildEntry<DiskDriveCard>;
+    type ChildMessage = DriveIndicatorMessage;
+    type ChildInput<'parent> = DriveInput<'parent>;
+    type Message = DiskDriveMessage;
+}
+
+impl Display for DiskDriveCard {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        self.name.fmt(formatter)
+    }
+}
+
+pub fn drive_indicators(state: &GroupState) -> ChildNodes<DiskDriveCard> {
+    ChildNodes::default()
+        .quiet(state, DriveIndicatorKey::DiskSpace, disk_space_indicator())
+        .toasting(
+            state,
+            DriveIndicatorKey::DriveHealth,
+            AlertWatch::Watched,
+            drive_health_indicator(),
+        )
+        .quiet(
+            state,
+            DriveIndicatorKey::DiskReads,
+            disk_transfer_indicator(DiskTransferDirection::Read),
+        )
+        .quiet(
+            state,
+            DriveIndicatorKey::DiskWrites,
+            disk_transfer_indicator(DiskTransferDirection::Write),
+        )
 }
 
 impl DiskDriveCard {
@@ -99,7 +148,6 @@ impl DiskDriveCard {
         occupancy_source: DiskSpaceOccupancySource,
     ) -> Self {
         let state = GroupState::from(group_key);
-        let row_state = |name: NodeName| IndicatorState::from(state.row_key(&name));
         Self {
             disk,
             ordinal: DiskOrdinal::OnlyDisk,
@@ -107,28 +155,17 @@ impl DiskDriveCard {
             occupancy_source,
             space: LatestSourceValue::default(),
             activity: LatestSourceValue::default(),
-            disk_space: DiskSpace {
-                state: row_state(NodeName::fixed(DiskSpaceOccupancySource::NAME)),
-            },
-            bcachefs_members: BTreeMap::new(),
-            drive_health: DriveHealthState {
-                health: LatestSourceValue::default(),
-                state: ToastingState {
-                    indicator: row_state(NodeName::fixed(DriveHealthSource::NAME)),
-                    watch: WatchSetting::Unset,
-                    default_watch: AlertWatch::Watched,
-                },
-            },
-            disk_reads: DiskTransferRate {
-                direction: DiskTransferDirection::Read,
-                state: row_state(transfer_row_name(DiskTransferDirection::Read)),
-            },
-            disk_writes: DiskTransferRate {
-                direction: DiskTransferDirection::Write,
-                state: row_state(transfer_row_name(DiskTransferDirection::Write)),
-            },
-            stored: RestoredStates::Unrestored,
+            indicators: drive_indicators(&state),
             state,
+        }
+    }
+
+    fn input(&self) -> DriveInput<'_> {
+        DriveInput {
+            disk: &self.disk,
+            space: &self.space,
+            activity: &self.activity,
+            group_state: &self.state,
         }
     }
 
@@ -155,316 +192,132 @@ impl DiskDriveCard {
         clock: Clock,
         layout: MenuRowLayout,
     ) -> Vec<MenuItem<'node, DiskDriveMessage>> {
-        self.placed_rows(
-            config,
-            clock,
-            DrawPlacement::IndicatorRow(layout),
-            |_row_state| true,
-            |row_state: &IndicatorState, element| row_state.menu_item(element, &self.state),
-        )
+        self.indicators
+            .menu_rows(self.input(), &self.state, config, clock, layout)
     }
 
-    fn placed_rows<'node, Placed>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        place: DrawPlacement,
-        shown: impl Fn(&IndicatorState) -> bool,
-        placed: impl Fn(&IndicatorState, Element<'node, DiskDriveMessage>) -> Placed,
-    ) -> Vec<Placed> {
-        let member_rows = self
-            .bcachefs_members
-            .iter()
-            .filter(|(_, row_node)| shown(&row_node.state))
-            .map(|(partition, member)| {
-                let member_key = partition.clone();
-                placed(
-                    &member.state,
-                    member
-                        .view(config, clock, place, &self.space, &self.state)
-                        .map(move |message| {
-                            DiskDriveMessage::BcachefsMember(member_key.clone(), message)
-                        }),
-                )
-            });
-        [shown(&self.disk_space.state).then(|| {
-            placed(
-                &self.disk_space.state,
-                self.disk_space
-                    .view(config, clock, place, &self.space, &self.state)
-                    .map(DiskDriveMessage::DiskSpace),
-            )
-        })]
-        .into_iter()
-        .flatten()
-        .chain(member_rows)
-        .chain(
-            [
-                shown(&self.drive_health.state.indicator).then(|| {
-                    placed(
-                        &self.drive_health.state.indicator,
-                        self.drive_health
-                            .view(config, clock, place, (), &self.state)
-                            .map(DiskDriveMessage::DriveHealth),
-                    )
-                }),
-                shown(&self.disk_reads.state).then(|| {
-                    placed(
-                        &self.disk_reads.state,
-                        self.disk_reads
-                            .view(config, clock, place, &self.activity, &self.state)
-                            .map(DiskDriveMessage::DiskReads),
-                    )
-                }),
-                shown(&self.disk_writes.state).then(|| {
-                    placed(
-                        &self.disk_writes.state,
-                        self.disk_writes
-                            .view(config, clock, place, &self.activity, &self.state)
-                            .map(DiskDriveMessage::DiskWrites),
-                    )
-                }),
-            ]
-            .into_iter()
-            .flatten(),
-        )
-        .collect()
-    }
-
-    pub fn card(&self, row: &NodeName, config: &Config, clock: Clock) -> Option<HoverCard> {
-        let headline_name = self.disk_space.name();
-        let row = self.state.headline_row(row, &headline_name);
-        match row {
-            name if *name == self.disk_space.name() => {
-                Some(
-                    self.disk_space
-                        .hover_card(config, clock, &self.space, &self.state),
-                )
-            }
-            name if *name == self.drive_health.name() => {
-                Some(self.drive_health.hover_card(config, clock, (), &self.state))
-            }
-            name if *name == self.disk_reads.name() => {
-                Some(
-                    self.disk_reads
-                        .hover_card(config, clock, &self.activity, &self.state),
-                )
-            }
-            name if *name == self.disk_writes.name() => {
-                Some(
-                    self.disk_writes
-                        .hover_card(config, clock, &self.activity, &self.state),
-                )
-            }
-            name => self
-                .bcachefs_members
-                .values()
-                .find(|member| member.name() == *name)
-                .map(|member| member.hover_card(config, clock, &self.space, &self.state)),
-        }
-    }
-
-    fn members_update(
-        &mut self,
-        partitions: &[String],
-        message: &NodeStateMessage,
-        config: &Config,
-        clock: Clock,
-    ) -> NodeAction<DiskDriveMessage> {
-        NodeAction::Batch(
-            partitions
-                .iter()
-                .filter_map(|partition| {
-                    let member = self.bcachefs_members.get_mut(partition)?;
-                    let member_key = partition.clone();
-                    Some(
-                        member
-                            .update(message.clone(), config, clock, &self.state)
-                            .map(move |message| {
-                                DiskDriveMessage::BcachefsMember(member_key.clone(), message)
-                            }),
-                    )
-                })
-                .collect(),
-        )
-    }
-
-    fn receive_space(&mut self, config: &Config, clock: Clock) -> NodeAction<DiskDriveMessage> {
-        let Some(occupancy) = self.space.get() else {
-            return NodeAction::None;
-        };
-        let mut previous_members = mem::take(&mut self.bcachefs_members);
-        let group_state = &self.state;
-        let stored = &self.stored;
-        self.bcachefs_members = member_devices(occupancy)
-            .map(|device| {
-                let partition = device.partition.clone();
-                let member = previous_members.remove(&partition).unwrap_or_else(|| {
-                    let mut fresh_state = IndicatorState::from(
-                        group_state.row_key(&NodeName::Named(partition.clone().into())),
-                    );
-                    stored.prepare(&mut fresh_state);
-                    BcachefsMember {
-                        partition: partition.clone(),
-                        state: fresh_state,
-                    }
-                });
-                (partition, member)
-            })
-            .collect();
-        NodeAction::Batch(
-            member_devices(occupancy)
-                .filter_map(|device| {
-                    let member = self.bcachefs_members.get_mut(&device.partition)?;
-                    let member_key = device.partition.clone();
-                    Some(
-                        member
-                            .state
-                            .observed(BcachefsMember::member_severity(device), config, clock)
-                            .map(move |message| {
-                                DiskDriveMessage::BcachefsMember(member_key.clone(), message)
-                            }),
-                    )
-                })
-                .collect(),
-        )
-    }
-
-    fn forward_to_rows(
-        &mut self,
-        message: &NodeStateMessage,
-        config: &Config,
-        clock: Clock,
-    ) -> NodeAction<DiskDriveMessage> {
-        let partitions: Vec<String> = self.bcachefs_members.keys().cloned().collect();
-        NodeAction::Batch(vec![
-            self.disk_space
-                .update(message.clone(), config, clock, &self.state)
-                .map(DiskDriveMessage::DiskSpace),
-            self.drive_health
-                .update(
-                    DriveHealthMessage::State(message.clone()),
-                    config,
-                    clock,
-                    &self.state,
-                )
-                .map(DiskDriveMessage::DriveHealth),
-            self.disk_reads
-                .update(message.clone(), config, clock, &self.state)
-                .map(DiskDriveMessage::DiskReads),
-            self.disk_writes
-                .update(message.clone(), config, clock, &self.state)
-                .map(DiskDriveMessage::DiskWrites),
-            self.members_update(&partitions, message, config, clock),
-        ])
-    }
-}
-
-impl PanelNode for DiskDriveCard {
-    type Message = DiskDriveMessage;
-    type FromParent<'parent> = ();
-    type ParentState<'parent> = ();
-
-    fn view<'node>(
+    pub fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
         placement: DrawPlacement,
-        _from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, DiskDriveMessage> {
-        match placement {
-            DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name.to_string())
-                    .icon(move |_engagement| self.icon_view(config))
-                    .value(DiskSpace::value_view(config, &self.space))
-                    .toggles(self.state.toggles(config, [&self.drive_health.state])),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => Row::with_children(
-                (self.state.pin == PinState::Pinned)
-                    .then(|| {
-                        PanelItem::new(self.view(
-                            config,
-                            clock,
-                            DrawPlacement::Handle(Engagement::default()),
-                            (),
-                            (),
-                        ))
-                        .group_view(&self.state, config)
-                    })
-                    .into_iter()
-                    .chain(self.placed_rows(
-                        config,
-                        clock,
-                        DrawPlacement::PanelItem,
-                        |row_state| row_state.effective_pin(&self.state) == PinState::Pinned,
-                        |_row_state, element| element,
-                    )),
-            )
-            .align_y(Alignment::Center)
-            .into(),
-            DrawPlacement::Handle(_) => row![
-                self.icon_view(config),
-                DiskSpace::value_view(config, &self.space)
-            ]
-            .spacing(config.theme.spacing.item_gap)
-            .align_y(Alignment::Center)
-            .into(),
-        }
+        let input = self.input();
+        self.indicators.group_view(
+            GroupHeadline {
+                title: self.to_string(),
+                icon: self.icon_view(config),
+                value: self
+                    .indicators
+                    .value(DriveIndicatorKey::DiskSpace, input, config, clock),
+            },
+            input,
+            &self.state,
+            config,
+            clock,
+            placement,
+        )
     }
 
-    fn update(
+    pub fn card(&self, row: &NodeName, config: &Config, clock: Clock) -> CardOffer {
+        let headline = NodeName::Named(DriveIndicatorKey::DiskSpace.to_string().into());
+        self.indicators.named_card(
+            self.state.headline_row(row, &headline),
+            self.input(),
+            config,
+            clock,
+        )
+    }
+
+    fn reconcile_members(&mut self) {
+        let Some(occupancy) = self.space.get() else {
+            return;
+        };
+        self.indicators.entries.retain(|key, _entry| match key {
+            DriveIndicatorKey::BcachefsMember { partition } => {
+                member_devices(occupancy).any(|device| device.partition == *partition)
+            }
+            _ => true,
+        });
+        member_devices(occupancy).for_each(|device| {
+            self.indicators.renew_quiet(
+                &self.state,
+                DriveIndicatorKey::BcachefsMember {
+                    partition: device.partition.clone(),
+                },
+                bcachefs_member_indicator(device.partition.clone()),
+            );
+        });
+    }
+
+    pub fn update(
         &mut self,
         message: DiskDriveMessage,
         config: &Config,
         clock: Clock,
-        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<DiskDriveMessage> {
         match message {
             DiskDriveMessage::Space(delivery) => {
                 self.space.receive(*delivery, clock);
-                self.receive_space(config, clock)
+                self.reconcile_members();
+                let input = DriveInput {
+                    disk: &self.disk,
+                    space: &self.space,
+                    activity: &self.activity,
+                    group_state: &self.state,
+                };
+                self.indicators.all_readings_changed(input, config, clock)
             }
             DiskDriveMessage::Activity(delivery) => {
                 self.activity.receive(delivery, clock);
                 NodeAction::None
             }
-            DiskDriveMessage::DiskSpace(message) => self
-                .disk_space
-                .update(message, config, clock, &self.state)
-                .map(DiskDriveMessage::DiskSpace),
-            DiskDriveMessage::BcachefsMember(partition, message) => {
-                self.members_update(&[partition], &message, config, clock)
-            }
-            DiskDriveMessage::DriveHealth(message) => self
-                .drive_health
-                .update(message, config, clock, &self.state)
-                .map(DiskDriveMessage::DriveHealth),
-            DiskDriveMessage::DiskReads(message) => self
-                .disk_reads
-                .update(message, config, clock, &self.state)
-                .map(DiskDriveMessage::DiskReads),
-            DiskDriveMessage::DiskWrites(message) => self
-                .disk_writes
-                .update(message, config, clock, &self.state)
-                .map(DiskDriveMessage::DiskWrites),
-            DiskDriveMessage::State(NodeStateMessage::Restore(stored)) => {
-                self.stored = RestoredStates::Restored(stored.clone());
-                let message = NodeStateMessage::Restore(stored);
-                let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![
-                    restored,
-                    self.forward_to_rows(&message, config, clock),
-                ])
+            DiskDriveMessage::Indicator(KeyedChildEvent { key, event }) => {
+                let input = DriveInput {
+                    disk: &self.disk,
+                    space: &self.space,
+                    activity: &self.activity,
+                    group_state: &self.state,
+                };
+                self.indicators
+                    .update(key, event, input, &self.state, config, clock)
             }
             DiskDriveMessage::State(message) => {
-                let changed = self.state.update(message);
-                NodeAction::Batch(vec![
-                    changed,
-                    self.forward_to_rows(&NodeStateMessage::GroupChanged, config, clock),
-                ])
+                self.indicators.state_changed(message, &mut self.state)
             }
         }
+    }
+
+    pub fn subscription(&self, config: &Config) -> Subscription<DiskDriveMessage> {
+        let space_readers = self.indicators.entries.keys().filter(|key| {
+            matches!(
+                key,
+                DriveIndicatorKey::DiskSpace | DriveIndicatorKey::BcachefsMember { .. }
+            )
+        });
+        let space = match self
+            .indicators
+            .liveness_among(space_readers.cloned(), &self.state)
+        {
+            Liveness::Closed => Subscription::none(),
+            Liveness::Open | Liveness::Shown => source_subscription(self.occupancy_source.clone())
+                .map(|delivery| DiskDriveMessage::Space(Box::new(delivery))),
+        };
+        let activity = match self.indicators.liveness_among(
+            [DriveIndicatorKey::DiskReads, DriveIndicatorKey::DiskWrites],
+            &self.state,
+        ) {
+            Liveness::Closed => Subscription::none(),
+            Liveness::Open | Liveness::Shown => source_subscription(DiskActivitySource {
+                kernel_device: self.disk.clone(),
+            })
+            .map(DiskDriveMessage::Activity),
+        };
+        Subscription::batch([
+            space,
+            activity,
+            self.indicators
+                .subscription(self.input(), &self.state, config),
+        ])
     }
 }

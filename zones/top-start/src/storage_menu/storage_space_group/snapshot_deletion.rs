@@ -1,11 +1,13 @@
-use corredo::{
-    popovers::{MenuRow, MenuRowContent},
-    theming::text_color,
+use std::{
+    collections::BTreeMap,
+    fmt::{self, Display, Formatter},
 };
-use iced::{Element, widget::Space};
+
+use corredo::{popovers::ControlledValue, theming::text_color};
+use iced::Element;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, NodeValue,
-    PanelItem, PanelNode, Presence,
+    IndexedIndicator, IndicatorNode, IndicatorState, NodeStateMessage, Presence, PressStates,
+    SectionNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -14,51 +16,62 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{SectionBody, dictionary_table, shown_hover_card::HoverCard},
-        latest_source_value::LatestSourceValue,
+        hover_card_body::{SectionBody, dictionary_table},
         value_cells::LabeledValue,
     },
-    indicator_group_key::NodeName,
-    shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_text},
+    shell_theme::themed_text::panel_text,
 };
-use sottomano_system_readings::disk_storage::{
-    bcachefs_filesystem_space::SnapshotDeletion,
-    mounted_filesystem_usage::{Filesystem, FilesystemUsageSource},
+use sottomano_system_readings::{
+    Source,
+    disk_storage::{
+        bcachefs_filesystem_space::SnapshotDeletion,
+        mounted_filesystem_usage::{Filesystem, FilesystemUsageSource},
+    },
 };
 use sottomano_toml_config::Config;
 
-pub const SNAPSHOT_DELETION_NAME: &str = "Snapshot deletion";
+use super::mounted_filesystem_group::{FilesystemCard, FilesystemInput};
 
-struct SnapshotDeletionIndicator;
+fn snapshot_deletion_section() -> SectionBody {
+    SectionBody::from(dictionary_table([
+        LabeledValue::new("Snapshot deletion", "in progress"),
+        LabeledValue::new("Free space", "grows as it finishes"),
+    ]))
+}
 
-impl SnapshotDeletionIndicator {
-    fn section() -> SectionBody {
-        SectionBody::from(dictionary_table([
-            LabeledValue::new("Snapshot deletion", "in progress"),
-            LabeledValue::new("Free space", "grows as it finishes"),
-        ]))
+pub struct SnapshotDeletionState;
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum SnapshotDeletionSection {
+    Progress,
+}
+
+pub fn snapshot_deletion_indicator()
+-> IndexedIndicator<SnapshotDeletionState, SnapshotDeletionSection, (), FilesystemCard> {
+    IndexedIndicator {
+        node: SnapshotDeletionState,
+        sections: BTreeMap::from([(
+            SnapshotDeletionSection::Progress,
+            SectionNode::<SnapshotDeletionState, FilesystemCard>::listed(
+                FilesystemUsageSource::NAME,
+                |_node, input, _config, _clock| {
+                    input.usage.section(|_| snapshot_deletion_section())
+                },
+            ),
+        )]),
+        press_states: PressStates::default(),
     }
 }
 
-pub struct SnapshotDeletionState {
-    pub state: IndicatorState,
+impl Display for SnapshotDeletionState {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str("Snapshot deletion")
+    }
 }
 
-impl SnapshotDeletionState {
-    fn value_view<'node>(
-        config: &'node Config,
-        usage: &'node LatestSourceValue<FilesystemUsageSource>,
-    ) -> Element<'node, NodeStateMessage> {
-        NodeValue::from(usage)
-            .unlisted_while_missing()
-            .view(config, |_usage| match Self::presence(usage) {
-                Presence::Listed => panel_text(&config.theme.font, "in progress").into(),
-                Presence::Unlisted => Space::new().into(),
-            })
-    }
-
-    pub fn presence(usage: &LatestSourceValue<FilesystemUsageSource>) -> Presence {
-        match usage.get().map(|usage| &usage.filesystem) {
+impl IndicatorNode<FilesystemCard> for SnapshotDeletionState {
+    fn presence(&self, input: FilesystemInput<'_>) -> Presence {
+        match input.usage.get().map(|usage| &usage.filesystem) {
             Some(Filesystem::Bcachefs(space))
                 if space.snapshot_deletion == SnapshotDeletion::Running =>
             {
@@ -67,66 +80,25 @@ impl SnapshotDeletionState {
             Some(_) | None => Presence::Unlisted,
         }
     }
-}
 
-impl PanelNode for SnapshotDeletionState {
-    type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<FilesystemUsageSource>;
-    type ParentState<'parent> = &'parent GroupState;
-
-    fn view<'node>(
+    fn icon<'node>(
         &'node self,
+        _input: FilesystemInput<'node>,
+        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, NodeStateMessage> {
-        fn icon_view<'node>(config: &Config) -> Element<'node, NodeStateMessage> {
-            IconGlyph::from(Phosphor::Trash(Weight::Regular))
-                .view(config.theme.font.icon_size_px, text_color)
-        }
-
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| icon_view(config))
-                    .value(SnapshotDeletionState::value_view(config, from_parent))
-                    .toggles(self.state.toggles(config)),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(icon_view(config))
-                .value(SnapshotDeletionState::value_view(config, from_parent))
-                .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => SnapshotDeletionState::value_view(config, from_parent),
-        }
+        IconGlyph::from(Phosphor::Trash(Weight::Regular))
+            .view(config.theme.font.icon_size_px, text_color)
     }
 
-    fn update(
-        &mut self,
-        message: NodeStateMessage,
-        _config: &Config,
-        _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message, parent_state)
-    }
-}
-
-impl CardedNode for SnapshotDeletionState {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(SNAPSHOT_DELETION_NAME)
-    }
-
-    fn hover_card<'node>(
+    fn value<'node>(
         &'node self,
+        _input: FilesystemInput<'node>,
+        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        let usage = from_parent;
-        let sections = usage.section(|_| SnapshotDeletionIndicator::section());
-        self.gestures(config, from_parent).hover_card([sections])
+    ) -> ControlledValue<'node, NodeStateMessage> {
+        ControlledValue::Uncontrolled(panel_text(&config.theme.font, "in progress").into())
     }
 }

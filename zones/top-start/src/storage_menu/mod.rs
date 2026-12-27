@@ -1,3 +1,4 @@
+use sottomano_panel_nodes::group_indicators::node_tree::CardOffer;
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     hover_cards::{
@@ -33,7 +34,7 @@ impl StorageMenu {
     pub fn card(&self, key: &IndicatorKey, config: &Config, clock: Clock) -> Option<HoverCard> {
         let group_key = &key.group;
         let row = &NodeName::Named(key.name.clone());
-        match group_key.family {
+        let offer = match group_key.family {
             IndicatorGroupFamily::StorageSpace => {
                 self.storage_space_group
                     .card(&self.block_discovery, group_key, row, config, clock)
@@ -44,7 +45,11 @@ impl StorageMenu {
             IndicatorGroupFamily::PortableDevice => {
                 self.mtp_device_group.card(group_key, row, config, clock)
             }
-            _ => None,
+            _ => CardOffer::NoCard,
+        };
+        match offer {
+            CardOffer::Card(card) => Some(card),
+            CardOffer::NoCard => None,
         }
     }
 }

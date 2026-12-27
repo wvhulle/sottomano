@@ -1,13 +1,14 @@
-use corredo::{
-    popovers::{MenuRow, MenuRowContent},
-    theming::text_color,
+use std::{
+    collections::BTreeMap,
+    fmt::{self, Display, Formatter},
 };
+
+use corredo::{popovers::ControlledValue, theming::text_color};
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::{
     gauge::{Gauge, percent_fill},
     node_tree::{
-        CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
-        NodeValue, PanelItem, PanelNode,
+        IndexedIndicator, IndicatorNode, IndicatorState, NodeValue, PressStates, SectionNode,
     },
 };
 use sottomano_surfaces::{
@@ -17,15 +18,11 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{
-            Caption, SectionBody, SectionContent, dictionary_table, shown_hover_card::HoverCard,
-        },
-        latest_source_value::LatestSourceValue,
+        hover_card_body::{Caption, SectionBody, SectionContent, dictionary_table},
         value_cells::LabeledValue,
     },
-    indicator_group_key::NodeName,
     localized_text::localized_quantities::Quantity,
-    shell_theme::{menu_row_metrics::menu_metrics, status_look::StatusLook},
+    shell_theme::status_look::StatusLook,
 };
 use sottomano_system_readings::{
     Source,
@@ -34,6 +31,8 @@ use sottomano_system_readings::{
     },
 };
 use sottomano_toml_config::Config;
+
+use super::disk_drive_card::{DiskDriveCard, DriveIndicatorMessage, DriveInput};
 
 fn disk_space_section(occupancy: &DiskSpaceOccupancy) -> SectionBody {
     SectionBody::from(dictionary_table([
@@ -59,16 +58,67 @@ fn filesystem_shares_section(shares: &FilesystemShares) -> SectionBody {
     })))
 }
 
-pub struct DiskSpace {
-    pub state: IndicatorState,
+pub struct DiskSpace;
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum DiskSpaceSection {
+    Occupancy,
+    FilesystemShares,
 }
 
-impl DiskSpace {
-    pub fn value_view<'node, Message: 'node>(
+pub fn disk_space_indicator() -> IndexedIndicator<DiskSpace, DiskSpaceSection, (), DiskDriveCard> {
+    IndexedIndicator {
+        node: DiskSpace,
+        sections: BTreeMap::from([
+            (
+                DiskSpaceSection::Occupancy,
+                SectionNode::<DiskSpace, DiskDriveCard>::listed(
+                    DiskSpaceOccupancySource::NAME,
+                    |_node, input, _config, _clock| input.space.section(disk_space_section),
+                ),
+            ),
+            (
+                DiskSpaceSection::FilesystemShares,
+                SectionNode::<DiskSpace, DiskDriveCard>::listed(
+                    "Used by filesystem",
+                    |_node, input, _config, _clock| {
+                        input.space.section(|occupancy| {
+                            filesystem_shares_section(&FilesystemShares::from(occupancy))
+                        })
+                    },
+                ),
+            ),
+        ]),
+        press_states: PressStates::default(),
+    }
+}
+
+impl Display for DiskSpace {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(DiskSpaceOccupancySource::NAME)
+    }
+}
+
+impl IndicatorNode<DiskDriveCard> for DiskSpace {
+    fn icon<'node>(
+        &'node self,
+        _input: DriveInput<'node>,
+        _state: &IndicatorState,
         config: &'node Config,
-        space: &'node LatestSourceValue<DiskSpaceOccupancySource>,
-    ) -> Element<'node, Message> {
-        NodeValue::from(space).view(config, |occupancy| {
+        _clock: Clock,
+    ) -> Element<'node, DriveIndicatorMessage> {
+        IconGlyph::from(Phosphor::HardDrive(Weight::Regular))
+            .view(config.theme.font.icon_size_px, text_color)
+    }
+
+    fn value<'node>(
+        &'node self,
+        input: DriveInput<'node>,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> ControlledValue<'node, DriveIndicatorMessage> {
+        ControlledValue::Uncontrolled(NodeValue::from(input.space).view(config, |occupancy| {
             Gauge::new(
                 percent_fill(occupancy.used_pct()),
                 StatusLook::default(),
@@ -76,72 +126,6 @@ impl DiskSpace {
                 config.theme.line_widths.fill_gauges,
             )
             .into()
-        })
-    }
-}
-
-impl PanelNode for DiskSpace {
-    type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<DiskSpaceOccupancySource>;
-    type ParentState<'parent> = &'parent GroupState;
-
-    fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, NodeStateMessage> {
-        fn icon_view<'node>(config: &Config) -> Element<'node, NodeStateMessage> {
-            IconGlyph::from(Phosphor::HardDrive(Weight::Regular))
-                .view(config.theme.font.icon_size_px, text_color)
-        }
-
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| icon_view(config))
-                    .value(Self::value_view(config, from_parent))
-                    .toggles(self.state.toggles(config)),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(icon_view(config))
-                .value(Self::value_view(config, from_parent))
-                .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => Self::value_view(config, from_parent),
-        }
-    }
-
-    fn update(
-        &mut self,
-        message: NodeStateMessage,
-        _config: &Config,
-        _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message, parent_state)
-    }
-}
-
-impl CardedNode for DiskSpace {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(DiskSpaceOccupancySource::NAME)
-    }
-
-    fn hover_card<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        let space = from_parent;
-        self.gestures(config, from_parent).hover_card([
-            space.section(disk_space_section),
-            space.titled_section("Used by filesystem", |space_value| {
-                filesystem_shares_section(&FilesystemShares::from(space_value))
-            }),
-        ])
+        }))
     }
 }

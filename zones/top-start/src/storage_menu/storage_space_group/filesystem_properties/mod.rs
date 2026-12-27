@@ -1,46 +1,27 @@
-use corredo::popovers::{MenuRow, MenuRowContent};
 use iced::{
     Alignment, Element,
     widget::{Space, row},
 };
-use sottomano_panel_nodes::group_indicators::{
-    gauge::Gauge,
-    indicator_drawing::badged,
-    node_tree::{
-        CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
-        NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence, ToastingState, WatchSetting,
-    },
-};
+use sottomano_panel_nodes::group_indicators::{gauge::Gauge, indicator_drawing::badged};
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::{
-        hover_card_body::{
-            Caption, SectionBody, SectionContent,
-            shown_hover_card::{AlertWatch, HoverCard},
-        },
-        latest_source_value::LatestSourceValue,
-    },
-    indicator_group_key::NodeName,
-    shell_theme::{
-        menu_row_metrics::menu_metrics, status_look::StatusLook, themed_text::panel_text,
-    },
+    hover_cards::hover_card_body::{Caption, SectionBody, SectionContent},
+    shell_theme::{status_look::StatusLook, themed_text::panel_text},
 };
-use sottomano_system_readings::disk_storage::mounted_filesystem_usage::{
-    Filesystem, FilesystemUsage, FilesystemUsageSource,
+use sottomano_system_readings::{
+    Source,
+    disk_storage::mounted_filesystem_usage::{Filesystem, FilesystemUsage, FilesystemUsageSource},
 };
 use sottomano_toml_config::{Config, severity::Severity};
 
 use self::{
-    compression_setting::CompressionSettingIndicator,
-    ext4_error_count::Ext4ErrorCountIndicator,
-    ext4_lifetime_writes::Ext4LifetimeWritesIndicator,
-    inode_usage::{INODES_NAME, InodeUsageIndicator},
-    metadata_room::{METADATA_ROOM_NAME, MetadataRoomIndicator},
-    mount_access::MountAccessIndicator,
+    compression_setting::CompressionSettingIndicator, ext4_error_count::Ext4ErrorCountIndicator,
+    ext4_lifetime_writes::Ext4LifetimeWritesIndicator, inode_usage::InodeUsageIndicator,
+    metadata_room::MetadataRoomIndicator, mount_access::MountAccessIndicator,
     volume_identity::VolumeIdentityIndicator,
 };
 
@@ -52,15 +33,18 @@ mod metadata_room;
 mod mount_access;
 mod volume_identity;
 
-pub const LISTED_PROPERTIES: [FilesystemProperty; 7] = [
-    FilesystemProperty::Mount,
-    FilesystemProperty::Volume,
-    FilesystemProperty::Inodes,
-    FilesystemProperty::MetadataRoom,
-    FilesystemProperty::Compression,
-    FilesystemProperty::Ext4Errors,
-    FilesystemProperty::Ext4Writes,
-];
+use std::{
+    collections::BTreeMap,
+    fmt::{self, Display, Formatter},
+};
+
+use corredo::popovers::ControlledValue;
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    ChildEvent, ChildState, IndexedIndicator, IndicatorNode, IndicatorState, NodeAction,
+    NodeStateMessage, NodeValue, Presence, PressStates, SectionNode,
+};
+
+use super::mounted_filesystem_group::{FilesystemCard, FilesystemInput};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FilesystemProperty {
@@ -73,42 +57,21 @@ pub enum FilesystemProperty {
     Ext4Writes,
 }
 
-impl FilesystemProperty {
-    #[must_use]
-    pub fn title(self) -> &'static str {
-        match self {
+impl Display for FilesystemProperty {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(match self {
             FilesystemProperty::Mount => "Mount",
             FilesystemProperty::Volume => "Volume",
-            FilesystemProperty::Inodes => INODES_NAME,
-            FilesystemProperty::MetadataRoom => METADATA_ROOM_NAME,
+            FilesystemProperty::Inodes => "Inodes",
+            FilesystemProperty::MetadataRoom => "Metadata room",
             FilesystemProperty::Compression => "Compression",
             FilesystemProperty::Ext4Errors => "Recorded errors",
             FilesystemProperty::Ext4Writes => "Writes",
-        }
+        })
     }
+}
 
-    #[must_use]
-    pub fn mounted(self, indicator: IndicatorState) -> MountedProperty {
-        let state = match self {
-            FilesystemProperty::Inodes | FilesystemProperty::MetadataRoom => {
-                MountedPropertyState::Toasting(ToastingState {
-                    indicator,
-                    watch: WatchSetting::Unset,
-                    default_watch: AlertWatch::Watched,
-                })
-            }
-            FilesystemProperty::Mount
-            | FilesystemProperty::Volume
-            | FilesystemProperty::Compression
-            | FilesystemProperty::Ext4Errors
-            | FilesystemProperty::Ext4Writes => MountedPropertyState::Silent(indicator),
-        };
-        MountedProperty {
-            property: self,
-            state,
-        }
-    }
-
+impl FilesystemProperty {
     fn row(self, usage: &FilesystemUsage) -> Option<FilesystemPropertyIndicator<'_>> {
         match (self, &usage.filesystem) {
             (FilesystemProperty::Mount, _) => {
@@ -257,89 +220,66 @@ impl From<&FilesystemPropertyIndicator<'_>> for SectionBody {
     }
 }
 
-pub enum MountedPropertyState {
-    Silent(IndicatorState),
-    Toasting(ToastingState),
-}
-
 pub struct MountedProperty {
     pub property: FilesystemProperty,
-    pub state: MountedPropertyState,
 }
 
-impl MountedProperty {
-    #[must_use]
-    pub fn indicator_state(&self) -> &IndicatorState {
-        match &self.state {
-            MountedPropertyState::Silent(indicator) => indicator,
-            MountedPropertyState::Toasting(toasting) => &toasting.indicator,
-        }
-    }
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum MountedPropertySection {
+    Property,
+}
 
-    #[must_use]
-    pub fn toasting_state(&self) -> Option<&ToastingState> {
-        match &self.state {
-            MountedPropertyState::Silent(_) => None,
-            MountedPropertyState::Toasting(toasting) => Some(toasting),
-        }
+pub fn filesystem_property_indicator(
+    property: FilesystemProperty,
+) -> IndexedIndicator<MountedProperty, MountedPropertySection, (), FilesystemCard> {
+    IndexedIndicator {
+        node: MountedProperty { property },
+        sections: BTreeMap::from([(
+            MountedPropertySection::Property,
+            SectionNode::<MountedProperty, FilesystemCard>::listed(
+                FilesystemUsageSource::NAME,
+                |node, input, _config, _clock| {
+                    input.usage.section(|usage| match node.property.row(usage) {
+                        Some(property_row) => SectionBody::from(&property_row),
+                        None => SectionBody {
+                            caption: Caption::Uncaptioned,
+                            content: SectionContent::Paragraph(
+                                "this filesystem has no such property".into(),
+                            ),
+                        },
+                    })
+                },
+            ),
+        )]),
+        press_states: PressStates::default(),
     }
+}
 
-    #[must_use]
-    pub fn liveness(&self, group: &GroupState) -> Liveness {
-        match &self.state {
-            MountedPropertyState::Silent(indicator) => indicator.liveness(group),
-            MountedPropertyState::Toasting(toasting) => toasting.liveness(group),
-        }
+impl Display for MountedProperty {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        self.property.fmt(formatter)
     }
+}
 
-    pub fn presence(&self, usage: &LatestSourceValue<FilesystemUsageSource>) -> Presence {
-        match usage.get().and_then(|usage| self.property.row(usage)) {
+impl IndicatorNode<FilesystemCard> for MountedProperty {
+    fn presence(&self, input: FilesystemInput<'_>) -> Presence {
+        match input.usage.get().and_then(|usage| self.property.row(usage)) {
             Some(_) => Presence::Listed,
             None => Presence::Unlisted,
         }
     }
 
-    pub fn receive_usage(
-        &mut self,
-        usage: &FilesystemUsage,
-        config: &Config,
-        clock: Clock,
-        group: &GroupState,
-    ) -> NodeAction<NodeStateMessage> {
-        let locale = config.calendar.locale;
-        let Some(property_row) = self.property.row(usage) else {
-            return NodeAction::None;
-        };
-        let name = self.name();
-        match &mut self.state {
-            MountedPropertyState::Toasting(toasting) => {
-                let alert = match property_row {
-                    FilesystemPropertyIndicator::Inodes(row) => row.alert(locale),
-                    FilesystemPropertyIndicator::MetadataRoom(row) => row.alert(locale),
-                    FilesystemPropertyIndicator::Ext4Errors(_)
-                    | FilesystemPropertyIndicator::Mount(_)
-                    | FilesystemPropertyIndicator::Volume(_)
-                    | FilesystemPropertyIndicator::Compression(_)
-                    | FilesystemPropertyIndicator::Ext4Writes(_) => return NodeAction::None,
-                };
-                toasting.raised(&alert, &name, config, clock, group)
-            }
-            MountedPropertyState::Silent(indicator) => {
-                indicator.observed(property_row.status_look().severity, config, clock)
-            }
-        }
-    }
-
-    fn icon_view<'node>(
-        &self,
-        config: &Config,
-        usage: &LatestSourceValue<FilesystemUsageSource>,
+    fn icon<'node>(
+        &'node self,
+        input: FilesystemInput<'node>,
+        state: &IndicatorState,
+        config: &'node Config,
         clock: Clock,
     ) -> Element<'node, NodeStateMessage> {
-        match usage.get().and_then(|usage| self.property.row(usage)) {
+        match input.usage.get().and_then(|usage| self.property.row(usage)) {
             Some(property_row) => IconGlyph::from(property_row.glyph()).view(
                 config.theme.font.icon_size_px,
-                self.indicator_state()
+                state
                     .recovery
                     .shown_look(property_row.status_look(), clock)
                     .glyph_color(),
@@ -348,87 +288,49 @@ impl MountedProperty {
         }
     }
 
-    fn value_view<'node>(
-        &self,
+    fn value<'node>(
+        &'node self,
+        input: FilesystemInput<'node>,
+        _state: &IndicatorState,
         config: &'node Config,
-        usage: &'node LatestSourceValue<FilesystemUsageSource>,
-    ) -> Element<'node, NodeStateMessage> {
-        NodeValue::from(usage)
-            .unlisted_while_missing()
-            .view(config, |usage| match self.property.row(usage) {
+        _clock: Clock,
+    ) -> ControlledValue<'node, NodeStateMessage> {
+        ControlledValue::Uncontrolled(NodeValue::from(input.usage).unlisted_while_missing().view(
+            config,
+            |usage| match self.property.row(usage) {
                 Some(property_row) => property_row.value_view(config),
                 None => Space::new().into(),
-            })
-    }
-}
-
-impl PanelNode for MountedProperty {
-    type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<FilesystemUsageSource>;
-    type ParentState<'parent> = &'parent GroupState;
-
-    fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, NodeStateMessage> {
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config, from_parent, clock))
-                    .value(self.value_view(config, from_parent))
-                    .toggles(match &self.state {
-                        MountedPropertyState::Silent(indicator) => indicator.toggles(config),
-                        MountedPropertyState::Toasting(toasting) => {
-                            toasting.toggles(config, parent_state)
-                        }
-                    }),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config, from_parent, clock))
-                .value(self.value_view(config, from_parent))
-                .view(self.indicator_state(), parent_state, config),
-            DrawPlacement::Handle(_) => self.value_view(config, from_parent),
-        }
-    }
-
-    fn update(
-        &mut self,
-        message: NodeStateMessage,
-        _config: &Config,
-        _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<NodeStateMessage> {
-        match &mut self.state {
-            MountedPropertyState::Silent(indicator) => indicator.update(message, parent_state),
-            MountedPropertyState::Toasting(toasting) => toasting.update(message, parent_state),
-        }
-    }
-}
-
-impl CardedNode for MountedProperty {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(self.property.title())
-    }
-
-    fn hover_card<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        let usage = from_parent;
-        let sections = [usage.section(|usage| match self.property.row(usage) {
-            Some(property_row) => SectionBody::from(&property_row),
-            None => SectionBody {
-                caption: Caption::Uncaptioned,
-                content: SectionContent::Paragraph("this filesystem has no such property".into()),
             },
-        })];
-        self.gestures(config, from_parent).hover_card(sections)
+        ))
+    }
+
+    fn reading_changed(
+        &mut self,
+        input: FilesystemInput<'_>,
+        state: &mut ChildState,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<ChildEvent<NodeStateMessage>> {
+        let Some(property_row) = input.usage.get().and_then(|usage| self.property.row(usage))
+        else {
+            return NodeAction::None;
+        };
+        let locale = config.calendar.locale;
+        let alert = match &property_row {
+            FilesystemPropertyIndicator::Inodes(row) => row.alert(locale),
+            FilesystemPropertyIndicator::MetadataRoom(row) => row.alert(locale),
+            FilesystemPropertyIndicator::Ext4Errors(_)
+            | FilesystemPropertyIndicator::Mount(_)
+            | FilesystemPropertyIndicator::Volume(_)
+            | FilesystemPropertyIndicator::Compression(_)
+            | FilesystemPropertyIndicator::Ext4Writes(_) => {
+                return state.indicator_mut().observed(
+                    property_row.status_look().severity,
+                    config,
+                    clock,
+                );
+            }
+        };
+        state.raised(&alert, self.to_string(), config, clock, input.group_state)
     }
 }

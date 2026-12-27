@@ -1,4 +1,9 @@
-use std::{collections::BTreeMap, iter::once};
+use std::{
+    collections::BTreeMap,
+    fmt::{self, Display, Formatter},
+    iter::once,
+    ops::Index,
+};
 
 use corredo::popovers::MenuRowLayout;
 use iced::{
@@ -10,8 +15,8 @@ use sottomano_panel_nodes::{
     group_indicators::{
         group_notices::ShellNotice,
         node_tree::{
-            BusLink, CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, PanelNode,
-            RestoredStates,
+            BusLink, CardOffer, CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage,
+            RestoredStates, panel_node::PanelNode,
         },
     },
     group_menus::group_menu_state::GroupMenuMessage,
@@ -19,9 +24,7 @@ use sottomano_panel_nodes::{
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
     glyph_icons::phosphor::{Phosphor, Weight},
-    hover_cards::{
-        hover_card_body::shown_hover_card::HoverCard, latest_source_value::LatestSourceValue,
-    },
+    hover_cards::latest_source_value::LatestSourceValue,
     indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
     menu_handles::node_key::NodeKey,
     notification_toasts::membership_changes::{MemberBaseline, membership_changes},
@@ -37,7 +40,7 @@ use sottomano_toml_config::{Config, notification_categories::NotificationCategor
 
 use self::portable_device_card::{PortableDeviceCard, PortableDeviceMessage};
 
-mod device_storage;
+mod device_access;
 mod portable_device_card;
 
 fn device_group_identity(device: &PortableMediaDevice) -> IndicatorGroupKey {
@@ -121,13 +124,13 @@ impl MtpDeviceGroup {
             let restored = match (stored, fresh_keys.contains(&device.instance_key)) {
                 (RestoredStates::Restored(stored), true) => card.update(
                     PortableDeviceMessage::State(NodeStateMessage::Restore(stored.clone())),
+                    &self.portable_devices,
                     config,
                     clock,
-                    (),
                 ),
                 (RestoredStates::Restored(_) | RestoredStates::Unrestored, _) => NodeAction::None,
             };
-            card.reconcile_rows(device.clone());
+            card.reconcile_indicators(device.clone());
             instance_action(&device.instance_key, restored)
         });
         NodeAction::Batch(reconciled.collect())
@@ -183,7 +186,6 @@ impl MtpDeviceGroup {
                         clock,
                         DrawPlacement::GroupRow(layout),
                         &self.portable_devices,
-                        (),
                     ),
                     open_submenus,
                     || card.rows_view(&self.portable_devices, config, clock, layout),
@@ -200,30 +202,47 @@ impl MtpDeviceGroup {
         row: &NodeName,
         config: &Config,
         clock: Clock,
-    ) -> Option<HoverCard> {
+    ) -> CardOffer {
         match self
             .cards
             .values()
             .find(|card| card.state.key == *group_key)
         {
-            Some(card) => card.card(&self.portable_devices, config, clock, row),
-            None => None,
+            Some(card) => card.card(&self.portable_devices, row, config, clock),
+            None => CardOffer::NoCard,
         }
     }
 }
 
-impl PanelNode for MtpDeviceGroup {
-    type Message = MtpDeviceMessage;
-    type FromParent<'parent> = ();
-    type ParentState<'parent> = ();
+impl Index<String> for MtpDeviceGroup {
+    type Output = PortableDeviceCard;
 
-    fn view<'node>(
+    fn index(&self, instance_key: String) -> &Self::Output {
+        &self.cards[&instance_key]
+    }
+}
+
+impl Display for MtpDeviceGroup {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(IndicatorGroupFamily::PortableDevice.title())
+    }
+}
+
+impl PanelNode for MtpDeviceGroup {
+    type ChildKey = String;
+    type Child = PortableDeviceCard;
+    type ChildMessage = PortableDeviceMessage;
+    type ChildInput<'parent> = &'parent LatestSourceValue<PortableMediaDevicesSource>;
+    type Message = MtpDeviceMessage;
+}
+
+impl MtpDeviceGroup {
+    #[must_use]
+    pub fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
         placement: DrawPlacement,
-        _from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, MtpDeviceMessage> {
         let layout = match placement {
             DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => layout,
@@ -235,7 +254,6 @@ impl PanelNode for MtpDeviceGroup {
                         clock,
                         DrawPlacement::PanelItem,
                         &self.portable_devices,
-                        (),
                     )
                     .map(move |message| MtpDeviceMessage::Instance(instance_key.clone(), message))
                 }))
@@ -250,19 +268,17 @@ impl PanelNode for MtpDeviceGroup {
                 clock,
                 DrawPlacement::GroupRow(layout),
                 &self.portable_devices,
-                (),
             )
             .map(move |message| MtpDeviceMessage::Instance(instance_key.clone(), message))
         }))
         .into()
     }
 
-    fn update(
+    pub fn update(
         &mut self,
         message: MtpDeviceMessage,
         config: &Config,
         clock: Clock,
-        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<MtpDeviceMessage> {
         match message {
             MtpDeviceMessage::Discovered(delivery) => {
@@ -283,9 +299,10 @@ impl PanelNode for MtpDeviceGroup {
             }
             MtpDeviceMessage::Instance(instance_key, message) => {
                 match self.cards.get_mut(&instance_key) {
-                    Some(card) => {
-                        instance_action(&instance_key, card.update(message, config, clock, ()))
-                    }
+                    Some(card) => instance_action(
+                        &instance_key,
+                        card.update(message, &self.portable_devices, config, clock),
+                    ),
                     None => NodeAction::None,
                 }
             }
@@ -301,7 +318,7 @@ impl PanelNode for MtpDeviceGroup {
                             let instance_key = card.device.instance_key.clone();
                             instance_action(
                                 &instance_key,
-                                card.update(restore.clone(), config, clock, ()),
+                                card.update(restore.clone(), &self.portable_devices, config, clock),
                             )
                         })
                         .collect(),
@@ -310,11 +327,7 @@ impl PanelNode for MtpDeviceGroup {
         }
     }
 
-    fn subscription(
-        &self,
-        _config: &Config,
-        _parent_state: Self::ParentState<'_>,
-    ) -> Subscription<MtpDeviceMessage> {
+    pub fn subscription(&self) -> Subscription<MtpDeviceMessage> {
         self.session_bus
             .subscription(|session_bus| {
                 source_subscription(PortableMediaDevicesSource { session_bus })

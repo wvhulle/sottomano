@@ -88,8 +88,6 @@ impl From<&BtrfsSpace> for MetadataPressure {
     }
 }
 
-pub(super) const METADATA_ROOM_NAME: &str = "Metadata room";
-
 pub(super) enum MetadataRoomIndicator<'view> {
     Btrfs(&'view BtrfsSpace),
     Bcachefs(&'view BcachefsSpace),

@@ -1,4 +1,9 @@
-use std::{collections::BTreeMap, iter::once};
+use std::{
+    collections::BTreeMap,
+    fmt::{self, Display, Formatter},
+    iter::once,
+    ops::Index,
+};
 
 use corredo::{
     popovers::{MenuRow, MenuRowContent, MenuRowLayout},
@@ -9,18 +14,16 @@ use iced::{
     widget::{Column, Row, Space},
 };
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CascadeGroup, DrawPlacement, GroupState, Liveness, NodeAction, NodeStateMessage, NodeValue,
-    PanelNode, RestoredStates,
+    CardOffer, CascadeGroup, DrawPlacement, GroupState, NodeAction, NodeStateMessage, NodeValue,
+    RestoredStates, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::source_subscription, clock::Clock},
+    background_runtime::clock::Clock,
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::{
-        hover_card_body::shown_hover_card::HoverCard, latest_source_value::LatestSourceValue,
-    },
+    hover_cards::latest_source_value::LatestSourceValue,
     indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
     menu_handles::node_key::NodeKey,
     notification_toasts::membership_changes::MemberBaseline,
@@ -30,16 +33,11 @@ use sottomano_system_readings::disk_storage::{
     block_filesystem_mounts::{
         BlockFilesystemDiscovery, BlockFilesystemDiscoverySource, KernelDevice,
     },
-    disk_io_activity::DiskActivitySource,
-    drive_temperature_health::DriveHealthSource,
     whole_disk_space_occupancy::DiskSpaceOccupancySource,
 };
 use sottomano_toml_config::Config;
 
-use self::{
-    disk_drive_card::{DiskDriveCard, DiskDriveMessage, DiskOrdinal},
-    drive_health::DriveHealthMessage,
-};
+use self::disk_drive_card::{DiskDriveCard, DiskDriveMessage, DiskOrdinal};
 
 mod bcachefs_member;
 mod disk_drive_card;
@@ -84,10 +82,6 @@ fn instance_action(
 ) -> NodeAction<PhysicalDriveMessage> {
     let disk = disk.clone();
     action.map(move |message| PhysicalDriveMessage::Instance(disk.clone(), message))
-}
-
-fn live(liveness: Liveness) -> bool {
-    liveness != Liveness::Closed
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -174,7 +168,7 @@ impl PhysicalDriveGroup {
                             let card = self.cards.get_mut(disk)?;
                             Some(instance_action(
                                 disk,
-                                card.update(restore.clone(), config, clock, ()),
+                                card.update(restore.clone(), config, clock),
                             ))
                         })
                         .collect(),
@@ -195,13 +189,7 @@ impl PhysicalDriveGroup {
         if self.cards.is_empty() {
             return vec![CascadeGroup {
                 key: self.discovery_state.key.clone(),
-                group_row: self.view(
-                    config,
-                    clock,
-                    DrawPlacement::GroupRow(layout),
-                    (),
-                    discovery,
-                ),
+                group_row: self.view(config, clock, DrawPlacement::GroupRow(layout), discovery),
                 rows: Vec::new(),
             }];
         }
@@ -211,7 +199,7 @@ impl PhysicalDriveGroup {
                 let instance_key = card.disk.clone();
                 CascadeGroup::with_rows_when_open(
                     card.state.key.clone(),
-                    card.view(config, clock, DrawPlacement::GroupRow(layout), (), ()),
+                    card.view(config, clock, DrawPlacement::GroupRow(layout)),
                     open_submenus,
                     || card.rows_view(config, clock, layout),
                 )
@@ -227,37 +215,55 @@ impl PhysicalDriveGroup {
         row: &NodeName,
         config: &Config,
         clock: Clock,
-    ) -> Option<HoverCard> {
+    ) -> CardOffer {
         match self
             .cards
             .values()
             .find(|card| card.state.key == *group_key)
         {
             Some(card) => card.card(row, config, clock),
-            None => None,
+            None => CardOffer::NoCard,
         }
     }
 }
 
-impl PanelNode for PhysicalDriveGroup {
-    type Message = PhysicalDriveMessage;
-    type FromParent<'parent> = ();
-    type ParentState<'parent> = &'parent LatestSourceValue<BlockFilesystemDiscoverySource>;
+impl Index<KernelDevice> for PhysicalDriveGroup {
+    type Output = DiskDriveCard;
 
-    fn view<'node>(
+    fn index(&self, disk: KernelDevice) -> &Self::Output {
+        &self.cards[&disk]
+    }
+}
+
+impl Display for PhysicalDriveGroup {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(IndicatorGroupFamily::PhysicalDrive.title())
+    }
+}
+
+impl PanelNode for PhysicalDriveGroup {
+    type ChildKey = KernelDevice;
+    type Child = DiskDriveCard;
+    type ChildMessage = DiskDriveMessage;
+    type ChildInput<'parent> = ();
+    type Message = PhysicalDriveMessage;
+}
+
+impl PhysicalDriveGroup {
+    #[must_use]
+    pub fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
         placement: DrawPlacement,
-        _from_parent: Self::FromParent<'node>,
-        discovery: Self::ParentState<'node>,
+        discovery: &'node LatestSourceValue<BlockFilesystemDiscoverySource>,
     ) -> Element<'node, PhysicalDriveMessage> {
         let layout = match placement {
             DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => layout,
             DrawPlacement::PanelItem => {
                 return Row::with_children(self.cards.values().map(|card| {
                     let instance_key = card.disk.clone();
-                    card.view(config, clock, DrawPlacement::PanelItem, (), ())
+                    card.view(config, clock, DrawPlacement::PanelItem)
                         .map(move |message| {
                             PhysicalDriveMessage::Instance(instance_key.clone(), message)
                         })
@@ -268,7 +274,7 @@ impl PanelNode for PhysicalDriveGroup {
         };
         if self.cards.is_empty() {
             return Column::with_children([MenuRow::new(
-                MenuRowContent::new(IndicatorGroupFamily::PhysicalDrive.title())
+                MenuRowContent::new(self.to_string())
                     .icon(move |_engagement| {
                         IconGlyph::from(Phosphor::Cylinder(Weight::Regular))
                             .view(config.theme.font.icon_size_px, text_color)
@@ -284,18 +290,18 @@ impl PanelNode for PhysicalDriveGroup {
         }
         Column::with_children(self.cards.values().map(|card| {
             let disk = card.disk.clone();
-            card.view(config, clock, DrawPlacement::GroupRow(layout), (), ())
+            card.view(config, clock, DrawPlacement::GroupRow(layout))
                 .map(move |message| PhysicalDriveMessage::Instance(disk.clone(), message))
         }))
         .into()
     }
 
-    fn update(
+    pub fn update(
         &mut self,
         message: PhysicalDriveMessage,
         config: &Config,
         clock: Clock,
-        discovery: Self::ParentState<'_>,
+        discovery: &LatestSourceValue<BlockFilesystemDiscoverySource>,
     ) -> NodeAction<PhysicalDriveMessage> {
         match message {
             PhysicalDriveMessage::DiscoveryRenewed(history) => {
@@ -314,7 +320,7 @@ impl PanelNode for PhysicalDriveGroup {
                 )
             }
             PhysicalDriveMessage::Instance(disk, message) => match self.cards.get_mut(&disk) {
-                Some(card) => instance_action(&disk, card.update(message, config, clock, ())),
+                Some(card) => instance_action(&disk, card.update(message, config, clock)),
                 None => NodeAction::None,
             },
             PhysicalDriveMessage::DiscoveryState(message) => {
@@ -330,7 +336,7 @@ impl PanelNode for PhysicalDriveGroup {
                     once(discovery_restored)
                         .chain(self.cards.values_mut().map(|card| {
                             let disk = card.disk.clone();
-                            instance_action(&disk, card.update(restore.clone(), config, clock, ()))
+                            instance_action(&disk, card.update(restore.clone(), config, clock))
                         }))
                         .collect(),
                 )
@@ -338,62 +344,11 @@ impl PanelNode for PhysicalDriveGroup {
         }
     }
 
-    fn subscription(
-        &self,
-        config: &Config,
-        _discovery: Self::ParentState<'_>,
-    ) -> Subscription<PhysicalDriveMessage> {
-        let sensor = &config.panel_menus.storage.drive.temperature_sensors;
-        let card_feeds = self.cards.values().map(|card| {
-            let space_live = once(card.disk_space.state.liveness(&card.state))
-                .chain(
-                    card.bcachefs_members
-                        .values()
-                        .map(|member| member.state.liveness(&card.state)),
-                )
-                .any(live);
-            let space = if space_live {
-                source_subscription(card.occupancy_source.clone())
-                    .with(card.disk.clone())
-                    .map(|(disk, delivery)| {
-                        PhysicalDriveMessage::Instance(
-                            disk,
-                            DiskDriveMessage::Space(Box::new(delivery)),
-                        )
-                    })
-            } else {
-                Subscription::none()
-            };
-            let activity = if live(card.disk_reads.state.liveness(&card.state))
-                || live(card.disk_writes.state.liveness(&card.state))
-            {
-                source_subscription(DiskActivitySource {
-                    kernel_device: card.disk.clone(),
-                })
-                .with(card.disk.clone())
-                .map(|(disk, delivery)| {
-                    PhysicalDriveMessage::Instance(disk, DiskDriveMessage::Activity(delivery))
-                })
-            } else {
-                Subscription::none()
-            };
-            let health = if live(card.drive_health.state.liveness(&card.state)) {
-                source_subscription(DriveHealthSource {
-                    disk: card.disk.clone(),
-                    sensor: sensor.clone(),
-                })
-                .with(card.disk.clone())
-                .map(|(disk, delivery)| {
-                    PhysicalDriveMessage::Instance(
-                        disk,
-                        DiskDriveMessage::DriveHealth(DriveHealthMessage::Health(delivery)),
-                    )
-                })
-            } else {
-                Subscription::none()
-            };
-            Subscription::batch([space, activity, health])
-        });
-        Subscription::batch(card_feeds)
+    pub fn subscription(&self, config: &Config) -> Subscription<PhysicalDriveMessage> {
+        Subscription::batch(self.cards.iter().map(|(disk, card)| {
+            card.subscription(config)
+                .with(disk.clone())
+                .map(|(disk, message)| PhysicalDriveMessage::Instance(disk, message))
+        }))
     }
 }

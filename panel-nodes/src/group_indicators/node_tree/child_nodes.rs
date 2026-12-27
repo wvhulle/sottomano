@@ -186,6 +186,27 @@ where
             })
     }
 
+    pub fn all_readings_changed(
+        &mut self,
+        input: Group::ChildInput<'_>,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<Group::Message> {
+        self.entries
+            .iter_mut()
+            .map(|(key, ChildEntry { state, node })| {
+                let key = key.clone();
+                node.reading_changed(input, state, config, clock)
+                    .map(move |event| {
+                        Group::Message::from(KeyedChildEvent {
+                            key: key.clone(),
+                            event,
+                        })
+                    })
+            })
+            .collect()
+    }
+
     pub fn subscription(
         &self,
         input: Group::ChildInput<'_>,

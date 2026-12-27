@@ -1,10 +1,15 @@
-use corredo::popovers::{MenuRow, MenuRowContent};
+use std::{
+    collections::BTreeMap,
+    fmt::{self, Display, Formatter},
+};
+
+use corredo::popovers::ControlledValue;
 use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::{
     gauge::percent_fill,
     node_tree::{
-        CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
-        NodeValue, PanelItem, PanelNode,
+        ChildEvent, ChildState, IndexedIndicator, IndicatorNode, IndicatorState, NodeAction,
+        NodeValue, PressStates, SectionNode,
     },
 };
 use sottomano_surfaces::{
@@ -14,23 +19,22 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{
-            Caption, SectionBody, SectionContent, dictionary_table, shown_hover_card::HoverCard,
-        },
-        latest_source_value::LatestSourceValue,
+        hover_card_body::{Caption, SectionBody, SectionContent, dictionary_table},
         value_cells::LabeledValue,
     },
-    indicator_group_key::NodeName,
     localized_text::localized_quantities::Quantity,
-    shell_theme::{
-        menu_row_metrics::menu_metrics, status_look::StatusLook, themed_text::panel_text,
+    shell_theme::{status_look::StatusLook, themed_text::panel_text},
+};
+use sottomano_system_readings::{
+    Source,
+    disk_storage::{
+        bcachefs_filesystem_space::{AllowedDeviceData, BcachefsDeviceSpace},
+        whole_disk_space_occupancy::{DiskSpaceOccupancy, DiskSpaceOccupancySource},
     },
 };
-use sottomano_system_readings::disk_storage::{
-    bcachefs_filesystem_space::{AllowedDeviceData, BcachefsDeviceSpace},
-    whole_disk_space_occupancy::{DiskSpaceOccupancy, DiskSpaceOccupancySource},
-};
 use sottomano_toml_config::{Config, severity::Severity};
+
+use super::disk_drive_card::{DiskDriveCard, DriveIndicatorMessage, DriveInput};
 
 const WRITABLE_MEMBER_STATE: &str = "rw";
 
@@ -104,118 +108,115 @@ pub fn member_devices(
 
 pub struct BcachefsMember {
     pub partition: String,
-    pub state: IndicatorState,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum BcachefsMemberSection {
+    Member,
+}
+
+pub fn bcachefs_member_indicator(
+    partition: String,
+) -> IndexedIndicator<BcachefsMember, BcachefsMemberSection, (), DiskDriveCard> {
+    IndexedIndicator {
+        node: BcachefsMember { partition },
+        sections: BTreeMap::from([(
+            BcachefsMemberSection::Member,
+            SectionNode::<BcachefsMember, DiskDriveCard>::listed(
+                DiskSpaceOccupancySource::NAME,
+                |node, input, _config, _clock| {
+                    input
+                        .space
+                        .section(|occupancy| match node.device(occupancy) {
+                            Some(device) => SectionBody::from(&BcachefsMemberIndicator { device }),
+                            None => SectionBody {
+                                caption: Caption::Uncaptioned,
+                                content: SectionContent::Paragraph(
+                                    "the member is no longer listed".into(),
+                                ),
+                            },
+                        })
+                },
+            ),
+        )]),
+        press_states: PressStates::default(),
+    }
+}
+
+impl Display for BcachefsMember {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(&self.partition)
+    }
 }
 
 impl BcachefsMember {
-    fn device<'node>(
+    fn device<'space>(
         &self,
-        space: &'node LatestSourceValue<DiskSpaceOccupancySource>,
-    ) -> Option<&'node BcachefsDeviceSpace> {
-        member_devices(space.get()?).find(|device| device.partition == self.partition)
+        occupancy: &'space DiskSpaceOccupancy,
+    ) -> Option<&'space BcachefsDeviceSpace> {
+        member_devices(occupancy).find(|device| device.partition == self.partition)
     }
 
-    pub fn member_severity(device: &BcachefsDeviceSpace) -> Severity {
-        BcachefsMemberIndicator { device }.writable_severity()
+    fn severity(&self, input: DriveInput<'_>) -> Severity {
+        match input
+            .space
+            .get()
+            .and_then(|occupancy| self.device(occupancy))
+        {
+            Some(device) => BcachefsMemberIndicator { device }.writable_severity(),
+            None => Severity::Normal,
+        }
     }
+}
 
-    fn icon_view<'node>(
-        &self,
-        config: &Config,
-        space: &LatestSourceValue<DiskSpaceOccupancySource>,
+impl IndicatorNode<DiskDriveCard> for BcachefsMember {
+    fn icon<'node>(
+        &'node self,
+        input: DriveInput<'node>,
+        state: &IndicatorState,
+        config: &'node Config,
         clock: Clock,
-    ) -> Element<'node, NodeStateMessage> {
-        let look = match self.device(space) {
-            Some(device) => StatusLook {
-                severity: BcachefsMemberIndicator { device }.writable_severity(),
-                ..StatusLook::default()
-            },
-            None => StatusLook::default(),
+    ) -> Element<'node, DriveIndicatorMessage> {
+        let look = StatusLook {
+            severity: self.severity(input),
+            ..StatusLook::default()
         };
-        let look = self.state.recovery.shown_look(look, clock);
-
+        let look = state.recovery.shown_look(look, clock);
         IconGlyph::from(Phosphor::HardDrives(Weight::Regular))
             .view(config.theme.font.icon_size_px, look.glyph_color())
     }
 
-    fn value_view<'node>(
+    fn value<'node>(
         &'node self,
+        input: DriveInput<'node>,
+        _state: &IndicatorState,
         config: &'node Config,
-        space: &'node LatestSourceValue<DiskSpaceOccupancySource>,
-    ) -> Element<'node, NodeStateMessage> {
-        NodeValue::from(space).view(config, |_occupancy| match self.device(space) {
-            Some(device) => panel_text(
-                &config.theme.font,
-                format!(
-                    "{} free",
-                    Quantity::size(device.free).localized_text(config.calendar.locale)
-                ),
-            )
-            .into(),
-            None => Space::new().into(),
-        })
-    }
-}
-
-impl PanelNode for BcachefsMember {
-    type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<DiskSpaceOccupancySource>;
-    type ParentState<'parent> = &'parent GroupState;
-
-    fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, NodeStateMessage> {
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config, from_parent, clock))
-                    .value(self.value_view(config, from_parent))
-                    .toggles(self.state.toggles(config)),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config, from_parent, clock))
-                .value(self.value_view(config, from_parent))
-                .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => self.value_view(config, from_parent),
-        }
+        _clock: Clock,
+    ) -> ControlledValue<'node, DriveIndicatorMessage> {
+        ControlledValue::Uncontrolled(NodeValue::from(input.space).view(config, |occupancy| {
+            match self.device(occupancy) {
+                Some(device) => panel_text(
+                    &config.theme.font,
+                    format!(
+                        "{} free",
+                        Quantity::size(device.free).localized_text(config.calendar.locale)
+                    ),
+                )
+                .into(),
+                None => Space::new().into(),
+            }
+        }))
     }
 
-    fn update(
+    fn reading_changed(
         &mut self,
-        message: NodeStateMessage,
-        _config: &Config,
-        _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message, parent_state)
-    }
-}
-
-impl CardedNode for BcachefsMember {
-    fn name(&self) -> NodeName {
-        NodeName::Named(self.partition.clone().into())
-    }
-
-    fn hover_card<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        let space = from_parent;
-        let sections = [space.section(|_| match self.device(space) {
-            Some(device) => SectionBody::from(&BcachefsMemberIndicator { device }),
-            None => SectionBody {
-                caption: Caption::Uncaptioned,
-                content: SectionContent::Paragraph("the member is no longer listed".into()),
-            },
-        })];
-        self.gestures(config, from_parent).hover_card(sections)
+        input: DriveInput<'_>,
+        state: &mut ChildState,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<ChildEvent<DriveIndicatorMessage>> {
+        state
+            .indicator_mut()
+            .observed(self.severity(input), config, clock)
     }
 }

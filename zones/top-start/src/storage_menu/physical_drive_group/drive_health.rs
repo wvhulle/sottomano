@@ -1,34 +1,33 @@
-use corredo::popovers::{MenuRow, MenuRowContent};
-use iced::{Element, widget::Space};
+use std::{
+    collections::BTreeMap,
+    fmt::{self, Display, Formatter},
+};
+
+use corredo::popovers::ControlledValue;
+use iced::{Element, Subscription, widget::Space};
 use maud::html;
 use sottomano_panel_nodes::group_indicators::{
     indicator_alert::NodeAlert,
     node_tree::{
-        CardedNode, DrawPlacement, GroupState, NodeAction, NodeStateMessage, NodeValue, PanelItem,
-        PanelNode, ToastingState,
+        ChildEvent, ChildState, IndexedIndicator, IndicatorNode, IndicatorState, Liveness,
+        NodeAction, NodeValue, Presence, PressStates, SectionNode,
     },
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
+    background_runtime::{background_work::source_subscription, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
         hardware_identity_sections::HardwareIdentity,
-        hover_card_body::{
-            Caption, Section, SectionBody, SectionContent, dictionary_table,
-            shown_hover_card::HoverCard,
-        },
+        hover_card_body::{Caption, SectionBody, SectionContent, dictionary_table},
         latest_source_value::LatestSourceValue,
         value_cells::{LabeledValue, ValueCell},
     },
-    indicator_group_key::NodeName,
     localized_text::localized_quantities::Quantity,
     notification_toasts::ongoing_toast::{SeverityToast, ToastBody},
-    shell_theme::{
-        menu_row_metrics::menu_metrics, status_look::StatusLook, themed_text::panel_figures,
-    },
+    shell_theme::{status_look::StatusLook, themed_text::panel_figures},
 };
 use sottomano_system_readings::{
     Source,
@@ -44,6 +43,8 @@ use sottomano_toml_config::{
     Config,
     severity::{Crossing, Severity, SeverityLimits},
 };
+
+use super::disk_drive_card::{DiskDriveCard, DriveIndicatorMessage, DriveInput};
 
 const TOLERATED_IO_ERRORS: u64 = 0;
 
@@ -130,29 +131,80 @@ fn error_entries(errors: &DeviceErrors) -> Vec<LabeledValue> {
 
 const DRIVE_HEALTH_GLYPH: Phosphor = Phosphor::Thermometer(Weight::Regular);
 
+#[derive(Default)]
 pub struct DriveHealthState {
     pub health: LatestSourceValue<DriveHealthSource>,
-    pub state: ToastingState,
 }
 
-#[derive(Debug, Clone)]
-pub enum DriveHealthMessage {
-    Health(Result<DriveHealth, <DriveHealthSource as Source>::SourceError>),
-    State(NodeStateMessage),
-}
-
-impl From<NodeStateMessage> for DriveHealthMessage {
-    fn from(message: NodeStateMessage) -> Self {
-        DriveHealthMessage::State(message)
+fn hardware_presence(node: &DriveHealthState, _input: DriveInput<'_>) -> Presence {
+    match node.health.get().map(HardwareIdentity::from) {
+        Some(identity) if !identity.identity_rows.is_empty() => Presence::Listed,
+        Some(_) | None => Presence::Unlisted,
     }
 }
 
-impl DriveHealthState {
-    fn icon_view<'node>(
-        &self,
-        config: &Config,
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum DriveHealthSection {
+    Health,
+    IoErrors,
+    Hardware,
+}
+
+pub fn drive_health_indicator()
+-> IndexedIndicator<DriveHealthState, DriveHealthSection, (), DiskDriveCard> {
+    IndexedIndicator {
+        node: DriveHealthState::default(),
+        sections: BTreeMap::from([
+            (
+                DriveHealthSection::Health,
+                SectionNode::<DriveHealthState, DiskDriveCard>::listed(
+                    DriveHealthSource::NAME,
+                    |node, _input, _config, _clock| node.health.section(drive_health_section),
+                ),
+            ),
+            (
+                DriveHealthSection::IoErrors,
+                SectionNode::<DriveHealthState, DiskDriveCard>::listed(
+                    "I/O errors",
+                    |node, _input, _config, _clock| {
+                        node.health
+                            .section(|health| io_errors_section(&DriveIoErrors::from(health)))
+                    },
+                ),
+            ),
+            (
+                DriveHealthSection::Hardware,
+                SectionNode::<DriveHealthState, DiskDriveCard> {
+                    title: "Hardware",
+                    presence: hardware_presence,
+                    draw: |node, _input, _config, _clock| {
+                        node.health.section(|health| {
+                            SectionBody::from(dictionary_table(
+                                HardwareIdentity::from(health).identity_rows,
+                            ))
+                        })
+                    },
+                },
+            ),
+        ]),
+        press_states: PressStates::default(),
+    }
+}
+
+impl Display for DriveHealthState {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(DriveHealthSource::NAME)
+    }
+}
+
+impl IndicatorNode<DiskDriveCard> for DriveHealthState {
+    fn icon<'node>(
+        &'node self,
+        _input: DriveInput<'node>,
+        state: &IndicatorState,
+        config: &'node Config,
         clock: Clock,
-    ) -> Element<'node, DriveHealthMessage> {
+    ) -> Element<'node, DriveIndicatorMessage> {
         let look = match self.health.get() {
             Some(health) => StatusLook {
                 severity: health.temperature_level(),
@@ -160,102 +212,62 @@ impl DriveHealthState {
             },
             None => StatusLook::default(),
         };
-        let look = self.state.indicator.recovery.shown_look(look, clock);
-
+        let look = state.recovery.shown_look(look, clock);
         IconGlyph::from(DRIVE_HEALTH_GLYPH).view(config.theme.font.icon_size_px, look.glyph_color())
     }
 
-    fn value_view<'node>(&'node self, config: &'node Config) -> Element<'node, DriveHealthMessage> {
-        NodeValue::from(&self.health).view(config, |health| match health.temperature.current() {
-            Some(temperature) => {
-                panel_figures(&config.theme.font, celsius_text(temperature)).into()
-            }
-            None => Space::new().into(),
-        })
-    }
-}
-
-impl PanelNode for DriveHealthState {
-    type Message = DriveHealthMessage;
-    type FromParent<'parent> = ();
-    type ParentState<'parent> = &'parent GroupState;
-
-    fn view<'node>(
+    fn value<'node>(
         &'node self,
+        _input: DriveInput<'node>,
+        _state: &IndicatorState,
         config: &'node Config,
-        clock: Clock,
-        placement: DrawPlacement,
-        _from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, DriveHealthMessage> {
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config, clock))
-                    .value(self.value_view(config))
-                    .toggles(self.state.toggles(config, parent_state)),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config, clock))
-                .value(self.value_view(config))
-                .view(&self.state.indicator, parent_state, config),
-            DrawPlacement::Handle(_) => self.value_view(config),
-        }
+        _clock: Clock,
+    ) -> ControlledValue<'node, DriveIndicatorMessage> {
+        ControlledValue::Uncontrolled(NodeValue::from(&self.health).view(config, |health| {
+            match health.temperature.current() {
+                Some(temperature) => {
+                    panel_figures(&config.theme.font, celsius_text(temperature)).into()
+                }
+                None => Space::new().into(),
+            }
+        }))
     }
 
     fn update(
         &mut self,
-        message: DriveHealthMessage,
+        message: DriveIndicatorMessage,
+        input: DriveInput<'_>,
+        state: &mut ChildState,
         config: &Config,
         clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<DriveHealthMessage> {
-        match message {
-            DriveHealthMessage::Health(delivery) => {
-                self.health.receive(delivery, clock);
-                let Some(health) = self.health.get() else {
-                    return NodeAction::None;
-                };
-                self.state.raised(
-                    &drive_health_alert(health),
-                    &self.name(),
-                    config,
-                    clock,
-                    parent_state,
-                )
-            }
-            DriveHealthMessage::State(message) => self.state.update(message, parent_state),
-        }
-    }
-}
-
-impl CardedNode for DriveHealthState {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(DriveHealthSource::NAME)
-    }
-
-    fn hover_card<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        let sections: Vec<Section> = [
-            self.health.section(drive_health_section),
-            self.health.titled_section("I/O errors", |health_value| {
-                io_errors_section(&DriveIoErrors::from(health_value))
-            }),
-        ]
-        .into_iter()
-        .chain(
-            self.health
-                .get()
-                .into_iter()
-                .flat_map(HardwareIdentity::from)
-                .map(|identity_body| self.health.titled_section("Hardware", |_| identity_body)),
+    ) -> NodeAction<ChildEvent<DriveIndicatorMessage>> {
+        let DriveIndicatorMessage::Health(delivery) = message;
+        self.health.receive(delivery, clock);
+        let Some(health) = self.health.get() else {
+            return NodeAction::None;
+        };
+        state.raised(
+            &drive_health_alert(health),
+            self.to_string(),
+            config,
+            clock,
+            input.group_state,
         )
-        .collect();
-        self.gestures(config, from_parent).hover_card(sections)
+    }
+
+    fn subscription(
+        &self,
+        input: DriveInput<'_>,
+        liveness: Liveness,
+        config: &Config,
+    ) -> Subscription<DriveIndicatorMessage> {
+        match liveness {
+            Liveness::Open | Liveness::Shown => source_subscription(DriveHealthSource {
+                disk: input.disk.clone(),
+                sensor: config.panel_menus.storage.drive.temperature_sensors.clone(),
+            })
+            .map(DriveIndicatorMessage::Health),
+            Liveness::Closed => Subscription::none(),
+        }
     }
 }

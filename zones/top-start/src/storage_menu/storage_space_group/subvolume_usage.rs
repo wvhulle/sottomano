@@ -1,34 +1,29 @@
-use std::path::{Path, PathBuf};
+use std::{
+    collections::BTreeMap,
+    fmt::{self, Display, Formatter},
+    path::PathBuf,
+};
 
 use bytesize::ByteSize;
-use corredo::{
-    popovers::{MenuRow, MenuRowContent},
-    theming::text_color,
-};
+use corredo::{popovers::ControlledValue, theming::text_color};
 use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::{
     gauge::percent_fill,
     node_tree::{
-        CardedNode, DrawPlacement, GroupState, IndicatorState, MissingCause, NodeAction,
-        NodeStateMessage, NodeValue, PanelItem, PanelNode,
+        IndexedIndicator, IndicatorNode, IndicatorState, MissingCause, NodeStateMessage, NodeValue,
+        Presence, PressStates, SectionNode,
     },
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    glyph_icons::{
-        icon_glyph::IconGlyph,
-        phosphor::{Phosphor, Weight},
-    },
+    glyph_icons::icon_glyph::IconGlyph,
     hover_cards::{
-        hover_card_body::{
-            Caption, SectionBody, SectionContent, dictionary_table, shown_hover_card::HoverCard,
-        },
-        latest_source_value::{LatestSourceValue, combined_section},
+        hover_card_body::{Caption, Section, SectionBody, SectionContent, dictionary_table},
+        latest_source_value::combined_section,
         value_cells::LabeledValue,
     },
-    indicator_group_key::NodeName,
     localized_text::localized_quantities::Quantity,
-    shell_theme::{menu_row_metrics::menu_metrics, themed_text::panel_figures},
+    shell_theme::themed_text::panel_figures,
 };
 use sottomano_system_readings::{
     Source,
@@ -36,13 +31,16 @@ use sottomano_system_readings::{
         bcachefs_subvolume_usage::{
             BcachefsSubvolume, BcachefsSubvolumeUsage, BcachefsSubvolumeUsageSource, SubvolumeMount,
         },
-        mounted_filesystem_usage::{FilesystemUsageSource, MountAccess},
+        mounted_filesystem_usage::MountAccess,
     },
 };
 use sottomano_toml_config::Config;
 use uom::si::f64::Ratio;
 
-use super::SUBVOLUME_USAGE_GLYPH;
+use super::{
+    SUBVOLUME_USAGE_GLYPH,
+    mounted_filesystem_group::{FilesystemCard, FilesystemInput},
+};
 
 struct SubvolumeUsageIndicator<'view> {
     pub subvolume: &'view BcachefsSubvolume,
@@ -135,110 +133,31 @@ pub fn subvolume_usage_section(usage: &BcachefsSubvolumeUsage) -> SectionBody {
     })))
 }
 
-pub fn subvolume_row_name(path: &Path) -> NodeName {
-    NodeName::Named(path.display().to_string().into())
-}
-
 pub struct SubvolumeSpace {
     pub path: PathBuf,
-    pub state: IndicatorState,
-}
-
-#[derive(Clone, Copy)]
-pub struct SubvolumeFromParent<'parent> {
-    pub subvolume_usage: &'parent LatestSourceValue<BcachefsSubvolumeUsageSource>,
-    pub usage: &'parent LatestSourceValue<FilesystemUsageSource>,
 }
 
 impl SubvolumeSpace {
-    fn subvolume<'node>(
+    fn subvolume<'usage>(
         &self,
-        subvolume_usage: &'node BcachefsSubvolumeUsage,
-    ) -> Option<&'node BcachefsSubvolume> {
+        subvolume_usage: &'usage BcachefsSubvolumeUsage,
+    ) -> Option<&'usage BcachefsSubvolume> {
         subvolume_usage
             .subvolumes
             .iter()
             .find(|subvolume| subvolume.path == self.path)
     }
 
-    fn value_view<'node>(
-        &'node self,
-        config: &'node Config,
-        subvolume_usage: &'node LatestSourceValue<BcachefsSubvolumeUsageSource>,
-    ) -> Element<'node, NodeStateMessage> {
-        NodeValue::from(subvolume_usage).view(config, |subvolumes| {
-            match self.subvolume(subvolumes) {
-                Some(subvolume) => panel_figures(
-                    &config.theme.font,
-                    Quantity::size(subvolume.used).localized_text(config.calendar.locale),
-                )
-                .into(),
-                None => Space::new().into(),
-            }
-        })
-    }
-}
-
-impl PanelNode for SubvolumeSpace {
-    type Message = NodeStateMessage;
-    type FromParent<'parent> = SubvolumeFromParent<'parent>;
-    type ParentState<'parent> = &'parent GroupState;
-
-    fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, NodeStateMessage> {
-        fn icon_view<'node>(config: &Config) -> Element<'node, NodeStateMessage> {
-            IconGlyph::from(Phosphor::FolderSimple(Weight::Regular))
-                .view(config.theme.font.icon_size_px, text_color)
-        }
-
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| icon_view(config))
-                    .value(self.value_view(config, from_parent.subvolume_usage))
-                    .toggles(self.state.toggles(config)),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(icon_view(config))
-                .value(self.value_view(config, from_parent.subvolume_usage))
-                .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => self.value_view(config, from_parent.subvolume_usage),
-        }
-    }
-
-    fn update(
-        &mut self,
-        message: NodeStateMessage,
+    fn usage_section(
+        &self,
+        input: FilesystemInput<'_>,
         _config: &Config,
         _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message, parent_state)
-    }
-}
-
-impl CardedNode for SubvolumeSpace {
-    fn name(&self) -> NodeName {
-        subvolume_row_name(&self.path)
-    }
-
-    fn hover_card<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        let sections = [combined_section(
+    ) -> Section {
+        combined_section(
             BcachefsSubvolumeUsageSource::NAME,
-            from_parent.subvolume_usage,
-            from_parent.usage,
+            input.subvolume_usage,
+            input.usage,
             |subvolumes, usage| {
                 let Some(subvolume) = self.subvolume(subvolumes) else {
                     return SectionBody {
@@ -253,82 +172,128 @@ impl CardedNode for SubvolumeSpace {
                     pool_total: usage.total,
                 })
             },
-        )];
-        self.gestures(config, from_parent).hover_card(sections)
+        )
     }
 }
 
-pub struct SubvolumeUsageFailure {
-    pub state: IndicatorState,
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum SubvolumeSpaceSection {
+    Usage,
 }
 
-impl PanelNode for SubvolumeUsageFailure {
-    type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<BcachefsSubvolumeUsageSource>;
-    type ParentState<'parent> = &'parent GroupState;
+pub fn subvolume_space_indicator(
+    path: PathBuf,
+) -> IndexedIndicator<SubvolumeSpace, SubvolumeSpaceSection, (), FilesystemCard> {
+    IndexedIndicator {
+        node: SubvolumeSpace { path },
+        sections: BTreeMap::from([(
+            SubvolumeSpaceSection::Usage,
+            SectionNode::<SubvolumeSpace, FilesystemCard>::listed(
+                BcachefsSubvolumeUsageSource::NAME,
+                SubvolumeSpace::usage_section,
+            ),
+        )]),
+        press_states: PressStates::default(),
+    }
+}
 
-    fn view<'node>(
+impl Display for SubvolumeSpace {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        self.path.display().fmt(formatter)
+    }
+}
+
+impl IndicatorNode<FilesystemCard> for SubvolumeSpace {
+    fn icon<'node>(
         &'node self,
+        _input: FilesystemInput<'node>,
+        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, NodeStateMessage> {
-        fn value_view<'node>(
-            config: &'node Config,
-            subvolume_usage: &'node LatestSourceValue<BcachefsSubvolumeUsageSource>,
-        ) -> Element<'node, NodeStateMessage> {
-            match subvolume_usage.failure() {
-                Some(_read_failure) => NodeValue::<()>::Missing(MissingCause::Failed)
-                    .view(config, |()| Space::new().into()),
-                None => Space::new().into(),
-            }
-        }
-
-        fn icon_view<'node>(config: &Config) -> Element<'node, NodeStateMessage> {
-            IconGlyph::from(SUBVOLUME_USAGE_GLYPH).view(config.theme.font.icon_size_px, text_color)
-        }
-
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| icon_view(config))
-                    .value(value_view(config, from_parent))
-                    .toggles(self.state.toggles(config)),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(icon_view(config))
-                .value(value_view(config, from_parent))
-                .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => value_view(config, from_parent),
-        }
+        IconGlyph::from(SUBVOLUME_USAGE_GLYPH).view(config.theme.font.icon_size_px, text_color)
     }
 
-    fn update(
-        &mut self,
-        message: NodeStateMessage,
-        _config: &Config,
+    fn value<'node>(
+        &'node self,
+        input: FilesystemInput<'node>,
+        _state: &IndicatorState,
+        config: &'node Config,
         _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message, parent_state)
+    ) -> ControlledValue<'node, NodeStateMessage> {
+        ControlledValue::Uncontrolled(NodeValue::from(input.subvolume_usage).view(
+            config,
+            |subvolumes| {
+                match self.subvolume(subvolumes) {
+                    Some(subvolume) => panel_figures(
+                        &config.theme.font,
+                        Quantity::size(subvolume.used).localized_text(config.calendar.locale),
+                    )
+                    .into(),
+                    None => Space::new().into(),
+                }
+            },
+        ))
     }
 }
 
-impl CardedNode for SubvolumeUsageFailure {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(BcachefsSubvolumeUsageSource::NAME)
+pub struct SubvolumeUsageFailure;
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum SubvolumeUsageFailureSection {
+    Failure,
+}
+
+pub fn subvolume_failure_indicator()
+-> IndexedIndicator<SubvolumeUsageFailure, SubvolumeUsageFailureSection, (), FilesystemCard> {
+    IndexedIndicator {
+        node: SubvolumeUsageFailure,
+        sections: BTreeMap::from([(
+            SubvolumeUsageFailureSection::Failure,
+            SectionNode::<SubvolumeUsageFailure, FilesystemCard>::listed(
+                BcachefsSubvolumeUsageSource::NAME,
+                |_node, input, _config, _clock| {
+                    input.subvolume_usage.section(subvolume_usage_section)
+                },
+            ),
+        )]),
+        press_states: PressStates::default(),
+    }
+}
+
+impl Display for SubvolumeUsageFailure {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(BcachefsSubvolumeUsageSource::NAME)
+    }
+}
+
+impl IndicatorNode<FilesystemCard> for SubvolumeUsageFailure {
+    fn presence(&self, input: FilesystemInput<'_>) -> Presence {
+        match input.subvolume_usage.failure() {
+            Some(_) => Presence::Listed,
+            None => Presence::Unlisted,
+        }
     }
 
-    fn hover_card<'node>(
+    fn icon<'node>(
         &'node self,
+        _input: FilesystemInput<'node>,
+        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        let sections = from_parent.section(subvolume_usage_section);
-        self.gestures(config, from_parent).hover_card([sections])
+    ) -> Element<'node, NodeStateMessage> {
+        IconGlyph::from(SUBVOLUME_USAGE_GLYPH).view(config.theme.font.icon_size_px, text_color)
+    }
+
+    fn value<'node>(
+        &'node self,
+        _input: FilesystemInput<'node>,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> ControlledValue<'node, NodeStateMessage> {
+        ControlledValue::Uncontrolled(
+            NodeValue::<()>::Missing(MissingCause::Failed).view(config, |()| Space::new().into()),
+        )
     }
 }

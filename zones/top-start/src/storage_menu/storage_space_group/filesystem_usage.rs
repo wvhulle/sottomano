@@ -1,12 +1,17 @@
+use std::{
+    collections::BTreeMap,
+    fmt::{self, Display, Formatter},
+};
+
 use bytesize::ByteSize;
-use corredo::popovers::{MenuRow, MenuRowContent};
+use corredo::popovers::ControlledValue;
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::{
     gauge::{Gauge, percent_fill},
     indicator_alert::NodeAlert,
     node_tree::{
-        CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
-        NodeValue, PanelItem, PanelNode, ToastingState,
+        ChildEvent, ChildState, IndexedIndicator, IndicatorNode, IndicatorState, NodeAction,
+        NodeStateMessage, NodeValue, PressStates, SectionNode,
     },
 };
 use sottomano_surfaces::{
@@ -16,14 +21,12 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{SectionBody, dictionary_table, shown_hover_card::HoverCard},
-        latest_source_value::LatestSourceValue,
+        hover_card_body::{SectionBody, dictionary_table},
         value_cells::LabeledValue,
     },
-    indicator_group_key::NodeName,
     localized_text::localized_quantities::Quantity,
     notification_toasts::ongoing_toast::{NotificationProgress, SeverityToast},
-    shell_theme::{menu_row_metrics::menu_metrics, status_look::StatusLook},
+    shell_theme::status_look::StatusLook,
 };
 use sottomano_system_readings::{
     Source,
@@ -34,6 +37,8 @@ use sottomano_toml_config::{
     configured_quantities::ConfiguredByteSize,
     severity::{Crossing, Severity, SeverityLimits},
 };
+
+use super::mounted_filesystem_group::{FilesystemCard, FilesystemInput};
 
 const FREE_WARN_SHARE: f64 = 0.2;
 const FREE_CRITICAL_SHARE: f64 = 0.05;
@@ -80,123 +85,106 @@ fn filesystem_usage_section(
     ]))
 }
 
-pub struct FilesystemSpace {
-    pub state: ToastingState,
+pub struct FilesystemSpace;
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum FilesystemSpaceSection {
+    Usage,
 }
 
-impl FilesystemSpace {
-    pub fn value_view<'node, Message: 'node>(
+pub fn filesystem_space_indicator()
+-> IndexedIndicator<FilesystemSpace, FilesystemSpaceSection, (), FilesystemCard> {
+    IndexedIndicator {
+        node: FilesystemSpace,
+        sections: BTreeMap::from([(
+            FilesystemSpaceSection::Usage,
+            SectionNode::<FilesystemSpace, FilesystemCard>::listed(
+                FilesystemUsageSource::NAME,
+                |_node, input, config, _clock| {
+                    input.usage.section(|usage| {
+                        filesystem_usage_section(
+                            usage,
+                            config.panel_menus.storage.filesystem.free_space,
+                        )
+                    })
+                },
+            ),
+        )]),
+        press_states: PressStates::default(),
+    }
+}
+
+impl Display for FilesystemSpace {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(FilesystemUsageSource::NAME)
+    }
+}
+
+fn free_space_look(usage: &FilesystemUsage, config: &Config) -> StatusLook {
+    StatusLook {
+        severity: Crossing::Below.severity(
+            &usage.free,
+            &free_space_limits(
+                usage.total,
+                config.panel_menus.storage.filesystem.free_space,
+            ),
+        ),
+        ..StatusLook::default()
+    }
+}
+
+impl IndicatorNode<FilesystemCard> for FilesystemSpace {
+    fn icon<'node>(
+        &'node self,
+        input: FilesystemInput<'node>,
+        state: &IndicatorState,
         config: &'node Config,
-        usage: &'node LatestSourceValue<FilesystemUsageSource>,
-    ) -> Element<'node, Message> {
-        NodeValue::from(usage).view(config, |usage| {
+        clock: Clock,
+    ) -> Element<'node, NodeStateMessage> {
+        let look = match input.usage.get() {
+            Some(usage) => free_space_look(usage, config),
+            None => StatusLook::default(),
+        };
+        let look = state.recovery.shown_look(look, clock);
+        IconGlyph::from(Phosphor::Folders(Weight::Regular))
+            .view(config.theme.font.icon_size_px, look.glyph_color())
+    }
+
+    fn value<'node>(
+        &'node self,
+        input: FilesystemInput<'node>,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> ControlledValue<'node, NodeStateMessage> {
+        ControlledValue::Uncontrolled(NodeValue::from(input.usage).view(config, |usage| {
             Gauge::new(
                 percent_fill(usage.used_pct()),
-                StatusLook {
-                    severity: Crossing::Below.severity(
-                        &usage.free,
-                        &free_space_limits(
-                            usage.total,
-                            config.panel_menus.storage.filesystem.free_space,
-                        ),
-                    ),
-                    ..StatusLook::default()
-                },
+                free_space_look(usage, config),
                 config.theme.font.icon_size_px,
                 config.theme.line_widths.fill_gauges,
             )
             .into()
-        })
-    }
-}
-
-impl PanelNode for FilesystemSpace {
-    type Message = NodeStateMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<FilesystemUsageSource>;
-    type ParentState<'parent> = &'parent GroupState;
-
-    fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, NodeStateMessage> {
-        fn icon_view<'node>(
-            config: &Config,
-            usage: &LatestSourceValue<FilesystemUsageSource>,
-            state: &IndicatorState,
-            clock: Clock,
-        ) -> Element<'node, NodeStateMessage> {
-            let look = match usage.get() {
-                Some(usage) => StatusLook {
-                    severity: Crossing::Below.severity(
-                        &usage.free,
-                        &free_space_limits(
-                            usage.total,
-                            config.panel_menus.storage.filesystem.free_space,
-                        ),
-                    ),
-                    ..StatusLook::default()
-                },
-                None => StatusLook::default(),
-            };
-            let look = state.recovery.shown_look(look, clock);
-
-            IconGlyph::from(Phosphor::Folders(Weight::Regular))
-                .view(config.theme.font.icon_size_px, look.glyph_color())
-        }
-
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| {
-                        icon_view(config, from_parent, &self.state.indicator, clock)
-                    })
-                    .value(Self::value_view(config, from_parent))
-                    .toggles(self.state.toggles(config, parent_state)),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => {
-                PanelItem::new(icon_view(config, from_parent, &self.state.indicator, clock))
-                    .value(Self::value_view(config, from_parent))
-                    .view(&self.state.indicator, parent_state, config)
-            }
-            DrawPlacement::Handle(_) => Self::value_view(config, from_parent),
-        }
+        }))
     }
 
-    fn update(
+    fn reading_changed(
         &mut self,
-        message: NodeStateMessage,
-        _config: &Config,
-        _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message, parent_state)
-    }
-}
-
-impl CardedNode for FilesystemSpace {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(FilesystemUsageSource::NAME)
-    }
-
-    fn hover_card<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        let usage = from_parent;
-        let sections = {
-            usage.section(|usage| {
-                filesystem_usage_section(usage, config.panel_menus.storage.filesystem.free_space)
-            })
+        input: FilesystemInput<'_>,
+        state: &mut ChildState,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<ChildEvent<NodeStateMessage>> {
+        let Some(usage) = input.usage.get() else {
+            return NodeAction::None;
         };
-        self.gestures(config, from_parent).hover_card([sections])
+        state.raised(
+            &filesystem_usage_alert(usage, config.panel_menus.storage.filesystem.free_space),
+            self.to_string(),
+            config,
+            clock,
+            input.group_state,
+        )
     }
 }
 

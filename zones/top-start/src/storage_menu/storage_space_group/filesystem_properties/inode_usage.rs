@@ -18,8 +18,6 @@ const FREE_INODES_SHARE_LIMITS: SeverityLimits<f64> = SeverityLimits {
     critical: 0.02,
 };
 
-pub(super) const INODES_NAME: &str = "Inodes";
-
 #[derive(Clone, Copy)]
 pub(super) struct InodeUsageIndicator {
     pub inodes: InodeCount,

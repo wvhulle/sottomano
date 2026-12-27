@@ -58,13 +58,13 @@ impl PanelNode for StorageMenu {
         };
         let children = [
             self.storage_space_group
-                .view(config, clock, child_place, (), &self.block_discovery)
+                .view(config, clock, child_place, &self.block_discovery)
                 .map(StorageMenuMessage::StorageSpace),
             self.physical_drive_group
-                .view(config, clock, child_place, (), &self.block_discovery)
+                .view(config, clock, child_place, &self.block_discovery)
                 .map(StorageMenuMessage::PhysicalDrive),
             self.mtp_device_group
-                .view(config, clock, child_place, (), ())
+                .view(config, clock, child_place)
                 .map(StorageMenuMessage::MtpDevice),
         ];
         match child_place {
@@ -117,7 +117,7 @@ impl PanelNode for StorageMenu {
                 .map(StorageMenuMessage::PhysicalDrive),
             StorageMenuMessage::MtpDevice(message) => self
                 .mtp_device_group
-                .update(message, config, clock, ())
+                .update(message, config, clock)
                 .map(StorageMenuMessage::MtpDevice),
             StorageMenuMessage::Shared(shared) => NodeAction::Batch(vec![
                 self.storage_space_group
@@ -137,7 +137,7 @@ impl PanelNode for StorageMenu {
                     )
                     .map(StorageMenuMessage::PhysicalDrive),
                 self.mtp_device_group
-                    .update(MtpDeviceMessage::Shared(shared), config, clock, ())
+                    .update(MtpDeviceMessage::Shared(shared), config, clock)
                     .map(StorageMenuMessage::MtpDevice),
             ]),
         }
@@ -152,13 +152,13 @@ impl PanelNode for StorageMenu {
             source_subscription(BlockFilesystemDiscoverySource)
                 .map(StorageMenuMessage::BlockDiscovery),
             self.storage_space_group
-                .subscription(config, &self.block_discovery)
+                .subscription()
                 .map(StorageMenuMessage::StorageSpace),
             self.physical_drive_group
-                .subscription(config, &self.block_discovery)
+                .subscription(config)
                 .map(StorageMenuMessage::PhysicalDrive),
             self.mtp_device_group
-                .subscription(config, ())
+                .subscription()
                 .map(StorageMenuMessage::MtpDevice),
         ])
     }

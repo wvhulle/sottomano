@@ -1,6 +1,8 @@
 use std::{
     collections::BTreeMap,
+    fmt::{self, Display, Formatter},
     iter::once,
+    ops::Index,
     path::{Path, PathBuf},
 };
 
@@ -13,36 +15,27 @@ use iced::{
     widget::{Column, Row, Space},
 };
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CascadeGroup, DrawPlacement, GroupState, Liveness, NodeAction, NodeGestures, NodeStateMessage,
-    NodeValue, PanelNode, RestoredStates,
+    CardOffer, CascadeGroup, DrawPlacement, GroupState, NodeAction, NodeGestures, NodeStateMessage,
+    NodeValue, RestoredStates, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::source_subscription, clock::Clock},
+    background_runtime::clock::Clock,
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::{
-        hover_card_body::shown_hover_card::HoverCard, latest_source_value::LatestSourceValue,
-    },
+    hover_cards::latest_source_value::LatestSourceValue,
     indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
     menu_handles::node_key::NodeKey,
     shell_theme::menu_row_metrics::menu_metrics,
 };
-use sottomano_system_readings::disk_storage::{
-    bcachefs_subvolume_usage::BcachefsSubvolumeUsageSource,
-    block_filesystem_mounts::BlockFilesystemDiscoverySource,
-    mounted_filesystem_usage::FilesystemUsageSource,
-};
+use sottomano_system_readings::disk_storage::block_filesystem_mounts::BlockFilesystemDiscoverySource;
 use sottomano_toml_config::Config;
 
-pub use self::filesystem_properties::FilesystemProperty;
 use self::mounted_filesystem_group::{FilesystemCard, FilesystemMessage};
 use super::mount_discovery::mount_discovery_section;
 
-mod filesystem_card_lookup;
 mod filesystem_properties;
-mod filesystem_row_updates;
 mod filesystem_usage;
 mod mounted_filesystem_group;
 mod snapshot_deletion;
@@ -57,43 +50,6 @@ fn instance_action(
 ) -> NodeAction<StorageSpaceMessage> {
     let mount_point = mount_point.to_path_buf();
     action.map(move |message| StorageSpaceMessage::Instance(mount_point.clone(), message))
-}
-
-fn any_live(livenesses: impl IntoIterator<Item = Liveness>) -> bool {
-    livenesses
-        .into_iter()
-        .any(|liveness| liveness != Liveness::Closed)
-}
-
-fn usage_readers_live(card: &FilesystemCard) -> bool {
-    any_live(
-        [
-            card.state.liveness(),
-            card.filesystem_space.state.liveness(&card.state),
-            card.snapshot_deletion.state.liveness(&card.state),
-        ]
-        .into_iter()
-        .chain(
-            card.properties
-                .iter()
-                .map(|property| property.liveness(&card.state)),
-        ),
-    )
-}
-
-fn subvolume_readers_live(card: &FilesystemCard) -> bool {
-    any_live(
-        [
-            card.state.liveness(),
-            card.subvolume_failure.state.liveness(&card.state),
-        ]
-        .into_iter()
-        .chain(
-            card.subvolumes
-                .values()
-                .map(|subvolume| subvolume.state.liveness(&card.state)),
-        ),
-    )
 }
 
 pub struct StorageSpaceGroup {
@@ -163,7 +119,7 @@ impl StorageSpaceGroup {
                             let card = self.cards.get_mut(mount_point)?;
                             Some(instance_action(
                                 mount_point,
-                                card.update(restore.clone(), config, clock, ()),
+                                card.update(restore.clone(), config, clock),
                             ))
                         })
                         .collect(),
@@ -184,13 +140,7 @@ impl StorageSpaceGroup {
         if self.cards.is_empty() {
             return vec![CascadeGroup {
                 key: self.discovery_state.key.clone(),
-                group_row: self.view(
-                    config,
-                    clock,
-                    DrawPlacement::GroupRow(layout),
-                    (),
-                    discovery,
-                ),
+                group_row: self.view(config, clock, DrawPlacement::GroupRow(layout), discovery),
                 rows: Vec::new(),
             }];
         }
@@ -200,7 +150,7 @@ impl StorageSpaceGroup {
                 let instance_key = card.mount.primary_mount_point().to_path_buf();
                 CascadeGroup::with_rows_when_open(
                     card.state.key.clone(),
-                    card.view(config, clock, DrawPlacement::GroupRow(layout), (), ()),
+                    card.view(config, clock, DrawPlacement::GroupRow(layout)),
                     open_submenus,
                     || card.rows_view(config, clock, layout),
                 )
@@ -217,41 +167,59 @@ impl StorageSpaceGroup {
         row: &NodeName,
         config: &Config,
         clock: Clock,
-    ) -> Option<HoverCard> {
+    ) -> CardOffer {
         match self
             .cards
             .values()
             .find(|card| card.state.key == *group_key)
         {
-            Some(card) => card.card(config, clock, row),
-            None if *group_key == self.discovery_state.key => Some(
+            Some(card) => card.card(row, config, clock),
+            None if *group_key == self.discovery_state.key => CardOffer::Card(
                 NodeGestures::<StorageSpaceMessage>::default()
                     .hover_card([mount_discovery_section(discovery)]),
             ),
-            None => None,
+            None => CardOffer::NoCard,
         }
     }
 }
 
-impl PanelNode for StorageSpaceGroup {
-    type Message = StorageSpaceMessage;
-    type FromParent<'parent> = ();
-    type ParentState<'parent> = &'parent LatestSourceValue<BlockFilesystemDiscoverySource>;
+impl Index<PathBuf> for StorageSpaceGroup {
+    type Output = FilesystemCard;
 
-    fn view<'node>(
+    fn index(&self, mount_point: PathBuf) -> &Self::Output {
+        &self.cards[&mount_point]
+    }
+}
+
+impl Display for StorageSpaceGroup {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(IndicatorGroupFamily::StorageSpace.title())
+    }
+}
+
+impl PanelNode for StorageSpaceGroup {
+    type ChildKey = PathBuf;
+    type Child = FilesystemCard;
+    type ChildMessage = FilesystemMessage;
+    type ChildInput<'parent> = ();
+    type Message = StorageSpaceMessage;
+}
+
+impl StorageSpaceGroup {
+    #[must_use]
+    pub fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
         placement: DrawPlacement,
-        _from_parent: Self::FromParent<'node>,
-        discovery: Self::ParentState<'node>,
+        discovery: &'node LatestSourceValue<BlockFilesystemDiscoverySource>,
     ) -> Element<'node, StorageSpaceMessage> {
         let layout = match placement {
             DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => layout,
             DrawPlacement::PanelItem => {
                 return Row::with_children(self.cards.values().map(|card| {
                     let instance_key = card.mount.primary_mount_point().to_path_buf();
-                    card.view(config, clock, DrawPlacement::PanelItem, (), ())
+                    card.view(config, clock, DrawPlacement::PanelItem)
                         .map(move |message| {
                             StorageSpaceMessage::Instance(instance_key.clone(), message)
                         })
@@ -262,7 +230,7 @@ impl PanelNode for StorageSpaceGroup {
         };
         if self.cards.is_empty() {
             return Column::with_children([MenuRow::new(
-                MenuRowContent::new(IndicatorGroupFamily::StorageSpace.title())
+                MenuRowContent::new(self.to_string())
                     .icon(move |_engagement| {
                         IconGlyph::from(Phosphor::Archive(Weight::Regular))
                             .view(config.theme.font.icon_size_px, text_color)
@@ -278,25 +246,25 @@ impl PanelNode for StorageSpaceGroup {
         }
         Column::with_children(self.cards.iter().map(|(mount_point, card)| {
             let mount_point = mount_point.clone();
-            card.view(config, clock, DrawPlacement::GroupRow(layout), (), ())
+            card.view(config, clock, DrawPlacement::GroupRow(layout))
                 .map(move |message| StorageSpaceMessage::Instance(mount_point.clone(), message))
         }))
         .into()
     }
 
-    fn update(
+    pub fn update(
         &mut self,
         message: StorageSpaceMessage,
         config: &Config,
         clock: Clock,
-        discovery: Self::ParentState<'_>,
+        discovery: &LatestSourceValue<BlockFilesystemDiscoverySource>,
     ) -> NodeAction<StorageSpaceMessage> {
         match message {
             StorageSpaceMessage::DiscoveryRenewed => self.reconcile_cards(discovery, config, clock),
             StorageSpaceMessage::Instance(mount_point, message) => {
                 match self.cards.get_mut(&mount_point) {
                     Some(card) => {
-                        instance_action(&mount_point, card.update(message, config, clock, ()))
+                        instance_action(&mount_point, card.update(message, config, clock))
                     }
                     None => NodeAction::None,
                 }
@@ -315,7 +283,7 @@ impl PanelNode for StorageSpaceGroup {
                         .chain(self.cards.iter_mut().map(|(mount_point, card)| {
                             instance_action(
                                 mount_point,
-                                card.update(restore.clone(), config, clock, ()),
+                                card.update(restore.clone(), config, clock),
                             )
                         }))
                         .collect(),
@@ -324,43 +292,11 @@ impl PanelNode for StorageSpaceGroup {
         }
     }
 
-    fn subscription(
-        &self,
-        _config: &Config,
-        _discovery: Self::ParentState<'_>,
-    ) -> Subscription<StorageSpaceMessage> {
-        let card_feeds = self.cards.iter().map(|(mount_point, card)| {
-            let usage = if usage_readers_live(card) {
-                source_subscription(FilesystemUsageSource {
-                    filesystem_mount: card.mount.clone(),
-                })
+    pub fn subscription(&self) -> Subscription<StorageSpaceMessage> {
+        Subscription::batch(self.cards.iter().map(|(mount_point, card)| {
+            card.subscription()
                 .with(mount_point.clone())
-                .map(|(mount_point, delivery)| {
-                    StorageSpaceMessage::Instance(
-                        mount_point,
-                        FilesystemMessage::Usage(Box::new(delivery)),
-                    )
-                })
-            } else {
-                Subscription::none()
-            };
-            let subvolume_usage =
-                if card.mount.fs_type == BCACHEFS_FS_TYPE && subvolume_readers_live(card) {
-                    source_subscription(BcachefsSubvolumeUsageSource {
-                        filesystem_mount: card.mount.clone(),
-                    })
-                    .with(mount_point.clone())
-                    .map(|(mount_point, delivery)| {
-                        StorageSpaceMessage::Instance(
-                            mount_point,
-                            FilesystemMessage::SubvolumeUsage(Box::new(delivery)),
-                        )
-                    })
-                } else {
-                    Subscription::none()
-                };
-            Subscription::batch([usage, subvolume_usage])
-        });
-        Subscription::batch(card_feeds)
+                .map(|(mount_point, message)| StorageSpaceMessage::Instance(mount_point, message))
+        }))
     }
 }
