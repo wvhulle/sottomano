@@ -1,6 +1,6 @@
 use iced::time::Duration;
 
-use super::{ScrollOwnership, ScrollPacing, ScrollSelection, SelectionFollowingScroll, WheelAxes};
+use super::{ScrollAxes, ScrollOwnership, ScrollPacing, ScrollSelection, SelectionFollowingScroll};
 use crate::selection_scroll::edge_alpha_fade::ScrollEdgeFade;
 
 impl<'view, Message: 'view, Shown> SelectionFollowingScroll<'view, Message, Shown> {
@@ -10,16 +10,11 @@ impl<'view, Message: 'view, Shown> SelectionFollowingScroll<'view, Message, Show
     }
 
     #[must_use]
-    pub fn wheel_line_travel(self, wheel_line_travel_px: f32) -> Self {
+    pub fn scroll_axes(self, scroll_axes: ScrollAxes) -> Self {
         Self {
-            wheel_line_travel_px,
+            scroll_axes,
             ..self
         }
-    }
-
-    #[must_use]
-    pub fn wheel_axes(self, wheel_axes: WheelAxes) -> Self {
-        Self { wheel_axes, ..self }
     }
 
     #[must_use]
@@ -55,7 +50,7 @@ impl<'view, Message: 'view, Shown> SelectionFollowingScroll<'view, Message, Show
             pacing: self.pacing,
             glide_decay: self.glide_decay,
             wheel_line_travel_px: self.wheel_line_travel_px,
-            wheel_axes: self.wheel_axes,
+            scroll_axes: self.scroll_axes,
             ownership: self.ownership,
             selection: self.selection,
             shown,

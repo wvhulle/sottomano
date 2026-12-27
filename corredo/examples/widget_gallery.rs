@@ -135,6 +135,7 @@ impl WidgetGallery {
             },
             &self.menu_state,
             NestedMenuPresentation::default(),
+            60.0,
             GalleryMessage::MenuChanged,
         );
         column![

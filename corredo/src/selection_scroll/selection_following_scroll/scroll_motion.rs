@@ -2,11 +2,14 @@ use std::convert::identity;
 
 use iced::{
     Animation,
+    advanced::{Layout, Shell},
+    mouse::Cursor,
     time::{Duration, Instant},
 };
 
+use super::{SelectionFollowingScroll, scroller_state::ScrollerState};
 use crate::{
-    pointer_hover::PointerHover,
+    pointer_hover::{PointerHover, hover_over_bounds},
     transitions::{MotionState, combined_motion, eased_animation},
 };
 
@@ -132,6 +135,29 @@ impl ScrollMotion {
             OffsetChange::Moved
         } else {
             OffsetChange::Unchanged
+        }
+    }
+}
+
+impl<Message, Shown> SelectionFollowingScroll<'_, Message, Shown> {
+    pub(super) fn advance_scroll(
+        &self,
+        state: &mut ScrollerState<Shown>,
+        layout: Layout<'_>,
+        cursor: Cursor,
+        now: Instant,
+        shell: &mut Shell<'_, Message>,
+    ) {
+        let offset_change = state.scroll_motion.advance(ScrollFrame {
+            now,
+            max_offset: self.max_offset(layout),
+            pointer_hover: hover_over_bounds(cursor, layout.bounds()),
+        });
+        if offset_change == OffsetChange::Moved {
+            shell.invalidate_layout();
+        }
+        if state.scroll_motion.travel_state(now) == MotionState::Moving {
+            shell.request_redraw();
         }
     }
 }

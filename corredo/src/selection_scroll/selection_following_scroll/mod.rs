@@ -1,8 +1,10 @@
+mod device_scrolling;
 mod kinetic_glide;
 mod scroll_builder;
 pub(super) mod scroll_motion;
-mod scroll_offset_steering;
 mod scroll_requests;
+mod scroller_state;
+mod selection_following;
 
 use std::slice::from_ref;
 
@@ -20,32 +22,24 @@ use iced::{
 };
 use iced_exwlshell::gesture::GestureReceiver;
 
-pub use self::scroll_motion::ScrollPacing;
 use self::{
-    kinetic_glide::{FingerScrollTrack, KineticGlide},
+    device_scrolling::FingerGesture,
+    kinetic_glide::{FingerScrollHistory, KineticGlide},
     scroll_motion::ScrollMotion,
-    scroll_offset_steering::{FollowedSelection, PointerButton, ScrollerState, content_layout},
     scroll_requests::ScrollRequest,
+    scroller_state::{PointerButton, ScrollerState, content_layout},
+    selection_following::FollowedSelection,
 };
+pub use self::{device_scrolling::ScrollAxes, scroll_motion::ScrollPacing};
 use crate::{
     orientation::Axis,
-    selection_scroll::{
-        edge_alpha_fade::{EdgeOverflow, HiddenScrollEdges, ScrollEdgeFade},
-        wheel_step_direction::SCROLL_LINE_STEP_PX,
-    },
+    selection_scroll::edge_alpha_fade::{EdgeOverflow, HiddenScrollEdges, ScrollEdgeFade},
     theming::FrameStyle,
     transitions::clip_cursor,
 };
 
 const NEGLIGIBLE_SCROLL_PX: f32 = 0.5;
 const DEFAULT_FADE_EXTENT_PX: f32 = 20.0;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum WheelAxes {
-    #[default]
-    AlongOrVertical,
-    AlongOnly,
-}
 
 enum ScrollOwnership<'view, Message> {
     SelfOwned,
@@ -62,7 +56,7 @@ pub struct SelectionFollowingScroll<'view, Message, Shown = ()> {
     pacing: ScrollPacing,
     glide_decay: Duration,
     wheel_line_travel_px: f32,
-    wheel_axes: WheelAxes,
+    scroll_axes: ScrollAxes,
     ownership: ScrollOwnership<'view, Message>,
     selection: ScrollSelection,
     shown: Shown,
@@ -77,6 +71,7 @@ enum ScrollSelection {
 pub fn selection_following_scroll<'view, Message: 'view>(
     content: impl Into<Element<'view, Message>>,
     axis: Axis,
+    wheel_line_travel_px: f32,
 ) -> SelectionFollowingScroll<'view, Message> {
     SelectionFollowingScroll {
         content: content.into(),
@@ -84,8 +79,8 @@ pub fn selection_following_scroll<'view, Message: 'view>(
         edge_fade: ScrollEdgeFade::away_from_frame(FrameStyle::default(), DEFAULT_FADE_EXTENT_PX),
         pacing: ScrollPacing::Instant,
         glide_decay: Duration::ZERO,
-        wheel_line_travel_px: SCROLL_LINE_STEP_PX,
-        wheel_axes: WheelAxes::default(),
+        wheel_line_travel_px,
+        scroll_axes: ScrollAxes::default(),
         ownership: ScrollOwnership::SelfOwned,
         selection: ScrollSelection::Unselected,
         shown: (),
@@ -119,7 +114,7 @@ impl<Message, Shown: Clone + PartialEq + 'static> Widget<Message, iced::Theme, i
             pointer_button: PointerButton::Released,
             scroll_request: ScrollRequest::Settled,
             gesture_receiver: GestureReceiver::new(),
-            finger_scroll_track: FingerScrollTrack::Untracked,
+            finger_scroll_history: FingerScrollHistory::default(),
             kinetic_glide: KineticGlide::Resting,
         })
     }
@@ -240,6 +235,13 @@ impl<Message, Shown: Clone + PartialEq + 'static> Widget<Message, iced::Theme, i
                     self.fulfil_scroll_request(state, layout, shell);
                     self.advance_scroll(state, layout, cursor, *now, shell);
                 }
+                Event::Mouse(mouse::Event::WheelScrolled { delta })
+                    if state.finger_gesture() == FingerGesture::Owned
+                        && cursor.position_over(bounds).is_some() =>
+                {
+                    self.scroll_by_device(state, layout, *delta, shell);
+                    return;
+                }
                 Event::Mouse(mouse::Event::ButtonPressed(_)) => {
                     state.pointer_button = PointerButton::Held;
                     state.kinetic_glide = KineticGlide::Resting;
@@ -272,7 +274,7 @@ impl<Message, Shown: Clone + PartialEq + 'static> Widget<Message, iced::Theme, i
             Event::Mouse(mouse::Event::WheelScrolled { delta })
                 if !shell.is_event_captured() && cursor.position_over(bounds).is_some() =>
             {
-                self.scroll_by_wheel(state, layout, *delta, shell);
+                self.scroll_by_device(state, layout, *delta, shell);
             }
             _ => {}
         }

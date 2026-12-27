@@ -11,25 +11,25 @@ use iced::{
     mouse::Cursor,
 };
 
-use crate::selection_scroll::wheel_step_direction;
+use super::scroll_steps::{ScrollStepAccumulator, scroll_steps};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum WheelStep {
+pub(crate) enum ScrollStep {
     Backward,
     Forward,
 }
 
-type StepMessage<'view, Message> = Box<dyn Fn(WheelStep) -> Option<Message> + 'view>;
+type StepMessage<'view, Message> = Box<dyn Fn(ScrollStep) -> Option<Message> + 'view>;
 
-pub(crate) struct WheelStepper<'view, Message> {
+pub(crate) struct ScrollStepper<'view, Message> {
     content: Element<'view, Message>,
     on_step: StepMessage<'view, Message>,
 }
 
-impl<'view, Message> WheelStepper<'view, Message> {
+impl<'view, Message> ScrollStepper<'view, Message> {
     pub(crate) fn new(
         content: Element<'view, Message>,
-        on_step: impl Fn(WheelStep) -> Option<Message> + 'view,
+        on_step: impl Fn(ScrollStep) -> Option<Message> + 'view,
     ) -> Self {
         Self {
             content,
@@ -38,18 +38,13 @@ impl<'view, Message> WheelStepper<'view, Message> {
     }
 }
 
-#[derive(Default)]
-struct AccumulatedWheel {
-    scrolled_px: f32,
-}
-
-impl<Message> Widget<Message, Theme, iced::Renderer> for WheelStepper<'_, Message> {
+impl<Message> Widget<Message, Theme, iced::Renderer> for ScrollStepper<'_, Message> {
     fn tag(&self) -> tree::Tag {
-        tree::Tag::of::<AccumulatedWheel>()
+        tree::Tag::of::<ScrollStepAccumulator>()
     }
 
     fn state(&self) -> tree::State {
-        tree::State::new(AccumulatedWheel::default())
+        tree::State::new(ScrollStepAccumulator::default())
     }
 
     fn children(&self) -> Vec<Tree> {
@@ -135,14 +130,14 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for WheelStepper<'_, Messag
         let Event::Mouse(mouse::Event::WheelScrolled { delta }) = event else {
             return;
         };
-        let accumulated = tree.state.downcast_mut::<AccumulatedWheel>();
-        let Some(steps) = wheel_step_direction(&mut accumulated.scrolled_px, *delta) else {
+        let accumulator = tree.state.downcast_mut::<ScrollStepAccumulator>();
+        let Some(steps) = scroll_steps(accumulator, *delta) else {
             return;
         };
-        let step = if steps > 0 {
-            WheelStep::Backward
+        let step = if steps > 0.0 {
+            ScrollStep::Backward
         } else {
-            WheelStep::Forward
+            ScrollStep::Forward
         };
         if let Some(message) = (self.on_step)(step) {
             shell.publish(message);
@@ -188,9 +183,9 @@ impl<Message> Widget<Message, Theme, iced::Renderer> for WheelStepper<'_, Messag
     }
 }
 
-impl<'view, Message: 'view> From<WheelStepper<'view, Message>> for Element<'view, Message> {
-    fn from(wheel_stepper: WheelStepper<'view, Message>) -> Self {
-        Element::new(wheel_stepper)
+impl<'view, Message: 'view> From<ScrollStepper<'view, Message>> for Element<'view, Message> {
+    fn from(scroll_stepper: ScrollStepper<'view, Message>) -> Self {
+        Element::new(scroll_stepper)
     }
 }
 

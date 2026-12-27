@@ -86,7 +86,7 @@ scroll_step = "5%"
 [scrolling]
 wheel_line_px = 60.0
 wheel_easing = "140ms"
-touchpad_glide = "325ms"
+touchpad_glide = "250ms"
 
 [hover_cards]
 pointer_delay = "200ms"

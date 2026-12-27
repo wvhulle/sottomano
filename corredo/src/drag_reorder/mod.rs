@@ -5,7 +5,6 @@ mod list_end_corners;
 mod reorderable_list;
 mod slot_group;
 mod slot_half_sensor;
-mod wheel_stepper;
 
 pub use drag_ghost::{GhostPlacement, drag_ghost};
 pub use drag_view::{DragActivity, DragView};

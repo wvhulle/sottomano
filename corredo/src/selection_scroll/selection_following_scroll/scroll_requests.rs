@@ -6,7 +6,7 @@ use iced::{
     widget::scrollable::{AbsoluteOffset, RelativeOffset},
 };
 
-use super::{SelectionFollowingScroll, scroll_offset_steering::ScrollerState};
+use super::{SelectionFollowingScroll, scroller_state::ScrollerState};
 use crate::orientation::Axis;
 
 #[derive(Debug, Clone, Copy, PartialEq, Default)]

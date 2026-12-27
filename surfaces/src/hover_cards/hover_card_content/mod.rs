@@ -9,7 +9,7 @@ use std::iter::once;
 use corredo::{
     changing_text::{TextEffects, TextPresence, TransitionStyle, TransitioningText},
     orientation::Axis,
-    selection_scroll::{ScrollEdgeFade, WheelAxes},
+    selection_scroll::{ScrollAxes, ScrollEdgeFade},
     theming::{FrameStyle, secondary_text_color},
     width_layout::equal_width_column,
 };
@@ -287,7 +287,7 @@ impl<'card> HoverCardContent<'card> {
                 Axis::Horizontal,
                 self.config,
             )
-            .wheel_axes(WheelAxes::AlongOnly)
+            .scroll_axes(ScrollAxes::AlongOnly)
             .edge_fade(ScrollEdgeFade::away_from_frame(
                 frame,
                 self.scroll_fade_extent_px(),

@@ -6,7 +6,7 @@ use iced::{Element, mouse::ScrollDelta};
 
 use crate::{
     press_actions::{Gesture, MouseGesture, PressAction},
-    selection_scroll::wheel_step_direction,
+    scroll_input::{ScrollStepAccumulator, scroll_steps},
     transitions::ExpansionState,
     value_controls::{
         SliderAccents,
@@ -82,7 +82,7 @@ pub struct ExpandingSliderParts<'view, Message> {
 #[derive(Debug)]
 pub struct ExpandingSlider {
     pub expansion_state: ExpansionState,
-    scroll_accumulated: f32,
+    scroll_step_accumulator: ScrollStepAccumulator,
     pub synced_value: SyncedValue,
     pub range: RangeInclusive<f32>,
     pub scroll_step: f32,
@@ -96,7 +96,7 @@ impl ExpandingSlider {
     pub fn new(range: RangeInclusive<f32>) -> Self {
         Self {
             expansion_state: ExpansionState::Collapsed,
-            scroll_accumulated: 0.0,
+            scroll_step_accumulator: ScrollStepAccumulator::default(),
             synced_value: SyncedValue::default(),
             range,
             scroll_step: 1.0,
@@ -241,16 +241,12 @@ impl ExpandingSlider {
     }
 
     fn scrolled(&mut self, delta: ScrollDelta) -> SliderEffect {
-        let Some(steps) = wheel_step_direction(&mut self.scroll_accumulated, delta) else {
+        let Some(steps) = scroll_steps(&mut self.scroll_step_accumulator, delta) else {
             return SliderEffect::Unchanged;
         };
         let shown = self.synced_value.shown_value();
-        #[expect(
-            clippy::cast_precision_loss,
-            reason = "a scroll gesture moves a handful of steps"
-        )]
         let target =
-            (shown + steps as f32 * self.scroll_step).clamp(*self.range.start(), *self.range.end());
+            (shown + steps * self.scroll_step).clamp(*self.range.start(), *self.range.end());
         match self.scroll_writes {
             ScrollWrites::Absolute => self.synced_value.scrolled_to(target),
             ScrollWrites::Relative => self.synced_value.nudged_by(Nudge {

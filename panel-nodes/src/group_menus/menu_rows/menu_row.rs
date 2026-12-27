@@ -100,6 +100,7 @@ where
         submenu_entries,
         menu_state,
         presentation,
+        config.scrolling.wheel_line_px,
         on_action,
     )
     .beside_selected(side_card)
@@ -114,10 +115,7 @@ where
         },
         presentation.submenu_connector,
     ))
-    .wheel_scrolling(
-        config.scrolling.wheel_line_px,
-        ScrollPacing::Eased(config.scrolling.wheel_easing),
-    )
+    .wheel_pacing(ScrollPacing::Eased(config.scrolling.wheel_easing))
     .touchpad_glide(config.scrolling.touchpad_glide)
     .publishes_regions(move |regions: &NotchedPanelRegions| {
         satellite_regions(regions, satellite_blur)

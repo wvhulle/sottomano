@@ -121,19 +121,22 @@ where
         depth: usize,
     ) -> Element<'view, Message> {
         let on_action = Rc::clone(&self.on_action);
-        selection_following_scroll(equal_width_column(rows), Axis::Vertical)
-            .wheel_line_travel(self.chrome.wheel_line_px)
-            .paced(self.chrome.pacing)
-            .kinetic_glide(self.chrome.glide_decay)
-            .edge_fade(ScrollEdgeFade::within_frame(
-                self.chrome.style.submenu_frame,
-                self.chrome.metrics.outline_width_px,
-                self.chrome.style.fade_extent_px,
-            ))
-            .controlled(self.state.scrolled_px(depth), move |scrolled_px| {
-                on_action(NestedMenuAction::Scrolled { depth, scrolled_px })
-            })
-            .into()
+        selection_following_scroll(
+            equal_width_column(rows),
+            Axis::Vertical,
+            self.chrome.wheel_line_px,
+        )
+        .paced(self.chrome.pacing)
+        .kinetic_glide(self.chrome.glide_decay)
+        .edge_fade(ScrollEdgeFade::within_frame(
+            self.chrome.style.submenu_frame,
+            self.chrome.metrics.outline_width_px,
+            self.chrome.style.fade_extent_px,
+        ))
+        .controlled(self.state.scrolled_px(depth), move |scrolled_px| {
+            on_action(NestedMenuAction::Scrolled { depth, scrolled_px })
+        })
+        .into()
     }
 
     pub(super) fn panel(

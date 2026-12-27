@@ -4,7 +4,7 @@ use iced::{Element, mouse::ScrollDelta};
 
 use crate::{
     press_actions::{Gesture, MouseGesture, PressAction},
-    selection_scroll::wheel_step_direction,
+    scroll_input::{ScrollStepAccumulator, scroll_steps},
     value_controls::{
         inline_slider,
         synced_value::{SourceLag, SyncedValue, ValueWrite},
@@ -53,7 +53,7 @@ enum SeekSession<PlaybackSession> {
 pub struct SeekBar<PlaybackSession> {
     synced_position: SyncedValue,
     seek_session: SeekSession<PlaybackSession>,
-    scroll_accumulated: f32,
+    scroll_step_accumulator: ScrollStepAccumulator,
 }
 
 impl<PlaybackSession> Default for SeekBar<PlaybackSession> {
@@ -61,7 +61,7 @@ impl<PlaybackSession> Default for SeekBar<PlaybackSession> {
         Self {
             synced_position: SyncedValue::writing_on_release(),
             seek_session: SeekSession::NoSeek,
-            scroll_accumulated: 0.0,
+            scroll_step_accumulator: ScrollStepAccumulator::default(),
         }
     }
 }
@@ -111,7 +111,7 @@ impl<PlaybackSession: Clone + PartialEq> SeekBar<PlaybackSession> {
         delta: ScrollDelta,
         timeline: &PlaybackTimeline<PlaybackSession>,
     ) -> Option<Duration> {
-        let steps = wheel_step_direction(&mut self.scroll_accumulated, delta)?;
+        let steps = scroll_steps(&mut self.scroll_step_accumulator, delta)?;
         let PlaybackProgress::Timed { played, length } = timeline.progress else {
             return None;
         };
@@ -218,11 +218,9 @@ impl<PlaybackSession: Clone + PartialEq> SeekBar<PlaybackSession> {
     clippy::disallowed_methods,
     reason = "scrolling back past the start seeks to the start"
 )]
-fn scrolled_position(shown: Duration, steps: i64, length: Duration) -> Duration {
-    let seek_distance = SCROLL_SEEK_STEP
-        * u32::try_from(steps.unsigned_abs())
-            .expect("a scroll gesture moves fewer than u32::MAX steps");
-    if steps >= 0 {
+fn scrolled_position(shown: Duration, steps: f32, length: Duration) -> Duration {
+    let seek_distance = SCROLL_SEEK_STEP.mul_f32(steps.abs());
+    if steps >= 0.0 {
         (shown + seek_distance).min(length)
     } else {
         shown.saturating_sub(seek_distance)

@@ -13,6 +13,7 @@ pub mod orientation;
 pub mod panel_button;
 pub mod popovers;
 pub mod press_actions;
+pub mod scroll_input;
 pub mod selection_scroll;
 pub mod theming;
 pub mod transitions;

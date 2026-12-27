@@ -17,7 +17,7 @@ impl Default for ScrollingConfig {
         Self {
             wheel_line_px: 60.0,
             wheel_easing: Duration::from_millis(140),
-            touchpad_glide: Duration::from_millis(325),
+            touchpad_glide: Duration::from_millis(250),
         }
     }
 }

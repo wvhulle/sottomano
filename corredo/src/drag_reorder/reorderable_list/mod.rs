@@ -2,7 +2,10 @@ use std::hash::Hash;
 
 use iced::{Color, Element, Theme, border::Radius, time::Duration, widget::mouse_area};
 
-use crate::orientation::Edge;
+use crate::{
+    orientation::Edge,
+    scroll_input::{ScrollStep, ScrollStepper},
+};
 
 mod alarm_tiles;
 mod edge_band_geometry;
@@ -29,7 +32,6 @@ use ungrouped_tiles::UngroupedTiles;
 use crate::drag_reorder::{
     DragActivity, DragEvent, DragView,
     slot_group::{SlotGroup, SlotTileInset},
-    wheel_stepper::{WheelStep, WheelStepper},
 };
 
 const DEFAULT_INDICATOR_MOTION: Duration = Duration::from_millis(160);
@@ -344,10 +346,10 @@ fn wheel_selecting<'view, Message: 'view, SlotKey: Copy + 'static>(
     let WheelSelect::Selects(select) = wheel_select else {
         return row;
     };
-    WheelStepper::new(row, move |step| {
+    ScrollStepper::new(row, move |step| {
         let neighbour = match step {
-            WheelStep::Backward => highlighted_position.checked_sub(1)?,
-            WheelStep::Forward => highlighted_position.checked_add(1)?,
+            ScrollStep::Backward => highlighted_position.checked_sub(1)?,
+            ScrollStep::Forward => highlighted_position.checked_add(1)?,
         };
         keys.get(neighbour).map(|key| select(*key))
     })

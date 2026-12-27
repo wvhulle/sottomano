@@ -14,7 +14,6 @@ use crate::{
 
 const DEFAULT_MORPH: Duration = Duration::from_millis(160);
 const DEFAULT_REVEAL_DELAY: Duration = Duration::from_millis(180);
-const DEFAULT_WHEEL_LINE_PX: f32 = 40.0;
 
 mod accordion_rows;
 mod cascading_panels;
@@ -116,6 +115,7 @@ pub fn nested_menu<'view, SubmenuKey: Clone + PartialEq, Message: 'view>(
     mut submenu_entries: impl FnMut(&SubmenuKey) -> Vec<MenuEntry<'view, SubmenuKey, Message>>,
     state: &NestedMenuState<SubmenuKey>,
     presentation: NestedMenuPresentation,
+    wheel_line_px: f32,
     on_action: impl Fn(NestedMenuAction<SubmenuKey>) -> Message + 'view,
 ) -> NestedMenu<'view, SubmenuKey, Message> {
     NestedMenu {
@@ -135,7 +135,7 @@ pub fn nested_menu<'view, SubmenuKey: Clone + PartialEq, Message: 'view>(
             },
             metrics: MenuRowMetrics::default(),
             style: NestedMenuStyle::default(),
-            wheel_line_px: DEFAULT_WHEEL_LINE_PX,
+            wheel_line_px,
             pacing: ScrollPacing::Instant,
             glide_decay: Duration::ZERO,
         },
@@ -185,9 +185,8 @@ impl<'view, SubmenuKey, Message, Publish> NestedMenu<'view, SubmenuKey, Message,
     }
 
     #[must_use]
-    pub fn wheel_scrolling(self, wheel_line_px: f32, pacing: ScrollPacing) -> Self {
+    pub fn wheel_pacing(self, pacing: ScrollPacing) -> Self {
         let chrome = MenuChrome {
-            wheel_line_px,
             pacing,
             ..self.chrome
         };
