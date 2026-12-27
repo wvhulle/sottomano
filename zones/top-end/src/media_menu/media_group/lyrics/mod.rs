@@ -1,19 +1,17 @@
-use sottomano_panel_nodes::group_indicators::node_tree::{CardedNode, GroupState};
-use sottomano_surfaces::hover_cards::hover_card_body::{
-    Caption, Section, SectionBody, SectionContent, shown_hover_card::HoverCard,
-};
-use sottomano_system_readings::media_playback_audio::lrclib_synced_lyrics::TrackLyricsSource;
 mod karaoke_lyric_line;
 
-use std::time::{Duration, Instant};
-
-use corredo::{
-    changing_text::KaraokeColors,
-    popovers::{MenuRow, MenuRowContent},
+use std::{
+    collections::BTreeMap,
+    convert::Infallible,
+    fmt::{self, Display, Formatter},
+    ops::Index,
+    time::{Duration, Instant},
 };
-use iced::{Element, alignment::Horizontal, widget::Space};
+
+use corredo::{changing_text::KaraokeColors, popovers::ControlledValue};
+use iced::{Element, alignment::Horizontal};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    DrawPlacement, IndicatorState, NodeAction, NodeStateMessage, PanelItem, PanelNode,
+    IndicatorNode, IndicatorState, Presence, SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -22,29 +20,30 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{SectionTable, headed_grouped_table},
+        hover_card_body::{
+            Caption, Section, SectionBody, SectionContent, SectionTable, headed_grouped_table,
+        },
         keyed_record_table::{ColumnHeading, TableRecord},
         latest_source_value::LatestSourceValue,
         value_cells::ValueCell,
     },
-    indicator_group_key::NodeName,
+    indicator_keys::player_indicators::PlayerIndicatorKey,
     shell_theme::{
         engaged_looks::status_glyph,
-        menu_row_metrics::menu_metrics,
         status_look::{Activity, StatusLook},
     },
 };
 use sottomano_system_readings::{
     Source,
     media_playback_audio::{
-        lrclib_synced_lyrics::{LyricsQuery, TimedLyricLine, TrackLyrics},
+        lrclib_synced_lyrics::{LyricsQuery, TimedLyricLine, TrackLyrics, TrackLyricsSource},
         mpris_players::Media,
     },
 };
 use sottomano_toml_config::Config;
 
 use self::karaoke_lyric_line::{INSTRUMENTAL_BREAK_MARK, KaraokeLyricLine, PlaybackPosition};
-use super::player_group::PlayerRowFromParent;
+use super::player_group::{PlayerGroup, PlayerIndicatorMessage, PlayerInput};
 
 const LINES_BEFORE_CURRENT: usize = 2;
 const LINES_AFTER_CURRENT: usize = 3;
@@ -65,7 +64,7 @@ fn sung_text(timed_line: &TimedLyricLine) -> &str {
     }
 }
 
-pub(super) fn lyrics_section(track_lyrics: &TrackLyrics, played: Duration) -> SectionBody {
+fn lyrics_section(track_lyrics: &TrackLyrics, played: Duration) -> SectionBody {
     let TrackLyrics::Synced(timed_lines) = track_lyrics else {
         let lookup_outcome = match track_lyrics {
             TrackLyrics::PlainOnly(_) => "LRCLIB has only unsynced lyrics for this track",
@@ -124,7 +123,7 @@ fn synced_lyrics_table(
     )
 }
 
-pub(super) fn singing_line<'view>(
+fn singing_line<'view>(
     lyrics_snapshot: &'view LatestSourceValue<TrackLyricsSource>,
     media: &Media,
     sampled_at: Instant,
@@ -152,37 +151,138 @@ fn played_lyrics_section(
 }
 
 pub struct TrackLyricLine {
-    pub state: IndicatorState,
+    pub sections: BTreeMap<TrackLyricSection, SectionNode<TrackLyricLine>>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum TrackLyricSection {
+    Lyrics,
+}
+
+impl Default for TrackLyricLine {
+    fn default() -> Self {
+        Self {
+            sections: BTreeMap::from([(
+                TrackLyricSection::Lyrics,
+                SectionNode::<TrackLyricLine> {
+                    title: TrackLyricsSource::NAME,
+                    presence: |_node, input| match &input.readings.lyrics {
+                        TrackLyricsLookup::Queried { .. } => Presence::Listed,
+                        TrackLyricsLookup::Unqueried => Presence::Unlisted,
+                    },
+                    draw: |_node, input, _config, clock| match &input.readings.lyrics {
+                        TrackLyricsLookup::Queried { lyrics, .. } => {
+                            match input.readings.media.get() {
+                                Some(media) => played_lyrics_section(lyrics, media, clock),
+                                None => lyrics.section(|_| SectionBody {
+                                    caption: Caption::Uncaptioned,
+                                    content: SectionContent::Paragraph(
+                                        "no track is playing".into(),
+                                    ),
+                                }),
+                            }
+                        }
+                        TrackLyricsLookup::Unqueried => {
+                            LatestSourceValue::<TrackLyricsSource>::default().section(|_| {
+                                SectionBody {
+                                    caption: Caption::Uncaptioned,
+                                    content: SectionContent::Paragraph(
+                                        "no track is playing".into(),
+                                    ),
+                                }
+                            })
+                        }
+                    },
+                },
+            )]),
+        }
+    }
+}
+
+impl Display for TrackLyricLine {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        PlayerIndicatorKey::Lyrics.fmt(formatter)
+    }
+}
+
+impl Index<TrackLyricSection> for TrackLyricLine {
+    type Output = SectionNode<TrackLyricLine>;
+
+    fn index(&self, section: TrackLyricSection) -> &Self::Output {
+        &self.sections[&section]
+    }
 }
 
 impl PanelNode for TrackLyricLine {
-    type Message = NodeStateMessage;
-    type FromParent<'parent> = PlayerRowFromParent<'parent>;
-    type ParentState<'parent> = &'parent GroupState;
+    type ChildKey = TrackLyricSection;
+    type Child = SectionNode<TrackLyricLine>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = PlayerInput<'parent>;
+    type Message = Infallible;
 
-    fn view<'node>(
+    fn child_keys(&self) -> impl Iterator<Item = TrackLyricSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<PlayerGroup> for TrackLyricLine {
+    fn presence(&self, input: PlayerInput<'_>) -> Presence {
+        match &input.readings.lyrics {
+            TrackLyricsLookup::Queried { lyrics, .. }
+                if input.readings.media.get().is_some() && !lyrics.awaits_first_value() =>
+            {
+                Presence::Listed
+            }
+            TrackLyricsLookup::Queried { .. } | TrackLyricsLookup::Unqueried => Presence::Unlisted,
+        }
+    }
+    fn icon<'node>(
         &'node self,
+        input: PlayerInput<'node>,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> Element<'node, PlayerIndicatorMessage> {
+        let size = config.theme.font.icon_size_px;
+        let held_lyrics = match &input.readings.lyrics {
+            TrackLyricsLookup::Queried { lyrics, .. } => lyrics.get(),
+            TrackLyricsLookup::Unqueried => None,
+        };
+        match held_lyrics {
+            Some(TrackLyrics::Synced(_)) => status_glyph(
+                IconGlyph::from(Phosphor::MicrophoneStage(Weight::Regular)),
+                StatusLook::default(),
+                size,
+            ),
+            Some(TrackLyrics::PlainOnly(_) | TrackLyrics::Instrumental | TrackLyrics::Missing)
+            | None => status_glyph(
+                IconGlyph::from(Phosphor::MicrophoneSlash(Weight::Regular)),
+                StatusLook {
+                    activity: Activity::Off,
+                    ..StatusLook::default()
+                },
+                size,
+            ),
+        }
+    }
+    fn value<'node>(
+        &'node self,
+        input: PlayerInput<'node>,
+        _state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, NodeStateMessage> {
-        fn value_view<'node>(
-            config: &'node Config,
-            clock: Clock,
-            row_input: PlayerRowFromParent<'node>,
-        ) -> Element<'node, NodeStateMessage> {
-            let instant = clock.instant;
-            let TrackLyricsLookup::Queried { lyrics, .. } = &row_input.lyrics else {
-                return Space::new().into();
-            };
-            let Some(media) = row_input.media.get() else {
-                return Space::new().into();
-            };
-            let Some(timed_line) = singing_line(lyrics, media, instant) else {
-                return Space::new().into();
-            };
+    ) -> ControlledValue<'node, PlayerIndicatorMessage> {
+        let instant = clock.instant;
+        let TrackLyricsLookup::Queried { lyrics, .. } = &input.readings.lyrics else {
+            return ControlledValue::Absent;
+        };
+        let Some(media) = input.readings.media.get() else {
+            return ControlledValue::Absent;
+        };
+        let Some(timed_line) = singing_line(lyrics, media, instant) else {
+            return ControlledValue::Absent;
+        };
+        ControlledValue::Uncontrolled(
             KaraokeLyricLine::new(
                 timed_line,
                 PlaybackPosition {
@@ -200,87 +300,7 @@ impl PanelNode for TrackLyricLine {
                     .glyph_color(),
                 },
             )
-            .into()
-        }
-
-        fn icon_view<'node>(
-            config: &Config,
-            row_input: PlayerRowFromParent<'_>,
-        ) -> Element<'node, NodeStateMessage> {
-            let size = config.theme.font.icon_size_px;
-            let held_lyrics = match &row_input.lyrics {
-                TrackLyricsLookup::Queried { lyrics, .. } => lyrics.get(),
-                TrackLyricsLookup::Unqueried => None,
-            };
-            match held_lyrics {
-                Some(TrackLyrics::Synced(_)) => status_glyph(
-                    IconGlyph::from(Phosphor::MicrophoneStage(Weight::Regular)),
-                    StatusLook::default(),
-                    size,
-                ),
-                Some(
-                    TrackLyrics::PlainOnly(_) | TrackLyrics::Instrumental | TrackLyrics::Missing,
-                )
-                | None => status_glyph(
-                    IconGlyph::from(Phosphor::MicrophoneSlash(Weight::Regular)),
-                    StatusLook {
-                        activity: Activity::Off,
-                        ..StatusLook::default()
-                    },
-                    size,
-                ),
-            }
-        }
-
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| icon_view(config, from_parent))
-                    .value(value_view(config, clock, from_parent))
-                    .toggles(self.state.toggles(config)),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(icon_view(config, from_parent))
-                .value(value_view(config, clock, from_parent))
-                .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => value_view(config, clock, from_parent),
-        }
-    }
-
-    fn update(
-        &mut self,
-        message: NodeStateMessage,
-        _config: &Config,
-        _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message, parent_state)
-    }
-}
-
-impl CardedNode for TrackLyricLine {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(TrackLyricsSource::NAME)
-    }
-
-    fn hover_card<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        let row_input = from_parent;
-        let sections: Vec<Section> = match &row_input.lyrics {
-            TrackLyricsLookup::Queried { lyrics, .. } => match row_input.media.get() {
-                Some(media) => vec![played_lyrics_section(lyrics, media, clock)],
-                None => vec![lyrics.section(|_| SectionBody {
-                    caption: Caption::Uncaptioned,
-                    content: SectionContent::Paragraph("no track is playing".into()),
-                })],
-            },
-            TrackLyricsLookup::Unqueried => Vec::new(),
-        };
-        self.gestures(config, from_parent).hover_card(sections)
+            .into(),
+        )
     }
 }

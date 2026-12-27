@@ -1,23 +1,30 @@
 mod capture_readings;
 mod capturing_app;
 
-use std::{collections::BTreeMap, mem::take};
+use std::{
+    collections::BTreeMap,
+    fmt::{self, Display, Formatter},
+    ops::Index,
+};
 
 use corredo::{
-    popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowLayout},
+    popovers::{MenuItem, MenuRowLayout},
     theming::text_color,
 };
-use iced::{Alignment, Element, Subscription, widget::Row};
+use iced::{
+    Alignment, Element,
+    widget::{Row, Space},
+};
 use maud::html;
 use sottomano_panel_nodes::{
     group_indicators::{
         app_window_focus::AppWindowFocus,
         group_notices::ShellNotice,
         node_tree::{
-            CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeGestures,
-            NodeStateMessage, PanelItem, PanelNode, PinState, Presence, RestoredStates,
+            CardOffer, ChildEntry, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline,
+            GroupState, HeadlineValue, KeyedChildEvent, NodeAction, NodeGestures, NodeStateMessage,
+            Presence, panel_node::PanelNode,
         },
-        row_selection::RowSelection,
     },
     group_menus::group_menu_state::GroupMenuMessage,
     menu_update::ShellRequest,
@@ -28,9 +35,8 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::hover_card_body::shown_hover_card::HoverCard,
     indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
-    shell_theme::menu_row_metrics::menu_metrics,
+    indicator_keys::capture_indicators::CapturingAppKey,
 };
 use sottomano_system_readings::{
     desktop_windows_apps::window_edge_placement::WindowOwner,
@@ -40,23 +46,26 @@ use sottomano_system_readings::{
 };
 use sottomano_toml_config::{Config, notification_categories::NotificationCategory};
 
-use self::capturing_app::{media_glyphs, medium_glyph};
-pub use self::{
-    capture_readings::CaptureReadings,
-    capturing_app::{CapturingApp, CapturingAppMessage},
-};
+pub use self::capture_readings::CaptureReadings;
+use self::capturing_app::{CapturingApp, CapturingAppMessage, media_glyphs, medium_glyph};
 use super::audio_session::AudioSession;
 
 pub struct CaptureGroup {
-    pub apps: Vec<CapturingApp>,
-    pub stored: RestoredStates,
+    pub indicators: ChildNodes<CaptureGroup>,
     pub state: GroupState,
 }
 
 #[derive(Debug, Clone)]
 pub enum CaptureMessage {
-    App(ProcessId, CapturingAppMessage),
+    WindowNotFound(ProcessId),
+    Indicator(KeyedChildEvent<CapturingAppKey, CapturingAppMessage>),
     State(NodeStateMessage),
+}
+
+impl From<KeyedChildEvent<CapturingAppKey, CapturingAppMessage>> for CaptureMessage {
+    fn from(event: KeyedChildEvent<CapturingAppKey, CapturingAppMessage>) -> Self {
+        CaptureMessage::Indicator(event)
+    }
 }
 
 impl From<NodeStateMessage> for CaptureMessage {
@@ -65,11 +74,36 @@ impl From<NodeStateMessage> for CaptureMessage {
     }
 }
 
+impl Index<CapturingAppKey> for CaptureGroup {
+    type Output = ChildEntry<CaptureGroup>;
+
+    fn index(&self, key: CapturingAppKey) -> &Self::Output {
+        &self.indicators[key]
+    }
+}
+
+impl PanelNode for CaptureGroup {
+    type ChildKey = CapturingAppKey;
+    type Child = ChildEntry<CaptureGroup>;
+    type ChildMessage = CapturingAppMessage;
+    type ChildInput<'parent> = CaptureReadings<'parent>;
+    type Message = CaptureMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = CapturingAppKey> {
+        self.indicators.entries.keys().cloned()
+    }
+}
+
+impl Display for CaptureGroup {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(IndicatorGroupFamily::Capture.title())
+    }
+}
+
 impl Default for CaptureGroup {
     fn default() -> Self {
         Self {
-            apps: Vec::new(),
-            stored: RestoredStates::Unrestored,
+            indicators: ChildNodes::default(),
             state: GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::Capture)),
         }
     }
@@ -80,12 +114,6 @@ fn application_label(process: ProcessId, window_capture: &WindowCapture) -> Stri
         ApplicationName::Named(name) => name.clone(),
         ApplicationName::Unnamed => format!("Process {process}"),
     }
-}
-
-fn app_message(
-    process: ProcessId,
-) -> impl Fn(CapturingAppMessage) -> CaptureMessage + Clone + Send + 'static {
-    move |message| CaptureMessage::App(process, message)
 }
 
 fn started_notice(
@@ -108,15 +136,10 @@ fn started_notice(
     .with_body(html! { (application) })
 }
 
-fn capture_icon<'node>(config: &Config) -> Element<'node, CaptureMessage> {
-    IconGlyph::from(Phosphor::Record(Weight::Regular))
-        .view(config.theme.font.icon_size_px, text_color)
-}
-
 impl CaptureGroup {
     #[must_use]
     pub fn presence(&self) -> Presence {
-        if self.apps.is_empty() {
+        if self.indicators.entries.is_empty() {
             Presence::Unlisted
         } else {
             Presence::Listed
@@ -163,228 +186,128 @@ impl CaptureGroup {
     }
 
     fn reconcile_apps(&mut self, capturing: &BTreeMap<ProcessId, WindowCapture>) {
-        let names = NodeName::numbered_namesakes(
+        let labels = NodeName::numbered_namesakes(
             capturing
                 .iter()
                 .map(|(process, window_capture)| application_label(*process, window_capture)),
         );
-        let mut previous_apps = take(&mut self.apps);
-        self.apps = capturing
+        let apps: Vec<CapturingAppKey> = capturing
             .keys()
-            .zip(names)
-            .map(|(process, name)| {
-                let kept = previous_apps
-                    .iter()
-                    .position(|app| app.process == *process && app.name == name);
-                if let Some(position) = kept {
-                    return previous_apps.swap_remove(position);
-                }
-                let mut state = IndicatorState::from(self.state.row_key(&name));
-                self.stored.prepare(&mut state);
-                CapturingApp {
-                    process: *process,
-                    name,
-                    state,
-                }
+            .zip(labels)
+            .map(|(process, label)| CapturingAppKey {
+                app_label: label.to_string(),
+                process: *process,
             })
             .collect();
-    }
-
-    fn placed_apps<'node, Placed>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        place: DrawPlacement,
-        selection: RowSelection,
-        readings: CaptureReadings<'node>,
-        placed: impl Fn(&IndicatorState, Element<'node, CaptureMessage>) -> Placed,
-    ) -> Vec<Placed> {
-        self.apps
-            .iter()
-            .filter(|app| selection.admits(app.state.effective_pin(&self.state)))
-            .map(|app| {
-                placed(
-                    &app.state,
-                    app.view(config, clock, place, readings, &self.state)
-                        .map(app_message(app.process)),
-                )
-            })
-            .collect()
+        self.indicators
+            .entries
+            .retain(|app, _entry| apps.contains(app));
+        apps.into_iter().for_each(|app| {
+            self.indicators
+                .renew_quiet(&self.state, app.clone(), CapturingApp::from(app));
+        });
     }
 
     #[must_use]
     pub fn rows_view<'node>(
         &'node self,
+        readings: CaptureReadings<'node>,
         config: &'node Config,
         clock: Clock,
         layout: MenuRowLayout,
-        readings: CaptureReadings<'node>,
     ) -> Vec<MenuItem<'node, CaptureMessage>> {
-        self.placed_apps(
-            config,
-            clock,
-            DrawPlacement::IndicatorRow(layout),
-            RowSelection::Listed,
-            readings,
-            |app_state: &IndicatorState, element| app_state.menu_item(element, &self.state),
-        )
-    }
-
-    fn forward_to_apps(
-        &mut self,
-        message: &NodeStateMessage,
-        config: &Config,
-        clock: Clock,
-    ) -> NodeAction<CaptureMessage> {
-        NodeAction::Batch(
-            self.apps
-                .iter_mut()
-                .map(|app| {
-                    app.update(
-                        CapturingAppMessage::State(message.clone()),
-                        config,
-                        clock,
-                        &self.state,
-                    )
-                    .map(app_message(app.process))
-                })
-                .collect(),
-        )
+        self.indicators
+            .menu_rows(readings, &self.state, config, clock, layout)
     }
 
     #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(IndicatorGroupFamily::Capture.title())
+    pub fn view<'node>(
+        &'node self,
+        readings: CaptureReadings<'node>,
+        config: &'node Config,
+        clock: Clock,
+        placement: DrawPlacement,
+    ) -> Element<'node, CaptureMessage> {
+        let value = match placement {
+            DrawPlacement::PanelItem if self.presence() == Presence::Unlisted => {
+                return Space::new().into();
+            }
+            DrawPlacement::PanelItem => HeadlineValue::Shown(
+                Row::with_children(
+                    self.indicators
+                        .entries
+                        .keys()
+                        .map(|app| media_glyphs(config, &readings.process_captures(app.process))),
+                )
+                .spacing(config.theme.spacing.item_gap)
+                .align_y(Alignment::Center)
+                .into(),
+            ),
+            DrawPlacement::GroupRow(_)
+            | DrawPlacement::IndicatorRow(_)
+            | DrawPlacement::Handle(_) => HeadlineValue::Absent,
+        };
+        self.indicators.group_view(
+            GroupHeadline {
+                title: self.to_string(),
+                icon: IconGlyph::from(Phosphor::Record(Weight::Regular))
+                    .view(config.theme.font.icon_size_px, text_color),
+                value,
+                gestures: NodeGestures::default(),
+            },
+            readings,
+            &self.state,
+            config,
+            clock,
+            placement,
+        )
     }
 
     #[must_use]
     pub fn card(
         &self,
+        readings: CaptureReadings<'_>,
+        row: &NodeName,
         config: &Config,
         clock: Clock,
-        row: &NodeName,
-        readings: CaptureReadings<'_>,
-    ) -> Option<HoverCard> {
-        match self.apps.iter().find(|app| app.name == *row) {
-            Some(app) => Some(app.hover_card(config, clock, readings, &self.state)),
-            None => Some(NodeGestures::<CaptureMessage>::default().hover_card(Vec::new())),
-        }
-    }
-}
-
-impl PanelNode for CaptureGroup {
-    type Message = CaptureMessage;
-    type FromParent<'parent> = CaptureReadings<'parent>;
-    type ParentState<'parent> = &'parent AudioSession;
-
-    fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        placement: DrawPlacement,
-        readings: Self::FromParent<'node>,
-        _audio_session: Self::ParentState<'node>,
-    ) -> Element<'node, CaptureMessage> {
-        match placement {
-            DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| capture_icon(config))
-                    .toggles(self.state.toggles(config, [])),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => {
-                let pinned_headline = (self.state.pin == PinState::Pinned
-                    && self.presence() == Presence::Listed)
-                    .then(|| {
-                        PanelItem::new(capture_icon(config))
-                            .value(
-                                Row::with_children(self.apps.iter().map(|app| {
-                                    media_glyphs(config, &readings.process_captures(app.process))
-                                }))
-                                .spacing(config.theme.spacing.item_gap)
-                                .align_y(Alignment::Center)
-                                .into(),
-                            )
-                            .group_view(&self.state, config)
-                    });
-                Row::with_children(pinned_headline.into_iter().chain(self.placed_apps(
-                    config,
-                    clock,
-                    placement,
-                    RowSelection::Pinned,
-                    readings,
-                    |_app_state, element| element,
-                )))
-                .align_y(Alignment::Center)
-                .into()
+    ) -> CardOffer {
+        match self.indicators.named_card(row, readings, config, clock) {
+            CardOffer::Card(indicator_card) => CardOffer::Card(indicator_card),
+            CardOffer::NoCard => {
+                CardOffer::Card(NodeGestures::<CaptureMessage>::default().hover_card([]))
             }
-            DrawPlacement::Handle(_) => capture_icon(config),
         }
     }
 
-    fn gestures<'node>(
-        &'node self,
-        _config: &'node Config,
-        _readings: Self::FromParent<'node>,
-    ) -> NodeGestures<'node, CaptureMessage> {
-        NodeGestures::default()
-    }
-
-    fn update(
+    pub fn update(
         &mut self,
         message: CaptureMessage,
-        config: &Config,
-        clock: Clock,
-        audio_session: Self::ParentState<'_>,
+        audio_session: &AudioSession,
     ) -> NodeAction<CaptureMessage> {
         match message {
-            CaptureMessage::App(process, CapturingAppMessage::FocusWindow) => {
-                NodeAction::Shell(ShellRequest::FocusAppWindow(AppWindowFocus {
-                    owner: WindowOwner::Process(process),
-                    unmatched: CaptureMessage::App(process, CapturingAppMessage::WindowNotFound),
-                }))
-            }
-            CaptureMessage::App(process, CapturingAppMessage::WindowNotFound) => {
+            CaptureMessage::WindowNotFound(process) => {
                 tracing::debug!(process = %process, "capture: capturing app has no window");
                 NodeAction::None
             }
-            CaptureMessage::App(process, CapturingAppMessage::ToggleRecordingMute) => {
-                audio_session.toggle_mute(LevelTarget::AppRecording(process));
-                NodeAction::None
-            }
-            CaptureMessage::App(process, message) => {
-                let Some(app) = self.apps.iter_mut().find(|app| app.process == process) else {
-                    return NodeAction::None;
-                };
-                app.update(message, config, clock, &self.state)
-                    .map(app_message(process))
-            }
-            CaptureMessage::State(
-                message
-                @ (NodeStateMessage::Restore(_) | NodeStateMessage::BusConnectionChanged(_)),
-            ) => {
-                self.stored.update(&message);
-                let restored = self.state.update(message.clone());
-                NodeAction::Batch(vec![
-                    restored,
-                    self.forward_to_apps(&message, config, clock),
-                ])
-            }
+            CaptureMessage::Indicator(KeyedChildEvent { key, event }) => match event {
+                ChildEvent::Node(CapturingAppMessage::FocusWindow) => {
+                    NodeAction::Shell(ShellRequest::FocusAppWindow(AppWindowFocus {
+                        owner: WindowOwner::Process(key.process),
+                        unmatched: CaptureMessage::WindowNotFound(key.process),
+                    }))
+                }
+                ChildEvent::Node(CapturingAppMessage::ToggleRecordingMute) => {
+                    audio_session.toggle_mute(LevelTarget::AppRecording(key.process));
+                    NodeAction::None
+                }
+                ChildEvent::State(message) => {
+                    self.indicators
+                        .child_state_changed(key, message, &self.state)
+                }
+            },
             CaptureMessage::State(message) => {
-                let changed = self.state.update(message);
-                NodeAction::Batch(vec![
-                    changed,
-                    self.forward_to_apps(&NodeStateMessage::GroupChanged, config, clock),
-                ])
+                self.indicators.state_changed(message, &mut self.state)
             }
         }
-    }
-
-    fn subscription(
-        &self,
-        _config: &Config,
-        _audio_session: Self::ParentState<'_>,
-    ) -> Subscription<CaptureMessage> {
-        Subscription::none()
     }
 }

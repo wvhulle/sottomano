@@ -1,7 +1,6 @@
 use sottomano_panel_nodes::group_indicators::node_tree::BusLink;
 use sottomano_surfaces::{
     background_runtime::background_work::{SourceDelivery, source_subscription},
-    hover_cards::hover_card_body::shown_hover_card::HoverCard,
     menu_handles::node_key::NodeKey,
 };
 use sottomano_system_readings::{
@@ -12,13 +11,18 @@ use sottomano_system_readings::{
 mod lyrics;
 mod player_commands;
 mod player_group;
-mod player_group_node;
+mod player_readings;
+mod player_updates;
 mod seek_position;
 mod session_buttons;
 mod track;
 mod transport;
 
-use std::collections::BTreeMap;
+use std::{
+    collections::BTreeMap,
+    fmt::{self, Display, Formatter},
+    ops::Index,
+};
 
 use corredo::popovers::MenuRowLayout;
 use iced::{
@@ -26,12 +30,13 @@ use iced::{
     widget::{Column, Row},
 };
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, PanelNode, Presence, RestoredStates,
+    CardOffer, CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, Presence, RestoredStates,
+    panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     hover_cards::latest_source_value::LatestSourceValue,
-    indicator_group_key::{IndicatorGroupKey, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
 };
 use sottomano_system_readings::{
     desktop_windows_apps::desktop_entries::DesktopEntries,
@@ -42,7 +47,7 @@ use sottomano_system_readings::{
 use sottomano_toml_config::Config;
 
 use self::player_group::player_identity;
-pub use self::player_group::{PlayerGroup, PlayerMessage};
+pub use self::player_group::{PlayerGroup, PlayerIndicatorMessage, PlayerInput, PlayerMessage};
 
 #[derive(Default)]
 pub struct MediaPlayers {
@@ -78,12 +83,12 @@ impl MediaPlayers {
         let titled_identities = self
             .players
             .values()
-            .filter_map(|player| player.media.get())
+            .filter_map(|player| player.readings.media.get())
             .filter(|media| matches!(media.title, TrackTitle::Titled(_)))
             .map(|media| media.identity.clone());
         let mut numbered_names = NodeName::numbered_namesakes(titled_identities).into_iter();
         self.players.iter_mut().for_each(|(bus, player)| {
-            player.name = match player.media.get() {
+            player.name = match player.readings.media.get() {
                 Some(Media {
                     title: TrackTitle::Titled(_),
                     ..
@@ -99,7 +104,6 @@ impl MediaPlayers {
         &mut self,
         bus: String,
         delivery: Box<SourceDelivery<MediaSource>>,
-        config: &Config,
         clock: Clock,
     ) -> NodeAction<MediaPlayersMessage> {
         if !self.listed_player_owners().any(|owner| owner.bus == bus) {
@@ -118,13 +122,11 @@ impl MediaPlayers {
         let restored = match &self.stored {
             RestoredStates::Restored(stored) => player.update(
                 PlayerMessage::State(NodeStateMessage::Restore(stored.clone())),
-                config,
                 clock,
-                (),
             ),
             RestoredStates::Unrestored => NodeAction::None,
         };
-        let sampled = player.update(PlayerMessage::Sampled(delivery), config, clock, ());
+        let sampled = player.update(PlayerMessage::Sampled(delivery), clock);
         self.players.insert(bus.clone(), player);
         NodeAction::Batch(vec![restored, sampled]).map(instance_message(bus))
     }
@@ -145,14 +147,13 @@ impl MediaPlayers {
                 CascadeGroup::with_rows_when_open(
                     player.state.key.clone(),
                     player.view(
+                        desktop_entries,
                         config,
                         clock,
                         DrawPlacement::GroupRow(layout),
-                        player.header_input(clock, desktop_entries),
-                        (),
                     ),
                     open_submenus,
-                    || player.rows_view(config, clock, desktop_entries, layout),
+                    || player.rows_view(desktop_entries, config, clock, layout),
                 )
                 .map(instance_message(bus.clone()))
             })
@@ -167,30 +168,52 @@ impl MediaPlayers {
         config: &Config,
         clock: Clock,
         desktop_entries: &DesktopEntries,
-    ) -> Option<HoverCard> {
+    ) -> CardOffer {
         match self
             .players
             .values()
             .find(|player| player.state.key == *group_key)
         {
-            Some(player) => player.card(row, config, clock, desktop_entries),
-            None => None,
+            Some(player) => player.card(desktop_entries, row, config, clock),
+            None => CardOffer::NoCard,
         }
     }
 }
 
-impl PanelNode for MediaPlayers {
-    type Message = MediaPlayersMessage;
-    type FromParent<'parent> = &'parent DesktopEntries;
-    type ParentState<'parent> = ();
+impl Index<String> for MediaPlayers {
+    type Output = PlayerGroup;
 
-    fn view<'node>(
+    fn index(&self, bus: String) -> &Self::Output {
+        &self.players[&bus]
+    }
+}
+
+impl Display for MediaPlayers {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(IndicatorGroupFamily::Media.title())
+    }
+}
+
+impl PanelNode for MediaPlayers {
+    type ChildKey = String;
+    type Child = PlayerGroup;
+    type ChildMessage = PlayerMessage;
+    type ChildInput<'parent> = &'parent DesktopEntries;
+    type Message = MediaPlayersMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = String> {
+        self.players.keys().cloned()
+    }
+}
+
+impl MediaPlayers {
+    #[must_use]
+    pub fn view<'node>(
         &'node self,
+        desktop_entries: &'node DesktopEntries,
         config: &'node Config,
         clock: Clock,
         placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
     ) -> Element<'node, MediaPlayersMessage> {
         let place = placement;
         let player_views = self
@@ -205,13 +228,7 @@ impl PanelNode for MediaPlayers {
                     | DrawPlacement::Handle(_) => place,
                 };
                 player
-                    .view(
-                        config,
-                        clock,
-                        player_place,
-                        player.header_input(clock, from_parent),
-                        (),
-                    )
+                    .view(desktop_entries, config, clock, player_place)
                     .map(instance_message(bus.clone()))
             });
         match place {
@@ -224,12 +241,10 @@ impl PanelNode for MediaPlayers {
         }
     }
 
-    fn update(
+    pub fn update(
         &mut self,
         message: MediaPlayersMessage,
-        config: &Config,
         clock: Clock,
-        _parent_state: Self::ParentState<'_>,
     ) -> NodeAction<MediaPlayersMessage> {
         let action = match message {
             MediaPlayersMessage::Discovered(delivery) => {
@@ -242,12 +257,10 @@ impl PanelNode for MediaPlayers {
                 NodeAction::None
             }
             MediaPlayersMessage::Instance(bus, message) => match self.players.get_mut(&bus) {
-                Some(player) => player
-                    .update(message, config, clock, ())
-                    .map(instance_message(bus)),
+                Some(player) => player.update(message, clock).map(instance_message(bus)),
                 None => match message {
                     PlayerMessage::Sampled(delivery) => {
-                        self.discovered_player(bus, delivery, config, clock)
+                        self.discovered_player(bus, delivery, clock)
                     }
                     _ => NodeAction::None,
                 },
@@ -263,7 +276,7 @@ impl PanelNode for MediaPlayers {
                         .iter_mut()
                         .map(|(bus, player)| {
                             player
-                                .update(PlayerMessage::State(restore.clone()), config, clock, ())
+                                .update(PlayerMessage::State(restore.clone()), clock)
                                 .map(instance_message(bus.clone()))
                         })
                         .collect(),
@@ -274,11 +287,7 @@ impl PanelNode for MediaPlayers {
         action
     }
 
-    fn subscription(
-        &self,
-        config: &Config,
-        _parent_state: Self::ParentState<'_>,
-    ) -> Subscription<MediaPlayersMessage> {
+    pub fn subscription(&self, config: &Config) -> Subscription<MediaPlayersMessage> {
         let player_samples = self.listed_player_owners().map(|owner| {
             self.session_bus
                 .subscription(|bus| {
@@ -297,7 +306,7 @@ impl PanelNode for MediaPlayers {
         });
         let instance_feeds = self.players.iter().map(|(bus, player)| {
             player
-                .subscription(config, ())
+                .subscription(config)
                 .with(bus.clone())
                 .map(|(bus, message)| MediaPlayersMessage::Instance(bus, message))
         });

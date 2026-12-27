@@ -1,15 +1,22 @@
-use std::borrow::Cow;
+use std::{
+    collections::BTreeMap,
+    convert::Infallible,
+    fmt::{self, Display, Formatter},
+    ops::Index,
+};
 
 use corredo::{
-    popovers::{MenuRow, MenuRowContent},
-    press_actions::MouseGesture,
+    popovers::ControlledValue,
+    press_actions::{MouseGesture, PressAction},
     theming::text_color,
     value_controls::{RadioMark, SwitchResponse, TogglePosition, radio_mark},
 };
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, MissingCause,
-    NodeAction, NodeGesture, NodeGestures, NodeStateMessage, PanelItem, PanelNode,
+    GestureResponse, IndicatorNode, IndicatorState, MissingCause, NodeGestures, PressStates,
+    SectionNode,
+    panel_node::PanelNode,
+    press_states::{PressNode, PressOffer},
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -18,35 +25,24 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{SectionBody, dictionary_table, shown_hover_card::HoverCard},
-        latest_source_value::LatestSourceValue,
+        hover_card_body::{SectionBody, dictionary_table},
         value_cells::LabeledValue,
     },
-    indicator_group_key::NodeName,
-    shell_theme::{engaged_looks::status_glyph, menu_row_metrics::menu_metrics},
+    indicator_keys::audio_indicators::AudioDeviceKey,
+    shell_theme::engaged_looks::status_glyph,
 };
-use sottomano_system_readings::media_playback_audio::pipewire_audio::{
-    AudioGraphSource, AudioNodeName, DefaultStanding, DeviceFlow,
+use sottomano_system_readings::{
+    Source,
+    media_playback_audio::pipewire_audio::{AudioGraphSource, DefaultStanding, DeviceFlow},
 };
 use sottomano_toml_config::Config;
 
-pub struct AudioDevice {
-    pub node_name: AudioNodeName,
-    pub flow: DeviceFlow,
-    pub name: NodeName,
-    pub state: IndicatorState,
-}
+use super::{AudioGroup, AudioIndicatorMessage, AudioInput, AudioReading};
 
-#[derive(Debug, Clone)]
-pub enum AudioDeviceMessage {
-    MakeDefault,
-    State(NodeStateMessage),
-}
-
-impl From<NodeStateMessage> for AudioDeviceMessage {
-    fn from(message: NodeStateMessage) -> Self {
-        AudioDeviceMessage::State(message)
-    }
+#[derive(Clone, Copy)]
+enum DevicePlacement {
+    MenuRow,
+    Panel,
 }
 
 const fn flow_label(flow: DeviceFlow) -> &'static str {
@@ -64,22 +60,87 @@ const fn standing_label(standing: DefaultStanding) -> &'static str {
     }
 }
 
+pub struct AudioDevice {
+    pub device: AudioDeviceKey,
+    pub flow: DeviceFlow,
+    pub sections: BTreeMap<AudioDeviceSection, SectionNode<AudioDevice>>,
+    pub press_states: PressStates<AudioDevice, ()>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum AudioDeviceSection {
+    Device,
+}
+
 impl AudioDevice {
-    fn standing(&self, audio: &LatestSourceValue<AudioGraphSource>) -> Option<DefaultStanding> {
+    #[must_use]
+    pub fn new(device: AudioDeviceKey, flow: DeviceFlow) -> Self {
+        Self {
+            device,
+            flow,
+            sections: BTreeMap::from([(
+                AudioDeviceSection::Device,
+                SectionNode::<AudioDevice>::listed(
+                    AudioGraphSource::NAME,
+                    |node, input, _config, _clock| {
+                        input.graph.section(|_graph| {
+                            let standing_cell = node.standing(input.graph).map(|standing| {
+                                LabeledValue::new("State", standing_label(standing))
+                            });
+                            SectionBody::from(dictionary_table(
+                                [
+                                    LabeledValue::new("Direction", flow_label(node.flow)),
+                                    LabeledValue::new("Node", node.device.node_name.to_string()),
+                                ]
+                                .into_iter()
+                                .chain(standing_cell),
+                            ))
+                        })
+                    },
+                ),
+            )]),
+            press_states: PressStates {
+                current: |node, input| match node.standing(input.graph) {
+                    Some(DefaultStanding::Selectable) => PressOffer::Offered(()),
+                    Some(DefaultStanding::Default | DefaultStanding::Unplugged) | None => {
+                        PressOffer::Unoffered
+                    }
+                },
+                presses: BTreeMap::from([(
+                    (),
+                    vec![PressNode {
+                        gesture: MouseGesture::LeftClick,
+                        does: match flow {
+                            DeviceFlow::Output => "make it the default output",
+                            DeviceFlow::Input => "make it the default input",
+                        },
+                        respond: |node: &AudioDevice, (), _input, _config| {
+                            GestureResponse::Sends(AudioIndicatorMessage::MakeDefault {
+                                flow: node.flow,
+                                node_name: node.device.node_name.clone(),
+                            })
+                        },
+                    }],
+                )]),
+            },
+        }
+    }
+
+    fn standing(&self, audio: &AudioReading) -> Option<DefaultStanding> {
         audio
             .get()?
             .default_candidates()
             .into_iter()
-            .find(|candidate| candidate.node_name == self.node_name)
+            .find(|candidate| candidate.node_name == self.device.node_name)
             .map(|candidate| candidate.standing)
     }
 
     fn icon_view<'node>(
         &self,
         config: &Config,
-        audio: &LatestSourceValue<AudioGraphSource>,
-        placement: DrawPlacement,
-    ) -> Element<'node, AudioDeviceMessage> {
+        audio: &AudioReading,
+        placement: DevicePlacement,
+    ) -> Element<'node, AudioIndicatorMessage> {
         let glyph = IconGlyph::from(match self.flow {
             DeviceFlow::Output => Phosphor::SpeakerHigh(Weight::Regular),
             DeviceFlow::Input => Phosphor::Microphone(Weight::Regular),
@@ -89,20 +150,14 @@ impl AudioDevice {
         match self.standing(audio) {
             Some(DefaultStanding::Default) => glyph.view(size, text_color),
             Some(DefaultStanding::Selectable) => match placement {
-                DrawPlacement::IndicatorRow(_) | DrawPlacement::GroupRow(_) => {
-                    glyph.view(size, text_color)
-                }
-                DrawPlacement::PanelItem | DrawPlacement::Handle(_) => unselected,
+                DevicePlacement::MenuRow => glyph.view(size, text_color),
+                DevicePlacement::Panel => unselected,
             },
             Some(DefaultStanding::Unplugged) | None => unselected,
         }
     }
 
-    fn radio_view(
-        &self,
-        config: &Config,
-        audio: &LatestSourceValue<AudioGraphSource>,
-    ) -> RadioMark {
+    fn radio_view(&self, config: &Config, audio: &AudioReading) -> RadioMark {
         let radio = |toggle_position, response| {
             radio_mark(
                 toggle_position,
@@ -123,97 +178,71 @@ impl AudioDevice {
     }
 }
 
-impl PanelNode for AudioDevice {
-    type Message = AudioDeviceMessage;
-    type FromParent<'parent> = &'parent LatestSourceValue<AudioGraphSource>;
-    type ParentState<'parent> = &'parent GroupState;
+impl Display for AudioDevice {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(&self.device.device_label)
+    }
+}
 
-    fn view<'node>(
+impl Index<AudioDeviceSection> for AudioDevice {
+    type Output = SectionNode<AudioDevice>;
+
+    fn index(&self, section: AudioDeviceSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for AudioDevice {
+    type ChildKey = AudioDeviceSection;
+    type Child = SectionNode<AudioDevice>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = AudioInput<'parent>;
+    type Message = AudioIndicatorMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = AudioDeviceSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<AudioGroup> for AudioDevice {
+    fn icon<'node>(
         &'node self,
+        input: AudioInput<'node>,
+        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
-        placement: DrawPlacement,
-        audio: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, AudioDeviceMessage> {
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => self
-                .gestures(config, audio)
-                .menu_row(MenuRow::new(
-                    MenuRowContent::new(self.name.to_string())
-                        .icon(move |_engagement| self.icon_view(config, audio, placement))
-                        .value(self.radio_view(config, audio))
-                        .toggles(self.state.toggles(config)),
-                ))
-                .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config, audio, placement))
-                .pressed_by(self.gestures(config, audio))
-                .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => self.icon_view(config, audio, placement),
-        }
+    ) -> Element<'node, AudioIndicatorMessage> {
+        self.icon_view(config, input.graph, DevicePlacement::MenuRow)
+    }
+    fn value<'node>(
+        &'node self,
+        input: AudioInput<'node>,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> ControlledValue<'node, AudioIndicatorMessage> {
+        ControlledValue::Uncontrolled(self.radio_view(config, input.graph).into())
+    }
+
+    fn pinned_view<'node>(
+        &'node self,
+        input: AudioInput<'node>,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> Element<'node, AudioIndicatorMessage> {
+        self.icon_view(config, input.graph, DevicePlacement::Panel)
     }
 
     fn gestures<'node>(
         &'node self,
-        _config: &'node Config,
-        audio: Self::FromParent<'node>,
-    ) -> NodeGestures<'node, AudioDeviceMessage> {
-        match self.standing(audio) {
-            Some(DefaultStanding::Selectable) => NodeGestures {
-                gestures: vec![NodeGesture {
-                    gesture: MouseGesture::LeftClick,
-                    does: Cow::Borrowed(match self.flow {
-                        DeviceFlow::Output => "make it the default output",
-                        DeviceFlow::Input => "make it the default input",
-                    }),
-                    response: GestureResponse::Sends(AudioDeviceMessage::MakeDefault),
-                }],
-            },
-            Some(DefaultStanding::Default | DefaultStanding::Unplugged) | None => {
-                NodeGestures::default()
-            }
-        }
-    }
-
-    fn update(
-        &mut self,
-        message: AudioDeviceMessage,
-        _config: &Config,
-        _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<AudioDeviceMessage> {
-        match message {
-            AudioDeviceMessage::State(message) => self.state.update(message, parent_state),
-            AudioDeviceMessage::MakeDefault => NodeAction::None,
-        }
-    }
-}
-
-impl CardedNode for AudioDevice {
-    fn name(&self) -> NodeName {
-        self.name.clone()
-    }
-
-    fn hover_card<'node>(
-        &'node self,
+        input: AudioInput<'node>,
         config: &'node Config,
-        _clock: Clock,
-        audio: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        self.gestures(config, audio)
-            .hover_card([audio.section(|_graph| {
-                let standing_cell = self
-                    .standing(audio)
-                    .map(|standing| LabeledValue::new("State", standing_label(standing)));
-                SectionBody::from(dictionary_table(
-                    [
-                        LabeledValue::new("Direction", flow_label(self.flow)),
-                        LabeledValue::new("Node", self.node_name.to_string()),
-                    ]
-                    .into_iter()
-                    .chain(standing_cell),
-                ))
-            })])
+    ) -> NodeGestures<'node, AudioIndicatorMessage> {
+        self.press_states.offered(self, input, config)
+    }
+
+    fn press_actions(&self) -> Vec<PressAction> {
+        self.press_states.press_actions()
     }
 }

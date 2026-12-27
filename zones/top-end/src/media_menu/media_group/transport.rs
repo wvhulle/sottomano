@@ -1,10 +1,17 @@
-use std::borrow::Cow;
+use std::{
+    collections::BTreeMap,
+    convert::Infallible,
+    fmt::{self, Display, Formatter},
+    ops::Index,
+};
 
-use corredo::popovers::{MenuRow, MenuRowContent};
+use corredo::press_actions::{MouseGesture, PressAction};
 use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction,
-    NodeGesture, NodeGestures, NodeStateMessage, PanelItem, PanelNode, Presence,
+    GestureResponse, IndicatorNode, IndicatorState, NodeGestures, Presence, PressStates,
+    SectionNode,
+    panel_node::PanelNode,
+    press_states::{PressNode, PressOffer},
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -12,18 +19,15 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::{MouseGesture, hover_card_body::shown_hover_card::HoverCard},
-    indicator_group_key::NodeName,
-    shell_theme::{
-        engaged_looks::status_glyph, menu_row_metrics::menu_metrics, status_look::StatusLook,
-    },
+    indicator_keys::player_indicators::PlayerIndicatorKey,
+    shell_theme::{engaged_looks::status_glyph, status_look::StatusLook},
 };
 use sottomano_system_readings::media_playback_audio::mpris_players::{
     Command, CommandOffer, LoopMode, Media, PlayerSetting, QueueOrder, Status,
 };
 use sottomano_toml_config::Config;
 
-use crate::media_menu::media_group::player_group::PlayerRowFromParent;
+use super::player_group::{PlayerGroup, PlayerIndicatorMessage, PlayerInput};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TransportKind {
@@ -34,235 +38,272 @@ pub enum TransportKind {
     Loop,
 }
 
-impl TransportKind {
-    pub const fn name(self) -> &'static str {
-        match self {
-            Self::Shuffle => "Shuffle",
-            Self::Previous => "Previous track",
-            Self::PlayOrPause => "Play or pause",
-            Self::Next => "Next track",
-            Self::Loop => "Loop",
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum TransportPress {
+    ShuffleQueue,
+    PlayInOrder,
+    PreviousTrack,
+    Play,
+    Pause,
+    NextTrack,
+    LoopPlaylist,
+    LoopTrack,
+    StopLooping,
+}
+
+struct TransportFace {
+    glyph: Phosphor,
+    look: StatusLook,
+}
+
+impl From<TransportKind> for PlayerIndicatorKey {
+    fn from(kind: TransportKind) -> Self {
+        match kind {
+            TransportKind::Shuffle => PlayerIndicatorKey::Shuffle,
+            TransportKind::Previous => PlayerIndicatorKey::PreviousTrack,
+            TransportKind::PlayOrPause => PlayerIndicatorKey::PlayOrPause,
+            TransportKind::Next => PlayerIndicatorKey::NextTrack,
+            TransportKind::Loop => PlayerIndicatorKey::Loop,
         }
     }
 }
 
-struct TransportButton {
-    glyph: Phosphor,
-    look: StatusLook,
-    does: &'static str,
-    command: Command,
-}
+impl TransportKind {
+    fn presses(self) -> &'static [TransportPress] {
+        match self {
+            TransportKind::Shuffle => &[TransportPress::ShuffleQueue, TransportPress::PlayInOrder],
+            TransportKind::Previous => &[TransportPress::PreviousTrack],
+            TransportKind::PlayOrPause => &[TransportPress::Play, TransportPress::Pause],
+            TransportKind::Next => &[TransportPress::NextTrack],
+            TransportKind::Loop => &[
+                TransportPress::LoopPlaylist,
+                TransportPress::LoopTrack,
+                TransportPress::StopLooping,
+            ],
+        }
+    }
 
-fn shuffle_button(media: &Media) -> Option<TransportButton> {
-    let PlayerSetting::Controllable(queue_order) = media.queue_order else {
-        return None;
-    };
-    let look = StatusLook::from(queue_order);
-    Some(TransportButton {
-        glyph: Phosphor::Shuffle(look.activity.weight()),
-        look,
-        does: match queue_order {
-            QueueOrder::Shuffled => "play in order",
-            QueueOrder::InOrder => "shuffle the queue",
-        },
-        command: Command::SetQueueOrder(queue_order.flipped()),
-    })
-}
-
-fn offered_button(
-    offer: CommandOffer,
-    glyph: Phosphor,
-    does: &'static str,
-    command: Command,
-) -> Option<TransportButton> {
-    (offer == CommandOffer::Offered).then_some(TransportButton {
-        glyph,
-        look: StatusLook::default(),
-        does,
-        command,
-    })
-}
-
-fn play_or_pause_button(media: &Media) -> Option<TransportButton> {
-    match media.status {
-        Status::Playing => offered_button(
-            media.capabilities.pause,
-            Phosphor::PauseCircle(Weight::Fill),
-            "pause",
-            Command::Pause,
-        ),
-        Status::Paused | Status::Stopped => offered_button(
-            media.capabilities.play,
-            Phosphor::PlayCircle(Weight::Fill),
-            "play",
-            Command::Play,
-        ),
+    fn offered_press(self, media: &Media) -> PressOffer<TransportPress> {
+        let offered = |offer, press| match offer {
+            CommandOffer::Offered => PressOffer::Offered(press),
+            CommandOffer::NotOffered => PressOffer::Unoffered,
+        };
+        match self {
+            TransportKind::Shuffle => match media.queue_order {
+                PlayerSetting::Controllable(QueueOrder::InOrder) => {
+                    PressOffer::Offered(TransportPress::ShuffleQueue)
+                }
+                PlayerSetting::Controllable(QueueOrder::Shuffled) => {
+                    PressOffer::Offered(TransportPress::PlayInOrder)
+                }
+                PlayerSetting::Uncontrollable => PressOffer::Unoffered,
+            },
+            TransportKind::Previous => offered(
+                media.capabilities.go_previous,
+                TransportPress::PreviousTrack,
+            ),
+            TransportKind::PlayOrPause => match media.status {
+                Status::Playing => offered(media.capabilities.pause, TransportPress::Pause),
+                Status::Paused | Status::Stopped => {
+                    offered(media.capabilities.play, TransportPress::Play)
+                }
+            },
+            TransportKind::Next => offered(media.capabilities.go_next, TransportPress::NextTrack),
+            TransportKind::Loop => match media.loop_mode {
+                PlayerSetting::Controllable(LoopMode::Off) => {
+                    PressOffer::Offered(TransportPress::LoopPlaylist)
+                }
+                PlayerSetting::Controllable(LoopMode::Playlist) => {
+                    PressOffer::Offered(TransportPress::LoopTrack)
+                }
+                PlayerSetting::Controllable(LoopMode::Track) => {
+                    PressOffer::Offered(TransportPress::StopLooping)
+                }
+                PlayerSetting::Uncontrollable => PressOffer::Unoffered,
+            },
+        }
     }
 }
 
-fn loop_button(media: &Media) -> Option<TransportButton> {
-    let PlayerSetting::Controllable(mode) = media.loop_mode else {
-        return None;
-    };
-    let look = StatusLook::from(mode);
-    Some(TransportButton {
-        glyph: match mode {
-            LoopMode::Off | LoopMode::Playlist => Phosphor::Repeat(look.activity.weight()),
-            LoopMode::Track => Phosphor::RepeatOnce(look.activity.weight()),
-        },
-        look,
-        does: match mode.cycled() {
-            LoopMode::Off => "stop looping",
-            LoopMode::Playlist => "loop the playlist",
-            LoopMode::Track => "loop this track",
-        },
-        command: Command::SetLoopMode(mode.cycled()),
-    })
-}
+impl TransportPress {
+    const fn does(self) -> &'static str {
+        match self {
+            TransportPress::ShuffleQueue => "shuffle the queue",
+            TransportPress::PlayInOrder => "play in order",
+            TransportPress::PreviousTrack => "go to the previous track",
+            TransportPress::Play => "play",
+            TransportPress::Pause => "pause",
+            TransportPress::NextTrack => "skip to the next track",
+            TransportPress::LoopPlaylist => "loop the playlist",
+            TransportPress::LoopTrack => "loop this track",
+            TransportPress::StopLooping => "stop looping",
+        }
+    }
 
-fn transport_button(kind: TransportKind, media: &Media) -> Option<TransportButton> {
-    match kind {
-        TransportKind::Shuffle => shuffle_button(media),
-        TransportKind::Previous => offered_button(
-            media.capabilities.go_previous,
-            Phosphor::SkipBack(Weight::Fill),
-            "go to the previous track",
-            Command::Previous,
-        ),
-        TransportKind::PlayOrPause => play_or_pause_button(media),
-        TransportKind::Next => offered_button(
-            media.capabilities.go_next,
-            Phosphor::SkipForward(Weight::Fill),
-            "skip to the next track",
-            Command::Next,
-        ),
-        TransportKind::Loop => loop_button(media),
+    const fn command(self) -> Command {
+        match self {
+            TransportPress::ShuffleQueue => Command::SetQueueOrder(QueueOrder::Shuffled),
+            TransportPress::PlayInOrder => Command::SetQueueOrder(QueueOrder::InOrder),
+            TransportPress::PreviousTrack => Command::Previous,
+            TransportPress::Play => Command::Play,
+            TransportPress::Pause => Command::Pause,
+            TransportPress::NextTrack => Command::Next,
+            TransportPress::LoopPlaylist => Command::SetLoopMode(LoopMode::Playlist),
+            TransportPress::LoopTrack => Command::SetLoopMode(LoopMode::Track),
+            TransportPress::StopLooping => Command::SetLoopMode(LoopMode::Off),
+        }
+    }
+
+    fn face(self) -> TransportFace {
+        let plain = |glyph| TransportFace {
+            glyph,
+            look: StatusLook::default(),
+        };
+        let queue = |queue_order| {
+            let look = StatusLook::from(queue_order);
+            TransportFace {
+                glyph: Phosphor::Shuffle(look.activity.weight()),
+                look,
+            }
+        };
+        let repeat = |loop_mode| {
+            let look = StatusLook::from(loop_mode);
+            TransportFace {
+                glyph: Phosphor::Repeat(look.activity.weight()),
+                look,
+            }
+        };
+        match self {
+            TransportPress::ShuffleQueue => queue(QueueOrder::InOrder),
+            TransportPress::PlayInOrder => queue(QueueOrder::Shuffled),
+            TransportPress::PreviousTrack => plain(Phosphor::SkipBack(Weight::Fill)),
+            TransportPress::Play => plain(Phosphor::PlayCircle(Weight::Fill)),
+            TransportPress::Pause => plain(Phosphor::PauseCircle(Weight::Fill)),
+            TransportPress::NextTrack => plain(Phosphor::SkipForward(Weight::Fill)),
+            TransportPress::LoopPlaylist => repeat(LoopMode::Off),
+            TransportPress::LoopTrack => repeat(LoopMode::Playlist),
+            TransportPress::StopLooping => {
+                let look = StatusLook::from(LoopMode::Track);
+                TransportFace {
+                    glyph: Phosphor::RepeatOnce(look.activity.weight()),
+                    look,
+                }
+            }
+        }
     }
 }
 
 pub struct TransportControl {
     pub kind: TransportKind,
-    pub state: IndicatorState,
+    pub sections: BTreeMap<TransportSection, SectionNode<TransportControl>>,
+    pub press_states: PressStates<TransportControl, TransportPress>,
 }
 
-#[derive(Debug, Clone)]
-pub enum TransportMessage {
-    Pressed(Command),
-    State(NodeStateMessage),
-}
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum TransportSection {}
 
-impl From<NodeStateMessage> for TransportMessage {
-    fn from(message: NodeStateMessage) -> Self {
-        TransportMessage::State(message)
+impl From<TransportKind> for TransportControl {
+    fn from(kind: TransportKind) -> Self {
+        Self {
+            kind,
+            sections: BTreeMap::new(),
+            press_states: PressStates {
+                current: |node, input| node.offered_press(input),
+                presses: kind
+                    .presses()
+                    .iter()
+                    .map(|press| {
+                        let transport_press = PressNode {
+                            gesture: MouseGesture::LeftClick,
+                            does: press.does(),
+                            respond: |_node: &TransportControl,
+                                      press: TransportPress,
+                                      _input,
+                                      _config| {
+                                GestureResponse::Sends(PlayerIndicatorMessage::Command(
+                                    press.command(),
+                                ))
+                            },
+                        };
+                        (*press, vec![transport_press])
+                    })
+                    .collect(),
+            },
+        }
     }
 }
 
 impl TransportControl {
-    pub fn presence(&self, media: &Media) -> Presence {
-        match transport_button(self.kind, media) {
-            Some(_) => Presence::Listed,
-            None => Presence::Unlisted,
+    fn offered_press(&self, input: PlayerInput<'_>) -> PressOffer<TransportPress> {
+        match input.readings.media.get() {
+            Some(media) => self.kind.offered_press(media),
+            None => PressOffer::Unoffered,
         }
     }
+}
 
-    fn icon_view<'node>(
-        &self,
-        config: &Config,
-        input: PlayerRowFromParent<'_>,
-    ) -> Element<'node, TransportMessage> {
-        let Some(button) = input
-            .media
-            .get()
-            .and_then(|media| transport_button(self.kind, media))
-        else {
-            return Space::new().into();
-        };
-        status_glyph(
-            IconGlyph::from(button.glyph),
-            button.look,
-            config.theme.font.icon_size_px,
-        )
+impl Display for TransportControl {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        PlayerIndicatorKey::from(self.kind).fmt(formatter)
+    }
+}
+
+impl Index<TransportSection> for TransportControl {
+    type Output = SectionNode<TransportControl>;
+
+    fn index(&self, section: TransportSection) -> &Self::Output {
+        &self.sections[&section]
     }
 }
 
 impl PanelNode for TransportControl {
-    type Message = TransportMessage;
-    type FromParent<'parent> = PlayerRowFromParent<'parent>;
-    type ParentState<'parent> = &'parent GroupState;
+    type ChildKey = TransportSection;
+    type Child = SectionNode<TransportControl>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = PlayerInput<'parent>;
+    type Message = PlayerIndicatorMessage;
 
-    fn view<'node>(
+    fn child_keys(&self) -> impl Iterator<Item = TransportSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<PlayerGroup> for TransportControl {
+    fn presence(&self, input: PlayerInput<'_>) -> Presence {
+        match self.offered_press(input) {
+            PressOffer::Offered(_) => Presence::Listed,
+            PressOffer::Unoffered => Presence::Unlisted,
+        }
+    }
+    fn icon<'node>(
         &'node self,
+        input: PlayerInput<'node>,
+        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, TransportMessage> {
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => self
-                .gestures(config, from_parent)
-                .menu_row(MenuRow::new(
-                    MenuRowContent::new(self.name().to_string())
-                        .glyph(self.icon_view(config, from_parent))
-                        .toggles(self.state.toggles(config)),
-                ))
-                .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config, from_parent))
-                .pressed_by(self.gestures(config, from_parent))
-                .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => self
-                .gestures(config, from_parent)
-                .panel_item(self.icon_view(config, from_parent)),
+    ) -> Element<'node, PlayerIndicatorMessage> {
+        match self.offered_press(input) {
+            PressOffer::Offered(press) => {
+                let face = press.face();
+                status_glyph(
+                    IconGlyph::from(face.glyph),
+                    face.look,
+                    config.theme.font.icon_size_px,
+                )
+            }
+            PressOffer::Unoffered => Space::new().into(),
         }
     }
 
     fn gestures<'node>(
         &'node self,
-        _config: &'node Config,
-        from_parent: Self::FromParent<'node>,
-    ) -> NodeGestures<'node, TransportMessage> {
-        let Some(button) = from_parent
-            .media
-            .get()
-            .and_then(|media| transport_button(self.kind, media))
-        else {
-            return NodeGestures::default();
-        };
-        NodeGestures {
-            gestures: vec![NodeGesture {
-                gesture: MouseGesture::LeftClick,
-                does: Cow::Borrowed(button.does),
-                response: GestureResponse::Sends(TransportMessage::Pressed(button.command)),
-            }],
-        }
-    }
-
-    fn update(
-        &mut self,
-        message: TransportMessage,
-        _config: &Config,
-        _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<TransportMessage> {
-        match message {
-            TransportMessage::Pressed(_) => NodeAction::None,
-            TransportMessage::State(message) => self.state.update(message, parent_state),
-        }
-    }
-}
-
-impl CardedNode for TransportControl {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(self.kind.name())
-    }
-
-    fn hover_card<'node>(
-        &'node self,
+        input: PlayerInput<'node>,
         config: &'node Config,
-        _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        self.gestures(config, from_parent).hover_card(Vec::new())
+    ) -> NodeGestures<'node, PlayerIndicatorMessage> {
+        self.press_states.offered(self, input, config)
+    }
+
+    fn press_actions(&self) -> Vec<PressAction> {
+        self.press_states.press_actions()
     }
 }

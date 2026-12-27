@@ -1,26 +1,12 @@
-use std::mem::take;
-
-use corredo::popovers::{MenuItem, MenuRowLayout};
-use iced::Element;
-use sottomano_panel_nodes::group_indicators::node_tree::{
-    DrawPlacement, IndicatorState, NodeAction, NodeStateMessage, PanelNode, PinState,
-};
 use sottomano_surfaces::{
-    background_runtime::clock::Clock, hover_cards::latest_source_value::LatestSourceValue,
     indicator_group_key::NodeName,
+    indicator_keys::audio_indicators::{AudioDeviceKey, AudioIndicatorKey},
 };
 use sottomano_system_readings::media_playback_audio::pipewire_audio::{
-    AudioGraph, AudioGraphSource, AudioNodeName, DefaultCandidate, DeviceDescription, DeviceFlow,
+    AudioGraph, DefaultCandidate, DeviceDescription,
 };
-use sottomano_toml_config::Config;
 
-use super::{AudioDevice, AudioDeviceMessage, AudioGroup, AudioMessage};
-
-pub(super) fn device_message(
-    node_name: AudioNodeName,
-) -> impl Fn(AudioDeviceMessage) -> AudioMessage + Clone + Send + 'static {
-    move |message| AudioMessage::Device(node_name.clone(), message)
-}
+use super::{AudioGroup, audio_device::AudioDevice};
 
 fn candidate_label(candidate: &DefaultCandidate) -> String {
     match &candidate.description {
@@ -30,93 +16,40 @@ fn candidate_label(candidate: &DefaultCandidate) -> String {
 }
 
 impl AudioGroup {
+    pub(super) fn clear_devices(&mut self) {
+        self.indicators
+            .entries
+            .retain(|key, _entry| !matches!(key, AudioIndicatorKey::Device(_)));
+    }
+
     pub(super) fn reconcile_devices(&mut self, graph: &AudioGraph) {
         let candidates = graph.default_candidates();
-        let names = NodeName::numbered_namesakes(candidates.iter().map(candidate_label));
-        let mut previous_devices = take(&mut self.devices);
-        self.devices = candidates
+        let labels = NodeName::numbered_namesakes(candidates.iter().map(candidate_label));
+        let devices: Vec<AudioDevice> = candidates
             .into_iter()
-            .zip(names)
-            .map(|(candidate, name)| {
-                let kept = previous_devices.iter().position(|device| {
-                    device.node_name == candidate.node_name && device.name == name
-                });
-                if let Some(position) = kept {
-                    return previous_devices.swap_remove(position);
-                }
-                let mut state = IndicatorState::from(self.state.row_key(&name));
-                self.stored.prepare(&mut state);
-                AudioDevice {
+            .zip(labels)
+            .map(|(candidate, label)| {
+                let device = AudioDeviceKey {
+                    device_label: label.to_string(),
                     node_name: candidate.node_name,
-                    flow: candidate.flow,
-                    name,
-                    state,
-                }
+                };
+                AudioDevice::new(device, candidate.flow)
             })
             .collect();
-    }
-
-    pub(super) fn device_items<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        layout: MenuRowLayout,
-        audio: &'node LatestSourceValue<AudioGraphSource>,
-        flow: DeviceFlow,
-    ) -> impl Iterator<Item = MenuItem<'node, AudioMessage>> {
-        self.devices
-            .iter()
-            .filter(move |device| device.flow == flow)
-            .map(move |device| {
-                device.state.menu_item(
-                    device
-                        .view(
-                            config,
-                            clock,
-                            DrawPlacement::IndicatorRow(layout),
-                            audio,
-                            &self.state,
-                        )
-                        .map(device_message(device.node_name.clone())),
-                    &self.state,
-                )
-            })
-    }
-
-    pub(super) fn pinned_device_views<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        audio: &'node LatestSourceValue<AudioGraphSource>,
-    ) -> impl Iterator<Item = Element<'node, AudioMessage>> {
-        self.devices
-            .iter()
-            .filter(|device| device.state.effective_pin(&self.state) == PinState::Pinned)
-            .map(move |device| {
-                device
-                    .view(config, clock, DrawPlacement::PanelItem, audio, &self.state)
-                    .map(device_message(device.node_name.clone()))
-            })
-    }
-
-    pub(super) fn forward_to_devices(
-        &mut self,
-        message: &NodeStateMessage,
-        config: &Config,
-        clock: Clock,
-    ) -> Vec<NodeAction<AudioMessage>> {
-        self.devices
-            .iter_mut()
-            .map(|device| {
-                device
-                    .update(
-                        AudioDeviceMessage::State(message.clone()),
-                        config,
-                        clock,
-                        &self.state,
-                    )
-                    .map(device_message(device.node_name.clone()))
-            })
-            .collect()
+        self.indicators.entries.retain(|key, _entry| match key {
+            AudioIndicatorKey::Device(device) => {
+                devices.iter().any(|listed| listed.device == *device)
+            }
+            AudioIndicatorKey::AudioConnection
+            | AudioIndicatorKey::SpeakerVolume
+            | AudioIndicatorKey::MicrophoneVolume => true,
+        });
+        devices.into_iter().for_each(|device| {
+            self.indicators.renew_quiet(
+                &self.state,
+                AudioIndicatorKey::Device(device.device.clone()),
+                device,
+            );
+        });
     }
 }

@@ -3,13 +3,14 @@ use sottomano_panel_nodes::group_indicators::{
     node_tree::NodeAction,
     slider_control::{Action, ControlMessage, as_percent, percent_f},
 };
+use sottomano_surfaces::notification_toasts::announced_change::ControlKind;
 use sottomano_system_readings::media_playback_audio::pipewire_audio::{LevelRequest, LevelTarget};
 use sottomano_toml_config::percentage::Percentage;
 
-use super::{AudioGroup, AudioMessage, ControlKind, channel_message};
+use super::{AudioMessage, channel_level_control::ChannelSliders};
 use crate::media_menu::audio_session::AudioSession;
 
-impl AudioGroup {
+impl ChannelSliders {
     pub(super) fn channel_control(
         &mut self,
         kind: ControlKind,
@@ -18,15 +19,15 @@ impl AudioGroup {
         scroll_step: Percentage,
     ) -> NodeAction<AudioMessage> {
         let slider = match kind {
-            ControlKind::Sink => &mut self.speaker.slider,
-            ControlKind::Source => &mut self.microphone.slider,
+            ControlKind::Sink => &mut self.speaker,
+            ControlKind::Source => &mut self.microphone,
         };
         slider.scroll_by(scroll_step);
         let action = slider.update(control_message);
         if let Action::Opened = action {
             match kind {
-                ControlKind::Sink => self.microphone.slider.close(),
-                ControlKind::Source => self.speaker.slider.close(),
+                ControlKind::Sink => self.microphone.close(),
+                ControlKind::Source => self.speaker.close(),
             }
             return NodeAction::None;
         }
@@ -52,8 +53,12 @@ fn write_volume(
     let written = audio_session
         .change_level(level_target, LevelRequest::SetVolume(as_percent(value)))
         .map(drop);
-    ControlMessage::commit("audio set volume", value, async move { written })
-        .map(move |control_message| channel_message(kind, control_message))
+    ControlMessage::commit("audio set volume", value, async move { written }).map(
+        move |control_message| AudioMessage::VolumeControlled {
+            kind,
+            control: control_message,
+        },
+    )
 }
 
 fn nudge_volume(
@@ -71,5 +76,8 @@ fn nudge_volume(
             ControlMessage::AdjustFailed
         }
     };
-    Task::done(channel_message(kind, adjusted))
+    Task::done(AudioMessage::VolumeControlled {
+        kind,
+        control: adjusted,
+    })
 }

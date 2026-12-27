@@ -61,28 +61,16 @@ impl PanelNode for MediaMenu {
         };
         let groups = [
             self.media_players
-                .view(config, clock, placement, from_parent, ())
+                .view(from_parent, config, clock, placement)
                 .map(MediaMenuMessage::MediaPlayers),
             self.audio_group
-                .view(
-                    config,
-                    clock,
-                    group_place,
-                    &self.audio_session.graph,
-                    &self.audio_session,
-                )
+                .view(&self.audio_session.graph, config, clock, group_place)
                 .map(MediaMenuMessage::Audio),
             self.capture_group
-                .view(
-                    config,
-                    clock,
-                    group_place,
-                    self.capture_readings(),
-                    &self.audio_session,
-                )
+                .view(self.capture_readings(), config, clock, group_place)
                 .map(MediaMenuMessage::Capture),
             self.voice_dictation_group
-                .view(config, clock, group_place, (), ())
+                .view(config, clock, group_place)
                 .map(MediaMenuMessage::VoiceDictation),
         ];
         match placement {
@@ -105,7 +93,7 @@ impl PanelNode for MediaMenu {
         match message {
             MediaMenuMessage::MediaPlayers(message) => self
                 .media_players
-                .update(message, config, clock, ())
+                .update(message, clock)
                 .map(MediaMenuMessage::MediaPlayers),
             MediaMenuMessage::AudioSession(message) => {
                 let captures_before = self.capture_readings().capturing_processes();
@@ -142,43 +130,32 @@ impl PanelNode for MediaMenu {
             }
             MediaMenuMessage::Audio(message) => self
                 .audio_group
-                .update(message, config, clock, &self.audio_session)
+                .update(message, &self.audio_session, config)
                 .map(MediaMenuMessage::Audio),
             MediaMenuMessage::Capture(message) => self
                 .capture_group
-                .update(message, config, clock, &self.audio_session)
+                .update(message, &self.audio_session)
                 .map(MediaMenuMessage::Capture),
             MediaMenuMessage::VoiceDictation(message) => self
                 .voice_dictation_group
-                .update(message, config, clock, ())
+                .update(message, config, clock)
                 .map(MediaMenuMessage::VoiceDictation),
             MediaMenuMessage::Shared(shared) => NodeAction::Batch(vec![
                 self.media_players
-                    .update(
-                        MediaPlayersMessage::Shared(shared.clone()),
-                        config,
-                        clock,
-                        (),
-                    )
+                    .update(MediaPlayersMessage::Shared(shared.clone()), clock)
                     .map(MediaMenuMessage::MediaPlayers),
                 self.audio_group
                     .update(
                         AudioMessage::State(shared.clone()),
-                        config,
-                        clock,
                         &self.audio_session,
+                        config,
                     )
                     .map(MediaMenuMessage::Audio),
                 self.capture_group
-                    .update(
-                        CaptureMessage::State(shared.clone()),
-                        config,
-                        clock,
-                        &self.audio_session,
-                    )
+                    .update(CaptureMessage::State(shared.clone()), &self.audio_session)
                     .map(MediaMenuMessage::Capture),
                 self.voice_dictation_group
-                    .update(VoiceDictationMessage::State(shared), config, clock, ())
+                    .update(VoiceDictationMessage::State(shared), config, clock)
                     .map(MediaMenuMessage::VoiceDictation),
             ]),
         }
@@ -191,12 +168,12 @@ impl PanelNode for MediaMenu {
     ) -> Subscription<MediaMenuMessage> {
         Subscription::batch([
             self.media_players
-                .subscription(config, ())
+                .subscription(config)
                 .map(MediaMenuMessage::MediaPlayers),
             AudioSession::subscription().map(MediaMenuMessage::AudioSession),
             source_subscription(CameraHoldersSource).map(MediaMenuMessage::CameraHolders),
             self.voice_dictation_group
-                .subscription(config, ())
+                .subscription(config)
                 .map(MediaMenuMessage::VoiceDictation),
         ])
     }
@@ -219,16 +196,15 @@ impl MediaMenu {
                 CascadeGroup::with_rows_when_open(
                     self.audio_group.state.key.clone(),
                     self.audio_group.view(
+                        &self.audio_session.graph,
                         config,
                         clock,
                         DrawPlacement::GroupRow(layout),
-                        &self.audio_session.graph,
-                        &self.audio_session,
                     ),
                     open_submenus,
                     || {
                         self.audio_group
-                            .rows_view(config, clock, layout, &self.audio_session.graph)
+                            .rows_view(&self.audio_session.graph, config, clock, layout)
                     },
                 )
                 .map(MediaMenuMessage::Audio),
@@ -238,19 +214,18 @@ impl MediaMenu {
                     CascadeGroup::with_rows_when_open(
                         self.capture_group.state.key.clone(),
                         self.capture_group.view(
+                            self.capture_readings(),
                             config,
                             clock,
                             DrawPlacement::GroupRow(layout),
-                            self.capture_readings(),
-                            &self.audio_session,
                         ),
                         open_submenus,
                         || {
                             self.capture_group.rows_view(
+                                self.capture_readings(),
                                 config,
                                 clock,
                                 layout,
-                                self.capture_readings(),
                             )
                         },
                     )
@@ -260,13 +235,8 @@ impl MediaMenu {
             .chain(iter::once(
                 CascadeGroup::with_rows_when_open(
                     self.voice_dictation_group.state.key.clone(),
-                    self.voice_dictation_group.view(
-                        config,
-                        clock,
-                        DrawPlacement::GroupRow(layout),
-                        (),
-                        (),
-                    ),
+                    self.voice_dictation_group
+                        .view(config, clock, DrawPlacement::GroupRow(layout)),
                     open_submenus,
                     || self.voice_dictation_group.rows_view(config, clock, layout),
                 )

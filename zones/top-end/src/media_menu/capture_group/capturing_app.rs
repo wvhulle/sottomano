@@ -1,13 +1,17 @@
-use std::{borrow::Cow, time::Duration};
-
-use corredo::{
-    popovers::{MenuRow, MenuRowContent},
-    press_actions::MouseGesture,
+use std::{
+    collections::BTreeMap,
+    convert::Infallible,
+    fmt::{self, Display, Formatter},
+    ops::Index,
+    time::Duration,
 };
+
+use corredo::press_actions::{MouseGesture, PressAction};
 use iced::{Alignment, Element, widget::Row};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardedNode, DrawPlacement, GestureResponse, GroupState, IndicatorState, NodeAction,
-    NodeGesture, NodeGestures, NodeStateMessage, PanelItem, PanelNode,
+    GestureResponse, IndicatorNode, IndicatorState, NodeGestures, PressStates, SectionNode,
+    panel_node::PanelNode,
+    press_states::{PressNode, PressOffer},
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -16,38 +20,33 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{SectionBody, dictionary_table, shown_hover_card::HoverCard},
+        hover_card_body::{SectionBody, dictionary_table},
         value_cells::LabeledValue,
     },
-    indicator_group_key::NodeName,
+    indicator_keys::capture_indicators::CapturingAppKey,
     localized_text::localized_durations::duration_text,
-    shell_theme::{menu_row_metrics::menu_metrics, status_look::StatusLook},
+    shell_theme::status_look::StatusLook,
 };
-use sottomano_system_readings::media_playback_audio::pipewire_audio::{
-    AppCapture, CapturedMedium, DeviceDescription, ProcessId, WindowCapture,
+use sottomano_system_readings::{
+    Source,
+    media_playback_audio::pipewire_audio::{
+        AppCapture, AudioGraphSource, CapturedMedium, DeviceDescription, WindowCapture,
+    },
 };
 use sottomano_toml_config::{Config, severity::Severity};
 
-use super::CaptureReadings;
+use super::{CaptureGroup, CaptureReadings};
 
-pub struct CapturingApp {
-    pub process: ProcessId,
-    pub name: NodeName,
-    pub state: IndicatorState,
-}
-
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Copy)]
 pub enum CapturingAppMessage {
     FocusWindow,
-    WindowNotFound,
     ToggleRecordingMute,
-    State(NodeStateMessage),
 }
 
-impl From<NodeStateMessage> for CapturingAppMessage {
-    fn from(message: NodeStateMessage) -> Self {
-        CapturingAppMessage::State(message)
-    }
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum MicrophoneCapture {
+    Recording,
+    NotRecording,
 }
 
 pub(super) fn medium_glyph(captured_medium: CapturedMedium) -> Phosphor {
@@ -103,104 +102,128 @@ fn capture_cell(app_capture: &AppCapture, clock: Clock, config: &Config) -> Labe
     LabeledValue::new(medium_label(app_capture.medium), shown)
 }
 
-impl CapturingApp {
-    fn window_capture(&self, readings: CaptureReadings<'_>) -> WindowCapture {
-        readings.process_captures(self.process)
+pub struct CapturingApp {
+    pub app: CapturingAppKey,
+    pub sections: BTreeMap<CapturingAppSection, SectionNode<CapturingApp>>,
+    pub press_states: PressStates<CapturingApp, MicrophoneCapture>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum CapturingAppSection {
+    Captures,
+}
+
+fn focus_press() -> PressNode<CapturingApp, MicrophoneCapture> {
+    PressNode {
+        gesture: MouseGesture::LeftClick,
+        does: "focus its window",
+        respond: |_node, _microphone, _readings, _config| {
+            GestureResponse::Sends(CapturingAppMessage::FocusWindow)
+        },
+    }
+}
+
+impl From<CapturingAppKey> for CapturingApp {
+    fn from(app: CapturingAppKey) -> Self {
+        Self {
+            app,
+            sections: BTreeMap::from([(
+                CapturingAppSection::Captures,
+                SectionNode::<CapturingApp>::listed(
+                    AudioGraphSource::NAME,
+                    |node, readings, config, clock| {
+                        readings.graph.section(|_graph| {
+                            SectionBody::from(dictionary_table(
+                                readings
+                                    .process_captures(node.app.process)
+                                    .captures
+                                    .iter()
+                                    .map(|app_capture| capture_cell(app_capture, clock, config)),
+                            ))
+                        })
+                    },
+                ),
+            )]),
+            press_states: PressStates {
+                current: |node, readings| {
+                    let records_microphone = readings
+                        .process_captures(node.app.process)
+                        .captures
+                        .iter()
+                        .any(|app_capture| app_capture.medium == CapturedMedium::Microphone);
+                    PressOffer::Offered(if records_microphone {
+                        MicrophoneCapture::Recording
+                    } else {
+                        MicrophoneCapture::NotRecording
+                    })
+                },
+                presses: BTreeMap::from([
+                    (
+                        MicrophoneCapture::Recording,
+                        vec![
+                            focus_press(),
+                            PressNode {
+                                gesture: MouseGesture::RightClick,
+                                does: "mute or unmute its recording",
+                                respond: |_node, _microphone, _readings, _config| {
+                                    GestureResponse::Sends(CapturingAppMessage::ToggleRecordingMute)
+                                },
+                            },
+                        ],
+                    ),
+                    (MicrophoneCapture::NotRecording, vec![focus_press()]),
+                ]),
+            },
+        }
+    }
+}
+
+impl Display for CapturingApp {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        self.app.fmt(formatter)
+    }
+}
+
+impl Index<CapturingAppSection> for CapturingApp {
+    type Output = SectionNode<CapturingApp>;
+
+    fn index(&self, section: CapturingAppSection) -> &Self::Output {
+        &self.sections[&section]
     }
 }
 
 impl PanelNode for CapturingApp {
+    type ChildKey = CapturingAppSection;
+    type Child = SectionNode<CapturingApp>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = CaptureReadings<'parent>;
     type Message = CapturingAppMessage;
-    type FromParent<'parent> = CaptureReadings<'parent>;
-    type ParentState<'parent> = &'parent GroupState;
 
-    fn view<'node>(
+    fn child_keys(&self) -> impl Iterator<Item = CapturingAppSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<CaptureGroup> for CapturingApp {
+    fn icon<'node>(
         &'node self,
+        input: CaptureReadings<'node>,
+        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
-        placement: DrawPlacement,
-        readings: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, CapturingAppMessage> {
-        let window_capture = self.window_capture(readings);
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => self
-                .gestures(config, readings)
-                .menu_row(MenuRow::new(
-                    MenuRowContent::new(self.name.to_string())
-                        .icon(move |_engagement| media_glyphs(config, &window_capture))
-                        .toggles(self.state.toggles(config)),
-                ))
-                .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(media_glyphs(config, &window_capture))
-                .pressed_by(self.gestures(config, readings))
-                .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => media_glyphs(config, &window_capture),
-        }
+        media_glyphs(config, &input.process_captures(self.app.process))
     }
 
     fn gestures<'node>(
         &'node self,
-        _config: &'node Config,
-        readings: Self::FromParent<'node>,
-    ) -> NodeGestures<'node, CapturingAppMessage> {
-        let focus = NodeGesture {
-            gesture: MouseGesture::LeftClick,
-            does: Cow::Borrowed("focus its window"),
-            response: GestureResponse::Sends(CapturingAppMessage::FocusWindow),
-        };
-        let mute = self
-            .window_capture(readings)
-            .captures
-            .iter()
-            .any(|app_capture| app_capture.medium == CapturedMedium::Microphone)
-            .then(|| NodeGesture {
-                gesture: MouseGesture::RightClick,
-                does: Cow::Borrowed("mute or unmute its recording"),
-                response: GestureResponse::Sends(CapturingAppMessage::ToggleRecordingMute),
-            });
-        NodeGestures {
-            gestures: [focus].into_iter().chain(mute).collect(),
-        }
-    }
-
-    fn update(
-        &mut self,
-        message: CapturingAppMessage,
-        _config: &Config,
-        _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<CapturingAppMessage> {
-        match message {
-            CapturingAppMessage::State(message) => self.state.update(message, parent_state),
-            CapturingAppMessage::FocusWindow
-            | CapturingAppMessage::WindowNotFound
-            | CapturingAppMessage::ToggleRecordingMute => NodeAction::None,
-        }
-    }
-}
-
-impl CardedNode for CapturingApp {
-    fn name(&self) -> NodeName {
-        self.name.clone()
-    }
-
-    fn hover_card<'node>(
-        &'node self,
+        input: CaptureReadings<'node>,
         config: &'node Config,
-        clock: Clock,
-        readings: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        self.gestures(config, readings)
-            .hover_card([readings.graph.section(|_graph| {
-                SectionBody::from(dictionary_table(
-                    readings
-                        .process_captures(self.process)
-                        .captures
-                        .iter()
-                        .map(|app_capture| capture_cell(app_capture, clock, config)),
-                ))
-            })])
+    ) -> NodeGestures<'node, CapturingAppMessage> {
+        self.press_states.offered(self, input, config)
+    }
+
+    fn press_actions(&self) -> Vec<PressAction> {
+        self.press_states.press_actions()
     }
 }

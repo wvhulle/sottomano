@@ -1,78 +1,124 @@
-use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardedNode, NodeValue, ToastingState, WatchSetting,
-};
-use sottomano_surfaces::hover_cards::hover_card_body::shown_hover_card::{AlertWatch, HoverCard};
-use sottomano_system_readings::media_playback_audio::pipewire_audio::AudioGraphSource;
 mod audio_connection;
 mod audio_device;
 mod audio_device_listing;
-mod audio_group_node;
 mod channel_level_control;
 mod channel_volume;
 mod pipewire_volume_writes;
 
-use std::ops::RangeInclusive;
+use std::{
+    collections::BTreeMap,
+    fmt::{self, Display, Formatter},
+    ops::Index,
+    rc::Rc,
+};
 
 use corredo::{
     popovers::{MenuItem, MenuRowLayout},
+    press_actions::MouseGesture,
     theming::text_color,
 };
 use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::{
     indicator_drawing::readout_view,
     node_tree::{
-        DrawPlacement, GroupState, IndicatorState, MissingCause, NodeAction, NodeStateMessage,
-        PanelNode, Presence, RestoredStates,
+        CardOffer, ChildEntry, ChildEvent, ChildNodes, DrawPlacement, GestureResponse,
+        GroupHeadline, GroupState, HeadlineValue, KeyedChildEvent, MissingCause, NodeAction,
+        NodeGestures, NodeOpening, NodeStateMessage, NodeValue, Presence, PressStates,
+        panel_node::PanelNode,
+        press_states::{PressNode, PressOffer},
     },
-    slider_control::{ControlMessage, SliderControl, as_percent},
+    slider_control::ControlMessage,
 };
-pub use sottomano_surfaces::notification_toasts::announced_change::ControlKind;
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::latest_source_value::LatestSourceValue,
+    hover_cards::{
+        hover_card_body::shown_hover_card::AlertWatch, latest_source_value::LatestSourceValue,
+    },
     indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
+    indicator_keys::audio_indicators::AudioIndicatorKey,
+    notification_toasts::announced_change::ControlKind,
     shell_theme::engaged_looks::status_glyph,
 };
-use sottomano_system_readings::{
-    Source,
-    media_playback_audio::pipewire_audio::{
-        AppliedChange, AudioNodeName, ChannelLevels, DefaultChannel, DeviceFlow, Peaks,
-        UnchosenDefaults,
-    },
+use sottomano_system_readings::media_playback_audio::pipewire_audio::{
+    AppliedChange, AudioGraphSource, AudioNodeName, ChannelLevels, DefaultChannel, DeviceFlow,
+    Peaks, UnchosenDefaults,
 };
-use sottomano_toml_config::{Config, severity::Crossing};
+use sottomano_toml_config::Config;
 
-use self::channel_level_control::{audio_output_icon, feed, input_glyph};
-pub use self::{
-    audio_connection::{AudioConnection, presence_of_audio_connection, unchosen_defaults},
-    audio_device::{AudioDevice, AudioDeviceMessage},
-    channel_volume::{ChannelVolume, ChannelVolumeMessage},
+use self::{
+    audio_connection::{AudioConnection, unchosen_defaults},
+    channel_level_control::ChannelSliders,
+    channel_volume::ChannelVolume,
 };
+use super::audio_session::AudioSession;
 
-const RANGE: RangeInclusive<f32> = 0.0..=100.0;
-const SPEAKER_VOLUME_NAME: &str = "Speaker volume";
-const MICROPHONE_VOLUME_NAME: &str = "Microphone volume";
+pub type AudioReading = LatestSourceValue<AudioGraphSource>;
 
 pub struct AudioGroup {
-    pub audio_connection: AudioConnection,
-    pub speaker: ChannelVolume,
-    pub microphone: ChannelVolume,
-    pub devices: Vec<AudioDevice>,
-    pub stored: RestoredStates,
+    pub sliders: ChannelSliders,
+    pub indicators: ChildNodes<AudioGroup>,
+    pub press_states: PressStates<AudioGroup, ()>,
     pub state: GroupState,
+}
+
+#[derive(Clone, Copy)]
+pub struct AudioInput<'parent> {
+    pub graph: &'parent AudioReading,
+    pub sliders: &'parent ChannelSliders,
+    pub group_state: &'parent GroupState,
+}
+
+#[derive(Debug, Clone)]
+pub enum AudioIndicatorMessage {
+    VolumeControlled {
+        kind: ControlKind,
+        control: ControlMessage,
+    },
+    MakeDefault {
+        flow: DeviceFlow,
+        node_name: AudioNodeName,
+    },
 }
 
 #[derive(Debug, Clone)]
 pub enum AudioMessage {
-    AudioConnection(NodeStateMessage),
-    Speaker(ChannelVolumeMessage),
-    Microphone(ChannelVolumeMessage),
-    Device(AudioNodeName, AudioDeviceMessage),
+    VolumeControlled {
+        kind: ControlKind,
+        control: ControlMessage,
+    },
+    Indicator(KeyedChildEvent<AudioIndicatorKey, AudioIndicatorMessage>),
     State(NodeStateMessage),
+}
+
+fn resolved_levels(channel: &DefaultChannel) -> Option<&ChannelLevels> {
+    match channel {
+        DefaultChannel::Resolved(levels) => Some(levels),
+        DefaultChannel::Listing | DefaultChannel::NoDevice | DefaultChannel::Unchosen => None,
+    }
+}
+
+fn volume_presence(kind: ControlKind, audio: &AudioReading) -> Presence {
+    let Some(graph) = audio.get() else {
+        return Presence::Unlisted;
+    };
+    let channel = match kind {
+        ControlKind::Sink => graph.sink(),
+        ControlKind::Source => graph.source(),
+    };
+    match resolved_levels(&channel) {
+        Some(_) => Presence::Listed,
+        None => Presence::Unlisted,
+    }
+}
+
+impl From<KeyedChildEvent<AudioIndicatorKey, AudioIndicatorMessage>> for AudioMessage {
+    fn from(event: KeyedChildEvent<AudioIndicatorKey, AudioIndicatorMessage>) -> Self {
+        AudioMessage::Indicator(event)
+    }
 }
 
 impl From<NodeStateMessage> for AudioMessage {
@@ -81,285 +127,257 @@ impl From<NodeStateMessage> for AudioMessage {
     }
 }
 
-pub(super) fn channel_message(kind: ControlKind, control_message: ControlMessage) -> AudioMessage {
-    match kind {
-        ControlKind::Sink => AudioMessage::Speaker(ChannelVolumeMessage::Control(control_message)),
-        ControlKind::Source => {
-            AudioMessage::Microphone(ChannelVolumeMessage::Control(control_message))
-        }
+impl Index<AudioIndicatorKey> for AudioGroup {
+    type Output = ChildEntry<AudioGroup>;
+
+    fn index(&self, key: AudioIndicatorKey) -> &Self::Output {
+        &self.indicators[key]
     }
 }
 
-pub(super) fn resolved_levels(channel: &DefaultChannel) -> Option<&ChannelLevels> {
-    match channel {
-        DefaultChannel::Resolved(levels) => Some(levels),
-        DefaultChannel::Listing | DefaultChannel::NoDevice | DefaultChannel::Unchosen => None,
+impl PanelNode for AudioGroup {
+    type ChildKey = AudioIndicatorKey;
+    type Child = ChildEntry<AudioGroup>;
+    type ChildMessage = AudioIndicatorMessage;
+    type ChildInput<'parent> = AudioInput<'parent>;
+    type Message = AudioMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = AudioIndicatorKey> {
+        self.indicators.entries.keys().cloned()
+    }
+}
+
+impl Display for AudioGroup {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(IndicatorGroupFamily::Audio.title())
     }
 }
 
 impl Default for AudioGroup {
     fn default() -> Self {
         let state = GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::Audio));
-        let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
         Self {
-            audio_connection: AudioConnection {
-                state: row_state(AudioGraphSource::NAME),
-            },
-            speaker: ChannelVolume {
-                kind: ControlKind::Sink,
-                slider: SliderControl::new(
-                    SPEAKER_VOLUME_NAME,
-                    RANGE,
-                    Phosphor::SpeakerHigh(Weight::Regular),
+            sliders: ChannelSliders::default(),
+            indicators: ChildNodes::default()
+                .quiet(
+                    &state,
+                    AudioIndicatorKey::AudioConnection,
+                    AudioConnection::default(),
                 )
-                .relative_scroll()
-                .right_click("mute or unmute")
-                .readout(|value, _| format!("{}%", as_percent(value)))
-                .limited_by(Crossing::AtOrAbove, |config| {
-                    config.panel_menus.media.audio.speaker_level
-                })
-                .announces_level("Speaker"),
-                state: ToastingState {
-                    indicator: row_state(SPEAKER_VOLUME_NAME),
-                    watch: WatchSetting::Unset,
-                    default_watch: AlertWatch::Watched,
-                },
-            },
-            microphone: ChannelVolume {
-                kind: ControlKind::Source,
-                slider: SliderControl::new(
-                    MICROPHONE_VOLUME_NAME,
-                    RANGE,
-                    Phosphor::Microphone(Weight::Regular),
+                .toasting(
+                    &state,
+                    AudioIndicatorKey::SpeakerVolume,
+                    AlertWatch::Watched,
+                    ChannelVolume::from(ControlKind::Sink),
                 )
-                .relative_scroll()
-                .right_click("mute or unmute")
-                .readout(|value, _| format!("{}%", as_percent(value)))
-                .glyph(input_glyph)
-                .limited_by(Crossing::AtOrBelow, |config| {
-                    config.panel_menus.media.audio.microphone_level
-                })
-                .announces_level("Microphone"),
-                state: ToastingState {
-                    indicator: row_state(MICROPHONE_VOLUME_NAME),
-                    watch: WatchSetting::Unset,
-                    default_watch: AlertWatch::Watched,
+                .toasting(
+                    &state,
+                    AudioIndicatorKey::MicrophoneVolume,
+                    AlertWatch::Watched,
+                    ChannelVolume::from(ControlKind::Source),
+                ),
+            press_states: PressStates {
+                current: |_group, input| match volume_presence(ControlKind::Sink, input.graph) {
+                    Presence::Listed => PressOffer::Offered(()),
+                    Presence::Unlisted => PressOffer::Unoffered,
                 },
+                presses: BTreeMap::from([(
+                    (),
+                    vec![PressNode {
+                        gesture: MouseGesture::Scroll,
+                        does: "change the output volume",
+                        respond: |_group: &AudioGroup, (), _input, _config| {
+                            GestureResponse::Scrolls(Rc::new(|delta| {
+                                AudioMessage::VolumeControlled {
+                                    kind: ControlKind::Sink,
+                                    control: ControlMessage::Scroll(delta),
+                                }
+                            }))
+                        },
+                    }],
+                )]),
             },
-            devices: Vec::new(),
-            stored: RestoredStates::Unrestored,
             state,
         }
     }
 }
 
 impl AudioGroup {
+    fn input<'node>(&'node self, graph: &'node AudioReading) -> AudioInput<'node> {
+        AudioInput {
+            graph,
+            sliders: &self.sliders,
+            group_state: &self.state,
+        }
+    }
+
     pub fn follow_graph(
         &mut self,
         applied_change: AppliedChange,
-        audio: &LatestSourceValue<AudioGraphSource>,
+        audio: &AudioReading,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<AudioMessage> {
         let Some(graph) = audio.get() else {
-            self.meter(Peaks::default());
-            self.devices.clear();
+            self.sliders.meter(Peaks::default());
+            self.clear_devices();
             return NodeAction::None;
         };
-        self.meter(graph.peaks);
+        self.sliders.meter(graph.peaks);
         match applied_change {
             AppliedChange::Measured => NodeAction::None,
             AppliedChange::Restructured => {
-                feed(&mut self.speaker.slider, &graph.sink());
-                feed(&mut self.microphone.slider, &graph.source());
-                self.speaker.slider.set_icon(audio_output_icon(graph));
+                self.sliders.follow_graph(graph);
                 self.reconcile_devices(graph);
-                self.raised_levels(config, clock)
+                self.indicators.all_readings_changed(
+                    AudioInput {
+                        graph: audio,
+                        sliders: &self.sliders,
+                        group_state: &self.state,
+                    },
+                    config,
+                    clock,
+                )
             }
         }
     }
 
-    fn icon_view<'node>(
-        &self,
-        config: &Config,
-        audio: &LatestSourceValue<AudioGraphSource>,
-    ) -> Element<'node, AudioMessage> {
+    fn icon_view<'node>(config: &Config, audio: &AudioReading) -> Element<'node, AudioMessage> {
         let glyph = IconGlyph::from(Phosphor::Equalizer(Weight::Regular));
         let size = config.theme.font.icon_size_px;
         if unchosen_defaults(audio) != UnchosenDefaults::Neither {
             return status_glyph(glyph, MissingCause::Failed.status_look(), size);
         }
-        match self.speaker.presence(audio) {
+        match volume_presence(ControlKind::Sink, audio) {
             Presence::Listed => glyph.view(size, text_color),
             Presence::Unlisted => status_glyph(glyph, MissingCause::Absent.status_look(), size),
         }
     }
 
-    fn headline_view<'node>(
-        &'node self,
+    fn headline_value<'node>(
+        &self,
         config: &'node Config,
-        audio: &'node LatestSourceValue<AudioGraphSource>,
-    ) -> Element<'node, AudioMessage> {
-        NodeValue::from(audio).view(config, |audio_state| {
-            let Some(_) = resolved_levels(&audio_state.sink()) else {
+        audio: &'node AudioReading,
+    ) -> HeadlineValue<'node, AudioMessage> {
+        let speaker = &self.sliders.speaker;
+        HeadlineValue::Shown(NodeValue::from(audio).view(config, |graph| {
+            let Some(_) = resolved_levels(&graph.sink()) else {
                 return Space::new().into();
             };
-            let slider = &self.speaker.slider;
             match readout_view(
                 config,
-                &slider.indicator_face(config),
-                &slider.indicator_readout(config.calendar.locale),
+                &speaker.indicator_face(config),
+                &speaker.indicator_readout(config.calendar.locale),
             ) {
                 Some(readout) => readout,
                 None => Space::new().into(),
             }
-        })
+        }))
     }
 
     #[must_use]
     pub fn rows_view<'node>(
         &'node self,
+        audio: &'node AudioReading,
         config: &'node Config,
         clock: Clock,
         layout: MenuRowLayout,
-        audio: &'node LatestSourceValue<AudioGraphSource>,
     ) -> Vec<MenuItem<'node, AudioMessage>> {
-        let place = DrawPlacement::IndicatorRow(layout);
-        let connection = (presence_of_audio_connection(audio) == Presence::Listed).then(|| {
-            self.audio_connection.state.menu_item(
-                self.audio_connection
-                    .view(config, clock, place, audio, &self.state)
-                    .map(AudioMessage::AudioConnection),
-                &self.state,
-            )
-        });
-        let speaker = (self.speaker.presence(audio) == Presence::Listed).then(|| {
-            self.speaker.state.indicator.menu_item(
-                self.speaker
-                    .view(config, clock, place, audio, &self.state)
-                    .map(AudioMessage::Speaker),
-                &self.state,
-            )
-        });
-        let microphone = (self.microphone.presence(audio) == Presence::Listed).then(|| {
-            self.microphone.state.indicator.menu_item(
-                self.microphone
-                    .view(config, clock, place, audio, &self.state)
-                    .map(AudioMessage::Microphone),
-                &self.state,
-            )
-        });
-        connection
-            .into_iter()
-            .chain(speaker)
-            .chain(self.device_items(config, clock, layout, audio, DeviceFlow::Output))
-            .chain(microphone)
-            .chain(self.device_items(config, clock, layout, audio, DeviceFlow::Input))
-            .collect()
+        self.indicators
+            .menu_rows(self.input(audio), &self.state, config, clock, layout)
     }
 
-    fn meter(&mut self, peaks: Peaks) {
-        self.speaker
-            .slider
-            .update(ControlMessage::Level(peaks.output));
-        self.microphone
-            .slider
-            .update(ControlMessage::Level(peaks.input));
-    }
-
-    fn raised_levels(&mut self, config: &Config, clock: Clock) -> NodeAction<AudioMessage> {
-        NodeAction::Batch(vec![
-            self.speaker
-                .state
-                .raised(
-                    &self.speaker.alert(config),
-                    &self.speaker.name(),
-                    config,
-                    clock,
-                    &self.state,
-                )
-                .map(AudioMessage::Speaker),
-            self.microphone
-                .state
-                .raised(
-                    &self.microphone.alert(config),
-                    &self.microphone.name(),
-                    config,
-                    clock,
-                    &self.state,
-                )
-                .map(AudioMessage::Microphone),
-        ])
-    }
-
-    fn forward_to_rows(
-        &mut self,
-        message: &NodeStateMessage,
-        config: &Config,
-        clock: Clock,
-    ) -> NodeAction<AudioMessage> {
-        let fixed_rows = [
-            self.audio_connection
-                .update(message.clone(), config, clock, &self.state)
-                .map(AudioMessage::AudioConnection),
-            self.speaker
-                .update(
-                    ChannelVolumeMessage::State(message.clone()),
-                    config,
-                    clock,
-                    &self.state,
-                )
-                .map(AudioMessage::Speaker),
-            self.microphone
-                .update(
-                    ChannelVolumeMessage::State(message.clone()),
-                    config,
-                    clock,
-                    &self.state,
-                )
-                .map(AudioMessage::Microphone),
-        ];
-        NodeAction::Batch(
-            fixed_rows
-                .into_iter()
-                .chain(self.forward_to_devices(message, config, clock))
-                .collect(),
-        )
-    }
-}
-
-impl AudioGroup {
     #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(IndicatorGroupFamily::Audio.title())
+    pub fn view<'node>(
+        &'node self,
+        audio: &'node AudioReading,
+        config: &'node Config,
+        clock: Clock,
+        placement: DrawPlacement,
+    ) -> Element<'node, AudioMessage> {
+        self.indicators.group_view(
+            GroupHeadline {
+                title: self.to_string(),
+                icon: Self::icon_view(config, audio),
+                value: self.headline_value(config, audio),
+                gestures: match placement {
+                    DrawPlacement::Handle(_) => NodeGestures::default(),
+                    DrawPlacement::PanelItem
+                    | DrawPlacement::GroupRow(_)
+                    | DrawPlacement::IndicatorRow(_) => {
+                        self.press_states.offered(self, self.input(audio), config)
+                    }
+                },
+            },
+            self.input(audio),
+            &self.state,
+            config,
+            clock,
+            placement,
+        )
     }
 
     #[must_use]
     pub fn card(
         &self,
+        audio: &AudioReading,
+        row: &NodeName,
         config: &Config,
         clock: Clock,
-        row: &NodeName,
-        audio: &LatestSourceValue<AudioGraphSource>,
-    ) -> Option<HoverCard> {
-        match row {
-            name if *name == self.audio_connection.name() => Some(
-                self.audio_connection
-                    .hover_card(config, clock, audio, &self.state),
+    ) -> CardOffer {
+        match self
+            .indicators
+            .named_card(row, self.input(audio), config, clock)
+        {
+            CardOffer::Card(indicator_card) => CardOffer::Card(indicator_card),
+            CardOffer::NoCard => CardOffer::Card(
+                self.press_states
+                    .offered(self, self.input(audio), config)
+                    .hover_card([]),
             ),
-            name if *name == self.speaker.name() => {
-                Some(self.speaker.hover_card(config, clock, audio, &self.state))
+        }
+    }
+
+    pub fn update(
+        &mut self,
+        message: AudioMessage,
+        audio_session: &AudioSession,
+        config: &Config,
+    ) -> NodeAction<AudioMessage> {
+        match message {
+            AudioMessage::VolumeControlled { kind, control }
+            | AudioMessage::Indicator(KeyedChildEvent {
+                event: ChildEvent::Node(AudioIndicatorMessage::VolumeControlled { kind, control }),
+                ..
+            }) => self.sliders.channel_control(
+                kind,
+                control,
+                audio_session,
+                config.sliders.scroll_step,
+            ),
+            AudioMessage::Indicator(KeyedChildEvent {
+                event: ChildEvent::Node(AudioIndicatorMessage::MakeDefault { flow, node_name }),
+                ..
+            }) => {
+                audio_session.choose_default(flow, node_name);
+                NodeAction::None
             }
-            name if *name == self.microphone.name() => {
-                Some(
-                    self.microphone
-                        .hover_card(config, clock, audio, &self.state),
-                )
+            AudioMessage::Indicator(KeyedChildEvent {
+                key,
+                event: ChildEvent::State(message),
+            }) => self
+                .indicators
+                .child_state_changed(key, message, &self.state),
+            AudioMessage::State(message) => {
+                let opening_before = self.state.opening();
+                let changed = self.indicators.state_changed(message, &mut self.state);
+                if opening_before == NodeOpening::Opened
+                    && self.state.opening() == NodeOpening::Closed
+                {
+                    self.sliders.close();
+                }
+                changed
             }
-            name => match self.devices.iter().find(|device| device.name == *name) {
-                Some(device) => Some(device.hover_card(config, clock, audio, &self.state)),
-                None => Some(self.gestures(config, audio).hover_card(Vec::new())),
-            },
         }
     }
 }

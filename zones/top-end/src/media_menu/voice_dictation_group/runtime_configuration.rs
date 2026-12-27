@@ -1,14 +1,16 @@
-use std::time::Duration;
-
-use corredo::{
-    popovers::{MenuRow, MenuRowContent},
-    theming::text_color,
+use std::{
+    collections::BTreeMap,
+    convert::Infallible,
+    fmt::{self, Display, Formatter},
+    ops::Index,
+    time::Duration,
 };
+
+use corredo::{popovers::ControlledValue, theming::text_color};
 use iced::{Element, widget::Space};
 use notulist_dictation_proxy::DictationEngine;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage, NodeValue,
-    PanelItem, PanelNode,
+    IndicatorNode, IndicatorState, NodeValue, Presence, SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -17,16 +19,20 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{SectionBody, dictionary_table, shown_hover_card::HoverCard},
+        hover_card_body::{SectionBody, dictionary_table},
         value_cells::{LabeledValue, ValueCell},
     },
-    indicator_group_key::NodeName,
+    indicator_keys::voice_dictation_indicators::VoiceDictationIndicatorKey,
     localized_text::localized_quantities::{DisplayUnit, Quantity},
-    shell_theme::menu_row_metrics::menu_metrics,
+};
+use sottomano_system_readings::{
+    Source, voice_dictation_input::notulist_dbus_engine::NotulistEngineSource,
 };
 use sottomano_toml_config::Config;
 
-use super::{RUNTIME_CONFIGURATION_NAME, VoiceRowFromParent};
+use super::{
+    VoiceDictationGroup, VoiceDictationReadings, VoiceIndicatorMessage, loaded_engine_section,
+};
 
 fn runtime_configuration_rows(engine: &DictationEngine) -> impl Iterator<Item = LabeledValue> {
     [
@@ -53,81 +59,89 @@ fn runtime_configuration_rows(engine: &DictationEngine) -> impl Iterator<Item = 
     .flatten()
 }
 
-pub fn runtime_configuration_section(engine: &DictationEngine) -> SectionBody {
+fn runtime_configuration_section(engine: &DictationEngine) -> SectionBody {
     SectionBody::from(dictionary_table(runtime_configuration_rows(engine)))
 }
 
 pub struct RuntimeConfiguration {
-    pub state: IndicatorState,
+    pub sections: BTreeMap<RuntimeConfigurationSection, SectionNode<RuntimeConfiguration>>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum RuntimeConfigurationSection {
+    Engine,
+}
+
+impl Default for RuntimeConfiguration {
+    fn default() -> Self {
+        Self {
+            sections: BTreeMap::from([(
+                RuntimeConfigurationSection::Engine,
+                SectionNode::<RuntimeConfiguration>::listed(
+                    NotulistEngineSource::NAME,
+                    |_node, input, _config, _clock| {
+                        input.engine.section(|engine| {
+                            loaded_engine_section(engine, runtime_configuration_section)
+                        })
+                    },
+                ),
+            )]),
+        }
+    }
+}
+
+impl Display for RuntimeConfiguration {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        VoiceDictationIndicatorKey::RuntimeConfiguration.fmt(formatter)
+    }
+}
+
+impl Index<RuntimeConfigurationSection> for RuntimeConfiguration {
+    type Output = SectionNode<RuntimeConfiguration>;
+
+    fn index(&self, section: RuntimeConfigurationSection) -> &Self::Output {
+        &self.sections[&section]
+    }
 }
 
 impl PanelNode for RuntimeConfiguration {
-    type Message = NodeStateMessage;
-    type FromParent<'parent> = VoiceRowFromParent<'parent>;
-    type ParentState<'parent> = &'parent GroupState;
+    type ChildKey = RuntimeConfigurationSection;
+    type Child = SectionNode<RuntimeConfiguration>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = &'parent VoiceDictationReadings;
+    type Message = Infallible;
 
-    fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, NodeStateMessage> {
-        fn value_view<'node>(
-            config: &'node Config,
-            row_input: VoiceRowFromParent<'node>,
-        ) -> Element<'node, NodeStateMessage> {
-            NodeValue::from(row_input.engine).view(config, |_| Space::new().into())
-        }
-
-        fn icon_view<'node>(config: &Config) -> Element<'node, NodeStateMessage> {
-            IconGlyph::from(Phosphor::SlidersHorizontal(Weight::Regular))
-                .view(config.theme.font.icon_size_px, text_color)
-        }
-
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| icon_view(config))
-                    .value(value_view(config, from_parent))
-                    .toggles(self.state.toggles(config)),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(icon_view(config))
-                .value(value_view(config, from_parent))
-                .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => value_view(config, from_parent),
-        }
-    }
-
-    fn update(
-        &mut self,
-        message: NodeStateMessage,
-        _config: &Config,
-        _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message, parent_state)
+    fn child_keys(&self) -> impl Iterator<Item = RuntimeConfigurationSection> {
+        self.sections.keys().copied()
     }
 }
 
-impl CardedNode for RuntimeConfiguration {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(RUNTIME_CONFIGURATION_NAME)
+impl IndicatorNode<VoiceDictationGroup> for RuntimeConfiguration {
+    fn presence(&self, input: &VoiceDictationReadings) -> Presence {
+        match input.loaded_engine() {
+            Some(_) => Presence::Listed,
+            None => Presence::Unlisted,
+        }
     }
-
-    fn hover_card<'node>(
+    fn icon<'node>(
         &'node self,
+        _input: &'node VoiceDictationReadings,
+        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        let row_input = from_parent;
-        let sections = [row_input.engine.section(|engine| {
-            VoiceRowFromParent::loaded_engine_section(engine, runtime_configuration_section)
-        })];
-        self.gestures(config, from_parent).hover_card(sections)
+    ) -> Element<'node, VoiceIndicatorMessage> {
+        IconGlyph::from(Phosphor::SlidersHorizontal(Weight::Regular))
+            .view(config.theme.font.icon_size_px, text_color)
+    }
+    fn value<'node>(
+        &'node self,
+        input: &'node VoiceDictationReadings,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> ControlledValue<'node, VoiceIndicatorMessage> {
+        ControlledValue::Uncontrolled(
+            NodeValue::from(&input.engine).view(config, |_| Space::new().into()),
+        )
     }
 }

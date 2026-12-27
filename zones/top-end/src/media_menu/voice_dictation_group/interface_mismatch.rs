@@ -1,8 +1,15 @@
-use corredo::popovers::{MenuRow, MenuRowContent};
+use std::{
+    collections::BTreeMap,
+    convert::Infallible,
+    fmt::{self, Display, Formatter},
+    ops::Index,
+};
+
+use corredo::popovers::ControlledValue;
 use iced::{Element, Subscription, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    BusLink, CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
-    NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
+    ChildEvent, ChildState, IndicatorNode, IndicatorState, Liveness, NodeAction, NodeValue,
+    Presence, SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -11,25 +18,25 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{SectionBody, dictionary_table, shown_hover_card::HoverCard},
+        hover_card_body::{SectionBody, dictionary_table},
         latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
-    indicator_group_key::NodeName,
+    indicator_keys::voice_dictation_indicators::VoiceDictationIndicatorKey,
     shell_theme::{
         engaged_looks::status_glyph,
-        menu_row_metrics::menu_metrics,
         status_look::{Activity, StatusLook},
     },
 };
 use sottomano_system_readings::{
     Source,
-    system_protocol_clients::dbus_desktop_buses::SessionBus,
     voice_dictation_input::notulist_dbus_interface_mismatch::{
         NotulistInterfaceMismatch, NotulistInterfaceMismatchSource,
     },
 };
 use sottomano_toml_config::{Config, severity::Severity};
+
+use super::{VoiceDictationGroup, VoiceDictationReadings, VoiceIndicatorMessage};
 
 const MISMATCH_LOOK: StatusLook = StatusLook {
     activity: Activity::Off,
@@ -39,7 +46,7 @@ const MISMATCH_LOOK: StatusLook = StatusLook {
 const MISMATCH_REMEDY: &str =
     "build sottomano and notulist against the same notulist-dictation-proxy revision";
 
-pub fn notulist_interface_mismatch_section(mismatch: &NotulistInterfaceMismatch) -> SectionBody {
+fn notulist_interface_mismatch_section(mismatch: &NotulistInterfaceMismatch) -> SectionBody {
     SectionBody::from(dictionary_table(interface_mismatch_rows(mismatch)))
 }
 
@@ -58,125 +65,120 @@ fn interface_mismatch_rows(mismatch: &NotulistInterfaceMismatch) -> [LabeledValu
 
 pub struct InterfaceMismatch {
     pub mismatch: LatestSourceValue<NotulistInterfaceMismatchSource>,
-    pub state: IndicatorState,
-    pub session_bus: BusLink<SessionBus>,
+    pub sections: BTreeMap<InterfaceMismatchSection, SectionNode<InterfaceMismatch>>,
 }
 
-#[derive(Debug, Clone)]
-pub enum InterfaceMismatchMessage {
-    Mismatch(
-        Result<NotulistInterfaceMismatch, <NotulistInterfaceMismatchSource as Source>::SourceError>,
-    ),
-    State(NodeStateMessage),
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum InterfaceMismatchSection {
+    Versions,
 }
 
-impl From<NodeStateMessage> for InterfaceMismatchMessage {
-    fn from(message: NodeStateMessage) -> Self {
-        InterfaceMismatchMessage::State(message)
+impl Default for InterfaceMismatch {
+    fn default() -> Self {
+        Self {
+            mismatch: LatestSourceValue::default(),
+            sections: BTreeMap::from([(
+                InterfaceMismatchSection::Versions,
+                SectionNode::<InterfaceMismatch>::listed(
+                    NotulistInterfaceMismatchSource::NAME,
+                    |node, _input, _config, _clock| {
+                        node.mismatch.section(notulist_interface_mismatch_section)
+                    },
+                ),
+            )]),
+        }
     }
 }
 
-impl InterfaceMismatch {
-    pub fn presence(&self) -> Presence {
-        NodeValue::from(&self.mismatch).presence(|_| Presence::Listed)
+impl Display for InterfaceMismatch {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        VoiceDictationIndicatorKey::InterfaceMismatch.fmt(formatter)
     }
+}
 
-    fn value_view<'node>(
-        &'node self,
-        config: &'node Config,
-    ) -> Element<'node, InterfaceMismatchMessage> {
-        NodeValue::from(&self.mismatch).view(config, |_| Space::new().into())
+impl Index<InterfaceMismatchSection> for InterfaceMismatch {
+    type Output = SectionNode<InterfaceMismatch>;
+
+    fn index(&self, section: InterfaceMismatchSection) -> &Self::Output {
+        &self.sections[&section]
     }
 }
 
 impl PanelNode for InterfaceMismatch {
-    type Message = InterfaceMismatchMessage;
-    type FromParent<'parent> = ();
-    type ParentState<'parent> = &'parent GroupState;
+    type ChildKey = InterfaceMismatchSection;
+    type Child = SectionNode<InterfaceMismatch>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = &'parent VoiceDictationReadings;
+    type Message = Infallible;
 
-    fn view<'node>(
+    fn child_keys(&self) -> impl Iterator<Item = InterfaceMismatchSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<VoiceDictationGroup> for InterfaceMismatch {
+    fn presence(&self, _input: &VoiceDictationReadings) -> Presence {
+        NodeValue::from(&self.mismatch).presence(|_| Presence::Listed)
+    }
+    fn icon<'node>(
         &'node self,
+        _input: &'node VoiceDictationReadings,
+        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
-        placement: DrawPlacement,
-        _from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, InterfaceMismatchMessage> {
-        fn icon_view<'node>(config: &Config) -> Element<'node, InterfaceMismatchMessage> {
-            status_glyph(
-                IconGlyph::from(Phosphor::LinkBreak(Weight::Regular)),
-                MISMATCH_LOOK,
-                config.theme.font.icon_size_px,
-            )
-        }
-
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| icon_view(config))
-                    .value(self.value_view(config))
-                    .toggles(self.state.toggles(config)),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(icon_view(config))
-                .value(self.value_view(config))
-                .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => self.value_view(config),
-        }
+    ) -> Element<'node, VoiceIndicatorMessage> {
+        status_glyph(
+            IconGlyph::from(Phosphor::LinkBreak(Weight::Regular)),
+            MISMATCH_LOOK,
+            config.theme.font.icon_size_px,
+        )
+    }
+    fn value<'node>(
+        &'node self,
+        _input: &'node VoiceDictationReadings,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> ControlledValue<'node, VoiceIndicatorMessage> {
+        ControlledValue::Uncontrolled(
+            NodeValue::from(&self.mismatch).view(config, |_| Space::new().into()),
+        )
     }
 
     fn update(
         &mut self,
-        message: InterfaceMismatchMessage,
+        message: VoiceIndicatorMessage,
+        _input: &VoiceDictationReadings,
+        state: &mut ChildState,
         config: &Config,
         clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<InterfaceMismatchMessage> {
-        match message {
-            InterfaceMismatchMessage::Mismatch(delivery) => {
-                self.mismatch.receive(delivery, clock);
-                match self.mismatch.get() {
-                    Some(_) => self.state.observed(MISMATCH_LOOK.severity, config, clock),
-                    None => NodeAction::None,
-                }
-            }
-            InterfaceMismatchMessage::State(message) => {
-                self.session_bus.adopt(&message);
-                self.state.update(message, parent_state)
-            }
+    ) -> NodeAction<ChildEvent<VoiceIndicatorMessage>> {
+        let VoiceIndicatorMessage::InterfaceMismatch(delivery) = message else {
+            return NodeAction::None;
+        };
+        self.mismatch.receive(delivery, clock);
+        match self.mismatch.get() {
+            Some(_) => state
+                .indicator_mut()
+                .observed(MISMATCH_LOOK.severity, config, clock),
+            None => NodeAction::None,
         }
     }
 
     fn subscription(
         &self,
+        input: &VoiceDictationReadings,
+        liveness: Liveness,
         _config: &Config,
-        parent_state: Self::ParentState<'_>,
-    ) -> Subscription<InterfaceMismatchMessage> {
-        match self.state.liveness(parent_state) {
+    ) -> Subscription<VoiceIndicatorMessage> {
+        match liveness {
             Liveness::Closed => Subscription::none(),
-            Liveness::Open | Liveness::Shown => self
+            Liveness::Open | Liveness::Shown => input
                 .session_bus
                 .subscription(|session_bus| {
                     source_subscription(NotulistInterfaceMismatchSource { session_bus })
                 })
-                .map(InterfaceMismatchMessage::Mismatch),
+                .map(VoiceIndicatorMessage::InterfaceMismatch),
         }
-    }
-}
-
-impl CardedNode for InterfaceMismatch {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(NotulistInterfaceMismatchSource::NAME)
-    }
-
-    fn hover_card<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        let sections = { self.mismatch.section(notulist_interface_mismatch_section) };
-        self.gestures(config, from_parent).hover_card([sections])
     }
 }

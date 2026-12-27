@@ -8,10 +8,15 @@ use notulist_dictation_proxy::{
 };
 use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
 use sottomano_panel_nodes::{
-    group_indicators::unit_switch::UnitSwitchMessage, group_menus::group_menu_state::GroupMenuTopic,
+    group_indicators::{
+        node_tree::{ChildEvent, KeyedChildEvent},
+        unit_switch::UnitSwitchMessage,
+    },
+    group_menus::group_menu_state::GroupMenuTopic,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock, indicator_group_key::IndicatorGroupFamily,
+    indicator_keys::voice_dictation_indicators::VoiceDictationIndicatorKey,
 };
 use sottomano_system_readings::{
     systemd_units_journal::unit_active_state::{UnitActiveState, UnitActivity},
@@ -28,14 +33,21 @@ use sottomano_top_end_zone::{
     TopEndMessage,
     media_menu::{
         menu_routing::MediaMenuMessage,
-        voice_dictation_group::{
-            VoiceDictationMessage, output_problems::OutputProblemsMessage,
-            pipeline_stage::PipelineStageMessage, runtime_switch::SpeechRuntimeMessage,
-        },
+        voice_dictation_group::{VoiceDictationMessage, VoiceIndicatorMessage},
     },
 };
 
 use crate::showcased_group::{MenuSeed, ShowcasedGroup};
+
+fn indicator_message(
+    key: VoiceDictationIndicatorKey,
+    message: VoiceIndicatorMessage,
+) -> VoiceDictationMessage {
+    VoiceDictationMessage::Indicator(KeyedChildEvent {
+        key,
+        event: ChildEvent::Node(message),
+    })
+}
 
 fn media_message(message: VoiceDictationMessage) -> PanelMenusMessage {
     PanelMenusMessage::TopEnd(TopEndMessage::Media(MediaMenuMessage::VoiceDictation(
@@ -62,11 +74,9 @@ pub fn group(config: &Config, clock: Clock) -> ShowcasedGroup {
 
 fn dictation_indicators() -> [VoiceDictationMessage; 5] {
     [
-        VoiceDictationMessage::SpeechRuntime(SpeechRuntimeMessage::Unit(
-            UnitSwitchMessage::ActiveState(Ok(UnitActiveState {
-                activity: UnitActivity::Running,
-            })),
-        )),
+        VoiceDictationMessage::SpeechRuntime(UnitSwitchMessage::ActiveState(Ok(UnitActiveState {
+            activity: UnitActivity::Running,
+        }))),
         VoiceDictationMessage::Dictation(Ok(NotulistDictation {
             phase: DictationPhase::Listening,
             shortcut_hints: vec![
@@ -101,19 +111,21 @@ fn dictation_indicators() -> [VoiceDictationMessage; 5] {
         VoiceDictationMessage::Engine(Box::new(Ok(NotulistEngine {
             engine: EngineState::SpeechModelReady(loaded_whisper_engine()),
         }))),
-        VoiceDictationMessage::PipelineStage(PipelineStageMessage::Pipeline(Ok(
-            NotulistPipeline {
+        indicator_message(
+            VoiceDictationIndicatorKey::PipelineStage,
+            VoiceIndicatorMessage::Pipeline(Ok(NotulistPipeline {
                 activity: PipelineActivity {
                     stage: PipelineStage::Decoding,
                     last_tick: Some(latest_decoded_pass()),
                 },
-            },
-        ))),
-        VoiceDictationMessage::OutputProblems(OutputProblemsMessage::Problems(Ok(
-            NotulistOutputProblems {
+            })),
+        ),
+        indicator_message(
+            VoiceDictationIndicatorKey::OutputProblems,
+            VoiceIndicatorMessage::OutputProblems(Ok(NotulistOutputProblems {
                 problems: vec![OutputProblem::TranscriptDiscardedWithoutTarget],
-            },
-        ))),
+            })),
+        ),
     ]
 }
 

@@ -1,14 +1,17 @@
-use std::time::Duration;
-
-use corredo::{
-    popovers::{MenuRow, MenuRowContent},
-    theming::text_color,
+use std::{
+    collections::BTreeMap,
+    convert::Infallible,
+    fmt::{self, Display, Formatter},
+    ops::Index,
+    time::Duration,
 };
+
+use corredo::{popovers::ControlledValue, theming::text_color};
 use iced::{Element, Subscription, widget::Space};
 use notulist_dictation_proxy::{DictationPhase, GateVerdict, PipelineActivity, PipelineStage};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    BusLink, CardedNode, DrawPlacement, GroupState, IndicatorState, Liveness, NodeAction,
-    NodeStateMessage, NodeValue, PanelItem, PanelNode, Presence,
+    ChildEvent, ChildState, IndicatorNode, IndicatorState, Liveness, NodeAction, NodeValue,
+    Presence, SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -17,26 +20,25 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{SectionBody, dictionary_table, shown_hover_card::HoverCard},
+        hover_card_body::{SectionBody, dictionary_table},
         latest_source_value::LatestSourceValue,
         value_cells::{LabeledValue, ValueCell},
     },
-    indicator_group_key::NodeName,
+    indicator_keys::voice_dictation_indicators::VoiceDictationIndicatorKey,
     shell_theme::{
         engaged_looks::status_glyph,
-        menu_row_metrics::menu_metrics,
         status_look::{Activity, StatusLook},
     },
 };
 use sottomano_system_readings::{
     Source,
-    system_protocol_clients::dbus_desktop_buses::SessionBus,
-    voice_dictation_input::{
-        notulist_dbus_dictation::NotulistDictationSource,
-        notulist_dbus_pipeline_activity::{NotulistPipeline, NotulistPipelineSource},
+    voice_dictation_input::notulist_dbus_pipeline_activity::{
+        NotulistPipeline, NotulistPipelineSource,
     },
 };
 use sottomano_toml_config::Config;
+
+use super::{VoiceDictationGroup, VoiceDictationReadings, VoiceIndicatorMessage};
 
 const PIPELINE_IDLE_GLYPH: Phosphor = Phosphor::Pulse(Weight::Regular);
 
@@ -77,8 +79,7 @@ fn stage_rows(activity: &PipelineActivity) -> impl Iterator<Item = LabeledValue>
     .flatten()
 }
 
-#[must_use]
-pub fn notulist_pipeline_section(pipeline: &NotulistPipeline) -> SectionBody {
+fn notulist_pipeline_section(pipeline: &NotulistPipeline) -> SectionBody {
     SectionBody::from(dictionary_table(stage_rows(&pipeline.activity)))
 }
 
@@ -125,26 +126,60 @@ fn seconds_cell(seconds: f64) -> Option<ValueCell> {
 
 pub struct PipelineStageNow {
     pub pipeline: LatestSourceValue<NotulistPipelineSource>,
-    pub state: IndicatorState,
-    pub session_bus: BusLink<SessionBus>,
+    pub sections: BTreeMap<PipelineStageSection, SectionNode<PipelineStageNow>>,
 }
 
-#[derive(Debug, Clone)]
-pub enum PipelineStageMessage {
-    Pipeline(Result<NotulistPipeline, <NotulistPipelineSource as Source>::SourceError>),
-    State(NodeStateMessage),
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum PipelineStageSection {
+    LastPass,
 }
 
-impl From<NodeStateMessage> for PipelineStageMessage {
-    fn from(message: NodeStateMessage) -> Self {
-        PipelineStageMessage::State(message)
+impl Default for PipelineStageNow {
+    fn default() -> Self {
+        Self {
+            pipeline: LatestSourceValue::default(),
+            sections: BTreeMap::from([(
+                PipelineStageSection::LastPass,
+                SectionNode::<PipelineStageNow>::listed(
+                    NotulistPipelineSource::NAME,
+                    |node, _input, _config, _clock| {
+                        node.pipeline.section(notulist_pipeline_section)
+                    },
+                ),
+            )]),
+        }
     }
 }
 
-impl PipelineStageNow {
-    #[must_use]
-    pub fn presence(&self, dictation: &LatestSourceValue<NotulistDictationSource>) -> Presence {
-        let pipeline_active = dictation.get().is_some_and(|dictation| {
+impl Display for PipelineStageNow {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        VoiceDictationIndicatorKey::PipelineStage.fmt(formatter)
+    }
+}
+
+impl Index<PipelineStageSection> for PipelineStageNow {
+    type Output = SectionNode<PipelineStageNow>;
+
+    fn index(&self, section: PipelineStageSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for PipelineStageNow {
+    type ChildKey = PipelineStageSection;
+    type Child = SectionNode<PipelineStageNow>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = &'parent VoiceDictationReadings;
+    type Message = Infallible;
+
+    fn child_keys(&self) -> impl Iterator<Item = PipelineStageSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<VoiceDictationGroup> for PipelineStageNow {
+    fn presence(&self, input: &VoiceDictationReadings) -> Presence {
+        let pipeline_active = input.dictation.get().is_some_and(|dictation| {
             matches!(
                 dictation.phase,
                 DictationPhase::Listening | DictationPhase::Finishing
@@ -156,8 +191,13 @@ impl PipelineStageNow {
             Presence::Unlisted
         }
     }
-
-    fn icon_view<'node>(&self, config: &Config) -> Element<'node, PipelineStageMessage> {
+    fn icon<'node>(
+        &'node self,
+        _input: &'node VoiceDictationReadings,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> Element<'node, VoiceIndicatorMessage> {
         let size = config.theme.font.icon_size_px;
         match self.pipeline.get() {
             Some(pipeline) => status_glyph(
@@ -168,92 +208,47 @@ impl PipelineStageNow {
             None => IconGlyph::from(PIPELINE_IDLE_GLYPH).view(size, text_color),
         }
     }
-
-    fn value_view<'node>(
+    fn value<'node>(
         &'node self,
-        config: &'node Config,
-    ) -> Element<'node, PipelineStageMessage> {
-        NodeValue::from(&self.pipeline).view(config, |_| Space::new().into())
-    }
-}
-
-impl PanelNode for PipelineStageNow {
-    type Message = PipelineStageMessage;
-    type FromParent<'parent> = ();
-    type ParentState<'parent> = &'parent GroupState;
-
-    fn view<'node>(
-        &'node self,
+        _input: &'node VoiceDictationReadings,
+        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
-        placement: DrawPlacement,
-        _from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, PipelineStageMessage> {
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| self.icon_view(config))
-                    .value(self.value_view(config))
-                    .toggles(self.state.toggles(config)),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(self.icon_view(config))
-                .value(self.value_view(config))
-                .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => self.value_view(config),
-        }
+    ) -> ControlledValue<'node, VoiceIndicatorMessage> {
+        ControlledValue::Uncontrolled(
+            NodeValue::from(&self.pipeline).view(config, |_| Space::new().into()),
+        )
     }
 
     fn update(
         &mut self,
-        message: PipelineStageMessage,
+        message: VoiceIndicatorMessage,
+        _input: &VoiceDictationReadings,
+        _state: &mut ChildState,
         _config: &Config,
         clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<PipelineStageMessage> {
-        match message {
-            PipelineStageMessage::Pipeline(delivery) => {
-                self.pipeline.receive(delivery, clock);
-                NodeAction::None
-            }
-            PipelineStageMessage::State(message) => {
-                self.session_bus.adopt(&message);
-                self.state.update(message, parent_state)
-            }
-        }
+    ) -> NodeAction<ChildEvent<VoiceIndicatorMessage>> {
+        let VoiceIndicatorMessage::Pipeline(delivery) = message else {
+            return NodeAction::None;
+        };
+        self.pipeline.receive(delivery, clock);
+        NodeAction::None
     }
 
     fn subscription(
         &self,
+        input: &VoiceDictationReadings,
+        liveness: Liveness,
         _config: &Config,
-        parent_state: Self::ParentState<'_>,
-    ) -> Subscription<PipelineStageMessage> {
-        match self.state.liveness(parent_state) {
+    ) -> Subscription<VoiceIndicatorMessage> {
+        match liveness {
             Liveness::Closed => Subscription::none(),
-            Liveness::Open | Liveness::Shown => self
+            Liveness::Open | Liveness::Shown => input
                 .session_bus
                 .subscription(|session_bus| {
                     source_subscription(NotulistPipelineSource { session_bus })
                 })
-                .map(PipelineStageMessage::Pipeline),
+                .map(VoiceIndicatorMessage::Pipeline),
         }
-    }
-}
-
-impl CardedNode for PipelineStageNow {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(NotulistPipelineSource::NAME)
-    }
-
-    fn hover_card<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        let sections = { self.pipeline.section(notulist_pipeline_section) };
-        self.gestures(config, from_parent).hover_card([sections])
     }
 }

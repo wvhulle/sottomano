@@ -1,22 +1,22 @@
-use sottomano_panel_nodes::group_indicators::node_tree::{CardedNode, GroupState};
-use sottomano_surfaces::hover_cards::hover_card_body::shown_hover_card::HoverCard;
-
-use crate::media_menu::media_group::player_group::PlayerRowFromParent;
 mod confirm_button;
 
-use std::borrow::Cow;
+use std::{
+    collections::BTreeMap,
+    convert::Infallible,
+    fmt::{self, Display, Formatter},
+    ops::Index,
+};
 
 use corredo::{
-    popovers::{MenuRow, MenuRowContent},
-    press_actions::{ConfirmButton, ConfirmPolicy, ConfirmStage},
+    popovers::ControlledValue,
+    press_actions::{ConfirmStage, MouseGesture, PressAction},
 };
-use iced::Element;
-use sottomano_panel_nodes::group_indicators::{
-    indicator_controls::IndicatorPinning,
-    node_tree::{
-        DrawPlacement, GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures,
-        NodeStateMessage, PanelItem, PanelNode, Presence,
-    },
+use iced::{Element, widget::Space};
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    GestureResponse, IndicatorNode, IndicatorState, NodeGestures, Presence, PressStates,
+    SectionNode,
+    panel_node::PanelNode,
+    press_states::{PressNode, PressOffer},
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -24,21 +24,19 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::MouseGesture,
-    indicator_group_key::NodeName,
+    indicator_keys::player_indicators::PlayerIndicatorKey,
     shell_theme::{
         engaged_looks::status_glyph,
-        menu_row_metrics::menu_metrics,
         status_look::{Activity, StatusLook},
     },
 };
-use sottomano_system_readings::media_playback_audio::mpris_players::{CommandOffer, Media, Status};
+use sottomano_system_readings::media_playback_audio::mpris_players::{
+    Command, CommandOffer, Status,
+};
 use sottomano_toml_config::{Config, severity::Severity};
 
 use self::confirm_button::configured_confirm_button;
-
-pub const STOP_NAME: &str = "Stop";
-pub const QUIT_NAME: &str = "Quit";
+use super::player_group::{PlayerGroup, PlayerIndicatorMessage, PlayerInput};
 
 const STOPPED_LOOK: StatusLook = StatusLook {
     activity: Activity::Off,
@@ -46,246 +44,233 @@ const STOPPED_LOOK: StatusLook = StatusLook {
 };
 
 pub struct StopButton {
-    pub state: IndicatorState,
+    pub sections: BTreeMap<StopSection, SectionNode<StopButton>>,
+    pub press_states: PressStates<StopButton, ()>,
 }
 
-#[derive(Debug, Clone)]
-pub enum StopMessage {
-    Pressed,
-    State(NodeStateMessage),
-}
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum StopSection {}
 
-impl From<NodeStateMessage> for StopMessage {
-    fn from(message: NodeStateMessage) -> Self {
-        StopMessage::State(message)
+impl Default for StopButton {
+    fn default() -> Self {
+        Self {
+            sections: BTreeMap::new(),
+            press_states: PressStates {
+                current: |_node, input| match stop_offer(input) {
+                    CommandOffer::Offered => PressOffer::Offered(()),
+                    CommandOffer::NotOffered => PressOffer::Unoffered,
+                },
+                presses: BTreeMap::from([(
+                    (),
+                    vec![PressNode {
+                        gesture: MouseGesture::LeftClick,
+                        does: "stop playback",
+                        respond: |_node, (), _input, _config| {
+                            GestureResponse::Sends(PlayerIndicatorMessage::Command(Command::Stop))
+                        },
+                    }],
+                )]),
+            },
+        }
     }
 }
 
-impl StopButton {
-    pub fn presence(media: &Media) -> Presence {
-        if media.capabilities.stop == CommandOffer::Offered && media.status != Status::Stopped {
-            Presence::Listed
-        } else {
-            Presence::Unlisted
-        }
+fn stop_offer(input: PlayerInput<'_>) -> CommandOffer {
+    match input.readings.media.get() {
+        Some(media) if media.status != Status::Stopped => media.capabilities.stop,
+        Some(_) | None => CommandOffer::NotOffered,
+    }
+}
+
+fn quit_offer(input: PlayerInput<'_>) -> CommandOffer {
+    match input.readings.media.get() {
+        Some(media) => media.capabilities.quit,
+        None => CommandOffer::NotOffered,
+    }
+}
+
+impl Display for StopButton {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        PlayerIndicatorKey::Stop.fmt(formatter)
+    }
+}
+
+impl Index<StopSection> for StopButton {
+    type Output = SectionNode<StopButton>;
+
+    fn index(&self, section: StopSection) -> &Self::Output {
+        &self.sections[&section]
     }
 }
 
 impl PanelNode for StopButton {
-    type Message = StopMessage;
-    type FromParent<'parent> = PlayerRowFromParent<'parent>;
-    type ParentState<'parent> = &'parent GroupState;
+    type ChildKey = StopSection;
+    type Child = SectionNode<StopButton>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = PlayerInput<'parent>;
+    type Message = PlayerIndicatorMessage;
 
-    fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, StopMessage> {
-        fn icon_view<'node>(config: &Config) -> Element<'node, StopMessage> {
-            status_glyph(
-                IconGlyph::from(Phosphor::Stop(Activity::Off.weight())),
-                STOPPED_LOOK,
-                config.theme.font.icon_size_px,
-            )
-        }
-
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => self
-                .gestures(config, from_parent)
-                .menu_row(MenuRow::new(
-                    MenuRowContent::new(self.name().to_string())
-                        .glyph(icon_view(config))
-                        .toggles(self.state.toggles(config)),
-                ))
-                .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(icon_view(config))
-                .pressed_by(self.gestures(config, from_parent))
-                .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => self
-                .gestures(config, from_parent)
-                .panel_item(icon_view(config)),
-        }
-    }
-
-    fn gestures<'node>(
-        &'node self,
-        _config: &'node Config,
-        from_parent: Self::FromParent<'node>,
-    ) -> NodeGestures<'node, StopMessage> {
-        let Some(media) = from_parent.media.get() else {
-            return NodeGestures::default();
-        };
-        match Self::presence(media) {
-            Presence::Listed => NodeGestures {
-                gestures: vec![NodeGesture {
-                    gesture: MouseGesture::LeftClick,
-                    does: Cow::Borrowed("stop playback"),
-                    response: GestureResponse::Sends(StopMessage::Pressed),
-                }],
-            },
-            Presence::Unlisted => NodeGestures::default(),
-        }
-    }
-
-    fn update(
-        &mut self,
-        message: StopMessage,
-        _config: &Config,
-        _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<StopMessage> {
-        match message {
-            StopMessage::Pressed => NodeAction::None,
-            StopMessage::State(message) => self.state.update(message, parent_state),
-        }
+    fn child_keys(&self) -> impl Iterator<Item = StopSection> {
+        self.sections.keys().copied()
     }
 }
 
-impl CardedNode for StopButton {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(STOP_NAME)
-    }
-
-    fn hover_card<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        self.gestures(config, from_parent).hover_card(Vec::new())
-    }
-}
-
-pub struct QuitButton {
-    pub quit_button: ConfirmButton,
-    pub state: IndicatorState,
-}
-
-#[derive(Debug, Clone)]
-pub enum QuitMessage {
-    Quit,
-    CancelQuit,
-    State(NodeStateMessage),
-}
-
-impl From<NodeStateMessage> for QuitMessage {
-    fn from(message: NodeStateMessage) -> Self {
-        QuitMessage::State(message)
-    }
-}
-
-impl QuitButton {
-    pub fn new(state: IndicatorState) -> Self {
-        Self {
-            quit_button: ConfirmButton::new(ConfirmPolicy::ConfirmFirst),
-            state: IndicatorState {
-                pinning: IndicatorPinning::Unpinnable,
-                ..state
-            },
-        }
-    }
-
-    fn value_view<'node>(&self, config: &Config) -> Element<'node, QuitMessage> {
-        configured_confirm_button(
-            &self.quit_button,
-            config,
-            Phosphor::Power(Weight::Regular),
-            QuitMessage::Quit,
-            QuitMessage::CancelQuit,
-        )
-    }
-
-    pub fn presence(media: &Media) -> Presence {
-        match media.capabilities.quit {
+impl IndicatorNode<PlayerGroup> for StopButton {
+    fn presence(&self, input: PlayerInput<'_>) -> Presence {
+        match stop_offer(input) {
             CommandOffer::Offered => Presence::Listed,
             CommandOffer::NotOffered => Presence::Unlisted,
         }
     }
-}
-
-impl PanelNode for QuitButton {
-    type Message = QuitMessage;
-    type FromParent<'parent> = PlayerRowFromParent<'parent>;
-    type ParentState<'parent> = &'parent GroupState;
-
-    fn view<'node>(
+    fn icon<'node>(
         &'node self,
+        _input: PlayerInput<'node>,
+        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, QuitMessage> {
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => self
-                .gestures(config, from_parent)
-                .menu_row(MenuRow::new(
-                    MenuRowContent::new(self.name().to_string())
-                        .value(self.value_view(config))
-                        .toggles(self.state.toggles(config)),
-                ))
-                .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem | DrawPlacement::Handle(_) => self.value_view(config),
-        }
+    ) -> Element<'node, PlayerIndicatorMessage> {
+        status_glyph(
+            IconGlyph::from(Phosphor::Stop(Activity::Off.weight())),
+            STOPPED_LOOK,
+            config.theme.font.icon_size_px,
+        )
     }
 
     fn gestures<'node>(
         &'node self,
-        _config: &'node Config,
-        from_parent: Self::FromParent<'node>,
-    ) -> NodeGestures<'node, QuitMessage> {
-        let Some(media) = from_parent.media.get() else {
-            return NodeGestures::default();
-        };
-        match Self::presence(media) {
-            Presence::Listed => NodeGestures {
-                gestures: vec![NodeGesture {
-                    gesture: MouseGesture::LeftClick,
-                    does: Cow::Borrowed(match self.quit_button.stage {
-                        ConfirmStage::Armed => "confirm quitting the player",
-                        ConfirmStage::Idle => "quit the player",
-                    }),
-                    response: GestureResponse::Sends(QuitMessage::Quit),
-                }],
-            },
-            Presence::Unlisted => NodeGestures::default(),
-        }
+        input: PlayerInput<'node>,
+        config: &'node Config,
+    ) -> NodeGestures<'node, PlayerIndicatorMessage> {
+        self.press_states.offered(self, input, config)
     }
 
-    fn update(
-        &mut self,
-        message: QuitMessage,
-        _config: &Config,
-        _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<QuitMessage> {
-        match message {
-            QuitMessage::Quit => NodeAction::None,
-            QuitMessage::CancelQuit => {
-                self.quit_button.disarm();
-                NodeAction::None
-            }
-            QuitMessage::State(message) => self.state.update(message, parent_state),
+    fn press_actions(&self) -> Vec<PressAction> {
+        self.press_states.press_actions()
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum QuitPress {
+    Quit,
+    Confirm,
+}
+
+pub struct QuitButton {
+    pub sections: BTreeMap<QuitSection, SectionNode<QuitButton>>,
+    pub press_states: PressStates<QuitButton, QuitPress>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum QuitSection {}
+
+impl Default for QuitButton {
+    fn default() -> Self {
+        Self {
+            sections: BTreeMap::new(),
+            press_states: PressStates {
+                current: |_node, input| match quit_offer(input) {
+                    CommandOffer::Offered => {
+                        PressOffer::Offered(match input.readings.quit_button.stage {
+                            ConfirmStage::Idle => QuitPress::Quit,
+                            ConfirmStage::Armed => QuitPress::Confirm,
+                        })
+                    }
+                    CommandOffer::NotOffered => PressOffer::Unoffered,
+                },
+                presses: BTreeMap::from([
+                    (
+                        QuitPress::Quit,
+                        vec![PressNode {
+                            gesture: MouseGesture::LeftClick,
+                            does: "quit the player",
+                            respond: |_node, _stage, _input, _config| {
+                                GestureResponse::Sends(PlayerIndicatorMessage::Quit)
+                            },
+                        }],
+                    ),
+                    (
+                        QuitPress::Confirm,
+                        vec![PressNode {
+                            gesture: MouseGesture::LeftClick,
+                            does: "confirm quitting the player",
+                            respond: |_node, _stage, _input, _config| {
+                                GestureResponse::Sends(PlayerIndicatorMessage::Quit)
+                            },
+                        }],
+                    ),
+                ]),
+            },
         }
     }
 }
 
-impl CardedNode for QuitButton {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(QUIT_NAME)
+impl Display for QuitButton {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        PlayerIndicatorKey::Quit.fmt(formatter)
     }
+}
 
-    fn hover_card<'node>(
+impl Index<QuitSection> for QuitButton {
+    type Output = SectionNode<QuitButton>;
+
+    fn index(&self, section: QuitSection) -> &Self::Output {
+        &self.sections[&section]
+    }
+}
+
+impl PanelNode for QuitButton {
+    type ChildKey = QuitSection;
+    type Child = SectionNode<QuitButton>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = PlayerInput<'parent>;
+    type Message = PlayerIndicatorMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = QuitSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<PlayerGroup> for QuitButton {
+    fn presence(&self, input: PlayerInput<'_>) -> Presence {
+        match quit_offer(input) {
+            CommandOffer::Offered => Presence::Listed,
+            CommandOffer::NotOffered => Presence::Unlisted,
+        }
+    }
+    fn icon<'node>(
         &'node self,
+        _input: PlayerInput<'node>,
+        _state: &IndicatorState,
+        _config: &'node Config,
+        _clock: Clock,
+    ) -> Element<'node, PlayerIndicatorMessage> {
+        Space::new().into()
+    }
+    fn value<'node>(
+        &'node self,
+        input: PlayerInput<'node>,
+        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        self.gestures(config, from_parent).hover_card(Vec::new())
+    ) -> ControlledValue<'node, PlayerIndicatorMessage> {
+        ControlledValue::Uncontrolled(configured_confirm_button(
+            &input.readings.quit_button,
+            config,
+            Phosphor::Power(Weight::Regular),
+            PlayerIndicatorMessage::Quit,
+            PlayerIndicatorMessage::CancelQuit,
+        ))
+    }
+
+    fn gestures<'node>(
+        &'node self,
+        input: PlayerInput<'node>,
+        config: &'node Config,
+    ) -> NodeGestures<'node, PlayerIndicatorMessage> {
+        self.press_states.offered(self, input, config)
+    }
+
+    fn press_actions(&self) -> Vec<PressAction> {
+        self.press_states.press_actions()
     }
 }

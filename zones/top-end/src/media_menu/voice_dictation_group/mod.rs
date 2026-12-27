@@ -1,128 +1,86 @@
-use sottomano_panel_nodes::group_indicators::node_tree::{BusLink, CardedNode, NodeValue};
-use sottomano_surfaces::hover_cards::hover_card_body::{
-    Caption, SectionBody, SectionContent, shown_hover_card::HoverCard,
-};
-use sottomano_system_readings::{
-    system_protocol_clients::dbus_desktop_buses::SessionBus,
-    voice_dictation_input::{
-        huggingface_model_card::HuggingFaceModelCardSource,
-        notulist_dbus_dictation::NotulistDictationSource,
-        notulist_dbus_engine::NotulistEngineSource,
-        notulist_dbus_interface_mismatch::NotulistInterfaceMismatchSource,
-        notulist_dbus_output_problems::NotulistOutputProblemsSource,
-        notulist_dbus_pipeline_activity::NotulistPipelineSource,
-    },
-};
 mod dictation_phase;
 mod inference_hardware;
 mod interface_mismatch;
-pub mod output_problems;
-pub mod pipeline_stage;
+mod output_problems;
+mod pipeline_stage;
 mod runtime_configuration;
-pub mod runtime_switch;
+mod runtime_switch;
 mod speech_model;
-mod voice_dictation_node;
+mod voice_dictation_feeds;
+mod voice_dictation_readings;
+
+use std::{
+    fmt::{self, Display, Formatter},
+    ops::Index,
+};
 
 use corredo::{
     popovers::{MenuItem, MenuRowLayout},
     theming::text_color,
 };
 use iced::Element;
-use notulist_dictation_proxy::{DictationEngine, EngineState, ModelOrigin};
+use notulist_dictation_proxy::Dictation6Proxy;
 use sottomano_panel_nodes::group_indicators::{
-    node_tree::{DrawPlacement, GroupState, IndicatorState, NodeStateMessage, PanelNode, Presence},
-    toggle_control::SwitchPresses,
-    unit_switch::{UnitSwitch, UnitSwitchFace},
+    node_tree::{
+        BusLink, CardOffer, ChildEntry, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline,
+        GroupState, KeyedChildEvent, NodeAction, NodeGestures, NodeStateMessage,
+        panel_node::PanelNode,
+    },
+    unit_switch::UnitSwitchMessage,
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::SourceDelivery, clock::Clock},
+    background_runtime::{
+        background_work::{SourceDelivery, logged_failure_task},
+        clock::Clock,
+    },
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::latest_source_value::LatestSourceValue,
     indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
+    indicator_keys::voice_dictation_indicators::VoiceDictationIndicatorKey,
 };
 use sottomano_system_readings::{
     Source,
-    systemd_units_journal::{ScopedSystemdUnit, SystemdUnitScope},
     voice_dictation_input::{
-        huggingface_model_card::HuggingFaceModelCard, notulist_dbus_dictation::NotulistDictation,
-        notulist_dbus_engine::NotulistEngine,
+        huggingface_model_card::{HuggingFaceModelCard, HuggingFaceModelCardSource},
+        notulist_dbus_dictation::{NotulistDictation, NotulistDictationSource},
+        notulist_dbus_engine::NotulistEngineSource,
+        notulist_dbus_interface_mismatch::{
+            NotulistInterfaceMismatch, NotulistInterfaceMismatchSource,
+        },
+        notulist_dbus_output_problems::{NotulistOutputProblems, NotulistOutputProblemsSource},
+        notulist_dbus_pipeline_activity::{NotulistPipeline, NotulistPipelineSource},
     },
 };
 use sottomano_toml_config::Config;
 
+pub use self::voice_dictation_readings::VoiceDictationReadings;
 use self::{
-    dictation_phase::{DictationPhaseMessage, DictationPhaseSwitch},
-    inference_hardware::InferenceHardware,
-    interface_mismatch::{InterfaceMismatch, InterfaceMismatchMessage},
-    output_problems::{OutputProblems, OutputProblemsMessage},
-    pipeline_stage::{PipelineStageMessage, PipelineStageNow},
-    runtime_configuration::RuntimeConfiguration,
-    runtime_switch::{SPEECH_RUNTIME_NAME, SpeechRuntime, SpeechRuntimeMessage},
-    speech_model::SpeechModel,
+    dictation_phase::DictationPhaseSwitch, inference_hardware::InferenceHardware,
+    interface_mismatch::InterfaceMismatch, output_problems::OutputProblems,
+    pipeline_stage::PipelineStageNow, runtime_configuration::RuntimeConfiguration,
+    runtime_switch::SpeechRuntime, speech_model::SpeechModel,
+    voice_dictation_readings::loaded_engine_section,
 };
 
-pub(super) const DICTATION_GLYPH: Phosphor = Phosphor::UserSound(Weight::Regular);
-const DICTATION_UNIT: &str = "notulist.service";
-const RUNTIME_CONFIGURATION_NAME: &str = "Runtime configuration";
-const INFERENCE_HARDWARE_NAME: &str = "Inference hardware";
-
-#[derive(Clone, Copy)]
-pub struct VoiceRowFromParent<'parent> {
-    pub dictation: &'parent LatestSourceValue<NotulistDictationSource>,
-    pub engine: &'parent LatestSourceValue<NotulistEngineSource>,
-    pub model_card: &'parent LatestSourceValue<HuggingFaceModelCardSource>,
-}
-
-impl VoiceRowFromParent<'_> {
-    pub(super) fn loaded_engine_section(
-        engine: &NotulistEngine,
-        describe: impl FnOnce(&DictationEngine) -> SectionBody,
-    ) -> SectionBody {
-        match &engine.engine {
-            EngineState::SpeechModelReady(loaded) => describe(loaded),
-            EngineState::LoadingSpeechModel => SectionBody {
-                caption: Caption::Uncaptioned,
-                content: SectionContent::Paragraph("the speech model is loading".into()),
-            },
-            EngineState::SpeechModelUnavailable(_) => SectionBody {
-                caption: Caption::Uncaptioned,
-                content: SectionContent::Paragraph("the speech model is unavailable".into()),
-            },
-        }
-    }
-
-    pub(super) fn loaded_engine(&self) -> Option<&DictationEngine> {
-        match &self.engine.get()?.engine {
-            EngineState::SpeechModelReady(engine) => Some(engine),
-            EngineState::LoadingSpeechModel | EngineState::SpeechModelUnavailable(_) => None,
-        }
-    }
-
-    pub(super) fn model_repository(&self) -> Option<String> {
-        match ModelOrigin::from(self.loaded_engine()?) {
-            ModelOrigin::HuggingFaceRepository(repository) => Some(repository),
-            ModelOrigin::LocalFile => None,
-        }
-    }
-}
-
 pub struct VoiceDictationGroup {
-    pub dictation: LatestSourceValue<NotulistDictationSource>,
-    pub engine: LatestSourceValue<NotulistEngineSource>,
-    pub model_card: LatestSourceValue<HuggingFaceModelCardSource>,
-    pub dictation_phase: DictationPhaseSwitch,
-    pub interface_mismatch: InterfaceMismatch,
-    pub pipeline_stage: PipelineStageNow,
-    pub speech_runtime: SpeechRuntime,
-    pub speech_model: SpeechModel,
-    pub runtime_configuration: RuntimeConfiguration,
-    pub inference_hardware: InferenceHardware,
-    pub output_problems: OutputProblems,
+    pub readings: VoiceDictationReadings,
+    pub indicators: ChildNodes<VoiceDictationGroup>,
     pub state: GroupState,
-    pub session_bus: BusLink<SessionBus>,
+}
+
+#[derive(Debug, Clone)]
+pub enum VoiceIndicatorMessage {
+    ToggleRecording,
+    SpeechRuntimePressed,
+    InterfaceMismatch(
+        Result<NotulistInterfaceMismatch, <NotulistInterfaceMismatchSource as Source>::SourceError>,
+    ),
+    Pipeline(Result<NotulistPipeline, <NotulistPipelineSource as Source>::SourceError>),
+    OutputProblems(
+        Result<NotulistOutputProblems, <NotulistOutputProblemsSource as Source>::SourceError>,
+    ),
 }
 
 #[derive(Debug, Clone)]
@@ -130,15 +88,17 @@ pub enum VoiceDictationMessage {
     Dictation(Result<NotulistDictation, <NotulistDictationSource as Source>::SourceError>),
     Engine(Box<SourceDelivery<NotulistEngineSource>>),
     ModelCard(Result<HuggingFaceModelCard, <HuggingFaceModelCardSource as Source>::SourceError>),
-    DictationPhase(DictationPhaseMessage),
-    InterfaceMismatch(InterfaceMismatchMessage),
-    PipelineStage(PipelineStageMessage),
-    SpeechRuntime(SpeechRuntimeMessage),
-    SpeechModel(NodeStateMessage),
-    RuntimeConfiguration(NodeStateMessage),
-    InferenceHardware(NodeStateMessage),
-    OutputProblems(OutputProblemsMessage),
+    SpeechRuntime(UnitSwitchMessage),
+    Indicator(KeyedChildEvent<VoiceDictationIndicatorKey, VoiceIndicatorMessage>),
     State(NodeStateMessage),
+}
+
+impl From<KeyedChildEvent<VoiceDictationIndicatorKey, VoiceIndicatorMessage>>
+    for VoiceDictationMessage
+{
+    fn from(event: KeyedChildEvent<VoiceDictationIndicatorKey, VoiceIndicatorMessage>) -> Self {
+        VoiceDictationMessage::Indicator(event)
+    }
 }
 
 impl From<NodeStateMessage> for VoiceDictationMessage {
@@ -147,257 +107,206 @@ impl From<NodeStateMessage> for VoiceDictationMessage {
     }
 }
 
+impl Index<VoiceDictationIndicatorKey> for VoiceDictationGroup {
+    type Output = ChildEntry<VoiceDictationGroup>;
+
+    fn index(&self, key: VoiceDictationIndicatorKey) -> &Self::Output {
+        &self.indicators[key]
+    }
+}
+
+impl PanelNode for VoiceDictationGroup {
+    type ChildKey = VoiceDictationIndicatorKey;
+    type Child = ChildEntry<VoiceDictationGroup>;
+    type ChildMessage = VoiceIndicatorMessage;
+    type ChildInput<'parent> = &'parent VoiceDictationReadings;
+    type Message = VoiceDictationMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = VoiceDictationIndicatorKey> {
+        self.indicators.entries.keys().copied()
+    }
+}
+
+impl Display for VoiceDictationGroup {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(IndicatorGroupFamily::VoiceDictation.title())
+    }
+}
+
 impl Default for VoiceDictationGroup {
     fn default() -> Self {
         let state = GroupState::from(IndicatorGroupKey::sole(
             IndicatorGroupFamily::VoiceDictation,
         ));
-        let row_state = |name| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
         Self {
-            session_bus: BusLink::Connecting,
-            dictation: LatestSourceValue::default(),
-            engine: LatestSourceValue::default(),
-            model_card: LatestSourceValue::default(),
-            dictation_phase: DictationPhaseSwitch {
-                session_bus: BusLink::Connecting,
-                state: row_state(NotulistDictationSource::NAME),
-            },
-            interface_mismatch: InterfaceMismatch {
-                session_bus: BusLink::Connecting,
-                mismatch: LatestSourceValue::default(),
-                state: row_state(NotulistInterfaceMismatchSource::NAME),
-            },
-            pipeline_stage: PipelineStageNow {
-                session_bus: BusLink::Connecting,
-                pipeline: LatestSourceValue::default(),
-                state: row_state(NotulistPipelineSource::NAME),
-            },
-            speech_runtime: SpeechRuntime {
-                runtime: UnitSwitch::new(
-                    ScopedSystemdUnit {
-                        scope: SystemdUnitScope::UserSession,
-                        unit_name: DICTATION_UNIT.to_owned(),
-                    },
-                    UnitSwitchFace {
-                        name: SPEECH_RUNTIME_NAME.into(),
-                        icon: Phosphor::Engine(Weight::Regular),
-                        presses: SwitchPresses {
-                            turning_on: "load the speech model and the input method so dictation \
-                                         can start",
-                            turning_off: "stop dictation, unload the speech model and free the GPU",
-                        },
-                    },
-                    BusLink::Connecting,
+            readings: VoiceDictationReadings::default(),
+            indicators: ChildNodes::default()
+                .quiet(
+                    &state,
+                    VoiceDictationIndicatorKey::DictationPhase,
+                    DictationPhaseSwitch::default(),
+                )
+                .quiet(
+                    &state,
+                    VoiceDictationIndicatorKey::InterfaceMismatch,
+                    InterfaceMismatch::default(),
+                )
+                .quiet(
+                    &state,
+                    VoiceDictationIndicatorKey::PipelineStage,
+                    PipelineStageNow::default(),
+                )
+                .quiet(
+                    &state,
+                    VoiceDictationIndicatorKey::SpeechRuntime,
+                    SpeechRuntime::default(),
+                )
+                .quiet(
+                    &state,
+                    VoiceDictationIndicatorKey::SpeechModel,
+                    SpeechModel::default(),
+                )
+                .quiet(
+                    &state,
+                    VoiceDictationIndicatorKey::RuntimeConfiguration,
+                    RuntimeConfiguration::default(),
+                )
+                .quiet(
+                    &state,
+                    VoiceDictationIndicatorKey::InferenceHardware,
+                    InferenceHardware::default(),
+                )
+                .quiet(
+                    &state,
+                    VoiceDictationIndicatorKey::OutputProblems,
+                    OutputProblems::default(),
                 ),
-                state: row_state(SPEECH_RUNTIME_NAME),
-            },
-            speech_model: SpeechModel {
-                state: row_state(NotulistEngineSource::NAME),
-            },
-            runtime_configuration: RuntimeConfiguration {
-                state: row_state(RUNTIME_CONFIGURATION_NAME),
-            },
-            inference_hardware: InferenceHardware {
-                state: row_state(INFERENCE_HARDWARE_NAME),
-            },
-            output_problems: OutputProblems {
-                session_bus: BusLink::Connecting,
-                problems: LatestSourceValue::default(),
-                state: row_state(NotulistOutputProblemsSource::NAME),
-            },
             state,
         }
     }
 }
 
 impl VoiceDictationGroup {
-    pub(super) fn row_input(&self) -> VoiceRowFromParent<'_> {
-        VoiceRowFromParent {
-            dictation: &self.dictation,
-            engine: &self.engine,
-            model_card: &self.model_card,
-        }
-    }
-
-    pub(super) fn icon_view<'node>(config: &Config) -> Element<'node, VoiceDictationMessage> {
-        IconGlyph::from(Phosphor::ChatTeardropText(Weight::Regular))
-            .view(config.theme.font.icon_size_px, text_color)
-    }
-
-    pub(super) fn headline_view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        place: DrawPlacement,
-    ) -> Element<'node, VoiceDictationMessage> {
-        self.dictation_phase
-            .view(config, clock, place, self.row_input(), &self.state)
-            .map(VoiceDictationMessage::DictationPhase)
-    }
-
+    #[must_use]
     pub fn rows_view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
         layout: MenuRowLayout,
     ) -> Vec<MenuItem<'node, VoiceDictationMessage>> {
-        let place = DrawPlacement::IndicatorRow(layout);
-        let listed = |presence: Presence| presence == Presence::Listed;
-        [
-            Some(
-                self.dictation_phase.state.menu_item(
-                    self.dictation_phase
-                        .view(config, clock, place, self.row_input(), &self.state)
-                        .map(VoiceDictationMessage::DictationPhase),
-                    &self.state,
+        self.indicators
+            .menu_rows(&self.readings, &self.state, config, clock, layout)
+    }
+
+    #[must_use]
+    pub fn view<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        placement: DrawPlacement,
+    ) -> Element<'node, VoiceDictationMessage> {
+        self.indicators.group_view(
+            GroupHeadline {
+                title: self.to_string(),
+                icon: IconGlyph::from(Phosphor::ChatTeardropText(Weight::Regular))
+                    .view(config.theme.font.icon_size_px, text_color),
+                value: self.indicators.value(
+                    VoiceDictationIndicatorKey::DictationPhase,
+                    &self.readings,
+                    config,
+                    clock,
                 ),
-            ),
-            listed(self.interface_mismatch.presence()).then(|| {
-                self.interface_mismatch.state.menu_item(
-                    self.interface_mismatch
-                        .view(config, clock, place, (), &self.state)
-                        .map(VoiceDictationMessage::InterfaceMismatch),
-                    &self.state,
-                )
-            }),
-            listed(self.pipeline_stage.presence(self.row_input().dictation)).then(|| {
-                self.pipeline_stage.state.menu_item(
-                    self.pipeline_stage
-                        .view(config, clock, place, (), &self.state)
-                        .map(VoiceDictationMessage::PipelineStage),
-                    &self.state,
-                )
-            }),
-            listed(self.speech_runtime.presence()).then(|| {
-                self.speech_runtime.state.menu_item(
-                    self.speech_runtime
-                        .view(config, clock, place, self.row_input(), &self.state)
-                        .map(VoiceDictationMessage::SpeechRuntime),
-                    &self.state,
-                )
-            }),
-            listed(self.presence_of_speech_model()).then(|| {
-                self.speech_model.state.menu_item(
-                    self.speech_model
-                        .view(config, clock, place, self.row_input(), &self.state)
-                        .map(VoiceDictationMessage::SpeechModel),
-                    &self.state,
-                )
-            }),
-            listed(self.presence_of_runtime_configuration()).then(|| {
-                self.runtime_configuration.state.menu_item(
-                    self.runtime_configuration
-                        .view(config, clock, place, self.row_input(), &self.state)
-                        .map(VoiceDictationMessage::RuntimeConfiguration),
-                    &self.state,
-                )
-            }),
-            listed(self.presence_of_inference_hardware()).then(|| {
-                self.inference_hardware.state.menu_item(
-                    self.inference_hardware
-                        .view(config, clock, place, self.row_input(), &self.state)
-                        .map(VoiceDictationMessage::InferenceHardware),
-                    &self.state,
-                )
-            }),
-            listed(self.output_problems.presence()).then(|| {
-                self.output_problems.state.menu_item(
-                    self.output_problems
-                        .view(config, clock, place, (), &self.state)
-                        .map(VoiceDictationMessage::OutputProblems),
-                    &self.state,
-                )
-            }),
-        ]
-        .into_iter()
-        .flatten()
-        .collect()
+                gestures: NodeGestures::default(),
+            },
+            &self.readings,
+            &self.state,
+            config,
+            clock,
+            placement,
+        )
     }
 
     #[must_use]
-    pub fn presence_of_speech_model(&self) -> Presence {
-        let row_input = self.row_input();
-        NodeValue::from(row_input.engine).presence(|speech| match speech.engine {
-            EngineState::LoadingSpeechModel => Presence::Unlisted,
-            EngineState::SpeechModelReady(_) | EngineState::SpeechModelUnavailable(_) => {
-                Presence::Listed
-            }
+    pub fn card(&self, row: &NodeName, config: &Config, clock: Clock) -> CardOffer {
+        let headline = NodeName::fixed(NotulistDictationSource::NAME);
+        self.indicators.named_card(
+            self.state.headline_row(row, &headline),
+            &self.readings,
+            config,
+            clock,
+        )
+    }
+
+    fn toggled_recording(&self) -> NodeAction<VoiceDictationMessage> {
+        let BusLink::Connected(session_bus) = &self.readings.session_bus else {
+            return NodeAction::None;
+        };
+        let session_bus = session_bus.connection.clone();
+        logged_failure_task("notulist toggle recording".to_owned(), async move {
+            Dictation6Proxy::new(&session_bus).await?.toggle().await
         })
+        .into()
     }
 
-    #[must_use]
-    pub fn presence_of_runtime_configuration(&self) -> Presence {
-        let row_input = self.row_input();
-        match row_input.loaded_engine() {
-            Some(_) => Presence::Listed,
-            None => Presence::Unlisted,
-        }
-    }
-
-    #[must_use]
-    pub fn presence_of_inference_hardware(&self) -> Presence {
-        let row_input = self.row_input();
-        match row_input.loaded_engine() {
-            Some(_) => Presence::Listed,
-            None => Presence::Unlisted,
-        }
-    }
-}
-
-impl VoiceDictationGroup {
-    #[must_use]
-    pub fn name(&self) -> NodeName {
-        NodeName::fixed(IndicatorGroupFamily::VoiceDictation.title())
-    }
-
-    #[must_use]
-    pub fn card(&self, config: &Config, clock: Clock, row: &NodeName) -> Option<HoverCard> {
-        let headline_name = self.dictation_phase.name();
-        let row = self.state.headline_row(row, &headline_name);
-        match row {
-            name if *name == self.dictation_phase.name() => {
-                Some(
-                    self.dictation_phase
-                        .hover_card(config, clock, self.row_input(), &self.state),
+    pub fn update(
+        &mut self,
+        message: VoiceDictationMessage,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<VoiceDictationMessage> {
+        match message {
+            VoiceDictationMessage::Dictation(delivery) => {
+                self.readings.dictation.receive(delivery, clock);
+                self.indicators.reading_changed(
+                    VoiceDictationIndicatorKey::DictationPhase,
+                    &self.readings,
+                    config,
+                    clock,
                 )
             }
-            name if *name == self.interface_mismatch.name() => Some(
-                self.interface_mismatch
-                    .hover_card(config, clock, (), &self.state),
-            ),
-            name if *name == self.pipeline_stage.name() => {
-                Some(
-                    self.pipeline_stage
-                        .hover_card(config, clock, (), &self.state),
+            VoiceDictationMessage::Engine(delivery) => {
+                self.readings.engine.receive(*delivery, clock);
+                match self.readings.model_repository() {
+                    Some(_) => self.readings.model_card.inputs_found(),
+                    None => self.readings.model_card.inputs_missing(),
+                }
+                self.indicators.reading_changed(
+                    VoiceDictationIndicatorKey::SpeechModel,
+                    &self.readings,
+                    config,
+                    clock,
                 )
             }
-            name if *name == self.speech_runtime.name() => {
-                Some(
-                    self.speech_runtime
-                        .hover_card(config, clock, self.row_input(), &self.state),
-                )
+            VoiceDictationMessage::ModelCard(delivery) => {
+                self.readings.model_card.receive(delivery, clock);
+                NodeAction::None
             }
-            name if *name == self.speech_model.name() => {
-                Some(
-                    self.speech_model
-                        .hover_card(config, clock, self.row_input(), &self.state),
-                )
+            VoiceDictationMessage::SpeechRuntime(message) => self
+                .readings
+                .speech_runtime
+                .update(message, clock)
+                .map(VoiceDictationMessage::SpeechRuntime)
+                .into(),
+            VoiceDictationMessage::Indicator(KeyedChildEvent { key, event }) => match event {
+                ChildEvent::Node(VoiceIndicatorMessage::ToggleRecording) => {
+                    self.toggled_recording()
+                }
+                ChildEvent::Node(VoiceIndicatorMessage::SpeechRuntimePressed) => self
+                    .readings
+                    .speech_runtime
+                    .press()
+                    .map(VoiceDictationMessage::SpeechRuntime)
+                    .into(),
+                event => {
+                    self.indicators
+                        .update(key, event, &self.readings, &self.state, config, clock)
+                }
+            },
+            VoiceDictationMessage::State(message) => {
+                self.readings.session_bus.adopt(&message);
+                self.readings.speech_runtime.adopt_buses(&message);
+                self.indicators.state_changed(message, &mut self.state)
             }
-            name if *name == self.runtime_configuration.name() => Some(
-                self.runtime_configuration
-                    .hover_card(config, clock, self.row_input(), &self.state),
-            ),
-            name if *name == self.inference_hardware.name() => Some(
-                self.inference_hardware
-                    .hover_card(config, clock, self.row_input(), &self.state),
-            ),
-            name if *name == self.output_problems.name() => {
-                Some(
-                    self.output_problems
-                        .hover_card(config, clock, (), &self.state),
-                )
-            }
-            _ => Some(self.gestures(config, ()).hover_card(Vec::new())),
         }
     }
 }

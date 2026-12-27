@@ -2,19 +2,15 @@ use std::time::{Duration, Instant};
 
 use reqwest::Url;
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
     glyph_icons::{icon_glyph::IconGlyph, simple_icons::SimpleIcon},
     hover_cards::{
-        hover_card_body::{Caption, Section, SectionBody, SectionContent, dictionary_table},
-        latest_source_value::LatestSourceValue,
+        hover_card_body::{Caption, SectionBody, SectionContent, dictionary_table},
         value_cells::{LabeledValue, ValueCell},
     },
 };
 use sottomano_system_readings::{
     desktop_windows_apps::desktop_entries::{DesktopEntries, SchemeHandling},
-    media_playback_audio::mpris_players::{
-        Media, MediaSource, TrackAlbum, TrackSource, TrackTitle,
-    },
+    media_playback_audio::mpris_players::{Media, TrackAlbum, TrackSource, TrackTitle},
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -146,7 +142,11 @@ fn playback_rows(media: &Media, now: Instant) -> Vec<LabeledValue> {
     .collect()
 }
 
-fn track_section(media: &Media, desktop_entries: &DesktopEntries, now: Instant) -> SectionBody {
+pub(super) fn track_section(
+    media: &Media,
+    desktop_entries: &DesktopEntries,
+    now: Instant,
+) -> SectionBody {
     SectionBody::from(dictionary_table(
         metadata_rows(media, desktop_entries)
             .into_iter()
@@ -154,21 +154,9 @@ fn track_section(media: &Media, desktop_entries: &DesktopEntries, now: Instant) 
     ))
 }
 
-pub struct TrackSearch {
-    pub media: Media,
-}
-
-impl From<&Media> for TrackSearch {
-    fn from(media: &Media) -> Self {
-        TrackSearch {
-            media: media.clone(),
-        }
-    }
-}
-
-fn track_search_section(search: &TrackSearch, desktop_entries: &DesktopEntries) -> SectionBody {
-    match &search.media.title {
-        TrackTitle::Titled(title) => search_section(title, &search.media, desktop_entries),
+pub(super) fn track_search_section(media: &Media, desktop_entries: &DesktopEntries) -> SectionBody {
+    match &media.title {
+        TrackTitle::Titled(title) => search_section(title, media, desktop_entries),
         TrackTitle::Untitled => SectionBody {
             caption: Caption::Uncaptioned,
             content: SectionContent::Paragraph("the track has no title to search for".into()),
@@ -203,18 +191,4 @@ fn search_section(title: &str, media: &Media, desktop_entries: &DesktopEntries) 
     })
     .collect();
     SectionBody::from(dictionary_table(links))
-}
-
-pub(in crate::media_menu::media_group) fn track_hover_card(
-    player_snapshot: &LatestSourceValue<MediaSource>,
-    desktop_entries: &DesktopEntries,
-    clock: Clock,
-) -> [Section; 2] {
-    [
-        player_snapshot.section(|media| track_section(media, desktop_entries, clock.instant)),
-        player_snapshot.titled_section("Search", |player_snapshot_value| {
-            let search = &TrackSearch::from(player_snapshot_value);
-            track_search_section(search, desktop_entries)
-        }),
-    ]
 }

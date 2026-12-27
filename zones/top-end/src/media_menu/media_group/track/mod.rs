@@ -1,18 +1,25 @@
-use sottomano_panel_nodes::group_indicators::node_tree::{CardedNode, GroupState, NodeValue};
-use sottomano_surfaces::hover_cards::hover_card_body::{SectionBody, shown_hover_card::HoverCard};
-use sottomano_system_readings::media_playback_audio::mpris_players::MediaSource;
-pub(super) mod track_hover_card;
+mod track_hover_card;
 
-use std::borrow::Cow;
+use std::{
+    collections::BTreeMap,
+    convert::Infallible,
+    fmt::{self, Display, Formatter},
+    ops::Index,
+};
 
-use corredo::popovers::{MenuRow, MenuRowContent};
+use corredo::{
+    popovers::ControlledValue,
+    press_actions::{MouseGesture, PressAction},
+};
 use iced::{
     Element, Task,
     widget::{rich_text, span, text::Span},
 };
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    DrawPlacement, GestureResponse, IndicatorState, NodeAction, NodeGesture, NodeGestures,
-    NodeStateMessage, PanelItem, PanelNode,
+    GestureResponse, IndicatorNode, IndicatorState, NodeGestures, NodeValue, PressStates,
+    SectionNode,
+    panel_node::PanelNode,
+    press_states::{PressNode, PressOffer},
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -21,35 +28,32 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        MouseGesture,
-        hover_card_body::{Section, dictionary_table},
+        hover_card_body::{Section, SectionBody, dictionary_table},
         latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
     icon_catalog::icon_handle::IconHandle,
-    indicator_group_key::NodeName,
+    indicator_keys::player_indicators::PlayerIndicatorKey,
     shell_theme::{
         engaged_looks::status_glyph,
-        menu_row_metrics::menu_metrics,
         status_look::{Activity, StatusLook},
         themed_text::resolved_font_faces,
     },
 };
 use sottomano_system_readings::{
-    desktop_windows_apps::desktop_entries::DesktopEntries,
+    Source,
     media_playback_audio::{
         mpris_players,
-        mpris_players::{CommandOffer, CoverArtUrl, Media, Status, TrackTitle},
+        mpris_players::{CommandOffer, CoverArtUrl, Media, MediaSource, Status, TrackTitle},
     },
     system_protocol_clients::dbus_desktop_buses::OwnerProcess,
 };
 use sottomano_toml_config::Config;
 
-use self::track_hover_card::track_hover_card;
-use super::player_group::{PlayerMessage, PlayerRowFromParent, SessionCoverArt};
-
-pub const TRACK_NAME: &str = "Track";
-const RAISE_PLAYER_HINT: &str = "bring the player's window forward";
+use self::track_hover_card::{track_search_section, track_section};
+use super::player_group::{
+    PlayerGroup, PlayerIndicatorMessage, PlayerInput, PlayerMessage, SessionCoverArt,
+};
 
 pub(super) fn playback_state(media: &Media) -> StatusLook {
     if media.status == Status::Playing {
@@ -62,7 +66,7 @@ pub(super) fn playback_state(media: &Media) -> StatusLook {
     }
 }
 
-pub(super) fn label_spans<'view>(config: &Config, media: &Media) -> Vec<Span<'view>> {
+fn label_spans<'view>(config: &Config, media: &Media) -> Vec<Span<'view>> {
     let title = match &media.title {
         TrackTitle::Titled(title) => title,
         TrackTitle::Untitled => &media.identity,
@@ -102,152 +106,143 @@ pub(super) fn cover_art_load(
 }
 
 pub struct PlayingTrack {
-    pub state: IndicatorState,
+    pub sections: BTreeMap<PlayingTrackSection, SectionNode<PlayingTrack>>,
+    pub press_states: PressStates<PlayingTrack, ()>,
 }
 
-#[derive(Debug, Clone)]
-pub enum PlayingTrackMessage {
-    Raise,
-    State(NodeStateMessage),
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum PlayingTrackSection {
+    Track,
+    Search,
 }
 
-impl From<NodeStateMessage> for PlayingTrackMessage {
-    fn from(message: NodeStateMessage) -> Self {
-        PlayingTrackMessage::State(message)
+impl Default for PlayingTrack {
+    fn default() -> Self {
+        Self {
+            sections: BTreeMap::from([
+                (
+                    PlayingTrackSection::Track,
+                    SectionNode::<PlayingTrack>::listed(
+                        MediaSource::NAME,
+                        |_node, input, _config, clock| {
+                            input.readings.media.section(|media| {
+                                track_section(media, input.desktop_entries, clock.instant)
+                            })
+                        },
+                    ),
+                ),
+                (
+                    PlayingTrackSection::Search,
+                    SectionNode::<PlayingTrack>::listed(
+                        "Search",
+                        |_node, input, _config, _clock| {
+                            input.readings.media.titled_section("Search", |media| {
+                                track_search_section(media, input.desktop_entries)
+                            })
+                        },
+                    ),
+                ),
+            ]),
+            press_states: PressStates {
+                current: |_node, input| match input.readings.media.get() {
+                    Some(media)
+                        if media.owner != OwnerProcess::Unidentified
+                            || media.capabilities.raise == CommandOffer::Offered =>
+                    {
+                        PressOffer::Offered(())
+                    }
+                    Some(_) | None => PressOffer::Unoffered,
+                },
+                presses: BTreeMap::from([(
+                    (),
+                    vec![PressNode {
+                        gesture: MouseGesture::LeftClick,
+                        does: "bring the player's window forward",
+                        respond: |_node, (), _input, _config| {
+                            GestureResponse::Sends(PlayerIndicatorMessage::Raise)
+                        },
+                    }],
+                )]),
+            },
+        }
     }
 }
 
-impl PlayingTrack {
-    pub fn sections(
-        row_input: PlayerRowFromParent<'_>,
-        desktop_entries: &DesktopEntries,
-        clock: Clock,
-    ) -> [Section; 2] {
-        track_hover_card(row_input.media, desktop_entries, clock)
+impl Display for PlayingTrack {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        PlayerIndicatorKey::Track.fmt(formatter)
     }
 }
 
-#[derive(Clone, Copy)]
-pub struct TrackFromParent<'parent> {
-    pub row_input: PlayerRowFromParent<'parent>,
-    pub desktop_entries: &'parent DesktopEntries,
+impl Index<PlayingTrackSection> for PlayingTrack {
+    type Output = SectionNode<PlayingTrack>;
+
+    fn index(&self, section: PlayingTrackSection) -> &Self::Output {
+        &self.sections[&section]
+    }
 }
 
 impl PanelNode for PlayingTrack {
-    type Message = PlayingTrackMessage;
-    type FromParent<'parent> = TrackFromParent<'parent>;
-    type ParentState<'parent> = &'parent GroupState;
+    type ChildKey = PlayingTrackSection;
+    type Child = SectionNode<PlayingTrack>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = PlayerInput<'parent>;
+    type Message = PlayerIndicatorMessage;
 
-    fn view<'node>(
+    fn child_keys(&self) -> impl Iterator<Item = PlayingTrackSection> {
+        self.sections.keys().copied()
+    }
+}
+
+impl IndicatorNode<PlayerGroup> for PlayingTrack {
+    fn icon<'node>(
         &'node self,
+        input: PlayerInput<'node>,
+        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, PlayingTrackMessage> {
-        fn value_view<'node>(
-            config: &'node Config,
-            row_input: PlayerRowFromParent<'node>,
-        ) -> Element<'node, PlayingTrackMessage> {
-            NodeValue::from(row_input.media).view(config, |media| {
+    ) -> Element<'node, PlayerIndicatorMessage> {
+        let size = config.theme.font.icon_size_px;
+        let look = match input.readings.media.get() {
+            Some(media) => playback_state(media),
+            None => StatusLook::default(),
+        };
+        match &input.readings.cover_art {
+            SessionCoverArt::Loaded(art) => art.handle.view(size),
+            SessionCoverArt::NotLoaded => status_glyph(
+                IconGlyph::from(Phosphor::VinylRecord(Weight::Regular)),
+                look,
+                size,
+            ),
+        }
+    }
+    fn value<'node>(
+        &'node self,
+        input: PlayerInput<'node>,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> ControlledValue<'node, PlayerIndicatorMessage> {
+        ControlledValue::Uncontrolled(NodeValue::from(&input.readings.media).view(
+            config,
+            |media| {
                 rich_text(label_spans(config, media))
                     .style(StatusLook::default().text_style())
                     .size(config.theme.font.text_size_px)
                     .into()
-            })
-        }
-
-        fn icon_view<'node>(
-            config: &Config,
-            row_input: PlayerRowFromParent<'_>,
-        ) -> Element<'node, PlayingTrackMessage> {
-            let size = config.theme.font.icon_size_px;
-            let look = match row_input.media.get() {
-                Some(media) => playback_state(media),
-                None => StatusLook::default(),
-            };
-            match &row_input.cover_art {
-                SessionCoverArt::Loaded(art) => art.handle.view(size),
-                SessionCoverArt::NotLoaded => status_glyph(
-                    IconGlyph::from(Phosphor::VinylRecord(Weight::Regular)),
-                    look,
-                    size,
-                ),
-            }
-        }
-
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => self
-                .gestures(config, from_parent)
-                .menu_row(MenuRow::new(
-                    MenuRowContent::new(self.name().to_string())
-                        .icon(move |_engagement| icon_view(config, from_parent.row_input))
-                        .value(value_view(config, from_parent.row_input))
-                        .toggles(self.state.toggles(config)),
-                ))
-                .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(icon_view(config, from_parent.row_input))
-                .value(value_view(config, from_parent.row_input))
-                .pressed_by(self.gestures(config, from_parent))
-                .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => value_view(config, from_parent.row_input),
-        }
+            },
+        ))
     }
 
     fn gestures<'node>(
         &'node self,
-        _config: &'node Config,
-        from_parent: Self::FromParent<'node>,
-    ) -> NodeGestures<'node, PlayingTrackMessage> {
-        let Some(media) = from_parent.row_input.media.get() else {
-            return NodeGestures::default();
-        };
-        if media.owner == OwnerProcess::Unidentified
-            && media.capabilities.raise == CommandOffer::NotOffered
-        {
-            return NodeGestures::default();
-        }
-        NodeGestures {
-            gestures: vec![NodeGesture {
-                gesture: MouseGesture::LeftClick,
-                does: Cow::Borrowed(RAISE_PLAYER_HINT),
-                response: GestureResponse::Sends(PlayingTrackMessage::Raise),
-            }],
-        }
-    }
-
-    fn update(
-        &mut self,
-        message: PlayingTrackMessage,
-        _config: &Config,
-        _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<PlayingTrackMessage> {
-        match message {
-            PlayingTrackMessage::Raise => NodeAction::None,
-            PlayingTrackMessage::State(message) => self.state.update(message, parent_state),
-        }
-    }
-}
-
-impl CardedNode for PlayingTrack {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(TRACK_NAME)
-    }
-
-    fn hover_card<'node>(
-        &'node self,
+        input: PlayerInput<'node>,
         config: &'node Config,
-        clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        self.gestures(config, from_parent)
-            .hover_card(PlayingTrack::sections(
-                from_parent.row_input,
-                from_parent.desktop_entries,
-                clock,
-            ))
+    ) -> NodeGestures<'node, PlayerIndicatorMessage> {
+        self.press_states.offered(self, input, config)
+    }
+
+    fn press_actions(&self) -> Vec<PressAction> {
+        self.press_states.press_actions()
     }
 }

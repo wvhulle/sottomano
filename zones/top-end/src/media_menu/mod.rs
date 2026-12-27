@@ -5,6 +5,7 @@ pub mod media_group;
 pub mod menu_routing;
 pub mod voice_dictation_group;
 
+use sottomano_panel_nodes::group_indicators::node_tree::CardOffer;
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     hover_cards::{
@@ -63,21 +64,25 @@ impl MediaMenu {
         desktop_entries: &DesktopEntries,
     ) -> Option<HoverCard> {
         let row = NodeName::Named(key.name.clone());
-        match &key.group {
+        let offered = match &key.group {
             group if *group == self.audio_group.state.key => {
                 self.audio_group
-                    .card(config, clock, &row, &self.audio_session.graph)
+                    .card(&self.audio_session.graph, &row, config, clock)
             }
             group if *group == self.capture_group.state.key => {
                 self.capture_group
-                    .card(config, clock, &row, self.capture_readings())
+                    .card(self.capture_readings(), &row, config, clock)
             }
             group if *group == self.voice_dictation_group.state.key => {
-                self.voice_dictation_group.card(config, clock, &row)
+                self.voice_dictation_group.card(&row, config, clock)
             }
             group => self
                 .media_players
                 .card(group, &row, config, clock, desktop_entries),
+        };
+        match offered {
+            CardOffer::Card(hover_card) => Some(hover_card),
+            CardOffer::NoCard => None,
         }
     }
 }

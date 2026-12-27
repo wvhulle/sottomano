@@ -1,17 +1,19 @@
-use std::iter::once;
-
-use corredo::{
-    popovers::{MenuRow, MenuRowContent},
-    theming::text_color,
+use std::{
+    collections::BTreeMap,
+    convert::Infallible,
+    fmt::{self, Display, Formatter},
+    ops::Index,
 };
+
+use corredo::{popovers::ControlledValue, theming::text_color};
 use iced::{Element, widget::Space};
 use notulist_dictation_proxy::{
     DictationEngine, EngineState, ModelLoadError, ModelOrigin, SpokenLanguages,
 };
 use sottomano_panel_nodes::{
     group_indicators::node_tree::{
-        CardedNode, DrawPlacement, GroupState, IndicatorState, NodeAction, NodeStateMessage,
-        NodeValue, PanelItem, PanelNode,
+        ChildEvent, ChildState, IndicatorNode, IndicatorState, NodeAction, NodeValue, Presence,
+        SectionNode, panel_node::PanelNode,
     },
     huggingface_hub_sections::hugging_face_model_card_section,
 };
@@ -23,25 +25,27 @@ use sottomano_surfaces::{
         simple_icons::SimpleIcon,
     },
     hover_cards::{
-        hover_card_body::{Section, SectionBody, dictionary_table, shown_hover_card::HoverCard},
+        hover_card_body::{SectionBody, dictionary_table},
         value_cells::{LabeledValue, ValueCell},
     },
-    indicator_group_key::NodeName,
+    indicator_keys::voice_dictation_indicators::VoiceDictationIndicatorKey,
     shell_theme::{
         engaged_looks::status_glyph,
-        menu_row_metrics::menu_metrics,
         status_look::{Activity, StatusLook},
     },
 };
 use sottomano_system_readings::{
     Source,
-    voice_dictation_input::notulist_dbus_engine::{NotulistEngine, NotulistEngineSource},
+    voice_dictation_input::{
+        huggingface_model_card::HuggingFaceModelCardSource,
+        notulist_dbus_engine::{NotulistEngine, NotulistEngineSource},
+    },
 };
 use sottomano_toml_config::{Config, severity::Severity};
 
-use super::VoiceRowFromParent;
+use super::{VoiceDictationGroup, VoiceDictationReadings, VoiceIndicatorMessage};
 
-pub(super) fn engine_look(engine: &EngineState) -> StatusLook {
+fn engine_look(engine: &EngineState) -> StatusLook {
     match engine {
         EngineState::LoadingSpeechModel => StatusLook {
             activity: Activity::Pending,
@@ -59,7 +63,7 @@ const HUGGING_FACE_SITE: &str = "https://huggingface.co";
 
 pub(super) const NOTULIST_ENGINE_GLYPH: Phosphor = Phosphor::Brain(Weight::Regular);
 
-pub fn notulist_engine_section(speech: &NotulistEngine) -> SectionBody {
+fn notulist_engine_section(speech: &NotulistEngine) -> SectionBody {
     match &speech.engine {
         EngineState::LoadingSpeechModel => {
             SectionBody::from(dictionary_table([LabeledValue::new("Model", "loading")]))
@@ -159,96 +163,124 @@ pub fn non_empty(text: &str) -> Option<&str> {
 }
 
 pub struct SpeechModel {
-    pub state: IndicatorState,
+    pub sections: BTreeMap<SpeechModelSection, SectionNode<SpeechModel>>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum SpeechModelSection {
+    Engine,
+    ModelCard,
+}
+
+impl Default for SpeechModel {
+    fn default() -> Self {
+        Self {
+            sections: BTreeMap::from([
+                (
+                    SpeechModelSection::Engine,
+                    SectionNode::<SpeechModel>::listed(
+                        NotulistEngineSource::NAME,
+                        |_node, input, _config, _clock| {
+                            input.engine.section(notulist_engine_section)
+                        },
+                    ),
+                ),
+                (
+                    SpeechModelSection::ModelCard,
+                    SectionNode::<SpeechModel>::listed(
+                        HuggingFaceModelCardSource::NAME,
+                        |_node, input, _config, _clock| {
+                            input.model_card.section(hugging_face_model_card_section)
+                        },
+                    ),
+                ),
+            ]),
+        }
+    }
+}
+
+impl Display for SpeechModel {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        VoiceDictationIndicatorKey::SpeechModel.fmt(formatter)
+    }
+}
+
+impl Index<SpeechModelSection> for SpeechModel {
+    type Output = SectionNode<SpeechModel>;
+
+    fn index(&self, section: SpeechModelSection) -> &Self::Output {
+        &self.sections[&section]
+    }
 }
 
 impl PanelNode for SpeechModel {
-    type Message = NodeStateMessage;
-    type FromParent<'parent> = VoiceRowFromParent<'parent>;
-    type ParentState<'parent> = &'parent GroupState;
+    type ChildKey = SpeechModelSection;
+    type Child = SectionNode<SpeechModel>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = &'parent VoiceDictationReadings;
+    type Message = Infallible;
 
-    fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        _clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, NodeStateMessage> {
-        fn value_view<'node>(
-            config: &'node Config,
-            row_input: VoiceRowFromParent<'node>,
-        ) -> Element<'node, NodeStateMessage> {
-            NodeValue::from(row_input.engine).view(config, |_| Space::new().into())
-        }
-
-        fn icon_view<'node>(
-            config: &Config,
-            row_input: VoiceRowFromParent<'_>,
-        ) -> Element<'node, NodeStateMessage> {
-            let size = config.theme.font.icon_size_px;
-            let Some(speech) = row_input.engine.get() else {
-                return IconGlyph::from(NOTULIST_ENGINE_GLYPH).view(size, text_color);
-            };
-            let glyph = match &speech.engine {
-                EngineState::SpeechModelReady(engine) if !engine.model_repository.is_empty() => {
-                    IconGlyph::from(SimpleIcon::HuggingFace)
-                }
-                EngineState::SpeechModelReady(_)
-                | EngineState::LoadingSpeechModel
-                | EngineState::SpeechModelUnavailable(_) => IconGlyph::from(NOTULIST_ENGINE_GLYPH),
-            };
-            status_glyph(glyph, engine_look(&speech.engine), size)
-        }
-
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => MenuRow::new(
-                MenuRowContent::new(self.name().to_string())
-                    .icon(move |_engagement| icon_view(config, from_parent))
-                    .value(value_view(config, from_parent))
-                    .toggles(self.state.toggles(config)),
-            )
-            .view(layout, menu_metrics(config)),
-            DrawPlacement::PanelItem => PanelItem::new(icon_view(config, from_parent))
-                .value(value_view(config, from_parent))
-                .view(&self.state, parent_state, config),
-            DrawPlacement::Handle(_) => value_view(config, from_parent),
-        }
-    }
-
-    fn update(
-        &mut self,
-        message: NodeStateMessage,
-        _config: &Config,
-        _clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<NodeStateMessage> {
-        self.state.update(message, parent_state)
+    fn child_keys(&self) -> impl Iterator<Item = SpeechModelSection> {
+        self.sections.keys().copied()
     }
 }
 
-impl CardedNode for SpeechModel {
-    fn name(&self) -> NodeName {
-        NodeName::fixed(NotulistEngineSource::NAME)
+impl IndicatorNode<VoiceDictationGroup> for SpeechModel {
+    fn presence(&self, input: &VoiceDictationReadings) -> Presence {
+        NodeValue::from(&input.engine).presence(|speech| match speech.engine {
+            EngineState::LoadingSpeechModel => Presence::Unlisted,
+            EngineState::SpeechModelReady(_) | EngineState::SpeechModelUnavailable(_) => {
+                Presence::Listed
+            }
+        })
     }
-
-    fn hover_card<'node>(
+    fn icon<'node>(
         &'node self,
+        input: &'node VoiceDictationReadings,
+        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
-    ) -> HoverCard {
-        let row_input = from_parent;
-        let sections: Vec<Section> = {
-            once(row_input.engine.section(notulist_engine_section))
-                .chain(once(
-                    row_input
-                        .model_card
-                        .section(hugging_face_model_card_section),
-                ))
-                .collect()
+    ) -> Element<'node, VoiceIndicatorMessage> {
+        let size = config.theme.font.icon_size_px;
+        let Some(speech) = input.engine.get() else {
+            return IconGlyph::from(NOTULIST_ENGINE_GLYPH).view(size, text_color);
         };
-        self.gestures(config, from_parent).hover_card(sections)
+        let glyph = match &speech.engine {
+            EngineState::SpeechModelReady(engine) if !engine.model_repository.is_empty() => {
+                IconGlyph::from(SimpleIcon::HuggingFace)
+            }
+            EngineState::SpeechModelReady(_)
+            | EngineState::LoadingSpeechModel
+            | EngineState::SpeechModelUnavailable(_) => IconGlyph::from(NOTULIST_ENGINE_GLYPH),
+        };
+        status_glyph(glyph, engine_look(&speech.engine), size)
+    }
+    fn value<'node>(
+        &'node self,
+        input: &'node VoiceDictationReadings,
+        _state: &IndicatorState,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> ControlledValue<'node, VoiceIndicatorMessage> {
+        ControlledValue::Uncontrolled(
+            NodeValue::from(&input.engine).view(config, |_| Space::new().into()),
+        )
+    }
+
+    fn reading_changed(
+        &mut self,
+        input: &VoiceDictationReadings,
+        state: &mut ChildState,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<ChildEvent<VoiceIndicatorMessage>> {
+        match input.engine.get() {
+            Some(speech) => {
+                state
+                    .indicator_mut()
+                    .observed(engine_look(&speech.engine).severity, config, clock)
+            }
+            None => NodeAction::None,
+        }
     }
 }

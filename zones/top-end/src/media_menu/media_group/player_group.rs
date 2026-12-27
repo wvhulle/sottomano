@@ -1,32 +1,44 @@
-use std::time::Instant;
+use std::{
+    collections::BTreeMap,
+    fmt::{self, Display, Formatter},
+    ops::Index,
+    rc::Rc,
+};
 
 use corredo::{
     popovers::{MenuItem, MenuRowLayout},
+    press_actions::{ConfirmButton, ConfirmPolicy, MouseGesture},
     theming::text_color,
+    value_controls::SeekMessage,
 };
-use iced::{Element, widget::Space};
+use iced::{Element, Subscription, widget::Space};
 use sottomano_panel_nodes::group_indicators::{
     gauge::Gauge,
     indicator_controls::IndicatorPinning,
     node_tree::{
-        BusLink, CardedNode, DrawPlacement, GroupState, IndicatorState, NodeStateMessage,
-        NodeValue, PanelNode, Presence,
+        BusLink, CardOffer, ChildEntry, ChildNodes, DrawPlacement, GestureResponse, GroupHeadline,
+        GroupState, HeadlineValue, KeyedChildEvent, Liveness, NodeGestures, NodeStateMessage,
+        NodeValue, Presence, PressStates,
+        panel_node::PanelNode,
+        press_states::{PressNode, PressOffer},
     },
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::SourceDelivery, clock::Clock},
+    background_runtime::{
+        background_work::{SourceDelivery, source_subscription},
+        clock::Clock,
+    },
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
         simple_icons::SimpleIcon,
     },
-    hover_cards::{
-        hover_card_body::shown_hover_card::HoverCard, latest_source_value::LatestSourceValue,
-    },
+    hover_cards::latest_source_value::LatestSourceValue,
     icon_catalog::icon_handle::IconHandle,
     indicator_group_key::{
         IndicatorGroupFamily, IndicatorGroupInstance, IndicatorGroupKey, NodeName,
     },
+    indicator_keys::player_indicators::PlayerIndicatorKey,
     shell_theme::engaged_looks::status_glyph,
 };
 use sottomano_system_readings::{
@@ -34,65 +46,41 @@ use sottomano_system_readings::{
     desktop_windows_apps::desktop_entries::DesktopEntries,
     media_playback_audio::{
         lrclib_synced_lyrics::{LyricsQuery, TrackLyricsSource},
-        mpris_players::{Media, MediaSource, TrackTitle, mpris_player_name},
+        mpris_players::{
+            Command, CommandOffer, MediaSource, Status, TrackTitle, mpris_player_name,
+        },
     },
     system_protocol_clients::dbus_desktop_buses::{SessionBus, SystemBus},
 };
-use sottomano_toml_config::Config;
+use sottomano_toml_config::{Config, panel_menus::media_menu::media_lyrics::LrclibLookup};
 
+pub use super::player_readings::{PlayerInput, PlayerReadings, SessionCoverArt};
 use super::{
     lyrics::{TrackLyricLine, TrackLyricsLookup},
-    seek_position::{
-        SEEK_POSITION_NAME, SeekAvailability, SeekBar, SeekPosition, SeekPositionMessage,
-    },
-    session_buttons::{QUIT_NAME, QuitButton, QuitMessage, STOP_NAME, StopButton, StopMessage},
-    track::{
-        PlayingTrack, PlayingTrackMessage, TRACK_NAME, TrackFromParent, playback_state,
-        player_section,
-    },
-    transport::{TransportControl, TransportKind, TransportMessage},
+    seek_position::{SeekBar, SeekPosition, seek_offer},
+    session_buttons::{QuitButton, StopButton},
+    track::{PlayingTrack, playback_state, player_section},
+    transport::{TransportControl, TransportKind},
 };
-
-pub struct CoverArt {
-    pub url: String,
-    pub handle: IconHandle,
-}
-
-pub enum SessionCoverArt {
-    NotLoaded,
-    Loaded(CoverArt),
-}
-
-#[derive(Clone, Copy)]
-pub struct PlayerRowFromParent<'parent> {
-    pub media: &'parent LatestSourceValue<MediaSource>,
-    pub lyrics: &'parent TrackLyricsLookup,
-    pub cover_art: &'parent SessionCoverArt,
-    pub seek_bar: &'parent SeekBar,
-}
-
-#[derive(Clone, Copy)]
-pub struct PlayerHeaderFromParent<'parent> {
-    pub seek: SeekAvailability,
-    pub desktop_entries: &'parent DesktopEntries,
-}
 
 pub struct PlayerGroup {
     pub bus: String,
     pub name: NodeName,
-    pub media: LatestSourceValue<MediaSource>,
-    pub lyrics: TrackLyricsLookup,
-    pub cover_art: SessionCoverArt,
-    pub seek_bar: SeekBar,
-    pub track: PlayingTrack,
-    pub lyrics_line: TrackLyricLine,
-    pub seek_position: SeekPosition,
-    pub transport_controls: Vec<TransportControl>,
-    pub stop: StopButton,
-    pub quit: QuitButton,
+    pub readings: PlayerReadings,
+    pub indicators: ChildNodes<PlayerGroup>,
+    pub press_states: PressStates<PlayerGroup, ()>,
     pub state: GroupState,
     pub session_bus: BusLink<SessionBus>,
     pub system_bus: BusLink<SystemBus>,
+}
+
+#[derive(Debug, Clone)]
+pub enum PlayerIndicatorMessage {
+    Raise,
+    Seek(SeekMessage),
+    Command(Command),
+    Quit,
+    CancelQuit,
 }
 
 #[derive(Debug, Clone)]
@@ -102,18 +90,46 @@ pub enum PlayerMessage {
     CommandRefused(<MediaSource as Source>::SourceError),
     ArtLoaded { url: String, handle: IconHandle },
     RaiseByMpris,
-    Track(PlayingTrackMessage),
-    LyricsLine(NodeStateMessage),
-    SeekPosition(SeekPositionMessage),
-    Transport(TransportKind, TransportMessage),
-    Stop(StopMessage),
-    Quit(QuitMessage),
+    Seek(SeekMessage),
+    Indicator(KeyedChildEvent<PlayerIndicatorKey, PlayerIndicatorMessage>),
     State(NodeStateMessage),
+}
+
+impl From<KeyedChildEvent<PlayerIndicatorKey, PlayerIndicatorMessage>> for PlayerMessage {
+    fn from(event: KeyedChildEvent<PlayerIndicatorKey, PlayerIndicatorMessage>) -> Self {
+        PlayerMessage::Indicator(event)
+    }
 }
 
 impl From<NodeStateMessage> for PlayerMessage {
     fn from(message: NodeStateMessage) -> Self {
         PlayerMessage::State(message)
+    }
+}
+
+impl Index<PlayerIndicatorKey> for PlayerGroup {
+    type Output = ChildEntry<PlayerGroup>;
+
+    fn index(&self, key: PlayerIndicatorKey) -> &Self::Output {
+        &self.indicators[key]
+    }
+}
+
+impl PanelNode for PlayerGroup {
+    type ChildKey = PlayerIndicatorKey;
+    type Child = ChildEntry<PlayerGroup>;
+    type ChildMessage = PlayerIndicatorMessage;
+    type ChildInput<'parent> = PlayerInput<'parent>;
+    type Message = PlayerMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = PlayerIndicatorKey> {
+        self.indicators.entries.keys().copied()
+    }
+}
+
+impl Display for PlayerGroup {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        self.name.fmt(formatter)
     }
 }
 
@@ -128,15 +144,6 @@ pub(super) fn player_identity(bus: &str, durable: String) -> IndicatorGroupKey {
 }
 
 impl PlayerGroup {
-    pub(super) fn row_input(&self) -> PlayerRowFromParent<'_> {
-        PlayerRowFromParent {
-            media: &self.media,
-            lyrics: &self.lyrics,
-            cover_art: &self.cover_art,
-            seek_bar: &self.seek_bar,
-        }
-    }
-
     #[must_use]
     pub fn new(
         bus: String,
@@ -145,89 +152,102 @@ impl PlayerGroup {
         system_bus: BusLink<SystemBus>,
     ) -> Self {
         let state = GroupState::from(group_key);
-        let row_state =
-            |name: &'static str| IndicatorState::from(state.row_key(&NodeName::fixed(name)));
-        let unpinnable_state = |name: &'static str| IndicatorState {
-            pinning: IndicatorPinning::Unpinnable,
-            ..row_state(name)
-        };
+        let mut indicators = [
+            TransportKind::Shuffle,
+            TransportKind::Previous,
+            TransportKind::PlayOrPause,
+            TransportKind::Next,
+            TransportKind::Loop,
+        ]
+        .into_iter()
+        .fold(
+            ChildNodes::default(),
+            |indicators: ChildNodes<PlayerGroup>, kind| {
+                indicators.quiet(
+                    &state,
+                    PlayerIndicatorKey::from(kind),
+                    TransportControl::from(kind),
+                )
+            },
+        )
+        .quiet(&state, PlayerIndicatorKey::Track, PlayingTrack::default())
+        .quiet(
+            &state,
+            PlayerIndicatorKey::Lyrics,
+            TrackLyricLine::default(),
+        )
+        .quiet(
+            &state,
+            PlayerIndicatorKey::Position,
+            SeekPosition::default(),
+        )
+        .quiet(&state, PlayerIndicatorKey::Stop, StopButton::default())
+        .quiet(&state, PlayerIndicatorKey::Quit, QuitButton::default());
+        [
+            PlayerIndicatorKey::Track,
+            PlayerIndicatorKey::Position,
+            PlayerIndicatorKey::Quit,
+        ]
+        .into_iter()
+        .for_each(|unpinnable| {
+            indicators[unpinnable].state.indicator_mut().pinning = IndicatorPinning::Unpinnable;
+        });
         Self {
             session_bus,
             system_bus,
             name: NodeName::Named(mpris_player_name(&bus).to_owned().into()),
             bus,
-            media: LatestSourceValue::default(),
-            lyrics: TrackLyricsLookup::Unqueried,
-            cover_art: SessionCoverArt::NotLoaded,
-            seek_bar: SeekBar::default(),
-            track: PlayingTrack {
-                state: unpinnable_state(TRACK_NAME),
+            readings: PlayerReadings {
+                media: LatestSourceValue::default(),
+                lyrics: TrackLyricsLookup::Unqueried,
+                cover_art: SessionCoverArt::NotLoaded,
+                seek_bar: SeekBar::default(),
+                quit_button: ConfirmButton::new(ConfirmPolicy::ConfirmFirst),
             },
-            lyrics_line: TrackLyricLine {
-                state: row_state(TrackLyricsSource::NAME),
+            indicators,
+            press_states: PressStates {
+                current: |_group, input| match seek_offer(&input.readings.media) {
+                    CommandOffer::Offered => PressOffer::Offered(()),
+                    CommandOffer::NotOffered => PressOffer::Unoffered,
+                },
+                presses: BTreeMap::from([(
+                    (),
+                    vec![PressNode {
+                        gesture: MouseGesture::Scroll,
+                        does: "seek in the track",
+                        respond: |_group: &PlayerGroup, (), _input, _config| {
+                            GestureResponse::Scrolls(Rc::new(|delta| {
+                                PlayerMessage::Seek(SeekMessage::Scroll(delta))
+                            }))
+                        },
+                    }],
+                )]),
             },
-            seek_position: SeekPosition {
-                state: unpinnable_state(SEEK_POSITION_NAME),
-            },
-            transport_controls: [
-                TransportKind::Shuffle,
-                TransportKind::Previous,
-                TransportKind::PlayOrPause,
-                TransportKind::Next,
-                TransportKind::Loop,
-            ]
-            .into_iter()
-            .map(|kind| TransportControl {
-                kind,
-                state: row_state(kind.name()),
-            })
-            .collect(),
-            stop: StopButton {
-                state: row_state(STOP_NAME),
-            },
-            quit: QuitButton::new(row_state(QUIT_NAME)),
             state,
         }
     }
 
+    fn input<'node>(&'node self, desktop_entries: &'node DesktopEntries) -> PlayerInput<'node> {
+        PlayerInput {
+            readings: &self.readings,
+            desktop_entries,
+        }
+    }
+
     pub fn presence(&self) -> Presence {
-        match NodeValue::from(self.row_input().media) {
+        match NodeValue::from(&self.readings.media) {
             NodeValue::Fresh(media) | NodeValue::Stale(media) => match media.title {
                 TrackTitle::Titled(_) => Presence::Listed,
                 TrackTitle::Untitled => Presence::Unlisted,
             },
-            NodeValue::Missing(_) if self.media.failure().is_some() => Presence::Listed,
+            NodeValue::Missing(_) if self.readings.media.failure().is_some() => Presence::Listed,
             NodeValue::Missing(_) => Presence::Unlisted,
         }
     }
 
-    pub fn header_input<'parent>(
-        &self,
-        clock: Clock,
-        desktop_entries: &'parent DesktopEntries,
-    ) -> PlayerHeaderFromParent<'parent> {
-        PlayerHeaderFromParent {
-            desktop_entries,
-            seek: match self.media.get() {
-                Some(media) => SeekBar::seek_availability(media, clock.instant),
-                None => SeekAvailability::Fixed,
-            },
-        }
-    }
-
-    pub(super) fn track_input<'node>(
-        &'node self,
-        desktop_entries: &'node DesktopEntries,
-    ) -> TrackFromParent<'node> {
-        TrackFromParent {
-            row_input: self.row_input(),
-            desktop_entries,
-        }
-    }
-
-    pub(super) fn icon_view<'node>(&self, config: &Config) -> Element<'node, PlayerMessage> {
+    fn icon_view<'node>(&self, config: &Config) -> Element<'node, PlayerMessage> {
         let size = config.theme.font.icon_size_px;
-        let Some(media) = self.media.get() else {
+        let Some(media) = self.readings.media.get() else {
             return IconGlyph::from(Phosphor::MusicNotes(Weight::Regular)).view(size, text_color);
         };
         let glyph = match SimpleIcon::titled(&media.identity) {
@@ -237,12 +257,12 @@ impl PlayerGroup {
         status_glyph(glyph, playback_state(media), size)
     }
 
-    pub(super) fn headline_view<'node>(
+    fn headline_view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
     ) -> Element<'node, PlayerMessage> {
-        NodeValue::from(self.row_input().media).view(config, |media| {
+        NodeValue::from(&self.readings.media).view(config, |media| {
             match media.progress.fraction(media.status, clock.instant) {
                 Some(fraction) => Gauge::new(
                     fraction,
@@ -258,147 +278,98 @@ impl PlayerGroup {
 
     pub fn rows_view<'node>(
         &'node self,
+        desktop_entries: &'node DesktopEntries,
         config: &'node Config,
         clock: Clock,
-        desktop_entries: &'node DesktopEntries,
         layout: MenuRowLayout,
     ) -> Vec<MenuItem<'node, PlayerMessage>> {
-        let place = DrawPlacement::IndicatorRow(layout);
-        let track = self.track.state.menu_item(
-            self.track
-                .view(
-                    config,
-                    clock,
-                    place,
-                    self.track_input(desktop_entries),
-                    &self.state,
-                )
-                .map(PlayerMessage::Track),
+        self.indicators.menu_rows(
+            self.input(desktop_entries),
             &self.state,
-        );
-        let Some(media) = self.media.get() else {
-            return vec![track];
-        };
-        let listed = |presence: Presence| presence == Presence::Listed;
-        let lyrics = listed(self.presence_of_lyrics_line()).then(|| {
-            self.lyrics_line.state.menu_item(
-                self.lyrics_line
-                    .view(config, clock, place, self.row_input(), &self.state)
-                    .map(PlayerMessage::LyricsLine),
-                &self.state,
-            )
-        });
-        let seek = listed(self.presence_of_seek_position(media, clock.instant)).then(|| {
-            self.seek_position.state.menu_item(
-                self.seek_position
-                    .view(config, clock, place, self.row_input(), &self.state)
-                    .map(PlayerMessage::SeekPosition),
-                &self.state,
-            )
-        });
-        let transports = self
-            .transport_controls
-            .iter()
-            .filter(|control| listed(control.presence(media)))
-            .map(move |control| {
-                let kind = control.kind;
-                control.state.menu_item(
-                    control
-                        .view(config, clock, place, self.row_input(), &self.state)
-                        .map(move |message| PlayerMessage::Transport(kind, message)),
-                    &self.state,
-                )
-            });
-        let stop = listed(StopButton::presence(media)).then(|| {
-            self.stop.state.menu_item(
-                self.stop
-                    .view(config, clock, place, self.row_input(), &self.state)
-                    .map(PlayerMessage::Stop),
-                &self.state,
-            )
-        });
-        let quit = listed(QuitButton::presence(media)).then(|| {
-            self.quit.state.menu_item(
-                self.quit
-                    .view(config, clock, place, self.row_input(), &self.state)
-                    .map(PlayerMessage::Quit),
-                &self.state,
-            )
-        });
-        [track]
-            .into_iter()
-            .chain(lyrics)
-            .chain(seek)
-            .chain(transports)
-            .chain(stop)
-            .chain(quit)
-            .collect()
+            config,
+            clock,
+            layout,
+        )
+    }
+
+    pub fn view<'node>(
+        &'node self,
+        desktop_entries: &'node DesktopEntries,
+        config: &'node Config,
+        clock: Clock,
+        placement: DrawPlacement,
+    ) -> Element<'node, PlayerMessage> {
+        let input = self.input(desktop_entries);
+        self.indicators.group_view(
+            GroupHeadline {
+                title: self.to_string(),
+                icon: self.icon_view(config),
+                value: HeadlineValue::Shown(self.headline_view(config, clock)),
+                gestures: match placement {
+                    DrawPlacement::Handle(_) => NodeGestures::default(),
+                    DrawPlacement::PanelItem
+                    | DrawPlacement::GroupRow(_)
+                    | DrawPlacement::IndicatorRow(_) => {
+                        self.press_states.offered(self, input, config)
+                    }
+                },
+            },
+            input,
+            &self.state,
+            config,
+            clock,
+            placement,
+        )
     }
 
     pub fn card(
         &self,
+        desktop_entries: &DesktopEntries,
         row: &NodeName,
         config: &Config,
         clock: Clock,
-        desktop_entries: &DesktopEntries,
-    ) -> Option<HoverCard> {
-        let row_input = self.row_input();
-        let lent = self.row_input();
-        let transport = self
-            .transport_controls
-            .iter()
-            .find(|control| *row == control.name());
-        match row {
-            name if *name == self.track.name() => Some(self.track.hover_card(
-                config,
-                clock,
-                self.track_input(desktop_entries),
-                &self.state,
-            )),
-            name if *name == self.lyrics_line.name() => {
-                Some(
-                    self.lyrics_line
-                        .hover_card(config, clock, lent, &self.state),
-                )
-            }
-            name if *name == self.seek_position.name() => {
-                Some(
-                    self.seek_position
-                        .hover_card(config, clock, lent, &self.state),
-                )
-            }
-            name if *name == self.stop.name() => {
-                Some(self.stop.hover_card(config, clock, lent, &self.state))
-            }
-            name if *name == self.quit.name() => {
-                Some(self.quit.hover_card(config, clock, lent, &self.state))
-            }
-            _ => match transport {
-                Some(control) => Some(control.hover_card(config, clock, lent, &self.state)),
-                None => Some(
-                    self.gestures(config, self.header_input(clock, desktop_entries))
-                        .hover_card([player_section(row_input.media)]),
-                ),
-            },
+    ) -> CardOffer {
+        let input = self.input(desktop_entries);
+        match self.indicators.named_card(row, input, config, clock) {
+            CardOffer::Card(indicator_card) => CardOffer::Card(indicator_card),
+            CardOffer::NoCard => CardOffer::Card(
+                self.press_states
+                    .offered(self, input, config)
+                    .hover_card([player_section(&self.readings.media)]),
+            ),
         }
     }
 
-    pub fn presence_of_seek_position(&self, media: &Media, now: Instant) -> Presence {
-        match SeekBar::seek_availability(media, now) {
-            SeekAvailability::Seekable => Presence::Listed,
-            SeekAvailability::Fixed => Presence::Unlisted,
-        }
-    }
-
-    pub fn presence_of_lyrics_line(&self) -> Presence {
-        let row_input = self.row_input();
-        let TrackLyricsLookup::Queried { lyrics, .. } = &row_input.lyrics else {
-            return Presence::Unlisted;
+    pub fn subscription(&self, config: &Config) -> Subscription<PlayerMessage> {
+        let Some(media) = self.readings.media.get() else {
+            return Subscription::none();
         };
-        if lyrics.awaits_first_value() {
-            Presence::Unlisted
-        } else {
-            Presence::Listed
+        let lyrics_live = self.indicators[PlayerIndicatorKey::Lyrics]
+            .state
+            .liveness(&self.state)
+            != Liveness::Closed;
+        let lookup_enabled =
+            config.panel_menus.media.player.lyrics.lrclib_lookup == LrclibLookup::Enabled;
+        match &self.readings.lyrics {
+            TrackLyricsLookup::Queried { query, lyrics }
+                if lyrics.get().is_none()
+                    && lyrics_live
+                    && lookup_enabled
+                    && media.status == Status::Playing =>
+            {
+                self.system_bus
+                    .subscription(|bus| {
+                        source_subscription(TrackLyricsSource {
+                            system_bus: bus,
+                            lyrics_query: query.clone(),
+                        })
+                        .with(query.clone())
+                    })
+                    .map(|(key, fetch)| PlayerMessage::Lyrics(key, Box::new(fetch)))
+            }
+            TrackLyricsLookup::Queried { .. } | TrackLyricsLookup::Unqueried => {
+                Subscription::none()
+            }
         }
     }
 }
