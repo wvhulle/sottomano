@@ -1,7 +1,7 @@
 use std::iter::once;
 
 use corredo::{
-    popovers::{MenuRow, MenuRowContent, MenuRowLayout},
+    popovers::{MenuRow, MenuRowContent, MenuRowLayout, RowToggles},
     theming::text_color,
 };
 use iced::{Alignment, Element, widget::Row};
@@ -21,7 +21,7 @@ pub fn settings_group_row<'node, Message: Clone + 'node>(
     layout: MenuRowLayout,
     name: &NodeName,
     glyph: IconGlyph,
-    toggles: [Element<'node, Message>; 2],
+    toggles: RowToggles<'node, Message>,
 ) -> Element<'node, Message> {
     MenuRow::new(
         MenuRowContent::new(name.to_string())

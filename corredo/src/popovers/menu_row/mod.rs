@@ -175,6 +175,7 @@ pub struct MenuRowMetrics {
     pub item_spacing_px: f32,
     pub side_inset_px: f32,
     pub highlight_inset_px: f32,
+    pub label_mark_gap_px: f32,
     pub indent_step_px: f32,
     pub outline_width_px: f32,
 }
@@ -188,6 +189,7 @@ impl Default for MenuRowMetrics {
             item_spacing_px: 8.0,
             side_inset_px: 8.0,
             highlight_inset_px: 4.0,
+            label_mark_gap_px: 4.0,
             indent_step_px: 14.0,
             outline_width_px: 1.0,
         }
@@ -265,7 +267,18 @@ pub struct MenuRowContent<'view, Message> {
     label: Cow<'view, str>,
     value: Element<'view, Message>,
     control: RowControl<'view, Message>,
-    toggles: Vec<Element<'view, Message>>,
+    label_mark: LabelMark<'view, Message>,
+    trailing_toggles: Vec<Element<'view, Message>>,
+}
+
+pub enum LabelMark<'view, Message> {
+    Absent,
+    Shown(Element<'view, Message>),
+}
+
+pub struct RowToggles<'view, Message> {
+    pub label_mark: LabelMark<'view, Message>,
+    pub trailing: Element<'view, Message>,
 }
 
 enum RowControl<'view, Message> {
@@ -304,7 +317,8 @@ impl<'view, Message: 'view> MenuRowContent<'view, Message> {
             label: label.into(),
             value: Space::new().into(),
             control: RowControl::Absent,
-            toggles: Vec::new(),
+            label_mark: LabelMark::Absent,
+            trailing_toggles: Vec::new(),
         }
     }
 
@@ -359,9 +373,10 @@ impl<'view, Message: 'view> MenuRowContent<'view, Message> {
     }
 
     #[must_use]
-    pub fn toggles(self, toggles: impl IntoIterator<Item = Element<'view, Message>>) -> Self {
+    pub fn toggles(self, toggles: RowToggles<'view, Message>) -> Self {
         Self {
-            toggles: toggles.into_iter().collect(),
+            label_mark: toggles.label_mark,
+            trailing_toggles: vec![toggles.trailing],
             ..self
         }
     }
@@ -378,7 +393,8 @@ fn drawn_menu_row<'view, Message: Clone + 'view>(
         label,
         value,
         control,
-        toggles,
+        label_mark,
+        trailing_toggles,
     } = content;
     let control_slot = match control {
         RowControl::Absent => None,
@@ -392,10 +408,23 @@ fn drawn_menu_row<'view, Message: Clone + 'view>(
     let icon_slot = icon.slot_view(layout.icon_column, metrics.icon_slot_px, Engagement::AtRest);
     let line = Row::new()
         .extend(icon_slot)
-        .push(container(label_text).width(Length::Fill).clip(true))
+        .push(
+            container(
+                Row::new()
+                    .push(label_text)
+                    .extend(match label_mark {
+                        LabelMark::Absent => None,
+                        LabelMark::Shown(shown_mark) => Some(shown_mark),
+                    })
+                    .spacing(metrics.label_mark_gap_px)
+                    .align_y(Alignment::Center),
+            )
+            .width(Length::Fill)
+            .clip(true),
+        )
         .push(value)
         .extend(control_slot)
-        .extend(toggles)
+        .extend(trailing_toggles)
         .spacing(metrics.item_spacing_px)
         .height(Length::Fill)
         .align_y(Alignment::Center);

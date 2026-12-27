@@ -3,7 +3,7 @@ use std::borrow::Cow;
 use corredo::{
     popovers::{
         MenuItem, MenuRow, MenuRowContent, MenuRowEmphasis, MenuRowLayout, NestedMenuLayout,
-        NestedMenuPresentation,
+        NestedMenuPresentation, RowToggles,
     },
     theming::text_color,
 };
@@ -136,7 +136,7 @@ fn settings_group_row<'model>(
     layout: MenuRowLayout,
     family: IndicatorGroupFamily,
     glyph: Phosphor,
-    toggles: [Element<'model, NodeStateMessage>; 2],
+    toggles: RowToggles<'model, NodeStateMessage>,
 ) -> Element<'model, NodeStateMessage> {
     MenuRow::new(
         MenuRowContent::new(family.title().to_string())
