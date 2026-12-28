@@ -9,15 +9,12 @@ use iced::{
     alignment::Vertical,
     widget::{Row, column, container, mouse_area, themer},
 };
-use sottomano_bottom_end_zone::{BottomEndFromParent, session_menu::SessionParentState};
-use sottomano_bottom_start_zone::{BottomStartFromParent, BottomStartParentState};
 use sottomano_compositor_model::compositor_backend::CompositorBackend;
 use sottomano_panel_menus::{
     group_events::GroupEvent, indicator_group_interaction::IndicatorGroupInteraction,
     panel_menus::menu_routing::PanelMenusMessage,
 };
 use sottomano_panel_nodes::{
-    group_indicators::node_tree::{DrawPlacement, PanelNode},
     group_menus::{group_menu_state::GroupMenuTopic, group_menu_view::TopicMenuNode},
     panel_zones::ZoneHandles,
 };
@@ -37,8 +34,6 @@ use sottomano_surfaces::{
     workspace_switcher::{inline_strip, switcher_state::WorkspacesPlacement},
 };
 use sottomano_toml_config::screen_edges::Position;
-use sottomano_top_center_zone::TopCenterFromParent;
-use sottomano_top_end_zone::{TopEndFromParent, TopEndParentState};
 
 use crate::{
     desktop_panels::{PanelBarComposition, PanelZone, PanelZoneEntry},
@@ -120,71 +115,49 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
         let config = &self.config;
         let clock = self.clock;
         let handles = self.zone_handles(position, output);
+        let shell_readings = self.shell_readings();
         let zone_strip: Element<'view, PanelMenusMessage> = match (position, zone) {
-            (Position::Top, PanelZone::Start) => menus
-                .top_start
-                .view(
+            (Position::Top, PanelZone::Start) => handles
+                .zone_view(
+                    &menus.top_start,
+                    &menus.top_end.gaming.readings.gamepad_state.controllers,
                     config,
                     clock,
-                    DrawPlacement::PanelItem,
-                    handles,
-                    &menus.top_end.gaming.readings.gamepad_state.controllers,
                 )
                 .map(PanelMenusMessage::TopStart),
-            (Position::Top, PanelZone::Center) => menus
-                .top_center
-                .view(
+            (Position::Top, PanelZone::Center) => handles
+                .zone_view(
+                    &menus.top_center,
+                    shell_readings.agenda_state(&menus.location, clock),
                     config,
                     clock,
-                    DrawPlacement::PanelItem,
-                    TopCenterFromParent { handles },
-                    self.agenda_state(),
                 )
                 .map(PanelMenusMessage::TopCenter),
-            (Position::Top, PanelZone::End) => menus
-                .top_end
-                .view(
+            (Position::Top, PanelZone::End) => handles
+                .zone_view(
+                    &menus.top_end,
+                    shell_readings.top_end_state(&menus.bottom_end),
                     config,
                     clock,
-                    DrawPlacement::PanelItem,
-                    TopEndFromParent { handles },
-                    TopEndParentState {
-                        idle_chain: menus
-                            .bottom_end
-                            .session
-                            .idle_control
-                            .chain_state
-                            .idle_chain(),
-                        desktop_entries: &self.desktop_entries,
-                        outputs: &self.outputs,
-                        icon_catalog: &self.icon_catalog,
-                    },
                 )
                 .map(PanelMenusMessage::TopEnd),
-            (Position::Bottom, PanelZone::Start) => menus
-                .bottom_start
-                .view(
+            (Position::Bottom, PanelZone::Start) => handles
+                .zone_view(
+                    &menus.bottom_start,
+                    shell_readings.bottom_start_state(
+                        &menus.top_end,
+                        menus.bottom_start.settings.shell_settings.launcher,
+                    ),
                     config,
                     clock,
-                    DrawPlacement::PanelItem,
-                    BottomStartFromParent { handles },
-                    BottomStartParentState {
-                        icon_catalog: &self.icon_catalog,
-                        settings: self.settings_state(),
-                    },
                 )
                 .map(PanelMenusMessage::BottomStart),
-            (Position::Bottom, PanelZone::End) => menus
-                .bottom_end
-                .view(
+            (Position::Bottom, PanelZone::End) => handles
+                .zone_view(
+                    &menus.bottom_end,
+                    shell_readings.session_state(),
                     config,
                     clock,
-                    DrawPlacement::PanelItem,
-                    BottomEndFromParent { handles },
-                    SessionParentState {
-                        icon_catalog: &self.icon_catalog,
-                        window_placement: &self.window_placement,
-                    },
                 )
                 .map(PanelMenusMessage::BottomEnd),
             (Position::Bottom, PanelZone::Center) | (Position::Left, _) => {

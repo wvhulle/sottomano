@@ -1,19 +1,17 @@
-use corredo::popovers::MenuRowLayout;
-use iced::{
-    Element, Subscription,
-    widget::{Column, Row, Space},
-};
+use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CascadeGroup, DrawPlacement, KeyedGroupMessage, Liveness, NodeAction, NodeStateMessage,
-    PanelNode, change_groups, panel_node::PanelNode as IndexedNode,
+    KeyedGroupMessage, Liveness, MenuNode, NodeAction, NodeStateMessage, change_groups,
+    panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
-    menu_handles::{menu_group_keys::HardwareGroupKey, node_key::NodeKey},
+    hover_cards::latest_source_value::LatestSourceValue,
+    menu_handles::menu_group_keys::HardwareGroupKey,
 };
 use sottomano_system_readings::{
     Source,
     cpu_memory_compute::pci_gpu_samples::GpuDiscoverySource,
+    gamepad_steer_properties::ConnectedControllersSource,
     host_machine_identity::udev_hardware_identity::{HostHardware, HostHardwareSource},
 };
 use sottomano_toml_config::Config;
@@ -22,6 +20,7 @@ use super::{
     HardwareInput, HardwareMenu, compute_group::ComputeMessage, gpu_group::GpuMessage,
     memory_board_group::MemoryBoardMessage, power_group::PowerMessage,
 };
+use crate::TopStartZone;
 
 #[derive(Debug, Clone)]
 pub enum HardwareMenuMessage {
@@ -84,35 +83,23 @@ impl TryFrom<HardwareMenuMessage> for PowerMessage {
     }
 }
 
-impl PanelNode for HardwareMenu {
-    type Message = HardwareMenuMessage;
-    type FromParent<'parent> = ();
-    type ParentState<'parent> = ();
+impl MenuNode for HardwareMenu {
+    type Zone = TopStartZone;
 
-    fn view<'node>(
+    fn child_input<'node>(
         &'node self,
-        config: &'node Config,
-        clock: Clock,
-        placement: DrawPlacement,
-        (): (),
-        (): (),
-    ) -> Element<'node, HardwareMenuMessage> {
-        let groups = self.group_views(self.input(), config, clock, placement);
-        match placement {
-            DrawPlacement::PanelItem => Row::with_children(groups).into(),
-            DrawPlacement::IndicatorRow(_) | DrawPlacement::GroupRow(_) => {
-                Column::with_children(groups).into()
-            }
-            DrawPlacement::Handle(_) => Space::new().into(),
-        }
+        _connected_controllers: &'node LatestSourceValue<ConnectedControllersSource>,
+        _config: &'node Config,
+    ) -> Self::ChildInput<'node> {
+        self.input()
     }
 
     fn update(
         &mut self,
         message: HardwareMenuMessage,
+        _connected_controllers: &LatestSourceValue<ConnectedControllersSource>,
         config: &Config,
         clock: Clock,
-        (): (),
     ) -> NodeAction<HardwareMenuMessage> {
         let group_key = match &message {
             HardwareMenuMessage::Compute(_) => HardwareGroupKey::Compute,
@@ -157,7 +144,11 @@ impl PanelNode for HardwareMenu {
         }
     }
 
-    fn subscription(&self, config: &Config, (): ()) -> Subscription<HardwareMenuMessage> {
+    fn subscription<'node>(
+        &'node self,
+        _connected_controllers: &'node LatestSourceValue<ConnectedControllersSource>,
+        config: &'node Config,
+    ) -> Subscription<HardwareMenuMessage> {
         let host_hardware = self
             .groups
             .values()
@@ -176,18 +167,5 @@ impl PanelNode for HardwareMenu {
                 .map(|delivery| HardwareMenuMessage::Gpu(GpuMessage::Discovered(delivery))),
             self.group_subscriptions(self.input(), config),
         ])
-    }
-}
-
-impl HardwareMenu {
-    #[must_use]
-    pub fn cascade_groups<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        layout: MenuRowLayout,
-        open_submenus: &[NodeKey],
-    ) -> Vec<CascadeGroup<'node, HardwareMenuMessage>> {
-        self.group_cascades(self.input(), config, clock, layout, open_submenus)
     }
 }

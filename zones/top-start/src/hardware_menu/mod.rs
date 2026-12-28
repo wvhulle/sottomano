@@ -5,14 +5,11 @@ use std::{
 };
 
 use sottomano_panel_nodes::{
-    group_indicators::node_tree::{
-        BusLink, CardOffer, MenuGroup, RestoredStates, panel_node::PanelNode,
-    },
+    group_indicators::node_tree::{BusLink, MenuGroup, RestoredStates, panel_node::PanelNode},
     group_menus::group_menu_state::GroupMenuTopic,
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
-    hover_cards::{IndicatorKey, latest_source_value::LatestSourceValue},
+    hover_cards::latest_source_value::LatestSourceValue,
     menu_handles::menu_group_keys::HardwareGroupKey,
 };
 use sottomano_system_readings::{
@@ -20,7 +17,6 @@ use sottomano_system_readings::{
     host_machine_identity::udev_hardware_identity::HostHardwareSource,
     system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
-use sottomano_toml_config::Config;
 
 use self::{
     compute_group::ComputeGroup, memory_board_group::MemoryBoardGroup,
@@ -100,10 +96,5 @@ impl HardwareMenu {
             host_hardware: &self.host_hardware,
             gpu_discovery: &self.gpu_discovery,
         }
-    }
-
-    #[must_use]
-    pub fn card(&self, key: &IndicatorKey, config: &Config, clock: Clock) -> CardOffer {
-        self.group_card(key, self.input(), config, clock)
     }
 }

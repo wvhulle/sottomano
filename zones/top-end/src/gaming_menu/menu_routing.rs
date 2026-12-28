@@ -1,20 +1,18 @@
-use corredo::popovers::MenuRowLayout;
-use iced::{
-    Alignment, Element, Subscription,
-    widget::{Column, Row},
-};
-use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardOffer, CascadeGroup, ChildEvent, DrawPlacement, KeyedChildEvent, NodeAction,
-    NodeStateMessage, PanelNode, change_groups, panel_node::PanelNode as IndexedNode, renew_groups,
+use iced::Subscription;
+use sottomano_panel_nodes::{
+    group_indicators::node_tree::{
+        ChildEvent, KeyedChildEvent, MenuNode, NodeAction, NodeStateMessage, change_groups,
+        panel_node::PanelNode, renew_groups,
+    },
+    group_menus::group_menu_view::MenuHandleLook,
 };
 use sottomano_surfaces::{
     background_runtime::{
         background_work::{SourceDelivery, source_subscription},
         clock::Clock,
     },
-    hover_cards::{IndicatorKey, hover_card_body::shown_hover_card::HoverCard},
     icon_catalog::drawable_icon_catalog::IconCatalog,
-    menu_handles::{menu_group_keys::GamingGroupKey, node_key::NodeKey},
+    menu_handles::menu_group_keys::GamingGroupKey,
 };
 use sottomano_system_readings::steam_client_files::{
     running_steam_games::RunningSteamGamesSource,
@@ -26,15 +24,18 @@ use sottomano_system_readings::steam_client_files::{
 use sottomano_toml_config::Config;
 
 use super::{
-    GamingInput, GamingMenu,
+    GamingInput, GamingMenu, IconLookup, MenuHandleBadge, MenuHandleIcon, Phosphor,
+    SteamDownloadActivity, Weight, download_activity,
     gamepad_group::{ControllerMessage, DiscoveryMessage, GroupReconciling, SteerPropertyReading},
     steam_collections_group::{
         filtered_collections::FilteredCollectionsMessage,
         hand_picked_collection::HandPickedCollectionMessage,
     },
     steam_downloads_group::SteamDownloadsMessage,
+    steam_game_icon_request,
     steam_games_group::{SteamGameMessage, SteamToolsMessage},
 };
+use crate::{TopEndParentState, TopEndZone};
 
 #[derive(Debug, Clone)]
 pub enum GamingMenuMessage {
@@ -54,40 +55,6 @@ pub enum GamingMenuMessage {
 }
 
 impl GamingMenu {
-    #[must_use]
-    pub fn cascade_groups<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        icon_catalog: &'node IconCatalog,
-        layout: MenuRowLayout,
-        open_submenus: &[NodeKey],
-    ) -> Vec<CascadeGroup<'node, GamingMenuMessage>> {
-        let input = GamingInput {
-            readings: &self.readings,
-            icon_catalog,
-        };
-        self.group_cascades(input, config, clock, layout, open_submenus)
-    }
-
-    #[must_use]
-    pub fn card(
-        &self,
-        key: &IndicatorKey,
-        icon_catalog: &IconCatalog,
-        config: &Config,
-        clock: Clock,
-    ) -> Option<HoverCard> {
-        let input = GamingInput {
-            readings: &self.readings,
-            icon_catalog,
-        };
-        match self.group_card(key, input, config, clock) {
-            CardOffer::Card(hover_card) => Some(hover_card),
-            CardOffer::NoCard => None,
-        }
-    }
-
     fn renewed(
         &mut self,
         in_family: impl Fn(&GamingGroupKey) -> bool,
@@ -152,48 +119,57 @@ impl GamingMenu {
     }
 }
 
-impl PanelNode for GamingMenu {
-    type Message = GamingMenuMessage;
-    type FromParent<'parent> = ();
-    type ParentState<'parent> = &'parent IconCatalog;
+impl MenuNode for GamingMenu {
+    type Zone = TopEndZone;
 
-    fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        placement: DrawPlacement,
-        (): (),
-        icon_catalog: &'node IconCatalog,
-    ) -> Element<'node, GamingMenuMessage> {
-        let input = GamingInput {
-            readings: &self.readings,
-            icon_catalog,
+    fn handle_look(&self, parent_state: TopEndParentState<'_>) -> MenuHandleLook {
+        let icon_catalog = parent_state.icon_catalog;
+
+        let running_game = self
+            .readings
+            .running_games
+            .get()
+            .and_then(|running| running.games.first());
+        let icon = match running_game {
+            Some(running_game) => {
+                match icon_catalog.drawable_icon(&steam_game_icon_request(running_game.app_id)) {
+                    IconLookup::Drawable(drawable_icon) => {
+                        MenuHandleIcon::Image(drawable_icon.handle.clone())
+                    }
+                    IconLookup::Pending | IconLookup::Missing => MenuHandleIcon::TopicGlyph,
+                }
+            }
+            None => MenuHandleIcon::TopicGlyph,
         };
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => {
-                Column::with_children(self.group_views(
-                    input,
-                    config,
-                    clock,
-                    DrawPlacement::GroupRow(layout),
-                ))
-                .into()
+        let badge = match download_activity(&self.readings.content_activity) {
+            SteamDownloadActivity::Downloading => {
+                MenuHandleBadge::Badged(Phosphor::ArrowDown(Weight::Bold))
             }
-            DrawPlacement::PanelItem | DrawPlacement::Handle(_) => {
-                Row::with_children(self.group_views(input, config, clock, placement))
-                    .align_y(Alignment::Center)
-                    .into()
-            }
+            SteamDownloadActivity::Quiet => MenuHandleBadge::Unbadged,
+        };
+        MenuHandleLook { icon, badge }
+    }
+
+    fn child_input<'node>(
+        &'node self,
+        parent_state: TopEndParentState<'node>,
+        _config: &'node Config,
+    ) -> Self::ChildInput<'node> {
+        GamingInput {
+            readings: &self.readings,
+            icon_catalog: parent_state.icon_catalog,
         }
     }
 
     fn update(
         &mut self,
         message: GamingMenuMessage,
+        parent_state: TopEndParentState<'_>,
         config: &Config,
         clock: Clock,
-        icon_catalog: &IconCatalog,
     ) -> NodeAction<GamingMenuMessage> {
+        let icon_catalog = parent_state.icon_catalog;
+
         let key = match &message {
             GamingMenuMessage::Controller(
                 custody_key,
@@ -225,11 +201,13 @@ impl PanelNode for GamingMenu {
         self.group_update(key, message, icon_catalog, config, clock)
     }
 
-    fn subscription(
-        &self,
-        config: &Config,
-        icon_catalog: &IconCatalog,
+    fn subscription<'node>(
+        &'node self,
+        parent_state: TopEndParentState<'node>,
+        config: &'node Config,
     ) -> Subscription<GamingMenuMessage> {
+        let icon_catalog = parent_state.icon_catalog;
+
         let input = GamingInput {
             readings: &self.readings,
             icon_catalog,

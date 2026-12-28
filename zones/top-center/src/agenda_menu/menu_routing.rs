@@ -1,16 +1,10 @@
-use corredo::popovers::MenuRowLayout;
-use iced::{
-    Alignment, Element, Subscription, Task,
-    widget::{Column, Row, Space},
-};
+use iced::{Subscription, Task};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardOffer, CascadeGroup, ChildEvent, DrawPlacement, KeyedChildEvent, Liveness, NodeAction,
-    NodeStateMessage, PanelNode, change_groups, panel_node::PanelNode as IndexedNode,
+    ChildEvent, KeyedChildEvent, Liveness, MenuNode, NodeAction, NodeStateMessage, change_groups,
+    panel_node::PanelNode,
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
-    hover_cards::{IndicatorKey, hover_card_body::shown_hover_card::HoverCard},
-    menu_handles::{menu_group_keys::AgendaGroupKey, node_key::NodeKey},
+    background_runtime::clock::Clock, menu_handles::menu_group_keys::AgendaGroupKey,
 };
 use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SystemBus;
 use sottomano_toml_config::Config;
@@ -25,6 +19,7 @@ use super::{
     session_focus_group::{FocusIndicatorMessage, SessionFocusMessage, SessionFocusState},
     weather_group::WeatherMessage,
 };
+use crate::TopCenterZone;
 
 #[derive(Debug, Clone)]
 pub enum AgendaMenuMessage {
@@ -62,38 +57,6 @@ impl AgendaMenu {
         config: &'menu Config,
     ) -> AgendaInput<'menu> {
         parent_state.menu_input(&self.quiet_schedule, &self.session_focus, config)
-    }
-
-    #[must_use]
-    pub fn cascade_groups<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        layout: MenuRowLayout,
-        parent_state: AgendaParentState<'node>,
-        open_submenus: &[NodeKey],
-    ) -> Vec<CascadeGroup<'node, AgendaMenuMessage>> {
-        self.group_cascades(
-            self.input(parent_state, config),
-            config,
-            clock,
-            layout,
-            open_submenus,
-        )
-    }
-
-    #[must_use]
-    pub fn card(
-        &self,
-        key: &IndicatorKey,
-        config: &Config,
-        clock: Clock,
-        parent_state: AgendaParentState<'_>,
-    ) -> Option<HoverCard> {
-        match self.group_card(key, self.input(parent_state, config), config, clock) {
-            CardOffer::Card(hover_card) => Some(hover_card),
-            CardOffer::NoCard => None,
-        }
     }
 
     fn group_update(
@@ -205,45 +168,23 @@ impl AgendaMenu {
     }
 }
 
-impl PanelNode for AgendaMenu {
-    type Message = AgendaMenuMessage;
-    type FromParent<'parent> = ();
-    type ParentState<'parent> = AgendaParentState<'parent>;
+impl MenuNode for AgendaMenu {
+    type Zone = TopCenterZone;
 
-    fn view<'node>(
+    fn child_input<'node>(
         &'node self,
-        config: &'node Config,
-        clock: Clock,
-        placement: DrawPlacement,
-        (): (),
         parent_state: AgendaParentState<'node>,
-    ) -> Element<'node, AgendaMenuMessage> {
-        let input = self.input(parent_state, config);
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => {
-                Column::with_children(self.group_views(
-                    input,
-                    config,
-                    clock,
-                    DrawPlacement::GroupRow(layout),
-                ))
-                .into()
-            }
-            DrawPlacement::PanelItem => {
-                Row::with_children(self.group_views(input, config, clock, placement))
-                    .align_y(Alignment::Center)
-                    .into()
-            }
-            DrawPlacement::Handle(_) => Space::new().into(),
-        }
+        config: &'node Config,
+    ) -> Self::ChildInput<'node> {
+        self.input(parent_state, config)
     }
 
     fn update(
         &mut self,
         message: AgendaMenuMessage,
+        parent_state: AgendaParentState<'_>,
         config: &Config,
         clock: Clock,
-        parent_state: AgendaParentState<'_>,
     ) -> NodeAction<AgendaMenuMessage> {
         let key = match &message {
             AgendaMenuMessage::Clock(_) => AgendaGroupKey::Clock,
@@ -285,10 +226,10 @@ impl PanelNode for AgendaMenu {
         self.group_update(key, message, parent_state, config, clock)
     }
 
-    fn subscription(
-        &self,
-        config: &Config,
-        parent_state: AgendaParentState<'_>,
+    fn subscription<'node>(
+        &'node self,
+        parent_state: AgendaParentState<'node>,
+        config: &'node Config,
     ) -> Subscription<AgendaMenuMessage> {
         Subscription::batch([
             SessionFocusState::idle_subscription(config).map(AgendaMenuMessage::SessionFocus),

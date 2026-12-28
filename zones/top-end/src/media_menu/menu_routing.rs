@@ -1,22 +1,14 @@
-use corredo::popovers::MenuRowLayout;
-use iced::{
-    Alignment, Element, Subscription,
-    widget::{Column, Row},
-};
+use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardOffer, CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, PanelNode, change_groups,
-    panel_node::PanelNode as IndexedNode,
+    MenuNode, NodeAction, NodeStateMessage, change_groups, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{
         background_work::{SourceDelivery, source_subscription},
         clock::Clock,
     },
-    hover_cards::{
-        IndicatorKey, hover_card_body::shown_hover_card::HoverCard,
-        latest_source_value::CommandOutcome,
-    },
-    menu_handles::{menu_group_keys::MediaGroupKey, node_key::NodeKey},
+    hover_cards::latest_source_value::CommandOutcome,
+    menu_handles::menu_group_keys::MediaGroupKey,
 };
 use sottomano_system_readings::{
     Source,
@@ -37,6 +29,7 @@ use super::{
     media_group::PlayerMessage,
     voice_dictation_group::VoiceDictationMessage,
 };
+use crate::{TopEndParentState, TopEndZone};
 
 #[derive(Debug, Clone)]
 pub enum MediaMenuMessage {
@@ -52,38 +45,6 @@ pub enum MediaMenuMessage {
 }
 
 impl MediaMenu {
-    #[must_use]
-    pub fn cascade_groups<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        desktop_entries: &'node DesktopEntries,
-        layout: MenuRowLayout,
-        open_submenus: &[NodeKey],
-    ) -> Vec<CascadeGroup<'node, MediaMenuMessage>> {
-        self.group_cascades(
-            self.input(desktop_entries),
-            config,
-            clock,
-            layout,
-            open_submenus,
-        )
-    }
-
-    #[must_use]
-    pub fn card(
-        &self,
-        key: &IndicatorKey,
-        config: &Config,
-        clock: Clock,
-        desktop_entries: &DesktopEntries,
-    ) -> Option<HoverCard> {
-        match self.group_card(key, self.input(desktop_entries), config, clock) {
-            CardOffer::Card(hover_card) => Some(hover_card),
-            CardOffer::NoCard => None,
-        }
-    }
-
     fn reading_changed(
         &mut self,
         changed_groups: &[MediaGroupKey],
@@ -127,45 +88,26 @@ impl MediaMenu {
     }
 }
 
-impl PanelNode for MediaMenu {
-    type Message = MediaMenuMessage;
-    type FromParent<'parent> = ();
-    type ParentState<'parent> = &'parent DesktopEntries;
+impl MenuNode for MediaMenu {
+    type Zone = TopEndZone;
 
-    fn view<'node>(
+    fn child_input<'node>(
         &'node self,
-        config: &'node Config,
-        clock: Clock,
-        placement: DrawPlacement,
-        (): (),
-        desktop_entries: &'node DesktopEntries,
-    ) -> Element<'node, MediaMenuMessage> {
-        let input = self.input(desktop_entries);
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => {
-                Column::with_children(self.group_views(
-                    input,
-                    config,
-                    clock,
-                    DrawPlacement::GroupRow(layout),
-                ))
-                .into()
-            }
-            DrawPlacement::PanelItem | DrawPlacement::Handle(_) => {
-                Row::with_children(self.group_views(input, config, clock, placement))
-                    .align_y(Alignment::Center)
-                    .into()
-            }
-        }
+        parent_state: TopEndParentState<'node>,
+        _config: &'node Config,
+    ) -> Self::ChildInput<'node> {
+        self.input(parent_state.desktop_entries)
     }
 
     fn update(
         &mut self,
         message: MediaMenuMessage,
+        parent_state: TopEndParentState<'_>,
         config: &Config,
         clock: Clock,
-        desktop_entries: &DesktopEntries,
     ) -> NodeAction<MediaMenuMessage> {
+        let desktop_entries = parent_state.desktop_entries;
+
         match message {
             MediaMenuMessage::PlayerOwners(delivery) => {
                 self.player_owners_delivered(delivery, clock);
@@ -246,11 +188,13 @@ impl PanelNode for MediaMenu {
         }
     }
 
-    fn subscription(
-        &self,
-        config: &Config,
-        desktop_entries: &DesktopEntries,
+    fn subscription<'node>(
+        &'node self,
+        parent_state: TopEndParentState<'node>,
+        config: &'node Config,
     ) -> Subscription<MediaMenuMessage> {
+        let desktop_entries = parent_state.desktop_entries;
+
         Subscription::batch([
             self.player_feeds(),
             AudioSession::subscription().map(MediaMenuMessage::AudioSession),

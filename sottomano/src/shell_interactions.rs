@@ -47,6 +47,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                         workspace_switcher: &self.workspace_switcher,
                         window_list: &self.panel_contents.output_windows.window_list,
                         toast_arrangement: self.notifications.settings.toast_arrangement,
+                        menu_output: self.hover_card.menu_output(),
                     },
                     &self.config,
                     self.clock,

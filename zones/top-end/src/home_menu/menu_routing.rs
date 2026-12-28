@@ -1,17 +1,11 @@
-use corredo::popovers::MenuRowLayout;
-use iced::{
-    Alignment, Element, Subscription,
-    widget::{Column, Row},
-};
+use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardOffer, CascadeGroup, DrawPlacement, Liveness, NodeAction, NodeStateMessage, PanelNode,
-    change_groups, panel_node::PanelNode as IndexedNode, renew_groups,
+    Liveness, MenuNode, NodeAction, NodeStateMessage, change_groups, panel_node::PanelNode,
+    renew_groups,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
-    hover_cards::{IndicatorKey, hover_card_body::shown_hover_card::HoverCard},
-    menu_handles::{menu_group_keys::HomeGroupKey, node_key::NodeKey},
-    shell_theme::engaged_looks::status_glyph,
+    menu_handles::menu_group_keys::HomeGroupKey,
 };
 use sottomano_system_readings::{
     Source,
@@ -21,8 +15,9 @@ use sottomano_toml_config::Config;
 
 use super::{
     HomeMenu,
-    home_assistant_group::{AreaMessage, HomeServerMessage, server_glyph, server_status_look},
+    home_assistant_group::{AreaMessage, HomeServerMessage},
 };
+use crate::{TopEndParentState, TopEndZone};
 
 #[derive(Debug, Clone)]
 pub enum HomeMenuMessage {
@@ -32,72 +27,23 @@ pub enum HomeMenuMessage {
     Shared(NodeStateMessage),
 }
 
-impl HomeMenu {
-    #[must_use]
-    pub fn cascade_groups<'node>(
+impl MenuNode for HomeMenu {
+    type Zone = TopEndZone;
+
+    fn child_input<'node>(
         &'node self,
-        config: &'node Config,
-        clock: Clock,
-        layout: MenuRowLayout,
-        open_submenus: &[NodeKey],
-    ) -> Vec<CascadeGroup<'node, HomeMenuMessage>> {
-        self.group_cascades(self.input(), config, clock, layout, open_submenus)
-    }
-
-    #[must_use]
-    pub fn card(&self, key: &IndicatorKey, config: &Config, clock: Clock) -> Option<HoverCard> {
-        match self.group_card(key, self.input(), config, clock) {
-            CardOffer::Card(hover_card) => Some(hover_card),
-            CardOffer::NoCard => None,
-        }
-    }
-}
-
-impl PanelNode for HomeMenu {
-    type Message = HomeMenuMessage;
-    type FromParent<'parent> = ();
-    type ParentState<'parent> = ();
-
-    fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        placement: DrawPlacement,
-        (): (),
-        (): (),
-    ) -> Element<'node, HomeMenuMessage> {
-        match placement {
-            DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => {
-                Column::with_children(self.group_views(
-                    self.input(),
-                    config,
-                    clock,
-                    DrawPlacement::GroupRow(layout),
-                ))
-                .into()
-            }
-            DrawPlacement::PanelItem => Row::with_children(self.group_views(
-                self.input(),
-                config,
-                clock,
-                DrawPlacement::PanelItem,
-            ))
-            .align_y(Alignment::Center)
-            .into(),
-            DrawPlacement::Handle(_) => status_glyph(
-                server_glyph(),
-                server_status_look(&self.home),
-                config.theme.font.icon_size_px,
-            ),
-        }
+        _parent_state: TopEndParentState<'node>,
+        _config: &'node Config,
+    ) -> Self::ChildInput<'node> {
+        self.input()
     }
 
     fn update(
         &mut self,
         message: HomeMenuMessage,
+        _parent_state: TopEndParentState<'_>,
         config: &Config,
         clock: Clock,
-        (): (),
     ) -> NodeAction<HomeMenuMessage> {
         let group_key = match &message {
             HomeMenuMessage::Server(_) => HomeGroupKey::Server,
@@ -140,7 +86,11 @@ impl PanelNode for HomeMenu {
         }
     }
 
-    fn subscription(&self, config: &Config, (): ()) -> Subscription<HomeMenuMessage> {
+    fn subscription<'node>(
+        &'node self,
+        _parent_state: TopEndParentState<'node>,
+        config: &'node Config,
+    ) -> Subscription<HomeMenuMessage> {
         let shown = self.groups.len() == 1
             || self
                 .groups

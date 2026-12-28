@@ -1,14 +1,22 @@
 pub mod services_menu;
 pub mod session_menu;
 pub mod virtualization_menu;
-use iced::{Element, Subscription};
-use sottomano_panel_nodes::{
-    group_indicators::node_tree::{DrawPlacement, NodeAction, NodeStateMessage, PanelNode},
-    group_menus::{group_menu_state::GroupMenuTopic, group_menu_view::MenuHandleLook},
-    menu_update::ShellRequest,
-    panel_zones::ZoneHandles,
+
+use std::{
+    fmt::{self, Display, Formatter},
+    ops::Index,
 };
-use sottomano_surfaces::{background_runtime::clock::Clock, hover_cards::HoverCardMessage};
+
+use sottomano_panel_nodes::{
+    group_indicators::node_tree::{
+        MenuNode, NodeAction, NodeStateMessage, ZoneMenu, panel_node::PanelNode,
+    },
+    menu_update::ShellRequest,
+};
+use sottomano_surfaces::{
+    background_runtime::clock::Clock, hover_cards::HoverCardMessage,
+    menu_handles::zone_menu_keys::BottomEndMenuKey,
+};
 use sottomano_toml_config::Config;
 
 use crate::{
@@ -32,124 +40,113 @@ pub enum BottomEndMessage {
     Shared(NodeStateMessage),
 }
 
-#[derive(Clone, Copy)]
-pub struct BottomEndFromParent<'parent> {
-    pub handles: ZoneHandles<'parent>,
+impl From<VirtualizationMenuMessage> for BottomEndMessage {
+    fn from(message: VirtualizationMenuMessage) -> Self {
+        BottomEndMessage::Virtualization(message)
+    }
+}
+
+impl From<ServicesMenuMessage> for BottomEndMessage {
+    fn from(message: ServicesMenuMessage) -> Self {
+        BottomEndMessage::Services(message)
+    }
+}
+
+impl From<SessionMenuMessage> for BottomEndMessage {
+    fn from(message: SessionMenuMessage) -> Self {
+        BottomEndMessage::Session(message)
+    }
+}
+
+impl From<HoverCardMessage> for BottomEndMessage {
+    fn from(message: HoverCardMessage) -> Self {
+        BottomEndMessage::Handle(message)
+    }
+}
+
+impl Index<BottomEndMenuKey> for BottomEndZone {
+    type Output = dyn ZoneMenu<BottomEndZone>;
+
+    fn index(&self, key: BottomEndMenuKey) -> &Self::Output {
+        match key {
+            BottomEndMenuKey::Virtualization => &self.virtualization,
+            BottomEndMenuKey::Services => &self.services,
+            BottomEndMenuKey::Session => &self.session,
+        }
+    }
+}
+
+impl Display for BottomEndZone {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str("Bottom end")
+    }
 }
 
 impl PanelNode for BottomEndZone {
+    type ChildKey = BottomEndMenuKey;
+    type Child = dyn ZoneMenu<BottomEndZone>;
+    type ChildMessage = BottomEndMessage;
+    type ChildInput<'parent> = SessionParentState<'parent>;
     type Message = BottomEndMessage;
-    type FromParent<'parent> = BottomEndFromParent<'parent>;
-    type ParentState<'parent> = SessionParentState<'parent>;
 
-    fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        _placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, BottomEndMessage> {
-        let handles = from_parent.handles;
-        handles.strip(
-            config,
-            [
-                handles.menu_pill(
-                    config,
-                    GroupMenuTopic::Virtualization,
-                    MenuHandleLook::default(),
-                    BottomEndMessage::Handle,
-                    self.virtualization
-                        .view(config, clock, DrawPlacement::PanelItem, (), ())
-                        .map(BottomEndMessage::Virtualization),
-                ),
-                handles.menu_pill(
-                    config,
-                    GroupMenuTopic::Services,
-                    MenuHandleLook::default(),
-                    BottomEndMessage::Handle,
-                    self.services
-                        .view(config, clock, DrawPlacement::PanelItem, (), ())
-                        .map(BottomEndMessage::Services),
-                ),
-                handles.menu_pill(
-                    config,
-                    GroupMenuTopic::Session,
-                    MenuHandleLook::default(),
-                    BottomEndMessage::Handle,
-                    self.session
-                        .view(config, clock, DrawPlacement::PanelItem, (), parent_state)
-                        .map(BottomEndMessage::Session),
-                ),
-            ],
-        )
+    fn child_keys(&self) -> impl Iterator<Item = BottomEndMenuKey> {
+        [
+            BottomEndMenuKey::Virtualization,
+            BottomEndMenuKey::Services,
+            BottomEndMenuKey::Session,
+        ]
+        .into_iter()
     }
+}
 
-    fn update(
+impl BottomEndZone {
+    pub fn update(
         &mut self,
         message: BottomEndMessage,
+        parent_state: SessionParentState<'_>,
         config: &Config,
         clock: Clock,
-        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<BottomEndMessage> {
         match message {
             BottomEndMessage::Virtualization(message) => self
                 .virtualization
-                .update(message, config, clock, ())
+                .update(message, parent_state, config, clock)
                 .map(BottomEndMessage::Virtualization),
             BottomEndMessage::Services(message) => self
                 .services
-                .update(message, config, clock, ())
+                .update(message, parent_state, config, clock)
                 .map(BottomEndMessage::Services),
             BottomEndMessage::Session(message) => self
                 .session
-                .update(message, config, clock, parent_state)
+                .update(message, parent_state, config, clock)
                 .map(BottomEndMessage::Session),
             BottomEndMessage::Handle(hover) => NodeAction::Shell(ShellRequest::HoverCard(hover)),
             BottomEndMessage::Shared(shared) => NodeAction::Batch(vec![
                 self.virtualization
                     .update(
                         VirtualizationMenuMessage::Shared(shared.clone()),
+                        parent_state,
                         config,
                         clock,
-                        (),
                     )
                     .map(BottomEndMessage::Virtualization),
                 self.services
                     .update(
                         ServicesMenuMessage::Shared(shared.clone()),
+                        parent_state,
                         config,
                         clock,
-                        (),
                     )
                     .map(BottomEndMessage::Services),
                 self.session
                     .update(
                         SessionMenuMessage::Shared(shared.clone()),
+                        parent_state,
                         config,
                         clock,
-                        parent_state,
                     )
                     .map(BottomEndMessage::Session),
             ]),
         }
-    }
-
-    fn subscription(
-        &self,
-        config: &Config,
-        parent_state: Self::ParentState<'_>,
-    ) -> Subscription<BottomEndMessage> {
-        Subscription::batch([
-            self.virtualization
-                .subscription(config, ())
-                .map(BottomEndMessage::Virtualization),
-            self.services
-                .subscription(config, ())
-                .map(BottomEndMessage::Services),
-            self.session
-                .subscription(config, parent_state)
-                .map(BottomEndMessage::Session),
-        ])
     }
 }

@@ -1,16 +1,24 @@
-use sottomano_surfaces::hover_cards::latest_source_value::LatestSourceValue;
-use sottomano_system_readings::gamepad_steer_properties::ConnectedControllersSource;
 pub mod hardware_menu;
 pub mod network_menu;
 pub mod storage_menu;
-use iced::{Element, Subscription};
-use sottomano_panel_nodes::{
-    group_indicators::node_tree::{DrawPlacement, NodeAction, NodeStateMessage, PanelNode},
-    group_menus::{group_menu_state::GroupMenuTopic, group_menu_view::MenuHandleLook},
-    menu_update::ShellRequest,
-    panel_zones::ZoneHandles,
+
+use std::{
+    fmt::{self, Display, Formatter},
+    ops::Index,
 };
-use sottomano_surfaces::{background_runtime::clock::Clock, hover_cards::HoverCardMessage};
+
+use sottomano_panel_nodes::{
+    group_indicators::node_tree::{
+        MenuNode, NodeAction, NodeStateMessage, ZoneMenu, panel_node::PanelNode,
+    },
+    menu_update::ShellRequest,
+};
+use sottomano_surfaces::{
+    background_runtime::clock::Clock,
+    hover_cards::{HoverCardMessage, latest_source_value::LatestSourceValue},
+    menu_handles::zone_menu_keys::TopStartMenuKey,
+};
+use sottomano_system_readings::gamepad_steer_properties::ConnectedControllersSource;
 use sottomano_toml_config::Config;
 
 use crate::{
@@ -34,124 +42,113 @@ pub enum TopStartMessage {
     Shared(NodeStateMessage),
 }
 
-impl PanelNode for TopStartZone {
-    type Message = TopStartMessage;
-    type FromParent<'parent> = ZoneHandles<'parent>;
-    type ParentState<'parent> = &'parent LatestSourceValue<ConnectedControllersSource>;
-
-    fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        _placement: DrawPlacement,
-        handles: Self::FromParent<'node>,
-        connected_controllers: Self::ParentState<'node>,
-    ) -> Element<'node, TopStartMessage> {
-        handles.strip(
-            config,
-            [
-                handles.menu_pill(
-                    config,
-                    GroupMenuTopic::Hardware,
-                    MenuHandleLook::default(),
-                    TopStartMessage::Handle,
-                    self.hardware
-                        .view(config, clock, DrawPlacement::PanelItem, (), ())
-                        .map(TopStartMessage::Hardware),
-                ),
-                handles.menu_pill(
-                    config,
-                    GroupMenuTopic::Storage,
-                    MenuHandleLook::default(),
-                    TopStartMessage::Handle,
-                    self.storage
-                        .view(config, clock, DrawPlacement::PanelItem, (), ())
-                        .map(TopStartMessage::Storage),
-                ),
-                handles.menu_pill(
-                    config,
-                    GroupMenuTopic::Network,
-                    MenuHandleLook::default(),
-                    TopStartMessage::Handle,
-                    self.network
-                        .view(
-                            config,
-                            clock,
-                            DrawPlacement::PanelItem,
-                            (),
-                            connected_controllers,
-                        )
-                        .map(TopStartMessage::Network),
-                ),
-            ],
-        )
+impl From<HardwareMenuMessage> for TopStartMessage {
+    fn from(message: HardwareMenuMessage) -> Self {
+        TopStartMessage::Hardware(message)
     }
+}
 
-    fn update(
+impl From<StorageMenuMessage> for TopStartMessage {
+    fn from(message: StorageMenuMessage) -> Self {
+        TopStartMessage::Storage(message)
+    }
+}
+
+impl From<NetworkMenuMessage> for TopStartMessage {
+    fn from(message: NetworkMenuMessage) -> Self {
+        TopStartMessage::Network(message)
+    }
+}
+
+impl From<HoverCardMessage> for TopStartMessage {
+    fn from(message: HoverCardMessage) -> Self {
+        TopStartMessage::Handle(message)
+    }
+}
+
+impl Index<TopStartMenuKey> for TopStartZone {
+    type Output = dyn ZoneMenu<TopStartZone>;
+
+    fn index(&self, key: TopStartMenuKey) -> &Self::Output {
+        match key {
+            TopStartMenuKey::Hardware => &self.hardware,
+            TopStartMenuKey::Storage => &self.storage,
+            TopStartMenuKey::Network => &self.network,
+        }
+    }
+}
+
+impl Display for TopStartZone {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str("Top start")
+    }
+}
+
+impl PanelNode for TopStartZone {
+    type ChildKey = TopStartMenuKey;
+    type Child = dyn ZoneMenu<TopStartZone>;
+    type ChildMessage = TopStartMessage;
+    type ChildInput<'parent> = &'parent LatestSourceValue<ConnectedControllersSource>;
+    type Message = TopStartMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = TopStartMenuKey> {
+        [
+            TopStartMenuKey::Hardware,
+            TopStartMenuKey::Storage,
+            TopStartMenuKey::Network,
+        ]
+        .into_iter()
+    }
+}
+
+impl TopStartZone {
+    pub fn update(
         &mut self,
         message: TopStartMessage,
+        connected_controllers: &LatestSourceValue<ConnectedControllersSource>,
         config: &Config,
         clock: Clock,
-        connected_controllers: Self::ParentState<'_>,
     ) -> NodeAction<TopStartMessage> {
         match message {
             TopStartMessage::Hardware(message) => self
                 .hardware
-                .update(message, config, clock, ())
+                .update(message, connected_controllers, config, clock)
                 .map(TopStartMessage::Hardware),
             TopStartMessage::Storage(message) => self
                 .storage
-                .update(message, config, clock, ())
+                .update(message, connected_controllers, config, clock)
                 .map(TopStartMessage::Storage),
             TopStartMessage::Network(message) => self
                 .network
-                .update(message, config, clock, connected_controllers)
+                .update(message, connected_controllers, config, clock)
                 .map(TopStartMessage::Network),
             TopStartMessage::Handle(hover) => NodeAction::Shell(ShellRequest::HoverCard(hover)),
             TopStartMessage::Shared(shared) => NodeAction::Batch(vec![
                 self.hardware
                     .update(
                         HardwareMenuMessage::Shared(shared.clone()),
+                        connected_controllers,
                         config,
                         clock,
-                        (),
                     )
                     .map(TopStartMessage::Hardware),
                 self.storage
                     .update(
                         StorageMenuMessage::Shared(shared.clone()),
+                        connected_controllers,
                         config,
                         clock,
-                        (),
                     )
                     .map(TopStartMessage::Storage),
                 self.network
                     .update(
                         NetworkMenuMessage::Shared(shared.clone()),
+                        connected_controllers,
                         config,
                         clock,
-                        connected_controllers,
                     )
                     .map(TopStartMessage::Network),
             ]),
         }
-    }
-
-    fn subscription(
-        &self,
-        config: &Config,
-        connected_controllers: Self::ParentState<'_>,
-    ) -> Subscription<TopStartMessage> {
-        Subscription::batch([
-            self.hardware
-                .subscription(config, ())
-                .map(TopStartMessage::Hardware),
-            self.storage
-                .subscription(config, ())
-                .map(TopStartMessage::Storage),
-            self.network
-                .subscription(config, connected_controllers)
-                .map(TopStartMessage::Network),
-        ])
     }
 }

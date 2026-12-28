@@ -1,5 +1,5 @@
 use sottomano_compositor_model::{compositor_backend::CompositorBackend, compositor_ids::WindowId};
-use sottomano_panel_nodes::group_indicators::node_tree::hovered_card_key;
+use sottomano_panel_nodes::group_indicators::node_tree::{CardOffer, hovered_card_key};
 use sottomano_surfaces::{
     hover_cards::{
         HoverTarget, PressAction,
@@ -20,7 +20,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             ));
         }
         let card_key = hovered_card_key(target)?;
-        let row_card = if let Some(row_card) = self.row_card(&card_key) {
+        let row_card = if let CardOffer::Card(row_card) = self.row_card(&card_key) {
             row_card
         } else {
             let Some(NodeKey::Group(_)) = target.node_key() else {

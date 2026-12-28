@@ -1,5 +1,6 @@
 use iced::{Alignment, Element, widget::Row};
 use sottomano_surfaces::{
+    background_runtime::clock::Clock,
     desktop_panels::{panel_frame::PanelGroupFrames, panel_zone_items::PanelZoneItem},
     hover_cards::{HoverCardHost, HoverCardMessage, HoverTarget},
     icon_catalog::window_icons::WindowAssets,
@@ -7,9 +8,12 @@ use sottomano_surfaces::{
 };
 use sottomano_toml_config::{Config, screen_edges::Position};
 
-use crate::group_menus::{
-    group_menu_state::{GroupMenuTopic, NodeStates},
-    group_menu_view::{MenuHandleLook, TopicMenuNode},
+use crate::{
+    group_indicators::node_tree::{Presence, ZoneMenu, panel_node::PanelNode},
+    group_menus::{
+        group_menu_state::{GroupMenuTopic, NodeStates},
+        group_menu_view::{MenuHandleLook, TopicMenuNode},
+    },
 };
 
 pub mod row_alert_lines;
@@ -55,6 +59,37 @@ impl<'parent> ZoneHandles<'parent> {
             PanelGroupFrames::SeparatePills(group_frame) => menu_with_pins.framed(&group_frame),
             PanelGroupFrames::SharedStrip => menu_with_pins.unframed(),
         }
+    }
+
+    pub fn zone_view<Zone>(
+        self,
+        zone: &'parent Zone,
+        input: Zone::ChildInput<'parent>,
+        config: &'parent Config,
+        clock: Clock,
+    ) -> Element<'parent, Zone::Message>
+    where
+        Zone: PanelNode<
+                ChildKey: Copy + Into<GroupMenuTopic>,
+                Child: ZoneMenu<Zone>,
+                Message: From<HoverCardMessage>,
+            >,
+    {
+        self.strip(
+            config,
+            zone.child_keys()
+                .filter(|menu_key| zone[*menu_key].presence() == Presence::Listed)
+                .map(|menu_key| {
+                    let menu = &zone[menu_key];
+                    self.menu_pill(
+                        config,
+                        menu_key.into(),
+                        menu.handle_look(input),
+                        Zone::Message::from,
+                        menu.view(input, config, clock),
+                    )
+                }),
+        )
     }
 
     pub fn strip<Message: 'parent>(

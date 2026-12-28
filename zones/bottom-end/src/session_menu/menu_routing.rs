@@ -1,16 +1,10 @@
-use corredo::popovers::MenuRowLayout;
-use iced::{
-    Alignment, Element, Subscription, Task,
-    widget::{Column, Row},
-};
+use iced::{Subscription, Task};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardOffer, CascadeGroup, ChildEvent, DrawPlacement, KeyedChildEvent, Liveness, NodeAction,
-    NodeStateMessage, PanelNode, change_groups, panel_node::PanelNode as IndexedNode,
+    ChildEvent, KeyedChildEvent, Liveness, MenuNode, NodeAction, NodeStateMessage, change_groups,
+    panel_node::PanelNode,
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
-    hover_cards::{IndicatorKey, hover_card_body::shown_hover_card::HoverCard},
-    menu_handles::{menu_group_keys::SessionGroupKey, node_key::NodeKey},
+    background_runtime::clock::Clock, menu_handles::menu_group_keys::SessionGroupKey,
 };
 use sottomano_system_readings::desktop_windows_apps::status_notifier_tray::TrayUpdate;
 use sottomano_toml_config::Config;
@@ -22,6 +16,7 @@ use super::{
     login_session_group::LoginSessionMessage,
     tray_group::TrayMessage,
 };
+use crate::BottomEndZone;
 
 #[derive(Debug, Clone)]
 pub enum SessionMenuMessage {
@@ -35,38 +30,6 @@ pub enum SessionMenuMessage {
 impl SessionMenu {
     pub fn load() -> Task<SessionMenuMessage> {
         IdleChainState::load().map(SessionMenuMessage::IdlePause)
-    }
-
-    #[must_use]
-    pub fn cascade_groups<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        layout: MenuRowLayout,
-        parent_state: SessionParentState<'node>,
-        open_submenus: &[NodeKey],
-    ) -> Vec<CascadeGroup<'node, SessionMenuMessage>> {
-        self.group_cascades(
-            self.input(parent_state, config),
-            config,
-            clock,
-            layout,
-            open_submenus,
-        )
-    }
-
-    #[must_use]
-    pub fn card(
-        &self,
-        key: &IndicatorKey,
-        config: &Config,
-        clock: Clock,
-        parent_state: SessionParentState<'_>,
-    ) -> Option<HoverCard> {
-        match self.group_card(key, self.input(parent_state, config), config, clock) {
-            CardOffer::Card(hover_card) => Some(hover_card),
-            CardOffer::NoCard => None,
-        }
     }
 
     fn close_hidden_timers(&mut self) {
@@ -195,44 +158,23 @@ impl SessionMenu {
     }
 }
 
-impl PanelNode for SessionMenu {
-    type Message = SessionMenuMessage;
-    type FromParent<'parent> = ();
-    type ParentState<'parent> = SessionParentState<'parent>;
+impl MenuNode for SessionMenu {
+    type Zone = BottomEndZone;
 
-    fn view<'node>(
+    fn child_input<'node>(
         &'node self,
-        config: &'node Config,
-        clock: Clock,
-        placement: DrawPlacement,
-        (): (),
         parent_state: SessionParentState<'node>,
-    ) -> Element<'node, SessionMenuMessage> {
-        let input = self.input(parent_state, config);
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => {
-                Column::with_children(self.group_views(
-                    input,
-                    config,
-                    clock,
-                    DrawPlacement::GroupRow(layout),
-                ))
-                .into()
-            }
-            DrawPlacement::PanelItem | DrawPlacement::Handle(_) => {
-                Row::with_children(self.group_views(input, config, clock, placement))
-                    .align_y(Alignment::Center)
-                    .into()
-            }
-        }
+        config: &'node Config,
+    ) -> Self::ChildInput<'node> {
+        self.input(parent_state, config)
     }
 
     fn update(
         &mut self,
         message: SessionMenuMessage,
+        parent_state: SessionParentState<'_>,
         config: &Config,
         clock: Clock,
-        parent_state: SessionParentState<'_>,
     ) -> NodeAction<SessionMenuMessage> {
         match message {
             message @ SessionMenuMessage::Clipboard(_) => self.group_update(
@@ -274,10 +216,10 @@ impl PanelNode for SessionMenu {
         }
     }
 
-    fn subscription(
-        &self,
-        config: &Config,
-        parent_state: SessionParentState<'_>,
+    fn subscription<'node>(
+        &'node self,
+        parent_state: SessionParentState<'node>,
+        config: &'node Config,
     ) -> Subscription<SessionMenuMessage> {
         Subscription::batch([
             self.idle_control

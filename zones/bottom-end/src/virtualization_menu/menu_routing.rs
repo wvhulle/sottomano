@@ -1,16 +1,8 @@
-use corredo::popovers::MenuRowLayout;
-use iced::{
-    Alignment, Element, Subscription,
-    widget::{Column, Row, Space},
-};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardOffer, CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, PanelNode, change_groups,
-    panel_node::PanelNode as IndexedNode,
+    MenuNode, NodeAction, NodeStateMessage, change_groups,
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
-    hover_cards::{IndicatorKey, hover_card_body::shown_hover_card::HoverCard},
-    menu_handles::{menu_group_keys::VirtualizationGroupKey, node_key::NodeKey},
+    background_runtime::clock::Clock, menu_handles::menu_group_keys::VirtualizationGroupKey,
 };
 use sottomano_toml_config::Config;
 
@@ -24,6 +16,7 @@ use super::{
     virtualbox_machines_group::VirtualBoxMachinesMessage,
     vmware_machines_group::VmwareMachinesMessage, waydroid_container_group::WaydroidGroupMessage,
 };
+use crate::{BottomEndZone, session_menu::SessionParentState};
 
 #[derive(Debug, Clone)]
 pub enum VirtualizationMenuMessage {
@@ -43,44 +36,22 @@ pub enum VirtualizationMenuMessage {
     Shared(NodeStateMessage),
 }
 
-impl PanelNode for VirtualizationMenu {
-    type Message = VirtualizationMenuMessage;
-    type FromParent<'parent> = ();
-    type ParentState<'parent> = ();
+impl MenuNode for VirtualizationMenu {
+    type Zone = BottomEndZone;
 
-    fn view<'node>(
+    fn child_input<'node>(
         &'node self,
-        config: &'node Config,
-        clock: Clock,
-        placement: DrawPlacement,
-        (): (),
-        (): (),
-    ) -> Element<'node, VirtualizationMenuMessage> {
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => {
-                Column::with_children(self.group_views(
-                    (),
-                    config,
-                    clock,
-                    DrawPlacement::GroupRow(layout),
-                ))
-                .into()
-            }
-            DrawPlacement::PanelItem => {
-                Row::with_children(self.group_views((), config, clock, DrawPlacement::PanelItem))
-                    .align_y(Alignment::Center)
-                    .into()
-            }
-            DrawPlacement::Handle(_) => Space::new().into(),
-        }
+        _parent_state: SessionParentState<'node>,
+        _config: &'node Config,
+    ) -> Self::ChildInput<'node> {
     }
 
     fn update(
         &mut self,
         message: VirtualizationMenuMessage,
+        _parent_state: SessionParentState<'_>,
         config: &Config,
         clock: Clock,
-        (): (),
     ) -> NodeAction<VirtualizationMenuMessage> {
         let group_key = match &message {
             VirtualizationMenuMessage::VirtualMachines(_) => {
@@ -120,30 +91,5 @@ impl PanelNode for VirtualizationMenu {
             Some(group) => group.update(group_key, message, (), config, clock),
             None => NodeAction::None,
         }
-    }
-
-    fn subscription(&self, config: &Config, (): ()) -> Subscription<VirtualizationMenuMessage> {
-        self.group_subscriptions((), config)
-    }
-}
-
-impl VirtualizationMenu {
-    #[must_use]
-    pub fn card(&self, key: &IndicatorKey, config: &Config, clock: Clock) -> Option<HoverCard> {
-        match self.group_card(key, (), config, clock) {
-            CardOffer::Card(hover_card) => Some(hover_card),
-            CardOffer::NoCard => None,
-        }
-    }
-
-    #[must_use]
-    pub fn cascade_groups<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        layout: MenuRowLayout,
-        open_submenus: &[NodeKey],
-    ) -> Vec<CascadeGroup<'node, VirtualizationMenuMessage>> {
-        self.group_cascades((), config, clock, layout, open_submenus)
     }
 }

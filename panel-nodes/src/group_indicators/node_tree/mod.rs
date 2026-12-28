@@ -1,7 +1,4 @@
 use corredo::{engagement::Engagement, popovers::MenuRowLayout};
-use iced::{Element, Subscription};
-use sottomano_surfaces::background_runtime::clock::Clock;
-use sottomano_toml_config::Config;
 
 pub mod bus_link;
 pub mod cascade_entries;
@@ -11,6 +8,7 @@ pub mod group_node;
 pub mod hovered_card_key;
 pub mod indicator_node;
 pub mod menu_groups;
+pub mod menu_node;
 pub mod node_action;
 pub mod node_gesture;
 pub mod node_state;
@@ -37,6 +35,7 @@ pub use self::{
         toasting_indicator,
     },
     menu_groups::{MenuGroup, change_groups, renew_groups, settle_discovered_groups},
+    menu_node::{MenuNode, ZoneMenu, zone_subscriptions},
     node_action::{NodeAction, NodeAlerts, RaisedAlert},
     node_gesture::{GestureResponse, NodeGesture, NodeGestures, PowerGlyph},
     node_state::{
@@ -69,47 +68,4 @@ pub enum DrawPlacement {
     IndicatorRow(MenuRowLayout),
     GroupRow(MenuRowLayout),
     Handle(Engagement),
-}
-
-pub trait PanelNode {
-    type Message: Clone + Send + 'static;
-    type FromParent<'parent>: Copy
-    where
-        Self: 'parent;
-    type ParentState<'parent>: Copy
-    where
-        Self: 'parent;
-
-    fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, Self::Message>;
-
-    fn gestures<'node>(
-        &'node self,
-        _config: &'node Config,
-        _from_parent: Self::FromParent<'node>,
-    ) -> NodeGestures<'node, Self::Message> {
-        NodeGestures::default()
-    }
-
-    fn update(
-        &mut self,
-        message: Self::Message,
-        config: &Config,
-        clock: Clock,
-        parent_state: Self::ParentState<'_>,
-    ) -> NodeAction<Self::Message>;
-
-    fn subscription(
-        &self,
-        _config: &Config,
-        _parent_state: Self::ParentState<'_>,
-    ) -> Subscription<Self::Message> {
-        Subscription::none()
-    }
 }

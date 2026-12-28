@@ -1,4 +1,8 @@
 use sottomano_bottom_end_zone::session_menu::SessionParentState;
+use sottomano_bottom_start_zone::{
+    applications_menu::ApplicationsFromParent,
+    settings_menu::launcher_settings_group::launcher_options::LauncherOptions,
+};
 use sottomano_shell_themes::theme_overrides::LayerOverrides;
 use sottomano_surfaces::{
     notification_toasts::toast_preferences::ToastArrangement,
@@ -10,6 +14,7 @@ use sottomano_top_center_zone::agenda_menu::{
     AgendaParentState, notification_group::pending_notifications::NotificationStatus,
 };
 use sottomano_top_end_zone::TopEndParentState;
+pub mod menu_lookup;
 pub mod menu_routing;
 pub mod panel_alerts;
 pub mod theme_adoption;
@@ -57,10 +62,12 @@ pub struct ShellReadings<'shell> {
     pub workspace_switcher: &'shell WorkspaceSwitcher,
     pub window_list: &'shell WindowList,
     pub toast_arrangement: ToastArrangement,
+    pub menu_output: &'shell str,
 }
 
 impl<'shell> ShellReadings<'shell> {
-    fn top_end_state(self, bottom_end: &BottomEndZone) -> TopEndParentState<'shell> {
+    #[must_use]
+    pub fn top_end_state(self, bottom_end: &BottomEndZone) -> TopEndParentState<'shell> {
         TopEndParentState {
             idle_chain: bottom_end.session.idle_control.chain_state.idle_chain(),
             desktop_entries: self.desktop_entries,
@@ -69,7 +76,8 @@ impl<'shell> ShellReadings<'shell> {
         }
     }
 
-    const fn agenda_state(
+    #[must_use]
+    pub const fn agenda_state(
         self,
         location: &'shell LatestSourceValue<LocationUpdateSource>,
         clock: Clock,
@@ -81,9 +89,19 @@ impl<'shell> ShellReadings<'shell> {
         }
     }
 
-    fn bottom_start_state(self, top_end: &TopEndZone) -> BottomStartParentState<'shell> {
+    #[must_use]
+    pub fn bottom_start_state(
+        self,
+        top_end: &TopEndZone,
+        launcher_options: LauncherOptions,
+    ) -> BottomStartParentState<'shell> {
         BottomStartParentState {
-            icon_catalog: self.icon_catalog,
+            applications: ApplicationsFromParent {
+                open_app_listing: launcher_options.open_app_listing,
+                category_app_order: launcher_options.category_app_order,
+                icon_catalog: self.icon_catalog,
+                output: self.menu_output,
+            },
             settings: SettingsParentState {
                 scheme: top_end.display.dark_mode.scheme(),
                 menu_overrides: self.menu_overrides,
@@ -94,7 +112,8 @@ impl<'shell> ShellReadings<'shell> {
         }
     }
 
-    const fn session_state(self) -> SessionParentState<'shell> {
+    #[must_use]
+    pub const fn session_state(self) -> SessionParentState<'shell> {
         SessionParentState {
             icon_catalog: self.icon_catalog,
             window_placement: self.window_placement,

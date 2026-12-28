@@ -41,6 +41,7 @@ pub struct ApplicationsFromParent<'parent> {
     pub open_app_listing: OpenAppListing,
     pub category_app_order: CategoryAppOrder,
     pub icon_catalog: &'parent IconCatalog,
+    pub output: &'parent str,
 }
 
 pub struct ApplicationsMenu {

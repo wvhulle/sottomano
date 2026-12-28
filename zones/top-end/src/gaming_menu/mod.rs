@@ -13,7 +13,7 @@ use std::{
 
 use sottomano_panel_nodes::{
     group_indicators::node_tree::{BusLink, MenuGroup, RestoredStates, panel_node::PanelNode},
-    group_menus::group_menu_view::{MenuHandleBadge, MenuHandleIcon, MenuHandleLook},
+    group_menus::group_menu_view::{MenuHandleBadge, MenuHandleIcon},
 };
 use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
@@ -103,33 +103,6 @@ impl GamingMenu {
             .map(|running_game| steam_game_icon_request(running_game.app_id))
             .chain(collection_icon_requests(&self.readings))
             .collect()
-    }
-
-    #[must_use]
-    pub fn handle_look(&self, icon_catalog: &IconCatalog) -> MenuHandleLook {
-        let running_game = self
-            .readings
-            .running_games
-            .get()
-            .and_then(|running| running.games.first());
-        let icon = match running_game {
-            Some(running_game) => {
-                match icon_catalog.drawable_icon(&steam_game_icon_request(running_game.app_id)) {
-                    IconLookup::Drawable(drawable_icon) => {
-                        MenuHandleIcon::Image(drawable_icon.handle.clone())
-                    }
-                    IconLookup::Pending | IconLookup::Missing => MenuHandleIcon::TopicGlyph,
-                }
-            }
-            None => MenuHandleIcon::TopicGlyph,
-        };
-        let badge = match download_activity(&self.readings.content_activity) {
-            SteamDownloadActivity::Downloading => {
-                MenuHandleBadge::Badged(Phosphor::ArrowDown(Weight::Bold))
-            }
-            SteamDownloadActivity::Quiet => MenuHandleBadge::Unbadged,
-        };
-        MenuHandleLook { icon, badge }
     }
 }
 

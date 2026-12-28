@@ -23,12 +23,6 @@ use self::{
 pub mod action_family_group;
 pub mod menu_routing;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum PowerMenuPresence {
-    Shown,
-    Hidden,
-}
-
 pub struct SessionPowerMenu {
     pub system_bus: BusLink<SystemBus>,
     pub permissions: Permissions,
@@ -80,15 +74,5 @@ impl PanelNode for SessionPowerMenu {
 
     fn child_keys(&self) -> impl Iterator<Item = ActionFamily> {
         self.groups.keys().copied()
-    }
-}
-
-impl SessionPowerMenu {
-    #[must_use]
-    pub fn menu_presence(&self) -> PowerMenuPresence {
-        if self.permissions.allowed.is_empty() {
-            return PowerMenuPresence::Hidden;
-        }
-        PowerMenuPresence::Shown
     }
 }

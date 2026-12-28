@@ -1,15 +1,20 @@
 pub mod applications_menu;
 pub mod settings_menu;
-use iced::{Element, Subscription};
+
+use std::{
+    fmt::{self, Display, Formatter},
+    ops::Index,
+};
+
 use sottomano_panel_nodes::{
-    group_indicators::node_tree::{DrawPlacement, NodeAction, NodeStateMessage, PanelNode},
-    group_menus::{group_menu_state::GroupMenuTopic, group_menu_view::MenuHandleLook},
+    group_indicators::node_tree::{
+        MenuNode, NodeAction, NodeStateMessage, ZoneMenu, panel_node::PanelNode,
+    },
     menu_update::ShellRequest,
-    panel_zones::ZoneHandles,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock, hover_cards::HoverCardMessage,
-    icon_catalog::drawable_icon_catalog::IconCatalog,
+    menu_handles::zone_menu_keys::BottomStartMenuKey,
 };
 use sottomano_toml_config::Config;
 
@@ -34,122 +39,98 @@ pub enum BottomStartMessage {
 }
 
 #[derive(Clone, Copy)]
-pub struct BottomStartFromParent<'parent> {
-    pub handles: ZoneHandles<'parent>,
-}
-
-#[derive(Clone, Copy)]
 pub struct BottomStartParentState<'parent> {
-    pub icon_catalog: &'parent IconCatalog,
+    pub applications: ApplicationsFromParent<'parent>,
     pub settings: SettingsParentState<'parent>,
 }
 
-impl BottomStartZone {
-    #[must_use]
-    pub fn applications_input<'zone>(
-        &self,
-        icon_catalog: &'zone IconCatalog,
-    ) -> ApplicationsFromParent<'zone> {
-        let launcher_options = self.settings.shell_settings.launcher;
-        ApplicationsFromParent {
-            open_app_listing: launcher_options.open_app_listing,
-            category_app_order: launcher_options.category_app_order,
-            icon_catalog,
+impl From<ApplicationsMenuMessage> for BottomStartMessage {
+    fn from(message: ApplicationsMenuMessage) -> Self {
+        BottomStartMessage::Applications(message)
+    }
+}
+
+impl From<SettingsMenuMessage> for BottomStartMessage {
+    fn from(message: SettingsMenuMessage) -> Self {
+        BottomStartMessage::Settings(message)
+    }
+}
+
+impl From<HoverCardMessage> for BottomStartMessage {
+    fn from(message: HoverCardMessage) -> Self {
+        BottomStartMessage::Handle(message)
+    }
+}
+
+impl Index<BottomStartMenuKey> for BottomStartZone {
+    type Output = dyn ZoneMenu<BottomStartZone>;
+
+    fn index(&self, key: BottomStartMenuKey) -> &Self::Output {
+        match key {
+            BottomStartMenuKey::Applications => &self.applications,
+            BottomStartMenuKey::Settings => &self.settings,
         }
     }
 }
 
-impl PanelNode for BottomStartZone {
-    type Message = BottomStartMessage;
-    type FromParent<'parent> = BottomStartFromParent<'parent>;
-    type ParentState<'parent> = BottomStartParentState<'parent>;
-
-    fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> Element<'node, BottomStartMessage> {
-        let handles = from_parent.handles;
-        handles.strip(
-            config,
-            [
-                handles.menu_pill(
-                    config,
-                    GroupMenuTopic::Applications,
-                    MenuHandleLook::default(),
-                    BottomStartMessage::Handle,
-                    self.applications
-                        .view(
-                            config,
-                            clock,
-                            placement,
-                            (),
-                            self.applications_input(parent_state.icon_catalog),
-                        )
-                        .map(BottomStartMessage::Applications),
-                ),
-                handles.menu_pill(
-                    config,
-                    GroupMenuTopic::Settings,
-                    MenuHandleLook::default(),
-                    BottomStartMessage::Handle,
-                    self.settings
-                        .view(config, clock, placement, (), parent_state.settings)
-                        .map(BottomStartMessage::Settings),
-                ),
-            ],
-        )
+impl Display for BottomStartZone {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str("Bottom start")
     }
+}
 
-    fn update(
+impl PanelNode for BottomStartZone {
+    type ChildKey = BottomStartMenuKey;
+    type Child = dyn ZoneMenu<BottomStartZone>;
+    type ChildMessage = BottomStartMessage;
+    type ChildInput<'parent> = BottomStartParentState<'parent>;
+    type Message = BottomStartMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = BottomStartMenuKey> {
+        [
+            BottomStartMenuKey::Applications,
+            BottomStartMenuKey::Settings,
+        ]
+        .into_iter()
+    }
+}
+
+impl BottomStartZone {
+    pub fn update(
         &mut self,
         message: BottomStartMessage,
+        parent_state: BottomStartParentState<'_>,
         config: &Config,
         clock: Clock,
-        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<BottomStartMessage> {
-        let applications_input = self.applications_input(parent_state.icon_catalog);
         match message {
             BottomStartMessage::Applications(message) => self
                 .applications
-                .update(message, config, clock, applications_input)
+                .update(message, parent_state, config, clock)
                 .map(BottomStartMessage::Applications),
             BottomStartMessage::Settings(message) => self
                 .settings
-                .update(message, config, clock, parent_state.settings)
+                .update(message, parent_state, config, clock)
                 .map(BottomStartMessage::Settings),
             BottomStartMessage::Handle(hover) => NodeAction::Shell(ShellRequest::HoverCard(hover)),
             BottomStartMessage::Shared(shared) => NodeAction::Batch(vec![
                 self.applications
                     .update(
                         ApplicationsMenuMessage::Shared(shared.clone()),
+                        parent_state,
                         config,
                         clock,
-                        applications_input,
                     )
                     .map(BottomStartMessage::Applications),
                 self.settings
                     .update(
                         SettingsMenuMessage::Shared(shared.clone()),
+                        parent_state,
                         config,
                         clock,
-                        parent_state.settings,
                     )
                     .map(BottomStartMessage::Settings),
             ]),
         }
-    }
-
-    fn subscription(
-        &self,
-        config: &Config,
-        parent_state: Self::ParentState<'_>,
-    ) -> Subscription<BottomStartMessage> {
-        self.settings
-            .subscription(config, parent_state.settings)
-            .map(BottomStartMessage::Settings)
     }
 }

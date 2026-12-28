@@ -1,19 +1,10 @@
-use std::collections::HashMap;
-
-use corredo::popovers::MenuRowLayout;
-use iced::{
-    Alignment, Element, Subscription, Task,
-    widget::{Column, Row, Space},
-};
-use sottomano_compositor_model::compositor_output_facts::OutputInfo;
+use iced::{Subscription, Task};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardOffer, CascadeGroup, ChildEvent, DrawPlacement, KeyedChildEvent, Liveness, NodeAction,
-    NodeStateMessage, PanelNode, change_groups, panel_node::PanelNode as IndexedNode,
+    ChildEvent, KeyedChildEvent, Liveness, MenuNode, NodeAction, NodeStateMessage, change_groups,
+    panel_node::PanelNode,
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
-    hover_cards::{IndicatorKey, hover_card_body::shown_hover_card::HoverCard},
-    menu_handles::{menu_group_keys::DisplayGroupKey, node_key::NodeKey},
+    background_runtime::clock::Clock, menu_handles::menu_group_keys::DisplayGroupKey,
 };
 use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SystemBus;
 use sottomano_toml_config::Config;
@@ -25,6 +16,7 @@ use super::{
     monitor_group::MonitorMessage,
     unsplash_wallpaper_group::WallpaperMessage,
 };
+use crate::{TopEndParentState, TopEndZone};
 
 #[derive(Debug, Clone)]
 pub enum DisplayMenuMessage {
@@ -44,32 +36,6 @@ impl DisplayMenu {
         DarkModeControl::resume_subscription(system_bus).map(DisplayMenuMessage::DarkMode)
     }
 
-    #[must_use]
-    pub fn cascade_groups<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        outputs: &'node HashMap<String, OutputInfo>,
-        layout: MenuRowLayout,
-        open_submenus: &[NodeKey],
-    ) -> Vec<CascadeGroup<'node, DisplayMenuMessage>> {
-        self.group_cascades(self.input(outputs), config, clock, layout, open_submenus)
-    }
-
-    #[must_use]
-    pub fn card(
-        &self,
-        key: &IndicatorKey,
-        config: &Config,
-        clock: Clock,
-        outputs: &HashMap<String, OutputInfo>,
-    ) -> Option<HoverCard> {
-        match self.group_card(key, self.input(outputs), config, clock) {
-            CardOffer::Card(hover_card) => Some(hover_card),
-            CardOffer::NoCard => None,
-        }
-    }
-
     fn close_hidden_sliders(&mut self) {
         if self[DisplayGroupKey::DarkMode].menu_reading_liveness() != Liveness::Open {
             self.dark_mode.close_sliders();
@@ -77,46 +43,26 @@ impl DisplayMenu {
     }
 }
 
-impl PanelNode for DisplayMenu {
-    type Message = DisplayMenuMessage;
-    type FromParent<'parent> = ();
-    type ParentState<'parent> = &'parent HashMap<String, OutputInfo>;
+impl MenuNode for DisplayMenu {
+    type Zone = TopEndZone;
 
-    fn view<'node>(
+    fn child_input<'node>(
         &'node self,
-        config: &'node Config,
-        clock: Clock,
-        placement: DrawPlacement,
-        (): (),
-        outputs: &'node HashMap<String, OutputInfo>,
-    ) -> Element<'node, DisplayMenuMessage> {
-        let input = self.input(outputs);
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => {
-                Column::with_children(self.group_views(
-                    input,
-                    config,
-                    clock,
-                    DrawPlacement::GroupRow(layout),
-                ))
-                .into()
-            }
-            DrawPlacement::PanelItem => {
-                Row::with_children(self.group_views(input, config, clock, placement))
-                    .align_y(Alignment::Center)
-                    .into()
-            }
-            DrawPlacement::Handle(_) => Space::new().into(),
-        }
+        parent_state: TopEndParentState<'node>,
+        _config: &'node Config,
+    ) -> Self::ChildInput<'node> {
+        self.input(parent_state.outputs)
     }
 
     fn update(
         &mut self,
         message: DisplayMenuMessage,
+        parent_state: TopEndParentState<'_>,
         config: &Config,
         clock: Clock,
-        outputs: &HashMap<String, OutputInfo>,
     ) -> NodeAction<DisplayMenuMessage> {
+        let outputs = parent_state.outputs;
+
         let key = match &message {
             DisplayMenuMessage::Monitor(_) => DisplayGroupKey::Monitor,
             DisplayMenuMessage::ColorTemperature(_) => DisplayGroupKey::ColorTemperature,
@@ -168,11 +114,13 @@ impl PanelNode for DisplayMenu {
         updated
     }
 
-    fn subscription(
-        &self,
-        config: &Config,
-        outputs: &HashMap<String, OutputInfo>,
+    fn subscription<'node>(
+        &'node self,
+        parent_state: TopEndParentState<'node>,
+        config: &'node Config,
     ) -> Subscription<DisplayMenuMessage> {
+        let outputs = parent_state.outputs;
+
         Subscription::batch([
             DarkModeControl::subscription().map(DisplayMenuMessage::DarkMode),
             self.group_subscriptions(self.input(outputs), config),

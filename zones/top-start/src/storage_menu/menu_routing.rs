@@ -1,17 +1,13 @@
 use std::path::PathBuf;
 
-use corredo::popovers::MenuRowLayout;
-use iced::{
-    Element, Subscription,
-    widget::{Column, Row, Space},
-};
+use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, PanelNode, change_groups,
-    panel_node::PanelNode as IndexedNode, renew_groups,
+    MenuNode, NodeAction, NodeStateMessage, change_groups, panel_node::PanelNode, renew_groups,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
-    menu_handles::{menu_group_keys::StorageGroupKey, node_key::NodeKey},
+    hover_cards::latest_source_value::LatestSourceValue,
+    menu_handles::menu_group_keys::StorageGroupKey,
     notification_toasts::membership_changes::MemberBaseline,
 };
 use sottomano_system_readings::{
@@ -19,6 +15,7 @@ use sottomano_system_readings::{
     disk_storage::block_filesystem_mounts::{
         BlockFilesystemDiscovery, BlockFilesystemDiscoverySource, KernelDevice,
     },
+    gamepad_steer_properties::ConnectedControllersSource,
     portable_media_devices::{PortableMediaDevices, PortableMediaDevicesSource},
 };
 use sottomano_toml_config::Config;
@@ -28,6 +25,7 @@ use super::{
     physical_drive_group::DiskDriveMessage, storage_space_group::FilesystemMessage,
     undiscovered_storage_group::UndiscoveredStorageMessage,
 };
+use crate::TopStartZone;
 
 #[derive(Debug, Clone)]
 pub enum StorageMenuMessage {
@@ -44,35 +42,23 @@ pub enum StorageMenuMessage {
     Shared(NodeStateMessage),
 }
 
-impl PanelNode for StorageMenu {
-    type Message = StorageMenuMessage;
-    type FromParent<'parent> = ();
-    type ParentState<'parent> = ();
+impl MenuNode for StorageMenu {
+    type Zone = TopStartZone;
 
-    fn view<'node>(
+    fn child_input<'node>(
         &'node self,
-        config: &'node Config,
-        clock: Clock,
-        placement: DrawPlacement,
-        (): (),
-        (): (),
-    ) -> Element<'node, StorageMenuMessage> {
-        let groups = self.group_views(self.input(), config, clock, placement);
-        match placement {
-            DrawPlacement::PanelItem => Row::with_children(groups).into(),
-            DrawPlacement::IndicatorRow(_) | DrawPlacement::GroupRow(_) => {
-                Column::with_children(groups).into()
-            }
-            DrawPlacement::Handle(_) => Space::new().into(),
-        }
+        _connected_controllers: &'node LatestSourceValue<ConnectedControllersSource>,
+        _config: &'node Config,
+    ) -> Self::ChildInput<'node> {
+        self.input()
     }
 
     fn update(
         &mut self,
         message: StorageMenuMessage,
+        _connected_controllers: &LatestSourceValue<ConnectedControllersSource>,
         config: &Config,
         clock: Clock,
-        (): (),
     ) -> NodeAction<StorageMenuMessage> {
         let group_key = match &message {
             StorageMenuMessage::Filesystem(mount_point, _message) => {
@@ -163,7 +149,11 @@ impl PanelNode for StorageMenu {
         }
     }
 
-    fn subscription(&self, config: &Config, (): ()) -> Subscription<StorageMenuMessage> {
+    fn subscription<'node>(
+        &'node self,
+        _connected_controllers: &'node LatestSourceValue<ConnectedControllersSource>,
+        config: &'node Config,
+    ) -> Subscription<StorageMenuMessage> {
         Subscription::batch([
             source_subscription(BlockFilesystemDiscoverySource)
                 .map(StorageMenuMessage::BlockDiscovery),
@@ -174,18 +164,5 @@ impl PanelNode for StorageMenu {
                 .map(StorageMenuMessage::PortableDevices),
             self.group_subscriptions(self.input(), config),
         ])
-    }
-}
-
-impl StorageMenu {
-    #[must_use]
-    pub fn cascade_groups<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        layout: MenuRowLayout,
-        open_submenus: &[NodeKey],
-    ) -> Vec<CascadeGroup<'node, StorageMenuMessage>> {
-        self.group_cascades(self.input(), config, clock, layout, open_submenus)
     }
 }

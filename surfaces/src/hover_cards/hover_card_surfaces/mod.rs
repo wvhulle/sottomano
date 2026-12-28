@@ -66,6 +66,14 @@ pub struct HoverCardHost {
 }
 
 impl HoverCardHost {
+    #[must_use]
+    pub fn menu_output(&self) -> &str {
+        self.menu
+            .transition
+            .placement()
+            .map_or("", |placement| placement.output.as_str())
+    }
+
     pub fn update(
         &mut self,
         message: HoverCardMessage,

@@ -54,6 +54,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                 workspace_switcher: &self.workspace_switcher,
                 window_list: &self.panel_contents.output_windows.window_list,
                 toast_arrangement: self.notifications.settings.toast_arrangement,
+                menu_output: self.hover_card.menu_output(),
             },
             &self.config,
             self.clock,
@@ -96,6 +97,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                 workspace_switcher: &self.workspace_switcher,
                 window_list: &self.panel_contents.output_windows.window_list,
                 toast_arrangement: self.notifications.settings.toast_arrangement,
+                menu_output: self.hover_card.menu_output(),
             },
             &self.config,
             self.clock,
@@ -120,6 +122,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                 workspace_switcher: &self.workspace_switcher,
                 window_list: &self.panel_contents.output_windows.window_list,
                 toast_arrangement: self.notifications.settings.toast_arrangement,
+                menu_output: self.hover_card.menu_output(),
             },
             &self.config,
             self.clock,
@@ -240,7 +243,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
         &self,
         command: TrayCommand,
     ) -> Task<Message> {
-        let menu_output = self.menu_output();
+        let menu_output = self.hover_card.menu_output();
         let Some(menu_panel) = self.panels().find(|panel| panel.output == menu_output) else {
             return Task::done(tray_send_message(
                 command,

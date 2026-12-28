@@ -13,7 +13,7 @@ use sottomano_panel_menus::{
     panel_menus::menu_routing::PanelMenusMessage,
 };
 use sottomano_panel_nodes::{
-    group_indicators::node_tree::MenuFocus,
+    group_indicators::node_tree::{CardOffer, MenuFocus},
     group_menus::{
         cascading_layout::popup_growth::growth_away_from,
         group_menu_state::{GroupMenuMessage, GroupMenuTopic, MenuTopicPresence},
@@ -89,14 +89,6 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             .get(&placement.output)
             .map_or(0.0, |output| output.logical_width as f32);
         CascadeOrientation::toward_room(anchor, growth_away_from(placement.position), output_width)
-    }
-
-    pub(crate) fn menu_output(&self) -> &str {
-        self.hover_card
-            .menu
-            .transition
-            .placement()
-            .map_or("", |placement| placement.output.as_str())
     }
 
     pub(crate) fn open_group_menu(&self) -> Option<GroupMenuTopic> {
@@ -219,7 +211,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
         let MenuFocus::Row(key) = self.panel_contents.group_menus.focus() else {
             return BesideRow::Nothing;
         };
-        let Some(row_card) = self.row_card(&key) else {
+        let CardOffer::Card(row_card) = self.row_card(&key) else {
             return BesideRow::Nothing;
         };
         let hover_card = HoverCard {

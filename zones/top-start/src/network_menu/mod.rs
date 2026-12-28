@@ -5,14 +5,10 @@ use std::{
 };
 
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    BusLink, CardOffer, MenuGroup, RestoredStates, panel_node::PanelNode,
+    BusLink, MenuGroup, RestoredStates, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
-    hover_cards::{
-        IndicatorKey, hover_card_body::shown_hover_card::HoverCard,
-        latest_source_value::LatestSourceValue,
-    },
+    hover_cards::latest_source_value::LatestSourceValue,
     menu_handles::{group_menu_topic::GroupMenuTopic, menu_group_keys::NetworkGroupKey},
 };
 use sottomano_system_readings::{
@@ -27,7 +23,7 @@ use sottomano_system_readings::{
     system_protocol_clients::dbus_desktop_buses::SystemBus,
     systemd_units_journal::journal_device_kernel_errors::DeviceKernelErrorsSource,
 };
-use sottomano_toml_config::{Config, secrets::StoredSecret};
+use sottomano_toml_config::secrets::StoredSecret;
 
 use self::{
     bluetooth_adapters_group::reconnect_churn_counting::ReconnectHistory,
@@ -144,20 +140,6 @@ impl NetworkMenu {
         NetworkInput {
             readings: &self.readings,
             connected_controllers,
-        }
-    }
-
-    #[must_use]
-    pub fn card(
-        &self,
-        key: &IndicatorKey,
-        config: &Config,
-        clock: Clock,
-        connected_controllers: &LatestSourceValue<ConnectedControllersSource>,
-    ) -> Option<HoverCard> {
-        match self.group_card(key, self.input(connected_controllers), config, clock) {
-            CardOffer::Card(card) => Some(card),
-            CardOffer::NoCard => None,
         }
     }
 }

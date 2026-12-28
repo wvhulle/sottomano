@@ -1,16 +1,9 @@
-use corredo::popovers::MenuRowLayout;
-use iced::{
-    Element, Subscription, Task,
-    widget::{Column, Row, Space},
-};
+use iced::Task;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardOffer, CascadeGroup, DrawPlacement, Liveness, NodeAction, NodeStateMessage, PanelNode,
-    change_groups, panel_node::PanelNode as IndexedNode,
+    Liveness, MenuNode, NodeAction, NodeStateMessage, change_groups, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
-    hover_cards::{IndicatorKey, hover_card_body::shown_hover_card::HoverCard},
-    menu_handles::{menu_group_keys::SettingsGroupKey, node_key::NodeKey},
+    background_runtime::clock::Clock, menu_handles::menu_group_keys::SettingsGroupKey,
 };
 use sottomano_toml_config::Config;
 
@@ -27,6 +20,7 @@ use super::{
     window_list_settings_group::WindowListSettingsMessage,
     windows_group::{WindowsMessage, window_styling_controls::WindowStylingControls},
 };
+use crate::{BottomStartParentState, BottomStartZone};
 
 #[derive(Debug, Clone)]
 pub enum SettingsMenuMessage {
@@ -67,38 +61,6 @@ impl SettingsMenu {
         }
     }
 
-    #[must_use]
-    pub fn cascade_groups<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        layout: MenuRowLayout,
-        parent_state: SettingsParentState<'node>,
-        open_submenus: &[NodeKey],
-    ) -> Vec<CascadeGroup<'node, SettingsMenuMessage>> {
-        self.group_cascades(
-            self.input(parent_state, config),
-            config,
-            clock,
-            layout,
-            open_submenus,
-        )
-    }
-
-    #[must_use]
-    pub fn card(
-        &self,
-        key: &IndicatorKey,
-        config: &Config,
-        clock: Clock,
-        parent_state: SettingsParentState<'_>,
-    ) -> Option<HoverCard> {
-        match self.group_card(key, self.input(parent_state, config), config, clock) {
-            CardOffer::Card(hover_card) => Some(hover_card),
-            CardOffer::NoCard => None,
-        }
-    }
-
     fn close_hidden_sliders(&mut self, group: SettingsGroupKey) {
         if self[group].menu_reading_liveness() != Liveness::Open {
             self.shell_settings.close_sliders(group);
@@ -106,44 +68,26 @@ impl SettingsMenu {
     }
 }
 
-impl PanelNode for SettingsMenu {
-    type Message = SettingsMenuMessage;
-    type FromParent<'parent> = ();
-    type ParentState<'parent> = SettingsParentState<'parent>;
+impl MenuNode for SettingsMenu {
+    type Zone = BottomStartZone;
 
-    fn view<'node>(
+    fn child_input<'node>(
         &'node self,
+        parent_state: BottomStartParentState<'node>,
         config: &'node Config,
-        clock: Clock,
-        placement: DrawPlacement,
-        (): (),
-        parent_state: SettingsParentState<'node>,
-    ) -> Element<'node, SettingsMenuMessage> {
-        let input = self.input(parent_state, config);
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => {
-                Column::with_children(self.group_views(
-                    input,
-                    config,
-                    clock,
-                    DrawPlacement::GroupRow(layout),
-                ))
-                .into()
-            }
-            DrawPlacement::PanelItem => {
-                Row::with_children(self.group_views(input, config, clock, placement)).into()
-            }
-            DrawPlacement::Handle(_) => Space::new().into(),
-        }
+    ) -> Self::ChildInput<'node> {
+        self.input(parent_state.settings, config)
     }
 
     fn update(
         &mut self,
         message: SettingsMenuMessage,
+        parent_state: BottomStartParentState<'_>,
         config: &Config,
         clock: Clock,
-        parent_state: SettingsParentState<'_>,
     ) -> NodeAction<SettingsMenuMessage> {
+        let parent_state = parent_state.settings;
+
         let input = SettingsInput {
             shell_settings: &self.shell_settings,
             parent_state,
@@ -186,13 +130,5 @@ impl PanelNode for SettingsMenu {
             self.close_hidden_sliders(key);
         }
         NodeAction::Batch(vec![grouped, self.shell_settings.update(message)])
-    }
-
-    fn subscription(
-        &self,
-        config: &Config,
-        parent_state: SettingsParentState<'_>,
-    ) -> Subscription<SettingsMenuMessage> {
-        self.group_subscriptions(self.input(parent_state, config), config)
     }
 }

@@ -368,6 +368,7 @@ pub fn group(config: &Config, clock: Clock) -> ShowcasedGroup {
             workspace_switcher: &menus.workspace_switcher,
             window_list: &menus.window_list,
             toast_arrangement: ToastArrangement::BesideSender,
+            menu_output: SHOWCASE_OUTPUT,
         },
         config,
         clock,

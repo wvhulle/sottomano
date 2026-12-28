@@ -5,14 +5,10 @@ use std::{
 };
 
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    BusLink, CardOffer, MenuGroup, RestoredStates, panel_node::PanelNode,
+    BusLink, MenuGroup, RestoredStates, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
-    hover_cards::{
-        IndicatorKey, hover_card_body::shown_hover_card::HoverCard,
-        latest_source_value::LatestSourceValue,
-    },
+    hover_cards::latest_source_value::LatestSourceValue,
     menu_handles::{group_menu_topic::GroupMenuTopic, menu_group_keys::StorageGroupKey},
 };
 use sottomano_system_readings::{
@@ -20,7 +16,6 @@ use sottomano_system_readings::{
     portable_media_devices::PortableMediaDevicesSource,
     system_protocol_clients::dbus_desktop_buses::SessionBus,
 };
-use sottomano_toml_config::Config;
 
 use self::{
     menu_routing::StorageMenuMessage,
@@ -104,14 +99,6 @@ impl StorageMenu {
         StorageInput {
             block_discovery: &self.block_discovery,
             portable_devices: &self.portable_devices,
-        }
-    }
-
-    #[must_use]
-    pub fn card(&self, key: &IndicatorKey, config: &Config, clock: Clock) -> Option<HoverCard> {
-        match self.group_card(key, self.input(), config, clock) {
-            CardOffer::Card(card) => Some(card),
-            CardOffer::NoCard => None,
         }
     }
 

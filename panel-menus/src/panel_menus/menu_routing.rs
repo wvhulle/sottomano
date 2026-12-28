@@ -16,7 +16,7 @@ use sottomano_bottom_start_zone::{
     settings_menu::{SettingsMenu, menu_routing::SettingsMenuMessage},
 };
 use sottomano_panel_nodes::{
-    group_indicators::node_tree::{NodeAction, NodeStateMessage, PanelNode},
+    group_indicators::node_tree::{NodeAction, NodeStateMessage, zone_subscriptions},
     group_menus::group_menu_state::StoredNodeStates,
 };
 use sottomano_surfaces::background_runtime::{background_work::source_subscription, clock::Clock};
@@ -161,9 +161,9 @@ impl PanelMenus {
                         TopEndMessage::Display(DisplayMenuMessage::DarkMode(
                             DarkModeMessage::LocationFix(delivery.clone()),
                         )),
+                        shell_readings.top_end_state(&self.bottom_end),
                         config,
                         clock,
-                        shell_readings.top_end_state(&self.bottom_end),
                     )
                     .map(PanelMenusMessage::TopEnd);
                 self.location.receive(delivery, clock);
@@ -172,9 +172,9 @@ impl PanelMenus {
                     self.top_center
                         .update(
                             TopCenterMessage::Agenda(AgendaMenuMessage::LocationRenewed),
+                            shell_readings.agenda_state(&self.location, clock),
                             config,
                             clock,
-                            shell_readings.agenda_state(&self.location, clock),
                         )
                         .map(PanelMenusMessage::TopCenter),
                 ])
@@ -191,120 +191,137 @@ impl PanelMenus {
                             FocusSignal::ScreenPower(edge),
                         )),
                     )),
+                    shell_readings.agenda_state(&self.location, clock),
                     config,
                     clock,
-                    shell_readings.agenda_state(&self.location, clock),
                 )
                 .map(PanelMenusMessage::TopCenter),
             PanelMenusMessage::TopStart(message) => self
                 .top_start
                 .update(
                     message,
+                    &self.top_end.gaming.readings.gamepad_state.controllers,
                     config,
                     clock,
-                    &self.top_end.gaming.readings.gamepad_state.controllers,
                 )
                 .map(PanelMenusMessage::TopStart),
             PanelMenusMessage::TopCenter(message) => self
                 .top_center
                 .update(
                     message,
+                    shell_readings.agenda_state(&self.location, clock),
                     config,
                     clock,
-                    shell_readings.agenda_state(&self.location, clock),
                 )
                 .map(PanelMenusMessage::TopCenter),
             PanelMenusMessage::TopEnd(message) => self
                 .top_end
                 .update(
                     message,
+                    shell_readings.top_end_state(&self.bottom_end),
                     config,
                     clock,
-                    shell_readings.top_end_state(&self.bottom_end),
                 )
                 .map(PanelMenusMessage::TopEnd),
             PanelMenusMessage::BottomStart(message) => self
                 .bottom_start
                 .update(
                     message,
+                    shell_readings.bottom_start_state(
+                        &self.top_end,
+                        self.bottom_start.settings.shell_settings.launcher,
+                    ),
                     config,
                     clock,
-                    shell_readings.bottom_start_state(&self.top_end),
                 )
                 .map(PanelMenusMessage::BottomStart),
             PanelMenusMessage::BottomEnd(message) => self
                 .bottom_end
-                .update(message, config, clock, shell_readings.session_state())
+                .update(message, shell_readings.session_state(), config, clock)
                 .map(PanelMenusMessage::BottomEnd),
             PanelMenusMessage::Shared(shared) => NodeAction::Batch(vec![
                 self.top_start
                     .update(
                         TopStartMessage::Shared(shared.clone()),
+                        &self.top_end.gaming.readings.gamepad_state.controllers,
                         config,
                         clock,
-                        &self.top_end.gaming.readings.gamepad_state.controllers,
                     )
                     .map(PanelMenusMessage::TopStart),
                 self.top_center
                     .update(
                         TopCenterMessage::Shared(shared.clone()),
+                        shell_readings.agenda_state(&self.location, clock),
                         config,
                         clock,
-                        shell_readings.agenda_state(&self.location, clock),
                     )
                     .map(PanelMenusMessage::TopCenter),
                 self.top_end
                     .update(
                         TopEndMessage::Shared(shared.clone()),
+                        shell_readings.top_end_state(&self.bottom_end),
                         config,
                         clock,
-                        shell_readings.top_end_state(&self.bottom_end),
                     )
                     .map(PanelMenusMessage::TopEnd),
                 self.bottom_start
                     .update(
                         BottomStartMessage::Shared(shared.clone()),
+                        shell_readings.bottom_start_state(
+                            &self.top_end,
+                            self.bottom_start.settings.shell_settings.launcher,
+                        ),
                         config,
                         clock,
-                        shell_readings.bottom_start_state(&self.top_end),
                     )
                     .map(PanelMenusMessage::BottomStart),
                 self.bottom_end
                     .update(
                         BottomEndMessage::Shared(shared.clone()),
+                        shell_readings.session_state(),
                         config,
                         clock,
-                        shell_readings.session_state(),
                     )
                     .map(PanelMenusMessage::BottomEnd),
             ]),
         }
     }
 
-    pub fn subscription(
-        &self,
-        shell_readings: ShellReadings<'_>,
-        config: &Config,
+    pub fn subscription<'menus>(
+        &'menus self,
+        shell_readings: ShellReadings<'menus>,
+        config: &'menus Config,
         clock: Clock,
     ) -> Subscription<PanelMenusMessage> {
         Subscription::batch([
-            self.top_start
-                .subscription(
-                    config,
-                    &self.top_end.gaming.readings.gamepad_state.controllers,
-                )
-                .map(PanelMenusMessage::TopStart),
-            self.top_center
-                .subscription(config, shell_readings.agenda_state(&self.location, clock))
-                .map(PanelMenusMessage::TopCenter),
-            self.top_end
-                .subscription(config, shell_readings.top_end_state(&self.bottom_end))
-                .map(PanelMenusMessage::TopEnd),
-            self.bottom_start
-                .subscription(config, shell_readings.bottom_start_state(&self.top_end))
-                .map(PanelMenusMessage::BottomStart),
-            self.bottom_end
-                .subscription(config, shell_readings.session_state())
+            zone_subscriptions(
+                &self.top_start,
+                &self.top_end.gaming.readings.gamepad_state.controllers,
+                config,
+            )
+            .map(PanelMenusMessage::TopStart),
+            zone_subscriptions(
+                &self.top_center,
+                shell_readings.agenda_state(&self.location, clock),
+                config,
+            )
+            .map(PanelMenusMessage::TopCenter),
+            zone_subscriptions(
+                &self.top_end,
+                shell_readings.top_end_state(&self.bottom_end),
+                config,
+            )
+            .map(PanelMenusMessage::TopEnd),
+            zone_subscriptions(
+                &self.bottom_start,
+                shell_readings.bottom_start_state(
+                    &self.top_end,
+                    self.bottom_start.settings.shell_settings.launcher,
+                ),
+                config,
+            )
+            .map(PanelMenusMessage::BottomStart),
+            zone_subscriptions(&self.bottom_end, shell_readings.session_state(), config)
                 .map(PanelMenusMessage::BottomEnd),
         ])
     }

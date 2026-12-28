@@ -1,16 +1,8 @@
-use corredo::popovers::MenuRowLayout;
-use iced::{
-    Alignment, Element, Subscription,
-    widget::{Column, Row, Space},
-};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardOffer, CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, PanelNode, change_groups,
-    panel_node::PanelNode as IndexedNode,
+    MenuNode, NodeAction, NodeStateMessage, change_groups,
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
-    hover_cards::{IndicatorKey, hover_card_body::shown_hover_card::HoverCard},
-    menu_handles::{menu_group_keys::ServicesGroupKey, node_key::NodeKey},
+    background_runtime::clock::Clock, menu_handles::menu_group_keys::ServicesGroupKey,
 };
 use sottomano_toml_config::Config;
 
@@ -21,6 +13,7 @@ use super::{
     message_buses_group::MessageBusesMessage, openrouter_credit_group::OpenRouterCreditMessage,
     pending_upgrades_group::PendingUpgradesMessage, systemd_manager_group::SystemdManagerMessage,
 };
+use crate::{BottomEndZone, session_menu::SessionParentState};
 
 #[derive(Debug, Clone)]
 pub enum ServicesMenuMessage {
@@ -38,44 +31,22 @@ pub enum ServicesMenuMessage {
     Shared(NodeStateMessage),
 }
 
-impl PanelNode for ServicesMenu {
-    type Message = ServicesMenuMessage;
-    type FromParent<'parent> = ();
-    type ParentState<'parent> = ();
+impl MenuNode for ServicesMenu {
+    type Zone = BottomEndZone;
 
-    fn view<'node>(
+    fn child_input<'node>(
         &'node self,
-        config: &'node Config,
-        clock: Clock,
-        placement: DrawPlacement,
-        (): (),
-        (): (),
-    ) -> Element<'node, ServicesMenuMessage> {
-        match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => {
-                Column::with_children(self.group_views(
-                    (),
-                    config,
-                    clock,
-                    DrawPlacement::GroupRow(layout),
-                ))
-                .into()
-            }
-            DrawPlacement::PanelItem => {
-                Row::with_children(self.group_views((), config, clock, DrawPlacement::PanelItem))
-                    .align_y(Alignment::Center)
-                    .into()
-            }
-            DrawPlacement::Handle(_) => Space::new().into(),
-        }
+        _parent_state: SessionParentState<'node>,
+        _config: &'node Config,
+    ) -> Self::ChildInput<'node> {
     }
 
     fn update(
         &mut self,
         message: ServicesMenuMessage,
+        _parent_state: SessionParentState<'_>,
         config: &Config,
         clock: Clock,
-        (): (),
     ) -> NodeAction<ServicesMenuMessage> {
         let group_key = match &message {
             ServicesMenuMessage::LlamaServer(_) => ServicesGroupKey::LlamaServer,
@@ -99,30 +70,5 @@ impl PanelNode for ServicesMenu {
             Some(group) => group.update(group_key, message, (), config, clock),
             None => NodeAction::None,
         }
-    }
-
-    fn subscription(&self, config: &Config, (): ()) -> Subscription<ServicesMenuMessage> {
-        self.group_subscriptions((), config)
-    }
-}
-
-impl ServicesMenu {
-    #[must_use]
-    pub fn card(&self, key: &IndicatorKey, config: &Config, clock: Clock) -> Option<HoverCard> {
-        match self.group_card(key, (), config, clock) {
-            CardOffer::Card(hover_card) => Some(hover_card),
-            CardOffer::NoCard => None,
-        }
-    }
-
-    #[must_use]
-    pub fn cascade_groups<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        layout: MenuRowLayout,
-        open_submenus: &[NodeKey],
-    ) -> Vec<CascadeGroup<'node, ServicesMenuMessage>> {
-        self.group_cascades((), config, clock, layout, open_submenus)
     }
 }

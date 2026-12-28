@@ -1,16 +1,12 @@
-use corredo::popovers::MenuRowLayout;
-use iced::{
-    Element, Subscription,
-    widget::{Column, Row},
-};
+use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CascadeGroup, DrawPlacement, Liveness, NodeAction, NodeStateMessage, PanelNode, change_groups,
-    panel_node::PanelNode as IndexedNode, renew_groups,
+    Liveness, MenuNode, NodeAction, NodeStateMessage, change_groups, panel_node::PanelNode,
+    renew_groups,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
     hover_cards::latest_source_value::LatestSourceValue,
-    menu_handles::{menu_group_keys::NetworkGroupKey, node_key::NodeKey},
+    menu_handles::menu_group_keys::NetworkGroupKey,
 };
 use sottomano_system_readings::{
     Source,
@@ -36,6 +32,7 @@ use super::{
     reachability_group::ReachabilityMessage, tailnet_group::TailnetMessage,
     vpn_tunnels_group::VpnTunnelsMessage, wifi_adapters_group::WifiAdapterMessage,
 };
+use crate::TopStartZone;
 
 #[derive(Debug, Clone)]
 pub enum NetworkMenuMessage {
@@ -79,47 +76,23 @@ impl NetworkMenu {
     }
 }
 
-impl PanelNode for NetworkMenu {
-    type Message = NetworkMenuMessage;
-    type FromParent<'parent> = ();
-    type ParentState<'parent> = &'parent LatestSourceValue<ConnectedControllersSource>;
+impl MenuNode for NetworkMenu {
+    type Zone = TopStartZone;
 
-    fn view<'node>(
+    fn child_input<'node>(
         &'node self,
-        config: &'node Config,
-        clock: Clock,
-        placement: DrawPlacement,
-        (): (),
-        connected_controllers: Self::ParentState<'node>,
-    ) -> Element<'node, NetworkMenuMessage> {
-        let group_place = match placement {
-            DrawPlacement::IndicatorRow(layout) => DrawPlacement::GroupRow(layout),
-            DrawPlacement::GroupRow(_) | DrawPlacement::PanelItem | DrawPlacement::Handle(_) => {
-                placement
-            }
-        };
-        let groups = self.group_views(
-            self.input(connected_controllers),
-            config,
-            clock,
-            group_place,
-        );
-        match placement {
-            DrawPlacement::PanelItem | DrawPlacement::Handle(_) => {
-                Row::with_children(groups).into()
-            }
-            DrawPlacement::IndicatorRow(_) | DrawPlacement::GroupRow(_) => {
-                Column::with_children(groups).into()
-            }
-        }
+        connected_controllers: &'node LatestSourceValue<ConnectedControllersSource>,
+        _config: &'node Config,
+    ) -> Self::ChildInput<'node> {
+        self.input(connected_controllers)
     }
 
     fn update(
         &mut self,
         message: NetworkMenuMessage,
+        connected_controllers: &LatestSourceValue<ConnectedControllersSource>,
         config: &Config,
         clock: Clock,
-        connected_controllers: Self::ParentState<'_>,
     ) -> NodeAction<NetworkMenuMessage> {
         let group_key = match &message {
             NetworkMenuMessage::WifiAdapter(device, _message) => {
@@ -205,10 +178,10 @@ impl PanelNode for NetworkMenu {
         }
     }
 
-    fn subscription(
-        &self,
-        config: &Config,
-        connected_controllers: Self::ParentState<'_>,
+    fn subscription<'node>(
+        &'node self,
+        connected_controllers: &'node LatestSourceValue<ConnectedControllersSource>,
+        config: &'node Config,
     ) -> Subscription<NetworkMenuMessage> {
         let gateways = if self
             .groups
@@ -251,25 +224,5 @@ impl PanelNode for NetworkMenu {
             source_subscription(DeviceKernelErrorsSource).map(NetworkMenuMessage::KernelErrors),
             self.group_subscriptions(self.input(connected_controllers), config),
         ])
-    }
-}
-
-impl NetworkMenu {
-    #[must_use]
-    pub fn cascade_groups<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        layout: MenuRowLayout,
-        connected_controllers: &'node LatestSourceValue<ConnectedControllersSource>,
-        open_submenus: &[NodeKey],
-    ) -> Vec<CascadeGroup<'node, NetworkMenuMessage>> {
-        self.group_cascades(
-            self.input(connected_controllers),
-            config,
-            clock,
-            layout,
-            open_submenus,
-        )
     }
 }

@@ -1,4 +1,4 @@
-use sottomano_panel_nodes::group_indicators::node_tree::hovered_card_key;
+use sottomano_panel_nodes::group_indicators::node_tree::{CardOffer, hovered_card_key};
 use sottomano_shell_themes::shell_appearance::ShellAppearance;
 mod showcased_menus;
 use iced::{Element, Task};
@@ -186,9 +186,12 @@ impl ShowcasedGroup {
         match self {
             ShowcasedGroup::Menus(menus) => {
                 let card_key = hovered_card_key(target)?;
-                menus
-                    .card(&card_key, config, group_menus, clock)
-                    .map(|row_card| row_card.shown_for(target, &card_key, Vec::new()))
+                match menus.card(&card_key, config, group_menus, clock) {
+                    CardOffer::Card(row_card) => {
+                        Some(row_card.shown_for(target, &card_key, Vec::new()))
+                    }
+                    CardOffer::NoCard => None,
+                }
             }
             ShowcasedGroup::BottomPanel(session) | ShowcasedGroup::WorkspaceSidebar(session) => {
                 session
@@ -209,11 +212,9 @@ impl ShowcasedGroup {
         }
     }
 
-    pub fn menu_handle_look(&self) -> MenuHandleLook {
+    pub fn menu_handle_look(&self, clock: Clock) -> MenuHandleLook {
         match self {
-            ShowcasedGroup::Menus(menus) => {
-                menus.menus.top_end.gaming.handle_look(&menus.icon_catalog)
-            }
+            ShowcasedGroup::Menus(menus) => menus.handle_look(clock),
             _ => MenuHandleLook::default(),
         }
     }

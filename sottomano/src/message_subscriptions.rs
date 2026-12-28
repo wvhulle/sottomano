@@ -8,7 +8,6 @@ use iced::{
 };
 use iced_wayland_subscriber::output::{self, OutputEvent};
 use sottomano_compositor_model::compositor_backend::CompositorBackend;
-use sottomano_panel_menus::panel_menus::ShellReadings;
 use sottomano_panel_nodes::group_indicators::node_tree::BusLink;
 use sottomano_surfaces::{
     hover_cards::{
@@ -62,26 +61,7 @@ pub fn subscription<Backend: CompositorBackend>(
         state
             .panel_contents
             .panel_menus
-            .subscription(
-                ShellReadings {
-                    desktop_entries: &state.desktop_entries,
-                    icon_catalog: &state.icon_catalog,
-                    outputs: &state.outputs,
-                    window_placement: &state.window_placement,
-                    notification_status: state.notification_status(),
-                    menu_overrides: state
-                        .panel_contents
-                        .group_menus
-                        .appearance_group
-                        .layer
-                        .overrides,
-                    workspace_switcher: &state.workspace_switcher,
-                    window_list: &state.panel_contents.output_windows.window_list,
-                    toast_arrangement: state.notifications.settings.toast_arrangement,
-                },
-                &state.config,
-                state.clock,
-            )
+            .subscription(state.shell_readings(), &state.config, state.clock)
             .map(Message::PanelMenus),
         bus_subscriptions(state),
         close_events().map(Message::WindowClosed),
