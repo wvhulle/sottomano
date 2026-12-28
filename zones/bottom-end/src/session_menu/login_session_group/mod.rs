@@ -1,17 +1,15 @@
 use std::{
+    collections::BTreeMap,
     fmt::{self, Display, Formatter},
     ops::Index,
 };
 
-use corredo::{
-    popovers::{MenuItem, MenuRowLayout},
-    theming::text_color,
-};
-use iced::{Element, Subscription};
+use corredo::theming::text_color;
+use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    BusLink, CardOffer, ChildNodes, DrawPlacement, GroupHeadline, GroupState, HeadlineValue,
-    IndicatorNode, KeyedChildEvent, Liveness, NodeAction, NodeGestures, NodeStateMessage, Presence,
-    panel_node::PanelNode,
+    BusLink, DrawPlacement, GroupHeadline, GroupNode, GroupState, HeadlineValue, IndicatorNode,
+    KeyedChildEvent, KeyedGroupMessage, Liveness, NodeAction, NodeGestures, NodeStateMessage,
+    Presence, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -20,8 +18,9 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::latest_source_value::LatestSourceValue,
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
     indicator_keys::login_session_indicators::LoginSessionIndicatorKey,
+    menu_handles::menu_group_keys::SessionGroupKey,
 };
 use sottomano_system_readings::{
     Source,
@@ -47,6 +46,7 @@ use self::{
     desktop_services::DesktopServicesIndicator, kernel::KernelIndicator, login::LoginIndicator,
     seat::SeatIndicator, service_manager::ServiceManagerIndicator,
 };
+use crate::session_menu::{SessionInput, SessionMenu, menu_routing::SessionMenuMessage};
 
 mod account;
 mod compositor;
@@ -90,49 +90,49 @@ pub struct LoginSessionReadings {
 
 pub struct LoginSessionGroup {
     pub readings: LoginSessionReadings,
-    pub indicators: ChildNodes<LoginSessionGroup>,
+    pub indicators: BTreeMap<LoginSessionIndicatorKey, Box<dyn IndicatorNode<LoginSessionGroup>>>,
     pub state: GroupState,
 }
 
 impl Default for LoginSessionGroup {
     fn default() -> Self {
         let state = GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::LoginSession));
-        let indicators = ChildNodes::default()
-            .quiet(
-                &state,
-                LoginSessionIndicatorKey::Kernel,
-                KernelIndicator::default(),
-            )
-            .quiet(
-                &state,
-                LoginSessionIndicatorKey::Seat,
-                SeatIndicator::default(),
-            )
-            .quiet(
-                &state,
-                LoginSessionIndicatorKey::Login,
-                LoginIndicator::default(),
-            )
-            .quiet(
-                &state,
-                LoginSessionIndicatorKey::Account,
-                AccountIndicator::default(),
-            )
-            .quiet(
-                &state,
-                LoginSessionIndicatorKey::ServiceManager,
-                ServiceManagerIndicator::default(),
-            )
-            .quiet(
-                &state,
-                LoginSessionIndicatorKey::Compositor,
-                CompositorIndicator::default(),
-            )
-            .quiet(
-                &state,
-                LoginSessionIndicatorKey::DesktopServices,
-                DesktopServicesIndicator::default(),
-            );
+        let indicators = {
+            let indicators: [(
+                LoginSessionIndicatorKey,
+                Box<dyn IndicatorNode<LoginSessionGroup>>,
+            ); 7] = [
+                (
+                    LoginSessionIndicatorKey::Kernel,
+                    Box::new(KernelIndicator::default()),
+                ),
+                (
+                    LoginSessionIndicatorKey::Seat,
+                    Box::new(SeatIndicator::default()),
+                ),
+                (
+                    LoginSessionIndicatorKey::Login,
+                    Box::new(LoginIndicator::default()),
+                ),
+                (
+                    LoginSessionIndicatorKey::Account,
+                    Box::new(AccountIndicator::default()),
+                ),
+                (
+                    LoginSessionIndicatorKey::ServiceManager,
+                    Box::new(ServiceManagerIndicator::default()),
+                ),
+                (
+                    LoginSessionIndicatorKey::Compositor,
+                    Box::new(CompositorIndicator::default()),
+                ),
+                (
+                    LoginSessionIndicatorKey::DesktopServices,
+                    Box::new(DesktopServicesIndicator::default()),
+                ),
+            ];
+            BTreeMap::from(indicators)
+        };
         Self {
             readings: LoginSessionReadings {
                 identity: LatestSourceValue::default(),
@@ -161,7 +161,7 @@ impl Index<LoginSessionIndicatorKey> for LoginSessionGroup {
     type Output = dyn IndicatorNode<LoginSessionGroup>;
 
     fn index(&self, key: LoginSessionIndicatorKey) -> &Self::Output {
-        &self.indicators[key]
+        self.indicators[&key].as_ref()
     }
 }
 
@@ -173,7 +173,7 @@ impl PanelNode for LoginSessionGroup {
     type Message = LoginSessionMessage;
 
     fn child_keys(&self) -> impl Iterator<Item = LoginSessionIndicatorKey> {
-        self.indicators.entries.keys().copied()
+        self.indicators.keys().copied()
     }
 }
 
@@ -202,50 +202,37 @@ impl LoginSessionReadings {
     }
 }
 
-impl LoginSessionGroup {
-    #[must_use]
-    pub fn rows_view<'node>(
+impl GroupNode for LoginSessionGroup {
+    type Parent = SessionMenu;
+
+    fn group_state(&self) -> &GroupState {
+        &self.state
+    }
+
+    fn child_input<'node>(&'node self, _input: SessionInput<'node>) -> LoginSessionInput<'node> {
+        self.readings.input()
+    }
+
+    fn headline<'node>(
         &'node self,
+        _input: SessionInput<'node>,
         config: &'node Config,
-        clock: Clock,
-        layout: MenuRowLayout,
-    ) -> Vec<MenuItem<'node, LoginSessionMessage>> {
-        self.indicators
-            .menu_rows(self.readings.input(), &self.state, config, clock, layout)
+        _clock: Clock,
+        _placement: DrawPlacement,
+    ) -> GroupHeadline<'node, Self::Message> {
+        GroupHeadline {
+            title: self.to_string(),
+            icon: IconGlyph::from(Phosphor::StackSimple(Weight::Regular))
+                .view(config.theme.font.icon_size_px, text_color),
+            value: HeadlineValue::Absent,
+            gestures: NodeGestures::default(),
+        }
     }
 
-    #[must_use]
-    pub fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        placement: DrawPlacement,
-    ) -> Element<'node, LoginSessionMessage> {
-        self.indicators.group_view(
-            GroupHeadline {
-                title: self.to_string(),
-                icon: IconGlyph::from(Phosphor::StackSimple(Weight::Regular))
-                    .view(config.theme.font.icon_size_px, text_color),
-                value: HeadlineValue::Absent,
-                gestures: NodeGestures::default(),
-            },
-            self.readings.input(),
-            &self.state,
-            config,
-            clock,
-            placement,
-        )
-    }
-
-    #[must_use]
-    pub fn card(&self, row: &NodeName, config: &Config, clock: Clock) -> CardOffer {
-        self.indicators
-            .named_card(row, self.readings.input(), config, clock)
-    }
-
-    pub fn update(
+    fn update(
         &mut self,
         message: LoginSessionMessage,
+        _input: SessionInput<'_>,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<LoginSessionMessage> {
@@ -255,9 +242,9 @@ impl LoginSessionGroup {
                 NodeAction::None
             }
             LoginSessionMessage::Indicator(KeyedChildEvent { key, event }) => {
-                self.indicators.update(
-                    key,
-                    event,
+                Self::update_indicator(
+                    &mut self.indicators,
+                    KeyedChildEvent { key, event },
                     self.readings.input(),
                     &self.state,
                     config,
@@ -267,12 +254,16 @@ impl LoginSessionGroup {
             LoginSessionMessage::State(message) => {
                 self.readings.system_bus.adopt(&message);
                 self.readings.session_bus.adopt(&message);
-                self.indicators.state_changed(message, &mut self.state)
+                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
             }
         }
     }
 
-    pub fn subscription(&self, config: &Config) -> Subscription<LoginSessionMessage> {
+    fn subscription(
+        &self,
+        _input: SessionInput<'_>,
+        config: &Config,
+    ) -> Subscription<LoginSessionMessage> {
         let identity_readers = [
             LoginSessionIndicatorKey::Seat,
             LoginSessionIndicatorKey::Login,
@@ -281,10 +272,7 @@ impl LoginSessionGroup {
             LoginSessionIndicatorKey::Compositor,
             LoginSessionIndicatorKey::DesktopServices,
         ];
-        let identity = match self
-            .indicators
-            .liveness_among(identity_readers, &self.state)
-        {
+        let identity = match self.liveness_among(identity_readers, &self.state) {
             Liveness::Open | Liveness::Shown => self
                 .readings
                 .system_bus
@@ -296,8 +284,24 @@ impl LoginSessionGroup {
         };
         Subscription::batch([
             identity,
-            self.indicators
-                .subscription(self.readings.input(), &self.state, config),
+            self.indicator_subscriptions(self.readings.input(), &self.state, config),
         ])
+    }
+}
+
+impl From<KeyedGroupMessage<SessionGroupKey, LoginSessionMessage>> for SessionMenuMessage {
+    fn from(keyed: KeyedGroupMessage<SessionGroupKey, LoginSessionMessage>) -> Self {
+        SessionMenuMessage::LoginSession(keyed.message)
+    }
+}
+
+impl TryFrom<SessionMenuMessage> for LoginSessionMessage {
+    type Error = SessionMenuMessage;
+
+    fn try_from(message: SessionMenuMessage) -> Result<Self, SessionMenuMessage> {
+        match message {
+            SessionMenuMessage::LoginSession(message) => Ok(message),
+            other => Err(other),
+        }
     }
 }

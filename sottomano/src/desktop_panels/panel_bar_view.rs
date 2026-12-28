@@ -9,7 +9,7 @@ use iced::{
     alignment::Vertical,
     widget::{Row, column, container, mouse_area, themer},
 };
-use sottomano_bottom_end_zone::BottomEndFromParent;
+use sottomano_bottom_end_zone::{BottomEndFromParent, session_menu::SessionParentState};
 use sottomano_bottom_start_zone::BottomStartFromParent;
 use sottomano_compositor_model::compositor_backend::CompositorBackend;
 use sottomano_panel_menus::{
@@ -156,7 +156,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                         idle_chain: menus
                             .bottom_end
                             .session
-                            .idle_pause_groups
+                            .idle_control
                             .chain_state
                             .idle_chain(),
                         desktop_entries: &self.desktop_entries,
@@ -184,11 +184,11 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                     config,
                     clock,
                     DrawPlacement::PanelItem,
-                    BottomEndFromParent {
-                        handles,
+                    BottomEndFromParent { handles },
+                    SessionParentState {
+                        icon_catalog: &self.icon_catalog,
                         window_placement: &self.window_placement,
                     },
-                    (),
                 )
                 .map(PanelMenusMessage::BottomEnd),
             (Position::Bottom, PanelZone::Center) | (Position::Left, _) => {

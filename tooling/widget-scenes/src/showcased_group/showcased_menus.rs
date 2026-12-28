@@ -2,9 +2,7 @@ use std::{collections::HashMap, path::Path};
 
 use corredo::popovers::MenuRowLayout;
 use iced::{Element, Task, widget::Row};
-use sottomano_bottom_end_zone::{
-    BottomEndMessage, session_menu::menu_routing::SessionMenuFromParent,
-};
+use sottomano_bottom_end_zone::{BottomEndMessage, session_menu::SessionParentState};
 use sottomano_bottom_start_zone::{BottomStartMessage, settings_menu::SettingsMenuFromParent};
 use sottomano_compositor_model::{
     compositor_backend::CompositorBackend, compositor_output_facts::OutputInfo,
@@ -93,7 +91,7 @@ pub struct ShowcasedMenus {
     pub window_list: WindowList,
     pub workspace_switcher: WorkspaceSwitcher,
     pub outputs: HashMap<String, OutputInfo>,
-    window_placement: Placement,
+    pub window_placement: Placement,
 }
 
 fn lifted(message: PanelMenusMessage) -> GroupEvent {
@@ -153,6 +151,7 @@ impl ShowcasedMenus {
                 desktop_entries: &self.desktop_entries,
                 icon_catalog: &self.icon_catalog,
                 outputs: &self.outputs,
+                window_placement: &self.window_placement,
             },
             config,
             clock,
@@ -167,6 +166,7 @@ impl ShowcasedMenus {
                     desktop_entries: &self.desktop_entries,
                     icon_catalog: &self.icon_catalog,
                     outputs: &self.outputs,
+                    window_placement: &self.window_placement,
                 },
                 config,
                 clock,
@@ -183,6 +183,7 @@ impl ShowcasedMenus {
         let desktop_entries = DesktopEntries::default();
         let icon_catalog = IconCatalog::default();
         let outputs = HashMap::new();
+        let window_placement = Placement::derive(&CompositorWindowState::default());
         let mut menus = PanelMenus::new(config, SecretPaths::default(), compositor_rules, clock);
         seed.messages.into_iter().for_each(|message| {
             let _fixture_action = menus.update(
@@ -191,6 +192,7 @@ impl ShowcasedMenus {
                     desktop_entries: &desktop_entries,
                     icon_catalog: &icon_catalog,
                     outputs: &outputs,
+                    window_placement: &window_placement,
                 },
                 config,
                 clock,
@@ -206,7 +208,7 @@ impl ShowcasedMenus {
             window_list: WindowList::default(),
             workspace_switcher: WorkspaceSwitcher::default(),
             outputs,
-            window_placement: Placement::derive(&CompositorWindowState::default()),
+            window_placement,
         }
     }
 
@@ -222,6 +224,7 @@ impl ShowcasedMenus {
                 desktop_entries: &self.desktop_entries,
                 icon_catalog: &self.icon_catalog,
                 outputs: &self.outputs,
+                window_placement: &self.window_placement,
             },
             config,
             clock,
@@ -355,11 +358,11 @@ impl ShowcasedMenus {
                     config,
                     clock,
                     place,
-                    SessionMenuFromParent {
+                    (),
+                    SessionParentState {
                         icon_catalog: &self.icon_catalog,
                         window_placement: &self.window_placement,
                     },
-                    (),
                 )
                 .map(|message| {
                     lifted(PanelMenusMessage::BottomEnd(BottomEndMessage::Session(
@@ -386,7 +389,7 @@ impl ShowcasedMenus {
                     menus
                         .bottom_end
                         .session
-                        .idle_pause_groups
+                        .idle_control
                         .chain_state
                         .idle_chain(),
                 )
@@ -515,8 +518,10 @@ impl ShowcasedMenus {
                     config,
                     clock,
                     layout,
-                    &self.icon_catalog,
-                    &self.window_placement,
+                    SessionParentState {
+                        icon_catalog: &self.icon_catalog,
+                        window_placement: &self.window_placement,
+                    },
                     open_submenus,
                 ),
                 PanelMenusMessage::from,
@@ -552,7 +557,7 @@ impl ShowcasedMenus {
                     menus
                         .bottom_end
                         .session
-                        .idle_pause_groups
+                        .idle_control
                         .chain_state
                         .idle_chain(),
                     open_submenus,
@@ -631,8 +636,10 @@ impl ShowcasedMenus {
                 key,
                 config,
                 clock,
-                &self.icon_catalog,
-                &self.window_placement,
+                SessionParentState {
+                    icon_catalog: &self.icon_catalog,
+                    window_placement: &self.window_placement,
+                },
             ),
             GroupMenuTopic::Settings => match group_menus.card(key, config, clock) {
                 CardOffer::Card(hover_card) => Some(hover_card),
@@ -650,7 +657,7 @@ impl ShowcasedMenus {
                 menus
                     .bottom_end
                     .session
-                    .idle_pause_groups
+                    .idle_control
                     .chain_state
                     .idle_chain(),
             ),

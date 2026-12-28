@@ -1,4 +1,5 @@
 use corredo::{popovers::MenuRowLayout, transitions::ExpansionState};
+use sottomano_bottom_end_zone::session_menu::SessionParentState;
 use sottomano_bottom_start_zone::settings_menu::SettingsMenuFromParent;
 use sottomano_compositor_model::compositor_backend::CompositorBackend;
 use sottomano_panel_menus::{
@@ -204,8 +205,10 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                     config,
                     clock,
                     layout,
-                    &self.icon_catalog,
-                    &self.window_placement,
+                    SessionParentState {
+                        icon_catalog: &self.icon_catalog,
+                        window_placement: &self.window_placement,
+                    },
                     open_submenus,
                 ),
                 PanelMenusMessage::from,
@@ -247,7 +250,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                     menus
                         .bottom_end
                         .session
-                        .idle_pause_groups
+                        .idle_control
                         .chain_state
                         .idle_chain(),
                     open_submenus,
@@ -318,8 +321,10 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                 key,
                 config,
                 clock,
-                &self.icon_catalog,
-                &self.window_placement,
+                SessionParentState {
+                    icon_catalog: &self.icon_catalog,
+                    window_placement: &self.window_placement,
+                },
             ),
             GroupMenuTopic::Settings => match contents.group_menus.card(key, config, clock) {
                 CardOffer::Card(hover_card) => Some(hover_card),
@@ -337,7 +342,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                 menus
                     .bottom_end
                     .session
-                    .idle_pause_groups
+                    .idle_control
                     .chain_state
                     .idle_chain(),
             ),

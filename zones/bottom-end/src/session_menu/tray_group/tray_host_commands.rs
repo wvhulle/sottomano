@@ -22,9 +22,12 @@ use sottomano_system_readings::{
 };
 use sottomano_toml_config::Config;
 
-use super::{TrayGroup, TrayHostConnection, TrayMessage};
+use super::{
+    TrayMessage,
+    tray_items::{TrayHostConnection, TrayItems},
+};
 
-impl TrayGroup {
+impl TrayItems {
     #[must_use]
     pub fn icon_requests(&self, config: &Config) -> Vec<IconRequest> {
         let menu_icon_side_px = menu_icon_side_px(config);
@@ -118,7 +121,7 @@ impl TrayGroup {
         )
     }
 
-    pub(super) fn command(
+    pub(in crate::session_menu) fn command(
         &self,
         command: TrayCommand,
         token: ActivationTokenOutcome,

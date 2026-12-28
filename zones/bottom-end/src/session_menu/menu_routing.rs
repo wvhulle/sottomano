@@ -1,29 +1,26 @@
-use std::iter;
-
 use corredo::popovers::MenuRowLayout;
 use iced::{
     Alignment, Element, Subscription, Task,
     widget::{Column, Row},
 };
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardOffer, CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, PanelNode,
+    CardOffer, CascadeGroup, ChildEvent, DrawPlacement, KeyedChildEvent, Liveness, NodeAction,
+    NodeStateMessage, PanelNode, change_groups, panel_node::PanelNode as IndexedNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     hover_cards::{IndicatorKey, hover_card_body::shown_hover_card::HoverCard},
-    icon_catalog::drawable_icon_catalog::IconCatalog,
-    indicator_group_key::{IndicatorGroupFamily, NodeName},
-    menu_handles::node_key::NodeKey,
+    menu_handles::{menu_group_keys::SessionGroupKey, node_key::NodeKey},
 };
-use sottomano_system_readings::desktop_windows_apps::window_edge_placement::Placement;
+use sottomano_system_readings::desktop_windows_apps::status_notifier_tray::TrayUpdate;
 use sottomano_toml_config::Config;
 
 use super::{
-    SessionMenu,
+    SessionInput, SessionMenu, SessionParentState,
     clipboard_group::ClipboardMessage,
-    idle_pause_groups::{IdlePauseGroups, IdlePauseMessage},
+    idle_pause_groups::{IdleChainState, IdlePauseMessage},
     login_session_group::LoginSessionMessage,
-    tray_group::{TrayFromParent, TrayMessage},
+    tray_group::TrayMessage,
 };
 
 #[derive(Debug, Clone)]
@@ -35,15 +32,27 @@ pub enum SessionMenuMessage {
     Shared(NodeStateMessage),
 }
 
-#[derive(Clone, Copy)]
-pub struct SessionMenuFromParent<'parent> {
-    pub icon_catalog: &'parent IconCatalog,
-    pub window_placement: &'parent Placement,
-}
-
 impl SessionMenu {
-    pub fn load(&self) -> Task<SessionMenuMessage> {
-        IdlePauseGroups::load().map(SessionMenuMessage::IdlePause)
+    pub fn load() -> Task<SessionMenuMessage> {
+        IdleChainState::load().map(SessionMenuMessage::IdlePause)
+    }
+
+    #[must_use]
+    pub fn cascade_groups<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        layout: MenuRowLayout,
+        parent_state: SessionParentState<'node>,
+        open_submenus: &[NodeKey],
+    ) -> Vec<CascadeGroup<'node, SessionMenuMessage>> {
+        self.group_cascades(
+            self.input(parent_state, config),
+            config,
+            clock,
+            layout,
+            open_submenus,
+        )
     }
 
     #[must_use]
@@ -52,79 +61,168 @@ impl SessionMenu {
         key: &IndicatorKey,
         config: &Config,
         clock: Clock,
-        icon_catalog: &IconCatalog,
-        window_placement: &Placement,
+        parent_state: SessionParentState<'_>,
     ) -> Option<HoverCard> {
-        let row = NodeName::Named(key.name.clone());
-        let offer = match key.group.family {
-            IndicatorGroupFamily::Clipboard => self.clipboard_group.card(&row, config, clock),
-            IndicatorGroupFamily::IdleTimeouts => self.idle_pause_groups.card(&row, config, clock),
-            IndicatorGroupFamily::LoginSession => {
-                self.login_session_group.card(&row, config, clock)
-            }
-            IndicatorGroupFamily::Tray => self.tray_group.card(
-                &row,
-                config,
-                clock,
-                TrayFromParent {
-                    icon_catalog,
-                    window_placement,
-                },
-            ),
-            _ => CardOffer::NoCard,
-        };
-        match offer {
+        match self.group_card(key, self.input(parent_state, config), config, clock) {
             CardOffer::Card(hover_card) => Some(hover_card),
             CardOffer::NoCard => None,
+        }
+    }
+
+    fn close_hidden_timers(&mut self) {
+        if self[SessionGroupKey::IdlePause].menu_reading_liveness() != Liveness::Open {
+            self.idle_control.chain_state.close_all_timers();
+        }
+    }
+
+    fn tray_changed(
+        &mut self,
+        message: TrayMessage,
+        parent_state: SessionParentState<'_>,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<SessionMenuMessage> {
+        match message {
+            TrayMessage::Update(update @ TrayUpdate::Items(_)) => {
+                self.tray.receive(update, clock);
+                self.reading_changed(SessionGroupKey::Tray, parent_state, config, clock)
+            }
+            TrayMessage::Update(update) => {
+                self.tray.receive(update, clock);
+                NodeAction::None
+            }
+            TrayMessage::Send { command, token } => NodeAction::from(
+                self.tray
+                    .command(command, token)
+                    .map(SessionMenuMessage::Tray),
+            ),
+            TrayMessage::MenuItemClicked {
+                address,
+                menu_path,
+                id,
+            } => self
+                .tray
+                .menu_item_clicked(address, menu_path, id)
+                .map(SessionMenuMessage::Tray),
+            message @ (TrayMessage::Indicator(_) | TrayMessage::State(_)) => self.group_update(
+                SessionGroupKey::Tray,
+                SessionMenuMessage::Tray(message),
+                parent_state,
+                config,
+                clock,
+            ),
+        }
+    }
+
+    fn idle_pause_changed(
+        &mut self,
+        message: IdlePauseMessage,
+        parent_state: SessionParentState<'_>,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<SessionMenuMessage> {
+        match message {
+            message @ (IdlePauseMessage::State(_)
+            | IdlePauseMessage::Indicator(KeyedChildEvent {
+                event: ChildEvent::State(_),
+                ..
+            })) => {
+                let updated = self.group_update(
+                    SessionGroupKey::IdlePause,
+                    SessionMenuMessage::IdlePause(message),
+                    parent_state,
+                    config,
+                    clock,
+                );
+                self.close_hidden_timers();
+                updated
+            }
+            message @ IdlePauseMessage::SleepObstacles(_) => {
+                let rearmed = self
+                    .idle_control
+                    .update(message, clock)
+                    .map(SessionMenuMessage::IdlePause);
+                let changed =
+                    self.reading_changed(SessionGroupKey::IdlePause, parent_state, config, clock);
+                NodeAction::Batch(vec![rearmed, changed])
+            }
+            message => self
+                .idle_control
+                .update(message, clock)
+                .map(SessionMenuMessage::IdlePause),
+        }
+    }
+
+    fn reading_changed(
+        &mut self,
+        key: SessionGroupKey,
+        parent_state: SessionParentState<'_>,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<SessionMenuMessage> {
+        let input = SessionInput {
+            chain_state: &self.idle_control.chain_state,
+            tray: &self.tray,
+            tray_config: &config.panel_menus.session.tray,
+            icon_catalog: parent_state.icon_catalog,
+            window_placement: parent_state.window_placement,
+        };
+        match self.groups.get_mut(&key) {
+            Some(group) => group.menu_reading_changed(key, input, config, clock),
+            None => NodeAction::None,
+        }
+    }
+
+    fn group_update(
+        &mut self,
+        key: SessionGroupKey,
+        message: SessionMenuMessage,
+        parent_state: SessionParentState<'_>,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<SessionMenuMessage> {
+        let input = SessionInput {
+            chain_state: &self.idle_control.chain_state,
+            tray: &self.tray,
+            tray_config: &config.panel_menus.session.tray,
+            icon_catalog: parent_state.icon_catalog,
+            window_placement: parent_state.window_placement,
+        };
+        match self.groups.get_mut(&key) {
+            Some(group) => group.update(key, message, input, config, clock),
+            None => NodeAction::None,
         }
     }
 }
 
 impl PanelNode for SessionMenu {
     type Message = SessionMenuMessage;
-    type FromParent<'parent> = SessionMenuFromParent<'parent>;
-    type ParentState<'parent> = ();
+    type FromParent<'parent> = ();
+    type ParentState<'parent> = SessionParentState<'parent>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
         placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
+        (): (),
+        parent_state: SessionParentState<'node>,
     ) -> Element<'node, SessionMenuMessage> {
-        let place = match placement {
-            DrawPlacement::IndicatorRow(layout) => DrawPlacement::GroupRow(layout),
-            other_place => other_place,
-        };
-        let groups = [
-            self.clipboard_group
-                .view(config, clock, place)
-                .map(SessionMenuMessage::Clipboard),
-            self.idle_pause_groups
-                .view(config, clock, place)
-                .map(SessionMenuMessage::IdlePause),
-            self.login_session_group
-                .view(config, clock, place)
-                .map(SessionMenuMessage::LoginSession),
-            self.tray_group
-                .view(
+        let input = self.input(parent_state, config);
+        match placement {
+            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => {
+                Column::with_children(self.group_views(
+                    input,
                     config,
                     clock,
-                    place,
-                    TrayFromParent {
-                        icon_catalog: from_parent.icon_catalog,
-                        window_placement: from_parent.window_placement,
-                    },
-                )
-                .map(SessionMenuMessage::Tray),
-        ];
-        match placement {
-            DrawPlacement::PanelItem | DrawPlacement::Handle(_) => {
-                Row::with_children(groups).align_y(Alignment::Center).into()
+                    DrawPlacement::GroupRow(layout),
+                ))
+                .into()
             }
-            DrawPlacement::IndicatorRow(_) | DrawPlacement::GroupRow(_) => {
-                Column::with_children(groups).into()
+            DrawPlacement::PanelItem | DrawPlacement::Handle(_) => {
+                Row::with_children(self.group_views(input, config, clock, placement))
+                    .align_y(Alignment::Center)
+                    .into()
             }
         }
     }
@@ -134,129 +232,59 @@ impl PanelNode for SessionMenu {
         message: SessionMenuMessage,
         config: &Config,
         clock: Clock,
-        _parent_state: Self::ParentState<'_>,
+        parent_state: SessionParentState<'_>,
     ) -> NodeAction<SessionMenuMessage> {
         match message {
-            SessionMenuMessage::Clipboard(message) => self
-                .clipboard_group
-                .update(message, config, clock)
-                .map(SessionMenuMessage::Clipboard),
-            SessionMenuMessage::IdlePause(message) => self
-                .idle_pause_groups
-                .update(message, config, clock)
-                .map(SessionMenuMessage::IdlePause),
-            SessionMenuMessage::LoginSession(message) => self
-                .login_session_group
-                .update(message, config, clock)
-                .map(SessionMenuMessage::LoginSession),
-            SessionMenuMessage::Tray(message) => self
-                .tray_group
-                .update(message, clock)
-                .map(SessionMenuMessage::Tray),
-            SessionMenuMessage::Shared(shared) => NodeAction::Batch(vec![
-                self.clipboard_group
-                    .update(ClipboardMessage::State(shared.clone()), config, clock)
-                    .map(SessionMenuMessage::Clipboard),
-                self.idle_pause_groups
-                    .update(IdlePauseMessage::State(shared.clone()), config, clock)
-                    .map(SessionMenuMessage::IdlePause),
-                self.login_session_group
-                    .update(LoginSessionMessage::State(shared.clone()), config, clock)
-                    .map(SessionMenuMessage::LoginSession),
-                self.tray_group
-                    .update(TrayMessage::State(shared), clock)
-                    .map(SessionMenuMessage::Tray),
-            ]),
+            message @ SessionMenuMessage::Clipboard(_) => self.group_update(
+                SessionGroupKey::Clipboard,
+                message,
+                parent_state,
+                config,
+                clock,
+            ),
+            message @ SessionMenuMessage::LoginSession(_) => self.group_update(
+                SessionGroupKey::LoginSession,
+                message,
+                parent_state,
+                config,
+                clock,
+            ),
+            SessionMenuMessage::IdlePause(message) => {
+                self.idle_pause_changed(message, parent_state, config, clock)
+            }
+            SessionMenuMessage::Tray(message) => {
+                self.tray_changed(message, parent_state, config, clock)
+            }
+            SessionMenuMessage::Shared(shared) => {
+                self.idle_control.adopt_buses(&shared);
+                self.tray.session_bus.adopt(&shared);
+                let input = SessionInput {
+                    chain_state: &self.idle_control.chain_state,
+                    tray: &self.tray,
+                    tray_config: &config.panel_menus.session.tray,
+                    icon_catalog: parent_state.icon_catalog,
+                    window_placement: parent_state.window_placement,
+                };
+                let changed = change_groups(&mut self.groups, |key, group| {
+                    group.state_changed(key, shared.clone(), input, config, clock)
+                });
+                self.close_hidden_timers();
+                changed
+            }
         }
     }
 
     fn subscription(
         &self,
         config: &Config,
-        _parent_state: Self::ParentState<'_>,
+        parent_state: SessionParentState<'_>,
     ) -> Subscription<SessionMenuMessage> {
         Subscription::batch([
-            self.clipboard_group
-                .subscription(config)
-                .map(SessionMenuMessage::Clipboard),
-            self.idle_pause_groups
+            self.idle_control
                 .subscription(config)
                 .map(SessionMenuMessage::IdlePause),
-            self.login_session_group
-                .subscription(config)
-                .map(SessionMenuMessage::LoginSession),
-            self.tray_group.subscription().map(SessionMenuMessage::Tray),
+            self.tray.subscription().map(SessionMenuMessage::Tray),
+            self.group_subscriptions(self.input(parent_state, config), config),
         ])
-    }
-}
-
-impl SessionMenu {
-    pub fn cascade_groups<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        layout: MenuRowLayout,
-        icon_catalog: &'node IconCatalog,
-        window_placement: &'node Placement,
-        open_submenus: &[NodeKey],
-    ) -> Vec<CascadeGroup<'node, SessionMenuMessage>> {
-        iter::once(
-            CascadeGroup::with_rows_when_open(
-                self.clipboard_group.state.key.clone(),
-                self.clipboard_group
-                    .view(config, clock, DrawPlacement::GroupRow(layout)),
-                open_submenus,
-                || self.clipboard_group.rows_view(config, clock, layout),
-            )
-            .map(SessionMenuMessage::Clipboard),
-        )
-        .chain(iter::once(
-            CascadeGroup::with_rows_when_open(
-                self.idle_pause_groups.state.key.clone(),
-                self.idle_pause_groups
-                    .view(config, clock, DrawPlacement::GroupRow(layout)),
-                open_submenus,
-                || self.idle_pause_groups.rows_view(config, clock, layout),
-            )
-            .map(SessionMenuMessage::IdlePause),
-        ))
-        .chain(iter::once(
-            CascadeGroup::with_rows_when_open(
-                self.login_session_group.state.key.clone(),
-                self.login_session_group
-                    .view(config, clock, DrawPlacement::GroupRow(layout)),
-                open_submenus,
-                || self.login_session_group.rows_view(config, clock, layout),
-            )
-            .map(SessionMenuMessage::LoginSession),
-        ))
-        .chain(iter::once(
-            CascadeGroup::with_rows_when_open(
-                self.tray_group.state.key.clone(),
-                self.tray_group.view(
-                    config,
-                    clock,
-                    DrawPlacement::GroupRow(layout),
-                    TrayFromParent {
-                        icon_catalog,
-                        window_placement,
-                    },
-                ),
-                open_submenus,
-                || {
-                    self.tray_group.rows_view(
-                        config,
-                        clock,
-                        layout,
-                        TrayFromParent {
-                            icon_catalog,
-                            window_placement,
-                        },
-                    )
-                },
-            )
-            .map(SessionMenuMessage::Tray),
-        ))
-        .collect()
     }
 }

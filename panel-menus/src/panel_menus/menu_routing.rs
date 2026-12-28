@@ -5,7 +5,9 @@ use situo_location_proxy::LocationUpdate;
 use sottomano_bottom_end_zone::{
     BottomEndMessage,
     services_menu::menu_routing::ServicesMenuMessage,
-    session_menu::{idle_pause_groups::IdlePauseMessage, menu_routing::SessionMenuMessage},
+    session_menu::{
+        SessionMenu, idle_pause_groups::IdlePauseMessage, menu_routing::SessionMenuMessage,
+    },
     virtualization_menu::menu_routing::VirtualizationMenuMessage,
 };
 use sottomano_bottom_start_zone::{
@@ -32,7 +34,7 @@ use sottomano_top_center_zone::{
     },
 };
 use sottomano_top_end_zone::{
-    TopEndMessage, TopEndParentState,
+    TopEndMessage,
     display_menu::{
         DisplayMenu, dark_mode_group::DarkModeMessage, menu_routing::DisplayMenuMessage,
     },
@@ -161,17 +163,7 @@ impl PanelMenus {
                         )),
                         config,
                         clock,
-                        TopEndParentState {
-                            idle_chain: self
-                                .bottom_end
-                                .session
-                                .idle_pause_groups
-                                .chain_state
-                                .idle_chain(),
-                            desktop_entries: shell_readings.desktop_entries,
-                            outputs: shell_readings.outputs,
-                            icon_catalog: shell_readings.icon_catalog,
-                        },
+                        shell_readings.top_end_state(&self.bottom_end),
                     )
                     .map(PanelMenusMessage::TopEnd);
                 self.location.receive(delivery, clock);
@@ -235,17 +227,7 @@ impl PanelMenus {
                     message,
                     config,
                     clock,
-                    TopEndParentState {
-                        idle_chain: self
-                            .bottom_end
-                            .session
-                            .idle_pause_groups
-                            .chain_state
-                            .idle_chain(),
-                        desktop_entries: shell_readings.desktop_entries,
-                        outputs: shell_readings.outputs,
-                        icon_catalog: shell_readings.icon_catalog,
-                    },
+                    shell_readings.top_end_state(&self.bottom_end),
                 )
                 .map(PanelMenusMessage::TopEnd),
             PanelMenusMessage::BottomStart(message) => self
@@ -254,7 +236,7 @@ impl PanelMenus {
                 .map(PanelMenusMessage::BottomStart),
             PanelMenusMessage::BottomEnd(message) => self
                 .bottom_end
-                .update(message, config, clock, ())
+                .update(message, config, clock, shell_readings.session_state())
                 .map(PanelMenusMessage::BottomEnd),
             PanelMenusMessage::Shared(shared) => NodeAction::Batch(vec![
                 self.top_start
@@ -278,17 +260,7 @@ impl PanelMenus {
                         TopEndMessage::Shared(shared.clone()),
                         config,
                         clock,
-                        TopEndParentState {
-                            idle_chain: self
-                                .bottom_end
-                                .session
-                                .idle_pause_groups
-                                .chain_state
-                                .idle_chain(),
-                            desktop_entries: shell_readings.desktop_entries,
-                            outputs: shell_readings.outputs,
-                            icon_catalog: shell_readings.icon_catalog,
-                        },
+                        shell_readings.top_end_state(&self.bottom_end),
                     )
                     .map(PanelMenusMessage::TopEnd),
                 self.bottom_start
@@ -300,7 +272,12 @@ impl PanelMenus {
                     )
                     .map(PanelMenusMessage::BottomStart),
                 self.bottom_end
-                    .update(BottomEndMessage::Shared(shared.clone()), config, clock, ())
+                    .update(
+                        BottomEndMessage::Shared(shared.clone()),
+                        config,
+                        clock,
+                        shell_readings.session_state(),
+                    )
                     .map(PanelMenusMessage::BottomEnd),
             ]),
         }
@@ -322,26 +299,13 @@ impl PanelMenus {
                 .subscription(config, &self.location)
                 .map(PanelMenusMessage::TopCenter),
             self.top_end
-                .subscription(
-                    config,
-                    TopEndParentState {
-                        idle_chain: self
-                            .bottom_end
-                            .session
-                            .idle_pause_groups
-                            .chain_state
-                            .idle_chain(),
-                        desktop_entries: shell_readings.desktop_entries,
-                        outputs: shell_readings.outputs,
-                        icon_catalog: shell_readings.icon_catalog,
-                    },
-                )
+                .subscription(config, shell_readings.top_end_state(&self.bottom_end))
                 .map(PanelMenusMessage::TopEnd),
             self.bottom_start
                 .subscription(config, shell_readings.icon_catalog)
                 .map(PanelMenusMessage::BottomStart),
             self.bottom_end
-                .subscription(config, ())
+                .subscription(config, shell_readings.session_state())
                 .map(PanelMenusMessage::BottomEnd),
         ])
     }
@@ -377,7 +341,7 @@ impl PanelMenus {
                 .agenda
                 .load(config, clock)
                 .map(PanelMenusMessage::from),
-            self.bottom_end.session.load().map(PanelMenusMessage::from),
+            SessionMenu::load().map(PanelMenusMessage::from),
         ])
     }
 }

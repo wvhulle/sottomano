@@ -67,6 +67,7 @@ pub fn subscription<Backend: CompositorBackend>(
                     desktop_entries: &state.desktop_entries,
                     icon_catalog: &state.icon_catalog,
                     outputs: &state.outputs,
+                    window_placement: &state.window_placement,
                 },
                 &state.config,
             )

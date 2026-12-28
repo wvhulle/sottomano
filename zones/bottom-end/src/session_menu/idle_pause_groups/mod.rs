@@ -12,7 +12,7 @@ use sottomano_system_readings::{
 mod chain_settings;
 mod external_power_standby;
 mod hibernate_delay;
-mod idle_group_update;
+pub mod idle_chain_control;
 mod idle_pause_group;
 mod idle_timeline;
 mod pause_blocker_indicators;

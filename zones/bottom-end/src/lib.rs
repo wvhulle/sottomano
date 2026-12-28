@@ -9,15 +9,11 @@ use sottomano_panel_nodes::{
     panel_zones::ZoneHandles,
 };
 use sottomano_surfaces::{background_runtime::clock::Clock, hover_cards::HoverCardMessage};
-use sottomano_system_readings::desktop_windows_apps::window_edge_placement::Placement;
 use sottomano_toml_config::Config;
 
 use crate::{
     services_menu::{ServicesMenu, menu_routing::ServicesMenuMessage},
-    session_menu::{
-        SessionMenu,
-        menu_routing::{SessionMenuFromParent, SessionMenuMessage},
-    },
+    session_menu::{SessionMenu, SessionParentState, menu_routing::SessionMenuMessage},
     virtualization_menu::{VirtualizationMenu, menu_routing::VirtualizationMenuMessage},
 };
 
@@ -39,13 +35,12 @@ pub enum BottomEndMessage {
 #[derive(Clone, Copy)]
 pub struct BottomEndFromParent<'parent> {
     pub handles: ZoneHandles<'parent>,
-    pub window_placement: &'parent Placement,
 }
 
 impl PanelNode for BottomEndZone {
     type Message = BottomEndMessage;
     type FromParent<'parent> = BottomEndFromParent<'parent>;
-    type ParentState<'parent> = ();
+    type ParentState<'parent> = SessionParentState<'parent>;
 
     fn view<'node>(
         &'node self,
@@ -53,7 +48,7 @@ impl PanelNode for BottomEndZone {
         clock: Clock,
         _placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, BottomEndMessage> {
         let handles = from_parent.handles;
         handles.strip(
@@ -83,16 +78,7 @@ impl PanelNode for BottomEndZone {
                     MenuHandleLook::default(),
                     BottomEndMessage::Handle,
                     self.session
-                        .view(
-                            config,
-                            clock,
-                            DrawPlacement::PanelItem,
-                            SessionMenuFromParent {
-                                icon_catalog: handles.assets.icon_catalog,
-                                window_placement: from_parent.window_placement,
-                            },
-                            (),
-                        )
+                        .view(config, clock, DrawPlacement::PanelItem, (), parent_state)
                         .map(BottomEndMessage::Session),
                 ),
             ],
@@ -104,7 +90,7 @@ impl PanelNode for BottomEndZone {
         message: BottomEndMessage,
         config: &Config,
         clock: Clock,
-        _parent_state: Self::ParentState<'_>,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<BottomEndMessage> {
         match message {
             BottomEndMessage::Virtualization(message) => self
@@ -117,7 +103,7 @@ impl PanelNode for BottomEndZone {
                 .map(BottomEndMessage::Services),
             BottomEndMessage::Session(message) => self
                 .session
-                .update(message, config, clock, ())
+                .update(message, config, clock, parent_state)
                 .map(BottomEndMessage::Session),
             BottomEndMessage::Handle(hover) => NodeAction::Shell(ShellRequest::HoverCard(hover)),
             BottomEndMessage::Shared(shared) => NodeAction::Batch(vec![
@@ -142,7 +128,7 @@ impl PanelNode for BottomEndZone {
                         SessionMenuMessage::Shared(shared.clone()),
                         config,
                         clock,
-                        (),
+                        parent_state,
                     )
                     .map(BottomEndMessage::Session),
             ]),
@@ -152,7 +138,7 @@ impl PanelNode for BottomEndZone {
     fn subscription(
         &self,
         config: &Config,
-        _parent_state: Self::ParentState<'_>,
+        parent_state: Self::ParentState<'_>,
     ) -> Subscription<BottomEndMessage> {
         Subscription::batch([
             self.virtualization
@@ -162,7 +148,7 @@ impl PanelNode for BottomEndZone {
                 .subscription(config, ())
                 .map(BottomEndMessage::Services),
             self.session
-                .subscription(config, ())
+                .subscription(config, parent_state)
                 .map(BottomEndMessage::Session),
         ])
     }

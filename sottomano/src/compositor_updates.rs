@@ -212,7 +212,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                     .panel_menus
                     .bottom_end
                     .session
-                    .tray_group
+                    .tray
                     .icon_requests(&self.config),
             )
             .chain(

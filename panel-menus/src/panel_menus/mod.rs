@@ -1,3 +1,6 @@
+use sottomano_bottom_end_zone::session_menu::SessionParentState;
+use sottomano_system_readings::desktop_windows_apps::window_edge_placement::Placement;
+use sottomano_top_end_zone::TopEndParentState;
 pub mod menu_routing;
 pub mod panel_alerts;
 pub mod theme_adoption;
@@ -37,6 +40,25 @@ pub struct ShellReadings<'shell> {
     pub desktop_entries: &'shell DesktopEntries,
     pub icon_catalog: &'shell IconCatalog,
     pub outputs: &'shell HashMap<String, OutputInfo>,
+    pub window_placement: &'shell Placement,
+}
+
+impl<'shell> ShellReadings<'shell> {
+    fn top_end_state(self, bottom_end: &BottomEndZone) -> TopEndParentState<'shell> {
+        TopEndParentState {
+            idle_chain: bottom_end.session.idle_control.chain_state.idle_chain(),
+            desktop_entries: self.desktop_entries,
+            outputs: self.outputs,
+            icon_catalog: self.icon_catalog,
+        }
+    }
+
+    const fn session_state(self) -> SessionParentState<'shell> {
+        SessionParentState {
+            icon_catalog: self.icon_catalog,
+            window_placement: self.window_placement,
+        }
+    }
 }
 
 pub struct PanelMenus {

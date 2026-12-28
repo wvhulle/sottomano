@@ -1,24 +1,21 @@
 use std::{
+    collections::BTreeMap,
     fmt::{self, Display, Formatter},
     ops::Index,
 };
 
-use corredo::{
-    popovers::{MenuItem, MenuRowLayout},
-    theming::text_color,
-};
-use iced::{Element, Subscription};
+use corredo::theming::text_color;
+use iced::Subscription;
 use sottomano_panel_nodes::{
     group_indicators::{
         app_window_focus::AppWindowFocus,
         indicator_controls::IndicatorPinning,
         node_tree::{
-            BusLink, CardOffer, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
-            HeadlineValue, IndicatorNode, KeyedChildEvent, NodeAction, NodeGestures,
-            NodeStateMessage, panel_node::PanelNode,
+            ChildEvent, DrawPlacement, GroupHeadline, GroupNode, GroupState, HeadlineValue,
+            IndicatorNode, KeyedChildEvent, KeyedGroupMessage, NodeAction, NodeGestures,
+            NodeStateMessage, panel_node::PanelNode, replace_indicators,
         },
     },
-    group_menus::menu_node_entries::{PressDismissal, press_dismissal},
     menu_update::ShellRequest,
 };
 use sottomano_surfaces::{
@@ -28,39 +25,25 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::latest_source_value::LatestSourceValue,
-    icon_catalog::{
-        drawable_icon_catalog::{DrawableIconSources, IconCatalog},
-        pixmap_handles::PixmapHandles,
-    },
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
+    icon_catalog::drawable_icon_catalog::DrawableIconSources,
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
     indicator_keys::tray_indicators::TrayItemKey,
+    menu_handles::menu_group_keys::SessionGroupKey,
 };
 use sottomano_system_commands::desktop_windows_apps::status_notifier_tray_activation::TrayCommand;
-use sottomano_system_readings::{
-    desktop_windows_apps::{
-        application_menu_nodes::MenuItemId,
-        status_notifier_tray::{self, TrayHost, TrayItem, TrayItemsSource, TrayUpdate},
-        window_edge_placement::Placement,
-    },
-    system_protocol_clients::dbus_desktop_buses::SessionBus,
+use sottomano_system_readings::desktop_windows_apps::{
+    application_menu_nodes::MenuItemId,
+    status_notifier_tray::{TrayItemsSource, TrayUpdate},
+    window_edge_placement::Placement,
 };
 use sottomano_toml_config::{Config, panel_menus::session_menu::tray::TrayConfig};
 
 use self::tray_item::{TrayItemIndicator, TrayItemMessage};
+use crate::session_menu::{SessionInput, SessionMenu, menu_routing::SessionMenuMessage};
 
 mod tray_host_commands;
 mod tray_item;
-
-pub enum TrayHostConnection {
-    Disconnected,
-    Connected(TrayHost),
-}
-
-#[derive(Clone, Copy)]
-pub struct TrayFromParent<'parent> {
-    pub icon_catalog: &'parent IconCatalog,
-    pub window_placement: &'parent Placement,
-}
+pub mod tray_items;
 
 #[derive(Clone, Copy)]
 pub struct TrayInput<'parent> {
@@ -71,11 +54,7 @@ pub struct TrayInput<'parent> {
 }
 
 pub struct TrayGroup {
-    pub items: LatestSourceValue<TrayItemsSource>,
-    pub pixmap_handles: PixmapHandles,
-    pub host: TrayHostConnection,
-    pub indicators: ChildNodes<TrayGroup>,
-    pub session_bus: BusLink<SessionBus>,
+    pub indicators: BTreeMap<TrayItemKey, Box<dyn IndicatorNode<TrayGroup>>>,
     pub state: GroupState,
 }
 
@@ -98,11 +77,7 @@ pub enum TrayMessage {
 impl Default for TrayGroup {
     fn default() -> Self {
         Self {
-            items: LatestSourceValue::default(),
-            pixmap_handles: PixmapHandles::default(),
-            host: TrayHostConnection::Disconnected,
-            indicators: ChildNodes::default(),
-            session_bus: BusLink::Connecting,
+            indicators: BTreeMap::new(),
             state: GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::Tray)),
         }
     }
@@ -124,7 +99,7 @@ impl Index<TrayItemKey> for TrayGroup {
     type Output = dyn IndicatorNode<TrayGroup>;
 
     fn index(&self, key: TrayItemKey) -> &Self::Output {
-        &self.indicators[key]
+        self.indicators[&key].as_ref()
     }
 }
 
@@ -136,7 +111,7 @@ impl PanelNode for TrayGroup {
     type Message = TrayMessage;
 
     fn child_keys(&self) -> impl Iterator<Item = TrayItemKey> {
-        self.indicators.entries.keys().cloned()
+        self.indicators.keys().cloned()
     }
 }
 
@@ -147,90 +122,6 @@ impl Display for TrayGroup {
 }
 
 impl TrayGroup {
-    const fn input<'node>(
-        &'node self,
-        from_parent: TrayFromParent<'node>,
-        config: &'node Config,
-    ) -> TrayInput<'node> {
-        TrayInput {
-            items: &self.items,
-            icon_sources: DrawableIconSources {
-                icon_catalog: from_parent.icon_catalog,
-                pixmap_handles: &self.pixmap_handles,
-            },
-            window_placement: from_parent.window_placement,
-            tray_config: &config.panel_menus.session.tray,
-        }
-    }
-
-    #[must_use]
-    pub fn rows_view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        layout: MenuRowLayout,
-        from_parent: TrayFromParent<'node>,
-    ) -> Vec<MenuItem<'node, TrayMessage>> {
-        self.indicators.menu_rows(
-            self.input(from_parent, config),
-            &self.state,
-            config,
-            clock,
-            layout,
-        )
-    }
-
-    #[must_use]
-    pub fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        placement: DrawPlacement,
-        from_parent: TrayFromParent<'node>,
-    ) -> Element<'node, TrayMessage> {
-        self.indicators.group_view(
-            GroupHeadline {
-                title: self.to_string(),
-                icon: IconGlyph::from(Phosphor::DotsThreeVertical(Weight::Regular))
-                    .view(config.theme.font.icon_size_px, text_color),
-                value: HeadlineValue::Absent,
-                gestures: NodeGestures::default(),
-            },
-            self.input(from_parent, config),
-            &self.state,
-            config,
-            clock,
-            placement,
-        )
-    }
-
-    #[must_use]
-    pub fn card(
-        &self,
-        row: &NodeName,
-        config: &Config,
-        clock: Clock,
-        from_parent: TrayFromParent<'_>,
-    ) -> CardOffer {
-        self.indicators
-            .named_card(row, self.input(from_parent, config), config, clock)
-    }
-
-    fn reconcile_items(&mut self, items: &[TrayItem]) {
-        self.indicators
-            .entries
-            .retain(|key, _entry| items.iter().any(|item| TrayItemKey::from(item) == *key));
-        items.iter().for_each(|item| {
-            let key = TrayItemKey::from(item);
-            self.indicators.renew_quiet(
-                &self.state,
-                key.clone(),
-                TrayItemIndicator::from(item.clone()),
-            );
-            self.indicators[key].state_mut().indicator_mut().pinning = IndicatorPinning::Unpinnable;
-        });
-    }
-
     fn item_request(key: TrayItemKey, message: TrayItemMessage) -> NodeAction<TrayMessage> {
         NodeAction::Shell(match message {
             TrayItemMessage::Activate => {
@@ -248,81 +139,112 @@ impl TrayGroup {
             }),
         })
     }
+}
 
-    fn menu_item_clicked(
+impl GroupNode for TrayGroup {
+    type Parent = SessionMenu;
+
+    fn group_state(&self) -> &GroupState {
+        &self.state
+    }
+
+    fn child_input<'node>(&'node self, input: SessionInput<'node>) -> TrayInput<'node> {
+        TrayInput {
+            items: &input.tray.items,
+            icon_sources: DrawableIconSources {
+                icon_catalog: input.icon_catalog,
+                pixmap_handles: &input.tray.pixmap_handles,
+            },
+            window_placement: input.window_placement,
+            tray_config: input.tray_config,
+        }
+    }
+
+    fn headline<'node>(
+        &'node self,
+        _input: SessionInput<'node>,
+        config: &'node Config,
+        _clock: Clock,
+        _placement: DrawPlacement,
+    ) -> GroupHeadline<'node, Self::Message> {
+        GroupHeadline {
+            title: self.to_string(),
+            icon: IconGlyph::from(Phosphor::DotsThreeVertical(Weight::Regular))
+                .view(config.theme.font.icon_size_px, text_color),
+            value: HeadlineValue::Absent,
+            gestures: NodeGestures::default(),
+        }
+    }
+
+    fn subscription(
         &self,
-        address: String,
-        menu_path: String,
-        id: MenuItemId,
+        _input: SessionInput<'_>,
+        _config: &Config,
+    ) -> Subscription<TrayMessage> {
+        Subscription::none()
+    }
+
+    fn update(
+        &mut self,
+        message: TrayMessage,
+        _input: SessionInput<'_>,
+        _config: &Config,
+        _clock: Clock,
     ) -> NodeAction<TrayMessage> {
-        let dismissal = self
+        match message {
+            TrayMessage::Indicator(KeyedChildEvent { key, event }) => match event {
+                ChildEvent::Node(message) => Self::item_request(key, message),
+                ChildEvent::State(message) => {
+                    Self::indicator_state_changed(&mut self.indicators, key, message, &self.state)
+                }
+            },
+            TrayMessage::State(message) => {
+                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
+            }
+            TrayMessage::Update(_)
+            | TrayMessage::Send { .. }
+            | TrayMessage::MenuItemClicked { .. } => {
+                unreachable!("the menu handles messages of the tray host")
+            }
+        }
+    }
+
+    fn parent_reading_changed(
+        &mut self,
+        input: SessionInput<'_>,
+        _config: &Config,
+        _clock: Clock,
+    ) -> NodeAction<TrayMessage> {
+        let items = input
+            .tray
             .items
             .get()
             .into_iter()
             .flatten()
-            .find(|item| item.address == address)
-            .map_or(PressDismissal::ClosesMenu, |item| {
-                press_dismissal(&item.menu, id)
-            });
-        let MenuItemId::Dbusmenu(item) = id else {
-            return NodeAction::None;
-        };
-        let command = NodeAction::Shell(ShellRequest::SendTrayCommand(TrayCommand::MenuClick {
-            address,
-            menu_path,
-            id: item,
-        }));
-        match dismissal {
-            PressDismissal::ClosesMenu => {
-                NodeAction::Batch(vec![command, NodeAction::Shell(ShellRequest::DismissMenu)])
-            }
-            PressDismissal::KeepsMenuOpen => command,
-        }
+            .map(|item| {
+                let mut indicator = TrayItemIndicator::from(item.clone());
+                indicator.state_mut().indicator_mut().pinning = IndicatorPinning::Unpinnable;
+                (TrayItemKey::from(item), indicator)
+            })
+            .collect();
+        replace_indicators(&mut self.indicators, items, &self.state);
+        NodeAction::None
     }
+}
 
-    pub fn update(&mut self, message: TrayMessage, clock: Clock) -> NodeAction<TrayMessage> {
+impl From<KeyedGroupMessage<SessionGroupKey, TrayMessage>> for SessionMenuMessage {
+    fn from(keyed: KeyedGroupMessage<SessionGroupKey, TrayMessage>) -> Self {
+        SessionMenuMessage::Tray(keyed.message)
+    }
+}
+
+impl TryFrom<SessionMenuMessage> for TrayMessage {
+    type Error = SessionMenuMessage;
+
+    fn try_from(message: SessionMenuMessage) -> Result<Self, SessionMenuMessage> {
         match message {
-            TrayMessage::Update(TrayUpdate::Connected(host)) => {
-                self.host = TrayHostConnection::Connected(host);
-                NodeAction::None
-            }
-            TrayMessage::Update(TrayUpdate::Items(items)) => {
-                self.pixmap_handles = self
-                    .pixmap_handles
-                    .refreshed(items.iter().flat_map(TrayItem::pixmaps));
-                self.reconcile_items(&items);
-                self.items.receive(Ok(items), clock);
-                NodeAction::None
-            }
-            TrayMessage::Update(TrayUpdate::HostFailed(failure)) => {
-                self.host = TrayHostConnection::Disconnected;
-                self.items.receive(Err(failure), clock);
-                NodeAction::None
-            }
-            TrayMessage::Indicator(KeyedChildEvent { key, event }) => match event {
-                ChildEvent::Node(message) => Self::item_request(key, message),
-                ChildEvent::State(message) => {
-                    self.indicators
-                        .child_state_changed(key, message, &self.state)
-                }
-            },
-            TrayMessage::Send { command, token } => self.command(command, token).into(),
-            TrayMessage::MenuItemClicked {
-                address,
-                menu_path,
-                id,
-            } => self.menu_item_clicked(address, menu_path, id),
-            TrayMessage::State(message) => {
-                self.session_bus.adopt(&message);
-                self.indicators.state_changed(message, &mut self.state)
-            }
+            SessionMenuMessage::Tray(message) => Ok(message),
+            other => Err(other),
         }
-    }
-
-    pub fn subscription(&self) -> Subscription<TrayMessage> {
-        self.session_bus.subscription(|session_bus| {
-            Subscription::run_with(session_bus, status_notifier_tray::updates)
-                .map(TrayMessage::Update)
-        })
     }
 }

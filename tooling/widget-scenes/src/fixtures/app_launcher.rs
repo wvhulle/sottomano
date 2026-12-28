@@ -360,6 +360,7 @@ pub fn group(config: &Config, clock: Clock) -> ShowcasedGroup {
             desktop_entries: &menus.desktop_entries,
             icon_catalog: &menus.icon_catalog,
             outputs: &menus.outputs,
+            window_placement: &menus.window_placement,
         },
         config,
         clock,

@@ -99,3 +99,11 @@ pub enum GamingGroupKey {
     SteamCollection(SteamCollectionId),
     FilteredCollections,
 }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum SessionGroupKey {
+    Clipboard,
+    IdlePause,
+    LoginSession,
+    Tray,
+}

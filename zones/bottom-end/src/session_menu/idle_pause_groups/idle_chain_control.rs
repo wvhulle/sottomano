@@ -1,23 +1,42 @@
 use iced::Subscription;
 use sottomano_panel_nodes::{
-    group_indicators::node_tree::{ChildEvent, KeyedChildEvent, NodeAction, NodeOpening},
+    group_indicators::node_tree::{
+        BusLink, ChildEvent, KeyedChildEvent, NodeAction, NodeStateMessage,
+    },
     setting_indicators::SettingMessage,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
     indicator_keys::idle_pause_indicators::IdlePauseIndicatorKey,
 };
-use sottomano_system_readings::login_session_presence::{
-    compositor_idle_inhibition::CompositorIdleInhibitionSource, idle_session_actions::IdleAction,
-    kernel_sleep_obstacles::SleepObstaclesSource,
-    screensaver_bus_idle_inhibitors::ScreenSaverInhibitorsSource,
-    system_hibernate_delay::HibernateDelaySource,
+use sottomano_system_ids::ProcessId;
+use sottomano_system_readings::{
+    login_session_presence::{
+        compositor_idle_inhibition::CompositorIdleInhibitionSource,
+        idle_session_actions::IdleAction, kernel_sleep_obstacles::SleepObstaclesSource,
+        screensaver_bus_idle_inhibitors::ScreenSaverInhibitorsSource,
+        system_hibernate_delay::HibernateDelaySource,
+    },
+    system_protocol_clients::dbus_desktop_buses::{SessionBus, SystemBus},
 };
 use sottomano_toml_config::Config;
 
-use super::{IdlePauseGroups, IdlePauseMessage};
+use super::{IdleChainState, IdlePauseMessage};
 
-impl IdlePauseGroups {
+#[derive(Default)]
+pub struct IdleChainControl {
+    pub chain_state: IdleChainState,
+    pub session_bus: BusLink<SessionBus>,
+    pub system_bus: BusLink<SystemBus>,
+    pub compositor_window_pids: Vec<ProcessId>,
+}
+
+impl IdleChainControl {
+    pub fn adopt_buses(&mut self, message: &NodeStateMessage) {
+        self.system_bus.adopt(message);
+        self.session_bus.adopt(message);
+    }
+
     fn change_setting(
         &mut self,
         key: IdlePauseIndicatorKey,
@@ -56,7 +75,6 @@ impl IdlePauseGroups {
     pub fn update(
         &mut self,
         message: IdlePauseMessage,
-        config: &Config,
         clock: Clock,
     ) -> NodeAction<IdlePauseMessage> {
         match message {
@@ -83,16 +101,7 @@ impl IdlePauseGroups {
             }
             IdlePauseMessage::SleepObstacles(delivery) => {
                 let rearmed = self.chain_state.receive_sleep_obstacles(*delivery, clock);
-                NodeAction::Batch(vec![
-                    rearmed.into(),
-                    self.indicators.reading_changed(
-                        IdlePauseIndicatorKey::ScheduledShutdown,
-                        &self.chain_state,
-                        &self.state,
-                        config,
-                        clock,
-                    ),
-                ])
+                rearmed.into()
             }
             IdlePauseMessage::IdleInhibitors(delivery) => {
                 self.chain_state.receive_idle_inhibitors(*delivery, clock);
@@ -110,21 +119,16 @@ impl IdlePauseGroups {
                 self.chain_state.receive_hibernate_delay_outcome(outcome);
                 NodeAction::None
             }
-            IdlePauseMessage::Indicator(KeyedChildEvent { key, event }) => match event {
-                ChildEvent::Node(message) => self.change_setting(key, message),
-                ChildEvent::State(message) => {
-                    self.indicators
-                        .child_state_changed(key, message, &self.state)
-                }
-            },
-            IdlePauseMessage::State(message) => {
-                self.system_bus.adopt(&message);
-                self.session_bus.adopt(&message);
-                let changed = self.indicators.state_changed(message, &mut self.state);
-                if self.state.opening() == NodeOpening::Closed {
-                    self.chain_state.close_all_timers();
-                }
-                changed
+            IdlePauseMessage::Indicator(KeyedChildEvent {
+                key,
+                event: ChildEvent::Node(message),
+            }) => self.change_setting(key, message),
+            IdlePauseMessage::Indicator(KeyedChildEvent {
+                event: ChildEvent::State(_),
+                ..
+            })
+            | IdlePauseMessage::State(_) => {
+                unreachable!("pin and bell changes go to the idle pause group")
             }
         }
     }

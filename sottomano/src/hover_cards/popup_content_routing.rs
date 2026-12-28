@@ -140,7 +140,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             HoverTarget::Node(NodeKey::Row(indicator_key))
                 if indicator_key.group == IndicatorGroupKey::sole(IndicatorGroupFamily::Tray) =>
             {
-                let tray_group = &contents.panel_menus.bottom_end.session.tray_group;
+                let tray_group = &contents.panel_menus.bottom_end.session.tray;
                 self.cascading_menu(
                     tray_group
                         .menu_entries_named(&indicator_key.name, config, icon_catalog)
