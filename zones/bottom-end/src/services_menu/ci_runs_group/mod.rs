@@ -1,17 +1,14 @@
 use std::{
-    collections::BTreeSet,
+    collections::{BTreeMap, BTreeSet},
     fmt::{self, Display, Formatter},
     ops::Index,
 };
 
-use corredo::{
-    popovers::{MenuItem, MenuRowLayout},
-    theming::text_color,
-};
-use iced::{Element, Subscription};
+use corredo::theming::text_color;
+use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    BusLink, CardOffer, ChildNodes, DrawPlacement, GroupHeadline, GroupState, HeadlineValue,
-    IndicatorNode, KeyedChildEvent, Liveness, NodeAction, NodeGestures, NodeStateMessage,
+    BusLink, DrawPlacement, GroupHeadline, GroupNode, GroupState, HeadlineValue, IndicatorNode,
+    KeyedChildEvent, KeyedGroupMessage, Liveness, NodeAction, NodeGestures, NodeStateMessage,
     panel_node::PanelNode,
 };
 use sottomano_surfaces::{
@@ -20,8 +17,9 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
     indicator_keys::ci_run_indicators::{CiRunKey, CiRunSubject},
+    menu_handles::menu_group_keys::ServicesGroupKey,
 };
 use sottomano_system_commands::sink_write_errors::GuestPowerError;
 use sottomano_system_readings::{
@@ -39,8 +37,10 @@ use self::{
     ci_task::{CiTaskIndicator, task_indicator_name},
     runner_failure::CiRunnerFailure,
 };
-use crate::services_menu::discovered_systemd_services::{
-    DiscoveredSystemdServices, ScopedServiceCommands,
+use crate::services_menu::{
+    ServicesMenu,
+    discovered_systemd_services::{DiscoveredSystemdServices, ScopedServiceCommands},
+    menu_routing::ServicesMenuMessage,
 };
 
 mod ci_runner_watches;
@@ -73,7 +73,7 @@ pub enum CiRunsMessage {
 pub struct CiRunsGroup {
     pub services: DiscoveredSystemdServices,
     pub readings: CiRunnerReadings,
-    pub indicators: ChildNodes<CiRunsGroup>,
+    pub indicators: BTreeMap<CiRunKey, Box<dyn IndicatorNode<CiRunsGroup>>>,
     pub state: GroupState,
     pub session_bus: BusLink<SessionBus>,
     pub system_bus: BusLink<SystemBus>,
@@ -84,7 +84,7 @@ impl Default for CiRunsGroup {
         Self {
             services: DiscoveredSystemdServices::default(),
             readings: CiRunnerReadings::default(),
-            indicators: ChildNodes::default(),
+            indicators: BTreeMap::new(),
             state: GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::CiRuns)),
             session_bus: BusLink::Connecting,
             system_bus: BusLink::Connecting,
@@ -108,7 +108,7 @@ impl Index<CiRunKey> for CiRunsGroup {
     type Output = dyn IndicatorNode<CiRunsGroup>;
 
     fn index(&self, key: CiRunKey) -> &Self::Output {
-        &self.indicators[key]
+        self.indicators[&key].as_ref()
     }
 }
 
@@ -120,7 +120,7 @@ impl PanelNode for CiRunsGroup {
     type Message = CiRunsMessage;
 
     fn child_keys(&self) -> impl Iterator<Item = CiRunKey> {
-        self.indicators.entries.keys().cloned()
+        self.indicators.keys().cloned()
     }
 }
 
@@ -150,68 +150,56 @@ impl CiRunsGroup {
             if let Some(failure) = CiRunnerFailure::reported(&watched) {
                 let key = runner_key(CiRunSubject::RunnerFailure);
                 reported_keys.insert(key.clone());
-                self.indicators.renew_quiet(&self.state, key, failure);
+                Self::renew_indicator(&mut self.indicators, (key, Box::new(failure)), &self.state);
             }
             watched.runner.tasks.iter().for_each(|task| {
                 let key = runner_key(CiRunSubject::Task {
                     title: task_indicator_name(task),
                 });
                 reported_keys.insert(key.clone());
-                self.indicators.renew_quiet(
+                Self::renew_indicator(
+                    &mut self.indicators,
+                    (key, Box::new(CiTaskIndicator::running(&watched, task))),
                     &self.state,
-                    key,
-                    CiTaskIndicator::running(&watched, task),
                 );
             });
         });
         self.indicators
-            .entries
             .retain(|key, _entry| reported_keys.contains(key));
     }
+}
 
-    #[must_use]
-    pub fn rows_view<'node>(
+impl GroupNode for CiRunsGroup {
+    type Parent = ServicesMenu;
+
+    fn group_state(&self) -> &GroupState {
+        &self.state
+    }
+
+    fn child_input(&self, (): ()) -> &CiRunnerReadings {
+        &self.readings
+    }
+
+    fn headline<'node>(
         &'node self,
+        _input: (),
         config: &'node Config,
-        clock: Clock,
-        layout: MenuRowLayout,
-    ) -> Vec<MenuItem<'node, CiRunsMessage>> {
-        self.indicators
-            .menu_rows(&self.readings, &self.state, config, clock, layout)
+        _clock: Clock,
+        _placement: DrawPlacement,
+    ) -> GroupHeadline<'node, Self::Message> {
+        GroupHeadline {
+            title: self.to_string(),
+            icon: IconGlyph::from(Phosphor::FlowArrow(Weight::Regular))
+                .view(config.theme.font.icon_size_px, text_color),
+            value: HeadlineValue::Absent,
+            gestures: NodeGestures::default(),
+        }
     }
 
-    #[must_use]
-    pub fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        placement: DrawPlacement,
-    ) -> Element<'node, CiRunsMessage> {
-        self.indicators.group_view(
-            GroupHeadline {
-                title: self.to_string(),
-                icon: IconGlyph::from(Phosphor::FlowArrow(Weight::Regular))
-                    .view(config.theme.font.icon_size_px, text_color),
-                value: HeadlineValue::Absent,
-                gestures: NodeGestures::default(),
-            },
-            &self.readings,
-            &self.state,
-            config,
-            clock,
-            placement,
-        )
-    }
-
-    #[must_use]
-    pub fn card(&self, row: &NodeName, config: &Config, clock: Clock) -> CardOffer {
-        self.indicators
-            .named_card(row, &self.readings, config, clock)
-    }
-
-    pub fn update(
+    fn update(
         &mut self,
         message: CiRunsMessage,
+        _input: (),
         config: &Config,
         clock: Clock,
     ) -> NodeAction<CiRunsMessage> {
@@ -241,22 +229,24 @@ impl CiRunsGroup {
                 self.reconcile_indicators();
                 NodeAction::None
             }
-            CiRunsMessage::Indicator(KeyedChildEvent { key, event }) => {
-                self.indicators
-                    .update(key, event, &self.readings, &self.state, config, clock)
-            }
+            CiRunsMessage::Indicator(KeyedChildEvent { key, event }) => Self::update_indicator(
+                &mut self.indicators,
+                KeyedChildEvent { key, event },
+                &self.readings,
+                &self.state,
+                config,
+                clock,
+            ),
             CiRunsMessage::State(message) => {
                 self.session_bus.adopt(&message);
                 self.system_bus.adopt(&message);
-                self.indicators.state_changed(message, &mut self.state)
+                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
             }
         }
     }
 
-    pub fn subscription(&self) -> Subscription<CiRunsMessage> {
-        let indicators_liveness = self
-            .indicators
-            .liveness_among(self.child_keys(), &self.state);
+    fn subscription(&self, _input: (), _config: &Config) -> Subscription<CiRunsMessage> {
+        let indicators_liveness = self.liveness_among(self.child_keys(), &self.state);
         match self.state.liveness() {
             Liveness::Closed if indicators_liveness == Liveness::Closed => Subscription::none(),
             Liveness::Closed | Liveness::Open | Liveness::Shown => Subscription::batch([
@@ -269,6 +259,23 @@ impl CiRunsGroup {
                     .forgejo_watches
                     .subscription(CiRunsMessage::ForgejoRunner),
             ]),
+        }
+    }
+}
+
+impl From<KeyedGroupMessage<ServicesGroupKey, CiRunsMessage>> for ServicesMenuMessage {
+    fn from(keyed: KeyedGroupMessage<ServicesGroupKey, CiRunsMessage>) -> Self {
+        ServicesMenuMessage::CiRuns(keyed.message)
+    }
+}
+
+impl TryFrom<ServicesMenuMessage> for CiRunsMessage {
+    type Error = ServicesMenuMessage;
+
+    fn try_from(message: ServicesMenuMessage) -> Result<Self, ServicesMenuMessage> {
+        match message {
+            ServicesMenuMessage::CiRuns(message) => Ok(message),
+            other => Err(other),
         }
     }
 }

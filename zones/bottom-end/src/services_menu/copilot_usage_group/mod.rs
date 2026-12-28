@@ -1,17 +1,15 @@
 use std::{
+    collections::BTreeMap,
     fmt::{self, Display, Formatter},
     ops::Index,
 };
 
-use corredo::{
-    popovers::{MenuItem, MenuRowLayout},
-    theming::text_color,
-};
-use iced::{Element, Subscription};
+use corredo::theming::text_color;
+use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    BusLink, CardOffer, ChildNodes, DrawPlacement, GroupHeadline, GroupState, IndicatorNode,
-    KeyedChildEvent, Liveness, NodeAction, NodeGestures, NodeStateMessage, Presence,
-    panel_node::PanelNode,
+    BusLink, CardOffer, DrawPlacement, GroupHeadline, GroupNode, GroupState, IndicatorNode,
+    KeyedChildEvent, KeyedGroupMessage, Liveness, NodeAction, NodeGestures, NodeStateMessage,
+    Presence, panel_node::PanelNode, toasting_indicator,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -20,8 +18,9 @@ use sottomano_surfaces::{
         hover_card_body::{Section, SectionBody, shown_hover_card::AlertWatch},
         latest_source_value::LatestSourceValue,
     },
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
     indicator_keys::copilot_usage_indicators::CopilotUsageKey,
+    menu_handles::menu_group_keys::ServicesGroupKey,
 };
 use sottomano_system_readings::{
     Source,
@@ -42,6 +41,8 @@ use self::{
     metered_quota::CopilotMeteredQuota,
 };
 use crate::services_menu::{
+    ServicesMenu,
+    menu_routing::ServicesMenuMessage,
     model_spend_ranking_table::{ModelSpendRanking, RankedSpan},
     most_used_model::{MostUsedModel, MostUsedSpend},
 };
@@ -75,7 +76,7 @@ pub struct CopilotUsageGroup {
     pub cli: LatestSourceValue<CopilotCcusageSource>,
     pub gh_auth_token: StoredSecret,
     pub system_bus: BusLink<SystemBus>,
-    pub indicators: ChildNodes<CopilotUsageGroup>,
+    pub indicators: BTreeMap<CopilotUsageKey, Box<dyn IndicatorNode<CopilotUsageGroup>>>,
     pub state: GroupState,
 }
 
@@ -103,42 +104,42 @@ impl From<StoredSecret> for CopilotUsageGroup {
         Self {
             cli: LatestSourceValue::default(),
             system_bus: BusLink::Connecting,
-            indicators: ChildNodes::default()
-                .toasting(
-                    &state,
-                    CopilotUsageKey::MeteredQuota,
-                    AlertWatch::Unwatched,
-                    CopilotMeteredQuota::from(&gh_auth_token),
-                )
-                .quiet(
-                    &state,
-                    CopilotUsageKey::FreeQuota,
-                    CopilotFreeQuota::from(&gh_auth_token),
-                )
-                .toasting(
-                    &state,
-                    CopilotUsageKey::CliSpend,
-                    AlertWatch::Unwatched,
-                    CopilotCliSpend::default(),
-                )
-                .quiet(
-                    &state,
-                    CopilotUsageKey::MostUsedModel,
-                    MostUsedModel::<CopilotUsageGroup, 1>::new(
-                        CopilotCcusageSource::NAME,
-                        model_ranking,
-                        ranking_section,
+            indicators: {
+                let indicators: [(CopilotUsageKey, Box<dyn IndicatorNode<CopilotUsageGroup>>); 5] = [
+                    (
+                        CopilotUsageKey::MeteredQuota,
+                        toasting_indicator(
+                            AlertWatch::Unwatched,
+                            CopilotMeteredQuota::from(&gh_auth_token),
+                        ),
                     ),
-                )
-                .quiet(
-                    &state,
-                    CopilotUsageKey::MostUsedSpend,
-                    MostUsedSpend::<CopilotUsageGroup, 1>::new(
-                        CopilotCcusageSource::NAME,
-                        model_ranking,
-                        ranking_section,
+                    (
+                        CopilotUsageKey::FreeQuota,
+                        Box::new(CopilotFreeQuota::from(&gh_auth_token)),
                     ),
-                ),
+                    (
+                        CopilotUsageKey::CliSpend,
+                        toasting_indicator(AlertWatch::Unwatched, CopilotCliSpend::default()),
+                    ),
+                    (
+                        CopilotUsageKey::MostUsedModel,
+                        Box::new(MostUsedModel::<CopilotUsageGroup, 1>::new(
+                            CopilotCcusageSource::NAME,
+                            model_ranking,
+                            ranking_section,
+                        )),
+                    ),
+                    (
+                        CopilotUsageKey::MostUsedSpend,
+                        Box::new(MostUsedSpend::<CopilotUsageGroup, 1>::new(
+                            CopilotCcusageSource::NAME,
+                            model_ranking,
+                            ranking_section,
+                        )),
+                    ),
+                ];
+                BTreeMap::from(indicators)
+            },
             gh_auth_token,
             state,
         }
@@ -161,7 +162,7 @@ impl Index<CopilotUsageKey> for CopilotUsageGroup {
     type Output = dyn IndicatorNode<CopilotUsageGroup>;
 
     fn index(&self, key: CopilotUsageKey) -> &Self::Output {
-        &self.indicators[key]
+        self.indicators[&key].as_ref()
     }
 }
 
@@ -173,7 +174,7 @@ impl PanelNode for CopilotUsageGroup {
     type Message = CopilotUsageMessage;
 
     fn child_keys(&self) -> impl Iterator<Item = CopilotUsageKey> {
-        self.indicators.entries.keys().copied()
+        self.indicators.keys().copied()
     }
 }
 
@@ -183,8 +184,14 @@ impl Display for CopilotUsageGroup {
     }
 }
 
-impl CopilotUsageGroup {
-    const fn input(&self) -> CopilotUsageInput<'_> {
+impl GroupNode for CopilotUsageGroup {
+    type Parent = ServicesMenu;
+
+    fn group_state(&self) -> &GroupState {
+        &self.state
+    }
+
+    fn child_input(&self, (): ()) -> CopilotUsageInput<'_> {
         CopilotUsageInput {
             cli: &self.cli,
             gh_auth_token: &self.gh_auth_token,
@@ -193,67 +200,49 @@ impl CopilotUsageGroup {
         }
     }
 
-    #[must_use]
-    pub fn rows_view<'node>(
+    fn headline<'node>(
         &'node self,
+        input: (),
         config: &'node Config,
         clock: Clock,
-        layout: MenuRowLayout,
-    ) -> Vec<MenuItem<'node, CopilotUsageMessage>> {
-        self.indicators
-            .menu_rows(self.input(), &self.state, config, clock, layout)
+        _placement: DrawPlacement,
+    ) -> GroupHeadline<'node, Self::Message> {
+        GroupHeadline {
+            title: self.to_string(),
+            icon: IconGlyph::from(SimpleIcon::GitHubCopilot)
+                .view(config.theme.font.icon_size_px, text_color),
+            value: self[CopilotUsageKey::MeteredQuota].headline_value(
+                CopilotUsageKey::MeteredQuota,
+                self.child_input(input),
+                config,
+                clock,
+            ),
+            gestures: NodeGestures::default(),
+        }
     }
 
-    #[must_use]
-    pub fn view<'node>(
+    fn headline_card<'node>(
         &'node self,
+        input: (),
         config: &'node Config,
         clock: Clock,
-        placement: DrawPlacement,
-    ) -> Element<'node, CopilotUsageMessage> {
-        self.indicators.group_view(
-            GroupHeadline {
-                title: self.to_string(),
-                icon: IconGlyph::from(SimpleIcon::GitHubCopilot)
-                    .view(config.theme.font.icon_size_px, text_color),
-                value: self.indicators.value(
-                    CopilotUsageKey::MeteredQuota,
-                    self.input(),
-                    config,
-                    clock,
-                ),
-                gestures: NodeGestures::default(),
-            },
-            self.input(),
-            &self.state,
-            config,
-            clock,
-            placement,
-        )
+    ) -> CardOffer {
+        self[CopilotUsageKey::MeteredQuota].hover_card(self.child_input(input), config, clock)
     }
 
-    #[must_use]
-    pub fn card(&self, row: &NodeName, config: &Config, clock: Clock) -> CardOffer {
-        let headline = NodeName::fixed(CopilotUsageKey::MeteredQuota.title());
-        self.indicators.named_card(
-            self.state.headline_row(row, &headline),
-            self.input(),
-            config,
-            clock,
-        )
-    }
-
-    pub fn update(
+    fn update(
         &mut self,
         message: CopilotUsageMessage,
+        _input: (),
         config: &Config,
         clock: Clock,
     ) -> NodeAction<CopilotUsageMessage> {
         match message {
             CopilotUsageMessage::Cli(delivery) => {
                 self.cli.receive(delivery, clock);
-                self.indicators.reading_changed(
-                    CopilotUsageKey::CliSpend,
+                Self::readings_changed(
+                    &mut self.indicators,
+                    |changed_key| *changed_key == CopilotUsageKey::CliSpend,
                     CopilotUsageInput {
                         cli: &self.cli,
                         gh_auth_token: &self.gh_auth_token,
@@ -266,9 +255,9 @@ impl CopilotUsageGroup {
                 )
             }
             CopilotUsageMessage::Indicator(KeyedChildEvent { key, event }) => {
-                self.indicators.update(
-                    key,
-                    event,
+                Self::update_indicator(
+                    &mut self.indicators,
+                    KeyedChildEvent { key, event },
                     CopilotUsageInput {
                         cli: &self.cli,
                         gh_auth_token: &self.gh_auth_token,
@@ -282,13 +271,13 @@ impl CopilotUsageGroup {
             }
             CopilotUsageMessage::State(message) => {
                 self.system_bus.adopt(&message);
-                self.indicators.state_changed(message, &mut self.state)
+                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
             }
         }
     }
 
-    pub fn subscription(&self, config: &Config) -> Subscription<CopilotUsageMessage> {
-        let shared_readings = match self.indicators.liveness_among(
+    fn subscription(&self, input: (), config: &Config) -> Subscription<CopilotUsageMessage> {
+        let shared_readings = match self.liveness_among(
             [
                 CopilotUsageKey::CliSpend,
                 CopilotUsageKey::MostUsedModel,
@@ -306,8 +295,24 @@ impl CopilotUsageGroup {
         };
         Subscription::batch([
             shared_readings,
-            self.indicators
-                .subscription(self.input(), &self.state, config),
+            self.indicator_subscriptions(self.child_input(input), &self.state, config),
         ])
+    }
+}
+
+impl From<KeyedGroupMessage<ServicesGroupKey, CopilotUsageMessage>> for ServicesMenuMessage {
+    fn from(keyed: KeyedGroupMessage<ServicesGroupKey, CopilotUsageMessage>) -> Self {
+        ServicesMenuMessage::CopilotUsage(keyed.message)
+    }
+}
+
+impl TryFrom<ServicesMenuMessage> for CopilotUsageMessage {
+    type Error = ServicesMenuMessage;
+
+    fn try_from(message: ServicesMenuMessage) -> Result<Self, ServicesMenuMessage> {
+        match message {
+            ServicesMenuMessage::CopilotUsage(message) => Ok(message),
+            other => Err(other),
+        }
     }
 }

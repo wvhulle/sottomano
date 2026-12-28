@@ -1,19 +1,17 @@
 use std::{
+    collections::BTreeMap,
     fmt::{self, Display, Formatter},
     ops::Index,
 };
 
-use corredo::{
-    popovers::{MenuItem, MenuRowLayout},
-    theming::text_color,
-};
-use iced::{Element, Subscription};
+use corredo::theming::text_color;
+use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::{
     indicator_drawing::{ReadoutBadge, badged},
     node_tree::{
-        BusLink, CardOffer, ChildNodes, DrawPlacement, GroupHeadline, GroupState, HeadlineValue,
-        IndicatorNode, KeyedChildEvent, Liveness, NodeAction, NodeGestures, NodeStateMessage,
-        panel_node::PanelNode,
+        BusLink, CardOffer, DrawPlacement, GroupHeadline, GroupNode, GroupState, HeadlineValue,
+        IndicatorNode, KeyedChildEvent, KeyedGroupMessage, Liveness, NodeAction, NodeGestures,
+        NodeStateMessage, panel_node::PanelNode, toasting_indicator,
     },
 };
 use sottomano_surfaces::{
@@ -27,8 +25,9 @@ use sottomano_surfaces::{
     hover_cards::{
         hover_card_body::shown_hover_card::AlertWatch, latest_source_value::LatestSourceValue,
     },
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
     indicator_keys::pending_upgrade_indicators::PendingUpgradeKey,
+    menu_handles::menu_group_keys::ServicesGroupKey,
     shell_theme::status_look::StatusLook,
 };
 use sottomano_system_readings::{
@@ -39,6 +38,7 @@ use sottomano_system_readings::{
 use sottomano_toml_config::Config;
 
 use self::{available_upgrades::AvailableUpgrades, firmware_upgrades::FirmwareUpgrades};
+use crate::services_menu::{ServicesMenu, menu_routing::ServicesMenuMessage};
 
 mod available_upgrades;
 mod firmware_upgrades;
@@ -73,7 +73,7 @@ impl PendingUpgradesInput<'_> {
 pub struct PendingUpgradesGroup {
     pub firmware: LatestSourceValue<FirmwareUpgradesSource>,
     pub system_bus: BusLink<SystemBus>,
-    pub indicators: ChildNodes<PendingUpgradesGroup>,
+    pub indicators: BTreeMap<PendingUpgradeKey, Box<dyn IndicatorNode<PendingUpgradesGroup>>>,
     pub state: GroupState,
 }
 
@@ -85,18 +85,22 @@ impl Default for PendingUpgradesGroup {
         Self {
             firmware: LatestSourceValue::default(),
             system_bus: BusLink::Connecting,
-            indicators: ChildNodes::default()
-                .quiet(
-                    &state,
-                    PendingUpgradeKey::AvailableUpgrades,
-                    AvailableUpgrades::default(),
-                )
-                .toasting(
-                    &state,
-                    PendingUpgradeKey::FirmwareUpgrades,
-                    AlertWatch::Unwatched,
-                    FirmwareUpgrades::default(),
-                ),
+            indicators: {
+                let indicators: [(
+                    PendingUpgradeKey,
+                    Box<dyn IndicatorNode<PendingUpgradesGroup>>,
+                ); 2] = [
+                    (
+                        PendingUpgradeKey::AvailableUpgrades,
+                        Box::new(AvailableUpgrades::default()),
+                    ),
+                    (
+                        PendingUpgradeKey::FirmwareUpgrades,
+                        toasting_indicator(AlertWatch::Unwatched, FirmwareUpgrades::default()),
+                    ),
+                ];
+                BTreeMap::from(indicators)
+            },
             state,
         }
     }
@@ -118,7 +122,7 @@ impl Index<PendingUpgradeKey> for PendingUpgradesGroup {
     type Output = dyn IndicatorNode<PendingUpgradesGroup>;
 
     fn index(&self, key: PendingUpgradeKey) -> &Self::Output {
-        &self.indicators[key]
+        self.indicators[&key].as_ref()
     }
 }
 
@@ -130,7 +134,7 @@ impl PanelNode for PendingUpgradesGroup {
     type Message = PendingUpgradesMessage;
 
     fn child_keys(&self) -> impl Iterator<Item = PendingUpgradeKey> {
-        self.indicators.entries.keys().copied()
+        self.indicators.keys().copied()
     }
 }
 
@@ -140,73 +144,64 @@ impl Display for PendingUpgradesGroup {
     }
 }
 
-impl PendingUpgradesGroup {
-    const fn input(&self) -> PendingUpgradesInput<'_> {
+impl GroupNode for PendingUpgradesGroup {
+    type Parent = ServicesMenu;
+
+    fn group_state(&self) -> &GroupState {
+        &self.state
+    }
+
+    fn child_input(&self, (): ()) -> PendingUpgradesInput<'_> {
         PendingUpgradesInput {
             firmware: &self.firmware,
             group_state: &self.state,
         }
     }
 
-    #[must_use]
-    pub fn rows_view<'node>(
+    fn headline<'node>(
         &'node self,
+        input: (),
         config: &'node Config,
-        clock: Clock,
-        layout: MenuRowLayout,
-    ) -> Vec<MenuItem<'node, PendingUpgradesMessage>> {
-        self.indicators
-            .menu_rows(self.input(), &self.state, config, clock, layout)
-    }
-
-    #[must_use]
-    pub fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
+        _clock: Clock,
         placement: DrawPlacement,
-    ) -> Element<'node, PendingUpgradesMessage> {
-        self.indicators.group_view(
-            GroupHeadline {
-                title: self.to_string(),
-                icon: match placement {
-                    DrawPlacement::PanelItem | DrawPlacement::Handle(_) => badged(
-                        config,
-                        IconGlyph::from(Phosphor::ArrowFatLinesUp(Weight::Regular))
-                            .view(config.theme.font.icon_size_px, text_color),
-                        self.input().badge(),
-                        StatusLook::default(),
-                    ),
-                    DrawPlacement::GroupRow(_) | DrawPlacement::IndicatorRow(_) => {
-                        IconGlyph::from(Phosphor::ArrowFatLinesUp(Weight::Regular))
-                            .view(config.theme.font.icon_size_px, text_color)
-                    }
-                },
-                value: HeadlineValue::Absent,
-                gestures: NodeGestures::default(),
+    ) -> GroupHeadline<'node, Self::Message> {
+        GroupHeadline {
+            title: self.to_string(),
+            icon: match placement {
+                DrawPlacement::PanelItem | DrawPlacement::Handle(_) => badged(
+                    config,
+                    IconGlyph::from(Phosphor::ArrowFatLinesUp(Weight::Regular))
+                        .view(config.theme.font.icon_size_px, text_color),
+                    self.child_input(input).badge(),
+                    StatusLook::default(),
+                ),
+                DrawPlacement::GroupRow(_) | DrawPlacement::IndicatorRow(_) => {
+                    IconGlyph::from(Phosphor::ArrowFatLinesUp(Weight::Regular))
+                        .view(config.theme.font.icon_size_px, text_color)
+                }
             },
-            self.input(),
-            &self.state,
+            value: HeadlineValue::Absent,
+            gestures: NodeGestures::default(),
+        }
+    }
+
+    fn headline_card<'node>(
+        &'node self,
+        input: (),
+        config: &'node Config,
+        clock: Clock,
+    ) -> CardOffer {
+        self[PendingUpgradeKey::AvailableUpgrades].hover_card(
+            self.child_input(input),
             config,
             clock,
-            placement,
         )
     }
 
-    #[must_use]
-    pub fn card(&self, row: &NodeName, config: &Config, clock: Clock) -> CardOffer {
-        let headline = NodeName::fixed(PendingUpgradeKey::AvailableUpgrades.title());
-        self.indicators.named_card(
-            self.state.headline_row(row, &headline),
-            self.input(),
-            config,
-            clock,
-        )
-    }
-
-    pub fn update(
+    fn update(
         &mut self,
         message: PendingUpgradesMessage,
+        _input: (),
         config: &Config,
         clock: Clock,
     ) -> NodeAction<PendingUpgradesMessage> {
@@ -217,8 +212,9 @@ impl PendingUpgradesGroup {
                     firmware: &self.firmware,
                     group_state: &self.state,
                 };
-                self.indicators.reading_changed(
-                    PendingUpgradeKey::FirmwareUpgrades,
+                Self::readings_changed(
+                    &mut self.indicators,
+                    |changed_key| *changed_key == PendingUpgradeKey::FirmwareUpgrades,
                     input,
                     &self.state,
                     config,
@@ -230,20 +226,24 @@ impl PendingUpgradesGroup {
                     firmware: &self.firmware,
                     group_state: &self.state,
                 };
-                self.indicators
-                    .update(key, event, input, &self.state, config, clock)
+                Self::update_indicator(
+                    &mut self.indicators,
+                    KeyedChildEvent { key, event },
+                    input,
+                    &self.state,
+                    config,
+                    clock,
+                )
             }
             PendingUpgradesMessage::State(message) => {
                 self.system_bus.adopt(&message);
-                self.indicators.state_changed(message, &mut self.state)
+                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
             }
         }
     }
 
-    pub fn subscription(&self) -> Subscription<PendingUpgradesMessage> {
-        let indicator_liveness = self
-            .indicators
-            .liveness_among(self.child_keys(), &self.state);
+    fn subscription(&self, _input: (), _config: &Config) -> Subscription<PendingUpgradesMessage> {
+        let indicator_liveness = self.liveness_among(self.child_keys(), &self.state);
         match self.state.liveness() {
             Liveness::Closed if indicator_liveness == Liveness::Closed => Subscription::none(),
             Liveness::Closed | Liveness::Open | Liveness::Shown => self
@@ -252,6 +252,23 @@ impl PendingUpgradesGroup {
                     source_subscription(FirmwareUpgradesSource { system_bus })
                 })
                 .map(PendingUpgradesMessage::Firmware),
+        }
+    }
+}
+
+impl From<KeyedGroupMessage<ServicesGroupKey, PendingUpgradesMessage>> for ServicesMenuMessage {
+    fn from(keyed: KeyedGroupMessage<ServicesGroupKey, PendingUpgradesMessage>) -> Self {
+        ServicesMenuMessage::PendingUpgrades(keyed.message)
+    }
+}
+
+impl TryFrom<ServicesMenuMessage> for PendingUpgradesMessage {
+    type Error = ServicesMenuMessage;
+
+    fn try_from(message: ServicesMenuMessage) -> Result<Self, ServicesMenuMessage> {
+        match message {
+            ServicesMenuMessage::PendingUpgrades(message) => Ok(message),
+            other => Err(other),
         }
     }
 }

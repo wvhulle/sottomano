@@ -1,17 +1,15 @@
 use std::{
+    collections::BTreeMap,
     fmt::{self, Display, Formatter},
     ops::Index,
 };
 
-use corredo::{
-    popovers::{MenuItem, MenuRowLayout},
-    theming::text_color,
-};
-use iced::{Element, Subscription};
+use corredo::theming::text_color;
+use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    BusLink, CardOffer, ChildNodes, DrawPlacement, GroupHeadline, GroupState, HeadlineValue,
-    IndicatorNode, KeyedChildEvent, Liveness, NodeAction, NodeGestures, NodeStateMessage,
-    panel_node::PanelNode,
+    BusLink, CardOffer, DrawPlacement, GroupHeadline, GroupNode, GroupState, HeadlineValue,
+    IndicatorNode, KeyedChildEvent, KeyedGroupMessage, Liveness, NodeAction, NodeGestures,
+    NodeStateMessage, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -20,8 +18,9 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::latest_source_value::LatestSourceValue,
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
     indicator_keys::message_bus_indicators::MessageBusKey,
+    menu_handles::menu_group_keys::ServicesGroupKey,
     shell_theme::themed_text::panel_text,
 };
 use sottomano_system_readings::{
@@ -43,6 +42,7 @@ use self::{
     bus_connection::{BusConnection, BusConnectionReading},
     bus_daemon_warnings::BusDaemonWarnings,
 };
+use crate::services_menu::{ServicesMenu, menu_routing::ServicesMenuMessage};
 
 mod bus_connection;
 mod bus_daemon_warnings;
@@ -81,7 +81,7 @@ impl MessageBusReadings {
 
 pub struct MessageBusesGroup {
     pub readings: MessageBusReadings,
-    pub indicators: ChildNodes<MessageBusesGroup>,
+    pub indicators: BTreeMap<MessageBusKey, Box<dyn IndicatorNode<MessageBusesGroup>>>,
     pub state: GroupState,
 }
 
@@ -95,22 +95,23 @@ impl Default for MessageBusesGroup {
                 session_daemon_warnings: LatestSourceValue::default(),
                 system_daemon_warnings: LatestSourceValue::default(),
             },
-            indicators: ChildNodes::default()
-                .quiet(
-                    &state,
-                    MessageBusKey::SessionBus,
-                    BusConnection::from(MessageBus::Session),
-                )
-                .quiet(
-                    &state,
-                    MessageBusKey::SystemBus,
-                    BusConnection::from(MessageBus::System),
-                )
-                .quiet(
-                    &state,
-                    MessageBusKey::DaemonWarnings,
-                    BusDaemonWarnings::default(),
-                ),
+            indicators: {
+                let indicators: [(MessageBusKey, Box<dyn IndicatorNode<MessageBusesGroup>>); 3] = [
+                    (
+                        MessageBusKey::SessionBus,
+                        Box::new(BusConnection::from(MessageBus::Session)),
+                    ),
+                    (
+                        MessageBusKey::SystemBus,
+                        Box::new(BusConnection::from(MessageBus::System)),
+                    ),
+                    (
+                        MessageBusKey::DaemonWarnings,
+                        Box::new(BusDaemonWarnings::default()),
+                    ),
+                ];
+                BTreeMap::from(indicators)
+            },
             state,
         }
     }
@@ -132,7 +133,7 @@ impl Index<MessageBusKey> for MessageBusesGroup {
     type Output = dyn IndicatorNode<MessageBusesGroup>;
 
     fn index(&self, key: MessageBusKey) -> &Self::Output {
-        &self.indicators[key]
+        self.indicators[&key].as_ref()
     }
 }
 
@@ -144,7 +145,7 @@ impl PanelNode for MessageBusesGroup {
     type Message = MessageBusesMessage;
 
     fn child_keys(&self) -> impl Iterator<Item = MessageBusKey> {
-        self.indicators.entries.keys().copied()
+        self.indicators.keys().copied()
     }
 }
 
@@ -185,57 +186,50 @@ impl MessageBusesGroup {
             }
         }
     }
+}
 
-    #[must_use]
-    pub fn rows_view<'node>(
+impl GroupNode for MessageBusesGroup {
+    type Parent = ServicesMenu;
+
+    fn group_state(&self) -> &GroupState {
+        &self.state
+    }
+
+    fn child_input(&self, (): ()) -> &MessageBusReadings {
+        &self.readings
+    }
+
+    fn headline<'node>(
         &'node self,
+        _input: (),
+        config: &'node Config,
+        _clock: Clock,
+        _placement: DrawPlacement,
+    ) -> GroupHeadline<'node, Self::Message> {
+        GroupHeadline {
+            title: self.to_string(),
+            icon: IconGlyph::from(Phosphor::PlugsConnected(Weight::Regular))
+                .view(config.theme.font.icon_size_px, text_color),
+            value: HeadlineValue::Shown(
+                panel_text(&config.theme.font, self.headline_text()).into(),
+            ),
+            gestures: NodeGestures::default(),
+        }
+    }
+
+    fn headline_card<'node>(
+        &'node self,
+        input: (),
         config: &'node Config,
         clock: Clock,
-        layout: MenuRowLayout,
-    ) -> Vec<MenuItem<'node, MessageBusesMessage>> {
-        self.indicators
-            .menu_rows(&self.readings, &self.state, config, clock, layout)
+    ) -> CardOffer {
+        self[MessageBusKey::SessionBus].hover_card(self.child_input(input), config, clock)
     }
 
-    #[must_use]
-    pub fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        placement: DrawPlacement,
-    ) -> Element<'node, MessageBusesMessage> {
-        self.indicators.group_view(
-            GroupHeadline {
-                title: self.to_string(),
-                icon: IconGlyph::from(Phosphor::PlugsConnected(Weight::Regular))
-                    .view(config.theme.font.icon_size_px, text_color),
-                value: HeadlineValue::Shown(
-                    panel_text(&config.theme.font, self.headline_text()).into(),
-                ),
-                gestures: NodeGestures::default(),
-            },
-            &self.readings,
-            &self.state,
-            config,
-            clock,
-            placement,
-        )
-    }
-
-    #[must_use]
-    pub fn card(&self, row: &NodeName, config: &Config, clock: Clock) -> CardOffer {
-        let headline = NodeName::fixed(MessageBusKey::SessionBus.title());
-        self.indicators.named_card(
-            self.state.headline_row(row, &headline),
-            &self.readings,
-            config,
-            clock,
-        )
-    }
-
-    pub fn update(
+    fn update(
         &mut self,
         message: MessageBusesMessage,
+        _input: (),
         config: &Config,
         clock: Clock,
     ) -> NodeAction<MessageBusesMessage> {
@@ -252,22 +246,26 @@ impl MessageBusesGroup {
                     .receive(delivery, clock);
                 NodeAction::None
             }
-            MessageBusesMessage::Indicator(KeyedChildEvent { key, event }) => self
-                .indicators
-                .update(key, event, &self.readings, &self.state, config, clock),
+            MessageBusesMessage::Indicator(KeyedChildEvent { key, event }) => {
+                Self::update_indicator(
+                    &mut self.indicators,
+                    KeyedChildEvent { key, event },
+                    &self.readings,
+                    &self.state,
+                    config,
+                    clock,
+                )
+            }
             MessageBusesMessage::State(message) => {
                 self.readings.session_bus.adopt(&message);
                 self.readings.system_bus.adopt(&message);
-                self.indicators.state_changed(message, &mut self.state)
+                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
             }
         }
     }
 
-    pub fn subscription(&self) -> Subscription<MessageBusesMessage> {
-        match self
-            .indicators
-            .liveness_among([MessageBusKey::DaemonWarnings], &self.state)
-        {
+    fn subscription(&self, _input: (), _config: &Config) -> Subscription<MessageBusesMessage> {
+        match self.liveness_among([MessageBusKey::DaemonWarnings], &self.state) {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Shown => Subscription::batch([
                 self.readings.session_bus.subscription(|session_bus| {
@@ -285,6 +283,23 @@ impl MessageBusesGroup {
                     .map(MessageBusesMessage::SystemDaemonWarnings)
                 }),
             ]),
+        }
+    }
+}
+
+impl From<KeyedGroupMessage<ServicesGroupKey, MessageBusesMessage>> for ServicesMenuMessage {
+    fn from(keyed: KeyedGroupMessage<ServicesGroupKey, MessageBusesMessage>) -> Self {
+        ServicesMenuMessage::MessageBuses(keyed.message)
+    }
+}
+
+impl TryFrom<ServicesMenuMessage> for MessageBusesMessage {
+    type Error = ServicesMenuMessage;
+
+    fn try_from(message: ServicesMenuMessage) -> Result<Self, ServicesMenuMessage> {
+        match message {
+            ServicesMenuMessage::MessageBuses(message) => Ok(message),
+            other => Err(other),
         }
     }
 }

@@ -2,7 +2,7 @@ use std::{path::Path, time::SystemTime};
 
 use protection_status_proxy::{DetectedFile, OpenDetection, SignatureName};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    AlertRecovery, NodeAction, NodeAlerts, Presence,
+    AlertRecovery, GroupNode, NodeAction, NodeAlerts, Presence,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock, indicator_keys::protection_indicators::ProtectionIndicatorKey,
@@ -15,18 +15,22 @@ use sottomano_toml_config::{Config, severity::Severity};
 
 use super::{ClamavProtectionGroup, ClamavProtectionMessage, protection_feeds::ProtectionDelivery};
 
+fn first_alerts(
+    action: NodeAction<ClamavProtectionMessage>,
+) -> Vec<NodeAlerts<ClamavProtectionMessage>> {
+    match action {
+        NodeAction::Alerts(alerts) => vec![alerts],
+        NodeAction::Batch(actions) => actions.into_iter().flat_map(first_alerts).collect(),
+        _ => Vec::new(),
+    }
+}
+
 fn reported_alerts(
     action: NodeAction<ClamavProtectionMessage>,
 ) -> NodeAlerts<ClamavProtectionMessage> {
-    let NodeAction::Batch(actions) = action else {
-        panic!("a detections delivery batches its toasts with the recovery expiry");
-    };
-    actions
+    first_alerts(action)
         .into_iter()
-        .find_map(|action| match action {
-            NodeAction::Alerts(alerts) => Some(alerts),
-            _ => None,
-        })
+        .next()
         .expect("a detections delivery always reports the row's toasts")
 }
 
@@ -54,17 +58,19 @@ fn a_detection_toasts_until_it_is_resolved() {
     let config = Config::default();
     let clock = Clock::real();
     let deliver = |protection_group: &mut ClamavProtectionGroup, detections| {
-        protection_group.update(
+        GroupNode::update(
+            protection_group,
             ClamavProtectionMessage::Delivered(ProtectionDelivery::Detections(Ok(
                 OpenDetections { detections },
             ))),
+            (),
             &config,
             clock,
         )
     };
     let _healthy_start = deliver(&mut protection_group, Vec::new());
     assert_eq!(
-        protection_group.indicators[ProtectionIndicatorKey::UnresolvedDetections]
+        protection_group[ProtectionIndicatorKey::UnresolvedDetections]
             .state()
             .indicator()
             .recovery,
@@ -79,7 +85,7 @@ fn a_detection_toasts_until_it_is_resolved() {
         }],
     );
     assert_eq!(
-        protection_group.indicators[ProtectionIndicatorKey::UnresolvedDetections]
+        protection_group[ProtectionIndicatorKey::UnresolvedDetections]
             .state()
             .indicator()
             .recovery,
@@ -95,7 +101,7 @@ fn a_detection_toasts_until_it_is_resolved() {
     let resolved = deliver(&mut protection_group, Vec::new());
     assert!(reported_alerts(resolved).toasts.ongoing_toasts.is_empty());
     assert_eq!(
-        protection_group.indicators[ProtectionIndicatorKey::UnresolvedDetections]
+        protection_group[ProtectionIndicatorKey::UnresolvedDetections]
             .state()
             .indicator()
             .recovery,

@@ -1,3 +1,15 @@
+use std::{
+    collections::BTreeMap,
+    fmt::{self, Display, Formatter},
+    ops::Index,
+};
+
+use sottomano_panel_nodes::group_indicators::node_tree::{MenuGroup, panel_node::PanelNode};
+use sottomano_surfaces::menu_handles::{
+    group_menu_topic::GroupMenuTopic, menu_group_keys::ServicesGroupKey,
+};
+
+use self::menu_routing::ServicesMenuMessage;
 pub mod ci_runs_group;
 pub mod clamav_protection_group;
 pub mod claude_usage_group;
@@ -28,17 +40,7 @@ use self::{
 };
 
 pub struct ServicesMenu {
-    pub llama_server: LlamaServerGroup,
-    pub ci_runs: CiRunsGroup,
-    pub claude_usage: ClaudeUsageGroup,
-    pub copilot_usage: CopilotUsageGroup,
-    pub openrouter_credit: OpenRouterCreditGroup,
-    pub systemd_manager: SystemdManagerGroup,
-    pub system_journal: JournalScopeGroup,
-    pub user_journal: JournalScopeGroup,
-    pub clamav_protection: ClamavProtectionGroup,
-    pub pending_upgrades: PendingUpgradesGroup,
-    pub message_buses: MessageBusesGroup,
+    pub groups: BTreeMap<ServicesGroupKey, Box<dyn MenuGroup<ServicesMenu>>>,
 }
 
 impl ServicesMenu {
@@ -48,18 +50,77 @@ impl ServicesMenu {
         gh_auth_token: StoredSecret,
         openrouter_management: StoredSecret,
     ) -> Self {
+        let groups: [(ServicesGroupKey, Box<dyn MenuGroup<ServicesMenu>>); 11] = [
+            (
+                ServicesGroupKey::LlamaServer,
+                Box::new(LlamaServerGroup::default()),
+            ),
+            (ServicesGroupKey::CiRuns, Box::new(CiRunsGroup::default())),
+            (
+                ServicesGroupKey::ClaudeUsage,
+                Box::new(ClaudeUsageGroup::from(claude_code_oauth)),
+            ),
+            (
+                ServicesGroupKey::CopilotUsage,
+                Box::new(CopilotUsageGroup::from(gh_auth_token)),
+            ),
+            (
+                ServicesGroupKey::OpenRouterCredit,
+                Box::new(OpenRouterCreditGroup::from(openrouter_management)),
+            ),
+            (
+                ServicesGroupKey::SystemdManager,
+                Box::new(SystemdManagerGroup::default()),
+            ),
+            (
+                ServicesGroupKey::SystemJournal,
+                Box::new(JournalScopeGroup::from(SystemdUnitScope::SystemWide)),
+            ),
+            (
+                ServicesGroupKey::UserJournal,
+                Box::new(JournalScopeGroup::from(SystemdUnitScope::UserSession)),
+            ),
+            (
+                ServicesGroupKey::ClamavProtection,
+                Box::new(ClamavProtectionGroup::default()),
+            ),
+            (
+                ServicesGroupKey::PendingUpgrades,
+                Box::new(PendingUpgradesGroup::default()),
+            ),
+            (
+                ServicesGroupKey::MessageBuses,
+                Box::new(MessageBusesGroup::default()),
+            ),
+        ];
         Self {
-            llama_server: LlamaServerGroup::default(),
-            ci_runs: CiRunsGroup::default(),
-            claude_usage: ClaudeUsageGroup::from(claude_code_oauth),
-            copilot_usage: CopilotUsageGroup::from(gh_auth_token),
-            openrouter_credit: OpenRouterCreditGroup::from(openrouter_management),
-            systemd_manager: SystemdManagerGroup::default(),
-            system_journal: JournalScopeGroup::from(SystemdUnitScope::SystemWide),
-            user_journal: JournalScopeGroup::from(SystemdUnitScope::UserSession),
-            clamav_protection: ClamavProtectionGroup::default(),
-            pending_upgrades: PendingUpgradesGroup::default(),
-            message_buses: MessageBusesGroup::default(),
+            groups: BTreeMap::from(groups),
         }
+    }
+}
+
+impl Index<ServicesGroupKey> for ServicesMenu {
+    type Output = dyn MenuGroup<ServicesMenu>;
+
+    fn index(&self, key: ServicesGroupKey) -> &Self::Output {
+        self.groups[&key].as_ref()
+    }
+}
+
+impl Display for ServicesMenu {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(GroupMenuTopic::Services.title())
+    }
+}
+
+impl PanelNode for ServicesMenu {
+    type ChildKey = ServicesGroupKey;
+    type Child = dyn MenuGroup<ServicesMenu>;
+    type ChildMessage = ServicesMenuMessage;
+    type ChildInput<'parent> = ();
+    type Message = ServicesMenuMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = ServicesGroupKey> {
+        self.groups.keys().copied()
     }
 }

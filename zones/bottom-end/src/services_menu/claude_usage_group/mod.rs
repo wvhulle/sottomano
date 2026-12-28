@@ -1,16 +1,15 @@
 use std::{
+    collections::BTreeMap,
     fmt::{self, Display, Formatter},
     ops::Index,
 };
 
-use corredo::{
-    popovers::{MenuItem, MenuRowLayout},
-    theming::text_color,
-};
-use iced::{Element, Subscription};
+use corredo::theming::text_color;
+use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    BusLink, CardOffer, ChildNodes, DrawPlacement, GroupHeadline, GroupState, IndicatorNode,
-    KeyedChildEvent, Liveness, NodeAction, NodeGestures, NodeStateMessage, panel_node::PanelNode,
+    BusLink, CardOffer, DrawPlacement, GroupHeadline, GroupNode, GroupState, IndicatorNode,
+    KeyedChildEvent, KeyedGroupMessage, Liveness, NodeAction, NodeGestures, NodeStateMessage,
+    panel_node::PanelNode, toasting_indicator,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -19,8 +18,9 @@ use sottomano_surfaces::{
         hover_card_body::{Section, SectionBody, shown_hover_card::AlertWatch},
         latest_source_value::LatestSourceValue,
     },
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
     indicator_keys::claude_usage_indicators::ClaudeUsageKey,
+    menu_handles::menu_group_keys::ServicesGroupKey,
 };
 use sottomano_system_readings::{
     Source,
@@ -40,6 +40,8 @@ use self::{
     enterprise_spend::EnterpriseSpend, usage_windows::UsageWindows,
 };
 use crate::services_menu::{
+    ServicesMenu,
+    menu_routing::ServicesMenuMessage,
     model_spend_ranking_table::{ModelSpendRanking, RankedSpan},
     most_used_model::{MostUsedModel, MostUsedSpend},
 };
@@ -83,7 +85,7 @@ pub struct ClaudeUsageGroup {
     pub models: LatestSourceValue<ClaudeCcusageModelsSource>,
     pub credentials: StoredSecret,
     pub system_bus: BusLink<SystemBus>,
-    pub indicators: ChildNodes<ClaudeUsageGroup>,
+    pub indicators: BTreeMap<ClaudeUsageKey, Box<dyn IndicatorNode<ClaudeUsageGroup>>>,
     pub state: GroupState,
 }
 
@@ -125,48 +127,46 @@ impl From<StoredSecret> for ClaudeUsageGroup {
         Self {
             models: LatestSourceValue::default(),
             system_bus: BusLink::Connecting,
-            indicators: ChildNodes::default()
-                .toasting(
-                    &state,
-                    ClaudeUsageKey::UsageWindows,
-                    AlertWatch::Unwatched,
-                    UsageWindows::from(&credentials),
-                )
-                .toasting(
-                    &state,
-                    ClaudeUsageKey::EnterpriseSpend,
-                    AlertWatch::Unwatched,
-                    EnterpriseSpend::from(&credentials),
-                )
-                .toasting(
-                    &state,
-                    ClaudeUsageKey::CcusagePeriods,
-                    AlertWatch::Unwatched,
-                    CcusagePeriods::default(),
-                )
-                .quiet(
-                    &state,
-                    ClaudeUsageKey::CcusageBlock,
-                    CcusageBlock::default(),
-                )
-                .quiet(
-                    &state,
-                    ClaudeUsageKey::MostUsedModel,
-                    MostUsedModel::<ClaudeUsageGroup, 3>::new(
-                        ClaudeCcusageModelsSource::NAME,
-                        model_ranking,
-                        ranking_section,
+            indicators: {
+                let indicators: [(ClaudeUsageKey, Box<dyn IndicatorNode<ClaudeUsageGroup>>); 6] = [
+                    (
+                        ClaudeUsageKey::UsageWindows,
+                        toasting_indicator(AlertWatch::Unwatched, UsageWindows::from(&credentials)),
                     ),
-                )
-                .quiet(
-                    &state,
-                    ClaudeUsageKey::MostUsedSpend,
-                    MostUsedSpend::<ClaudeUsageGroup, 3>::new(
-                        ClaudeCcusageModelsSource::NAME,
-                        billed_model_ranking,
-                        ranking_section,
+                    (
+                        ClaudeUsageKey::EnterpriseSpend,
+                        toasting_indicator(
+                            AlertWatch::Unwatched,
+                            EnterpriseSpend::from(&credentials),
+                        ),
                     ),
-                ),
+                    (
+                        ClaudeUsageKey::CcusagePeriods,
+                        toasting_indicator(AlertWatch::Unwatched, CcusagePeriods::default()),
+                    ),
+                    (
+                        ClaudeUsageKey::CcusageBlock,
+                        Box::new(CcusageBlock::default()),
+                    ),
+                    (
+                        ClaudeUsageKey::MostUsedModel,
+                        Box::new(MostUsedModel::<ClaudeUsageGroup, 3>::new(
+                            ClaudeCcusageModelsSource::NAME,
+                            model_ranking,
+                            ranking_section,
+                        )),
+                    ),
+                    (
+                        ClaudeUsageKey::MostUsedSpend,
+                        Box::new(MostUsedSpend::<ClaudeUsageGroup, 3>::new(
+                            ClaudeCcusageModelsSource::NAME,
+                            billed_model_ranking,
+                            ranking_section,
+                        )),
+                    ),
+                ];
+                BTreeMap::from(indicators)
+            },
             credentials,
             state,
         }
@@ -189,7 +189,7 @@ impl Index<ClaudeUsageKey> for ClaudeUsageGroup {
     type Output = dyn IndicatorNode<ClaudeUsageGroup>;
 
     fn index(&self, key: ClaudeUsageKey) -> &Self::Output {
-        &self.indicators[key]
+        self.indicators[&key].as_ref()
     }
 }
 
@@ -201,7 +201,7 @@ impl PanelNode for ClaudeUsageGroup {
     type Message = ClaudeUsageMessage;
 
     fn child_keys(&self) -> impl Iterator<Item = ClaudeUsageKey> {
-        self.indicators.entries.keys().copied()
+        self.indicators.keys().copied()
     }
 }
 
@@ -211,8 +211,14 @@ impl Display for ClaudeUsageGroup {
     }
 }
 
-impl ClaudeUsageGroup {
-    const fn input(&self) -> ClaudeUsageInput<'_> {
+impl GroupNode for ClaudeUsageGroup {
+    type Parent = ServicesMenu;
+
+    fn group_state(&self) -> &GroupState {
+        &self.state
+    }
+
+    fn child_input(&self, (): ()) -> ClaudeUsageInput<'_> {
         ClaudeUsageInput {
             models: &self.models,
             credentials: &self.credentials,
@@ -221,59 +227,40 @@ impl ClaudeUsageGroup {
         }
     }
 
-    #[must_use]
-    pub fn rows_view<'node>(
+    fn headline<'node>(
         &'node self,
+        input: (),
         config: &'node Config,
         clock: Clock,
-        layout: MenuRowLayout,
-    ) -> Vec<MenuItem<'node, ClaudeUsageMessage>> {
-        self.indicators
-            .menu_rows(self.input(), &self.state, config, clock, layout)
+        _placement: DrawPlacement,
+    ) -> GroupHeadline<'node, Self::Message> {
+        GroupHeadline {
+            title: self.to_string(),
+            icon: IconGlyph::from(SimpleIcon::Claude)
+                .view(config.theme.font.icon_size_px, text_color),
+            value: self[ClaudeUsageKey::UsageWindows].headline_value(
+                ClaudeUsageKey::UsageWindows,
+                self.child_input(input),
+                config,
+                clock,
+            ),
+            gestures: NodeGestures::default(),
+        }
     }
 
-    #[must_use]
-    pub fn view<'node>(
+    fn headline_card<'node>(
         &'node self,
+        input: (),
         config: &'node Config,
         clock: Clock,
-        placement: DrawPlacement,
-    ) -> Element<'node, ClaudeUsageMessage> {
-        self.indicators.group_view(
-            GroupHeadline {
-                title: self.to_string(),
-                icon: IconGlyph::from(SimpleIcon::Claude)
-                    .view(config.theme.font.icon_size_px, text_color),
-                value: self.indicators.value(
-                    ClaudeUsageKey::UsageWindows,
-                    self.input(),
-                    config,
-                    clock,
-                ),
-                gestures: NodeGestures::default(),
-            },
-            self.input(),
-            &self.state,
-            config,
-            clock,
-            placement,
-        )
+    ) -> CardOffer {
+        self[ClaudeUsageKey::UsageWindows].hover_card(self.child_input(input), config, clock)
     }
 
-    #[must_use]
-    pub fn card(&self, row: &NodeName, config: &Config, clock: Clock) -> CardOffer {
-        let headline = NodeName::fixed(ClaudeUsageKey::UsageWindows.title());
-        self.indicators.named_card(
-            self.state.headline_row(row, &headline),
-            self.input(),
-            config,
-            clock,
-        )
-    }
-
-    pub fn update(
+    fn update(
         &mut self,
         message: ClaudeUsageMessage,
+        _input: (),
         config: &Config,
         clock: Clock,
     ) -> NodeAction<ClaudeUsageMessage> {
@@ -283,9 +270,9 @@ impl ClaudeUsageGroup {
                 NodeAction::None
             }
             ClaudeUsageMessage::Indicator(KeyedChildEvent { key, event }) => {
-                self.indicators.update(
-                    key,
-                    event,
+                Self::update_indicator(
+                    &mut self.indicators,
+                    KeyedChildEvent { key, event },
                     ClaudeUsageInput {
                         models: &self.models,
                         credentials: &self.credentials,
@@ -299,13 +286,13 @@ impl ClaudeUsageGroup {
             }
             ClaudeUsageMessage::State(message) => {
                 self.system_bus.adopt(&message);
-                self.indicators.state_changed(message, &mut self.state)
+                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
             }
         }
     }
 
-    pub fn subscription(&self, config: &Config) -> Subscription<ClaudeUsageMessage> {
-        let shared_readings = match self.indicators.liveness_among(
+    fn subscription(&self, input: (), config: &Config) -> Subscription<ClaudeUsageMessage> {
+        let shared_readings = match self.liveness_among(
             [ClaudeUsageKey::MostUsedModel, ClaudeUsageKey::MostUsedSpend],
             &self.state,
         ) {
@@ -317,8 +304,24 @@ impl ClaudeUsageGroup {
         };
         Subscription::batch([
             shared_readings,
-            self.indicators
-                .subscription(self.input(), &self.state, config),
+            self.indicator_subscriptions(self.child_input(input), &self.state, config),
         ])
+    }
+}
+
+impl From<KeyedGroupMessage<ServicesGroupKey, ClaudeUsageMessage>> for ServicesMenuMessage {
+    fn from(keyed: KeyedGroupMessage<ServicesGroupKey, ClaudeUsageMessage>) -> Self {
+        ServicesMenuMessage::ClaudeUsage(keyed.message)
+    }
+}
+
+impl TryFrom<ServicesMenuMessage> for ClaudeUsageMessage {
+    type Error = ServicesMenuMessage;
+
+    fn try_from(message: ServicesMenuMessage) -> Result<Self, ServicesMenuMessage> {
+        match message {
+            ServicesMenuMessage::ClaudeUsage(message) => Ok(message),
+            other => Err(other),
+        }
     }
 }

@@ -32,3 +32,18 @@ pub enum NetworkGroupKey {
     Tailnet,
     VpnTunnels,
 }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum ServicesGroupKey {
+    LlamaServer,
+    CiRuns,
+    ClaudeUsage,
+    CopilotUsage,
+    OpenRouterCredit,
+    SystemdManager,
+    SystemJournal,
+    UserJournal,
+    ClamavProtection,
+    PendingUpgrades,
+    MessageBuses,
+}

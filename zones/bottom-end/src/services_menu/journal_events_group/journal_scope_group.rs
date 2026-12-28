@@ -1,16 +1,15 @@
 use std::{
+    collections::BTreeMap,
     fmt::{self, Display, Formatter},
     ops::Index,
 };
 
-use corredo::{
-    popovers::{MenuItem, MenuRowLayout},
-    theming::text_color,
-};
-use iced::{Element, Subscription};
+use corredo::theming::text_color;
+use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardOffer, ChildNodes, DrawPlacement, GroupHeadline, GroupState, HeadlineValue, IndicatorNode,
-    KeyedChildEvent, NodeAction, NodeGestures, NodeStateMessage, panel_node::PanelNode,
+    DrawPlacement, GroupHeadline, GroupNode, GroupState, HeadlineValue, IndicatorNode,
+    KeyedChildEvent, KeyedGroupMessage, NodeAction, NodeGestures, NodeStateMessage,
+    panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -18,8 +17,9 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
     indicator_keys::journal_indicators::JournalIndicatorKey,
+    menu_handles::menu_group_keys::ServicesGroupKey,
 };
 use sottomano_system_readings::{
     Source,
@@ -37,6 +37,7 @@ use super::{
     coredump_log::CoredumpLog, kernel_log::KernelLog, oom_kill_log::OomKillLog,
     service_errors::ServiceErrorLog,
 };
+use crate::services_menu::{ServicesMenu, menu_routing::ServicesMenuMessage};
 
 #[derive(Debug, Clone)]
 pub enum JournalIndicatorMessage {
@@ -59,7 +60,7 @@ pub enum JournalScopeMessage {
 
 pub struct JournalScopeGroup {
     pub unit_scope: SystemdUnitScope,
-    pub indicators: ChildNodes<JournalScopeGroup>,
+    pub indicators: BTreeMap<JournalIndicatorKey, Box<dyn IndicatorNode<JournalScopeGroup>>>,
     pub state: GroupState,
 }
 
@@ -70,28 +71,34 @@ impl From<SystemdUnitScope> for JournalScopeGroup {
             SystemdUnitScope::UserSession => IndicatorGroupFamily::UserJournal,
         };
         let state = GroupState::from(IndicatorGroupKey::sole(family));
-        let unit_logs = ChildNodes::default()
-            .quiet(
-                &state,
+        let unit_logs: [(
+            JournalIndicatorKey,
+            Box<dyn IndicatorNode<JournalScopeGroup>>,
+        ); 3] = [
+            (
                 JournalIndicatorKey::ServiceErrors,
-                ServiceErrorLog::from(unit_scope),
-            )
-            .quiet(
-                &state,
+                Box::new(ServiceErrorLog::from(unit_scope)),
+            ),
+            (
                 JournalIndicatorKey::Coredumps,
-                CoredumpLog::from(unit_scope),
-            )
-            .quiet(
-                &state,
+                Box::new(CoredumpLog::from(unit_scope)),
+            ),
+            (
                 JournalIndicatorKey::OomKills,
-                OomKillLog::from(unit_scope),
-            );
-        let indicators = match unit_scope {
-            SystemdUnitScope::SystemWide => {
-                unit_logs.quiet(&state, JournalIndicatorKey::KernelLog, KernelLog::default())
-            }
-            SystemdUnitScope::UserSession => unit_logs,
+                Box::new(OomKillLog::from(unit_scope)),
+            ),
+        ];
+        let kernel_log: Vec<(
+            JournalIndicatorKey,
+            Box<dyn IndicatorNode<JournalScopeGroup>>,
+        )> = match unit_scope {
+            SystemdUnitScope::SystemWide => vec![(
+                JournalIndicatorKey::KernelLog,
+                Box::new(KernelLog::default()),
+            )],
+            SystemdUnitScope::UserSession => Vec::new(),
         };
+        let indicators = unit_logs.into_iter().chain(kernel_log).collect();
         Self {
             unit_scope,
             indicators,
@@ -116,7 +123,7 @@ impl Index<JournalIndicatorKey> for JournalScopeGroup {
     type Output = dyn IndicatorNode<JournalScopeGroup>;
 
     fn index(&self, key: JournalIndicatorKey) -> &Self::Output {
-        &self.indicators[key]
+        self.indicators[&key].as_ref()
     }
 }
 
@@ -128,7 +135,7 @@ impl PanelNode for JournalScopeGroup {
     type Message = JournalScopeMessage;
 
     fn child_keys(&self) -> impl Iterator<Item = JournalIndicatorKey> {
-        self.indicators.entries.keys().copied()
+        self.indicators.keys().copied()
     }
 }
 
@@ -138,66 +145,81 @@ impl Display for JournalScopeGroup {
     }
 }
 
-impl JournalScopeGroup {
-    #[must_use]
-    pub fn rows_view<'node>(
+impl GroupNode for JournalScopeGroup {
+    type Parent = ServicesMenu;
+
+    fn group_state(&self) -> &GroupState {
+        &self.state
+    }
+
+    fn child_input(&self, (): ()) {}
+
+    fn headline<'node>(
         &'node self,
+        _input: (),
         config: &'node Config,
-        clock: Clock,
-        layout: MenuRowLayout,
-    ) -> Vec<MenuItem<'node, JournalScopeMessage>> {
-        self.indicators
-            .menu_rows((), &self.state, config, clock, layout)
+        _clock: Clock,
+        _placement: DrawPlacement,
+    ) -> GroupHeadline<'node, Self::Message> {
+        GroupHeadline {
+            title: self.to_string(),
+            icon: IconGlyph::from(match self.unit_scope {
+                SystemdUnitScope::SystemWide => Phosphor::Scroll(Weight::Regular),
+                SystemdUnitScope::UserSession => Phosphor::UserList(Weight::Regular),
+            })
+            .view(config.theme.font.icon_size_px, text_color),
+            value: HeadlineValue::Absent,
+            gestures: NodeGestures::default(),
+        }
     }
 
-    #[must_use]
-    pub fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        placement: DrawPlacement,
-    ) -> Element<'node, JournalScopeMessage> {
-        self.indicators.group_view(
-            GroupHeadline {
-                title: self.to_string(),
-                icon: IconGlyph::from(match self.unit_scope {
-                    SystemdUnitScope::SystemWide => Phosphor::Scroll(Weight::Regular),
-                    SystemdUnitScope::UserSession => Phosphor::UserList(Weight::Regular),
-                })
-                .view(config.theme.font.icon_size_px, text_color),
-                value: HeadlineValue::Absent,
-                gestures: NodeGestures::default(),
-            },
-            (),
-            &self.state,
-            config,
-            clock,
-            placement,
-        )
-    }
-
-    #[must_use]
-    pub fn card(&self, row: &NodeName, config: &Config, clock: Clock) -> CardOffer {
-        self.indicators.named_card(row, (), config, clock)
-    }
-
-    pub fn update(
+    fn update(
         &mut self,
         message: JournalScopeMessage,
+        _input: (),
         config: &Config,
         clock: Clock,
     ) -> NodeAction<JournalScopeMessage> {
         match message {
-            JournalScopeMessage::Indicator(KeyedChildEvent { key, event }) => self
-                .indicators
-                .update(key, event, (), &self.state, config, clock),
+            JournalScopeMessage::Indicator(KeyedChildEvent { key, event }) => {
+                Self::update_indicator(
+                    &mut self.indicators,
+                    KeyedChildEvent { key, event },
+                    (),
+                    &self.state,
+                    config,
+                    clock,
+                )
+            }
             JournalScopeMessage::State(message) => {
-                self.indicators.state_changed(message, &mut self.state)
+                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
             }
         }
     }
 
-    pub fn subscription(&self, config: &Config) -> Subscription<JournalScopeMessage> {
-        self.indicators.subscription((), &self.state, config)
+    fn subscription(&self, _input: (), config: &Config) -> Subscription<JournalScopeMessage> {
+        self.indicator_subscriptions((), &self.state, config)
+    }
+}
+
+impl From<KeyedGroupMessage<ServicesGroupKey, JournalScopeMessage>> for ServicesMenuMessage {
+    fn from(keyed: KeyedGroupMessage<ServicesGroupKey, JournalScopeMessage>) -> Self {
+        match keyed.key {
+            ServicesGroupKey::SystemJournal => ServicesMenuMessage::SystemJournal(keyed.message),
+            ServicesGroupKey::UserJournal => ServicesMenuMessage::UserJournal(keyed.message),
+            _ => unreachable!("another group cannot send this group's messages"),
+        }
+    }
+}
+
+impl TryFrom<ServicesMenuMessage> for JournalScopeMessage {
+    type Error = ServicesMenuMessage;
+
+    fn try_from(message: ServicesMenuMessage) -> Result<Self, ServicesMenuMessage> {
+        match message {
+            ServicesMenuMessage::SystemJournal(message)
+            | ServicesMenuMessage::UserJournal(message) => Ok(message),
+            other => Err(other),
+        }
     }
 }
