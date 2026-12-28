@@ -800,6 +800,7 @@ impl GroupState {
         self.row_key(&NodeName::Named(child_key.to_string().into()))
     }
 
+    #[must_use]
     pub fn row_key(&self, name: &NodeName) -> IndicatorKey {
         IndicatorKey {
             group: self.key.clone(),

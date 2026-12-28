@@ -1,4 +1,5 @@
 use std::{
+    collections::BTreeMap,
     fmt::{self, Display, Formatter},
     ops::Index,
 };
@@ -6,9 +7,9 @@ use std::{
 use corredo::theming::text_color;
 use iced::{Element, Subscription, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    ChildEvent, ChildNodes, GroupHeadline, GroupNode, GroupState, HeadlineValue, IndicatorNode,
+    ChildEvent, GroupHeadline, GroupNode, GroupState, HeadlineValue, IndicatorNode,
     KeyedChildEvent, Liveness, NodeAction, NodeGestures, NodeOpening, NodeStateMessage,
-    panel_node::PanelNode,
+    panel_node::PanelNode, toasting_indicator,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -16,18 +17,13 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    hover_cards::{
-        hover_card_body::shown_hover_card::AlertWatch, latest_source_value::LatestSourceValue,
-    },
+    hover_cards::hover_card_body::shown_hover_card::AlertWatch,
     indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
     indicator_keys::power_indicators::PowerIndicatorKey,
 };
-use sottomano_system_readings::{
-    battery_power_profiles::{
-        power_profiles_daemon::{ConditionsSource, ProfileStatusSource},
-        upower_battery_state::BatterySource,
-    },
-    host_machine_identity::udev_hardware_identity::HostHardwareSource,
+use sottomano_system_readings::battery_power_profiles::{
+    power_profiles_daemon::{ConditionsSource, ProfileStatusSource},
+    upower_battery_state::BatterySource,
 };
 use sottomano_toml_config::Config;
 
@@ -45,7 +41,7 @@ pub use self::{
     power_messages::{PowerIndicatorMessage, PowerMessage},
     power_readings::{PowerInput, PowerReadings},
 };
-use crate::hardware_menu::HardwareMenu;
+use crate::hardware_menu::{HardwareInput, HardwareMenu};
 
 mod battery_charge;
 mod battery_delivery;
@@ -61,32 +57,31 @@ mod sample_spacing;
 
 pub struct PowerGroup {
     pub readings: PowerReadings,
-    pub indicators: ChildNodes<PowerGroup>,
+    pub indicators: BTreeMap<PowerIndicatorKey, Box<dyn IndicatorNode<PowerGroup>>>,
     pub state: GroupState,
 }
 
 impl Default for PowerGroup {
     fn default() -> Self {
         let state = GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::Power));
-        let indicators = ChildNodes::default()
-            .toasting(
-                &state,
-                PowerIndicatorKey::PowerProfile,
-                AlertWatch::Watched,
-                PowerProfile::default(),
-            )
-            .quiet(
-                &state,
-                PowerIndicatorKey::BatteryCharge,
-                BatteryCharge::default(),
-            )
-            .quiet(&state, PowerIndicatorKey::PowerFlow, PowerFlow::default())
-            .toasting(
-                &state,
-                PowerIndicatorKey::BatteryTimeLeft,
-                AlertWatch::Watched,
-                BatteryTimeLeft::default(),
-            );
+        let indicators = {
+            let indicators: [(PowerIndicatorKey, Box<dyn IndicatorNode<PowerGroup>>); 4] = [
+                (
+                    PowerIndicatorKey::PowerProfile,
+                    toasting_indicator(AlertWatch::Watched, PowerProfile::default()),
+                ),
+                (
+                    PowerIndicatorKey::BatteryCharge,
+                    Box::new(BatteryCharge::default()),
+                ),
+                (PowerIndicatorKey::PowerFlow, Box::new(PowerFlow::default())),
+                (
+                    PowerIndicatorKey::BatteryTimeLeft,
+                    toasting_indicator(AlertWatch::Watched, BatteryTimeLeft::default()),
+                ),
+            ];
+            BTreeMap::from(indicators)
+        };
         Self {
             readings: PowerReadings::default(),
             indicators,
@@ -99,7 +94,7 @@ impl Index<PowerIndicatorKey> for PowerGroup {
     type Output = dyn IndicatorNode<PowerGroup>;
 
     fn index(&self, key: PowerIndicatorKey) -> &Self::Output {
-        &self.indicators[key]
+        self.indicators[&key].as_ref()
     }
 }
 
@@ -111,7 +106,7 @@ impl PanelNode for PowerGroup {
     type Message = PowerMessage;
 
     fn child_keys(&self) -> impl Iterator<Item = PowerIndicatorKey> {
-        self.indicators.entries.keys().copied()
+        self.indicators.keys().copied()
     }
 }
 
@@ -143,7 +138,7 @@ impl PowerGroup {
         clock: Clock,
     ) -> HeadlineValue<'node, PowerMessage> {
         match self.readings.battery.get() {
-            Some(_) => self.indicators.value(
+            Some(_) => self[PowerIndicatorKey::BatteryCharge].headline_value(
                 PowerIndicatorKey::BatteryCharge,
                 self.power_input(),
                 config,
@@ -163,16 +158,26 @@ impl PowerGroup {
             readings: &self.readings,
             group_state: &self.state,
         };
-        self.indicators
-            .reading_changed(key, input, &self.state, config, clock)
+        Self::readings_changed(
+            &mut self.indicators,
+            |changed_key| *changed_key == key,
+            input,
+            &self.state,
+            config,
+            clock,
+        )
     }
 
     fn state_changed(&mut self, message: NodeStateMessage) -> NodeAction<PowerMessage> {
         self.readings.system_bus.adopt(&message);
-        let changed = self.indicators.state_changed(message, &mut self.state);
-        let profile_opening = self
-            .indicators
-            .opening(PowerIndicatorKey::PowerProfile, &self.state);
+        let changed = Self::group_state_changed(&mut self.indicators, message, &mut self.state);
+        let profile_opening = self[PowerIndicatorKey::PowerProfile]
+            .state()
+            .indicator()
+            .opening(
+                &self.state.indicator_key(&PowerIndicatorKey::PowerProfile),
+                &self.state,
+            );
         if profile_opening == NodeOpening::Closed {
             self.readings.profile.close();
         }
@@ -183,24 +188,17 @@ impl PowerGroup {
 impl GroupNode for PowerGroup {
     type Parent = HardwareMenu;
 
-    fn children(&self) -> &ChildNodes<Self> {
-        &self.indicators
-    }
-
     fn group_state(&self) -> &GroupState {
         &self.state
     }
 
-    fn child_input<'node>(
-        &'node self,
-        _hardware: &'node LatestSourceValue<HostHardwareSource>,
-    ) -> PowerInput<'node> {
+    fn child_input<'node>(&'node self, _input: HardwareInput<'node>) -> PowerInput<'node> {
         self.power_input()
     }
 
     fn headline<'node>(
         &'node self,
-        _hardware: &'node LatestSourceValue<HostHardwareSource>,
+        _input: HardwareInput<'node>,
         config: &'node Config,
         clock: Clock,
     ) -> GroupHeadline<'node, Self::Message> {
@@ -215,7 +213,7 @@ impl GroupNode for PowerGroup {
     fn update(
         &mut self,
         message: PowerMessage,
-        _hardware: &LatestSourceValue<HostHardwareSource>,
+        _input: HardwareInput<'_>,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<PowerMessage> {
@@ -255,8 +253,14 @@ impl GroupNode for PowerGroup {
                         readings: &self.readings,
                         group_state: &self.state,
                     };
-                    self.indicators
-                        .update(key, event, input, &self.state, config, clock)
+                    Self::update_indicator(
+                        &mut self.indicators,
+                        KeyedChildEvent { key, event },
+                        input,
+                        &self.state,
+                        config,
+                        clock,
+                    )
                 }
             },
             PowerMessage::State(message) => self.state_changed(message),
@@ -265,13 +269,11 @@ impl GroupNode for PowerGroup {
 
     fn subscription(
         &self,
-        _hardware: &LatestSourceValue<HostHardwareSource>,
+        _input: HardwareInput<'_>,
         config: &Config,
     ) -> Subscription<PowerMessage> {
         let system_bus = &self.readings.system_bus;
-        let battery_readers = self
-            .indicators
-            .liveness_among(self.indicators.entries.keys().copied(), &self.state);
+        let battery_readers = self.liveness_among(self.indicators.keys().copied(), &self.state);
         let battery = if battery_readers == Liveness::Closed {
             Subscription::none()
         } else {
@@ -279,7 +281,7 @@ impl GroupNode for PowerGroup {
                 .subscription(|system_bus| source_subscription(BatterySource { system_bus }))
                 .map(PowerMessage::Battery)
         };
-        let profile_readers = self.indicators.liveness_among(
+        let profile_readers = self.liveness_among(
             [
                 PowerIndicatorKey::PowerProfile,
                 PowerIndicatorKey::PowerFlow,
@@ -305,8 +307,7 @@ impl GroupNode for PowerGroup {
         Subscription::batch([
             battery,
             profile_feeds,
-            self.indicators
-                .subscription(self.power_input(), &self.state, config),
+            self.indicator_subscriptions(self.power_input(), &self.state, config),
         ])
     }
 }

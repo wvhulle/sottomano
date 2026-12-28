@@ -1,5 +1,6 @@
 use std::iter;
 
+use sottomano_panel_nodes::group_indicators::node_tree::panel_node::PanelNode;
 use sottomano_surfaces::{
     hover_cards::latest_source_value::LatestSourceValue, indicator_group_key::NodeName,
     indicator_keys::memory_indicators::MemoryIndicatorKey,
@@ -19,7 +20,7 @@ impl MemoryBoardGroup {
         };
         let banks = matching_module_banks(&hardware.memory);
         let names = NodeName::numbered_namesakes(banks.iter().map(MatchingModuleBank::bank_title));
-        self.indicators.entries.retain(|key, _entry| match key {
+        self.indicators.retain(|key, _entry| match key {
             MemoryIndicatorKey::MemorySlot { bank_title } => {
                 names.iter().any(|name| name.to_string() == *bank_title)
             }
@@ -34,12 +35,15 @@ impl MemoryBoardGroup {
             .zip(names)
             .zip(boards)
             .for_each(|((bank, name), board)| {
-                self.indicators.renew_quiet(
+                Self::renew_indicator(
+                    &mut self.indicators,
+                    (
+                        MemoryIndicatorKey::MemorySlot {
+                            bank_title: name.to_string(),
+                        },
+                        Box::new(MemorySlot::new(name, bank, board)),
+                    ),
                     &self.state,
-                    MemoryIndicatorKey::MemorySlot {
-                        bank_title: name.to_string(),
-                    },
-                    MemorySlot::new(name, bank, board),
                 );
             });
     }
@@ -48,7 +52,7 @@ impl MemoryBoardGroup {
         let Some(temperatures) = self.module_temperatures.get() else {
             return;
         };
-        self.indicators.entries.retain(|key, _entry| match key {
+        self.indicators.retain(|key, _entry| match key {
             MemoryIndicatorKey::ModuleTemperature { bus_address } => temperatures
                 .modules
                 .iter()
@@ -56,12 +60,15 @@ impl MemoryBoardGroup {
             _ => true,
         });
         temperatures.modules.iter().for_each(|module| {
-            self.indicators.renew_quiet(
+            Self::renew_indicator(
+                &mut self.indicators,
+                (
+                    MemoryIndicatorKey::ModuleTemperature {
+                        bus_address: module.bus_address.clone(),
+                    },
+                    Box::new(ModuleTemperature::new(module.bus_address.clone())),
+                ),
                 &self.state,
-                MemoryIndicatorKey::ModuleTemperature {
-                    bus_address: module.bus_address.clone(),
-                },
-                ModuleTemperature::new(module.bus_address.clone()),
             );
         });
     }

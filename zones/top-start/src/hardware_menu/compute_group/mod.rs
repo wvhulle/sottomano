@@ -1,4 +1,5 @@
 use std::{
+    collections::BTreeMap,
     fmt::{self, Display, Formatter},
     ops::Index,
 };
@@ -6,8 +7,8 @@ use std::{
 use corredo::theming::text_color;
 use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardOffer, ChildNodes, GroupHeadline, GroupNode, GroupState, IndicatorNode, KeyedChildEvent,
-    Liveness, NodeAction, NodeGestures, panel_node::PanelNode,
+    CardOffer, GroupHeadline, GroupNode, GroupState, IndicatorNode, KeyedChildEvent, Liveness,
+    NodeAction, NodeGestures, panel_node::PanelNode, toasting_indicator,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -42,7 +43,7 @@ use self::{
     cpu_power_draw::CpuPowerDraw, cpu_process_load::CpuProcessLoad,
     cpu_temperature::CpuTemperature, x3d_cache_mode::X3dCacheMode,
 };
-use crate::hardware_menu::HardwareMenu;
+use crate::hardware_menu::{HardwareInput, HardwareMenu};
 
 mod chiplet_clock_table;
 mod chiplet_live_state;
@@ -63,49 +64,44 @@ mod x3d_cache_mode;
 impl Default for ComputeGroup {
     fn default() -> Self {
         let state = GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::Compute));
-        let indicators = ChildNodes::default()
-            .quiet(&state, ComputeIndicatorKey::CpuLoad, CpuLoad::default())
-            .quiet(
-                &state,
-                ComputeIndicatorKey::CpuProcessLoad,
-                CpuProcessLoad::default(),
-            )
-            .quiet(
-                &state,
-                ComputeIndicatorKey::CpuChipletLoad,
-                CpuChipletLoad::default(),
-            )
-            .quiet(
-                &state,
-                ComputeIndicatorKey::CpuFrequency,
-                CpuFrequency::default(),
-            )
-            .quiet(
-                &state,
-                ComputeIndicatorKey::CpuClockLimits,
-                CpuClockLimits::default(),
-            )
-            .toasting(
-                &state,
-                ComputeIndicatorKey::CpuTemperature,
-                AlertWatch::Watched,
-                CpuTemperature::default(),
-            )
-            .quiet(
-                &state,
-                ComputeIndicatorKey::CpuPowerDraw,
-                CpuPowerDraw::default(),
-            )
-            .quiet(
-                &state,
-                ComputeIndicatorKey::CpuIdentity,
-                CpuIdentity::default(),
-            )
-            .quiet(
-                &state,
-                ComputeIndicatorKey::X3dCacheMode,
-                X3dCacheMode::default(),
-            );
+        let indicators = {
+            let indicators: [(ComputeIndicatorKey, Box<dyn IndicatorNode<ComputeGroup>>); 9] = [
+                (ComputeIndicatorKey::CpuLoad, Box::new(CpuLoad::default())),
+                (
+                    ComputeIndicatorKey::CpuProcessLoad,
+                    Box::new(CpuProcessLoad::default()),
+                ),
+                (
+                    ComputeIndicatorKey::CpuChipletLoad,
+                    Box::new(CpuChipletLoad::default()),
+                ),
+                (
+                    ComputeIndicatorKey::CpuFrequency,
+                    Box::new(CpuFrequency::default()),
+                ),
+                (
+                    ComputeIndicatorKey::CpuClockLimits,
+                    Box::new(CpuClockLimits::default()),
+                ),
+                (
+                    ComputeIndicatorKey::CpuTemperature,
+                    toasting_indicator(AlertWatch::Watched, CpuTemperature::default()),
+                ),
+                (
+                    ComputeIndicatorKey::CpuPowerDraw,
+                    Box::new(CpuPowerDraw::default()),
+                ),
+                (
+                    ComputeIndicatorKey::CpuIdentity,
+                    Box::new(CpuIdentity::default()),
+                ),
+                (
+                    ComputeIndicatorKey::X3dCacheMode,
+                    Box::new(X3dCacheMode::default()),
+                ),
+            ];
+            BTreeMap::from(indicators)
+        };
         Self {
             readings: ComputeReadings::default(),
             indicators,
@@ -118,7 +114,7 @@ impl Index<ComputeIndicatorKey> for ComputeGroup {
     type Output = dyn IndicatorNode<ComputeGroup>;
 
     fn index(&self, key: ComputeIndicatorKey) -> &Self::Output {
-        &self.indicators[key]
+        self.indicators[&key].as_ref()
     }
 }
 
@@ -130,7 +126,7 @@ impl PanelNode for ComputeGroup {
     type Message = ComputeMessage;
 
     fn child_keys(&self) -> impl Iterator<Item = ComputeIndicatorKey> {
-        self.indicators.entries.keys().copied()
+        self.indicators.keys().copied()
     }
 }
 
@@ -142,7 +138,7 @@ impl Display for ComputeGroup {
 
 pub struct ComputeGroup {
     pub readings: ComputeReadings,
-    pub indicators: ChildNodes<ComputeGroup>,
+    pub indicators: BTreeMap<ComputeIndicatorKey, Box<dyn IndicatorNode<ComputeGroup>>>,
     pub state: GroupState,
 }
 
@@ -159,36 +155,35 @@ impl ComputeGroup {
             hardware,
             group_state: &self.state,
         };
-        self.indicators
-            .reading_changed(key, input, &self.state, config, clock)
+        Self::readings_changed(
+            &mut self.indicators,
+            |changed_key| *changed_key == key,
+            input,
+            &self.state,
+            config,
+            clock,
+        )
     }
 }
 
 impl GroupNode for ComputeGroup {
     type Parent = HardwareMenu;
 
-    fn children(&self) -> &ChildNodes<Self> {
-        &self.indicators
-    }
-
     fn group_state(&self) -> &GroupState {
         &self.state
     }
 
-    fn child_input<'node>(
-        &'node self,
-        hardware: &'node LatestSourceValue<HostHardwareSource>,
-    ) -> ComputeInput<'node> {
+    fn child_input<'node>(&'node self, input: HardwareInput<'node>) -> ComputeInput<'node> {
         ComputeInput {
             readings: &self.readings,
-            hardware,
+            hardware: input.host_hardware,
             group_state: &self.state,
         }
     }
 
     fn headline<'node>(
         &'node self,
-        input: &'node LatestSourceValue<HostHardwareSource>,
+        input: HardwareInput<'node>,
         config: &'node Config,
         clock: Clock,
     ) -> GroupHeadline<'node, Self::Message> {
@@ -196,7 +191,7 @@ impl GroupNode for ComputeGroup {
             title: self.to_string(),
             icon: IconGlyph::from(Phosphor::Circuitry(Weight::Regular))
                 .view(config.theme.font.icon_size_px, text_color),
-            value: self.indicators.value(
+            value: self[ComputeIndicatorKey::CpuLoad].headline_value(
                 ComputeIndicatorKey::CpuLoad,
                 self.child_input(input),
                 config,
@@ -208,7 +203,7 @@ impl GroupNode for ComputeGroup {
 
     fn headline_card<'node>(
         &'node self,
-        input: &'node LatestSourceValue<HostHardwareSource>,
+        input: HardwareInput<'node>,
         config: &'node Config,
         clock: Clock,
     ) -> CardOffer {
@@ -218,18 +213,28 @@ impl GroupNode for ComputeGroup {
     fn update(
         &mut self,
         message: ComputeMessage,
-        hardware: &LatestSourceValue<HostHardwareSource>,
+        input: HardwareInput<'_>,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<ComputeMessage> {
         match message {
             ComputeMessage::CpuClock(delivery) => {
                 self.readings.cpu_clock.receive(delivery, clock);
-                self.reading_changed(ComputeIndicatorKey::CpuClockLimits, hardware, config, clock)
+                self.reading_changed(
+                    ComputeIndicatorKey::CpuClockLimits,
+                    input.host_hardware,
+                    config,
+                    clock,
+                )
             }
             ComputeMessage::CpuTemperature(delivery) => {
                 self.readings.temperature.receive(delivery, clock);
-                self.reading_changed(ComputeIndicatorKey::CpuTemperature, hardware, config, clock)
+                self.reading_changed(
+                    ComputeIndicatorKey::CpuTemperature,
+                    input.host_hardware,
+                    config,
+                    clock,
+                )
             }
             ComputeMessage::CoreLoads(delivery) => {
                 self.readings.core_loads.receive(delivery, clock);
@@ -240,31 +245,36 @@ impl GroupNode for ComputeGroup {
                 NodeAction::None
             }
             ComputeMessage::State(message) => {
-                self.indicators.state_changed(message, &mut self.state)
+                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
             }
             ComputeMessage::Indicator(KeyedChildEvent { key, event }) => {
                 let input = ComputeInput {
                     readings: &self.readings,
-                    hardware,
+                    hardware: input.host_hardware,
                     group_state: &self.state,
                 };
-                self.indicators
-                    .update(key, event, input, &self.state, config, clock)
+                Self::update_indicator(
+                    &mut self.indicators,
+                    KeyedChildEvent { key, event },
+                    input,
+                    &self.state,
+                    config,
+                    clock,
+                )
             }
         }
     }
 
     fn parent_reading_liveness(&self) -> Liveness {
-        self.indicators
-            .liveness(ComputeIndicatorKey::CpuIdentity, &self.state)
+        self.liveness_among([ComputeIndicatorKey::CpuIdentity], &self.state)
     }
 
     fn subscription(
         &self,
-        hardware: &LatestSourceValue<HostHardwareSource>,
+        input: HardwareInput<'_>,
         config: &Config,
     ) -> Subscription<ComputeMessage> {
-        let readers = self.indicators.liveness_among(
+        let readers = self.liveness_among(
             [
                 ComputeIndicatorKey::CpuChipletLoad,
                 ComputeIndicatorKey::CpuFrequency,
@@ -294,8 +304,7 @@ impl GroupNode for ComputeGroup {
         };
         Subscription::batch([
             shared_readings,
-            self.indicators
-                .subscription(self.child_input(hardware), &self.state, config),
+            self.indicator_subscriptions(self.child_input(input), &self.state, config),
         ])
     }
 }

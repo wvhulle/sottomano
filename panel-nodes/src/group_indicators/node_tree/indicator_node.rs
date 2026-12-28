@@ -3,13 +3,14 @@ use std::fmt::Display;
 use corredo::{popovers::ControlledValue, press_actions::PressAction};
 use iced::{Alignment, Element, Subscription, widget::row};
 use sottomano_surfaces::{
-    background_runtime::clock::Clock, hover_cards::hover_card_body::shown_hover_card::HoverCard,
+    background_runtime::clock::Clock,
+    hover_cards::hover_card_body::shown_hover_card::{AlertWatch, HoverCard},
 };
 use sottomano_toml_config::Config;
 
 use super::{
-    ChildState, Liveness, NodeAction, NodeGestures, NodeStateMessage, Presence,
-    panel_node::PanelNode, section_node::IndexedSections,
+    ChildState, IndicatorState, Liveness, NodeAction, NodeGestures, NodeStateMessage, Presence,
+    ToastingState, WatchSetting, panel_node::PanelNode, section_node::IndexedSections,
 };
 
 pub enum CardOffer {
@@ -124,4 +125,16 @@ pub trait IndicatorNode<Group: PanelNode>: Display + IndexedSections<Group> {
     ) -> Subscription<Group::ChildMessage> {
         Subscription::none()
     }
+}
+
+pub fn toasting_indicator<Group: PanelNode>(
+    default_watch: AlertWatch,
+    mut node: impl IndicatorNode<Group> + 'static,
+) -> Box<dyn IndicatorNode<Group>> {
+    *node.state_mut() = ChildState::Toasting(ToastingState {
+        indicator: IndicatorState::default(),
+        watch: WatchSetting::Unset,
+        default_watch,
+    });
+    Box::new(node)
 }

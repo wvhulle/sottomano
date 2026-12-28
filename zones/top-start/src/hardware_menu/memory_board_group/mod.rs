@@ -1,4 +1,5 @@
 use std::{
+    collections::BTreeMap,
     fmt::{self, Display, Formatter},
     iter,
     ops::Index,
@@ -7,8 +8,8 @@ use std::{
 use corredo::theming::text_color;
 use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardOffer, ChildNodes, GroupHeadline, GroupNode, GroupState, IndicatorNode, KeyedChildEvent,
-    Liveness, NodeAction, NodeGestures, panel_node::PanelNode,
+    CardOffer, GroupHeadline, GroupNode, GroupState, IndicatorNode, KeyedChildEvent, Liveness,
+    NodeAction, NodeGestures, panel_node::PanelNode, toasting_indicator,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -33,7 +34,7 @@ use self::{
     memory_growth::MemoryGrowthTrend, memory_usage::MemoryUsage, stall_pressure::StallPressure,
     swap_activity::SwapPaging,
 };
-use crate::hardware_menu::HardwareMenu;
+use crate::hardware_menu::{HardwareInput, HardwareMenu};
 
 mod discovered_memory_modules;
 mod memory_growth;
@@ -46,7 +47,7 @@ mod swap_activity;
 
 pub struct MemoryBoardGroup {
     pub module_temperatures: LatestSourceValue<MemoryModuleTemperaturesSource>,
-    pub indicators: ChildNodes<MemoryBoardGroup>,
+    pub indicators: BTreeMap<MemoryIndicatorKey, Box<dyn IndicatorNode<MemoryBoardGroup>>>,
     pub state: GroupState,
 }
 
@@ -60,29 +61,27 @@ pub struct MemoryInput<'group> {
 impl Default for MemoryBoardGroup {
     fn default() -> Self {
         let state = GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::MemoryBoard));
-        let indicators = ChildNodes::default()
-            .toasting(
-                &state,
-                MemoryIndicatorKey::MemoryUsage,
-                AlertWatch::Watched,
-                MemoryUsage::default(),
-            )
-            .toasting(
-                &state,
-                MemoryIndicatorKey::MemoryGrowth,
-                AlertWatch::Unwatched,
-                MemoryGrowthTrend::default(),
-            )
-            .quiet(
-                &state,
-                MemoryIndicatorKey::StallPressure,
-                StallPressure::default(),
-            )
-            .quiet(
-                &state,
-                MemoryIndicatorKey::SwapPaging,
-                SwapPaging::default(),
-            );
+        let indicators = {
+            let indicators: [(MemoryIndicatorKey, Box<dyn IndicatorNode<MemoryBoardGroup>>); 4] = [
+                (
+                    MemoryIndicatorKey::MemoryUsage,
+                    toasting_indicator(AlertWatch::Watched, MemoryUsage::default()),
+                ),
+                (
+                    MemoryIndicatorKey::MemoryGrowth,
+                    toasting_indicator(AlertWatch::Unwatched, MemoryGrowthTrend::default()),
+                ),
+                (
+                    MemoryIndicatorKey::StallPressure,
+                    Box::new(StallPressure::default()),
+                ),
+                (
+                    MemoryIndicatorKey::SwapPaging,
+                    Box::new(SwapPaging::default()),
+                ),
+            ];
+            BTreeMap::from(indicators)
+        };
         Self {
             module_temperatures: LatestSourceValue::default(),
             indicators,
@@ -95,7 +94,7 @@ impl Index<MemoryIndicatorKey> for MemoryBoardGroup {
     type Output = dyn IndicatorNode<MemoryBoardGroup>;
 
     fn index(&self, key: MemoryIndicatorKey) -> &Self::Output {
-        &self.indicators[key]
+        self.indicators[&key].as_ref()
     }
 }
 
@@ -107,7 +106,7 @@ impl PanelNode for MemoryBoardGroup {
     type Message = MemoryBoardMessage;
 
     fn child_keys(&self) -> impl Iterator<Item = MemoryIndicatorKey> {
-        self.indicators.entries.keys().cloned()
+        self.indicators.keys().cloned()
     }
 }
 
@@ -120,28 +119,21 @@ impl Display for MemoryBoardGroup {
 impl GroupNode for MemoryBoardGroup {
     type Parent = HardwareMenu;
 
-    fn children(&self) -> &ChildNodes<Self> {
-        &self.indicators
-    }
-
     fn group_state(&self) -> &GroupState {
         &self.state
     }
 
-    fn child_input<'node>(
-        &'node self,
-        hardware: &'node LatestSourceValue<HostHardwareSource>,
-    ) -> MemoryInput<'node> {
+    fn child_input<'node>(&'node self, input: HardwareInput<'node>) -> MemoryInput<'node> {
         MemoryInput {
             module_temperatures: &self.module_temperatures,
-            hardware,
+            hardware: input.host_hardware,
             group_state: &self.state,
         }
     }
 
     fn headline<'node>(
         &'node self,
-        input: &'node LatestSourceValue<HostHardwareSource>,
+        input: HardwareInput<'node>,
         config: &'node Config,
         clock: Clock,
     ) -> GroupHeadline<'node, Self::Message> {
@@ -149,7 +141,7 @@ impl GroupNode for MemoryBoardGroup {
             title: self.to_string(),
             icon: IconGlyph::from(Phosphor::Database(Weight::Regular))
                 .view(config.theme.font.icon_size_px, text_color),
-            value: self.indicators.value(
+            value: self[MemoryIndicatorKey::MemoryUsage].headline_value(
                 MemoryIndicatorKey::MemoryUsage,
                 self.child_input(input),
                 config,
@@ -161,7 +153,7 @@ impl GroupNode for MemoryBoardGroup {
 
     fn headline_card<'node>(
         &'node self,
-        input: &'node LatestSourceValue<HostHardwareSource>,
+        input: HardwareInput<'node>,
         config: &'node Config,
         clock: Clock,
     ) -> CardOffer {
@@ -171,7 +163,7 @@ impl GroupNode for MemoryBoardGroup {
     fn update(
         &mut self,
         message: MemoryBoardMessage,
-        hardware: &LatestSourceValue<HostHardwareSource>,
+        input: HardwareInput<'_>,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<MemoryBoardMessage> {
@@ -184,51 +176,55 @@ impl GroupNode for MemoryBoardGroup {
             MemoryBoardMessage::Indicator(KeyedChildEvent { key, event }) => {
                 let input = MemoryInput {
                     module_temperatures: &self.module_temperatures,
-                    hardware,
+                    hardware: input.host_hardware,
                     group_state: &self.state,
                 };
-                self.indicators
-                    .update(key, event, input, &self.state, config, clock)
+                Self::update_indicator(
+                    &mut self.indicators,
+                    KeyedChildEvent { key, event },
+                    input,
+                    &self.state,
+                    config,
+                    clock,
+                )
             }
             MemoryBoardMessage::State(message) => {
-                self.indicators.state_changed(message, &mut self.state)
+                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
             }
         }
     }
 
     fn parent_reading_changed(
         &mut self,
-        hardware: &LatestSourceValue<HostHardwareSource>,
+        input: HardwareInput<'_>,
         _config: &Config,
         _clock: Clock,
     ) -> NodeAction<MemoryBoardMessage> {
-        self.reconcile_slots(hardware);
+        self.reconcile_slots(input.host_hardware);
         NodeAction::None
     }
 
     fn parent_reading_liveness(&self) -> Liveness {
         self.indicators
-            .entries
             .iter()
             .filter(|(key, _entry)| matches!(key, MemoryIndicatorKey::MemorySlot { .. }))
-            .map(|(key, _entry)| self.indicators.liveness(key.clone(), &self.state))
+            .map(|(key, _entry)| self.liveness_among([key.clone()], &self.state))
             .fold(self.state.liveness(), Liveness::min)
     }
 
     fn subscription(
         &self,
-        hardware: &LatestSourceValue<HostHardwareSource>,
+        input: HardwareInput<'_>,
         config: &Config,
     ) -> Subscription<MemoryBoardMessage> {
         let temperature_readers = iter::once(self.state.liveness())
             .chain(
                 self.indicators
-                    .entries
                     .iter()
                     .filter(|(key, _entry)| {
                         matches!(key, MemoryIndicatorKey::ModuleTemperature { .. })
                     })
-                    .map(|(key, _entry)| self.indicators.liveness(key.clone(), &self.state)),
+                    .map(|(key, _entry)| self.liveness_among([key.clone()], &self.state)),
             )
             .find(|liveness| *liveness != Liveness::Closed);
         let module_temperatures = match temperature_readers {
@@ -238,8 +234,7 @@ impl GroupNode for MemoryBoardGroup {
         };
         Subscription::batch([
             module_temperatures,
-            self.indicators
-                .subscription(self.child_input(hardware), &self.state, config),
+            self.indicator_subscriptions(self.child_input(input), &self.state, config),
         ])
     }
 }

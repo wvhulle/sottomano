@@ -1,9 +1,6 @@
 use corredo::{engagement::Engagement, popovers::MenuRowLayout};
 use iced::{Element, Subscription};
-use sottomano_surfaces::{
-    background_runtime::clock::Clock, hover_cards::hover_card_body::shown_hover_card::HoverCard,
-    indicator_group_key::NodeName,
-};
+use sottomano_surfaces::background_runtime::clock::Clock;
 use sottomano_toml_config::Config;
 
 pub mod bus_link;
@@ -35,10 +32,10 @@ pub use self::{
     child_node_views::{GroupHeadline, HeadlineValue},
     child_nodes::ChildNodes,
     child_state::ChildState,
-    group_node::GroupNode,
+    group_node::{GroupNode, KeyedGroupMessage},
     hovered_card_key::hovered_card_key,
-    indicator_node::{CardOffer, ChildEvent, IndicatorNode, KeyedChildEvent},
-    menu_groups::{MenuGroup, MenuGroups},
+    indicator_node::{CardOffer, ChildEvent, IndicatorNode, KeyedChildEvent, toasting_indicator},
+    menu_groups::MenuGroup,
     node_action::{NodeAction, NodeAlerts, RaisedAlert},
     node_gesture::{GestureResponse, NodeGesture, NodeGestures, PowerGlyph},
     node_state::{
@@ -114,16 +111,4 @@ pub trait PanelNode {
     ) -> Subscription<Self::Message> {
         Subscription::none()
     }
-}
-
-pub trait CardedNode: PanelNode {
-    fn name(&self) -> NodeName;
-
-    fn hover_card<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        from_parent: Self::FromParent<'node>,
-        parent_state: Self::ParentState<'node>,
-    ) -> HoverCard;
 }

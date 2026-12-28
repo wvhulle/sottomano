@@ -1,7 +1,11 @@
 use corredo::popovers::MenuRowLayout;
-use iced::{Element, Subscription};
+use iced::{
+    Element, Subscription,
+    widget::{Column, Row, Space},
+};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CascadeGroup, DrawPlacement, Liveness, NodeAction, NodeStateMessage, PanelNode,
+    CascadeGroup, DrawPlacement, KeyedGroupMessage, Liveness, NodeAction, NodeStateMessage,
+    PanelNode, panel_node::PanelNode as IndexedNode,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -9,12 +13,13 @@ use sottomano_surfaces::{
 };
 use sottomano_system_readings::{
     Source,
+    cpu_memory_compute::pci_gpu_samples::GpuDiscoverySource,
     host_machine_identity::udev_hardware_identity::{HostHardware, HostHardwareSource},
 };
 use sottomano_toml_config::Config;
 
 use super::{
-    HardwareMenu, compute_group::ComputeMessage, gpu_group::GpuMessage,
+    HardwareInput, HardwareMenu, compute_group::ComputeMessage, gpu_group::GpuMessage,
     memory_board_group::MemoryBoardMessage, power_group::PowerMessage,
 };
 
@@ -28,9 +33,9 @@ pub enum HardwareMenuMessage {
     Shared(NodeStateMessage),
 }
 
-impl From<ComputeMessage> for HardwareMenuMessage {
-    fn from(message: ComputeMessage) -> Self {
-        HardwareMenuMessage::Compute(message)
+impl From<KeyedGroupMessage<HardwareGroupKey, ComputeMessage>> for HardwareMenuMessage {
+    fn from(keyed: KeyedGroupMessage<HardwareGroupKey, ComputeMessage>) -> Self {
+        HardwareMenuMessage::Compute(keyed.message)
     }
 }
 
@@ -45,9 +50,9 @@ impl TryFrom<HardwareMenuMessage> for ComputeMessage {
     }
 }
 
-impl From<MemoryBoardMessage> for HardwareMenuMessage {
-    fn from(message: MemoryBoardMessage) -> Self {
-        HardwareMenuMessage::MemoryBoard(message)
+impl From<KeyedGroupMessage<HardwareGroupKey, MemoryBoardMessage>> for HardwareMenuMessage {
+    fn from(keyed: KeyedGroupMessage<HardwareGroupKey, MemoryBoardMessage>) -> Self {
+        HardwareMenuMessage::MemoryBoard(keyed.message)
     }
 }
 
@@ -62,9 +67,9 @@ impl TryFrom<HardwareMenuMessage> for MemoryBoardMessage {
     }
 }
 
-impl From<PowerMessage> for HardwareMenuMessage {
-    fn from(message: PowerMessage) -> Self {
-        HardwareMenuMessage::Power(message)
+impl From<KeyedGroupMessage<HardwareGroupKey, PowerMessage>> for HardwareMenuMessage {
+    fn from(keyed: KeyedGroupMessage<HardwareGroupKey, PowerMessage>) -> Self {
+        HardwareMenuMessage::Power(keyed.message)
     }
 }
 
@@ -92,8 +97,14 @@ impl PanelNode for HardwareMenu {
         (): (),
         (): (),
     ) -> Element<'node, HardwareMenuMessage> {
-        self.groups
-            .view(&self.host_hardware, config, clock, placement)
+        let groups = self.group_views(self.input(), config, clock, placement);
+        match placement {
+            DrawPlacement::PanelItem => Row::with_children(groups).into(),
+            DrawPlacement::IndicatorRow(_) | DrawPlacement::GroupRow(_) => {
+                Column::with_children(groups).into()
+            }
+            DrawPlacement::Handle(_) => Space::new().into(),
+        }
     }
 
     fn update(
@@ -106,26 +117,57 @@ impl PanelNode for HardwareMenu {
         let group_key = match &message {
             HardwareMenuMessage::Compute(_) => HardwareGroupKey::Compute,
             HardwareMenuMessage::MemoryBoard(_) => HardwareGroupKey::MemoryBoard,
-            HardwareMenuMessage::Gpu(_) => HardwareGroupKey::Gpu,
             HardwareMenuMessage::Power(_) => HardwareGroupKey::Power,
+            HardwareMenuMessage::Gpu(GpuMessage::Instance(bus, _message)) => {
+                HardwareGroupKey::Gpu(bus.clone())
+            }
+            HardwareMenuMessage::Gpu(GpuMessage::Discovered(delivery)) => {
+                self.gpu_discovery.receive(delivery.clone(), clock);
+                return self.reconcile_gpu_cards(config, clock);
+            }
             HardwareMenuMessage::HostHardware(delivery) => {
                 self.host_hardware.receive(delivery.as_ref().clone(), clock);
-                return self
-                    .groups
-                    .menu_reading_changed(&self.host_hardware, config, clock);
+                let input = HardwareInput {
+                    host_hardware: &self.host_hardware,
+                    gpu_discovery: &self.gpu_discovery,
+                };
+                return Self::change_groups(
+                    &mut self.groups,
+                    |_key| true,
+                    |key, group| group.menu_reading_changed(key, input, config, clock),
+                );
             }
             HardwareMenuMessage::Shared(shared) => {
                 self.system_bus.adopt(shared);
-                return self
-                    .groups
-                    .state_changed(shared, &self.host_hardware, config, clock);
+                self.stored.update(shared);
+                let input = HardwareInput {
+                    host_hardware: &self.host_hardware,
+                    gpu_discovery: &self.gpu_discovery,
+                };
+                return Self::change_groups(
+                    &mut self.groups,
+                    |_key| true,
+                    |key, group| group.state_changed(key, shared.clone(), input, config, clock),
+                );
             }
         };
-        self.groups[group_key].update(message, &self.host_hardware, config, clock)
+        let input = HardwareInput {
+            host_hardware: &self.host_hardware,
+            gpu_discovery: &self.gpu_discovery,
+        };
+        match self.groups.get_mut(&group_key) {
+            Some(group) => group.update(group_key, message, input, config, clock),
+            None => NodeAction::None,
+        }
     }
 
     fn subscription(&self, config: &Config, (): ()) -> Subscription<HardwareMenuMessage> {
-        let host_hardware = match self.groups.menu_reading_liveness() {
+        let host_hardware = self
+            .groups
+            .values()
+            .map(|group| group.menu_reading_liveness())
+            .fold(Liveness::Closed, Liveness::min);
+        let host_hardware = match host_hardware {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Shown => self
                 .system_bus
@@ -134,12 +176,15 @@ impl PanelNode for HardwareMenu {
         };
         Subscription::batch([
             host_hardware,
-            self.groups.subscription(&self.host_hardware, config),
+            source_subscription(GpuDiscoverySource)
+                .map(|delivery| HardwareMenuMessage::Gpu(GpuMessage::Discovered(delivery))),
+            self.group_subscriptions(self.input(), config),
         ])
     }
 }
 
 impl HardwareMenu {
+    #[must_use]
     pub fn cascade_groups<'node>(
         &'node self,
         config: &'node Config,
@@ -147,7 +192,6 @@ impl HardwareMenu {
         layout: MenuRowLayout,
         open_submenus: &[NodeKey],
     ) -> Vec<CascadeGroup<'node, HardwareMenuMessage>> {
-        self.groups
-            .cascade_groups(&self.host_hardware, config, clock, layout, open_submenus)
+        self.group_cascades(self.input(), config, clock, layout, open_submenus)
     }
 }
