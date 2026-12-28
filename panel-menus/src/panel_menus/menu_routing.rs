@@ -33,7 +33,9 @@ use sottomano_top_center_zone::{
 };
 use sottomano_top_end_zone::{
     TopEndMessage, TopEndParentState,
-    display_menu::{dark_mode_group::DarkModeMessage, menu_routing::DisplayMenuMessage},
+    display_menu::{
+        DisplayMenu, dark_mode_group::DarkModeMessage, menu_routing::DisplayMenuMessage,
+    },
     gaming_menu::menu_routing::GamingMenuMessage,
     home_menu::menu_routing::HomeMenuMessage,
     media_menu::menu_routing::MediaMenuMessage,
@@ -167,6 +169,7 @@ impl PanelMenus {
                                 .chain_state
                                 .idle_chain(),
                             desktop_entries: shell_readings.desktop_entries,
+                            outputs: shell_readings.outputs,
                         },
                     )
                     .map(PanelMenusMessage::TopEnd);
@@ -239,6 +242,7 @@ impl PanelMenus {
                             .chain_state
                             .idle_chain(),
                         desktop_entries: shell_readings.desktop_entries,
+                        outputs: shell_readings.outputs,
                     },
                 )
                 .map(PanelMenusMessage::TopEnd),
@@ -280,6 +284,7 @@ impl PanelMenus {
                                 .chain_state
                                 .idle_chain(),
                             desktop_entries: shell_readings.desktop_entries,
+                            outputs: shell_readings.outputs,
                         },
                     )
                     .map(PanelMenusMessage::TopEnd),
@@ -324,6 +329,7 @@ impl PanelMenus {
                             .chain_state
                             .idle_chain(),
                         desktop_entries: shell_readings.desktop_entries,
+                        outputs: shell_readings.outputs,
                     },
                 )
                 .map(PanelMenusMessage::TopEnd),
@@ -345,10 +351,7 @@ impl PanelMenus {
                 system_bus: system_bus.clone(),
             })
             .map(PanelMenusMessage::Location),
-            self.top_end
-                .display
-                .bus_subscription(system_bus)
-                .map(PanelMenusMessage::from),
+            DisplayMenu::bus_subscription(system_bus).map(PanelMenusMessage::from),
             self.top_center
                 .agenda
                 .bus_subscription(system_bus)
@@ -361,7 +364,7 @@ impl PanelMenus {
             Task::perform(StoredNodeStates::load(), |stored| {
                 PanelMenusMessage::Shared(NodeStateMessage::Restore(Arc::new(stored)))
             }),
-            self.top_end.display.load().map(PanelMenusMessage::from),
+            DisplayMenu::load().map(PanelMenusMessage::from),
             self.bottom_start
                 .settings
                 .load()

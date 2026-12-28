@@ -2,7 +2,7 @@ use std::{
     collections::BTreeMap,
     convert::Infallible,
     fmt::{self, Display, Formatter},
-    ops::Index,
+    ops::{Index, RangeInclusive},
     rc::Rc,
 };
 
@@ -18,10 +18,11 @@ use sottomano_panel_nodes::group_indicators::{
         panel_node::PanelNode,
         press_states::{PressNode, PressOffer},
     },
-    slider_control::{ControlMessage, SliderShownIndicator},
+    slider_control::{ControlMessage, SliderControl, SliderShownIndicator},
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
+    glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         hover_card_body::{SectionBody, dictionary_table},
         latest_source_value::LatestSourceValue,
@@ -35,6 +36,9 @@ use sottomano_system_readings::{
 use sottomano_toml_config::Config;
 
 use super::{ColorTemperatureGroup, ColorTemperatureIndicatorMessage, ColorTemperatureInput};
+
+const WARMTH_RANGE: RangeInclusive<f32> = 3000.0..=6500.0;
+const WARMTH_STEP: f32 = 100.0;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GammaSetting {
@@ -218,4 +222,21 @@ impl IndicatorNode<ColorTemperatureGroup> for GammaSlider {
     fn press_actions(&self) -> Vec<PressAction> {
         self.press_states.press_actions()
     }
+}
+
+#[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+pub(super) fn as_kelvin(value: f32) -> u16 {
+    value.round() as u16
+}
+
+pub(super) fn warmth_slider() -> SliderControl {
+    SliderControl::new(
+        GammaSetting::Warmth.title(),
+        WARMTH_RANGE,
+        Phosphor::ThermometerSimple(Weight::Regular),
+    )
+    .scroll_step(WARMTH_STEP)
+    .slider_step(WARMTH_STEP)
+    .readout(|value, _| format!("{}K", as_kelvin(value)))
+    .label_with_gauge(|value, _| Some(format!("{}K", as_kelvin(value))))
 }

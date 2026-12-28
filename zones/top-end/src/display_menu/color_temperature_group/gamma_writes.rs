@@ -14,7 +14,10 @@ use sottomano_system_readings::{
 };
 use sottomano_toml_config::percentage::Percentage;
 
-use super::{ColorTemperatureMessage, as_kelvin, gamma_slider::GammaSetting};
+use super::{
+    ColorTemperatureMessage,
+    gamma_slider::{GammaSetting, as_kelvin},
+};
 
 pub struct ColorTemperatureReadings {
     pub gamma: LatestSourceValue<ColorTemperatureSource>,

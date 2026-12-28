@@ -28,7 +28,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             .panel_menus
             .top_end
             .display
-            .dark_mode_group
+            .dark_mode
             .published_status;
         self.publish_appearance_status(current_status)
     }

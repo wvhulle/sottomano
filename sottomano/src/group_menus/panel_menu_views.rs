@@ -92,12 +92,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
     pub(crate) fn settings_input(&self) -> SettingsMenuFromParent<'_> {
         let contents = &self.panel_contents;
         SettingsMenuFromParent {
-            scheme: contents
-                .panel_menus
-                .top_end
-                .display
-                .dark_mode_group
-                .scheme(),
+            scheme: contents.panel_menus.top_end.display.dark_mode.scheme(),
             menu_overrides: contents.group_menus.appearance_group.layer.overrides,
             workspace_switcher: &self.workspace_switcher,
             window_list: &contents.output_windows.window_list,

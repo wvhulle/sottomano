@@ -5,21 +5,18 @@ use std::{
     rc::Rc,
 };
 
-use corredo::{
-    popovers::{MenuItem, MenuRowLayout},
-    press_actions::MouseGesture,
-    theming::text_color,
-};
-use iced::{Element, Subscription, mouse::ScrollDelta};
+use corredo::{press_actions::MouseGesture, theming::text_color};
+use iced::{Subscription, mouse::ScrollDelta};
 use sottomano_compositor_model::compositor_output_facts::OutputInfo;
 use sottomano_panel_nodes::group_indicators::{
     indicator_drawing::readout_view,
     node_tree::{
-        CardOffer, ChildEvent, ChildNodes, DrawPlacement, GestureResponse, GroupHeadline,
-        GroupState, HeadlineValue, IndicatorNode, KeyedChildEvent, NodeAction, NodeOpening,
-        NodeStateMessage, PressStates,
+        CardOffer, ChildEvent, DrawPlacement, GestureResponse, GroupHeadline, GroupNode,
+        GroupState, HeadlineValue, IndicatorNode, KeyedChildEvent, KeyedGroupMessage, NodeAction,
+        NodeOpening, NodeStateMessage, PressStates,
         panel_node::PanelNode,
         press_states::{PressNode, PressOffer},
+        toasting_indicator,
     },
     slider_control::ControlMessage,
     toggle_control::ToggleMessage,
@@ -33,8 +30,9 @@ use sottomano_surfaces::{
     hover_cards::{
         hover_card_body::shown_hover_card::AlertWatch, latest_source_value::CommandOutcome,
     },
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
     indicator_keys::monitor_indicators::MonitorIndicatorKey,
+    menu_handles::menu_group_keys::DisplayGroupKey,
 };
 use sottomano_system_readings::{
     Source,
@@ -49,8 +47,8 @@ use self::{
     auto_brightness::AutoBrightnessSwitch,
     backlight::{BacklightSlider, known_backlight_section},
     backlight_sliders::MonitorReadings,
-    output_details::OutputFacts,
 };
+use crate::display_menu::{DisplayInput, DisplayMenu, menu_routing::DisplayMenuMessage};
 
 mod auto_brightness;
 mod backlight;
@@ -59,7 +57,7 @@ mod output_details;
 
 pub struct MonitorGroup {
     pub readings: MonitorReadings,
-    pub indicators: ChildNodes<MonitorGroup>,
+    pub indicators: BTreeMap<MonitorIndicatorKey, Box<dyn IndicatorNode<MonitorGroup>>>,
     pub press_states: PressStates<MonitorGroup, ()>,
     pub state: GroupState,
 }
@@ -67,7 +65,7 @@ pub struct MonitorGroup {
 #[derive(Clone, Copy)]
 pub struct MonitorInput<'parent> {
     pub readings: &'parent MonitorReadings,
-    pub outputs: OutputFacts<'parent>,
+    pub outputs: &'parent HashMap<String, OutputInfo>,
     pub group_state: &'parent GroupState,
 }
 
@@ -110,7 +108,7 @@ impl Index<MonitorIndicatorKey> for MonitorGroup {
     type Output = dyn IndicatorNode<MonitorGroup>;
 
     fn index(&self, key: MonitorIndicatorKey) -> &Self::Output {
-        &self.indicators[key]
+        self.indicators[&key].as_ref()
     }
 }
 
@@ -122,7 +120,7 @@ impl PanelNode for MonitorGroup {
     type Message = MonitorMessage;
 
     fn child_keys(&self) -> impl Iterator<Item = MonitorIndicatorKey> {
-        self.indicators.entries.keys().cloned()
+        self.indicators.keys().cloned()
     }
 }
 
@@ -137,11 +135,14 @@ impl Default for MonitorGroup {
         let state = GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::Monitor));
         Self {
             readings: MonitorReadings::default(),
-            indicators: ChildNodes::default().quiet(
-                &state,
-                MonitorIndicatorKey::AutoBrightness,
-                AutoBrightnessSwitch::default(),
-            ),
+            indicators: {
+                let indicators: [(MonitorIndicatorKey, Box<dyn IndicatorNode<MonitorGroup>>); 1] =
+                    [(
+                        MonitorIndicatorKey::AutoBrightness,
+                        Box::new(AutoBrightnessSwitch::default()),
+                    )];
+                BTreeMap::from(indicators)
+            },
             press_states: PressStates {
                 current: |group, _input| {
                     if group.readings.sliders.is_empty() {
@@ -167,14 +168,6 @@ impl Default for MonitorGroup {
 }
 
 impl MonitorGroup {
-    fn input<'node>(&'node self, outputs: OutputFacts<'node>) -> MonitorInput<'node> {
-        MonitorInput {
-            readings: &self.readings,
-            outputs,
-            group_state: &self.state,
-        }
-    }
-
     fn headline_value<'node>(&self, config: &Config) -> HeadlineValue<'node, MonitorMessage> {
         match self
             .readings
@@ -193,106 +186,107 @@ impl MonitorGroup {
         }
     }
 
-    #[must_use]
-    pub fn rows_view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        outputs: &'node HashMap<String, OutputInfo>,
-        layout: MenuRowLayout,
-    ) -> Vec<MenuItem<'node, MonitorMessage>> {
-        self.indicators.menu_rows(
-            self.input(OutputFacts::Reported(outputs)),
-            &self.state,
-            config,
-            clock,
-            layout,
-        )
-    }
-
-    #[must_use]
-    pub fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        placement: DrawPlacement,
-        outputs: &'node HashMap<String, OutputInfo>,
-    ) -> Element<'node, MonitorMessage> {
-        let input = self.input(OutputFacts::Reported(outputs));
-        self.indicators.group_view(
-            GroupHeadline {
-                title: self.to_string(),
-                icon: IconGlyph::from(Phosphor::Lightbulb(Weight::Regular))
-                    .view(config.theme.font.icon_size_px, text_color),
-                value: self.headline_value(config),
-                gestures: self.press_states.offered(self, input, config),
-            },
-            input,
-            &self.state,
-            config,
-            clock,
-            placement,
-        )
-    }
-
-    #[must_use]
-    pub fn card(
-        &self,
-        row: &NodeName,
+    fn synced(
+        &mut self,
+        outputs: &HashMap<String, OutputInfo>,
         config: &Config,
         clock: Clock,
-        outputs: &HashMap<String, OutputInfo>,
-    ) -> CardOffer {
-        let input = self.input(OutputFacts::Reported(outputs));
-        match self.indicators.named_card(row, input, config, clock) {
-            CardOffer::Card(indicator_card) => CardOffer::Card(indicator_card),
-            CardOffer::NoCard => CardOffer::Card(
-                self.press_states.offered(self, input, config).hover_card(
-                    self.readings
-                        .sliders
-                        .keys()
-                        .map(|serial| known_backlight_section(serial, input)),
-                ),
-            ),
-        }
-    }
-
-    fn synced(&mut self, config: &Config, clock: Clock) -> NodeAction<MonitorMessage> {
+    ) -> NodeAction<MonitorMessage> {
         self.readings.sync_sliders();
         let sliders = &self.readings.sliders;
-        self.indicators.entries.retain(|key, _entry| match key {
+        self.indicators.retain(|key, _entry| match key {
             MonitorIndicatorKey::Backlight { serial } => sliders.contains_key(serial),
             MonitorIndicatorKey::AutoBrightness => true,
         });
         sliders.keys().for_each(|serial| {
-            self.indicators.renew_toasting(
+            Self::renew_indicator(
+                &mut self.indicators,
+                (
+                    MonitorIndicatorKey::Backlight {
+                        serial: serial.clone(),
+                    },
+                    toasting_indicator(AlertWatch::Watched, BacklightSlider::new(serial.clone())),
+                ),
                 &self.state,
-                MonitorIndicatorKey::Backlight {
-                    serial: serial.clone(),
-                },
-                AlertWatch::Watched,
-                BacklightSlider::new(serial.clone()),
             );
         });
         let input = MonitorInput {
             readings: &self.readings,
-            outputs: OutputFacts::OutsideView,
+            outputs,
             group_state: &self.state,
         };
-        self.indicators
-            .all_readings_changed(input, &self.state, config, clock)
+        Self::readings_changed(
+            &mut self.indicators,
+            |_key| true,
+            input,
+            &self.state,
+            config,
+            clock,
+        )
+    }
+}
+
+impl GroupNode for MonitorGroup {
+    type Parent = DisplayMenu;
+
+    fn group_state(&self) -> &GroupState {
+        &self.state
     }
 
-    pub fn update(
+    fn child_input<'node>(&'node self, input: DisplayInput<'node>) -> MonitorInput<'node> {
+        let outputs = input.outputs;
+        MonitorInput {
+            readings: &self.readings,
+            outputs,
+            group_state: &self.state,
+        }
+    }
+
+    fn headline<'node>(
+        &'node self,
+        input: DisplayInput<'node>,
+        config: &'node Config,
+        _clock: Clock,
+        _placement: DrawPlacement,
+    ) -> GroupHeadline<'node, Self::Message> {
+        let input = self.child_input(input);
+        GroupHeadline {
+            title: self.to_string(),
+            icon: IconGlyph::from(Phosphor::Lightbulb(Weight::Regular))
+                .view(config.theme.font.icon_size_px, text_color),
+            value: self.headline_value(config),
+            gestures: self.press_states.offered(self, input, config),
+        }
+    }
+
+    fn headline_card<'node>(
+        &'node self,
+        input: DisplayInput<'node>,
+        config: &'node Config,
+        _clock: Clock,
+    ) -> CardOffer {
+        let input = self.child_input(input);
+        CardOffer::Card(
+            self.press_states.offered(self, input, config).hover_card(
+                self.readings
+                    .sliders
+                    .keys()
+                    .map(|serial| known_backlight_section(serial, input)),
+            ),
+        )
+    }
+
+    fn update(
         &mut self,
         message: MonitorMessage,
+        input: DisplayInput<'_>,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<MonitorMessage> {
         match message {
             MonitorMessage::Backlights(delivery) => {
                 self.readings.backlights.receive(delivery, clock);
-                self.synced(config, clock)
+                self.synced(input.outputs, config, clock)
             }
             MonitorMessage::BacklightsReread(reread_backlights) => {
                 self.readings
@@ -300,7 +294,7 @@ impl MonitorGroup {
                     .apply_command(CommandOutcome::Reread {
                         reread_outcome: Ok(reread_backlights),
                     });
-                self.synced(config, clock)
+                self.synced(input.outputs, config, clock)
             }
             MonitorMessage::ScrollAll(delta) => {
                 let serials: Vec<String> = self.readings.sliders.keys().cloned().collect();
@@ -326,16 +320,23 @@ impl MonitorGroup {
             MonitorMessage::Indicator(KeyedChildEvent { key, event }) => {
                 let input = MonitorInput {
                     readings: &self.readings,
-                    outputs: OutputFacts::OutsideView,
+                    outputs: input.outputs,
                     group_state: &self.state,
                 };
-                self.indicators
-                    .update(key, event, input, &self.state, config, clock)
+                Self::update_indicator(
+                    &mut self.indicators,
+                    KeyedChildEvent { key, event },
+                    input,
+                    &self.state,
+                    config,
+                    clock,
+                )
             }
             MonitorMessage::State(message) => {
                 self.readings.session_bus.adopt(&message);
                 self.readings.system_bus.adopt(&message);
-                let changed = self.indicators.state_changed(message, &mut self.state);
+                let changed =
+                    Self::group_state_changed(&mut self.indicators, message, &mut self.state);
                 if self.state.opening() == NodeOpening::Closed {
                     self.readings.close_sliders();
                 }
@@ -344,14 +345,34 @@ impl MonitorGroup {
         }
     }
 
-    pub fn subscription(&self, config: &Config) -> Subscription<MonitorMessage> {
+    fn subscription(
+        &self,
+        input: DisplayInput<'_>,
+        config: &Config,
+    ) -> Subscription<MonitorMessage> {
         Subscription::batch([
             self.readings
                 .system_bus
                 .subscription(|system_bus| source_subscription(BacklightsSource { system_bus }))
                 .map(MonitorMessage::Backlights),
-            self.indicators
-                .subscription(self.input(OutputFacts::OutsideView), &self.state, config),
+            self.indicator_subscriptions(self.child_input(input), &self.state, config),
         ])
+    }
+}
+
+impl From<KeyedGroupMessage<DisplayGroupKey, MonitorMessage>> for DisplayMenuMessage {
+    fn from(keyed: KeyedGroupMessage<DisplayGroupKey, MonitorMessage>) -> Self {
+        DisplayMenuMessage::Monitor(keyed.message)
+    }
+}
+
+impl TryFrom<DisplayMenuMessage> for MonitorMessage {
+    type Error = DisplayMenuMessage;
+
+    fn try_from(message: DisplayMenuMessage) -> Result<Self, DisplayMenuMessage> {
+        match message {
+            DisplayMenuMessage::Monitor(message) => Ok(message),
+            other => Err(other),
+        }
     }
 }

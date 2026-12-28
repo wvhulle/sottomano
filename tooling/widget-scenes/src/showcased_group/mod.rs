@@ -223,7 +223,7 @@ impl ShowcasedGroup {
             ShowcasedGroup::Menus(menus)
                 if menus.families.contains(&IndicatorGroupFamily::DarkMode) =>
             {
-                Some(menus.menus.top_end.display.dark_mode_group.scheme())
+                Some(menus.menus.top_end.display.dark_mode.scheme())
             }
             _ => None,
         }

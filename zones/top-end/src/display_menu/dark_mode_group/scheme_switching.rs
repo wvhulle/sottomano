@@ -8,10 +8,11 @@ use sottomano_system_readings::{
 };
 
 use super::{
-    DarkModeGroup, DarkModeMessage, offset_slider::minutes_to_time_delta, sqlite_dark_mode_schedule,
+    DarkModeMessage, dark_mode_control::DarkModeControl, offset_slider::minutes_to_time_delta,
+    sqlite_dark_mode_schedule,
 };
 
-impl DarkModeGroup {
+impl DarkModeControl {
     pub(super) fn update_offset_slider(
         &mut self,
         edge: ColorMode,

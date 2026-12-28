@@ -78,3 +78,11 @@ pub enum MediaGroupKey {
     Capture,
     VoiceDictation,
 }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum DisplayGroupKey {
+    Monitor,
+    DarkMode,
+    ColorTemperature,
+    Wallpaper,
+}

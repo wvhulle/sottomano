@@ -19,10 +19,7 @@ use sottomano_system_readings::desktop_windows_apps::desktop_entries::DesktopEnt
 use sottomano_toml_config::Config;
 
 use crate::{
-    display_menu::{
-        DisplayMenu,
-        menu_routing::{DisplayMenuFromParent, DisplayMenuMessage},
-    },
+    display_menu::{DisplayMenu, menu_routing::DisplayMenuMessage},
     gaming_menu::{
         GamingMenu,
         menu_routing::{GamingMenuFromParent, GamingMenuMessage},
@@ -56,13 +53,13 @@ pub enum TopEndMessage {
 #[derive(Clone, Copy)]
 pub struct TopEndFromParent<'parent> {
     pub handles: ZoneHandles<'parent>,
-    pub outputs: &'parent HashMap<String, OutputInfo>,
 }
 
 #[derive(Clone, Copy)]
 pub struct TopEndParentState<'parent> {
     pub idle_chain: ResolvedIdleChain,
     pub desktop_entries: &'parent DesktopEntries,
+    pub outputs: &'parent HashMap<String, OutputInfo>,
 }
 
 impl PanelNode for TopEndZone {
@@ -112,10 +109,8 @@ impl PanelNode for TopEndZone {
                             config,
                             clock,
                             DrawPlacement::PanelItem,
-                            DisplayMenuFromParent {
-                                outputs: from_parent.outputs,
-                            },
                             (),
+                            parent_state.outputs,
                         )
                         .map(TopEndMessage::Display),
                 ),
@@ -176,7 +171,7 @@ impl PanelNode for TopEndZone {
         match message {
             TopEndMessage::Display(message) => self
                 .display
-                .update(message, config, clock, ())
+                .update(message, config, clock, parent_state.outputs)
                 .map(TopEndMessage::Display),
             TopEndMessage::Media(message) => self
                 .media
@@ -201,7 +196,7 @@ impl PanelNode for TopEndZone {
                         DisplayMenuMessage::Shared(shared.clone()),
                         config,
                         clock,
-                        (),
+                        parent_state.outputs,
                     )
                     .map(TopEndMessage::Display),
                 self.media
@@ -237,7 +232,7 @@ impl PanelNode for TopEndZone {
     ) -> Subscription<TopEndMessage> {
         Subscription::batch([
             self.display
-                .subscription(config, ())
+                .subscription(config, parent_state.outputs)
                 .map(TopEndMessage::Display),
             self.media
                 .subscription(config, parent_state.desktop_entries)

@@ -151,10 +151,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                     config,
                     clock,
                     DrawPlacement::PanelItem,
-                    TopEndFromParent {
-                        handles,
-                        outputs: &self.outputs,
-                    },
+                    TopEndFromParent { handles },
                     TopEndParentState {
                         idle_chain: menus
                             .bottom_end
@@ -163,6 +160,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                             .chain_state
                             .idle_chain(),
                         desktop_entries: &self.desktop_entries,
+                        outputs: &self.outputs,
                     },
                 )
                 .map(PanelMenusMessage::TopEnd),

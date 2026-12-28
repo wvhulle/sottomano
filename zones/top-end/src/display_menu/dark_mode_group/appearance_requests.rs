@@ -10,7 +10,8 @@ use sottomano_system_readings::{
 };
 
 use super::{
-    DarkModeGroup, DarkModeMessage, ScheduleStatus,
+    DarkModeMessage, ScheduleStatus,
+    dark_mode_control::DarkModeControl,
     sqlite_dark_mode_schedule::{self, AutoSwitchArming},
 };
 
@@ -28,7 +29,7 @@ fn reported_scheme(mode: ColorMode) -> ColorScheme {
     }
 }
 
-impl DarkModeGroup {
+impl DarkModeControl {
     pub(super) fn follow_appearance_request(
         &mut self,
         request: AppearanceRequest,

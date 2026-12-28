@@ -21,17 +21,11 @@ pub struct ConnectedOutput<'view> {
     pub info: &'view OutputInfo,
 }
 
-#[derive(Clone, Copy)]
-pub enum OutputFacts<'view> {
-    Reported(&'view HashMap<String, OutputInfo>),
-    OutsideView,
-}
-
 impl<'view> ConnectedOutput<'view> {
-    pub fn driving(backlight: &Backlight, output_facts: OutputFacts<'view>) -> Option<Self> {
-        let OutputFacts::Reported(outputs) = output_facts else {
-            return None;
-        };
+    pub fn driving(
+        backlight: &Backlight,
+        outputs: &'view HashMap<String, OutputInfo>,
+    ) -> Option<Self> {
         outputs
             .iter()
             .find(|(connector, info)| match backlight.kind {

@@ -29,7 +29,7 @@ impl PanelMenus {
             .settings
             .theme_group
             .selected
-            .appearance(self.top_end.display.dark_mode_group.scheme())
+            .appearance(self.top_end.display.dark_mode.scheme())
     }
 
     #[must_use]

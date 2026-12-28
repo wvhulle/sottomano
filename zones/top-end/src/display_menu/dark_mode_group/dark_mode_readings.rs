@@ -26,6 +26,7 @@ impl From<Clock> for DarkModeReadings {
 }
 
 impl DarkModeReadings {
+    #[must_use]
     pub fn schedule_presence(&self) -> Presence {
         match self.color_mode.sample.get() {
             Some(_) => Presence::Listed,

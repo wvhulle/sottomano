@@ -52,10 +52,7 @@ use sottomano_top_center_zone::{
         notification_group::pending_notifications::NotificationStatus,
     },
 };
-use sottomano_top_end_zone::{
-    TopEndMessage, display_menu::menu_routing::DisplayMenuFromParent,
-    gaming_menu::menu_routing::GamingMenuFromParent,
-};
+use sottomano_top_end_zone::{TopEndMessage, gaming_menu::menu_routing::GamingMenuFromParent};
 use sottomano_top_start_zone::TopStartMessage;
 
 use crate::{
@@ -244,7 +241,7 @@ impl ShowcasedMenus {
         group_menus: &'view NodeStates,
     ) -> SettingsMenuFromParent<'view> {
         SettingsMenuFromParent {
-            scheme: self.menus.top_end.display.dark_mode_group.scheme(),
+            scheme: self.menus.top_end.display.dark_mode.scheme(),
             menu_overrides: group_menus.appearance_group.layer.overrides,
             workspace_switcher: &self.workspace_switcher,
             window_list: &self.window_list,
@@ -339,15 +336,7 @@ impl ShowcasedMenus {
             GroupMenuTopic::Display => menus
                 .top_end
                 .display
-                .view(
-                    config,
-                    clock,
-                    place,
-                    DisplayMenuFromParent {
-                        outputs: &self.outputs,
-                    },
-                    (),
-                )
+                .view(config, clock, place, (), &self.outputs)
                 .map(|message| lifted(PanelMenusMessage::TopEnd(TopEndMessage::Display(message)))),
             GroupMenuTopic::Virtualization => menus
                 .bottom_end
