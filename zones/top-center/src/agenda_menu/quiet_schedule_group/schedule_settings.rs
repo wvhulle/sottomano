@@ -4,14 +4,15 @@ use sottomano_panel_nodes::group_indicators::slider_control::{
 };
 
 use super::{
-    QuietScheduleGroup, QuietScheduleMessage,
+    QuietScheduleMessage,
     clock_slider::{QuietSlider, clock_at, clock_minutes, screen_off_at, screen_off_position},
+    quiet_schedule_control::QuietScheduleControl,
     quiet_window::QuietWindow,
     sqlite_quiet_hours,
     sqlite_quiet_hours::QuietHoursSchedule,
 };
 
-impl QuietScheduleGroup {
+impl QuietScheduleControl {
     pub(super) fn schedule_at(&self, value_of: fn(&SliderControl) -> f32) -> QuietHoursSchedule {
         QuietHoursSchedule {
             schedule_adherence: self.schedule_adherence,

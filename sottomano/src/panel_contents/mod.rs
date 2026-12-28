@@ -63,7 +63,7 @@ impl PanelContents {
         compositor: &CompositorWindowState,
         clock: Clock,
     ) -> NodeAction<PanelMenusMessage> {
-        let session_focus_group = &self.panel_menus.top_center.agenda.session_focus_group;
+        let session_focus = &self.panel_menus.top_center.agenda.session_focus;
         self.panel_menus
             .bottom_start
             .settings
@@ -83,8 +83,8 @@ impl PanelContents {
                             .theme_contrast,
                     ),
                 compositor,
-                || session_focus_group.heat_level_borders(config),
-                |window| session_focus_group.window_heat(window, config, clock),
+                || session_focus.heat_level_borders(config),
+                |window| session_focus.window_heat(window, config, clock),
             )
             .map(SettingsMenuMessage::Windows)
             .map(PanelMenusMessage::from)

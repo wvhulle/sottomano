@@ -30,7 +30,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             .panel_menus
             .top_center
             .agenda
-            .quiet_schedule_group
+            .quiet_schedule
             .published_status;
         self.publish_quiet_status(current_status)
     }

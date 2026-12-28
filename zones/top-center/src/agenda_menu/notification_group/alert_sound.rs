@@ -41,7 +41,7 @@ impl Default for AlertSoundSwitch {
             state: ChildState::default(),
             sections: BTreeMap::from([]),
             press_states: PressStates::<AlertSoundSwitch, SwitchPosition>::switched(
-                |_node, input| PressOffer::Offered(SwitchPosition::from(input.alert_sound)),
+                |_node, input| PressOffer::Offered(SwitchPosition::from(input.status.alert_sound)),
                 SwitchPressTexts {
                     turns_on: "play a sound with each notification",
                     turns_off: "show notifications silently",
@@ -96,13 +96,13 @@ impl IndicatorNode<NotificationGroup> for AlertSoundSwitch {
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, NotificationIndicatorMessage> {
-        let glyph = match input.alert_sound {
+        let glyph = match input.status.alert_sound {
             AlertSound::Audible => Phosphor::Bell(Weight::Regular),
             AlertSound::Silent => Phosphor::BellSlash(Weight::Regular),
         };
         status_glyph(
             glyph.into(),
-            StatusLook::from(SwitchPosition::from(input.alert_sound)),
+            StatusLook::from(SwitchPosition::from(input.status.alert_sound)),
             config.theme.font.icon_size_px,
         )
     }
@@ -114,7 +114,7 @@ impl IndicatorNode<NotificationGroup> for AlertSoundSwitch {
         _clock: Clock,
     ) -> ControlledValue<'node, NotificationIndicatorMessage> {
         ControlledValue::Uncontrolled(
-            PowerGlyph::Switch(SwitchPosition::from(input.alert_sound)).view(config),
+            PowerGlyph::Switch(SwitchPosition::from(input.status.alert_sound)).view(config),
         )
     }
 

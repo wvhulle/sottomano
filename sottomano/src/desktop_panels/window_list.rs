@@ -96,7 +96,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             .panel_menus
             .top_center
             .agenda
-            .session_focus_group
+            .session_focus
             .refocus(&self.compositor, &self.window_processes)
             .map(AgendaMenuMessage::SessionFocus)
             .map(PanelMenusMessage::from)

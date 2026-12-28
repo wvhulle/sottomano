@@ -9,7 +9,8 @@ use sottomano_system_readings::desktop_notifications::quiet_requests::{
 use tokio::time::sleep;
 
 use super::{
-    QuietScheduleGroup, QuietScheduleMessage,
+    QuietScheduleMessage,
+    quiet_schedule_control::QuietScheduleControl,
     quiet_window::{QuietPhase, QuietScheduleAdherence},
 };
 
@@ -66,7 +67,7 @@ pub(super) enum EdgeTimer {
     Armed(ArmedEdge),
 }
 
-impl QuietScheduleGroup {
+impl QuietScheduleControl {
     pub(super) fn manual_at(&self, now: DateTime<Local>) -> Option<QuietPhase> {
         let QuietControl::Manual(manual) = &self.control else {
             return None;

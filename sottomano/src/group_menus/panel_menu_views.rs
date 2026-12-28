@@ -20,7 +20,9 @@ use sottomano_surfaces::{
     },
     menu_handles::node_key::NodeKey,
 };
-use sottomano_top_center_zone::agenda_menu::notification_group::pending_notifications::NotificationStatus;
+use sottomano_top_center_zone::agenda_menu::{
+    AgendaParentState, notification_group::pending_notifications::NotificationStatus,
+};
 
 use crate::desktop_shell::DesktopShell;
 
@@ -42,15 +44,17 @@ fn lifted_groups<'view, Message: Clone + 'static>(
 impl<Backend: CompositorBackend> DesktopShell<Backend> {
     pub(crate) fn notification_status(&self) -> NotificationStatus {
         NotificationStatus {
-            quiet_phase: self
-                .panel_contents
-                .panel_menus
-                .top_center
-                .agenda
-                .quiet_schedule_group
-                .phase,
+            alert_sound: self.notifications.settings.alert_sound,
             live: self.notifications.live.len(),
             held: self.notifications.held_count(),
+        }
+    }
+
+    pub(crate) fn agenda_state(&self) -> AgendaParentState<'_> {
+        AgendaParentState {
+            location: &self.panel_contents.panel_menus.location,
+            notification_status: self.notification_status(),
+            clock: self.clock,
         }
     }
 
@@ -137,12 +141,10 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             ),
             GroupMenuTopic::Agenda => lifted_groups(
                 menus.top_center.agenda.cascade_groups(
-                    &menus.location,
                     config,
                     clock,
                     layout,
-                    self.notification_status(),
-                    self.notifications.settings.alert_sound,
+                    self.agenda_state(),
                     open_submenus,
                 ),
                 PanelMenusMessage::from,
@@ -286,14 +288,12 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                 clock,
                 &menus.top_end.gaming.readings.gamepad_state.controllers,
             ),
-            GroupMenuTopic::Agenda => menus.top_center.agenda.card(
-                &menus.location,
-                key,
-                config,
-                clock,
-                self.notification_status(),
-                self.notifications.settings.alert_sound,
-            ),
+            GroupMenuTopic::Agenda => {
+                menus
+                    .top_center
+                    .agenda
+                    .card(key, config, clock, self.agenda_state())
+            }
             GroupMenuTopic::Media => {
                 menus
                     .top_end

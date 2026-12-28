@@ -6,19 +6,10 @@ use sottomano_panel_nodes::{
     menu_update::ShellRequest,
     panel_zones::ZoneHandles,
 };
-use sottomano_surfaces::{
-    background_runtime::clock::Clock,
-    hover_cards::{HoverCardMessage, latest_source_value::LatestSourceValue},
-    notification_toasts::toast_preferences::AlertSound,
-};
-use sottomano_system_readings::weather::situo_location_fix::LocationUpdateSource;
+use sottomano_surfaces::{background_runtime::clock::Clock, hover_cards::HoverCardMessage};
 use sottomano_toml_config::Config;
 
-use crate::agenda_menu::{
-    AgendaMenu,
-    menu_routing::{AgendaMenuFromParent, AgendaMenuMessage},
-    notification_group::pending_notifications::NotificationStatus,
-};
+use crate::agenda_menu::{AgendaMenu, AgendaParentState, menu_routing::AgendaMenuMessage};
 
 pub struct TopCenterZone {
     pub agenda: AgendaMenu,
@@ -34,14 +25,12 @@ pub enum TopCenterMessage {
 #[derive(Clone, Copy)]
 pub struct TopCenterFromParent<'parent> {
     pub handles: ZoneHandles<'parent>,
-    pub status: NotificationStatus,
-    pub alert_sound: AlertSound,
 }
 
 impl PanelNode for TopCenterZone {
     type Message = TopCenterMessage;
     type FromParent<'parent> = TopCenterFromParent<'parent>;
-    type ParentState<'parent> = &'parent LatestSourceValue<LocationUpdateSource>;
+    type ParentState<'parent> = AgendaParentState<'parent>;
 
     fn view<'node>(
         &'node self,
@@ -49,7 +38,7 @@ impl PanelNode for TopCenterZone {
         clock: Clock,
         _placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
-        location: Self::ParentState<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, TopCenterMessage> {
         let handles = from_parent.handles;
         handles.strip(
@@ -60,16 +49,7 @@ impl PanelNode for TopCenterZone {
                 MenuHandleLook::default(),
                 TopCenterMessage::Handle,
                 self.agenda
-                    .view(
-                        config,
-                        clock,
-                        DrawPlacement::PanelItem,
-                        AgendaMenuFromParent {
-                            status: from_parent.status,
-                            alert_sound: from_parent.alert_sound,
-                        },
-                        location,
-                    )
+                    .view(config, clock, DrawPlacement::PanelItem, (), parent_state)
                     .map(TopCenterMessage::Agenda),
             )],
         )
@@ -80,12 +60,12 @@ impl PanelNode for TopCenterZone {
         message: TopCenterMessage,
         config: &Config,
         clock: Clock,
-        location: Self::ParentState<'_>,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<TopCenterMessage> {
         match message {
             TopCenterMessage::Agenda(message) => self
                 .agenda
-                .update(message, config, clock, location)
+                .update(message, config, clock, parent_state)
                 .map(TopCenterMessage::Agenda),
             TopCenterMessage::Handle(hover) => NodeAction::Shell(ShellRequest::HoverCard(hover)),
             TopCenterMessage::Shared(shared) => NodeAction::Batch(vec![
@@ -94,7 +74,7 @@ impl PanelNode for TopCenterZone {
                         AgendaMenuMessage::Shared(shared.clone()),
                         config,
                         clock,
-                        location,
+                        parent_state,
                     )
                     .map(TopCenterMessage::Agenda),
             ]),
@@ -104,11 +84,11 @@ impl PanelNode for TopCenterZone {
     fn subscription(
         &self,
         config: &Config,
-        location: Self::ParentState<'_>,
+        parent_state: Self::ParentState<'_>,
     ) -> Subscription<TopCenterMessage> {
         Subscription::batch([self
             .agenda
-            .subscription(config, location)
+            .subscription(config, parent_state)
             .map(TopCenterMessage::Agenda)])
     }
 }

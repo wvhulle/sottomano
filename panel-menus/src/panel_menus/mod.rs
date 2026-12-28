@@ -1,5 +1,8 @@
 use sottomano_bottom_end_zone::session_menu::SessionParentState;
 use sottomano_system_readings::desktop_windows_apps::window_edge_placement::Placement;
+use sottomano_top_center_zone::agenda_menu::{
+    AgendaParentState, notification_group::pending_notifications::NotificationStatus,
+};
 use sottomano_top_end_zone::TopEndParentState;
 pub mod menu_routing;
 pub mod panel_alerts;
@@ -41,6 +44,7 @@ pub struct ShellReadings<'shell> {
     pub icon_catalog: &'shell IconCatalog,
     pub outputs: &'shell HashMap<String, OutputInfo>,
     pub window_placement: &'shell Placement,
+    pub notification_status: NotificationStatus,
 }
 
 impl<'shell> ShellReadings<'shell> {
@@ -50,6 +54,18 @@ impl<'shell> ShellReadings<'shell> {
             desktop_entries: self.desktop_entries,
             outputs: self.outputs,
             icon_catalog: self.icon_catalog,
+        }
+    }
+
+    const fn agenda_state(
+        self,
+        location: &'shell LatestSourceValue<LocationUpdateSource>,
+        clock: Clock,
+    ) -> AgendaParentState<'shell> {
+        AgendaParentState {
+            location,
+            notification_status: self.notification_status,
+            clock,
         }
     }
 

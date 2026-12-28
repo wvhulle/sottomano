@@ -107,3 +107,14 @@ pub enum SessionGroupKey {
     LoginSession,
     Tray,
 }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum AgendaGroupKey {
+    Clock,
+    Caldav,
+    Weather,
+    Location,
+    QuietSchedule,
+    Notification,
+    SessionFocus,
+}

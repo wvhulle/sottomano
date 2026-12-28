@@ -137,12 +137,8 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                     config,
                     clock,
                     DrawPlacement::PanelItem,
-                    TopCenterFromParent {
-                        handles,
-                        status: self.notification_status(),
-                        alert_sound: self.notifications.settings.alert_sound,
-                    },
-                    &menus.location,
+                    TopCenterFromParent { handles },
+                    self.agenda_state(),
                 )
                 .map(PanelMenusMessage::TopCenter),
             (Position::Top, PanelZone::End) => menus

@@ -27,10 +27,9 @@ use sottomano_toml_config::Config;
 use sottomano_top_center_zone::{
     TopCenterMessage,
     agenda_menu::{
-        location_group::LocationMessage,
+        AgendaMenu,
         menu_routing::AgendaMenuMessage,
         session_focus_group::{FocusSignal, SessionFocusMessage, TrackerMessage},
-        weather_group::WeatherMessage,
     },
 };
 use sottomano_top_end_zone::{
@@ -171,22 +170,10 @@ impl PanelMenus {
                     dark_mode_fix,
                     self.top_center
                         .update(
-                            TopCenterMessage::Agenda(AgendaMenuMessage::Location(
-                                LocationMessage::LocationRenewed,
-                            )),
+                            TopCenterMessage::Agenda(AgendaMenuMessage::LocationRenewed),
                             config,
                             clock,
-                            &self.location,
-                        )
-                        .map(PanelMenusMessage::TopCenter),
-                    self.top_center
-                        .update(
-                            TopCenterMessage::Agenda(AgendaMenuMessage::Weather(
-                                WeatherMessage::LocationRenewed,
-                            )),
-                            config,
-                            clock,
-                            &self.location,
+                            shell_readings.agenda_state(&self.location, clock),
                         )
                         .map(PanelMenusMessage::TopCenter),
                 ])
@@ -205,7 +192,7 @@ impl PanelMenus {
                     )),
                     config,
                     clock,
-                    &self.location,
+                    shell_readings.agenda_state(&self.location, clock),
                 )
                 .map(PanelMenusMessage::TopCenter),
             PanelMenusMessage::TopStart(message) => self
@@ -219,7 +206,12 @@ impl PanelMenus {
                 .map(PanelMenusMessage::TopStart),
             PanelMenusMessage::TopCenter(message) => self
                 .top_center
-                .update(message, config, clock, &self.location)
+                .update(
+                    message,
+                    config,
+                    clock,
+                    shell_readings.agenda_state(&self.location, clock),
+                )
                 .map(PanelMenusMessage::TopCenter),
             PanelMenusMessage::TopEnd(message) => self
                 .top_end
@@ -252,7 +244,7 @@ impl PanelMenus {
                         TopCenterMessage::Shared(shared.clone()),
                         config,
                         clock,
-                        &self.location,
+                        shell_readings.agenda_state(&self.location, clock),
                     )
                     .map(PanelMenusMessage::TopCenter),
                 self.top_end
@@ -287,6 +279,7 @@ impl PanelMenus {
         &self,
         shell_readings: ShellReadings<'_>,
         config: &Config,
+        clock: Clock,
     ) -> Subscription<PanelMenusMessage> {
         Subscription::batch([
             self.top_start
@@ -296,7 +289,7 @@ impl PanelMenus {
                 )
                 .map(PanelMenusMessage::TopStart),
             self.top_center
-                .subscription(config, &self.location)
+                .subscription(config, shell_readings.agenda_state(&self.location, clock))
                 .map(PanelMenusMessage::TopCenter),
             self.top_end
                 .subscription(config, shell_readings.top_end_state(&self.bottom_end))
@@ -320,10 +313,7 @@ impl PanelMenus {
             })
             .map(PanelMenusMessage::Location),
             DisplayMenu::bus_subscription(system_bus).map(PanelMenusMessage::from),
-            self.top_center
-                .agenda
-                .bus_subscription(system_bus)
-                .map(PanelMenusMessage::from),
+            AgendaMenu::bus_subscription(system_bus).map(PanelMenusMessage::from),
         ])
     }
 
@@ -337,10 +327,7 @@ impl PanelMenus {
                 .settings
                 .load()
                 .map(PanelMenusMessage::from),
-            self.top_center
-                .agenda
-                .load(config, clock)
-                .map(PanelMenusMessage::from),
+            AgendaMenu::load(config, clock).map(PanelMenusMessage::from),
             SessionMenu::load().map(PanelMenusMessage::from),
         ])
     }

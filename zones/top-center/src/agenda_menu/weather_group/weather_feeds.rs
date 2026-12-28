@@ -1,5 +1,7 @@
 use iced::Subscription;
-use sottomano_panel_nodes::group_indicators::node_tree::{ChildEvent, KeyedChildEvent, Liveness};
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    ChildEvent, KeyedChildEvent, Liveness, panel_node::PanelNode,
+};
 use sottomano_surfaces::{
     background_runtime::background_work::source_subscription,
     hover_cards::latest_source_value::LatestSourceValue,
@@ -37,7 +39,7 @@ fn while_live(
 }
 
 impl WeatherGroup {
-    pub fn subscription(
+    pub(super) fn weather_feeds(
         &self,
         location: &LatestSourceValue<LocationUpdateSource>,
     ) -> Subscription<WeatherMessage> {
@@ -46,7 +48,7 @@ impl WeatherGroup {
         };
         let open_meteo = ForecastGrid::OpenMeteo.snapped(here.fix.position);
         let buienradar = ForecastGrid::Buienradar.snapped(here.fix.position);
-        let live = |key| self.indicators.liveness_among([key], &self.state);
+        let live = |key| self.liveness_among([key], &self.state);
         let shows_pollen = |key: &WeatherIndicatorKey| match key {
             WeatherIndicatorKey::Allergen(_) | WeatherIndicatorKey::PollenSource => true,
             WeatherIndicatorKey::WeatherLocation
@@ -56,11 +58,10 @@ impl WeatherGroup {
         };
         let pollen_keys = self
             .indicators
-            .entries
             .keys()
             .filter(|key| shows_pollen(key))
             .cloned();
-        let pollen_liveness = match self.indicators.liveness_among(pollen_keys, &self.state) {
+        let pollen_liveness = match self.liveness_among(pollen_keys, &self.state) {
             Liveness::Closed => self.state.liveness(),
             open => open,
         };

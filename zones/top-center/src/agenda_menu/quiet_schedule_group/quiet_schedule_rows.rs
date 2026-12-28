@@ -13,15 +13,15 @@ use sottomano_system_readings::ShellSource;
 use sottomano_toml_config::Config;
 
 use super::{
-    QuietScheduleGroup,
+    quiet_schedule_control::QuietScheduleControl,
     quiet_window::{QuietPhase, QuietScheduleAdherence},
 };
 
 pub const NEXT_CHANGE_TITLE: &str = "Next change";
 
-impl ShellSource for QuietScheduleGroup {}
+impl ShellSource for QuietScheduleControl {}
 
-impl QuietScheduleGroup {
+impl QuietScheduleControl {
     #[must_use]
     pub fn next_change_presence(&self, now: DateTime<Local>) -> Presence {
         if next_change_rows(self, now).is_empty() {
@@ -52,7 +52,7 @@ impl QuietScheduleGroup {
     }
 }
 
-fn next_change_rows(schedule: &QuietScheduleGroup, now: DateTime<Local>) -> Vec<LabeledValue> {
+fn next_change_rows(schedule: &QuietScheduleControl, now: DateTime<Local>) -> Vec<LabeledValue> {
     let manual = schedule
         .manual_at(now)
         .map(|_| LabeledValue::new("Set", "by hand, until the schedule next changes"));

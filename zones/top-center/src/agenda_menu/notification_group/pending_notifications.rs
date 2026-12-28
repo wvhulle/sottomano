@@ -28,12 +28,14 @@ use sottomano_surfaces::{
 use sottomano_system_readings::ShellSource;
 use sottomano_toml_config::Config;
 
-use super::{NotificationGroup, NotificationIndicatorMessage, NotificationInput};
+use super::{
+    NotificationGroup, NotificationIndicatorMessage, NotificationInput, alert_sound::AlertSound,
+};
 use crate::agenda_menu::quiet_schedule_group::quiet_window::QuietPhase;
 
 #[derive(Debug, Clone, Copy)]
 pub struct NotificationStatus {
-    pub quiet_phase: QuietPhase,
+    pub alert_sound: AlertSound,
     pub live: usize,
     pub held: usize,
 }
@@ -130,11 +132,11 @@ impl IndicatorNode<NotificationGroup> for PendingNotifications {
         _clock: Clock,
     ) -> Element<'node, NotificationIndicatorMessage> {
         let status = input.status;
-        let glyph = match status.quiet_phase {
+        let glyph = match input.quiet_schedule.phase {
             QuietPhase::Active => Phosphor::ChatCircleSlash(Weight::Regular),
             QuietPhase::Inactive => Phosphor::ChatCircle(Weight::Regular),
         };
-        let look = match status.quiet_phase {
+        let look = match input.quiet_schedule.phase {
             QuietPhase::Inactive if status.live > 0 => StatusLook::default(),
             QuietPhase::Active | QuietPhase::Inactive => StatusLook {
                 activity: Activity::Off,

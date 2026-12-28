@@ -361,6 +361,7 @@ pub fn group(config: &Config, clock: Clock) -> ShowcasedGroup {
             icon_catalog: &menus.icon_catalog,
             outputs: &menus.outputs,
             window_placement: &menus.window_placement,
+            notification_status: ShowcasedMenus::notification_status(),
         },
         config,
         clock,

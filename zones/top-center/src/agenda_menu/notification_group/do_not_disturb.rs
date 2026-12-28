@@ -52,7 +52,9 @@ impl Default for DoNotDisturb {
                 },
             )]),
             press_states: PressStates::<DoNotDisturb, SwitchPosition>::switched(
-                |_node, input| PressOffer::Offered(SwitchPosition::from(input.status.quiet_phase)),
+                |_node, input| {
+                    PressOffer::Offered(SwitchPosition::from(input.quiet_schedule.phase))
+                },
                 SwitchPressTexts {
                     turns_on: "start do not disturb now",
                     turns_off: "end do not disturb now",
@@ -109,7 +111,7 @@ impl IndicatorNode<NotificationGroup> for DoNotDisturb {
     ) -> Element<'node, NotificationIndicatorMessage> {
         status_glyph(
             Phosphor::Prohibit(Weight::Regular).into(),
-            StatusLook::from(input.status.quiet_phase),
+            StatusLook::from(input.quiet_schedule.phase),
             config.theme.font.icon_size_px,
         )
     }
@@ -121,7 +123,7 @@ impl IndicatorNode<NotificationGroup> for DoNotDisturb {
         _clock: Clock,
     ) -> ControlledValue<'node, NotificationIndicatorMessage> {
         ControlledValue::Uncontrolled(
-            PowerGlyph::Switch(SwitchPosition::from(input.status.quiet_phase)).view(config),
+            PowerGlyph::Switch(SwitchPosition::from(input.quiet_schedule.phase)).view(config),
         )
     }
 

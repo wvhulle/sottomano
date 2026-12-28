@@ -68,8 +68,10 @@ pub fn subscription<Backend: CompositorBackend>(
                     icon_catalog: &state.icon_catalog,
                     outputs: &state.outputs,
                     window_placement: &state.window_placement,
+                    notification_status: state.notification_status(),
                 },
                 &state.config,
+                state.clock,
             )
             .map(Message::PanelMenus),
         bus_subscriptions(state),

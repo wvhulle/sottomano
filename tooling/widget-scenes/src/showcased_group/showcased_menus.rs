@@ -34,7 +34,7 @@ use sottomano_surfaces::{
     icon_catalog::drawable_icon_catalog::IconCatalog,
     indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
     menu_handles::node_key::NodeKey,
-    notification_toasts::toast_preferences::{AlertSound, QuietPhase, ToastArrangement},
+    notification_toasts::toast_preferences::{AlertSound, ToastArrangement},
     window_list::workspace_window_rows::WindowList,
     workspace_switcher::switcher_state::WorkspaceSwitcher,
 };
@@ -46,8 +46,7 @@ use sottomano_toml_config::{Config, SecretPaths, screen_edges::Position};
 use sottomano_top_center_zone::{
     TopCenterMessage,
     agenda_menu::{
-        menu_routing::AgendaMenuFromParent,
-        notification_group::pending_notifications::NotificationStatus,
+        AgendaParentState, notification_group::pending_notifications::NotificationStatus,
     },
 };
 use sottomano_top_end_zone::TopEndMessage;
@@ -152,6 +151,7 @@ impl ShowcasedMenus {
                 icon_catalog: &self.icon_catalog,
                 outputs: &self.outputs,
                 window_placement: &self.window_placement,
+                notification_status: ShowcasedMenus::notification_status(),
             },
             config,
             clock,
@@ -167,6 +167,7 @@ impl ShowcasedMenus {
                     icon_catalog: &self.icon_catalog,
                     outputs: &self.outputs,
                     window_placement: &self.window_placement,
+                    notification_status: ShowcasedMenus::notification_status(),
                 },
                 config,
                 clock,
@@ -193,6 +194,7 @@ impl ShowcasedMenus {
                     icon_catalog: &icon_catalog,
                     outputs: &outputs,
                     window_placement: &window_placement,
+                    notification_status: ShowcasedMenus::notification_status(),
                 },
                 config,
                 clock,
@@ -225,15 +227,16 @@ impl ShowcasedMenus {
                 icon_catalog: &self.icon_catalog,
                 outputs: &self.outputs,
                 window_placement: &self.window_placement,
+                notification_status: ShowcasedMenus::notification_status(),
             },
             config,
             clock,
         ))
     }
 
-    fn notification_status() -> NotificationStatus {
+    pub fn notification_status() -> NotificationStatus {
         NotificationStatus {
-            quiet_phase: QuietPhase::Inactive,
+            alert_sound: AlertSound::Silent,
             live: 0,
             held: 0,
         }
@@ -302,11 +305,12 @@ impl ShowcasedMenus {
                     config,
                     clock,
                     place,
-                    AgendaMenuFromParent {
-                        status: Self::notification_status(),
-                        alert_sound: AlertSound::Silent,
+                    (),
+                    AgendaParentState {
+                        location: &menus.location,
+                        notification_status: Self::notification_status(),
+                        clock,
                     },
-                    &menus.location,
                 )
                 .map(|message| {
                     lifted(PanelMenusMessage::TopCenter(TopCenterMessage::Agenda(
@@ -450,12 +454,14 @@ impl ShowcasedMenus {
             ),
             GroupMenuTopic::Agenda => lifted_groups(
                 menus.top_center.agenda.cascade_groups(
-                    &menus.location,
                     config,
                     clock,
                     layout,
-                    Self::notification_status(),
-                    AlertSound::Silent,
+                    AgendaParentState {
+                        location: &menus.location,
+                        notification_status: Self::notification_status(),
+                        clock,
+                    },
                     open_submenus,
                 ),
                 PanelMenusMessage::from,
@@ -602,12 +608,14 @@ impl ShowcasedMenus {
                 &menus.top_end.gaming.readings.gamepad_state.controllers,
             ),
             GroupMenuTopic::Agenda => menus.top_center.agenda.card(
-                &menus.location,
                 key,
                 config,
                 clock,
-                Self::notification_status(),
-                AlertSound::Silent,
+                AgendaParentState {
+                    location: &menus.location,
+                    notification_status: Self::notification_status(),
+                    clock,
+                },
             ),
             GroupMenuTopic::Media => {
                 menus

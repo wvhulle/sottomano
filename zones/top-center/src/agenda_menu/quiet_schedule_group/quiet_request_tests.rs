@@ -4,7 +4,7 @@ use sottomano_system_readings::desktop_notifications::quiet_requests::{
     QuietRequest, QuietRequestEnd, QuietStatusEnd,
 };
 
-use super::{QuietScheduleGroup, quiet_window::QuietPhase};
+use super::{quiet_schedule_control::QuietScheduleControl, quiet_window::QuietPhase};
 
 fn noon() -> chrono::DateTime<Local> {
     Local.with_ymd_and_hms(2026, 12, 11, 12, 0, 0).unwrap()
@@ -12,7 +12,7 @@ fn noon() -> chrono::DateTime<Local> {
 
 #[test]
 fn quiet_lasts_until_the_last_holder_leaves() {
-    let mut quiet_group = QuietScheduleGroup::default();
+    let mut quiet_group = QuietScheduleControl::default();
     let now = noon();
     quiet_group.follow_request(
         QuietRequest::Hold {
@@ -44,7 +44,7 @@ fn quiet_lasts_until_the_last_holder_leaves() {
 
 #[test]
 fn quiet_until_a_time_ends_at_that_time() {
-    let mut quiet_group = QuietScheduleGroup::default();
+    let mut quiet_group = QuietScheduleControl::default();
     let now = noon();
     let until = now + TimeDelta::minutes(25);
     quiet_group.follow_request(
@@ -63,7 +63,7 @@ fn quiet_until_a_time_ends_at_that_time() {
 
 #[test]
 fn an_explicit_setting_replaces_the_holds() {
-    let mut quiet_group = QuietScheduleGroup::default();
+    let mut quiet_group = QuietScheduleControl::default();
     let now = noon();
     quiet_group.follow_request(
         QuietRequest::Hold {

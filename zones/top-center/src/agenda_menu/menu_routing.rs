@@ -1,51 +1,34 @@
-use std::iter;
-
 use corredo::popovers::MenuRowLayout;
 use iced::{
     Alignment, Element, Subscription, Task,
-    widget::{Column, Space, row},
+    widget::{Column, Row, Space},
 };
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardOffer, CascadeGroup, ChildEvent, DrawPlacement, KeyedChildEvent, NodeAction,
-    NodeStateMessage, PanelNode,
+    CardOffer, CascadeGroup, ChildEvent, DrawPlacement, KeyedChildEvent, Liveness, NodeAction,
+    NodeStateMessage, PanelNode, change_groups, panel_node::PanelNode as IndexedNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    hover_cards::{
-        IndicatorKey, hover_card_body::shown_hover_card::HoverCard,
-        latest_source_value::LatestSourceValue,
-    },
-    indicator_group_key::{IndicatorGroupFamily, NodeName},
-    menu_handles::node_key::NodeKey,
+    hover_cards::{IndicatorKey, hover_card_body::shown_hover_card::HoverCard},
+    menu_handles::{menu_group_keys::AgendaGroupKey, node_key::NodeKey},
 };
-use sottomano_system_readings::{
-    system_protocol_clients::dbus_desktop_buses::SystemBus,
-    weather::situo_location_fix::LocationUpdateSource,
-};
+use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SystemBus;
 use sottomano_toml_config::Config;
 
 use super::{
-    AgendaMenu,
+    AgendaInput, AgendaMenu, AgendaParentState,
     caldav_group::CaldavMessage,
     clock_group::ClockMessage,
     location_group::LocationMessage,
-    notification_group::{
-        NotificationGroupMessage, NotificationIndicatorMessage, NotificationInput,
-        alert_sound::AlertSound, pending_notifications::NotificationStatus,
-    },
-    quiet_schedule_group::{QuietScheduleGroup, QuietScheduleMessage},
-    session_focus_group::{SessionFocusGroup, SessionFocusMessage},
+    notification_group::{NotificationGroupMessage, NotificationIndicatorMessage},
+    quiet_schedule_group::{QuietScheduleMessage, quiet_schedule_control::QuietScheduleControl},
+    session_focus_group::{FocusIndicatorMessage, SessionFocusMessage, SessionFocusState},
     weather_group::WeatherMessage,
 };
 
-#[derive(Clone, Copy)]
-pub struct AgendaMenuFromParent {
-    pub status: NotificationStatus,
-    pub alert_sound: AlertSound,
-}
-
 #[derive(Debug, Clone)]
 pub enum AgendaMenuMessage {
+    LocationRenewed,
     Clock(ClockMessage),
     Caldav(CaldavMessage),
     Weather(WeatherMessage),
@@ -57,124 +40,200 @@ pub enum AgendaMenuMessage {
 }
 
 impl AgendaMenu {
-    pub fn load(&self, config: &Config, clock: Clock) -> Task<AgendaMenuMessage> {
+    pub fn load(config: &Config, clock: Clock) -> Task<AgendaMenuMessage> {
         Task::batch([
-            SessionFocusGroup::load(config, clock).map(AgendaMenuMessage::SessionFocus),
-            QuietScheduleGroup::load().map(AgendaMenuMessage::QuietSchedule),
+            SessionFocusState::load(config, clock).map(AgendaMenuMessage::SessionFocus),
+            QuietScheduleControl::load().map(AgendaMenuMessage::QuietSchedule),
         ])
     }
 
-    pub fn bus_subscription(&self, system_bus: &SystemBus) -> Subscription<AgendaMenuMessage> {
+    pub fn bus_subscription(system_bus: &SystemBus) -> Subscription<AgendaMenuMessage> {
         Subscription::batch([
-            QuietScheduleGroup::resume_subscription(system_bus)
+            QuietScheduleControl::resume_subscription(system_bus)
                 .map(AgendaMenuMessage::QuietSchedule),
-            SessionFocusGroup::sleep_subscription(system_bus).map(AgendaMenuMessage::SessionFocus),
+            SessionFocusState::sleep_subscription(system_bus).map(AgendaMenuMessage::SessionFocus),
         ])
+    }
+
+    #[must_use]
+    pub const fn input<'menu>(
+        &'menu self,
+        parent_state: AgendaParentState<'menu>,
+        config: &'menu Config,
+    ) -> AgendaInput<'menu> {
+        parent_state.menu_input(&self.quiet_schedule, &self.session_focus, config)
+    }
+
+    #[must_use]
+    pub fn cascade_groups<'node>(
+        &'node self,
+        config: &'node Config,
+        clock: Clock,
+        layout: MenuRowLayout,
+        parent_state: AgendaParentState<'node>,
+        open_submenus: &[NodeKey],
+    ) -> Vec<CascadeGroup<'node, AgendaMenuMessage>> {
+        self.group_cascades(
+            self.input(parent_state, config),
+            config,
+            clock,
+            layout,
+            open_submenus,
+        )
     }
 
     #[must_use]
     pub fn card(
         &self,
-        location: &LatestSourceValue<LocationUpdateSource>,
         key: &IndicatorKey,
         config: &Config,
         clock: Clock,
-        status: NotificationStatus,
-        alert_sound: AlertSound,
+        parent_state: AgendaParentState<'_>,
     ) -> Option<HoverCard> {
-        let row = NodeName::Named(key.name.clone());
-        let offer = match key.group.family {
-            IndicatorGroupFamily::Clock => self.clock_group.card(&row, config, clock),
-            IndicatorGroupFamily::Caldav => self.caldav_group.card(&row, config, clock),
-            IndicatorGroupFamily::Weather => self.weather_group.card(&row, config, clock, location),
-            IndicatorGroupFamily::Location => {
-                self.location_group.card(&row, config, clock, location)
-            }
-            IndicatorGroupFamily::QuietSchedule => {
-                self.quiet_schedule_group.card(&row, config, clock)
-            }
-            IndicatorGroupFamily::Notification => self.notification_group.card(
-                &row,
-                config,
-                clock,
-                self.notification_input(status, alert_sound, clock),
-            ),
-            IndicatorGroupFamily::SessionFocus => {
-                self.session_focus_group.card(&row, config, clock)
-            }
-            _ => CardOffer::NoCard,
-        };
-        match offer {
+        match self.group_card(key, self.input(parent_state, config), config, clock) {
             CardOffer::Card(hover_card) => Some(hover_card),
             CardOffer::NoCard => None,
         }
     }
 
-    fn notification_input(
-        &self,
-        status: NotificationStatus,
-        alert_sound: AlertSound,
+    fn group_update(
+        &mut self,
+        key: AgendaGroupKey,
+        message: AgendaMenuMessage,
+        parent_state: AgendaParentState<'_>,
+        config: &Config,
         clock: Clock,
-    ) -> NotificationInput<'_> {
-        NotificationInput {
-            status,
-            alert_sound,
-            quiet_schedule: &self.quiet_schedule_group,
-            now: clock.local(),
+    ) -> NodeAction<AgendaMenuMessage> {
+        let input = parent_state.menu_input(&self.quiet_schedule, &self.session_focus, config);
+        match self.groups.get_mut(&key) {
+            Some(group) => group.update(key, message, input, config, clock),
+            None => NodeAction::None,
+        }
+    }
+
+    fn reading_changed(
+        &mut self,
+        key: AgendaGroupKey,
+        parent_state: AgendaParentState<'_>,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<AgendaMenuMessage> {
+        let input = parent_state.menu_input(&self.quiet_schedule, &self.session_focus, config);
+        match self.groups.get_mut(&key) {
+            Some(group) => group.menu_reading_changed(key, input, config, clock),
+            None => NodeAction::None,
+        }
+    }
+
+    fn quiet_schedule_updated(
+        &mut self,
+        message: QuietScheduleMessage,
+        clock: Clock,
+    ) -> NodeAction<AgendaMenuMessage> {
+        if self[AgendaGroupKey::QuietSchedule].menu_reading_liveness() != Liveness::Open {
+            self.quiet_schedule.close_sliders();
+        }
+        self.quiet_schedule
+            .update(message, clock)
+            .map(AgendaMenuMessage::QuietSchedule)
+    }
+
+    fn quiet_schedule_changed(
+        &mut self,
+        message: QuietScheduleMessage,
+        parent_state: AgendaParentState<'_>,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<AgendaMenuMessage> {
+        match message {
+            message @ (QuietScheduleMessage::State(_)
+            | QuietScheduleMessage::Indicator(KeyedChildEvent {
+                event: ChildEvent::State(_),
+                ..
+            })) => {
+                let updated = self.group_update(
+                    AgendaGroupKey::QuietSchedule,
+                    AgendaMenuMessage::QuietSchedule(message.clone()),
+                    parent_state,
+                    config,
+                    clock,
+                );
+                let scheduled = self.quiet_schedule_updated(message, clock);
+                NodeAction::Batch(vec![updated, scheduled])
+            }
+            message => self
+                .quiet_schedule
+                .update(message, clock)
+                .map(AgendaMenuMessage::QuietSchedule),
+        }
+    }
+
+    fn session_focus_changed(
+        &mut self,
+        message: SessionFocusMessage,
+        parent_state: AgendaParentState<'_>,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<AgendaMenuMessage> {
+        let focus_config = &config.panel_menus.agenda.focus_session;
+        match message {
+            SessionFocusMessage::Tracker(message) => {
+                let span_writes = self
+                    .session_focus
+                    .track(message, focus_config, clock)
+                    .map(AgendaMenuMessage::SessionFocus);
+                NodeAction::Batch(vec![
+                    span_writes.into(),
+                    self.reading_changed(AgendaGroupKey::SessionFocus, parent_state, config, clock),
+                ])
+            }
+            SessionFocusMessage::Indicator(KeyedChildEvent {
+                event: ChildEvent::Node(FocusIndicatorMessage::WarningSnoozed),
+                ..
+            }) => {
+                self.session_focus.snooze_warning(focus_config, clock);
+                self.reading_changed(AgendaGroupKey::SessionFocus, parent_state, config, clock)
+            }
+            message => self.group_update(
+                AgendaGroupKey::SessionFocus,
+                AgendaMenuMessage::SessionFocus(message),
+                parent_state,
+                config,
+                clock,
+            ),
         }
     }
 }
 
 impl PanelNode for AgendaMenu {
     type Message = AgendaMenuMessage;
-    type FromParent<'parent> = AgendaMenuFromParent;
-    type ParentState<'parent> = &'parent LatestSourceValue<LocationUpdateSource>;
+    type FromParent<'parent> = ();
+    type ParentState<'parent> = AgendaParentState<'parent>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
         placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        location: Self::ParentState<'node>,
+        (): (),
+        parent_state: AgendaParentState<'node>,
     ) -> Element<'node, AgendaMenuMessage> {
-        let groups_at = |place| {
-            [
-                self.clock_group
-                    .view(config, clock, place)
-                    .map(AgendaMenuMessage::Clock),
-                self.caldav_group
-                    .view(config, clock, place)
-                    .map(AgendaMenuMessage::Caldav),
-                self.weather_group
-                    .view(config, clock, place, location)
-                    .map(AgendaMenuMessage::Weather),
-                self.location_group
-                    .view(config, clock, place, location)
-                    .map(AgendaMenuMessage::Location),
-                self.quiet_schedule_group
-                    .view(config, clock, place)
-                    .map(AgendaMenuMessage::QuietSchedule),
-                self.notification_group
-                    .view(
-                        config,
-                        clock,
-                        place,
-                        self.notification_input(from_parent.status, from_parent.alert_sound, clock),
-                    )
-                    .map(AgendaMenuMessage::Notification),
-                self.session_focus_group
-                    .view(config, clock, place)
-                    .map(AgendaMenuMessage::SessionFocus),
-            ]
-        };
+        let input = self.input(parent_state, config);
         match placement {
             DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => {
-                Column::with_children(groups_at(DrawPlacement::GroupRow(layout))).into()
+                Column::with_children(self.group_views(
+                    input,
+                    config,
+                    clock,
+                    DrawPlacement::GroupRow(layout),
+                ))
+                .into()
             }
-            DrawPlacement::PanelItem => row(groups_at(DrawPlacement::PanelItem))
-                .align_y(Alignment::Center)
-                .into(),
+            DrawPlacement::PanelItem => {
+                Row::with_children(self.group_views(input, config, clock, placement))
+                    .align_y(Alignment::Center)
+                    .into()
+            }
             DrawPlacement::Handle(_) => Space::new().into(),
         }
     }
@@ -184,217 +243,56 @@ impl PanelNode for AgendaMenu {
         message: AgendaMenuMessage,
         config: &Config,
         clock: Clock,
-        location: Self::ParentState<'_>,
+        parent_state: AgendaParentState<'_>,
     ) -> NodeAction<AgendaMenuMessage> {
-        match message {
-            AgendaMenuMessage::Clock(message) => self
-                .clock_group
-                .update(message, config, clock)
-                .map(AgendaMenuMessage::Clock),
-            AgendaMenuMessage::Caldav(message) => self
-                .caldav_group
-                .update(message, config, clock)
-                .map(AgendaMenuMessage::Caldav),
-            AgendaMenuMessage::Weather(message) => self
-                .weather_group
-                .update(message, config, clock, location)
-                .map(AgendaMenuMessage::Weather),
-            AgendaMenuMessage::Location(message) => self
-                .location_group
-                .update(message, config, clock, location)
-                .map(AgendaMenuMessage::Location),
-            AgendaMenuMessage::QuietSchedule(message) => self
-                .quiet_schedule_group
-                .update(message, config, clock)
-                .map(AgendaMenuMessage::QuietSchedule),
+        let key = match &message {
+            AgendaMenuMessage::Clock(_) => AgendaGroupKey::Clock,
+            AgendaMenuMessage::Caldav(_) => AgendaGroupKey::Caldav,
+            AgendaMenuMessage::Weather(_) => AgendaGroupKey::Weather,
+            AgendaMenuMessage::Location(_) => AgendaGroupKey::Location,
             AgendaMenuMessage::Notification(NotificationGroupMessage::Indicator(
                 KeyedChildEvent {
                     event: ChildEvent::Node(NotificationIndicatorMessage::DoNotDisturbPressed),
                     ..
                 },
-            )) => self
-                .quiet_schedule_group
-                .update(QuietScheduleMessage::ToggleQuietNow, config, clock)
-                .map(AgendaMenuMessage::QuietSchedule),
-            AgendaMenuMessage::Notification(message) => self
-                .notification_group
-                .update(message)
-                .map(AgendaMenuMessage::Notification),
-            AgendaMenuMessage::SessionFocus(message) => self
-                .session_focus_group
-                .update(message, config, clock)
-                .map(AgendaMenuMessage::SessionFocus),
-            AgendaMenuMessage::Shared(shared) => {
-                let restore = shared;
-                NodeAction::Batch(vec![
-                    self.update(
-                        AgendaMenuMessage::Clock(ClockMessage::State(restore.clone())),
-                        config,
-                        clock,
-                        location,
-                    ),
-                    self.update(
-                        AgendaMenuMessage::Caldav(CaldavMessage::State(restore.clone())),
-                        config,
-                        clock,
-                        location,
-                    ),
-                    self.update(
-                        AgendaMenuMessage::Weather(WeatherMessage::State(restore.clone())),
-                        config,
-                        clock,
-                        location,
-                    ),
-                    self.update(
-                        AgendaMenuMessage::Location(LocationMessage::State(restore.clone())),
-                        config,
-                        clock,
-                        location,
-                    ),
-                    self.update(
-                        AgendaMenuMessage::QuietSchedule(QuietScheduleMessage::State(
-                            restore.clone(),
-                        )),
-                        config,
-                        clock,
-                        location,
-                    ),
-                    self.update(
-                        AgendaMenuMessage::Notification(NotificationGroupMessage::State(
-                            restore.clone(),
-                        )),
-                        config,
-                        clock,
-                        location,
-                    ),
-                    self.update(
-                        AgendaMenuMessage::SessionFocus(SessionFocusMessage::State(restore)),
-                        config,
-                        clock,
-                        location,
-                    ),
-                ])
+            )) => {
+                return self
+                    .quiet_schedule
+                    .update(QuietScheduleMessage::ToggleQuietNow, clock)
+                    .map(AgendaMenuMessage::QuietSchedule);
             }
-        }
+            AgendaMenuMessage::Notification(_) => AgendaGroupKey::Notification,
+            AgendaMenuMessage::LocationRenewed => {
+                return self.reading_changed(AgendaGroupKey::Location, parent_state, config, clock);
+            }
+            AgendaMenuMessage::QuietSchedule(message) => {
+                return self.quiet_schedule_changed(message.clone(), parent_state, config, clock);
+            }
+            AgendaMenuMessage::SessionFocus(message) => {
+                return self.session_focus_changed(message.clone(), parent_state, config, clock);
+            }
+            AgendaMenuMessage::Shared(shared) => {
+                let input =
+                    parent_state.menu_input(&self.quiet_schedule, &self.session_focus, config);
+                let changed = change_groups(&mut self.groups, |key, group| {
+                    group.state_changed(key, shared.clone(), input, config, clock)
+                });
+                let scheduled =
+                    self.quiet_schedule_updated(QuietScheduleMessage::State(shared.clone()), clock);
+                return NodeAction::Batch(vec![changed, scheduled]);
+            }
+        };
+        self.group_update(key, message, parent_state, config, clock)
     }
 
     fn subscription(
         &self,
         config: &Config,
-        location: Self::ParentState<'_>,
+        parent_state: AgendaParentState<'_>,
     ) -> Subscription<AgendaMenuMessage> {
         Subscription::batch([
-            self.clock_group
-                .subscription(config)
-                .map(AgendaMenuMessage::Clock),
-            self.caldav_group
-                .subscription(config)
-                .map(AgendaMenuMessage::Caldav),
-            self.weather_group
-                .subscription(location)
-                .map(AgendaMenuMessage::Weather),
-            self.session_focus_group
-                .subscription(config)
-                .map(AgendaMenuMessage::SessionFocus),
+            SessionFocusState::idle_subscription(config).map(AgendaMenuMessage::SessionFocus),
+            self.group_subscriptions(self.input(parent_state, config), config),
         ])
-    }
-}
-
-impl AgendaMenu {
-    pub fn cascade_groups<'node>(
-        &'node self,
-        location: &'node LatestSourceValue<LocationUpdateSource>,
-        config: &'node Config,
-        clock: Clock,
-        layout: MenuRowLayout,
-        status: NotificationStatus,
-        alert_sound: AlertSound,
-        open_submenus: &[NodeKey],
-    ) -> Vec<CascadeGroup<'node, AgendaMenuMessage>> {
-        let notification_input = self.notification_input(status, alert_sound, clock);
-        iter::once(
-            CascadeGroup::with_rows_when_open(
-                self.clock_group.state.key.clone(),
-                self.clock_group
-                    .view(config, clock, DrawPlacement::GroupRow(layout)),
-                open_submenus,
-                || self.clock_group.rows_view(config, clock, layout),
-            )
-            .map(AgendaMenuMessage::Clock),
-        )
-        .chain(iter::once(
-            CascadeGroup::with_rows_when_open(
-                self.caldav_group.state.key.clone(),
-                self.caldav_group
-                    .view(config, clock, DrawPlacement::GroupRow(layout)),
-                open_submenus,
-                || self.caldav_group.rows_view(config, clock, layout),
-            )
-            .map(AgendaMenuMessage::Caldav),
-        ))
-        .chain(iter::once(
-            CascadeGroup::with_rows_when_open(
-                self.weather_group.state.key.clone(),
-                self.weather_group
-                    .view(config, clock, DrawPlacement::GroupRow(layout), location),
-                open_submenus,
-                || {
-                    self.weather_group
-                        .rows_view(config, clock, layout, location)
-                },
-            )
-            .map(AgendaMenuMessage::Weather),
-        ))
-        .chain(iter::once(
-            CascadeGroup::with_rows_when_open(
-                self.location_group.state.key.clone(),
-                self.location_group
-                    .view(config, clock, DrawPlacement::GroupRow(layout), location),
-                open_submenus,
-                || {
-                    self.location_group
-                        .rows_view(config, clock, layout, location)
-                },
-            )
-            .map(AgendaMenuMessage::Location),
-        ))
-        .chain(iter::once(
-            CascadeGroup::with_rows_when_open(
-                self.quiet_schedule_group.state.key.clone(),
-                self.quiet_schedule_group
-                    .view(config, clock, DrawPlacement::GroupRow(layout)),
-                open_submenus,
-                || self.quiet_schedule_group.rows_view(config, clock, layout),
-            )
-            .map(AgendaMenuMessage::QuietSchedule),
-        ))
-        .chain(iter::once(
-            CascadeGroup::with_rows_when_open(
-                self.notification_group.state.key.clone(),
-                self.notification_group.view(
-                    config,
-                    clock,
-                    DrawPlacement::GroupRow(layout),
-                    notification_input,
-                ),
-                open_submenus,
-                || {
-                    self.notification_group
-                        .rows_view(config, clock, layout, notification_input)
-                },
-            )
-            .map(AgendaMenuMessage::Notification),
-        ))
-        .chain(iter::once(
-            CascadeGroup::with_rows_when_open(
-                self.session_focus_group.state.key.clone(),
-                self.session_focus_group
-                    .view(config, clock, DrawPlacement::GroupRow(layout)),
-                open_submenus,
-                || self.session_focus_group.rows_view(config, clock, layout),
-            )
-            .map(AgendaMenuMessage::SessionFocus),
-        ))
-        .collect()
     }
 }

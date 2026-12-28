@@ -1,18 +1,16 @@
 use std::{
+    collections::BTreeMap,
     convert::Infallible,
     fmt::{self, Display, Formatter},
     ops::Index,
 };
 
-use corredo::{
-    popovers::{MenuItem, MenuRowLayout},
-    theming::text_color,
-};
-use iced::{Element, Subscription};
+use corredo::theming::text_color;
+use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    BusLink, CardOffer, ChildNodes, DrawPlacement, GroupHeadline, GroupState, HeadlineValue,
-    IndicatorNode, KeyedChildEvent, Liveness, NodeAction, NodeGestures, NodeStateMessage, Presence,
-    panel_node::PanelNode,
+    BusLink, DrawPlacement, GroupHeadline, GroupNode, GroupState, HeadlineValue, IndicatorNode,
+    KeyedChildEvent, KeyedGroupMessage, Liveness, NodeAction, NodeGestures, NodeStateMessage,
+    Presence, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -22,8 +20,9 @@ use sottomano_surfaces::{
         simple_icons::SimpleIcon,
     },
     hover_cards::latest_source_value::LatestSourceValue,
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
     indicator_keys::caldav_indicators::CaldavIndicatorKey,
+    menu_handles::menu_group_keys::AgendaGroupKey,
 };
 use sottomano_system_readings::{
     Source,
@@ -41,6 +40,7 @@ use sottomano_toml_config::{
 };
 
 use self::{open_tasks::OpenTasks, upcoming_events::UpcomingEvents};
+use crate::agenda_menu::{AgendaInput, AgendaMenu, menu_routing::AgendaMenuMessage};
 
 mod open_tasks;
 pub mod upcoming_events;
@@ -49,7 +49,7 @@ pub struct CaldavGroup {
     pub password: StoredSecret,
     pub events: LatestSourceValue<UpcomingEventListSource>,
     pub tasks: LatestSourceValue<OpenTaskListSource>,
-    pub indicators: ChildNodes<CaldavGroup>,
+    pub indicators: BTreeMap<CaldavIndicatorKey, Box<dyn IndicatorNode<CaldavGroup>>>,
     pub state: GroupState,
     pub system_bus: BusLink<SystemBus>,
 }
@@ -87,7 +87,7 @@ impl Index<CaldavIndicatorKey> for CaldavGroup {
     type Output = dyn IndicatorNode<CaldavGroup>;
 
     fn index(&self, key: CaldavIndicatorKey) -> &Self::Output {
-        &self.indicators[key]
+        self.indicators[&key].as_ref()
     }
 }
 
@@ -99,7 +99,7 @@ impl PanelNode for CaldavGroup {
     type Message = CaldavMessage;
 
     fn child_keys(&self) -> impl Iterator<Item = CaldavIndicatorKey> {
-        self.indicators.entries.keys().cloned()
+        self.indicators.keys().cloned()
     }
 }
 
@@ -118,13 +118,19 @@ impl CaldavGroup {
             password: secrets.caldav_password.clone(),
             events: LatestSourceValue::keyed_by_secret(&secrets.caldav_password),
             tasks: LatestSourceValue::keyed_by_secret(&secrets.caldav_password),
-            indicators: ChildNodes::default()
-                .quiet(
-                    &state,
-                    CaldavIndicatorKey::UpcomingEvents,
-                    UpcomingEvents::default(),
-                )
-                .quiet(&state, CaldavIndicatorKey::OpenTasks, OpenTasks::default()),
+            indicators: {
+                let indicators: [(CaldavIndicatorKey, Box<dyn IndicatorNode<CaldavGroup>>); 2] = [
+                    (
+                        CaldavIndicatorKey::UpcomingEvents,
+                        Box::new(UpcomingEvents::default()),
+                    ),
+                    (
+                        CaldavIndicatorKey::OpenTasks,
+                        Box::new(OpenTasks::default()),
+                    ),
+                ];
+                BTreeMap::from(indicators)
+            },
             state,
         }
     }
@@ -150,14 +156,6 @@ impl CaldavGroup {
         }
     }
 
-    fn input(&self, config: &Config) -> CaldavInput<'_> {
-        CaldavInput {
-            events: &self.events,
-            tasks: &self.tasks,
-            configured: self.configured(config),
-        }
-    }
-
     fn provider_glyph(&self) -> IconGlyph {
         let provider = self
             .events
@@ -173,53 +171,45 @@ impl CaldavGroup {
             Some(CaldavProvider::Unrecognised) | None => Phosphor::Notebook(Weight::Regular).into(),
         }
     }
+}
 
-    #[must_use]
-    pub fn rows_view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        layout: MenuRowLayout,
-    ) -> Vec<MenuItem<'node, CaldavMessage>> {
-        self.indicators
-            .menu_rows(self.input(config), &self.state, config, clock, layout)
+impl GroupNode for CaldavGroup {
+    type Parent = AgendaMenu;
+
+    fn group_state(&self) -> &GroupState {
+        &self.state
     }
 
-    #[must_use]
-    pub fn view<'node>(
+    fn child_input<'node>(&'node self, input: AgendaInput<'node>) -> CaldavInput<'node> {
+        CaldavInput {
+            events: &self.events,
+            tasks: &self.tasks,
+            configured: self.configured(input.config),
+        }
+    }
+
+    fn headline<'node>(
         &'node self,
+        _input: AgendaInput<'node>,
         config: &'node Config,
-        clock: Clock,
-        placement: DrawPlacement,
-    ) -> Element<'node, CaldavMessage> {
-        let input = self.input(config);
+        _clock: Clock,
+        _placement: DrawPlacement,
+    ) -> GroupHeadline<'node, Self::Message> {
         let icon = self
             .provider_glyph()
             .view(config.theme.font.icon_size_px, text_color);
-        self.indicators.group_view(
-            GroupHeadline {
-                title: self.to_string(),
-                icon,
-                value: HeadlineValue::Absent,
-                gestures: NodeGestures::default(),
-            },
-            input,
-            &self.state,
-            config,
-            clock,
-            placement,
-        )
+        GroupHeadline {
+            title: self.to_string(),
+            icon,
+            value: HeadlineValue::Absent,
+            gestures: NodeGestures::default(),
+        }
     }
 
-    #[must_use]
-    pub fn card(&self, row: &NodeName, config: &Config, clock: Clock) -> CardOffer {
-        self.indicators
-            .named_card(row, self.input(config), config, clock)
-    }
-
-    pub fn update(
+    fn update(
         &mut self,
         message: CaldavMessage,
+        _input: AgendaInput<'_>,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<CaldavMessage> {
@@ -232,8 +222,9 @@ impl CaldavGroup {
                     tasks: &self.tasks,
                     configured,
                 };
-                self.indicators.reading_changed(
-                    CaldavIndicatorKey::UpcomingEvents,
+                Self::readings_changed(
+                    &mut self.indicators,
+                    |changed_key| *changed_key == CaldavIndicatorKey::UpcomingEvents,
                     input,
                     &self.state,
                     config,
@@ -248,8 +239,9 @@ impl CaldavGroup {
                     tasks: &self.tasks,
                     configured,
                 };
-                self.indicators.reading_changed(
-                    CaldavIndicatorKey::OpenTasks,
+                Self::readings_changed(
+                    &mut self.indicators,
+                    |changed_key| *changed_key == CaldavIndicatorKey::OpenTasks,
                     input,
                     &self.state,
                     config,
@@ -263,39 +255,44 @@ impl CaldavGroup {
                     tasks: &self.tasks,
                     configured,
                 };
-                self.indicators
-                    .update(key, event, input, &self.state, config, clock)
+                Self::update_indicator(
+                    &mut self.indicators,
+                    KeyedChildEvent { key, event },
+                    input,
+                    &self.state,
+                    config,
+                    clock,
+                )
             }
             CaldavMessage::State(message) => {
                 self.system_bus.adopt(&message);
-                self.indicators.state_changed(message, &mut self.state)
+                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
             }
         }
     }
 
-    pub fn subscription(&self, config: &Config) -> Subscription<CaldavMessage> {
+    fn subscription(
+        &self,
+        _input: AgendaInput<'_>,
+        config: &Config,
+    ) -> Subscription<CaldavMessage> {
         let Some(account) = self.account(&config.panel_menus.agenda.caldav) else {
             return Subscription::none();
         };
-        let events_feed = match self
-            .indicators
-            .liveness_among([CaldavIndicatorKey::UpcomingEvents], &self.state)
-        {
-            Liveness::Closed => Subscription::none(),
-            Liveness::Open | Liveness::Shown => self
-                .system_bus
-                .subscription(|system_bus| {
-                    source_subscription(UpcomingEventListSource {
-                        system_bus,
-                        caldav_account: account.clone(),
+        let events_feed =
+            match self.liveness_among([CaldavIndicatorKey::UpcomingEvents], &self.state) {
+                Liveness::Closed => Subscription::none(),
+                Liveness::Open | Liveness::Shown => self
+                    .system_bus
+                    .subscription(|system_bus| {
+                        source_subscription(UpcomingEventListSource {
+                            system_bus,
+                            caldav_account: account.clone(),
+                        })
                     })
-                })
-                .map(|delivery| CaldavMessage::UpcomingEvents(Box::new(delivery))),
-        };
-        let tasks_feed = match self
-            .indicators
-            .liveness_among([CaldavIndicatorKey::OpenTasks], &self.state)
-        {
+                    .map(|delivery| CaldavMessage::UpcomingEvents(Box::new(delivery))),
+            };
+        let tasks_feed = match self.liveness_among([CaldavIndicatorKey::OpenTasks], &self.state) {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Shown => self
                 .system_bus
@@ -308,5 +305,22 @@ impl CaldavGroup {
                 .map(|delivery| CaldavMessage::OpenTasks(Box::new(delivery))),
         };
         Subscription::batch([events_feed, tasks_feed])
+    }
+}
+
+impl From<KeyedGroupMessage<AgendaGroupKey, CaldavMessage>> for AgendaMenuMessage {
+    fn from(keyed: KeyedGroupMessage<AgendaGroupKey, CaldavMessage>) -> Self {
+        AgendaMenuMessage::Caldav(keyed.message)
+    }
+}
+
+impl TryFrom<AgendaMenuMessage> for CaldavMessage {
+    type Error = AgendaMenuMessage;
+
+    fn try_from(message: AgendaMenuMessage) -> Result<Self, AgendaMenuMessage> {
+        match message {
+            AgendaMenuMessage::Caldav(message) => Ok(message),
+            other => Err(other),
+        }
     }
 }

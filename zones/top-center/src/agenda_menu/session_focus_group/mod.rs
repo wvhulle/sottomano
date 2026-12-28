@@ -1,17 +1,16 @@
 use std::{
+    collections::BTreeMap,
     fmt::{self, Display, Formatter},
     ops::Index,
 };
 
 use chrono::{DateTime, Utc};
-use corredo::{
-    popovers::{MenuItem, MenuRowLayout},
-    theming::text_color,
-};
-use iced::{Element, Subscription, Task};
+use corredo::theming::text_color;
+use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardOffer, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline, GroupState, IndicatorNode,
-    KeyedChildEvent, NodeAction, NodeGestures, NodeStateMessage, panel_node::PanelNode,
+    CardOffer, ChildEvent, DrawPlacement, GroupHeadline, GroupNode, GroupState, IndicatorNode,
+    KeyedChildEvent, KeyedGroupMessage, NodeAction, NodeGestures, NodeStateMessage,
+    panel_node::PanelNode, toasting_indicator,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -20,12 +19,13 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::hover_card_body::shown_hover_card::AlertWatch,
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
     indicator_keys::focus_indicators::FocusIndicatorKey,
+    menu_handles::menu_group_keys::AgendaGroupKey,
 };
 pub use sottomano_system_readings::login_session_presence::focus_time_ledger::FocusSignal;
 use sottomano_system_readings::login_session_presence::session_power_actions::SessionAction;
-use sottomano_toml_config::{Config, panel_menus::agenda_menu::focus_session::FocusSessionConfig};
+use sottomano_toml_config::Config;
 
 pub use self::focus_tracker::TrackerMessage;
 use self::{
@@ -35,6 +35,7 @@ use self::{
     focus_timeline::FocusTimelineChart,
     focus_tracker::FocusTracker,
 };
+use crate::agenda_menu::{AgendaInput, AgendaMenu, menu_routing::AgendaMenuMessage};
 
 mod context_switches;
 mod daily_totals;
@@ -58,8 +59,7 @@ pub struct SessionFocusState {
 }
 
 pub struct SessionFocusGroup {
-    pub focus_state: SessionFocusState,
-    pub indicators: ChildNodes<SessionFocusGroup>,
+    pub indicators: BTreeMap<FocusIndicatorKey, Box<dyn IndicatorNode<SessionFocusGroup>>>,
     pub state: GroupState,
 }
 
@@ -100,7 +100,7 @@ impl Index<FocusIndicatorKey> for SessionFocusGroup {
     type Output = dyn IndicatorNode<SessionFocusGroup>;
 
     fn index(&self, key: FocusIndicatorKey) -> &Self::Output {
-        &self.indicators[key]
+        self.indicators[&key].as_ref()
     }
 }
 
@@ -112,7 +112,7 @@ impl PanelNode for SessionFocusGroup {
     type Message = SessionFocusMessage;
 
     fn child_keys(&self) -> impl Iterator<Item = FocusIndicatorKey> {
-        self.indicators.entries.keys().cloned()
+        self.indicators.keys().cloned()
     }
 }
 
@@ -122,165 +122,156 @@ impl Display for SessionFocusGroup {
     }
 }
 
-impl SessionFocusGroup {
-    #[must_use]
-    pub fn started_at(config: &FocusSessionConfig, clock: Clock) -> Self {
-        let tracker = FocusTracker::started_at(clock.utc());
-        let daily_totals = DailyTotalsGauge::new(&tracker.ledger.accounted(config), clock.utc());
+impl Default for SessionFocusGroup {
+    fn default() -> Self {
         let state = GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::SessionFocus));
         Self {
-            focus_state: SessionFocusState {
-                tracker,
-                snooze: WarningSnooze::NotSnoozed,
-                daily_totals,
+            indicators: {
+                let indicators: [(FocusIndicatorKey, Box<dyn IndicatorNode<SessionFocusGroup>>);
+                    4] = [
+                    (
+                        FocusIndicatorKey::CurrentFocus,
+                        toasting_indicator(AlertWatch::Unwatched, FocusSessionRun::default()),
+                    ),
+                    (
+                        FocusIndicatorKey::Timeline,
+                        toasting_indicator(AlertWatch::Unwatched, FocusTimelineChart::default()),
+                    ),
+                    (
+                        FocusIndicatorKey::DailyBudget,
+                        toasting_indicator(AlertWatch::Unwatched, DailyTotals::default()),
+                    ),
+                    (
+                        FocusIndicatorKey::ContextSwitches,
+                        Box::new(ContextSwitches::default()),
+                    ),
+                ];
+                BTreeMap::from(indicators)
             },
-            indicators: ChildNodes::default()
-                .toasting(
-                    &state,
-                    FocusIndicatorKey::CurrentFocus,
-                    AlertWatch::Unwatched,
-                    FocusSessionRun::default(),
-                )
-                .toasting(
-                    &state,
-                    FocusIndicatorKey::Timeline,
-                    AlertWatch::Unwatched,
-                    FocusTimelineChart::default(),
-                )
-                .toasting(
-                    &state,
-                    FocusIndicatorKey::DailyBudget,
-                    AlertWatch::Unwatched,
-                    DailyTotals::default(),
-                )
-                .quiet(
-                    &state,
-                    FocusIndicatorKey::ContextSwitches,
-                    ContextSwitches::default(),
-                ),
             state,
         }
     }
+}
 
-    fn input<'node>(&'node self, config: &'node Config, clock: Clock) -> SessionFocusInput<'node> {
-        SessionFocusInput {
-            focus_session: self.focus_state.focus_session(config),
-            daily_totals: &self.focus_state.daily_totals,
-            group_state: &self.state,
-            now: clock.utc(),
+fn focus_input<'node>(
+    input: AgendaInput<'node>,
+    group_state: &'node GroupState,
+) -> SessionFocusInput<'node> {
+    SessionFocusInput {
+        focus_session: input.session_focus.focus_session(input.config),
+        daily_totals: &input.session_focus.daily_totals,
+        group_state,
+        now: input.clock.utc(),
+    }
+}
+
+impl GroupNode for SessionFocusGroup {
+    type Parent = AgendaMenu;
+
+    fn group_state(&self) -> &GroupState {
+        &self.state
+    }
+
+    fn child_input<'node>(&'node self, input: AgendaInput<'node>) -> SessionFocusInput<'node> {
+        focus_input(input, &self.state)
+    }
+
+    fn headline<'node>(
+        &'node self,
+        input: AgendaInput<'node>,
+        config: &'node Config,
+        clock: Clock,
+        _placement: DrawPlacement,
+    ) -> GroupHeadline<'node, Self::Message> {
+        let input = self.child_input(input);
+        let icon = IconGlyph::from(Phosphor::UserFocus(Weight::Regular))
+            .view(config.theme.font.icon_size_px, text_color);
+        GroupHeadline {
+            title: self.to_string(),
+            icon,
+            value: self[FocusIndicatorKey::CurrentFocus].headline_value(
+                FocusIndicatorKey::CurrentFocus,
+                input,
+                config,
+                clock,
+            ),
+            gestures: NodeGestures::default(),
         }
     }
 
-    fn raised_alerts(&mut self, config: &Config, clock: Clock) -> NodeAction<SessionFocusMessage> {
-        let input = SessionFocusInput {
-            focus_session: self.focus_state.focus_session(config),
-            daily_totals: &self.focus_state.daily_totals,
-            group_state: &self.state,
-            now: clock.utc(),
-        };
-        self.indicators
-            .all_readings_changed(input, &self.state, config, clock)
-    }
-
-    #[must_use]
-    pub fn rows_view<'node>(
+    fn headline_card<'node>(
         &'node self,
+        input: AgendaInput<'node>,
         config: &'node Config,
         clock: Clock,
-        layout: MenuRowLayout,
-    ) -> Vec<MenuItem<'node, SessionFocusMessage>> {
-        self.indicators.menu_rows(
-            self.input(config, clock),
-            &self.state,
-            config,
-            clock,
-            layout,
-        )
+    ) -> CardOffer {
+        self[FocusIndicatorKey::CurrentFocus].hover_card(self.child_input(input), config, clock)
     }
 
-    #[must_use]
-    pub fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        placement: DrawPlacement,
-    ) -> Element<'node, SessionFocusMessage> {
-        let input = self.input(config, clock);
-        let icon = IconGlyph::from(Phosphor::UserFocus(Weight::Regular))
-            .view(config.theme.font.icon_size_px, text_color);
-        self.indicators.group_view(
-            GroupHeadline {
-                title: self.to_string(),
-                icon,
-                value: self
-                    .indicators
-                    .value(FocusIndicatorKey::CurrentFocus, input, config, clock),
-                gestures: NodeGestures::default(),
-            },
-            input,
-            &self.state,
-            config,
-            clock,
-            placement,
-        )
+    fn subscription(
+        &self,
+        _input: AgendaInput<'_>,
+        _config: &Config,
+    ) -> Subscription<SessionFocusMessage> {
+        Subscription::none()
     }
 
-    #[must_use]
-    pub fn card(&self, row: &NodeName, config: &Config, clock: Clock) -> CardOffer {
-        let headline = NodeName::Named(FocusIndicatorKey::CurrentFocus.to_string().into());
-        self.indicators.named_card(
-            self.state.headline_row(row, &headline),
-            self.input(config, clock),
-            config,
-            clock,
-        )
-    }
-
-    pub fn update(
+    fn update(
         &mut self,
         message: SessionFocusMessage,
-        config: &Config,
-        clock: Clock,
+        _input: AgendaInput<'_>,
+        _config: &Config,
+        _clock: Clock,
     ) -> NodeAction<SessionFocusMessage> {
-        let focus_config = &config.panel_menus.agenda.focus_session;
         match message {
-            SessionFocusMessage::Tracker(message) => {
-                let span_writes =
-                    self.focus_state
-                        .tracker
-                        .update(message, focus_config, clock.utc());
-                self.focus_state.daily_totals = DailyTotalsGauge::new(
-                    &self.focus_state.tracker.ledger.accounted(focus_config),
-                    clock.utc(),
-                );
-                NodeAction::Batch(vec![
-                    Task::future(span_writes).discard().into(),
-                    self.raised_alerts(config, clock),
-                ])
-            }
             SessionFocusMessage::Indicator(KeyedChildEvent { key, event }) => match event {
                 ChildEvent::Node(FocusIndicatorMessage::BreakStarted(action)) => action.into(),
                 ChildEvent::Node(FocusIndicatorMessage::WarningSnoozed) => {
-                    self.focus_state.snooze =
-                        WarningSnooze::SnoozedUntil(clock.utc() + focus_config.warning_snooze);
-                    self.raised_alerts(config, clock)
+                    unreachable!("the menu's focus state handles a snooze")
                 }
                 ChildEvent::State(message) => {
-                    self.indicators
-                        .child_state_changed(key, message, &self.state)
+                    Self::indicator_state_changed(&mut self.indicators, key, message, &self.state)
                 }
             },
             SessionFocusMessage::State(message) => {
-                self.indicators.state_changed(message, &mut self.state)
+                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
+            }
+            SessionFocusMessage::Tracker(_) => {
+                unreachable!("the menu's focus state handles tracker messages")
             }
         }
     }
 
-    pub fn subscription(&self, config: &Config) -> Subscription<SessionFocusMessage> {
-        Subscription::run_with(
-            config.panel_menus.agenda.focus_session.idle_detection_delay,
-            FocusTracker::idle_messages,
+    fn parent_reading_changed(
+        &mut self,
+        input: AgendaInput<'_>,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<SessionFocusMessage> {
+        Self::readings_changed(
+            &mut self.indicators,
+            |_key| true,
+            focus_input(input, &self.state),
+            &self.state,
+            config,
+            clock,
         )
-        .map(SessionFocusMessage::Tracker)
+    }
+}
+
+impl From<KeyedGroupMessage<AgendaGroupKey, SessionFocusMessage>> for AgendaMenuMessage {
+    fn from(keyed: KeyedGroupMessage<AgendaGroupKey, SessionFocusMessage>) -> Self {
+        AgendaMenuMessage::SessionFocus(keyed.message)
+    }
+}
+
+impl TryFrom<AgendaMenuMessage> for SessionFocusMessage {
+    type Error = AgendaMenuMessage;
+
+    fn try_from(message: AgendaMenuMessage) -> Result<Self, AgendaMenuMessage> {
+        match message {
+            AgendaMenuMessage::SessionFocus(message) => Ok(message),
+            other => Err(other),
+        }
     }
 }

@@ -37,6 +37,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                         icon_catalog: &self.icon_catalog,
                         outputs: &self.outputs,
                         window_placement: &self.window_placement,
+                        notification_status: self.notification_status(),
                     },
                     &self.config,
                     self.clock,

@@ -1,17 +1,16 @@
 use std::{
+    collections::BTreeMap,
     convert::Infallible,
     fmt::{self, Display, Formatter},
     ops::Index,
 };
 
-use corredo::{
-    popovers::{MenuItem, MenuRowLayout},
-    theming::text_color,
-};
-use iced::Element;
+use corredo::theming::text_color;
+use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardOffer, ChildNodes, DrawPlacement, GroupHeadline, GroupState, HeadlineValue, IndicatorNode,
-    KeyedChildEvent, NodeAction, NodeGestures, NodeStateMessage, panel_node::PanelNode,
+    DrawPlacement, GroupHeadline, GroupNode, GroupState, HeadlineValue, IndicatorNode,
+    KeyedChildEvent, KeyedGroupMessage, NodeAction, NodeGestures, NodeStateMessage,
+    panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -20,8 +19,9 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::latest_source_value::LatestSourceValue,
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
     indicator_keys::location_indicators::LocationIndicatorKey,
+    menu_handles::menu_group_keys::AgendaGroupKey,
 };
 use sottomano_system_readings::weather::situo_location_fix::LocationUpdateSource;
 use sottomano_toml_config::Config;
@@ -30,6 +30,7 @@ use self::{
     estimate_accuracy::EstimateAccuracy, location_source::LocationSource,
     location_updates::LocationUpdates, place::PlaceFix, radio_estimate::RadioEstimate,
 };
+use crate::agenda_menu::{AgendaInput, AgendaMenu, menu_routing::AgendaMenuMessage};
 
 mod estimate_accuracy;
 mod location_source;
@@ -40,13 +41,12 @@ mod radio_estimate;
 const LOCATION_GLYPH: IconGlyph = IconGlyph::Phosphor(Phosphor::MapPin(Weight::Regular));
 
 pub struct LocationGroup {
-    pub indicators: ChildNodes<LocationGroup>,
+    pub indicators: BTreeMap<LocationIndicatorKey, Box<dyn IndicatorNode<LocationGroup>>>,
     pub state: GroupState,
 }
 
 #[derive(Debug, Clone)]
 pub enum LocationMessage {
-    LocationRenewed,
     Indicator(KeyedChildEvent<LocationIndicatorKey, Infallible>),
     State(NodeStateMessage),
 }
@@ -67,7 +67,7 @@ impl Index<LocationIndicatorKey> for LocationGroup {
     type Output = dyn IndicatorNode<LocationGroup>;
 
     fn index(&self, key: LocationIndicatorKey) -> &Self::Output {
-        &self.indicators[key]
+        self.indicators[&key].as_ref()
     }
 }
 
@@ -79,7 +79,7 @@ impl PanelNode for LocationGroup {
     type Message = LocationMessage;
 
     fn child_keys(&self) -> impl Iterator<Item = LocationIndicatorKey> {
-        self.indicators.entries.keys().cloned()
+        self.indicators.keys().cloned()
     }
 }
 
@@ -93,100 +93,124 @@ impl Default for LocationGroup {
     fn default() -> Self {
         let state = GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::Location));
         Self {
-            indicators: ChildNodes::default()
-                .quiet(
-                    &state,
-                    LocationIndicatorKey::LocationSource,
-                    LocationSource::default(),
-                )
-                .quiet(&state, LocationIndicatorKey::Place, PlaceFix::default())
-                .quiet(
-                    &state,
-                    LocationIndicatorKey::Estimate,
-                    EstimateAccuracy::default(),
-                )
-                .quiet(
-                    &state,
-                    LocationIndicatorKey::Radio,
-                    RadioEstimate::default(),
-                )
-                .quiet(
-                    &state,
-                    LocationIndicatorKey::Updates,
-                    LocationUpdates::default(),
-                ),
+            indicators: {
+                let indicators: [(LocationIndicatorKey, Box<dyn IndicatorNode<LocationGroup>>); 5] = [
+                    (
+                        LocationIndicatorKey::LocationSource,
+                        Box::new(LocationSource::default()),
+                    ),
+                    (LocationIndicatorKey::Place, Box::new(PlaceFix::default())),
+                    (
+                        LocationIndicatorKey::Estimate,
+                        Box::new(EstimateAccuracy::default()),
+                    ),
+                    (
+                        LocationIndicatorKey::Radio,
+                        Box::new(RadioEstimate::default()),
+                    ),
+                    (
+                        LocationIndicatorKey::Updates,
+                        Box::new(LocationUpdates::default()),
+                    ),
+                ];
+                BTreeMap::from(indicators)
+            },
             state,
         }
     }
 }
 
-impl LocationGroup {
-    #[must_use]
-    pub fn rows_view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        layout: MenuRowLayout,
-        location: &'node LatestSourceValue<LocationUpdateSource>,
-    ) -> Vec<MenuItem<'node, LocationMessage>> {
-        self.indicators
-            .menu_rows(location, &self.state, config, clock, layout)
+impl GroupNode for LocationGroup {
+    type Parent = AgendaMenu;
+
+    fn group_state(&self) -> &GroupState {
+        &self.state
     }
 
-    #[must_use]
-    pub fn view<'node>(
+    fn child_input<'node>(
         &'node self,
+        input: AgendaInput<'node>,
+    ) -> &'node LatestSourceValue<LocationUpdateSource> {
+        input.location
+    }
+
+    fn headline<'node>(
+        &'node self,
+        _input: AgendaInput<'node>,
         config: &'node Config,
-        clock: Clock,
-        placement: DrawPlacement,
-        location: &'node LatestSourceValue<LocationUpdateSource>,
-    ) -> Element<'node, LocationMessage> {
+        _clock: Clock,
+        _placement: DrawPlacement,
+    ) -> GroupHeadline<'node, Self::Message> {
         let icon = LOCATION_GLYPH.view(config.theme.font.icon_size_px, text_color);
-        self.indicators.group_view(
-            GroupHeadline {
-                title: self.to_string(),
-                icon,
-                value: HeadlineValue::Absent,
-                gestures: NodeGestures::default(),
-            },
-            location,
+        GroupHeadline {
+            title: self.to_string(),
+            icon,
+            value: HeadlineValue::Absent,
+            gestures: NodeGestures::default(),
+        }
+    }
+
+    fn update(
+        &mut self,
+        message: LocationMessage,
+        input: AgendaInput<'_>,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<LocationMessage> {
+        let location = input.location;
+        match message {
+            LocationMessage::Indicator(KeyedChildEvent { key, event }) => Self::update_indicator(
+                &mut self.indicators,
+                KeyedChildEvent { key, event },
+                location,
+                &self.state,
+                config,
+                clock,
+            ),
+            LocationMessage::State(message) => {
+                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
+            }
+        }
+    }
+
+    fn subscription(
+        &self,
+        _input: AgendaInput<'_>,
+        _config: &Config,
+    ) -> Subscription<LocationMessage> {
+        Subscription::none()
+    }
+
+    fn parent_reading_changed(
+        &mut self,
+        input: AgendaInput<'_>,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<LocationMessage> {
+        Self::readings_changed(
+            &mut self.indicators,
+            |_key| true,
+            input.location,
             &self.state,
             config,
             clock,
-            placement,
         )
     }
+}
 
-    #[must_use]
-    pub fn card(
-        &self,
-        row: &NodeName,
-        config: &Config,
-        clock: Clock,
-        location: &LatestSourceValue<LocationUpdateSource>,
-    ) -> CardOffer {
-        self.indicators.named_card(row, location, config, clock)
+impl From<KeyedGroupMessage<AgendaGroupKey, LocationMessage>> for AgendaMenuMessage {
+    fn from(keyed: KeyedGroupMessage<AgendaGroupKey, LocationMessage>) -> Self {
+        AgendaMenuMessage::Location(keyed.message)
     }
+}
 
-    pub fn update(
-        &mut self,
-        message: LocationMessage,
-        config: &Config,
-        clock: Clock,
-        location: &LatestSourceValue<LocationUpdateSource>,
-    ) -> NodeAction<LocationMessage> {
+impl TryFrom<AgendaMenuMessage> for LocationMessage {
+    type Error = AgendaMenuMessage;
+
+    fn try_from(message: AgendaMenuMessage) -> Result<Self, AgendaMenuMessage> {
         match message {
-            LocationMessage::LocationRenewed => {
-                self.indicators
-                    .all_readings_changed(location, &self.state, config, clock)
-            }
-            LocationMessage::Indicator(KeyedChildEvent { key, event }) => {
-                self.indicators
-                    .update(key, event, location, &self.state, config, clock)
-            }
-            LocationMessage::State(message) => {
-                self.indicators.state_changed(message, &mut self.state)
-            }
+            AgendaMenuMessage::Location(message) => Ok(message),
+            other => Err(other),
         }
     }
 }

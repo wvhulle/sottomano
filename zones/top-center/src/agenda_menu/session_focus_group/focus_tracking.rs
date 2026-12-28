@@ -4,21 +4,55 @@ use sottomano_compositor_model::{
     compositor_styling_model::{HeatLevelBorder, WindowHeat},
     compositor_window_state::CompositorWindowState,
 };
-use sottomano_panel_nodes::group_indicators::node_tree::NodeAction;
 use sottomano_surfaces::background_runtime::clock::Clock;
 use sottomano_system_readings::{
     desktop_windows_apps::terminal_pairing::WindowProcesses,
-    login_session_presence::focus_time_ledger::FocusSignal,
     system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
-use sottomano_toml_config::Config;
+use sottomano_toml_config::{Config, panel_menus::agenda_menu::focus_session::FocusSessionConfig};
 
 use super::{
-    SessionFocusGroup, SessionFocusMessage,
+    SessionFocusMessage, SessionFocusState, WarningSnooze,
+    daily_totals::DailyTotalsGauge,
     focus_tracker::{FocusTracker, TrackerMessage},
 };
 
-impl SessionFocusGroup {
+impl SessionFocusState {
+    #[must_use]
+    pub fn started_at(config: &FocusSessionConfig, clock: Clock) -> Self {
+        let tracker = FocusTracker::started_at(clock.utc());
+        let daily_totals = DailyTotalsGauge::new(&tracker.ledger.accounted(config), clock.utc());
+        Self {
+            tracker,
+            snooze: WarningSnooze::NotSnoozed,
+            daily_totals,
+        }
+    }
+
+    pub fn track(
+        &mut self,
+        message: TrackerMessage,
+        config: &FocusSessionConfig,
+        clock: Clock,
+    ) -> Task<SessionFocusMessage> {
+        let span_writes = self.tracker.update(message, config, clock.utc());
+        self.daily_totals =
+            DailyTotalsGauge::new(&self.tracker.ledger.accounted(config), clock.utc());
+        Task::future(span_writes).discard()
+    }
+
+    pub fn snooze_warning(&mut self, config: &FocusSessionConfig, clock: Clock) {
+        self.snooze = WarningSnooze::SnoozedUntil(clock.utc() + config.warning_snooze);
+    }
+
+    pub fn idle_subscription(config: &Config) -> Subscription<SessionFocusMessage> {
+        Subscription::run_with(
+            config.panel_menus.agenda.focus_session.idle_detection_delay,
+            FocusTracker::idle_messages,
+        )
+        .map(SessionFocusMessage::Tracker)
+    }
+
     pub fn load(config: &Config, clock: Clock) -> Task<SessionFocusMessage> {
         Task::perform(
             FocusTracker::load(
@@ -34,26 +68,12 @@ impl SessionFocusGroup {
             .map(SessionFocusMessage::Tracker)
     }
 
-    pub fn record_signal(
-        &mut self,
-        signal: FocusSignal,
-        config: &Config,
-        clock: Clock,
-    ) -> NodeAction<SessionFocusMessage> {
-        self.update(
-            SessionFocusMessage::Tracker(TrackerMessage::Signal(signal)),
-            config,
-            clock,
-        )
-    }
-
     pub fn refocus(
         &mut self,
         compositor: &CompositorWindowState,
         processes: &WindowProcesses,
     ) -> Task<SessionFocusMessage> {
-        self.focus_state
-            .tracker
+        self.tracker
             .refocus(compositor, processes)
             .map_or_else(Task::none, |probe| {
                 Task::perform(probe, SessionFocusMessage::Tracker)
@@ -62,8 +82,7 @@ impl SessionFocusGroup {
 
     #[must_use]
     pub fn heat_level_borders(&self, config: &Config) -> Vec<HeatLevelBorder> {
-        self.focus_state
-            .tracker
+        self.tracker
             .ledger
             .accounted(&config.panel_menus.agenda.focus_session)
             .heat_gradient_steps(&config.theme.palette)
@@ -77,8 +96,7 @@ impl SessionFocusGroup {
 
     #[must_use]
     pub fn window_heat(&self, window: WindowId, config: &Config, clock: Clock) -> WindowHeat {
-        self.focus_state
-            .tracker
+        self.tracker
             .ledger
             .accounted(&config.panel_menus.agenda.focus_session)
             .window_heat(window, clock.utc())
