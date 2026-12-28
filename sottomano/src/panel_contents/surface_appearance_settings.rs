@@ -8,10 +8,10 @@ impl PanelContents {
     pub fn hover_card_surface_style(&self) -> HoverCardSurfaceStyle {
         let settings = &self.panel_menus.bottom_start.settings;
         HoverCardSurfaceStyle {
-            tooltip: settings.tooltips_group.layer.appearance(),
+            tooltip: settings.shell_settings.tooltips.appearance(),
             menu: self.group_menus.appearance_group.layer.appearance(),
             edge_clearance: PopupEdgeClearance::FlushAgainstEdge,
-            float_offset_px: settings.panels_group.float_offset_px(),
+            float_offset_px: settings.shell_settings.panels.float_offset_px(),
         }
     }
 }

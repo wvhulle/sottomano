@@ -186,7 +186,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             Task::done(Message::ConfigLoaded(loaded)),
             Task::perform(desktop_entry_changes::load(), Message::DesktopEntriesLoaded),
             ApplicationsMenu::load_launches(clock.utc()).map(Message::TrackerLoaded),
-            shell.panel_contents.load(&shell.config, clock),
+            PanelContents::load(&shell.config, clock),
             NotificationSettings::load().map(Message::from),
             WorkspaceSwitcher::load().map(Message::WorkspaceSwitcher),
             shell.read_configured_workspace_order(),

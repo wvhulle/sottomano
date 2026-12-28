@@ -1,19 +1,17 @@
 use std::{
+    collections::BTreeMap,
     fmt::{self, Display, Formatter},
     ops::Index,
 };
 
-use corredo::{
-    popovers::{MenuItem, MenuRowLayout},
-    theming::text_color,
-};
-use iced::{Element, Task};
+use corredo::theming::text_color;
+use iced::{Subscription, Task};
 use sottomano_panel_nodes::{
     group_indicators::{
         indicator_controls::IndicatorPinning,
         node_tree::{
-            CardOffer, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
-            HeadlineValue, IndicatorNode, KeyedChildEvent, NodeAction, NodeGestures,
+            ChildEvent, DrawPlacement, GroupHeadline, GroupNode, GroupState, HeadlineValue,
+            IndicatorNode, KeyedChildEvent, KeyedGroupMessage, NodeAction, NodeGestures,
             NodeStateMessage, panel_node::PanelNode,
         },
     },
@@ -30,12 +28,14 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
+    menu_handles::menu_group_keys::SettingsGroupKey,
 };
 use sottomano_system_readings::screen_brightness_color::solar_switch_schedule::ColorMode;
 use sottomano_toml_config::Config;
 
 use self::shell_theme_indicator::{ShellThemeIndicator, ThemePressed};
+use crate::settings_menu::{SettingsInput, SettingsMenu, menu_routing::SettingsMenuMessage};
 
 mod shell_theme_indicator;
 
@@ -48,12 +48,6 @@ pub enum ThemeGroupMessage {
 }
 
 #[derive(Clone, Copy)]
-pub struct ThemeGroupFromParent {
-    pub scheme: ColorMode,
-    pub overrides: ShellOverrides,
-}
-
-#[derive(Clone, Copy)]
 pub struct ShellThemeInput {
     pub selected: ShellTheme,
     pub scheme: ColorMode,
@@ -61,27 +55,23 @@ pub struct ShellThemeInput {
 }
 
 pub struct ThemeGroup {
-    pub selected: ShellTheme,
-    pub indicators: ChildNodes<ThemeGroup>,
+    pub indicators: BTreeMap<ShellTheme, Box<dyn IndicatorNode<ThemeGroup>>>,
     pub state: GroupState,
 }
 
 impl Default for ThemeGroup {
     fn default() -> Self {
         let state = GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::Theme));
-        let mut indicators = SHELL_THEMES
+        let indicators = SHELL_THEMES
             .into_iter()
-            .fold(ChildNodes::default(), |indicators, theme| {
-                indicators.quiet(&state, theme, ShellThemeIndicator::from(theme))
-            });
-        indicators.entries.values_mut().for_each(|entry| {
-            entry.state_mut().indicator_mut().pinning = IndicatorPinning::Unpinnable;
-        });
-        Self {
-            selected: ShellTheme::default(),
-            indicators,
-            state,
-        }
+            .map(|theme| {
+                let mut indicator: Box<dyn IndicatorNode<ThemeGroup>> =
+                    Box::new(ShellThemeIndicator::from(theme));
+                indicator.state_mut().indicator_mut().pinning = IndicatorPinning::Unpinnable;
+                (theme, indicator)
+            })
+            .collect();
+        Self { indicators, state }
     }
 }
 
@@ -101,7 +91,7 @@ impl Index<ShellTheme> for ThemeGroup {
     type Output = dyn IndicatorNode<ThemeGroup>;
 
     fn index(&self, key: ShellTheme) -> &Self::Output {
-        &self.indicators[key]
+        self.indicators[&key].as_ref()
     }
 }
 
@@ -113,7 +103,7 @@ impl PanelNode for ThemeGroup {
     type Message = ThemeGroupMessage;
 
     fn child_keys(&self) -> impl Iterator<Item = ShellTheme> {
-        self.indicators.entries.keys().copied()
+        self.indicators.keys().copied()
     }
 }
 
@@ -127,84 +117,89 @@ impl ThemeGroup {
     pub fn load() -> Task<ThemeGroupMessage> {
         Task::perform(theme_store::load(), ThemeGroupMessage::StoredLoaded)
     }
+}
 
-    const fn input(&self, from_parent: ThemeGroupFromParent) -> ShellThemeInput {
+impl GroupNode for ThemeGroup {
+    type Parent = SettingsMenu;
+
+    fn group_state(&self) -> &GroupState {
+        &self.state
+    }
+
+    fn child_input<'node>(&'node self, input: SettingsInput<'node>) -> ShellThemeInput {
         ShellThemeInput {
-            selected: self.selected,
-            scheme: from_parent.scheme,
-            overrides: from_parent.overrides,
+            selected: input.shell_settings.theme,
+            scheme: input.parent_state.scheme,
+            overrides: input
+                .shell_settings
+                .overrides(input.parent_state.menu_overrides),
         }
     }
 
-    #[must_use]
-    pub fn rows_view<'node>(
+    fn headline<'node>(
         &'node self,
+        _input: SettingsInput<'node>,
         config: &'node Config,
-        clock: Clock,
-        layout: MenuRowLayout,
-        from_parent: ThemeGroupFromParent,
-    ) -> Vec<MenuItem<'node, ThemeGroupMessage>> {
-        self.indicators
-            .menu_rows(self.input(from_parent), &self.state, config, clock, layout)
+        _clock: Clock,
+        _placement: DrawPlacement,
+    ) -> GroupHeadline<'node, Self::Message> {
+        GroupHeadline {
+            title: self.to_string(),
+            icon: IconGlyph::from(Phosphor::Palette(Weight::Regular))
+                .view(config.theme.font.icon_size_px, text_color),
+            value: HeadlineValue::Absent,
+            gestures: NodeGestures::default(),
+        }
     }
 
-    #[must_use]
-    pub fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        placement: DrawPlacement,
-        from_parent: ThemeGroupFromParent,
-    ) -> Element<'node, ThemeGroupMessage> {
-        self.indicators.group_view(
-            GroupHeadline {
-                title: self.to_string(),
-                icon: IconGlyph::from(Phosphor::Palette(Weight::Regular))
-                    .view(config.theme.font.icon_size_px, text_color),
-                value: HeadlineValue::Absent,
-                gestures: NodeGestures::default(),
-            },
-            self.input(from_parent),
-            &self.state,
-            config,
-            clock,
-            placement,
-        )
-    }
-
-    #[must_use]
-    pub fn card(
-        &self,
-        row: &NodeName,
-        config: &Config,
-        clock: Clock,
-        from_parent: ThemeGroupFromParent,
-    ) -> CardOffer {
-        self.indicators
-            .named_card(row, self.input(from_parent), config, clock)
-    }
-
-    pub fn update(&mut self, message: ThemeGroupMessage) -> NodeAction<ThemeGroupMessage> {
+    fn update(
+        &mut self,
+        message: ThemeGroupMessage,
+        _input: SettingsInput<'_>,
+        _config: &Config,
+        _clock: Clock,
+    ) -> NodeAction<ThemeGroupMessage> {
         match message {
             ThemeGroupMessage::StoredLoaded(stored_theme) => {
                 NodeAction::Shell(ShellRequest::AdoptStoredTheme(stored_theme))
             }
-            ThemeGroupMessage::Selected(theme) => {
-                self.selected = theme;
-                NodeAction::None
-            }
+            ThemeGroupMessage::Selected(_) => NodeAction::None,
             ThemeGroupMessage::Indicator(KeyedChildEvent { key, event }) => match event {
                 ChildEvent::Node(ThemePressed) => {
                     NodeAction::Shell(ShellRequest::ChooseShellTheme(key))
                 }
                 ChildEvent::State(message) => {
-                    self.indicators
-                        .child_state_changed(key, message, &self.state)
+                    Self::indicator_state_changed(&mut self.indicators, key, message, &self.state)
                 }
             },
             ThemeGroupMessage::State(message) => {
-                self.indicators.state_changed(message, &mut self.state)
+                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
             }
+        }
+    }
+
+    fn subscription(
+        &self,
+        _input: SettingsInput<'_>,
+        _config: &Config,
+    ) -> Subscription<ThemeGroupMessage> {
+        Subscription::none()
+    }
+}
+
+impl From<KeyedGroupMessage<SettingsGroupKey, ThemeGroupMessage>> for SettingsMenuMessage {
+    fn from(keyed: KeyedGroupMessage<SettingsGroupKey, ThemeGroupMessage>) -> Self {
+        SettingsMenuMessage::Theme(keyed.message)
+    }
+}
+
+impl TryFrom<SettingsMenuMessage> for ThemeGroupMessage {
+    type Error = SettingsMenuMessage;
+
+    fn try_from(message: SettingsMenuMessage) -> Result<Self, SettingsMenuMessage> {
+        match message {
+            SettingsMenuMessage::Theme(message) => Ok(message),
+            other => Err(other),
         }
     }
 }

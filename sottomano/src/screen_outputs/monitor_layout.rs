@@ -108,7 +108,8 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             .panel_menus
             .bottom_start
             .settings
-            .panels_group
+            .shell_settings
+            .panels
             .float_offset_px();
         let workspace_sidebar = container(self.slid_onto_edge(
             window,

@@ -1,18 +1,16 @@
 use std::{
+    collections::BTreeMap,
     fmt::{self, Display, Formatter},
     ops::Index,
 };
 
-use corredo::{
-    popovers::{MenuItem, MenuRowLayout},
-    theming::text_color,
-};
-use iced::{Element, Task};
+use corredo::theming::text_color;
+use iced::Subscription;
 use sottomano_panel_nodes::{
     group_indicators::{
         node_tree::{
-            CardOffer, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
-            HeadlineValue, IndicatorNode, KeyedChildEvent, NodeAction, NodeGestures,
+            ChildEvent, DrawPlacement, GroupHeadline, GroupNode, GroupState, HeadlineValue,
+            IndicatorNode, KeyedChildEvent, KeyedGroupMessage, NodeAction, NodeGestures,
             NodeStateMessage, panel_node::PanelNode,
         },
         toggle_control::{SwitchPosition, SwitchPresses},
@@ -23,19 +21,19 @@ use sottomano_panel_nodes::{
     },
 };
 use sottomano_surfaces::{
-    background_runtime::{
-        background_work::logged_failure_task, clock::Clock, sqlite_singleton_flag,
-    },
+    background_runtime::clock::Clock,
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
     indicator_keys::launcher_setting_indicators::LauncherIndicatorKey,
+    menu_handles::menu_group_keys::SettingsGroupKey,
 };
 use sottomano_toml_config::Config;
 
-use self::launcher_options::{CategoryAppOrder, OpenAppListing};
+use self::launcher_options::{CategoryAppOrder, LauncherOptions, OpenAppListing};
+use crate::settings_menu::{SettingsInput, SettingsMenu, menu_routing::SettingsMenuMessage};
 
 pub mod launcher_options;
 
@@ -47,15 +45,8 @@ pub enum LauncherSettingsMessage {
     State(NodeStateMessage),
 }
 
-#[derive(Clone, Copy)]
-pub struct LauncherOptions {
-    pub open_app_listing: OpenAppListing,
-    pub category_app_order: CategoryAppOrder,
-}
-
 pub struct LauncherSettingsGroup {
-    pub options: LauncherOptions,
-    pub indicators: ChildNodes<LauncherSettingsGroup>,
+    pub indicators: BTreeMap<LauncherIndicatorKey, Box<dyn IndicatorNode<LauncherSettingsGroup>>>,
     pub state: GroupState,
 }
 
@@ -64,41 +55,39 @@ impl Default for LauncherSettingsGroup {
         let state = GroupState::from(IndicatorGroupKey::sole(
             IndicatorGroupFamily::LauncherSettings,
         ));
-        let indicators = ChildNodes::default()
-            .quiet(
-                &state,
-                LauncherIndicatorKey::HideOpenApps,
-                SettingSwitch::<LauncherSettingsGroup>::new(
-                    LauncherIndicatorKey::HideOpenApps.title(),
-                    |_position| Phosphor::EyeSlash(Weight::Regular),
-                    SwitchPresses {
-                        turning_on: "leave out frequent apps with a window on this workspace",
-                        turning_off: "list frequent apps even with a window on this workspace",
-                    },
-                    |input| SwitchReading::from(SwitchPosition::from(input.open_app_listing)),
+        let indicators = {
+            let indicators: [(
+                LauncherIndicatorKey,
+                Box<dyn IndicatorNode<LauncherSettingsGroup>>,
+            ); 2] = [
+                (
+                    LauncherIndicatorKey::HideOpenApps,
+                    Box::new(SettingSwitch::<LauncherSettingsGroup>::new(
+                        LauncherIndicatorKey::HideOpenApps.title(),
+                        |_position| Phosphor::EyeSlash(Weight::Regular),
+                        SwitchPresses {
+                            turning_on: "leave out frequent apps with a window on this workspace",
+                            turning_off: "list frequent apps even with a window on this workspace",
+                        },
+                        |input| SwitchReading::from(SwitchPosition::from(input.open_app_listing)),
+                    )),
                 ),
-            )
-            .quiet(
-                &state,
-                LauncherIndicatorKey::SortByUsage,
-                SettingSwitch::<LauncherSettingsGroup>::new(
-                    LauncherIndicatorKey::SortByUsage.title(),
-                    |_position| Phosphor::SortAscending(Weight::Regular),
-                    SwitchPresses {
-                        turning_on: "list the most launched apps first in each category",
-                        turning_off: "list the apps in each category alphabetically",
-                    },
-                    |input| SwitchReading::from(SwitchPosition::from(input.category_app_order)),
+                (
+                    LauncherIndicatorKey::SortByUsage,
+                    Box::new(SettingSwitch::<LauncherSettingsGroup>::new(
+                        LauncherIndicatorKey::SortByUsage.title(),
+                        |_position| Phosphor::SortAscending(Weight::Regular),
+                        SwitchPresses {
+                            turning_on: "list the most launched apps first in each category",
+                            turning_off: "list the apps in each category alphabetically",
+                        },
+                        |input| SwitchReading::from(SwitchPosition::from(input.category_app_order)),
+                    )),
                 ),
-            );
-        Self {
-            options: LauncherOptions {
-                open_app_listing: OpenAppListing::Listed,
-                category_app_order: CategoryAppOrder::Alphabetical,
-            },
-            indicators,
-            state,
-        }
+            ];
+            BTreeMap::from(indicators)
+        };
+        Self { indicators, state }
     }
 }
 
@@ -118,7 +107,7 @@ impl Index<LauncherIndicatorKey> for LauncherSettingsGroup {
     type Output = dyn IndicatorNode<LauncherSettingsGroup>;
 
     fn index(&self, key: LauncherIndicatorKey) -> &Self::Output {
-        &self.indicators[key]
+        self.indicators[&key].as_ref()
     }
 }
 
@@ -130,7 +119,7 @@ impl PanelNode for LauncherSettingsGroup {
     type Message = LauncherSettingsMessage;
 
     fn child_keys(&self) -> impl Iterator<Item = LauncherIndicatorKey> {
-        self.indicators.entries.keys().copied()
+        self.indicators.keys().copied()
     }
 }
 
@@ -140,103 +129,74 @@ impl Display for LauncherSettingsGroup {
     }
 }
 
-impl LauncherSettingsGroup {
-    pub fn load() -> Task<LauncherSettingsMessage> {
-        Task::batch([
-            Task::perform(
-                sqlite_singleton_flag::load(OpenAppListing::Listed),
-                LauncherSettingsMessage::HideOpenAppsLoaded,
-            ),
-            Task::perform(
-                sqlite_singleton_flag::load(CategoryAppOrder::Alphabetical),
-                LauncherSettingsMessage::SortByUsageLoaded,
-            ),
-        ])
+impl GroupNode for LauncherSettingsGroup {
+    type Parent = SettingsMenu;
+
+    fn group_state(&self) -> &GroupState {
+        &self.state
     }
 
-    #[must_use]
-    pub fn rows_view<'node>(
+    fn child_input<'node>(&'node self, input: SettingsInput<'node>) -> LauncherOptions {
+        input.shell_settings.launcher
+    }
+
+    fn headline<'node>(
         &'node self,
+        _input: SettingsInput<'node>,
         config: &'node Config,
-        clock: Clock,
-        layout: MenuRowLayout,
-    ) -> Vec<MenuItem<'node, LauncherSettingsMessage>> {
-        self.indicators
-            .menu_rows(self.options, &self.state, config, clock, layout)
+        _clock: Clock,
+        _placement: DrawPlacement,
+    ) -> GroupHeadline<'node, Self::Message> {
+        GroupHeadline {
+            title: self.to_string(),
+            icon: IconGlyph::from(Phosphor::SquaresFour(Weight::Regular))
+                .view(config.theme.font.icon_size_px, text_color),
+            value: HeadlineValue::Absent,
+            gestures: NodeGestures::default(),
+        }
     }
 
-    #[must_use]
-    pub fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        placement: DrawPlacement,
-    ) -> Element<'node, LauncherSettingsMessage> {
-        self.indicators.group_view(
-            GroupHeadline {
-                title: self.to_string(),
-                icon: IconGlyph::from(Phosphor::SquaresFour(Weight::Regular))
-                    .view(config.theme.font.icon_size_px, text_color),
-                value: HeadlineValue::Absent,
-                gestures: NodeGestures::default(),
-            },
-            self.options,
-            &self.state,
-            config,
-            clock,
-            placement,
-        )
+    fn subscription(
+        &self,
+        _input: SettingsInput<'_>,
+        _config: &Config,
+    ) -> Subscription<LauncherSettingsMessage> {
+        Subscription::none()
     }
 
-    #[must_use]
-    pub fn card(&self, row: &NodeName, config: &Config, clock: Clock) -> CardOffer {
-        self.indicators.named_card(row, self.options, config, clock)
-    }
-
-    fn toggle(&mut self, key: LauncherIndicatorKey) -> NodeAction<LauncherSettingsMessage> {
-        let options = &mut self.options;
-        let label = "singleton flag: save".to_owned();
-        NodeAction::Run(match key {
-            LauncherIndicatorKey::HideOpenApps => {
-                options.open_app_listing = options.open_app_listing.toggled();
-                logged_failure_task(label, sqlite_singleton_flag::save(options.open_app_listing))
-            }
-            LauncherIndicatorKey::SortByUsage => {
-                options.category_app_order = options.category_app_order.toggled();
-                logged_failure_task(
-                    label,
-                    sqlite_singleton_flag::save(options.category_app_order),
-                )
-            }
-        })
-    }
-
-    pub fn update(
+    fn update(
         &mut self,
         message: LauncherSettingsMessage,
+        _input: SettingsInput<'_>,
+        _config: &Config,
+        _clock: Clock,
     ) -> NodeAction<LauncherSettingsMessage> {
         match message {
-            LauncherSettingsMessage::HideOpenAppsLoaded(open_app_listing) => {
-                self.options.open_app_listing = open_app_listing;
-                NodeAction::None
-            }
-            LauncherSettingsMessage::SortByUsageLoaded(category_app_order) => {
-                self.options.category_app_order = category_app_order;
-                NodeAction::None
-            }
-            LauncherSettingsMessage::Indicator(KeyedChildEvent { key, event }) => match event {
-                ChildEvent::Node(SettingMessage::Pressed) => self.toggle(key),
-                ChildEvent::Node(SettingMessage::ResetToTheme | SettingMessage::Controlled(_)) => {
-                    NodeAction::None
-                }
-                ChildEvent::State(message) => {
-                    self.indicators
-                        .child_state_changed(key, message, &self.state)
-                }
-            },
+            LauncherSettingsMessage::Indicator(KeyedChildEvent {
+                key,
+                event: ChildEvent::State(message),
+            }) => Self::indicator_state_changed(&mut self.indicators, key, message, &self.state),
             LauncherSettingsMessage::State(message) => {
-                self.indicators.state_changed(message, &mut self.state)
+                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
             }
+            _ => NodeAction::None,
+        }
+    }
+}
+
+impl From<KeyedGroupMessage<SettingsGroupKey, LauncherSettingsMessage>> for SettingsMenuMessage {
+    fn from(keyed: KeyedGroupMessage<SettingsGroupKey, LauncherSettingsMessage>) -> Self {
+        SettingsMenuMessage::LauncherSettings(keyed.message)
+    }
+}
+
+impl TryFrom<SettingsMenuMessage> for LauncherSettingsMessage {
+    type Error = SettingsMenuMessage;
+
+    fn try_from(message: SettingsMenuMessage) -> Result<Self, SettingsMenuMessage> {
+        match message {
+            SettingsMenuMessage::LauncherSettings(message) => Ok(message),
+            other => Err(other),
         }
     }
 }

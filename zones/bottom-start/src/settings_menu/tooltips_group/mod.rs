@@ -1,35 +1,35 @@
 use std::{
+    collections::BTreeMap,
     fmt::{self, Display, Formatter},
     ops::Index,
 };
 
-use corredo::{
-    popovers::{MenuItem, MenuRowLayout},
-    theming::text_color,
-};
-use iced::Element;
+use corredo::theming::text_color;
+use iced::Subscription;
 use sottomano_panel_nodes::{
     group_indicators::node_tree::{
-        CardOffer, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline, GroupState, HeadlineValue,
-        IndicatorNode, KeyedChildEvent, NodeAction, NodeGestures, NodeOpening, NodeStateMessage,
-        Presence, panel_node::PanelNode,
+        ChildEvent, DrawPlacement, GroupHeadline, GroupNode, GroupState, HeadlineValue,
+        IndicatorNode, KeyedChildEvent, KeyedGroupMessage, Liveness, NodeAction, NodeGestures,
+        NodeStateMessage, Presence, panel_node::PanelNode,
     },
     layer_appearance_controls::{
         AppearanceMessage, LayerAppearanceControls, layer_indicators::layer_indicators,
     },
     setting_indicators::SettingMessage,
 };
-use sottomano_shell_themes::layer_appearance::ShellLayer;
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
     indicator_keys::layer_appearance_indicators::LayerIndicatorKey,
+    menu_handles::menu_group_keys::SettingsGroupKey,
 };
 use sottomano_toml_config::Config;
+
+use crate::settings_menu::{SettingsInput, SettingsMenu, menu_routing::SettingsMenuMessage};
 #[derive(Debug, Clone)]
 pub enum TooltipsMessage {
     Appearance(AppearanceMessage),
@@ -38,8 +38,7 @@ pub enum TooltipsMessage {
 }
 
 pub struct TooltipsGroup {
-    pub layer: LayerAppearanceControls,
-    pub indicators: ChildNodes<TooltipsGroup>,
+    pub indicators: BTreeMap<LayerIndicatorKey, Box<dyn IndicatorNode<TooltipsGroup>>>,
     pub state: GroupState,
 }
 
@@ -47,8 +46,7 @@ impl Default for TooltipsGroup {
     fn default() -> Self {
         let state = GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::Tooltips));
         Self {
-            layer: LayerAppearanceControls::from(ShellLayer::Tooltips),
-            indicators: layer_indicators::<TooltipsGroup>(&state, |_layer| Presence::Listed),
+            indicators: layer_indicators::<TooltipsGroup>(|_layer| Presence::Listed),
             state,
         }
     }
@@ -70,7 +68,7 @@ impl Index<LayerIndicatorKey> for TooltipsGroup {
     type Output = dyn IndicatorNode<TooltipsGroup>;
 
     fn index(&self, key: LayerIndicatorKey) -> &Self::Output {
-        &self.indicators[key]
+        self.indicators[&key].as_ref()
     }
 }
 
@@ -82,7 +80,7 @@ impl PanelNode for TooltipsGroup {
     type Message = TooltipsMessage;
 
     fn child_keys(&self) -> impl Iterator<Item = LayerIndicatorKey> {
-        self.indicators.entries.keys().copied()
+        self.indicators.keys().copied()
     }
 }
 
@@ -92,69 +90,81 @@ impl Display for TooltipsGroup {
     }
 }
 
-impl TooltipsGroup {
-    #[must_use]
-    pub fn rows_view<'node>(
+impl GroupNode for TooltipsGroup {
+    type Parent = SettingsMenu;
+
+    fn group_state(&self) -> &GroupState {
+        &self.state
+    }
+
+    fn child_input<'node>(
         &'node self,
-        config: &'node Config,
-        clock: Clock,
-        layout: MenuRowLayout,
-    ) -> Vec<MenuItem<'node, TooltipsMessage>> {
-        self.indicators
-            .menu_rows(&self.layer, &self.state, config, clock, layout)
+        input: SettingsInput<'node>,
+    ) -> &'node LayerAppearanceControls {
+        &input.shell_settings.tooltips
     }
 
-    #[must_use]
-    pub fn view<'node>(
+    fn headline<'node>(
         &'node self,
+        _input: SettingsInput<'node>,
         config: &'node Config,
-        clock: Clock,
-        placement: DrawPlacement,
-    ) -> Element<'node, TooltipsMessage> {
-        self.indicators.group_view(
-            GroupHeadline {
-                title: self.to_string(),
-                icon: IconGlyph::from(Phosphor::ChatCenteredText(Weight::Regular))
-                    .view(config.theme.font.icon_size_px, text_color),
-                value: HeadlineValue::Absent,
-                gestures: NodeGestures::default(),
-            },
-            &self.layer,
-            &self.state,
-            config,
-            clock,
-            placement,
-        )
+        _clock: Clock,
+        _placement: DrawPlacement,
+    ) -> GroupHeadline<'node, Self::Message> {
+        GroupHeadline {
+            title: self.to_string(),
+            icon: IconGlyph::from(Phosphor::ChatCenteredText(Weight::Regular))
+                .view(config.theme.font.icon_size_px, text_color),
+            value: HeadlineValue::Absent,
+            gestures: NodeGestures::default(),
+        }
     }
 
-    #[must_use]
-    pub fn card(&self, row: &NodeName, config: &Config, clock: Clock) -> CardOffer {
-        self.indicators.named_card(row, &self.layer, config, clock)
+    fn subscription(
+        &self,
+        _input: SettingsInput<'_>,
+        _config: &Config,
+    ) -> Subscription<TooltipsMessage> {
+        Subscription::none()
     }
 
-    pub fn update(&mut self, message: TooltipsMessage) -> NodeAction<TooltipsMessage> {
+    fn update(
+        &mut self,
+        message: TooltipsMessage,
+        _input: SettingsInput<'_>,
+        _config: &Config,
+        _clock: Clock,
+    ) -> NodeAction<TooltipsMessage> {
         match message {
-            TooltipsMessage::Appearance(message) => {
-                self.layer.adopt(message);
-                NodeAction::None
-            }
-            TooltipsMessage::Indicator(KeyedChildEvent { key, event }) => match event {
-                ChildEvent::Node(message) => self
-                    .layer
-                    .update(key, message)
-                    .map(TooltipsMessage::Indicator),
-                ChildEvent::State(message) => {
-                    self.indicators
-                        .child_state_changed(key, message, &self.state)
-                }
-            },
+            TooltipsMessage::Indicator(KeyedChildEvent {
+                key,
+                event: ChildEvent::State(message),
+            }) => Self::indicator_state_changed(&mut self.indicators, key, message, &self.state),
             TooltipsMessage::State(message) => {
-                let changed = self.indicators.state_changed(message, &mut self.state);
-                if self.state.opening() == NodeOpening::Closed {
-                    self.layer.close();
-                }
-                changed
+                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
             }
+            _ => NodeAction::None,
+        }
+    }
+
+    fn parent_reading_liveness(&self) -> Liveness {
+        self.state.liveness()
+    }
+}
+
+impl From<KeyedGroupMessage<SettingsGroupKey, TooltipsMessage>> for SettingsMenuMessage {
+    fn from(keyed: KeyedGroupMessage<SettingsGroupKey, TooltipsMessage>) -> Self {
+        SettingsMenuMessage::Tooltips(keyed.message)
+    }
+}
+
+impl TryFrom<SettingsMenuMessage> for TooltipsMessage {
+    type Error = SettingsMenuMessage;
+
+    fn try_from(message: SettingsMenuMessage) -> Result<Self, SettingsMenuMessage> {
+        match message {
+            SettingsMenuMessage::Tooltips(message) => Ok(message),
+            other => Err(other),
         }
     }
 }

@@ -1,4 +1,10 @@
 use sottomano_bottom_end_zone::session_menu::SessionParentState;
+use sottomano_shell_themes::theme_overrides::LayerOverrides;
+use sottomano_surfaces::{
+    notification_toasts::toast_preferences::ToastArrangement,
+    window_list::workspace_window_rows::WindowList,
+    workspace_switcher::switcher_state::WorkspaceSwitcher,
+};
 use sottomano_system_readings::desktop_windows_apps::window_edge_placement::Placement;
 use sottomano_top_center_zone::agenda_menu::{
     AgendaParentState, notification_group::pending_notifications::NotificationStatus,
@@ -16,7 +22,9 @@ use sottomano_bottom_end_zone::{
     virtualization_menu::VirtualizationMenu,
 };
 use sottomano_bottom_start_zone::{
-    BottomStartZone, applications_menu::ApplicationsMenu, settings_menu::SettingsMenu,
+    BottomStartParentState, BottomStartZone,
+    applications_menu::ApplicationsMenu,
+    settings_menu::{SettingsMenu, SettingsParentState},
 };
 use sottomano_compositor_model::compositor_output_facts::OutputInfo;
 use sottomano_surfaces::{
@@ -45,6 +53,10 @@ pub struct ShellReadings<'shell> {
     pub outputs: &'shell HashMap<String, OutputInfo>,
     pub window_placement: &'shell Placement,
     pub notification_status: NotificationStatus,
+    pub menu_overrides: LayerOverrides,
+    pub workspace_switcher: &'shell WorkspaceSwitcher,
+    pub window_list: &'shell WindowList,
+    pub toast_arrangement: ToastArrangement,
 }
 
 impl<'shell> ShellReadings<'shell> {
@@ -66,6 +78,19 @@ impl<'shell> ShellReadings<'shell> {
             location,
             notification_status: self.notification_status,
             clock,
+        }
+    }
+
+    fn bottom_start_state(self, top_end: &TopEndZone) -> BottomStartParentState<'shell> {
+        BottomStartParentState {
+            icon_catalog: self.icon_catalog,
+            settings: SettingsParentState {
+                scheme: top_end.display.dark_mode.scheme(),
+                menu_overrides: self.menu_overrides,
+                workspace_switcher: self.workspace_switcher,
+                window_list: self.window_list,
+                toast_arrangement: self.toast_arrangement,
+            },
         }
     }
 
@@ -113,7 +138,7 @@ impl PanelMenus {
             },
             bottom_start: BottomStartZone {
                 applications: ApplicationsMenu::default(),
-                settings: SettingsMenu::new(compositor_rules),
+                settings: SettingsMenu::from(compositor_rules),
             },
             bottom_end: BottomEndZone {
                 virtualization: VirtualizationMenu::default(),

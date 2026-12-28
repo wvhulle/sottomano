@@ -1,20 +1,18 @@
 use std::{
+    collections::BTreeMap,
     fmt::{self, Display, Formatter},
     ops::Index,
 };
 
-use corredo::{
-    popovers::{MenuItem, MenuRowLayout},
-    theming::text_color,
-};
-use iced::{Element, Task};
-use sottomano_compositor_model::compositor_styling_model::{EdgeShadowLook, EdgeShadowTint};
+use corredo::theming::text_color;
+use iced::Subscription;
 use sottomano_panel_nodes::{
     edge_layer_behaviour::EdgeLayerBehaviours,
     group_indicators::{
         node_tree::{
-            CardOffer, ChildNodes, DrawPlacement, GroupHeadline, GroupState, HeadlineValue,
-            IndicatorNode, KeyedChildEvent, NodeGestures, NodeStateMessage, panel_node::PanelNode,
+            ChildEvent, DrawPlacement, GroupHeadline, GroupNode, GroupState, HeadlineValue,
+            IndicatorNode, KeyedChildEvent, KeyedGroupMessage, Liveness, NodeAction, NodeGestures,
+            NodeStateMessage, panel_node::PanelNode,
         },
         toggle_control::SwitchPresses,
     },
@@ -25,8 +23,7 @@ use sottomano_panel_nodes::{
     },
 };
 use sottomano_shell_themes::{
-    shell_appearance::{PanelContrast, ScreenEdgeShadow},
-    shell_themes::ShellTheme,
+    shell_appearance::ScreenEdgeShadow, shell_themes::ShellTheme,
     theme_overrides::EdgeShadowOverrides,
 };
 use sottomano_surfaces::{
@@ -36,18 +33,21 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
     indicator_keys::screen_edge_indicators::{EdgeLayerSetting, ScreenEdgeIndicatorKey},
+    menu_handles::menu_group_keys::SettingsGroupKey,
 };
-use sottomano_toml_config::{Config, screen_edges::Position, theme::palette::Palette};
+use sottomano_toml_config::{Config, screen_edges::Position};
 
 use self::{
     edge_shadow_controls::EdgeShadowControls, resting_form_choice::RestingFormChoice,
     window_overlap_switch::window_overlap_switch,
 };
+use crate::settings_menu::{SettingsInput, SettingsMenu, menu_routing::SettingsMenuMessage};
 
 pub mod edge_shadow_controls;
 mod resting_form_choice;
+pub mod screen_edge_settings;
 mod screen_edge_update;
 mod sqlite_edge_layers;
 mod window_overlap_switch;
@@ -73,110 +73,112 @@ pub struct ScreenEdgeInput<'parent> {
 }
 
 pub struct ScreenEdgeGroup {
-    pub shadow_controls: EdgeShadowControls,
-    pub edge_layers: EdgeLayerBehaviours,
-    pub indicators: ChildNodes<ScreenEdgeGroup>,
+    pub indicators: BTreeMap<ScreenEdgeIndicatorKey, Box<dyn IndicatorNode<ScreenEdgeGroup>>>,
     pub state: GroupState,
 }
 
 impl Default for ScreenEdgeGroup {
     fn default() -> Self {
         let state = GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::ScreenEdge));
-        let shadow_indicators = ChildNodes::default()
-            .quiet(
-                &state,
-                ScreenEdgeIndicatorKey::EdgeShadow,
-                SettingSwitch::<ScreenEdgeGroup>::new(
-                    ScreenEdgeIndicatorKey::EdgeShadow.title(),
-                    |_position| Phosphor::SelectionBackground(Weight::Regular),
-                    SwitchPresses {
-                        turning_on: "show a shadow along the screen edge behind the panels",
-                        turning_off: "hide the screen edge shadow",
-                    },
-                    |input| {
-                        let shadow_controls = input.shadow_controls;
-                        SwitchReading::themed(
-                            shadow_controls.theme,
-                            shadow_controls.overrides.visibility,
-                            shadow_controls.theme_shadow.visibility,
+        let mut indicators = {
+            let indicators: [(
+                ScreenEdgeIndicatorKey,
+                Box<dyn IndicatorNode<ScreenEdgeGroup>>,
+            ); 3] = [
+                (
+                    ScreenEdgeIndicatorKey::EdgeShadow,
+                    Box::new(
+                        SettingSwitch::<ScreenEdgeGroup>::new(
+                            ScreenEdgeIndicatorKey::EdgeShadow.title(),
+                            |_position| Phosphor::SelectionBackground(Weight::Regular),
+                            SwitchPresses {
+                                turning_on: "show a shadow along the screen edge behind the panels",
+                                turning_off: "hide the screen edge shadow",
+                            },
+                            |input| {
+                                let shadow_controls = input.shadow_controls;
+                                SwitchReading::themed(
+                                    shadow_controls.theme,
+                                    shadow_controls.overrides.visibility,
+                                    shadow_controls.theme_shadow.visibility,
+                                )
+                            },
                         )
-                    },
-                )
-                .resettable(),
-            )
-            .quiet(
-                &state,
-                ScreenEdgeIndicatorKey::EdgeShadowOpacity,
-                SettingSlider::<ScreenEdgeGroup>::new(
-                    ScreenEdgeIndicatorKey::EdgeShadowOpacity.title(),
-                    |_node, input| {
-                        let shadow_controls = input.shadow_controls;
-                        SliderReading {
-                            slider: &shadow_controls.opacity,
-                            origin: SettingOrigin::themed(
-                                shadow_controls.theme,
-                                shadow_controls.overrides.opacity,
-                                shadow_controls.theme_shadow.shape.opacity * PERCENT_PER_UNIT,
-                            ),
-                        }
-                    },
-                )
-                .resettable(),
-            )
-            .quiet(
-                &state,
-                ScreenEdgeIndicatorKey::EdgeShadowReach,
-                SettingSlider::<ScreenEdgeGroup>::new(
-                    ScreenEdgeIndicatorKey::EdgeShadowReach.title(),
-                    |_node, input| {
-                        let shadow_controls = input.shadow_controls;
-                        SliderReading {
-                            slider: &shadow_controls.reach_px,
-                            origin: SettingOrigin::themed(
-                                shadow_controls.theme,
-                                shadow_controls.overrides.reach_px,
-                                shadow_controls.theme_shadow.shape.reach_px,
-                            ),
-                        }
-                    },
-                )
-                .resettable(),
-            );
-        let indicators = [Position::Top, Position::Bottom, Position::Left]
+                        .resettable(),
+                    ),
+                ),
+                (
+                    ScreenEdgeIndicatorKey::EdgeShadowOpacity,
+                    Box::new(
+                        SettingSlider::<ScreenEdgeGroup>::new(
+                            ScreenEdgeIndicatorKey::EdgeShadowOpacity.title(),
+                            |_node, input| {
+                                let shadow_controls = input.shadow_controls;
+                                SliderReading {
+                                    slider: &shadow_controls.opacity,
+                                    origin: SettingOrigin::themed(
+                                        shadow_controls.theme,
+                                        shadow_controls.overrides.opacity,
+                                        shadow_controls.theme_shadow.shape.opacity
+                                            * PERCENT_PER_UNIT,
+                                    ),
+                                }
+                            },
+                        )
+                        .resettable(),
+                    ),
+                ),
+                (
+                    ScreenEdgeIndicatorKey::EdgeShadowReach,
+                    Box::new(
+                        SettingSlider::<ScreenEdgeGroup>::new(
+                            ScreenEdgeIndicatorKey::EdgeShadowReach.title(),
+                            |_node, input| {
+                                let shadow_controls = input.shadow_controls;
+                                SliderReading {
+                                    slider: &shadow_controls.reach_px,
+                                    origin: SettingOrigin::themed(
+                                        shadow_controls.theme,
+                                        shadow_controls.overrides.reach_px,
+                                        shadow_controls.theme_shadow.shape.reach_px,
+                                    ),
+                                }
+                            },
+                        )
+                        .resettable(),
+                    ),
+                ),
+            ];
+            BTreeMap::from(indicators)
+        };
+        let edge_indicators = [Position::Top, Position::Bottom, Position::Left]
             .into_iter()
-            .fold(shadow_indicators, |indicators, edge| {
+            .flat_map(|edge| {
+                let overlap_key = ScreenEdgeIndicatorKey::EdgeLayer {
+                    edge,
+                    setting: EdgeLayerSetting::WindowOverlap,
+                };
+                let overlap_switch: Box<dyn IndicatorNode<ScreenEdgeGroup>> =
+                    Box::new(window_overlap_switch(edge));
                 [
                     EdgeRestingForm::Shown,
                     EdgeRestingForm::Compact,
                     EdgeRestingForm::Hidden,
                 ]
                 .into_iter()
-                .fold(indicators, |indicators, resting_form| {
+                .map(move |resting_form| {
                     let key = ScreenEdgeIndicatorKey::EdgeLayer {
                         edge,
                         setting: EdgeLayerSetting::RestingForm(resting_form),
                     };
-                    indicators.quiet(
-                        &state,
-                        key,
-                        RestingFormChoice::new(key.title(), edge, resting_form),
-                    )
+                    let choice: Box<dyn IndicatorNode<ScreenEdgeGroup>> =
+                        Box::new(RestingFormChoice::new(key.title(), edge, resting_form));
+                    (key, choice)
                 })
-                .quiet(
-                    &state,
-                    ScreenEdgeIndicatorKey::EdgeLayer {
-                        edge,
-                        setting: EdgeLayerSetting::WindowOverlap,
-                    },
-                    window_overlap_switch(edge),
-                )
+                .chain([(overlap_key, overlap_switch)])
             });
-        Self {
-            shadow_controls: EdgeShadowControls::default(),
-            edge_layers: EdgeLayerBehaviours::default(),
-            indicators,
-            state,
-        }
+        indicators.extend(edge_indicators);
+        Self { indicators, state }
     }
 }
 
@@ -196,7 +198,7 @@ impl Index<ScreenEdgeIndicatorKey> for ScreenEdgeGroup {
     type Output = dyn IndicatorNode<ScreenEdgeGroup>;
 
     fn index(&self, key: ScreenEdgeIndicatorKey) -> &Self::Output {
-        &self.indicators[key]
+        self.indicators[&key].as_ref()
     }
 }
 
@@ -208,7 +210,7 @@ impl PanelNode for ScreenEdgeGroup {
     type Message = ScreenEdgeMessage;
 
     fn child_keys(&self) -> impl Iterator<Item = ScreenEdgeIndicatorKey> {
-        self.indicators.entries.keys().copied()
+        self.indicators.keys().copied()
     }
 }
 
@@ -218,83 +220,81 @@ impl Display for ScreenEdgeGroup {
     }
 }
 
-impl ScreenEdgeGroup {
-    pub fn load() -> Task<ScreenEdgeMessage> {
-        Task::perform(
-            sqlite_edge_layers::load(),
-            ScreenEdgeMessage::EdgeLayersLoaded,
-        )
+impl GroupNode for ScreenEdgeGroup {
+    type Parent = SettingsMenu;
+
+    fn group_state(&self) -> &GroupState {
+        &self.state
     }
 
-    const fn input(&self) -> ScreenEdgeInput<'_> {
+    fn child_input<'node>(&'node self, input: SettingsInput<'node>) -> ScreenEdgeInput<'node> {
         ScreenEdgeInput {
-            shadow_controls: &self.shadow_controls,
-            edge_layers: &self.edge_layers,
+            shadow_controls: &input.shell_settings.screen_edge.shadow_controls,
+            edge_layers: &input.shell_settings.screen_edge.edge_layers,
         }
     }
 
-    #[must_use]
-    pub fn edge_shadow_look(&self, palette: &Palette, contrast: PanelContrast) -> EdgeShadowLook {
-        let shadow_color = match contrast {
-            PanelContrast::Regular => palette.background,
-            PanelContrast::Inverted => palette.text,
-        }
-        .to_rgba8();
-        EdgeShadowLook {
-            visibility: self.shadow_controls.visibility(),
-            shape: self.shadow_controls.shape(),
-            tint: EdgeShadowTint {
-                red: shadow_color.r,
-                green: shadow_color.g,
-                blue: shadow_color.b,
-            },
-        }
-    }
-
-    #[must_use]
-    pub fn screen_edge_shadow(&self) -> ScreenEdgeShadow {
-        ScreenEdgeShadow {
-            visibility: self.shadow_controls.visibility(),
-            shape: self.shadow_controls.shape(),
-        }
-    }
-
-    #[must_use]
-    pub fn rows_view<'node>(
+    fn headline<'node>(
         &'node self,
+        _input: SettingsInput<'node>,
         config: &'node Config,
-        clock: Clock,
-        layout: MenuRowLayout,
-    ) -> Vec<MenuItem<'node, ScreenEdgeMessage>> {
-        self.indicators
-            .menu_rows(self.input(), &self.state, config, clock, layout)
+        _clock: Clock,
+        _placement: DrawPlacement,
+    ) -> GroupHeadline<'node, Self::Message> {
+        GroupHeadline {
+            title: self.to_string(),
+            icon: IconGlyph::from(Phosphor::SquareHalfBottom(Weight::Regular))
+                .view(config.theme.font.icon_size_px, text_color),
+            value: HeadlineValue::Absent,
+            gestures: NodeGestures::default(),
+        }
     }
 
-    #[must_use]
-    pub fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        placement: DrawPlacement,
-    ) -> Element<'node, ScreenEdgeMessage> {
-        self.indicators.group_view(
-            GroupHeadline {
-                title: self.to_string(),
-                icon: IconGlyph::from(Phosphor::SquareHalfBottom(Weight::Regular))
-                    .view(config.theme.font.icon_size_px, text_color),
-                value: HeadlineValue::Absent,
-                gestures: NodeGestures::default(),
-            },
-            self.input(),
-            &self.state,
-            config,
-            clock,
-            placement,
-        )
+    fn subscription(
+        &self,
+        _input: SettingsInput<'_>,
+        _config: &Config,
+    ) -> Subscription<ScreenEdgeMessage> {
+        Subscription::none()
     }
 
-    #[must_use]
-    pub fn card(&self, row: &NodeName, config: &Config, clock: Clock) -> CardOffer {
-        self.indicators.named_card(row, self.input(), config, clock)
+    fn update(
+        &mut self,
+        message: ScreenEdgeMessage,
+        _input: SettingsInput<'_>,
+        _config: &Config,
+        _clock: Clock,
+    ) -> NodeAction<ScreenEdgeMessage> {
+        match message {
+            ScreenEdgeMessage::Indicator(KeyedChildEvent {
+                key,
+                event: ChildEvent::State(message),
+            }) => Self::indicator_state_changed(&mut self.indicators, key, message, &self.state),
+            ScreenEdgeMessage::State(message) => {
+                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
+            }
+            _ => NodeAction::None,
+        }
+    }
+
+    fn parent_reading_liveness(&self) -> Liveness {
+        self.state.liveness()
+    }
+}
+
+impl From<KeyedGroupMessage<SettingsGroupKey, ScreenEdgeMessage>> for SettingsMenuMessage {
+    fn from(keyed: KeyedGroupMessage<SettingsGroupKey, ScreenEdgeMessage>) -> Self {
+        SettingsMenuMessage::ScreenEdge(keyed.message)
+    }
+}
+
+impl TryFrom<SettingsMenuMessage> for ScreenEdgeMessage {
+    type Error = SettingsMenuMessage;
+
+    fn try_from(message: SettingsMenuMessage) -> Result<Self, SettingsMenuMessage> {
+        match message {
+            SettingsMenuMessage::ScreenEdge(message) => Ok(message),
+            other => Err(other),
+        }
     }
 }

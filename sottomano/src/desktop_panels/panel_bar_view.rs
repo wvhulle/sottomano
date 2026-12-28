@@ -10,7 +10,7 @@ use iced::{
     widget::{Row, column, container, mouse_area, themer},
 };
 use sottomano_bottom_end_zone::{BottomEndFromParent, session_menu::SessionParentState};
-use sottomano_bottom_start_zone::BottomStartFromParent;
+use sottomano_bottom_start_zone::{BottomStartFromParent, BottomStartParentState};
 use sottomano_compositor_model::compositor_backend::CompositorBackend;
 use sottomano_panel_menus::{
     group_events::GroupEvent, indicator_group_interaction::IndicatorGroupInteraction,
@@ -167,11 +167,11 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                     config,
                     clock,
                     DrawPlacement::PanelItem,
-                    BottomStartFromParent {
-                        handles,
-                        settings: self.settings_input(),
+                    BottomStartFromParent { handles },
+                    BottomStartParentState {
+                        icon_catalog: &self.icon_catalog,
+                        settings: self.settings_state(),
                     },
-                    &self.icon_catalog,
                 )
                 .map(PanelMenusMessage::BottomStart),
             (Position::Bottom, PanelZone::End) => menus
@@ -278,7 +278,8 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             .panel_menus
             .bottom_start
             .settings
-            .panels_group
+            .shell_settings
+            .panels
             .theme_contrast
         {
             PanelContrast::Regular => content.into(),
@@ -294,7 +295,8 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             .panel_menus
             .bottom_start
             .settings
-            .panels_group
+            .shell_settings
+            .panels
             .layer
             .appearance();
         let band = mouse_area(
@@ -309,7 +311,8 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             .panel_menus
             .bottom_start
             .settings
-            .panels_group
+            .shell_settings
+            .panels
             .group_framing();
         if group_framing == PanelGroupFraming::Disconnected {
             let roles = RegionRoles {
@@ -328,7 +331,8 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                 .panel_menus
                 .bottom_start
                 .settings
-                .panels_group
+                .shell_settings
+                .panels
                 .float_offset_px(),
         );
         let strip = panel_frame(
@@ -351,7 +355,8 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             .panel_menus
             .bottom_start
             .settings
-            .panels_group;
+            .shell_settings
+            .panels;
         match panel_settings.group_framing() {
             PanelGroupFraming::Joined => PanelGroupFrames::SharedStrip,
             PanelGroupFraming::Disconnected => {

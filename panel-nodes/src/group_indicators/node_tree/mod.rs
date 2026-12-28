@@ -6,7 +6,6 @@ use sottomano_toml_config::Config;
 pub mod bus_link;
 pub mod cascade_entries;
 pub mod child_node_views;
-pub mod child_nodes;
 pub mod child_state;
 pub mod group_node;
 pub mod hovered_card_key;
@@ -30,7 +29,6 @@ pub use self::{
     bus_link::{BusConnectionChange, BusLink},
     cascade_entries::CascadeGroup,
     child_node_views::{GroupHeadline, HeadlineValue},
-    child_nodes::ChildNodes,
     child_state::ChildState,
     group_node::{GroupNode, KeyedGroupMessage},
     hovered_card_key::hovered_card_key,

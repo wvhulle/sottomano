@@ -17,7 +17,7 @@ use crate::{
     applications_menu::{
         ApplicationsFromParent, ApplicationsMenu, menu_routing::ApplicationsMenuMessage,
     },
-    settings_menu::{SettingsMenu, SettingsMenuFromParent, menu_routing::SettingsMenuMessage},
+    settings_menu::{SettingsMenu, SettingsParentState, menu_routing::SettingsMenuMessage},
 };
 
 pub struct BottomStartZone {
@@ -36,7 +36,12 @@ pub enum BottomStartMessage {
 #[derive(Clone, Copy)]
 pub struct BottomStartFromParent<'parent> {
     pub handles: ZoneHandles<'parent>,
-    pub settings: SettingsMenuFromParent<'parent>,
+}
+
+#[derive(Clone, Copy)]
+pub struct BottomStartParentState<'parent> {
+    pub icon_catalog: &'parent IconCatalog,
+    pub settings: SettingsParentState<'parent>,
 }
 
 impl BottomStartZone {
@@ -45,7 +50,7 @@ impl BottomStartZone {
         &self,
         icon_catalog: &'zone IconCatalog,
     ) -> ApplicationsFromParent<'zone> {
-        let launcher_options = self.settings.launcher_settings_group.options;
+        let launcher_options = self.settings.shell_settings.launcher;
         ApplicationsFromParent {
             open_app_listing: launcher_options.open_app_listing,
             category_app_order: launcher_options.category_app_order,
@@ -57,7 +62,7 @@ impl BottomStartZone {
 impl PanelNode for BottomStartZone {
     type Message = BottomStartMessage;
     type FromParent<'parent> = BottomStartFromParent<'parent>;
-    type ParentState<'parent> = &'parent IconCatalog;
+    type ParentState<'parent> = BottomStartParentState<'parent>;
 
     fn view<'node>(
         &'node self,
@@ -65,7 +70,7 @@ impl PanelNode for BottomStartZone {
         clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
-        icon_catalog: Self::ParentState<'node>,
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, BottomStartMessage> {
         let handles = from_parent.handles;
         handles.strip(
@@ -82,7 +87,7 @@ impl PanelNode for BottomStartZone {
                             clock,
                             placement,
                             (),
-                            self.applications_input(icon_catalog),
+                            self.applications_input(parent_state.icon_catalog),
                         )
                         .map(BottomStartMessage::Applications),
                 ),
@@ -92,7 +97,7 @@ impl PanelNode for BottomStartZone {
                     MenuHandleLook::default(),
                     BottomStartMessage::Handle,
                     self.settings
-                        .view(config, clock, placement, from_parent.settings, ())
+                        .view(config, clock, placement, (), parent_state.settings)
                         .map(BottomStartMessage::Settings),
                 ),
             ],
@@ -104,9 +109,9 @@ impl PanelNode for BottomStartZone {
         message: BottomStartMessage,
         config: &Config,
         clock: Clock,
-        icon_catalog: Self::ParentState<'_>,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<BottomStartMessage> {
-        let applications_input = self.applications_input(icon_catalog);
+        let applications_input = self.applications_input(parent_state.icon_catalog);
         match message {
             BottomStartMessage::Applications(message) => self
                 .applications
@@ -114,7 +119,7 @@ impl PanelNode for BottomStartZone {
                 .map(BottomStartMessage::Applications),
             BottomStartMessage::Settings(message) => self
                 .settings
-                .update(message, config, clock, ())
+                .update(message, config, clock, parent_state.settings)
                 .map(BottomStartMessage::Settings),
             BottomStartMessage::Handle(hover) => NodeAction::Shell(ShellRequest::HoverCard(hover)),
             BottomStartMessage::Shared(shared) => NodeAction::Batch(vec![
@@ -131,7 +136,7 @@ impl PanelNode for BottomStartZone {
                         SettingsMenuMessage::Shared(shared.clone()),
                         config,
                         clock,
-                        (),
+                        parent_state.settings,
                     )
                     .map(BottomStartMessage::Settings),
             ]),
@@ -141,11 +146,10 @@ impl PanelNode for BottomStartZone {
     fn subscription(
         &self,
         config: &Config,
-        _parent_state: Self::ParentState<'_>,
+        parent_state: Self::ParentState<'_>,
     ) -> Subscription<BottomStartMessage> {
-        Subscription::batch([self
-            .settings
-            .subscription(config, ())
-            .map(BottomStartMessage::Settings)])
+        self.settings
+            .subscription(config, parent_state.settings)
+            .map(BottomStartMessage::Settings)
     }
 }

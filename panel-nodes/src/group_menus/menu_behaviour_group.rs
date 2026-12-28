@@ -1,21 +1,22 @@
 use std::{
+    collections::BTreeMap,
     fmt::{self, Display, Formatter},
     ops::Index,
 };
 
 use corredo::{
-    popovers::{MenuItem, MenuRowLayout, NestedMenuLayout, NestedMenuPresentation},
+    popovers::{MenuRowLayout, NestedMenuLayout, NestedMenuPresentation},
     theming::text_color,
 };
-use iced::Element;
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
     indicator_keys::menu_behaviour_indicators::MenuBehaviourIndicatorKey,
+    menu_handles::node_key::NodeKey,
 };
 use sottomano_toml_config::Config;
 
@@ -23,9 +24,8 @@ use crate::{
     group_indicators::{
         indicator_controls::IndicatorPinning,
         node_tree::{
-            CardOffer, ChildNodes, DrawPlacement, GroupHeadline, GroupState, HeadlineValue,
-            IndicatorNode, KeyedChildEvent, NodeGestures, NodeStateMessage, Presence,
-            panel_node::PanelNode,
+            CascadeGroup, GroupHeadline, GroupState, HeadlineValue, IndicatorNode, KeyedChildEvent,
+            NodeGestures, NodeStateMessage, Presence, panel_node::PanelNode,
         },
         toggle_control::{SwitchPosition, SwitchPresses},
     },
@@ -49,7 +49,7 @@ pub struct MenuBehaviour {
 }
 
 pub struct MenuBehaviourGroup {
-    pub indicators: ChildNodes<MenuBehaviourGroup>,
+    pub indicators: BTreeMap<MenuBehaviourIndicatorKey, Box<dyn IndicatorNode<MenuBehaviourGroup>>>,
     pub state: GroupState,
 }
 
@@ -58,90 +58,103 @@ impl Default for MenuBehaviourGroup {
         let state = GroupState::from(IndicatorGroupKey::sole(
             IndicatorGroupFamily::GroupMenuBehaviour,
         ));
-        let mut indicators = ChildNodes::default()
-            .quiet(
-                &state,
-                MenuBehaviourIndicatorKey::AccordionMenus,
-                SettingSwitch::<MenuBehaviourGroup>::new(
-                    MenuBehaviourIndicatorKey::AccordionMenus.title(),
-                    |_position| Phosphor::Rows(Weight::Regular),
-                    SwitchPresses {
-                        turning_on: "open a group's items below its row",
-                        turning_off: "open a group's items in a panel beside its row",
-                    },
-                    |input| SwitchReading::from(SwitchPosition::from(input.presentation.layout)),
+        let mut indicators = {
+            let indicators: [(
+                MenuBehaviourIndicatorKey,
+                Box<dyn IndicatorNode<MenuBehaviourGroup>>,
+            ); 5] = [
+                (
+                    MenuBehaviourIndicatorKey::AccordionMenus,
+                    Box::new(SettingSwitch::<MenuBehaviourGroup>::new(
+                        MenuBehaviourIndicatorKey::AccordionMenus.title(),
+                        |_position| Phosphor::Rows(Weight::Regular),
+                        SwitchPresses {
+                            turning_on: "open a group's items below its row",
+                            turning_off: "open a group's items in a panel beside its row",
+                        },
+                        |input| {
+                            SwitchReading::from(SwitchPosition::from(input.presentation.layout))
+                        },
+                    )),
                 ),
-            )
-            .quiet(
-                &state,
-                MenuBehaviourIndicatorKey::ClickToOpen,
-                SettingSwitch::<MenuBehaviourGroup>::new(
-                    MenuBehaviourIndicatorKey::ClickToOpen.title(),
-                    |_position| Phosphor::CursorClick(Weight::Regular),
-                    SwitchPresses {
-                        turning_on: "open a menu by clicking its panel icon, until clicked away",
-                        turning_off: "open a menu by hovering its panel icon, until the pointer \
-                                      leaves",
-                    },
-                    |input| {
-                        SwitchReading::from(SwitchPosition::from(input.presentation.open_trigger))
-                    },
+                (
+                    MenuBehaviourIndicatorKey::ClickToOpen,
+                    Box::new(SettingSwitch::<MenuBehaviourGroup>::new(
+                        MenuBehaviourIndicatorKey::ClickToOpen.title(),
+                        |_position| Phosphor::CursorClick(Weight::Regular),
+                        SwitchPresses {
+                            turning_on: "open a menu by clicking its panel icon, until clicked \
+                                         away",
+                            turning_off: "open a menu by hovering its panel icon, until the \
+                                          pointer leaves",
+                        },
+                        |input| {
+                            SwitchReading::from(SwitchPosition::from(
+                                input.presentation.open_trigger,
+                            ))
+                        },
+                    )),
                 ),
-            )
-            .quiet(
-                &state,
-                MenuBehaviourIndicatorKey::SubmenuConnector,
-                SettingSwitch::<MenuBehaviourGroup>::new(
-                    MenuBehaviourIndicatorKey::SubmenuConnector.title(),
-                    |_position| Phosphor::ChatTeardrop(Weight::Regular),
-                    SwitchPresses {
-                        turning_on: "join a panel beside a row to that row with a pointed \
-                                     connector",
-                        turning_off: "set a panel beside a row apart, without a connector",
-                    },
-                    |input| {
-                        SwitchReading::from(SwitchPosition::from(
-                            input.presentation.submenu_connector,
-                        ))
-                    },
+                (
+                    MenuBehaviourIndicatorKey::SubmenuConnector,
+                    Box::new(SettingSwitch::<MenuBehaviourGroup>::new(
+                        MenuBehaviourIndicatorKey::SubmenuConnector.title(),
+                        |_position| Phosphor::ChatTeardrop(Weight::Regular),
+                        SwitchPresses {
+                            turning_on: "join a panel beside a row to that row with a pointed \
+                                         connector",
+                            turning_off: "set a panel beside a row apart, without a connector",
+                        },
+                        |input| {
+                            SwitchReading::from(SwitchPosition::from(
+                                input.presentation.submenu_connector,
+                            ))
+                        },
+                    )),
                 ),
-            )
-            .quiet(
-                &state,
-                MenuBehaviourIndicatorKey::ShowEmptyGroups,
-                SettingSwitch::<MenuBehaviourGroup>::new(
-                    MenuBehaviourIndicatorKey::ShowEmptyGroups.title(),
-                    |_position| Phosphor::Empty(Weight::Regular),
-                    SwitchPresses {
-                        turning_on: "list groups that have nothing in them",
-                        turning_off: "leave out groups that have nothing in them",
-                    },
-                    |input| SwitchReading::from(SwitchPosition::from(input.empty_group_listing)),
+                (
+                    MenuBehaviourIndicatorKey::ShowEmptyGroups,
+                    Box::new(SettingSwitch::<MenuBehaviourGroup>::new(
+                        MenuBehaviourIndicatorKey::ShowEmptyGroups.title(),
+                        |_position| Phosphor::Empty(Weight::Regular),
+                        SwitchPresses {
+                            turning_on: "list groups that have nothing in them",
+                            turning_off: "leave out groups that have nothing in them",
+                        },
+                        |input| {
+                            SwitchReading::from(SwitchPosition::from(input.empty_group_listing))
+                        },
+                    )),
                 ),
-            )
-            .quiet(
-                &state,
-                MenuBehaviourIndicatorKey::KeepOneGroupOpen,
-                SettingSwitch::<MenuBehaviourGroup>::new(
-                    MenuBehaviourIndicatorKey::KeepOneGroupOpen.title(),
-                    |_position| Phosphor::ListDashes(Weight::Regular),
-                    SwitchPresses {
-                        turning_on: "close the open group when another opens",
-                        turning_off: "keep groups open until pressed again",
-                    },
-                    |input| {
-                        SwitchReading::from(SwitchPosition::from(
-                            input.presentation.accordion_open_limit,
-                        ))
-                    },
-                )
-                .present_when(|input| match input.presentation.layout {
-                    NestedMenuLayout::Accordion => Presence::Listed,
-                    NestedMenuLayout::Cascading => Presence::Unlisted,
-                }),
-            );
-        indicators.entries.values_mut().for_each(|entry| {
-            entry.state_mut().indicator_mut().pinning = IndicatorPinning::Unpinnable;
+                (
+                    MenuBehaviourIndicatorKey::KeepOneGroupOpen,
+                    Box::new(
+                        SettingSwitch::<MenuBehaviourGroup>::new(
+                            MenuBehaviourIndicatorKey::KeepOneGroupOpen.title(),
+                            |_position| Phosphor::ListDashes(Weight::Regular),
+                            SwitchPresses {
+                                turning_on: "close the open group when another opens",
+                                turning_off: "keep groups open until pressed again",
+                            },
+                            |input| {
+                                SwitchReading::from(SwitchPosition::from(
+                                    input.presentation.accordion_open_limit,
+                                ))
+                            },
+                        )
+                        .present_when(|input| {
+                            match input.presentation.layout {
+                                NestedMenuLayout::Accordion => Presence::Listed,
+                                NestedMenuLayout::Cascading => Presence::Unlisted,
+                            }
+                        }),
+                    ),
+                ),
+            ];
+            BTreeMap::from(indicators)
+        };
+        indicators.values_mut().for_each(|indicator| {
+            indicator.state_mut().indicator_mut().pinning = IndicatorPinning::Unpinnable;
         });
         Self { indicators, state }
     }
@@ -163,7 +176,7 @@ impl Index<MenuBehaviourIndicatorKey> for MenuBehaviourGroup {
     type Output = dyn IndicatorNode<MenuBehaviourGroup>;
 
     fn index(&self, key: MenuBehaviourIndicatorKey) -> &Self::Output {
-        &self.indicators[key]
+        self.indicators[&key].as_ref()
     }
 }
 
@@ -175,7 +188,7 @@ impl PanelNode for MenuBehaviourGroup {
     type Message = MenuBehaviourMessage;
 
     fn child_keys(&self) -> impl Iterator<Item = MenuBehaviourIndicatorKey> {
-        self.indicators.entries.keys().copied()
+        self.indicators.keys().copied()
     }
 }
 
@@ -187,26 +200,15 @@ impl Display for MenuBehaviourGroup {
 
 impl MenuBehaviourGroup {
     #[must_use]
-    pub fn rows_view<'node>(
+    pub fn cascade_group<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
         layout: MenuRowLayout,
         behaviour: MenuBehaviour,
-    ) -> Vec<MenuItem<'node, MenuBehaviourMessage>> {
-        self.indicators
-            .menu_rows(behaviour, &self.state, config, clock, layout)
-    }
-
-    #[must_use]
-    pub fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        placement: DrawPlacement,
-        behaviour: MenuBehaviour,
-    ) -> Element<'node, MenuBehaviourMessage> {
-        self.indicators.group_view(
+        open_submenus: &[NodeKey],
+    ) -> CascadeGroup<'node, MenuBehaviourMessage> {
+        self.indicator_cascade(
             GroupHeadline {
                 title: self.to_string(),
                 icon: IconGlyph::from(Phosphor::CursorClick(Weight::Regular))
@@ -214,22 +216,13 @@ impl MenuBehaviourGroup {
                 value: HeadlineValue::Absent,
                 gestures: NodeGestures::default(),
             },
+            self.child_keys().collect(),
             behaviour,
             &self.state,
             config,
             clock,
-            placement,
+            layout,
+            open_submenus,
         )
-    }
-
-    #[must_use]
-    pub fn card(
-        &self,
-        row: &NodeName,
-        config: &Config,
-        clock: Clock,
-        behaviour: MenuBehaviour,
-    ) -> CardOffer {
-        self.indicators.named_card(row, behaviour, config, clock)
     }
 }

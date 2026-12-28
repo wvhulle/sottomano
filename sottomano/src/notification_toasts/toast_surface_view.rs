@@ -31,15 +31,16 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                                 .panel_menus
                                 .bottom_start
                                 .settings
-                                .notification_popups_group
-                                .layer
+                                .shell_settings
+                                .notification_popups
                                 .appearance(),
                             panel_appearance: self
                                 .panel_contents
                                 .panel_menus
                                 .bottom_start
                                 .settings
-                                .panels_group
+                                .shell_settings
+                                .panels
                                 .layer
                                 .appearance(),
                             panel_clearance: self.panel_clearance(output),

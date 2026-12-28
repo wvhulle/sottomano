@@ -1,7 +1,7 @@
 use iced::Task;
 use sottomano_panel_nodes::{
     group_indicators::{
-        node_tree::{ChildEvent, KeyedChildEvent, NodeAction, NodeOpening},
+        node_tree::{ChildEvent, KeyedChildEvent, NodeAction},
         slider_control::{Action as SliderAction, ControlMessage},
     },
     menu_update::ShellRequest,
@@ -13,9 +13,9 @@ use sottomano_surfaces::{
     indicator_keys::panels_indicators::PanelsIndicatorKey,
 };
 
-use super::{PanelsGroup, PanelsMessage};
+use super::{PanelsMessage, panel_settings::PanelSettings};
 
-impl PanelsGroup {
+impl PanelSettings {
     fn saved_framing_overrides(&self) -> Task<PanelsMessage> {
         logged_failure_task(
             "panel framing overrides: save".to_owned(),
@@ -103,10 +103,7 @@ impl PanelsGroup {
                     PanelsIndicatorKey::DisconnectedGroups => self.change_group_framing(&message),
                     PanelsIndicatorKey::StayExpanded => self.change_group_collapsing(&message),
                 },
-                ChildEvent::State(message) => {
-                    self.indicators
-                        .child_state_changed(key, message, &self.state)
-                }
+                ChildEvent::State(_) => NodeAction::None,
             },
             PanelsMessage::Appearance(message) => {
                 self.layer.adopt(message);
@@ -130,14 +127,7 @@ impl PanelsGroup {
                 self.framing_controls.resample_float_offset();
                 NodeAction::Shell(ShellRequest::ReservePanelSpace)
             }
-            PanelsMessage::State(message) => {
-                let changed = self.indicators.state_changed(message, &mut self.state);
-                if self.state.opening() == NodeOpening::Closed {
-                    self.framing_controls.float_offset.close();
-                    self.layer.close();
-                }
-                changed
-            }
+            PanelsMessage::State(_) => NodeAction::None,
         }
     }
 }

@@ -195,8 +195,8 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                 .panel_menus
                 .bottom_start
                 .settings
-                .tooltips_group
-                .layer
+                .shell_settings
+                .tooltips
                 .appearance(),
             presentation: group_menus.presentation,
             orientation: self.group_menu_orientation(),

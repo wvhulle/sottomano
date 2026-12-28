@@ -35,8 +35,8 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             .panel_menus
             .bottom_start
             .settings
-            .sidebar_settings_group
-            .layer
+            .shell_settings
+            .sidebar
             .appearance();
         let frame_style = sidebar.frame;
         let outlined_sides = inward_outlined_sides(Position::Left).all_when_floating(
@@ -44,7 +44,8 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                 .panel_menus
                 .bottom_start
                 .settings
-                .panels_group
+                .shell_settings
+                .panels
                 .float_offset_px(),
         );
         let resting_form = self

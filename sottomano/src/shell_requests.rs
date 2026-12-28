@@ -45,6 +45,15 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                 outputs: &self.outputs,
                 window_placement: &self.window_placement,
                 notification_status: self.notification_status(),
+                menu_overrides: self
+                    .panel_contents
+                    .group_menus
+                    .appearance_group
+                    .layer
+                    .overrides,
+                workspace_switcher: &self.workspace_switcher,
+                window_list: &self.panel_contents.output_windows.window_list,
+                toast_arrangement: self.notifications.settings.toast_arrangement,
             },
             &self.config,
             self.clock,
@@ -78,6 +87,15 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                 outputs: &self.outputs,
                 window_placement: &self.window_placement,
                 notification_status: self.notification_status(),
+                menu_overrides: self
+                    .panel_contents
+                    .group_menus
+                    .appearance_group
+                    .layer
+                    .overrides,
+                workspace_switcher: &self.workspace_switcher,
+                window_list: &self.panel_contents.output_windows.window_list,
+                toast_arrangement: self.notifications.settings.toast_arrangement,
             },
             &self.config,
             self.clock,
@@ -93,6 +111,15 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                 outputs: &self.outputs,
                 window_placement: &self.window_placement,
                 notification_status: self.notification_status(),
+                menu_overrides: self
+                    .panel_contents
+                    .group_menus
+                    .appearance_group
+                    .layer
+                    .overrides,
+                workspace_switcher: &self.workspace_switcher,
+                window_list: &self.panel_contents.output_windows.window_list,
+                toast_arrangement: self.notifications.settings.toast_arrangement,
             },
             &self.config,
             self.clock,

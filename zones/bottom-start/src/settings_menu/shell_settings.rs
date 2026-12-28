@@ -1,0 +1,182 @@
+use sottomano_panel_nodes::{
+    group_indicators::node_tree::{ChildEvent, KeyedChildEvent, NodeAction},
+    layer_appearance_controls::LayerAppearanceControls,
+};
+use sottomano_shell_themes::{
+    layer_appearance::ShellLayer,
+    shell_themes::ShellTheme,
+    theme_overrides::{LayerOverrides, ShellOverrides},
+};
+use sottomano_surfaces::{
+    indicator_keys::{
+        notification_popup_indicators::NotificationPopupIndicatorKey,
+        sidebar_setting_indicators::SidebarIndicatorKey,
+    },
+    menu_handles::menu_group_keys::SettingsGroupKey,
+};
+use sottomano_system_commands::compositor_rule_files::CompositorRulesFile;
+
+use super::{
+    launcher_settings_group::launcher_options::LauncherOptions, menu_routing::SettingsMenuMessage,
+    notification_popups_group::NotificationPopupsMessage,
+    panels_group::panel_settings::PanelSettings,
+    screen_edge_group::screen_edge_settings::ScreenEdgeSettings,
+    sidebar_settings_group::SidebarSettingsMessage, theme_group::ThemeGroupMessage,
+    tooltips_group::TooltipsMessage, windows_group::window_styling_controls::WindowStylingControls,
+};
+
+pub struct ShellSettings {
+    pub theme: ShellTheme,
+    pub panels: PanelSettings,
+    pub sidebar: LayerAppearanceControls,
+    pub tooltips: LayerAppearanceControls,
+    pub notification_popups: LayerAppearanceControls,
+    pub screen_edge: ScreenEdgeSettings,
+    pub windows: WindowStylingControls,
+    pub launcher: LauncherOptions,
+}
+
+impl From<CompositorRulesFile> for ShellSettings {
+    fn from(compositor_rules: CompositorRulesFile) -> Self {
+        Self {
+            theme: ShellTheme::default(),
+            panels: PanelSettings::default(),
+            sidebar: LayerAppearanceControls::from(ShellLayer::Sidebar),
+            tooltips: LayerAppearanceControls::from(ShellLayer::Tooltips),
+            notification_popups: LayerAppearanceControls::from(ShellLayer::Notifications),
+            screen_edge: ScreenEdgeSettings::default(),
+            windows: WindowStylingControls::from(compositor_rules),
+            launcher: LauncherOptions::default(),
+        }
+    }
+}
+
+impl ShellSettings {
+    #[must_use]
+    pub const fn overrides(&self, menu_overrides: LayerOverrides) -> ShellOverrides {
+        ShellOverrides {
+            panels: self.panels.layer.overrides,
+            panel_framing: self.panels.framing_controls.framing_overrides,
+            sidebar: self.sidebar.overrides,
+            notifications: self.notification_popups.overrides,
+            tooltips: self.tooltips.overrides,
+            menus: menu_overrides,
+            screen_edge_shadow: self.screen_edge.shadow_controls.overrides,
+        }
+    }
+
+    pub fn close_sliders(&mut self, group: SettingsGroupKey) {
+        match group {
+            SettingsGroupKey::Panels => self.panels.close_sliders(),
+            SettingsGroupKey::SidebarSettings => self.sidebar.close(),
+            SettingsGroupKey::Tooltips => self.tooltips.close(),
+            SettingsGroupKey::NotificationPopups => self.notification_popups.close(),
+            SettingsGroupKey::ScreenEdge => self.screen_edge.close_sliders(),
+            SettingsGroupKey::Windows => self.windows.close_sliders(),
+            SettingsGroupKey::Theme
+            | SettingsGroupKey::WindowListSettings
+            | SettingsGroupKey::LauncherSettings
+            | SettingsGroupKey::UrgencySounds
+            | SettingsGroupKey::CategorySounds => {}
+        }
+    }
+
+    fn update_sidebar(
+        &mut self,
+        message: SidebarSettingsMessage,
+    ) -> NodeAction<SidebarSettingsMessage> {
+        match message {
+            SidebarSettingsMessage::Appearance(message) => {
+                self.sidebar.adopt(message);
+                NodeAction::None
+            }
+            SidebarSettingsMessage::Indicator(KeyedChildEvent {
+                key: SidebarIndicatorKey::Layer(layer_key),
+                event: ChildEvent::Node(message),
+            }) => self
+                .sidebar
+                .update(layer_key, message)
+                .map(SidebarSettingsMessage::Indicator),
+            SidebarSettingsMessage::Indicator(_) | SidebarSettingsMessage::State(_) => {
+                NodeAction::None
+            }
+        }
+    }
+
+    fn update_tooltips(&mut self, message: TooltipsMessage) -> NodeAction<TooltipsMessage> {
+        match message {
+            TooltipsMessage::Appearance(message) => {
+                self.tooltips.adopt(message);
+                NodeAction::None
+            }
+            TooltipsMessage::Indicator(KeyedChildEvent {
+                key,
+                event: ChildEvent::Node(message),
+            }) => self
+                .tooltips
+                .update(key, message)
+                .map(TooltipsMessage::Indicator),
+            TooltipsMessage::Indicator(_) | TooltipsMessage::State(_) => NodeAction::None,
+        }
+    }
+
+    fn update_popups(
+        &mut self,
+        message: NotificationPopupsMessage,
+    ) -> NodeAction<NotificationPopupsMessage> {
+        match message {
+            NotificationPopupsMessage::Appearance(message) => {
+                self.notification_popups.adopt(message);
+                NodeAction::None
+            }
+            NotificationPopupsMessage::Indicator(KeyedChildEvent {
+                key: NotificationPopupIndicatorKey::Layer(layer_key),
+                event: ChildEvent::Node(message),
+            }) => self
+                .notification_popups
+                .update(layer_key, message)
+                .map(NotificationPopupsMessage::Indicator),
+            NotificationPopupsMessage::Indicator(_) | NotificationPopupsMessage::State(_) => {
+                NodeAction::None
+            }
+        }
+    }
+
+    pub fn update(&mut self, message: SettingsMenuMessage) -> NodeAction<SettingsMenuMessage> {
+        match message {
+            SettingsMenuMessage::Theme(ThemeGroupMessage::Selected(theme)) => {
+                self.theme = theme;
+                NodeAction::None
+            }
+            SettingsMenuMessage::Panels(message) => {
+                self.panels.update(message).map(SettingsMenuMessage::Panels)
+            }
+            SettingsMenuMessage::SidebarSettings(message) => self
+                .update_sidebar(message)
+                .map(SettingsMenuMessage::SidebarSettings),
+            SettingsMenuMessage::Tooltips(message) => self
+                .update_tooltips(message)
+                .map(SettingsMenuMessage::Tooltips),
+            SettingsMenuMessage::NotificationPopups(message) => self
+                .update_popups(message)
+                .map(SettingsMenuMessage::NotificationPopups),
+            SettingsMenuMessage::ScreenEdge(message) => self
+                .screen_edge
+                .update(message)
+                .map(SettingsMenuMessage::ScreenEdge),
+            SettingsMenuMessage::Windows(message) => self
+                .windows
+                .update(message)
+                .map(SettingsMenuMessage::Windows),
+            SettingsMenuMessage::LauncherSettings(message) => self
+                .launcher
+                .update(&message)
+                .map(SettingsMenuMessage::LauncherSettings),
+            SettingsMenuMessage::Theme(_)
+            | SettingsMenuMessage::WindowListSettings(_)
+            | SettingsMenuMessage::UrgencySounds(_)
+            | SettingsMenuMessage::CategorySounds(_)
+            | SettingsMenuMessage::Shared(_) => NodeAction::None,
+        }
+    }
+}

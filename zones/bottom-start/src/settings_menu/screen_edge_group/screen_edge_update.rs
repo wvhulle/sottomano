@@ -1,7 +1,7 @@
 use iced::Task;
 use sottomano_panel_nodes::{
     group_indicators::{
-        node_tree::{ChildEvent, KeyedChildEvent, NodeAction, NodeOpening},
+        node_tree::{ChildEvent, KeyedChildEvent, NodeAction},
         slider_control::{Action as SliderAction, ControlMessage},
     },
     setting_indicators::{SettingMessage, controlled_setting},
@@ -13,9 +13,12 @@ use sottomano_surfaces::{
 };
 use sottomano_toml_config::screen_edges::Position;
 
-use super::{PERCENT_PER_UNIT, ScreenEdgeGroup, ScreenEdgeMessage, sqlite_edge_layers};
+use super::{
+    PERCENT_PER_UNIT, ScreenEdgeMessage, screen_edge_settings::ScreenEdgeSettings,
+    sqlite_edge_layers,
+};
 
-impl ScreenEdgeGroup {
+impl ScreenEdgeSettings {
     fn persisted_overrides(&mut self) -> NodeAction<ScreenEdgeMessage> {
         self.shadow_controls.resample_sliders();
         NodeAction::Run(logged_failure_task(
@@ -129,10 +132,7 @@ impl ScreenEdgeGroup {
                         self.change_edge_layer(edge, setting, &message)
                     }
                 },
-                ChildEvent::State(message) => {
-                    self.indicators
-                        .child_state_changed(key, message, &self.state)
-                }
+                ChildEvent::State(_) => NodeAction::None,
             },
             ScreenEdgeMessage::ThemeShadowChanged {
                 theme,
@@ -152,14 +152,7 @@ impl ScreenEdgeGroup {
                 self.shadow_controls.resample_sliders();
                 NodeAction::None
             }
-            ScreenEdgeMessage::State(message) => {
-                let changed = self.indicators.state_changed(message, &mut self.state);
-                if self.state.opening() == NodeOpening::Closed {
-                    self.shadow_controls.opacity.close();
-                    self.shadow_controls.reach_px.close();
-                }
-                changed
-            }
+            ScreenEdgeMessage::State(_) => NodeAction::None,
         }
     }
 }

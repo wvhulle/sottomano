@@ -46,14 +46,12 @@ impl PanelContents {
         }
     }
 
-    pub fn load(&self, config: &Config, clock: Clock) -> Task<Message> {
+    pub fn load(config: &Config, clock: Clock) -> Task<Message> {
         Task::batch([
             NodeStates::load().map(Message::NodeStates),
             OutputWindows::load().map(Message::WindowPreference),
             WindowMenuBar::load().map(Message::WindowMenuBar),
-            self.panel_menus
-                .load(config, clock)
-                .map(Message::PanelMenus),
+            PanelMenus::load(config, clock).map(Message::PanelMenus),
         ])
     }
 
@@ -67,19 +65,22 @@ impl PanelContents {
         self.panel_menus
             .bottom_start
             .settings
-            .windows_group
+            .shell_settings
+            .windows
             .reheat(
                 config,
                 self.panel_menus
                     .bottom_start
                     .settings
-                    .screen_edge_group
+                    .shell_settings
+                    .screen_edge
                     .edge_shadow_look(
                         &config.theme.palette,
                         self.panel_menus
                             .bottom_start
                             .settings
-                            .panels_group
+                            .shell_settings
+                            .panels
                             .theme_contrast,
                     ),
                 compositor,
@@ -95,7 +96,8 @@ impl PanelContents {
             .panel_menus
             .bottom_start
             .settings
-            .panels_group
+            .shell_settings
+            .panels
             .framing_controls
             .group_collapsing
             == GroupCollapsing::StayExpanded

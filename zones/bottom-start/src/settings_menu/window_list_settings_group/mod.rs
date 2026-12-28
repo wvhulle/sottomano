@@ -1,18 +1,16 @@
 use std::{
+    collections::BTreeMap,
     fmt::{self, Display, Formatter},
     ops::Index,
 };
 
-use corredo::{
-    popovers::{MenuItem, MenuRowLayout},
-    theming::text_color,
-};
-use iced::Element;
+use corredo::theming::text_color;
+use iced::Subscription;
 use sottomano_panel_nodes::{
     group_indicators::{
         node_tree::{
-            CardOffer, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
-            HeadlineValue, IndicatorNode, KeyedChildEvent, NodeAction, NodeGestures,
+            ChildEvent, DrawPlacement, GroupHeadline, GroupNode, GroupState, HeadlineValue,
+            IndicatorNode, KeyedChildEvent, KeyedGroupMessage, NodeAction, NodeGestures,
             NodeStateMessage, panel_node::PanelNode,
         },
         toggle_control::{SwitchPosition, SwitchPresses},
@@ -29,11 +27,14 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
     indicator_keys::window_list_setting_indicators::WindowListIndicatorKey,
+    menu_handles::menu_group_keys::SettingsGroupKey,
     window_list::{window_preferences::WindowPreferenceMessage, workspace_window_rows::WindowList},
 };
 use sottomano_toml_config::Config;
+
+use crate::settings_menu::{SettingsInput, SettingsMenu, menu_routing::SettingsMenuMessage};
 
 #[derive(Debug, Clone)]
 pub enum WindowListSettingsMessage {
@@ -42,7 +43,8 @@ pub enum WindowListSettingsMessage {
 }
 
 pub struct WindowListSettingsGroup {
-    pub indicators: ChildNodes<WindowListSettingsGroup>,
+    pub indicators:
+        BTreeMap<WindowListIndicatorKey, Box<dyn IndicatorNode<WindowListSettingsGroup>>>,
     pub state: GroupState,
 }
 
@@ -51,34 +53,39 @@ impl Default for WindowListSettingsGroup {
         let state = GroupState::from(IndicatorGroupKey::sole(
             IndicatorGroupFamily::WindowListSettings,
         ));
-        let indicators = ChildNodes::default()
-            .quiet(
-                &state,
-                WindowListIndicatorKey::RowLayout,
-                SettingSwitch::<WindowListSettingsGroup>::new(
-                    WindowListIndicatorKey::RowLayout.title(),
-                    |_position| Phosphor::Folders(Weight::Regular),
-                    SwitchPresses {
-                        turning_on: "enclose neighbouring windows from one directory under one \
-                                     heading",
-                        turning_off: "show every window on its own with its directory",
-                    },
-                    |input| SwitchReading::from(SwitchPosition::from(input.row_layout)),
+        let indicators = {
+            let indicators: [(
+                WindowListIndicatorKey,
+                Box<dyn IndicatorNode<WindowListSettingsGroup>>,
+            ); 2] = [
+                (
+                    WindowListIndicatorKey::RowLayout,
+                    Box::new(SettingSwitch::<WindowListSettingsGroup>::new(
+                        WindowListIndicatorKey::RowLayout.title(),
+                        |_position| Phosphor::Folders(Weight::Regular),
+                        SwitchPresses {
+                            turning_on: "enclose neighbouring windows from one directory under \
+                                         one heading",
+                            turning_off: "show every window on its own with its directory",
+                        },
+                        |input| SwitchReading::from(SwitchPosition::from(input.row_layout)),
+                    )),
                 ),
-            )
-            .quiet(
-                &state,
-                WindowListIndicatorKey::TitleLength,
-                SettingSwitch::<WindowListSettingsGroup>::new(
-                    WindowListIndicatorKey::TitleLength.title(),
-                    |_position| Phosphor::Scissors(Weight::Regular),
-                    SwitchPresses {
-                        turning_on: "cut long window titles off at the configured width",
-                        turning_off: "show every window title in full",
-                    },
-                    |input| SwitchReading::from(SwitchPosition::from(input.title_length)),
+                (
+                    WindowListIndicatorKey::TitleLength,
+                    Box::new(SettingSwitch::<WindowListSettingsGroup>::new(
+                        WindowListIndicatorKey::TitleLength.title(),
+                        |_position| Phosphor::Scissors(Weight::Regular),
+                        SwitchPresses {
+                            turning_on: "cut long window titles off at the configured width",
+                            turning_off: "show every window title in full",
+                        },
+                        |input| SwitchReading::from(SwitchPosition::from(input.title_length)),
+                    )),
                 ),
-            );
+            ];
+            BTreeMap::from(indicators)
+        };
         Self { indicators, state }
     }
 }
@@ -99,7 +106,7 @@ impl Index<WindowListIndicatorKey> for WindowListSettingsGroup {
     type Output = dyn IndicatorNode<WindowListSettingsGroup>;
 
     fn index(&self, key: WindowListIndicatorKey) -> &Self::Output {
-        &self.indicators[key]
+        self.indicators[&key].as_ref()
     }
 }
 
@@ -111,7 +118,7 @@ impl PanelNode for WindowListSettingsGroup {
     type Message = WindowListSettingsMessage;
 
     fn child_keys(&self) -> impl Iterator<Item = WindowListIndicatorKey> {
-        self.indicators.entries.keys().copied()
+        self.indicators.keys().copied()
     }
 }
 
@@ -121,57 +128,39 @@ impl Display for WindowListSettingsGroup {
     }
 }
 
-impl WindowListSettingsGroup {
-    #[must_use]
-    pub fn rows_view<'node>(
+impl GroupNode for WindowListSettingsGroup {
+    type Parent = SettingsMenu;
+
+    fn group_state(&self) -> &GroupState {
+        &self.state
+    }
+
+    fn child_input<'node>(&'node self, input: SettingsInput<'node>) -> &'node WindowList {
+        input.parent_state.window_list
+    }
+
+    fn headline<'node>(
         &'node self,
+        _input: SettingsInput<'node>,
         config: &'node Config,
-        clock: Clock,
-        layout: MenuRowLayout,
-        window_list: &'node WindowList,
-    ) -> Vec<MenuItem<'node, WindowListSettingsMessage>> {
-        self.indicators
-            .menu_rows(window_list, &self.state, config, clock, layout)
+        _clock: Clock,
+        _placement: DrawPlacement,
+    ) -> GroupHeadline<'node, Self::Message> {
+        GroupHeadline {
+            title: self.to_string(),
+            icon: IconGlyph::from(Phosphor::Folders(Weight::Regular))
+                .view(config.theme.font.icon_size_px, text_color),
+            value: HeadlineValue::Absent,
+            gestures: NodeGestures::default(),
+        }
     }
 
-    #[must_use]
-    pub fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        placement: DrawPlacement,
-        window_list: &'node WindowList,
-    ) -> Element<'node, WindowListSettingsMessage> {
-        self.indicators.group_view(
-            GroupHeadline {
-                title: self.to_string(),
-                icon: IconGlyph::from(Phosphor::Folders(Weight::Regular))
-                    .view(config.theme.font.icon_size_px, text_color),
-                value: HeadlineValue::Absent,
-                gestures: NodeGestures::default(),
-            },
-            window_list,
-            &self.state,
-            config,
-            clock,
-            placement,
-        )
-    }
-
-    #[must_use]
-    pub fn card(
-        &self,
-        row: &NodeName,
-        config: &Config,
-        clock: Clock,
-        window_list: &WindowList,
-    ) -> CardOffer {
-        self.indicators.named_card(row, window_list, config, clock)
-    }
-
-    pub fn update(
+    fn update(
         &mut self,
         message: WindowListSettingsMessage,
+        _input: SettingsInput<'_>,
+        _config: &Config,
+        _clock: Clock,
     ) -> NodeAction<WindowListSettingsMessage> {
         match message {
             WindowListSettingsMessage::Indicator(KeyedChildEvent { key, event }) => match event {
@@ -189,13 +178,37 @@ impl WindowListSettingsGroup {
                     NodeAction::None
                 }
                 ChildEvent::State(message) => {
-                    self.indicators
-                        .child_state_changed(key, message, &self.state)
+                    Self::indicator_state_changed(&mut self.indicators, key, message, &self.state)
                 }
             },
             WindowListSettingsMessage::State(message) => {
-                self.indicators.state_changed(message, &mut self.state)
+                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
             }
+        }
+    }
+
+    fn subscription(
+        &self,
+        _input: SettingsInput<'_>,
+        _config: &Config,
+    ) -> Subscription<WindowListSettingsMessage> {
+        Subscription::none()
+    }
+}
+
+impl From<KeyedGroupMessage<SettingsGroupKey, WindowListSettingsMessage>> for SettingsMenuMessage {
+    fn from(keyed: KeyedGroupMessage<SettingsGroupKey, WindowListSettingsMessage>) -> Self {
+        SettingsMenuMessage::WindowListSettings(keyed.message)
+    }
+}
+
+impl TryFrom<SettingsMenuMessage> for WindowListSettingsMessage {
+    type Error = SettingsMenuMessage;
+
+    fn try_from(message: SettingsMenuMessage) -> Result<Self, SettingsMenuMessage> {
+        match message {
+            SettingsMenuMessage::WindowListSettings(message) => Ok(message),
+            other => Err(other),
         }
     }
 }

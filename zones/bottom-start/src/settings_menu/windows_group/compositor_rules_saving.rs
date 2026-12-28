@@ -25,7 +25,8 @@ use sottomano_system_readings::sqlite_state_store::StoreError;
 use sottomano_toml_config::Config;
 
 use super::{
-    WindowsGroup, WindowsMessage, sqlite_compositor_styling, switch_heat_borders::SwitchHeatBorders,
+    WindowsMessage, sqlite_compositor_styling, switch_heat_borders::SwitchHeatBorders,
+    window_styling_controls::WindowStylingControls,
 };
 
 fn report_unsaved_rules(save_error: &RulesSaveError) {
@@ -61,8 +62,8 @@ fn followed_rules_save(saved: Result<SaveStep, RulesSaveError>) -> NodeAction<Wi
     }
 }
 
-impl WindowsGroup {
-    pub fn load(&self) -> Task<WindowsMessage> {
+impl WindowStylingControls {
+    pub fn load() -> Task<WindowsMessage> {
         Task::batch([
             SwitchHeatBorders::load(),
             Task::perform(
@@ -76,24 +77,18 @@ impl WindowsGroup {
     pub fn app_window_layout(&self) -> AppWindowLayout {
         AppWindowLayout {
             window_corner_radius_px: self
-                .styling_controls
                 .corner_radius
                 .expanding_slider
                 .synced_value
                 .reported_value(),
-            gaps_px: self
-                .styling_controls
-                .gaps
-                .expanding_slider
-                .synced_value
-                .reported_value(),
+            gaps_px: self.gaps.expanding_slider.synced_value.reported_value(),
         }
     }
 
     #[must_use]
     pub fn compositor_styling(&self) -> CompositorStyling {
         CompositorStyling {
-            blur_depth: self.styling_controls.blur_depth,
+            blur_depth: self.blur_depth,
             layout: self.app_window_layout(),
         }
     }
@@ -101,23 +96,17 @@ impl WindowsGroup {
     fn requested_layout(&self) -> AppWindowLayout {
         AppWindowLayout {
             window_corner_radius_px: self
-                .styling_controls
                 .corner_radius
                 .expanding_slider
                 .synced_value
                 .shown_value(),
-            gaps_px: self
-                .styling_controls
-                .gaps
-                .expanding_slider
-                .synced_value
-                .shown_value(),
+            gaps_px: self.gaps.expanding_slider.synced_value.shown_value(),
         }
     }
 
     fn requested_styling(&self) -> CompositorStyling {
         CompositorStyling {
-            blur_depth: self.styling_controls.blur_depth,
+            blur_depth: self.blur_depth,
             layout: self.requested_layout(),
         }
     }
@@ -132,26 +121,20 @@ impl WindowsGroup {
     ) -> NodeAction<WindowsMessage> {
         let styling = self.requested_styling();
         let trigger_saved = self
-            .styling_controls
             .rules_file
             .adopt_hint_trigger(styling, config.menus.hint_trigger);
-        let saved = self.styling_controls.switch_heat.reheat(
-            self.styling_controls
-                .control_support(StylingControl::SwitchHeatBorders),
-            &mut self.styling_controls.rules_file,
+        let saved = self.switch_heat.reheat(
+            self.control_support(StylingControl::SwitchHeatBorders),
+            &mut self.rules_file,
             styling,
             &config.theme.palette,
             edge_shadow_look,
             heat_level_borders,
         );
-        let retagged = match self
-            .styling_controls
-            .control_support(StylingControl::SwitchHeatBorders)
-        {
-            CompositorFeatureSupport::Available => self
-                .styling_controls
-                .switch_heat
-                .retag_windows(compositor, window_heat),
+        let retagged = match self.control_support(StylingControl::SwitchHeatBorders) {
+            CompositorFeatureSupport::Available => {
+                self.switch_heat.retag_windows(compositor, window_heat)
+            }
             CompositorFeatureSupport::Missing => NodeAction::None,
         };
         NodeAction::Batch(vec![
@@ -162,14 +145,11 @@ impl WindowsGroup {
     }
 
     pub(super) fn adopt_styling(&mut self, styling: CompositorStyling) {
-        self.styling_controls.blur_depth = styling.blur_depth;
-        self.styling_controls
-            .corner_radius
-            .update(ControlMessage::Sample(
-                styling.layout.window_corner_radius_px,
-            ));
-        self.styling_controls
-            .gaps
+        self.blur_depth = styling.blur_depth;
+        self.corner_radius.update(ControlMessage::Sample(
+            styling.layout.window_corner_radius_px,
+        ));
+        self.gaps
             .update(ControlMessage::Sample(styling.layout.gaps_px));
     }
 
@@ -178,7 +158,7 @@ impl WindowsGroup {
         styling: CompositorStyling,
     ) -> NodeAction<WindowsMessage> {
         self.adopt_styling(styling);
-        let saved = self.styling_controls.rules_file.styling_loaded(styling);
+        let saved = self.rules_file.styling_loaded(styling);
         followed_rules_save(saved)
     }
 
@@ -187,17 +167,13 @@ impl WindowsGroup {
         modifier_bind_support: ModifierBindSupport,
     ) -> NodeAction<WindowsMessage> {
         let saved = self
-            .styling_controls
             .rules_file
             .adopt_modifier_bind_support(self.requested_styling(), modifier_bind_support);
         followed_rules_save(saved)
     }
 
     pub(super) fn save_rules(&mut self) -> NodeAction<WindowsMessage> {
-        let saved = self
-            .styling_controls
-            .rules_file
-            .save(self.requested_styling());
+        let saved = self.rules_file.save(self.requested_styling());
         followed_rules_save(saved)
     }
 
@@ -205,7 +181,7 @@ impl WindowsGroup {
         &mut self,
         rendered: Result<String, String>,
     ) -> NodeAction<WindowsMessage> {
-        let saved = self.styling_controls.rules_file.adopt_rendered(rendered);
+        let saved = self.rules_file.adopt_rendered(rendered);
         followed_rules_save(saved)
     }
 
@@ -239,15 +215,14 @@ impl WindowsGroup {
             )),
             Err(kind) => {
                 tracing::warn!(
-                    path = %self.styling_controls.rules_file.path.display(),
+                    path = %self.rules_file.path.display(),
                     error = %kind,
                     "compositor rules not written"
                 );
                 NodeAction::None
             }
         };
-        let next_write =
-            followed_rules_save(Ok(self.styling_controls.rules_file.finish_write(written)));
+        let next_write = followed_rules_save(Ok(self.rules_file.finish_write(written)));
         NodeAction::Batch(vec![reloaded, next_write])
     }
 }

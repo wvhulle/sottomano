@@ -17,7 +17,7 @@ use iced::{
     futures::{Stream, stream},
 };
 use sottomano_panel_nodes::{
-    group_indicators::node_tree::{CascadeGroup, DrawPlacement, NodeAction},
+    group_indicators::node_tree::{CascadeGroup, NodeAction},
     group_menus::{
         group_menu_state::MenuTopicPresence,
         menu_node_entries::{
@@ -305,21 +305,9 @@ impl WindowMenuBar {
         layout: MenuRowLayout,
         open_submenus: &[NodeKey],
     ) -> CascadeGroup<'node, WindowMenuBarInteraction> {
-        CascadeGroup::with_rows_when_open(
-            self.switch.state.key.clone(),
-            self.switch.view(
-                config,
-                clock,
-                DrawPlacement::GroupRow(layout),
-                &self.focused_menu_bar,
-            ),
-            open_submenus,
-            || {
-                self.switch
-                    .rows_view(config, clock, layout, &self.focused_menu_bar)
-            },
-        )
-        .map(WindowMenuBarInteraction::Switch)
+        self.switch
+            .cascade_group(config, clock, layout, &self.focused_menu_bar, open_submenus)
+            .map(WindowMenuBarInteraction::Switch)
     }
 
     fn adopt_menu_bar(&mut self, focused_menu_bar: FocusedMenuBar) {

@@ -27,8 +27,8 @@ impl PanelMenus {
     pub fn theme_appearance(&self) -> ShellAppearance {
         self.bottom_start
             .settings
-            .theme_group
-            .selected
+            .shell_settings
+            .theme
             .appearance(self.top_end.display.dark_mode.scheme())
     }
 
@@ -37,15 +37,15 @@ impl PanelMenus {
         let settings = &self.bottom_start.settings;
         ShellAppearance {
             panels: PanelsAppearance {
-                look: settings.panels_group.layer.appearance(),
-                framing: settings.panels_group.framing(),
-                contrast: settings.panels_group.theme_contrast,
+                look: settings.shell_settings.panels.layer.appearance(),
+                framing: settings.shell_settings.panels.framing(),
+                contrast: settings.shell_settings.panels.theme_contrast,
             },
-            sidebar: settings.sidebar_settings_group.layer.appearance(),
-            notifications: settings.notification_popups_group.layer.appearance(),
-            tooltips: settings.tooltips_group.layer.appearance(),
+            sidebar: settings.shell_settings.sidebar.appearance(),
+            notifications: settings.shell_settings.notification_popups.appearance(),
+            tooltips: settings.shell_settings.tooltips.appearance(),
             menus: menu_appearance,
-            screen_edge_shadow: settings.screen_edge_group.screen_edge_shadow(),
+            screen_edge_shadow: settings.shell_settings.screen_edge.screen_edge_shadow(),
         }
     }
 
@@ -55,7 +55,7 @@ impl PanelMenus {
         config: &Config,
         clock: Clock,
     ) -> ThemeAdoption {
-        let theme = self.bottom_start.settings.theme_group.selected;
+        let theme = self.bottom_start.settings.shell_settings.theme;
         let theme_appearance = self.theme_appearance();
         let layer_look = |theme_look| AppearanceMessage::ThemeLookChanged { theme, theme_look };
         let panel_menus_action = [

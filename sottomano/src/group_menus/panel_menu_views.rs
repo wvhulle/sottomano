@@ -1,6 +1,6 @@
 use corredo::{popovers::MenuRowLayout, transitions::ExpansionState};
 use sottomano_bottom_end_zone::session_menu::SessionParentState;
-use sottomano_bottom_start_zone::settings_menu::SettingsMenuFromParent;
+use sottomano_bottom_start_zone::settings_menu::SettingsParentState;
 use sottomano_compositor_model::compositor_backend::CompositorBackend;
 use sottomano_panel_menus::{
     group_events::GroupEvent, indicator_group_interaction::IndicatorGroupInteraction,
@@ -93,9 +93,9 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
         }
     }
 
-    pub(crate) fn settings_input(&self) -> SettingsMenuFromParent<'_> {
+    pub(crate) fn settings_state(&self) -> SettingsParentState<'_> {
         let contents = &self.panel_contents;
-        SettingsMenuFromParent {
+        SettingsParentState {
             scheme: contents.panel_menus.top_end.display.dark_mode.scheme(),
             menu_overrides: contents.group_menus.appearance_group.layer.overrides,
             workspace_switcher: &self.workspace_switcher,
@@ -220,7 +220,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                     config,
                     clock,
                     layout,
-                    self.settings_input(),
+                    self.settings_state(),
                     open_submenus,
                 ),
                 PanelMenusMessage::from,
@@ -332,7 +332,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                     menus
                         .bottom_start
                         .settings
-                        .card(key, config, clock, self.settings_input())
+                        .card(key, config, clock, self.settings_state())
                 }
             },
             GroupMenuTopic::SessionPower => menus.top_end.session_power.card(

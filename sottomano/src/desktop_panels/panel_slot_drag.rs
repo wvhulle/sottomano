@@ -41,17 +41,17 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             PointerDrag::Dragging(ActiveDrag {
                 item: DraggedPanelSlot::Window { .. },
                 ..
-            }) => settings.notification_popups_group.layer.appearance(),
+            }) => settings.shell_settings.notification_popups.appearance(),
             PointerDrag::Dragging(ActiveDrag {
                 item: DraggedPanelSlot::Workspace(_),
                 ..
             }) if self.workspace_switcher.placement == WorkspacesPlacement::Sidebar => {
-                settings.sidebar_settings_group.layer.appearance()
+                settings.shell_settings.sidebar.appearance()
             }
             PointerDrag::Idle
             | PointerDrag::Pressed(_)
             | PointerDrag::Held { .. }
-            | PointerDrag::Dragging(_) => settings.panels_group.layer.appearance(),
+            | PointerDrag::Dragging(_) => settings.shell_settings.panels.layer.appearance(),
         };
         DragView::new(&self.pointer_drag, ghost_layer.frame)
     }
@@ -63,7 +63,8 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             .panel_menus
             .bottom_start
             .settings
-            .panels_group
+            .shell_settings
+            .panels
             .layer
             .appearance();
         PanelSlotContext {
@@ -77,14 +78,16 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                 .panel_menus
                 .bottom_start
                 .settings
-                .panels_group
+                .shell_settings
+                .panels
                 .float_offset_px(),
             compositor_window_gaps_px: self
                 .panel_contents
                 .panel_menus
                 .bottom_start
                 .settings
-                .windows_group
+                .shell_settings
+                .windows
                 .app_window_layout()
                 .gaps_px,
             panel_frame_style: panel_appearance.frame,

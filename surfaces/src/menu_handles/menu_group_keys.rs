@@ -118,3 +118,18 @@ pub enum AgendaGroupKey {
     Notification,
     SessionFocus,
 }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum SettingsGroupKey {
+    Theme,
+    Panels,
+    SidebarSettings,
+    Tooltips,
+    NotificationPopups,
+    ScreenEdge,
+    Windows,
+    WindowListSettings,
+    LauncherSettings,
+    UrgencySounds,
+    CategorySounds,
+}

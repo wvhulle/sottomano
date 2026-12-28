@@ -11,8 +11,9 @@ use sottomano_bottom_end_zone::{
     virtualization_menu::menu_routing::VirtualizationMenuMessage,
 };
 use sottomano_bottom_start_zone::{
-    BottomStartMessage, applications_menu::menu_routing::ApplicationsMenuMessage,
-    settings_menu::menu_routing::SettingsMenuMessage,
+    BottomStartMessage,
+    applications_menu::menu_routing::ApplicationsMenuMessage,
+    settings_menu::{SettingsMenu, menu_routing::SettingsMenuMessage},
 };
 use sottomano_panel_nodes::{
     group_indicators::node_tree::{NodeAction, NodeStateMessage, PanelNode},
@@ -224,7 +225,12 @@ impl PanelMenus {
                 .map(PanelMenusMessage::TopEnd),
             PanelMenusMessage::BottomStart(message) => self
                 .bottom_start
-                .update(message, config, clock, shell_readings.icon_catalog)
+                .update(
+                    message,
+                    config,
+                    clock,
+                    shell_readings.bottom_start_state(&self.top_end),
+                )
                 .map(PanelMenusMessage::BottomStart),
             PanelMenusMessage::BottomEnd(message) => self
                 .bottom_end
@@ -260,7 +266,7 @@ impl PanelMenus {
                         BottomStartMessage::Shared(shared.clone()),
                         config,
                         clock,
-                        shell_readings.icon_catalog,
+                        shell_readings.bottom_start_state(&self.top_end),
                     )
                     .map(PanelMenusMessage::BottomStart),
                 self.bottom_end
@@ -295,7 +301,7 @@ impl PanelMenus {
                 .subscription(config, shell_readings.top_end_state(&self.bottom_end))
                 .map(PanelMenusMessage::TopEnd),
             self.bottom_start
-                .subscription(config, shell_readings.icon_catalog)
+                .subscription(config, shell_readings.bottom_start_state(&self.top_end))
                 .map(PanelMenusMessage::BottomStart),
             self.bottom_end
                 .subscription(config, shell_readings.session_state())
@@ -317,16 +323,13 @@ impl PanelMenus {
         ])
     }
 
-    pub fn load(&self, config: &Config, clock: Clock) -> Task<PanelMenusMessage> {
+    pub fn load(config: &Config, clock: Clock) -> Task<PanelMenusMessage> {
         Task::batch([
             Task::perform(StoredNodeStates::load(), |stored| {
                 PanelMenusMessage::Shared(NodeStateMessage::Restore(Arc::new(stored)))
             }),
             DisplayMenu::load().map(PanelMenusMessage::from),
-            self.bottom_start
-                .settings
-                .load()
-                .map(PanelMenusMessage::from),
+            SettingsMenu::load().map(PanelMenusMessage::from),
             AgendaMenu::load(config, clock).map(PanelMenusMessage::from),
             SessionMenu::load().map(PanelMenusMessage::from),
         ])

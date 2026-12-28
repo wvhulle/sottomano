@@ -11,7 +11,7 @@ use sottomano_surfaces::{
         background_work::logged_failure_task, clock::Clock, sqlite_singleton_flag,
     },
     hover_cards::IndicatorKey,
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
     indicator_keys::menu_behaviour_indicators::MenuBehaviourIndicatorKey,
     menu_handles::node_key::NodeKey,
 };
@@ -20,7 +20,10 @@ use sottomano_toml_config::Config;
 use crate::{
     group_indicators::{
         group_expansion_state::{GroupExpansions, IndicatorGroupExpansionMessage},
-        node_tree::{CardOffer, ChildEvent, KeyedChildEvent, MenuFocus, NodeAction, NodeOpening},
+        node_tree::{
+            CardOffer, ChildEvent, KeyedChildEvent, MenuFocus, NodeAction, NodeOpening,
+            panel_node::PanelNode,
+        },
     },
     group_menus::{
         group_menu_inspection::GroupMenuInspection,
@@ -253,12 +256,16 @@ impl NodeStates {
 
     #[must_use]
     pub fn card(&self, key: &IndicatorKey, config: &Config, clock: Clock) -> CardOffer {
-        let row = &NodeName::Named(key.name.clone());
         match key.group.family {
-            IndicatorGroupFamily::Menus => self.appearance_group.card(row, config, clock),
+            IndicatorGroupFamily::Menus => self.appearance_group.indicator_card(
+                key,
+                &self.appearance_group.layer,
+                config,
+                clock,
+            ),
             IndicatorGroupFamily::GroupMenuBehaviour => {
                 self.behaviour_group
-                    .card(row, config, clock, self.behaviour())
+                    .indicator_card(key, self.behaviour(), config, clock)
             }
             _ => CardOffer::NoCard,
         }
@@ -267,15 +274,20 @@ impl NodeStates {
     fn update_behaviour(&mut self, message: MenuBehaviourMessage) -> NodeAction<GroupMenuMessage> {
         let behaviour_group = &mut self.behaviour_group;
         match message {
-            MenuBehaviourMessage::State(message) => behaviour_group
-                .indicators
-                .state_changed(message, &mut behaviour_group.state)
-                .map(GroupMenuMessage::MenuBehaviour),
+            MenuBehaviourMessage::State(message) => MenuBehaviourGroup::group_state_changed(
+                &mut behaviour_group.indicators,
+                message,
+                &mut behaviour_group.state,
+            )
+            .map(GroupMenuMessage::MenuBehaviour),
             MenuBehaviourMessage::Indicator(KeyedChildEvent { key, event }) => match event {
-                ChildEvent::State(message) => behaviour_group
-                    .indicators
-                    .child_state_changed(key, message, &behaviour_group.state)
-                    .map(GroupMenuMessage::MenuBehaviour),
+                ChildEvent::State(message) => MenuBehaviourGroup::indicator_state_changed(
+                    &mut behaviour_group.indicators,
+                    key,
+                    message,
+                    &behaviour_group.state,
+                )
+                .map(GroupMenuMessage::MenuBehaviour),
                 ChildEvent::Node(SettingMessage::Pressed) => self.switch_behaviour(key),
                 ChildEvent::Node(SettingMessage::ResetToTheme | SettingMessage::Controlled(_)) => {
                     NodeAction::None

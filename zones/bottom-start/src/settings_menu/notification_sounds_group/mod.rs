@@ -1,18 +1,16 @@
 use std::{
+    collections::BTreeMap,
     fmt::{self, Display, Formatter},
     ops::Index,
 };
 
-use corredo::{
-    popovers::{MenuItem, MenuRowLayout},
-    theming::text_color,
-};
-use iced::Element;
+use corredo::theming::text_color;
+use iced::Subscription;
 use sottomano_panel_nodes::{
     group_indicators::node_tree::{
-        CardOffer, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline, GroupState, HeadlineValue,
-        IndicatorNode, KeyedChildEvent, NodeAction, NodeGestures, NodeStateMessage,
-        panel_node::PanelNode,
+        ChildEvent, DrawPlacement, GroupHeadline, GroupNode, GroupState, HeadlineValue,
+        IndicatorNode, KeyedChildEvent, KeyedGroupMessage, NodeAction, NodeGestures,
+        NodeStateMessage, panel_node::PanelNode,
     },
     menu_update::ShellRequest,
 };
@@ -22,7 +20,8 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
+    menu_handles::menu_group_keys::SettingsGroupKey,
     notification_toasts::toast_messages::NotificationMessage,
 };
 use sottomano_system_commands::desktop_notifications::alert_sound_policy::SoundChoice;
@@ -33,6 +32,7 @@ use sottomano_toml_config::{
 };
 
 use self::variant_sound::VariantSound;
+use crate::settings_menu::{SettingsInput, SettingsMenu, menu_routing::SettingsMenuMessage};
 
 pub mod variant_sound;
 
@@ -43,7 +43,7 @@ pub enum NotificationSoundsMessage {
 }
 
 pub struct NotificationSoundsGroup {
-    pub indicators: ChildNodes<NotificationSoundsGroup>,
+    pub indicators: BTreeMap<SoundVariant, Box<dyn IndicatorNode<NotificationSoundsGroup>>>,
     pub group_glyph: Phosphor,
     pub state: GroupState,
 }
@@ -64,7 +64,7 @@ impl Index<SoundVariant> for NotificationSoundsGroup {
     type Output = dyn IndicatorNode<NotificationSoundsGroup>;
 
     fn index(&self, key: SoundVariant) -> &Self::Output {
-        &self.indicators[key]
+        self.indicators[&key].as_ref()
     }
 }
 
@@ -76,7 +76,7 @@ impl PanelNode for NotificationSoundsGroup {
     type Message = NotificationSoundsMessage;
 
     fn child_keys(&self) -> impl Iterator<Item = SoundVariant> {
-        self.indicators.entries.keys().cloned()
+        self.indicators.keys().cloned()
     }
 }
 
@@ -121,59 +121,53 @@ impl NotificationSoundsGroup {
         let state = GroupState::from(IndicatorGroupKey::sole(family));
         let indicators = variants
             .into_iter()
-            .fold(ChildNodes::default(), |indicators, variant| {
-                indicators.quiet(&state, variant.clone(), VariantSound::from(variant))
-            });
+            .map(|variant| {
+                let sound: Box<dyn IndicatorNode<NotificationSoundsGroup>> =
+                    Box::new(VariantSound::from(variant.clone()));
+                (variant, sound)
+            })
+            .collect();
         Self {
             indicators,
             group_glyph,
             state,
         }
     }
+}
 
-    #[must_use]
-    pub fn rows_view<'node>(
+impl GroupNode for NotificationSoundsGroup {
+    type Parent = SettingsMenu;
+
+    fn group_state(&self) -> &GroupState {
+        &self.state
+    }
+
+    fn child_input<'node>(&'node self, input: SettingsInput<'node>) -> &'node ToastSoundPalette {
+        &input.config.toast_sounds
+    }
+
+    fn headline<'node>(
         &'node self,
+        _input: SettingsInput<'node>,
         config: &'node Config,
-        clock: Clock,
-        layout: MenuRowLayout,
-    ) -> Vec<MenuItem<'node, NotificationSoundsMessage>> {
-        self.indicators
-            .menu_rows(&config.toast_sounds, &self.state, config, clock, layout)
+        _clock: Clock,
+        _placement: DrawPlacement,
+    ) -> GroupHeadline<'node, Self::Message> {
+        GroupHeadline {
+            title: self.to_string(),
+            icon: IconGlyph::from(self.group_glyph)
+                .view(config.theme.font.icon_size_px, text_color),
+            value: HeadlineValue::Absent,
+            gestures: NodeGestures::default(),
+        }
     }
 
-    #[must_use]
-    pub fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        placement: DrawPlacement,
-    ) -> Element<'node, NotificationSoundsMessage> {
-        self.indicators.group_view(
-            GroupHeadline {
-                title: self.to_string(),
-                icon: IconGlyph::from(self.group_glyph)
-                    .view(config.theme.font.icon_size_px, text_color),
-                value: HeadlineValue::Absent,
-                gestures: NodeGestures::default(),
-            },
-            &config.toast_sounds,
-            &self.state,
-            config,
-            clock,
-            placement,
-        )
-    }
-
-    #[must_use]
-    pub fn card(&self, row: &NodeName, config: &Config, clock: Clock) -> CardOffer {
-        self.indicators
-            .named_card(row, &config.toast_sounds, config, clock)
-    }
-
-    pub fn update(
+    fn update(
         &mut self,
         message: NotificationSoundsMessage,
+        _input: SettingsInput<'_>,
+        _config: &Config,
+        _clock: Clock,
     ) -> NodeAction<NotificationSoundsMessage> {
         match message {
             NotificationSoundsMessage::Indicator(KeyedChildEvent { key, event }) => match event {
@@ -181,13 +175,42 @@ impl NotificationSoundsGroup {
                     NotificationMessage::PreviewSound(sound_choice),
                 )),
                 ChildEvent::State(message) => {
-                    self.indicators
-                        .child_state_changed(key, message, &self.state)
+                    Self::indicator_state_changed(&mut self.indicators, key, message, &self.state)
                 }
             },
             NotificationSoundsMessage::State(message) => {
-                self.indicators.state_changed(message, &mut self.state)
+                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
             }
+        }
+    }
+
+    fn subscription(
+        &self,
+        _input: SettingsInput<'_>,
+        _config: &Config,
+    ) -> Subscription<NotificationSoundsMessage> {
+        Subscription::none()
+    }
+}
+
+impl From<KeyedGroupMessage<SettingsGroupKey, NotificationSoundsMessage>> for SettingsMenuMessage {
+    fn from(keyed: KeyedGroupMessage<SettingsGroupKey, NotificationSoundsMessage>) -> Self {
+        match keyed.key {
+            SettingsGroupKey::UrgencySounds => SettingsMenuMessage::UrgencySounds(keyed.message),
+            SettingsGroupKey::CategorySounds => SettingsMenuMessage::CategorySounds(keyed.message),
+            _ => unreachable!("only the two sound groups send sound messages"),
+        }
+    }
+}
+
+impl TryFrom<SettingsMenuMessage> for NotificationSoundsMessage {
+    type Error = SettingsMenuMessage;
+
+    fn try_from(message: SettingsMenuMessage) -> Result<Self, SettingsMenuMessage> {
+        match message {
+            SettingsMenuMessage::UrgencySounds(message)
+            | SettingsMenuMessage::CategorySounds(message) => Ok(message),
+            other => Err(other),
         }
     }
 }

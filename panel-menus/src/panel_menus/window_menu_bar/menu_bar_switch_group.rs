@@ -1,22 +1,22 @@
 use std::{
+    collections::BTreeMap,
     fmt::{self, Display, Formatter},
     ops::Index,
 };
 
-use corredo::popovers::{MenuItem, MenuRowLayout};
-use iced::Element;
+use corredo::popovers::MenuRowLayout;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardOffer, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline, GroupState, HeadlineValue,
-    IndicatorNode, KeyedChildEvent, NodeAction, NodeGestures, NodeStateMessage,
-    panel_node::PanelNode,
+    CascadeGroup, ChildEvent, GroupHeadline, GroupState, HeadlineValue, IndicatorNode,
+    KeyedChildEvent, NodeAction, NodeGestures, NodeStateMessage, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{
         background_work::logged_failure_task, clock::Clock, sqlite_singleton_flag,
     },
     glyph_icons::phosphor::{Phosphor, Weight},
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
     indicator_keys::menu_bar_switch_indicators::MenuBarSwitchKey,
+    menu_handles::node_key::NodeKey,
     shell_theme::{
         engaged_looks::status_glyph,
         status_look::{Activity, StatusLook},
@@ -75,7 +75,7 @@ impl<'parent> MenuBarSwitchInput<'parent> {
 pub struct WindowMenuBarSwitch {
     pub menu_bar_use: WindowMenuBarUse,
     pub menu_bar_layout: WindowMenuBarLayout,
-    pub indicators: ChildNodes<WindowMenuBarSwitch>,
+    pub indicators: BTreeMap<MenuBarSwitchKey, Box<dyn IndicatorNode<WindowMenuBarSwitch>>>,
     pub state: GroupState,
 }
 
@@ -87,22 +87,26 @@ impl Default for WindowMenuBarSwitch {
         Self {
             menu_bar_use: WindowMenuBarUse::default(),
             menu_bar_layout: WindowMenuBarLayout::default(),
-            indicators: ChildNodes::default()
-                .quiet(
-                    &state,
-                    MenuBarSwitchKey::MenuBarUse,
-                    MenuBarUseSwitch::default(),
-                )
-                .quiet(
-                    &state,
-                    MenuBarSwitchKey::MenuBarLayout,
-                    MenuBarLayoutSwitch::default(),
-                )
-                .quiet(
-                    &state,
-                    MenuBarSwitchKey::LookupFailure,
-                    MenuLookupFailure::default(),
-                ),
+            indicators: {
+                let indicators: [(
+                    MenuBarSwitchKey,
+                    Box<dyn IndicatorNode<WindowMenuBarSwitch>>,
+                ); 3] = [
+                    (
+                        MenuBarSwitchKey::MenuBarUse,
+                        Box::new(MenuBarUseSwitch::default()),
+                    ),
+                    (
+                        MenuBarSwitchKey::MenuBarLayout,
+                        Box::new(MenuBarLayoutSwitch::default()),
+                    ),
+                    (
+                        MenuBarSwitchKey::LookupFailure,
+                        Box::new(MenuLookupFailure::default()),
+                    ),
+                ];
+                BTreeMap::from(indicators)
+            },
             state,
         }
     }
@@ -124,7 +128,7 @@ impl Index<MenuBarSwitchKey> for WindowMenuBarSwitch {
     type Output = dyn IndicatorNode<WindowMenuBarSwitch>;
 
     fn index(&self, key: MenuBarSwitchKey) -> &Self::Output {
-        &self.indicators[key]
+        self.indicators[&key].as_ref()
     }
 }
 
@@ -136,7 +140,7 @@ impl PanelNode for WindowMenuBarSwitch {
     type Message = WindowMenuBarSwitchMessage;
 
     fn child_keys(&self) -> impl Iterator<Item = MenuBarSwitchKey> {
-        self.indicators.entries.keys().copied()
+        self.indicators.keys().copied()
     }
 }
 
@@ -147,42 +151,15 @@ impl Display for WindowMenuBarSwitch {
 }
 
 impl WindowMenuBarSwitch {
-    const fn input<'parent>(
-        &self,
-        focused_menu_bar: &'parent FocusedMenuBar,
-    ) -> MenuBarSwitchInput<'parent> {
-        MenuBarSwitchInput {
-            menu_bar_use: self.menu_bar_use,
-            menu_bar_layout: self.menu_bar_layout,
-            focused_menu_bar,
-        }
-    }
-
     #[must_use]
-    pub fn rows_view<'node>(
+    pub fn cascade_group<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
         layout: MenuRowLayout,
         focused_menu_bar: &'node FocusedMenuBar,
-    ) -> Vec<MenuItem<'node, WindowMenuBarSwitchMessage>> {
-        self.indicators.menu_rows(
-            self.input(focused_menu_bar),
-            &self.state,
-            config,
-            clock,
-            layout,
-        )
-    }
-
-    #[must_use]
-    pub fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        placement: DrawPlacement,
-        focused_menu_bar: &'node FocusedMenuBar,
-    ) -> Element<'node, WindowMenuBarSwitchMessage> {
+        open_submenus: &[NodeKey],
+    ) -> CascadeGroup<'node, WindowMenuBarSwitchMessage> {
         let look = match self.input(focused_menu_bar).lookup() {
             MenuLookup::Failed(_) => StatusLook {
                 activity: Activity::Off,
@@ -190,7 +167,7 @@ impl WindowMenuBarSwitch {
             },
             MenuLookup::Working => StatusLook::default(),
         };
-        self.indicators.group_view(
+        self.indicator_cascade(
             GroupHeadline {
                 title: self.to_string(),
                 icon: status_glyph(
@@ -201,24 +178,25 @@ impl WindowMenuBarSwitch {
                 value: HeadlineValue::Absent,
                 gestures: NodeGestures::default(),
             },
+            self.child_keys().collect(),
             self.input(focused_menu_bar),
             &self.state,
             config,
             clock,
-            placement,
+            layout,
+            open_submenus,
         )
     }
 
-    #[must_use]
-    pub fn card(
+    const fn input<'parent>(
         &self,
-        row: &NodeName,
-        config: &Config,
-        clock: Clock,
-        focused_menu_bar: &FocusedMenuBar,
-    ) -> CardOffer {
-        self.indicators
-            .named_card(row, self.input(focused_menu_bar), config, clock)
+        focused_menu_bar: &'parent FocusedMenuBar,
+    ) -> MenuBarSwitchInput<'parent> {
+        MenuBarSwitchInput {
+            menu_bar_use: self.menu_bar_use,
+            menu_bar_layout: self.menu_bar_layout,
+            focused_menu_bar,
+        }
     }
 
     pub fn update(
@@ -252,12 +230,11 @@ impl WindowMenuBarSwitch {
                     .into()
                 }
                 ChildEvent::State(message) => {
-                    self.indicators
-                        .child_state_changed(key, message, &self.state)
+                    Self::indicator_state_changed(&mut self.indicators, key, message, &self.state)
                 }
             },
             WindowMenuBarSwitchMessage::State(message) => {
-                self.indicators.state_changed(message, &mut self.state)
+                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
             }
         }
     }

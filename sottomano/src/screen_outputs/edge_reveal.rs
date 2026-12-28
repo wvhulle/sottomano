@@ -76,7 +76,8 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             .panel_menus
             .bottom_start
             .settings
-            .screen_edge_group
+            .shell_settings
+            .screen_edge
             .edge_layers
     }
 

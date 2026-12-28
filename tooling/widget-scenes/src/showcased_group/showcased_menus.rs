@@ -3,7 +3,7 @@ use std::{collections::HashMap, path::Path};
 use corredo::popovers::MenuRowLayout;
 use iced::{Element, Task, widget::Row};
 use sottomano_bottom_end_zone::{BottomEndMessage, session_menu::SessionParentState};
-use sottomano_bottom_start_zone::{BottomStartMessage, settings_menu::SettingsMenuFromParent};
+use sottomano_bottom_start_zone::{BottomStartMessage, settings_menu::SettingsParentState};
 use sottomano_compositor_model::{
     compositor_backend::CompositorBackend, compositor_output_facts::OutputInfo,
     compositor_styling_model::CompositorStylingFacts,
@@ -28,6 +28,7 @@ use sottomano_panel_nodes::{
     },
     menu_update::ShellRequest,
 };
+use sottomano_shell_themes::theme_overrides::LayerOverrides;
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     hover_cards::{IndicatorKey, PopupMessage, hover_card_body::shown_hover_card::HoverCard},
@@ -152,6 +153,10 @@ impl ShowcasedMenus {
                 outputs: &self.outputs,
                 window_placement: &self.window_placement,
                 notification_status: ShowcasedMenus::notification_status(),
+                menu_overrides: LayerOverrides::default(),
+                workspace_switcher: &self.workspace_switcher,
+                window_list: &self.window_list,
+                toast_arrangement: ToastArrangement::BesideSender,
             },
             config,
             clock,
@@ -168,6 +173,10 @@ impl ShowcasedMenus {
                     outputs: &self.outputs,
                     window_placement: &self.window_placement,
                     notification_status: ShowcasedMenus::notification_status(),
+                    menu_overrides: LayerOverrides::default(),
+                    workspace_switcher: &self.workspace_switcher,
+                    window_list: &self.window_list,
+                    toast_arrangement: ToastArrangement::BesideSender,
                 },
                 config,
                 clock,
@@ -184,6 +193,8 @@ impl ShowcasedMenus {
         let desktop_entries = DesktopEntries::default();
         let icon_catalog = IconCatalog::default();
         let outputs = HashMap::new();
+        let window_list = WindowList::default();
+        let workspace_switcher = WorkspaceSwitcher::default();
         let window_placement = Placement::derive(&CompositorWindowState::default());
         let mut menus = PanelMenus::new(config, SecretPaths::default(), compositor_rules, clock);
         seed.messages.into_iter().for_each(|message| {
@@ -195,6 +206,10 @@ impl ShowcasedMenus {
                     outputs: &outputs,
                     window_placement: &window_placement,
                     notification_status: ShowcasedMenus::notification_status(),
+                    menu_overrides: LayerOverrides::default(),
+                    workspace_switcher: &workspace_switcher,
+                    window_list: &window_list,
+                    toast_arrangement: ToastArrangement::BesideSender,
                 },
                 config,
                 clock,
@@ -207,8 +222,8 @@ impl ShowcasedMenus {
             families: seed.families,
             icon_catalog,
             desktop_entries,
-            window_list: WindowList::default(),
-            workspace_switcher: WorkspaceSwitcher::default(),
+            window_list,
+            workspace_switcher,
             outputs,
             window_placement,
         }
@@ -228,6 +243,10 @@ impl ShowcasedMenus {
                 outputs: &self.outputs,
                 window_placement: &self.window_placement,
                 notification_status: ShowcasedMenus::notification_status(),
+                menu_overrides: LayerOverrides::default(),
+                workspace_switcher: &self.workspace_switcher,
+                window_list: &self.window_list,
+                toast_arrangement: ToastArrangement::BesideSender,
             },
             config,
             clock,
@@ -242,11 +261,11 @@ impl ShowcasedMenus {
         }
     }
 
-    fn settings_input<'view>(
+    fn settings_state<'view>(
         &'view self,
         group_menus: &'view NodeStates,
-    ) -> SettingsMenuFromParent<'view> {
-        SettingsMenuFromParent {
+    ) -> SettingsParentState<'view> {
+        SettingsParentState {
             scheme: self.menus.top_end.display.dark_mode.scheme(),
             menu_overrides: group_menus.appearance_group.layer.overrides,
             workspace_switcher: &self.workspace_switcher,
@@ -376,7 +395,7 @@ impl ShowcasedMenus {
             GroupMenuTopic::Settings => menus
                 .bottom_start
                 .settings
-                .view(config, clock, place, self.settings_input(group_menus), ())
+                .view(config, clock, place, (), self.settings_state(group_menus))
                 .map(|message| {
                     lifted(PanelMenusMessage::BottomStart(
                         BottomStartMessage::Settings(message),
@@ -537,7 +556,7 @@ impl ShowcasedMenus {
                     config,
                     clock,
                     layout,
-                    self.settings_input(group_menus),
+                    self.settings_state(group_menus),
                     open_submenus,
                 ),
                 PanelMenusMessage::from,
@@ -655,7 +674,7 @@ impl ShowcasedMenus {
                     key,
                     config,
                     clock,
-                    self.settings_input(group_menus),
+                    self.settings_state(group_menus),
                 ),
             },
             GroupMenuTopic::SessionPower => menus.top_end.session_power.card(

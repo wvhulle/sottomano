@@ -247,7 +247,8 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             .panel_menus
             .bottom_start
             .settings
-            .panels_group
+            .shell_settings
+            .panels
             .float_offset_px()
             + thickness)
             .ceil() as i32

@@ -1,18 +1,16 @@
 use std::{
+    collections::BTreeMap,
     fmt::{self, Display, Formatter},
     ops::Index,
 };
 
-use corredo::{
-    popovers::{MenuItem, MenuRowLayout},
-    theming::text_color,
-};
-use iced::Element;
+use corredo::theming::text_color;
+use iced::Subscription;
 use sottomano_panel_nodes::{
     group_indicators::{
         node_tree::{
-            CardOffer, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
-            HeadlineValue, IndicatorNode, KeyedChildEvent, NodeAction, NodeGestures, NodeOpening,
+            ChildEvent, DrawPlacement, GroupHeadline, GroupNode, GroupState, HeadlineValue,
+            IndicatorNode, KeyedChildEvent, KeyedGroupMessage, Liveness, NodeAction, NodeGestures,
             NodeStateMessage, Presence, panel_node::PanelNode,
         },
         toggle_control::{SwitchPosition, SwitchPresses},
@@ -26,20 +24,22 @@ use sottomano_panel_nodes::{
         setting_switch::{SettingSwitch, SwitchReading},
     },
 };
-use sottomano_shell_themes::layer_appearance::ShellLayer;
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
     indicator_keys::sidebar_setting_indicators::SidebarIndicatorKey,
+    menu_handles::menu_group_keys::SettingsGroupKey,
     workspace_switcher::switcher_state::{
         WorkspaceSwitcher, WorkspaceSwitcherMessage, WorkspacesPlacement,
     },
 };
 use sottomano_toml_config::Config;
+
+use crate::settings_menu::{SettingsInput, SettingsMenu, menu_routing::SettingsMenuMessage};
 
 #[derive(Debug, Clone)]
 pub enum SidebarSettingsMessage {
@@ -61,8 +61,7 @@ impl<'parent> From<SidebarSettingsInput<'parent>> for &'parent LayerAppearanceCo
 }
 
 pub struct SidebarSettingsGroup {
-    pub layer: LayerAppearanceControls,
-    pub indicators: ChildNodes<SidebarSettingsGroup>,
+    pub indicators: BTreeMap<SidebarIndicatorKey, Box<dyn IndicatorNode<SidebarSettingsGroup>>>,
     pub state: GroupState,
 }
 
@@ -71,49 +70,51 @@ impl Default for SidebarSettingsGroup {
         let state = GroupState::from(IndicatorGroupKey::sole(
             IndicatorGroupFamily::SidebarSettings,
         ));
-        let indicators = layer_indicators::<SidebarSettingsGroup>(&state, |input| {
+        let mut indicators = layer_indicators::<SidebarSettingsGroup>(|input| {
             match input.workspace_switcher.placement {
                 WorkspacesPlacement::Sidebar => Presence::Listed,
                 WorkspacesPlacement::BottomPanel => Presence::Unlisted,
             }
-        })
-        .quiet(
-            &state,
-            SidebarIndicatorKey::WorkspacesSidebar,
-            SettingSwitch::<SidebarSettingsGroup>::new(
-                SidebarIndicatorKey::WorkspacesSidebar.title(),
-                |_position| Phosphor::SidebarSimple(Weight::Regular),
-                SwitchPresses {
-                    turning_on: "move workspaces to a sidebar on the left edge",
-                    turning_off: "move workspaces inline into the bottom panel",
-                },
-                |input| {
-                    SwitchReading::from(SwitchPosition::from(input.workspace_switcher.placement))
-                },
+        });
+        let group_indicators: [(
+            SidebarIndicatorKey,
+            Box<dyn IndicatorNode<SidebarSettingsGroup>>,
+        ); 2] = [
+            (
+                SidebarIndicatorKey::WorkspacesSidebar,
+                Box::new(SettingSwitch::<SidebarSettingsGroup>::new(
+                    SidebarIndicatorKey::WorkspacesSidebar.title(),
+                    |_position| Phosphor::SidebarSimple(Weight::Regular),
+                    SwitchPresses {
+                        turning_on: "move workspaces to a sidebar on the left edge",
+                        turning_off: "move workspaces inline into the bottom panel",
+                    },
+                    |input| {
+                        SwitchReading::from(SwitchPosition::from(
+                            input.workspace_switcher.placement,
+                        ))
+                    },
+                )),
             ),
-        )
-        .quiet(
-            &state,
-            SidebarIndicatorKey::AutoCollapse,
-            SettingSwitch::<SidebarSettingsGroup>::new(
-                SidebarIndicatorKey::AutoCollapse.title(),
-                |_position| Phosphor::CaretUp(Weight::Regular),
-                SwitchPresses {
-                    turning_on: "fold empty workspaces away while they are unused",
-                    turning_off: "keep empty workspaces listed",
-                },
-                |input| {
-                    SwitchReading::from(SwitchPosition::from(
-                        input.workspace_switcher.empty_workspace_folding.mode,
-                    ))
-                },
+            (
+                SidebarIndicatorKey::AutoCollapse,
+                Box::new(SettingSwitch::<SidebarSettingsGroup>::new(
+                    SidebarIndicatorKey::AutoCollapse.title(),
+                    |_position| Phosphor::CaretUp(Weight::Regular),
+                    SwitchPresses {
+                        turning_on: "fold empty workspaces away while they are unused",
+                        turning_off: "keep empty workspaces listed",
+                    },
+                    |input| {
+                        SwitchReading::from(SwitchPosition::from(
+                            input.workspace_switcher.empty_workspace_folding.mode,
+                        ))
+                    },
+                )),
             ),
-        );
-        Self {
-            layer: LayerAppearanceControls::from(ShellLayer::Sidebar),
-            indicators,
-            state,
-        }
+        ];
+        indicators.extend(group_indicators);
+        Self { indicators, state }
     }
 }
 
@@ -133,7 +134,7 @@ impl Index<SidebarIndicatorKey> for SidebarSettingsGroup {
     type Output = dyn IndicatorNode<SidebarSettingsGroup>;
 
     fn index(&self, key: SidebarIndicatorKey) -> &Self::Output {
-        &self.indicators[key]
+        self.indicators[&key].as_ref()
     }
 }
 
@@ -145,7 +146,7 @@ impl PanelNode for SidebarSettingsGroup {
     type Message = SidebarSettingsMessage;
 
     fn child_keys(&self) -> impl Iterator<Item = SidebarIndicatorKey> {
-        self.indicators.entries.keys().copied()
+        self.indicators.keys().copied()
     }
 }
 
@@ -155,114 +156,93 @@ impl Display for SidebarSettingsGroup {
     }
 }
 
-impl SidebarSettingsGroup {
-    const fn input<'node>(
-        &'node self,
-        workspace_switcher: &'node WorkspaceSwitcher,
-    ) -> SidebarSettingsInput<'node> {
+impl GroupNode for SidebarSettingsGroup {
+    type Parent = SettingsMenu;
+
+    fn group_state(&self) -> &GroupState {
+        &self.state
+    }
+
+    fn child_input<'node>(&'node self, input: SettingsInput<'node>) -> SidebarSettingsInput<'node> {
         SidebarSettingsInput {
-            layer: &self.layer,
-            workspace_switcher,
+            layer: &input.shell_settings.sidebar,
+            workspace_switcher: input.parent_state.workspace_switcher,
         }
     }
 
-    #[must_use]
-    pub fn rows_view<'node>(
+    fn headline<'node>(
         &'node self,
+        _input: SettingsInput<'node>,
         config: &'node Config,
-        clock: Clock,
-        layout: MenuRowLayout,
-        workspace_switcher: &'node WorkspaceSwitcher,
-    ) -> Vec<MenuItem<'node, SidebarSettingsMessage>> {
-        self.indicators.menu_rows(
-            self.input(workspace_switcher),
-            &self.state,
-            config,
-            clock,
-            layout,
-        )
+        _clock: Clock,
+        _placement: DrawPlacement,
+    ) -> GroupHeadline<'node, Self::Message> {
+        GroupHeadline {
+            title: self.to_string(),
+            icon: IconGlyph::from(Phosphor::Sidebar(Weight::Regular))
+                .view(config.theme.font.icon_size_px, text_color),
+            value: HeadlineValue::Absent,
+            gestures: NodeGestures::default(),
+        }
     }
 
-    #[must_use]
-    pub fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        placement: DrawPlacement,
-        workspace_switcher: &'node WorkspaceSwitcher,
-    ) -> Element<'node, SidebarSettingsMessage> {
-        self.indicators.group_view(
-            GroupHeadline {
-                title: self.to_string(),
-                icon: IconGlyph::from(Phosphor::Sidebar(Weight::Regular))
-                    .view(config.theme.font.icon_size_px, text_color),
-                value: HeadlineValue::Absent,
-                gestures: NodeGestures::default(),
-            },
-            self.input(workspace_switcher),
-            &self.state,
-            config,
-            clock,
-            placement,
-        )
-    }
-
-    #[must_use]
-    pub fn card(
+    fn subscription(
         &self,
-        row: &NodeName,
-        config: &Config,
-        clock: Clock,
-        workspace_switcher: &WorkspaceSwitcher,
-    ) -> CardOffer {
-        self.indicators
-            .named_card(row, self.input(workspace_switcher), config, clock)
+        _input: SettingsInput<'_>,
+        _config: &Config,
+    ) -> Subscription<SidebarSettingsMessage> {
+        Subscription::none()
     }
 
-    fn change_setting(
-        &mut self,
-        key: SidebarIndicatorKey,
-        message: SettingMessage,
-    ) -> NodeAction<SidebarSettingsMessage> {
-        let toggled = match key {
-            SidebarIndicatorKey::Layer(layer_key) => {
-                return self
-                    .layer
-                    .update(layer_key, message)
-                    .map(SidebarSettingsMessage::Indicator);
-            }
-            SidebarIndicatorKey::WorkspacesSidebar => WorkspaceSwitcherMessage::TogglePlacement,
-            SidebarIndicatorKey::AutoCollapse => WorkspaceSwitcherMessage::ToggleEmptyWorkspaces,
-        };
-        match message {
-            SettingMessage::Pressed => NodeAction::Shell(ShellRequest::WorkspaceSwitcher(toggled)),
-            SettingMessage::ResetToTheme | SettingMessage::Controlled(_) => NodeAction::None,
-        }
-    }
-
-    pub fn update(
+    fn update(
         &mut self,
         message: SidebarSettingsMessage,
+        _input: SettingsInput<'_>,
+        _config: &Config,
+        _clock: Clock,
     ) -> NodeAction<SidebarSettingsMessage> {
         match message {
-            SidebarSettingsMessage::Appearance(message) => {
-                self.layer.adopt(message);
-                NodeAction::None
-            }
-            SidebarSettingsMessage::Indicator(KeyedChildEvent { key, event }) => match event {
-                ChildEvent::Node(message) => self.change_setting(key, message),
-                ChildEvent::State(message) => {
-                    self.indicators
-                        .child_state_changed(key, message, &self.state)
-                }
-            },
+            SidebarSettingsMessage::Indicator(KeyedChildEvent {
+                key,
+                event: ChildEvent::State(message),
+            }) => Self::indicator_state_changed(&mut self.indicators, key, message, &self.state),
             SidebarSettingsMessage::State(message) => {
-                let changed = self.indicators.state_changed(message, &mut self.state);
-                if self.state.opening() == NodeOpening::Closed {
-                    self.layer.close();
-                }
-                changed
+                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
             }
+            SidebarSettingsMessage::Indicator(KeyedChildEvent {
+                key: SidebarIndicatorKey::WorkspacesSidebar,
+                event: ChildEvent::Node(SettingMessage::Pressed),
+            }) => NodeAction::Shell(ShellRequest::WorkspaceSwitcher(
+                WorkspaceSwitcherMessage::TogglePlacement,
+            )),
+            SidebarSettingsMessage::Indicator(KeyedChildEvent {
+                key: SidebarIndicatorKey::AutoCollapse,
+                event: ChildEvent::Node(SettingMessage::Pressed),
+            }) => NodeAction::Shell(ShellRequest::WorkspaceSwitcher(
+                WorkspaceSwitcherMessage::ToggleEmptyWorkspaces,
+            )),
+            _ => NodeAction::None,
+        }
+    }
+
+    fn parent_reading_liveness(&self) -> Liveness {
+        self.state.liveness()
+    }
+}
+
+impl From<KeyedGroupMessage<SettingsGroupKey, SidebarSettingsMessage>> for SettingsMenuMessage {
+    fn from(keyed: KeyedGroupMessage<SettingsGroupKey, SidebarSettingsMessage>) -> Self {
+        SettingsMenuMessage::SidebarSettings(keyed.message)
+    }
+}
+
+impl TryFrom<SettingsMenuMessage> for SidebarSettingsMessage {
+    type Error = SettingsMenuMessage;
+
+    fn try_from(message: SettingsMenuMessage) -> Result<Self, SettingsMenuMessage> {
+        match message {
+            SettingsMenuMessage::SidebarSettings(message) => Ok(message),
+            other => Err(other),
         }
     }
 }

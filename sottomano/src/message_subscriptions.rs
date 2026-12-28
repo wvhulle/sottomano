@@ -69,6 +69,15 @@ pub fn subscription<Backend: CompositorBackend>(
                     outputs: &state.outputs,
                     window_placement: &state.window_placement,
                     notification_status: state.notification_status(),
+                    menu_overrides: state
+                        .panel_contents
+                        .group_menus
+                        .appearance_group
+                        .layer
+                        .overrides,
+                    workspace_switcher: &state.workspace_switcher,
+                    window_list: &state.panel_contents.output_windows.window_list,
+                    toast_arrangement: state.notifications.settings.toast_arrangement,
                 },
                 &state.config,
                 state.clock,
