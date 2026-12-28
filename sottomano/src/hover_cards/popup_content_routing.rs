@@ -28,6 +28,7 @@ use sottomano_surfaces::{
     },
     icon_catalog::window_icons::WindowAssets,
     indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
+    indicator_keys::tray_indicators::TrayItemKey,
     menu_handles::node_key::NodeKey,
 };
 
@@ -132,21 +133,17 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             HoverTarget::Node(NodeKey::Row(indicator_key))
                 if indicator_key.group == IndicatorGroupKey::sole(IndicatorGroupFamily::Tray) =>
             {
+                let item_key: &TrayItemKey = indicator_key.child.typed()?;
                 let tray_group = &contents.panel_menus.bottom_end.session.tray;
                 self.cascading_menu(
                     tray_group
-                        .menu_entries_named(&indicator_key.name, config, icon_catalog)
+                        .item_menu_entries(item_key, config, icon_catalog)
                         .into_iter()
                         .map(|entry| entry.map(tray_event))
                         .collect(),
                     |open_submenu| {
                         tray_group
-                            .submenu_entries_named(
-                                &indicator_key.name,
-                                open_submenu,
-                                config,
-                                icon_catalog,
-                            )
+                            .item_submenu_entries(item_key, open_submenu, config, icon_catalog)
                             .into_iter()
                             .map(|entry| entry.map(tray_event))
                             .collect()

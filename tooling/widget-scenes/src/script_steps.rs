@@ -1,14 +1,15 @@
-use std::{borrow::Cow, time::Duration};
+use std::time::Duration;
 
 use sottomano_panel_nodes::group_menus::group_menu_state::{GroupMenuPin, PanelPin};
 use sottomano_surfaces::{
     hover_cards::{HoverTarget, IndicatorKey},
     indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
-    menu_handles::node_key::NodeKey,
+    indicator_keys::erased_child_key::{ChildIdentity, ErasedChildKey},
 };
 
 pub enum Step {
     Hover(HoverTarget),
+    HoverRow(fn() -> IndicatorKey),
     Press(HoverTarget),
     HoverFace(IndicatorGroupKey),
     PressFace(IndicatorGroupKey),
@@ -23,25 +24,12 @@ pub enum Step {
 }
 
 #[must_use]
-pub const fn instance_row(group: IndicatorGroupKey, row_name: &'static str) -> HoverTarget {
-    HoverTarget::Node(NodeKey::Row(IndicatorKey {
-        group,
-        name: Cow::Borrowed(row_name),
-    }))
-}
-
-#[must_use]
-pub const fn sole_indicator_key(
+pub fn sole_indicator_key(
     family: IndicatorGroupFamily,
-    row_name: &'static str,
+    child_key: impl ChildIdentity,
 ) -> IndicatorKey {
     IndicatorKey {
         group: IndicatorGroupKey::sole(family),
-        name: Cow::Borrowed(row_name),
+        child: ErasedChildKey::erasing(child_key),
     }
-}
-
-#[must_use]
-pub const fn indicator_row(family: IndicatorGroupFamily, row_name: &'static str) -> HoverTarget {
-    instance_row(IndicatorGroupKey::sole(family), row_name)
 }

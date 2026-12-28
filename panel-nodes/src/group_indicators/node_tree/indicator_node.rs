@@ -1,10 +1,11 @@
-use std::{collections::BTreeMap, fmt::Display};
+use std::{collections::BTreeMap, fmt::Display, hash::Hash};
 
 use corredo::{popovers::ControlledValue, press_actions::PressAction};
 use iced::{Alignment, Element, Subscription, widget::row};
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     hover_cards::hover_card_body::shown_hover_card::{AlertWatch, HoverCard},
+    indicator_keys::erased_child_key::ChildIdentity,
 };
 use sottomano_toml_config::Config;
 
@@ -145,7 +146,7 @@ pub fn replace_indicators<Group, Node>(
     group_state: &GroupState,
 ) where
     Group: PanelNode<Child = dyn IndicatorNode<Group>> + 'static,
-    Group::ChildKey: Display,
+    Group::ChildKey: Hash + ChildIdentity,
     Node: IndicatorNode<Group> + 'static,
 {
     indicators.retain(|key, _node| fresh_nodes.contains_key(key));

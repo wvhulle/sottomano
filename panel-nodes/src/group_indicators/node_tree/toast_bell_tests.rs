@@ -4,6 +4,7 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     hover_cards::hover_card_body::shown_hover_card::AlertWatch,
     indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
+    indicator_keys::compute_indicators::ComputeIndicatorKey,
     notification_toasts::ongoing_toast::SeverityToast,
 };
 use sottomano_toml_config::{Config, severity::Severity};
@@ -41,7 +42,11 @@ fn raised_alerts(
     let clock = Clock::real();
     let raised = row
         .raised(alert, &ROW_NAME, &config, clock, group)
-        .addressed(&group.row_key(&ROW_NAME), &config, clock);
+        .addressed(
+            &group.indicator_key(&ComputeIndicatorKey::CpuLoad),
+            &config,
+            clock,
+        );
     let NodeAction::Batch(actions) = raised else {
         panic!("raising an alert batches its toasts with the recovery expiry");
     };
@@ -90,7 +95,7 @@ fn switching_the_bell_tells_the_shell_at_once() {
     let group = compute_group();
     let mut row = toasting_row(AlertWatch::Unwatched);
     let switched: NodeAction<NodeStateMessage> = row.update(
-        &group.row_key(&ROW_NAME),
+        &group.indicator_key(&ComputeIndicatorKey::CpuLoad),
         NodeStateMessage::Change(NodeStateChange::SetWatch(AlertWatch::Watched)),
         &group,
     );

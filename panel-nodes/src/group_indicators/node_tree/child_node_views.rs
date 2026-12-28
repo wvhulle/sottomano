@@ -1,4 +1,4 @@
-use std::{fmt::Display, hash::Hash};
+use std::hash::Hash;
 
 use corredo::popovers::{ControlledValue, MenuItem, MenuRow, MenuRowContent, MenuRowLayout};
 use iced::{
@@ -6,7 +6,8 @@ use iced::{
     widget::{Row, row},
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock, shell_theme::menu_row_metrics::menu_metrics,
+    background_runtime::clock::Clock, indicator_keys::erased_child_key::ChildIdentity,
+    shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_toml_config::Config;
 
@@ -98,7 +99,7 @@ fn child_event<ChildMessage: 'static>(
 impl<Group> dyn IndicatorNode<Group>
 where
     Group: PanelNode + 'static,
-    Group::ChildKey: Hash + Display + Send + Sync + 'static,
+    Group::ChildKey: Hash + ChildIdentity + Send + Sync + 'static,
     Group::ChildMessage: Clone + Send,
     Group::Message: Clone
         + Send

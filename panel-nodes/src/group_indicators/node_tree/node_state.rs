@@ -1,4 +1,4 @@
-use std::{borrow::Cow, fmt::Display, sync::Arc};
+use std::{borrow::Cow, sync::Arc};
 
 use corredo::{
     popovers::{
@@ -23,6 +23,7 @@ use sottomano_surfaces::{
         hoverable,
     },
     indicator_group_key::{IndicatorGroupKey, NodeName},
+    indicator_keys::erased_child_key::{ChildIdentity, ErasedChildKey},
     menu_handles::{
         menu_pins::{GroupMenuPin, PanelPin, PanelPinDuration},
         node_key::NodeKey,
@@ -793,15 +794,10 @@ impl GroupState {
     }
 
     #[must_use]
-    pub fn indicator_key(&self, child_key: &impl Display) -> IndicatorKey {
-        self.row_key(&NodeName::Named(child_key.to_string().into()))
-    }
-
-    #[must_use]
-    pub fn row_key(&self, name: &NodeName) -> IndicatorKey {
+    pub fn indicator_key(&self, child_key: &(impl ChildIdentity + Clone)) -> IndicatorKey {
         IndicatorKey {
             group: self.key.clone(),
-            name: name.into(),
+            child: ErasedChildKey::erasing(child_key.clone()),
         }
     }
 }

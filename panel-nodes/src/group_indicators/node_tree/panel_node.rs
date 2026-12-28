@@ -10,7 +10,8 @@ use std::{
 use corredo::popovers::{MenuItem, MenuRowLayout};
 use iced::{Element, Subscription};
 use sottomano_surfaces::{
-    background_runtime::clock::Clock, hover_cards::IndicatorKey, menu_handles::node_key::NodeKey,
+    background_runtime::clock::Clock, hover_cards::IndicatorKey,
+    indicator_keys::erased_child_key::ChildIdentity, menu_handles::node_key::NodeKey,
 };
 use sottomano_toml_config::Config;
 
@@ -43,7 +44,7 @@ pub trait PanelNode:
     ) -> impl Iterator<Item = MenuItem<'node, Self::Message>>
     where
         Self: PanelNode<Child = dyn IndicatorNode<Self>> + Sized + 'static,
-        Self::ChildKey: Hash + Display,
+        Self::ChildKey: Hash + ChildIdentity,
         Self::Message:
             From<NodeStateMessage> + From<KeyedChildEvent<Self::ChildKey, Self::ChildMessage>>,
     {
@@ -67,7 +68,7 @@ pub trait PanelNode:
     ) -> Element<'node, Self::Message>
     where
         Self: PanelNode<Child = dyn IndicatorNode<Self>> + Sized + 'static,
-        Self::ChildKey: Hash + Display,
+        Self::ChildKey: Hash + ChildIdentity,
         Self::Message:
             From<NodeStateMessage> + From<KeyedChildEvent<Self::ChildKey, Self::ChildMessage>>,
     {
@@ -105,7 +106,7 @@ pub trait PanelNode:
     ) -> CascadeGroup<'node, Self::Message>
     where
         Self: PanelNode<Child = dyn IndicatorNode<Self>> + Sized + 'static,
-        Self::ChildKey: Hash + Display,
+        Self::ChildKey: Hash + ChildIdentity,
         Self::Message:
             From<NodeStateMessage> + From<KeyedChildEvent<Self::ChildKey, Self::ChildMessage>>,
     {
@@ -130,15 +131,14 @@ pub trait PanelNode:
     ) -> CardOffer
     where
         Self: PanelNode<Child = dyn IndicatorNode<Self>> + Sized + 'static,
-        Self::ChildKey: Hash + Display,
+        Self::ChildKey: Hash + ChildIdentity,
         Self::Message:
             From<NodeStateMessage> + From<KeyedChildEvent<Self::ChildKey, Self::ChildMessage>>,
     {
-        self.child_keys()
-            .find(|child_key| *indicator_key.name == *child_key.to_string())
-            .map_or(CardOffer::NoCard, |child_key| {
-                self[child_key].hover_card(input, config, clock)
-            })
+        match indicator_key.child.typed::<Self::ChildKey>() {
+            Some(child_key) => self[child_key.clone()].hover_card(input, config, clock),
+            None => CardOffer::NoCard,
+        }
     }
 
     fn indicator_subscriptions(
@@ -149,7 +149,7 @@ pub trait PanelNode:
     ) -> Subscription<Self::Message>
     where
         Self: PanelNode<Child = dyn IndicatorNode<Self>> + Sized + 'static,
-        Self::ChildKey: Hash + Display,
+        Self::ChildKey: Hash + ChildIdentity,
         Self::Message:
             From<NodeStateMessage> + From<KeyedChildEvent<Self::ChildKey, Self::ChildMessage>>,
     {
@@ -174,7 +174,7 @@ pub trait PanelNode:
     ) -> Liveness
     where
         Self: PanelNode<Child = dyn IndicatorNode<Self>> + Sized,
-        Self::ChildKey: Display,
+        Self::ChildKey: Hash + ChildIdentity,
     {
         keys.into_iter()
             .map(|key| {
@@ -194,7 +194,7 @@ pub trait PanelNode:
     ) -> NodeAction<Self::Message>
     where
         Self: PanelNode<Child = dyn IndicatorNode<Self>> + Sized + 'static,
-        Self::ChildKey: Hash + Display,
+        Self::ChildKey: Hash + ChildIdentity,
         Self::Message:
             From<NodeStateMessage> + From<KeyedChildEvent<Self::ChildKey, Self::ChildMessage>>,
     {
@@ -225,7 +225,7 @@ pub trait PanelNode:
     ) -> NodeAction<Self::Message>
     where
         Self: PanelNode<Child = dyn IndicatorNode<Self>> + Sized + 'static,
-        Self::ChildKey: Display,
+        Self::ChildKey: Hash + ChildIdentity,
         Self::Message: From<KeyedChildEvent<Self::ChildKey, Self::ChildMessage>>,
     {
         let Some(node) = indicators.get_mut(&key) else {
@@ -251,7 +251,7 @@ pub trait PanelNode:
     ) -> NodeAction<Self::Message>
     where
         Self: PanelNode<Child = dyn IndicatorNode<Self>> + Sized + 'static,
-        Self::ChildKey: Hash + Display,
+        Self::ChildKey: Hash + ChildIdentity,
         Self::Message:
             From<NodeStateMessage> + From<KeyedChildEvent<Self::ChildKey, Self::ChildMessage>>,
     {
@@ -280,7 +280,7 @@ pub trait PanelNode:
     ) -> NodeAction<Self::Message>
     where
         Self: PanelNode<Child = dyn IndicatorNode<Self>> + Sized + 'static,
-        Self::ChildKey: Hash + Display,
+        Self::ChildKey: Hash + ChildIdentity,
         Self::Message:
             From<NodeStateMessage> + From<KeyedChildEvent<Self::ChildKey, Self::ChildMessage>>,
     {
@@ -306,7 +306,7 @@ pub trait PanelNode:
         group_state: &GroupState,
     ) where
         Self: PanelNode<Child = dyn IndicatorNode<Self>> + Sized,
-        Self::ChildKey: Display,
+        Self::ChildKey: Hash + ChildIdentity,
     {
         let (key, mut fresh_node) = fresh;
         match indicators.entry(key) {

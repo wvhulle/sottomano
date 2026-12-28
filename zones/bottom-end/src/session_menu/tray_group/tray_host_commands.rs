@@ -8,6 +8,7 @@ use sottomano_surfaces::{
         background_work::logged_failure_task, layer_surfaces::ActivationTokenOutcome,
     },
     icon_catalog::drawable_icon_catalog::{DrawableIconSources, IconCatalog},
+    indicator_keys::tray_indicators::TrayItemKey,
     menu_handles::node_key::NodeKey,
 };
 use sottomano_system_commands::desktop_windows_apps::status_notifier_tray_activation::{
@@ -50,9 +51,9 @@ impl TrayItems {
             .collect()
     }
 
-    fn named_item_entries(
+    fn exported_menu_entries(
         &self,
-        item_name: &str,
+        item_key: &TrayItemKey,
         icon_catalog: &IconCatalog,
         node_entries: impl FnOnce(
             &[MenuNode],
@@ -65,7 +66,7 @@ impl TrayItems {
             .get()
             .into_iter()
             .flatten()
-            .find(|item| item.name == item_name)
+            .find(|item| TrayItemKey::from(*item) == *item_key)
         else {
             return Vec::new();
         };
@@ -89,14 +90,14 @@ impl TrayItems {
     }
 
     #[must_use]
-    pub fn menu_entries_named(
+    pub fn item_menu_entries(
         &self,
-        item_name: &str,
+        item_key: &TrayItemKey,
         config: &Config,
         icon_catalog: &IconCatalog,
     ) -> Vec<MenuEntry<'static, NodeKey, TrayMessage>> {
-        self.named_item_entries(
-            item_name,
+        self.exported_menu_entries(
+            item_key,
             icon_catalog,
             |menu_nodes, icon_sources, on_activate| {
                 menu_node_entries(menu_nodes, config, icon_sources, on_activate)
@@ -105,15 +106,15 @@ impl TrayItems {
     }
 
     #[must_use]
-    pub fn submenu_entries_named(
+    pub fn item_submenu_entries(
         &self,
-        item_name: &str,
+        item_key: &TrayItemKey,
         open_submenu: &NodeKey,
         config: &Config,
         icon_catalog: &IconCatalog,
     ) -> Vec<MenuEntry<'static, NodeKey, TrayMessage>> {
-        self.named_item_entries(
-            item_name,
+        self.exported_menu_entries(
+            item_key,
             icon_catalog,
             |menu_nodes, icon_sources, on_activate| {
                 submenu_node_entries(menu_nodes, open_submenu, config, icon_sources, on_activate)

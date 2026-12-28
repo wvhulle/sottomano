@@ -106,10 +106,10 @@ impl From<&GroupMenuPin> for StoredNodeKey {
                 group_instance: StoredGroupInstance::from(&group.instance),
                 indicator_name: StoredIndicatorName::WholeGroup,
             },
-            GroupMenuPin::Item(IndicatorKey { group, name }) => Self {
+            GroupMenuPin::Item(IndicatorKey { group, child }) => Self {
                 group_family: group.family,
                 group_instance: StoredGroupInstance::from(&group.instance),
-                indicator_name: StoredIndicatorName::Indicator(name.clone().into_owned()),
+                indicator_name: StoredIndicatorName::Indicator(child.to_string()),
             },
         }
     }

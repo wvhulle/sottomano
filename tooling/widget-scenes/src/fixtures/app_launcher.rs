@@ -18,6 +18,7 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     hover_cards::IndicatorKey,
     indicator_group_key::{IndicatorGroupFamily, IndicatorGroupInstance, IndicatorGroupKey},
+    indicator_keys::erased_child_key::ErasedChildKey,
     notification_toasts::toast_preferences::ToastArrangement,
 };
 use sottomano_system_readings::desktop_windows_apps::desktop_entry_app_catalog::{
@@ -323,7 +324,7 @@ pub fn group(config: &Config, clock: Clock) -> ShowcasedGroup {
                 AppCategory::Graphics.stored_name(),
             )),
         },
-        name: Cow::Borrowed(PINNED_APP_ID),
+        child: ErasedChildKey::erasing(PINNED_APP_ID.to_owned()),
     };
     let mut menus = ShowcasedMenus::seeded(
         MenuSeed {

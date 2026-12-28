@@ -80,13 +80,14 @@ impl ApplicationsMenu {
         let (MenuFocus::Row(key) | MenuFocus::PanelCard(GroupMenuPin::Item(key))) = focus else {
             return None;
         };
+        let app_id: &String = key.child.typed()?;
         let app = self
             .groups
             .values()
             .find(|group| group.state.key == key.group)?
             .apps
             .iter()
-            .find(|app| app.app_id == *key.name)?;
+            .find(|app| app.app_id == *app_id)?;
         Some(AppProgram {
             app_id: app.app_id.clone(),
             program: app.launch.program.clone(),

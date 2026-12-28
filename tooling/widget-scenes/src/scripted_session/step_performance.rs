@@ -73,6 +73,9 @@ impl<Watcher: FrameWatcher> ScriptedSession<Watcher> {
                 });
                 self.press_at(pointer);
             }
+            Step::HoverRow(indicator_key) => {
+                self.perform(&Step::Hover(indicator_key().into()));
+            }
             Step::HoverFace(group) => self.perform(&Step::Hover(self.face_target(group))),
             Step::PressFace(group) => self.perform(&Step::Press(self.face_target(group))),
             Step::PressPin(entry) => {

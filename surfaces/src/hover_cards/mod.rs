@@ -18,7 +18,6 @@ pub mod latest_source_value;
 pub mod menu_key_hints;
 pub mod value_cells;
 pub mod vendor_logo;
-use std::borrow::Cow;
 
 use iced::{Rectangle, window::Id};
 use sottomano_system_commands::desktop_notifications::alert_sound_policy::SoundChoice;
@@ -35,6 +34,7 @@ use crate::{
         phosphor::{Phosphor, Weight},
     },
     indicator_group_key::{IndicatorGroupKey, NodeName},
+    indicator_keys::erased_child_key::ErasedChildKey,
     menu_handles::{
         menu_pins::{GroupMenuPin, PanelPin},
         node_key::NodeKey,
@@ -45,7 +45,7 @@ use crate::{
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct IndicatorKey {
     pub group: IndicatorGroupKey,
-    pub name: Cow<'static, str>,
+    pub child: ErasedChildKey,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]

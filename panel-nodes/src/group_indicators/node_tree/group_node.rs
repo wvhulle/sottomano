@@ -1,7 +1,9 @@
-use std::{fmt::Display, hash::Hash};
+use std::hash::Hash;
 
 use iced::Subscription;
-use sottomano_surfaces::background_runtime::clock::Clock;
+use sottomano_surfaces::{
+    background_runtime::clock::Clock, indicator_keys::erased_child_key::ChildIdentity,
+};
 use sottomano_toml_config::Config;
 
 use super::{
@@ -17,7 +19,7 @@ pub struct KeyedGroupMessage<GroupKey, GroupMessage> {
 
 pub trait GroupNode:
     PanelNode<
-        ChildKey: Hash + Display,
+        ChildKey: Hash + ChildIdentity,
         Child = dyn IndicatorNode<Self>,
         Message: From<NodeStateMessage>
                      + From<

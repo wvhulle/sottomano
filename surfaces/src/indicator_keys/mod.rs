@@ -13,6 +13,7 @@ pub mod controller_indicators;
 pub mod copilot_usage_indicators;
 pub mod dark_mode_indicators;
 pub mod drive_indicators;
+pub mod erased_child_key;
 pub mod ethernet_port_indicators;
 pub mod filesystem_indicators;
 pub mod focus_indicators;

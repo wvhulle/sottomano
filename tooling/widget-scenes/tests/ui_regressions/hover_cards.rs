@@ -4,12 +4,15 @@ use sottomano_panel_nodes::group_menus::group_menu_state::{
 use sottomano_surfaces::{
     hover_cards::HoverTarget,
     indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
+    indicator_keys::{
+        protection_indicators::ProtectionIndicatorKey, weather_indicators::WeatherIndicatorKey,
+    },
     menu_handles::node_key::NodeKey,
 };
 use sottomano_system_readings::screen_brightness_color::solar_switch_schedule::ColorMode;
 use sottomano_widget_scenes::{
     scenes::{Scene, indicator_group_scenes, menu_tour_scenes},
-    script_steps::{Step, indicator_row},
+    script_steps::{Step, sole_indicator_key},
     scripted_session::ScriptedSession,
     showcase_program::booting_clock,
 };
@@ -28,10 +31,12 @@ fn weather_forecast_card_shows_on_hover() {
         GroupMenuTopic::Agenda,
     ))));
     session.perform(&Step::PressText("Weather"));
-    session.perform(&Step::Hover(indicator_row(
-        IndicatorGroupFamily::Weather,
-        "Temperature forecast",
-    )));
+    session.perform(&Step::HoverRow(|| {
+        sole_indicator_key(
+            IndicatorGroupFamily::Weather,
+            WeatherIndicatorKey::OutsideTemperature,
+        )
+    }));
     assert_matches_snapshot(&mut session, "hover_cards/weather_forecast");
 }
 
@@ -94,10 +99,12 @@ fn malware_protection_card_names_the_latest_detection() {
         GroupMenuTopic::Services,
     ))));
     session.perform(&Step::PressText("Malware protection"));
-    session.perform(&Step::Hover(indicator_row(
-        IndicatorGroupFamily::ClamavProtection,
-        "Unresolved detections",
-    )));
+    session.perform(&Step::HoverRow(|| {
+        sole_indicator_key(
+            IndicatorGroupFamily::ClamavProtection,
+            ProtectionIndicatorKey::UnresolvedDetections,
+        )
+    }));
     assert_matches_snapshot(&mut session, "hover_cards/malware_protection_detection");
 }
 
@@ -113,10 +120,12 @@ fn malware_protection_card_shows_when_reductions_end() {
         GroupMenuTopic::Services,
     ))));
     session.perform(&Step::PressText("Malware protection"));
-    session.perform(&Step::Hover(indicator_row(
-        IndicatorGroupFamily::ClamavProtection,
-        "Protection",
-    )));
+    session.perform(&Step::HoverRow(|| {
+        sole_indicator_key(
+            IndicatorGroupFamily::ClamavProtection,
+            ProtectionIndicatorKey::ProtectionState,
+        )
+    }));
     assert_matches_snapshot(&mut session, "hover_cards/malware_protection_reductions");
 }
 
@@ -132,9 +141,11 @@ fn clear_malware_protection_card_reports_nothing_detected() {
         GroupMenuTopic::Services,
     ))));
     session.perform(&Step::PressText("Malware protection"));
-    session.perform(&Step::Hover(indicator_row(
-        IndicatorGroupFamily::ClamavProtection,
-        "Signature freshness",
-    )));
+    session.perform(&Step::HoverRow(|| {
+        sole_indicator_key(
+            IndicatorGroupFamily::ClamavProtection,
+            ProtectionIndicatorKey::SignatureFreshness,
+        )
+    }));
     assert_matches_snapshot(&mut session, "hover_cards/malware_protection_clear");
 }

@@ -21,7 +21,7 @@ use sottomano_surfaces::{
         latest_source_value::LatestSourceValue,
     },
     indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
-    indicator_keys::systemd_indicators::SystemdIndicatorKey,
+    indicator_keys::{erased_child_key::ErasedChildKey, systemd_indicators::SystemdIndicatorKey},
     menu_handles::menu_group_keys::ServicesGroupKey,
     notification_toasts::ongoing_toast::OngoingKey,
     shell_theme::{
@@ -61,7 +61,7 @@ fn unit_toast_key(indicator: SystemdIndicatorKey, unit_name: String) -> OngoingK
     OngoingKey::SampleDetail {
         indicator: IndicatorKey {
             group: IndicatorGroupKey::sole(IndicatorGroupFamily::SystemdManager),
-            name: Cow::Borrowed(indicator.title()),
+            child: ErasedChildKey::erasing(indicator),
         },
         detail: Cow::Owned(unit_name),
     }

@@ -6740,6 +6740,7 @@ dependencies = [
  "image",
  "sottomano-compositor-model",
  "sottomano-panel-nodes",
+ "sottomano-shell-themes",
  "sottomano-surfaces",
  "sottomano-toml-config",
  "sottomano-widget-scenes",

@@ -15,6 +15,7 @@ workspace = true
 [dependencies]
 sottomano-compositor-model = { path = "../../compositors/model" }
 thiserror.workspace = true
+sottomano-shell-themes = { path = "../../shell-themes" }
 sottomano-surfaces = { path = "../../surfaces" }
 sottomano-toml-config = { path = "../../toml-config" }
 sottomano-widget-scenes = { path = "../widget-scenes" }
