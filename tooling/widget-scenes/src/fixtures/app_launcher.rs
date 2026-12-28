@@ -7,7 +7,7 @@ use sottomano_bottom_start_zone::applications_menu::app_ranking::{
 use sottomano_compositor_model::{compositor_ids::WindowId, program_launches::ProgramLaunch};
 use sottomano_panel_menus::{
     indicator_group_interaction::IndicatorGroupInteraction,
-    panel_menus::menu_routing::PanelMenusMessage,
+    panel_menus::{ShellReadings, menu_routing::PanelMenusMessage},
 };
 use sottomano_panel_nodes::{
     group_indicators::node_tree::{NodeStateChange, NodeStateMessage, NodeTarget},
@@ -356,7 +356,11 @@ pub fn group(config: &Config, clock: Clock) -> ShowcasedGroup {
             NodeTarget::Row(pinned_launcher),
             NodeStateChange::TogglePin,
         )),
-        &menus.desktop_entries,
+        ShellReadings {
+            desktop_entries: &menus.desktop_entries,
+            icon_catalog: &menus.icon_catalog,
+            outputs: &menus.outputs,
+        },
         config,
         clock,
     );

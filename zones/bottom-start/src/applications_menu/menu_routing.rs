@@ -4,7 +4,8 @@ use iced::{
     widget::{Column, Row, Space},
 };
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardOffer, CascadeGroup, DrawPlacement, MenuFocus, NodeAction, NodeStateMessage, PanelNode,
+    CardOffer, CascadeGroup, DrawPlacement, MenuFocus, MenuGroup, NodeAction, NodeStateMessage,
+    PanelNode, panel_node::PanelNode as IndexedNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -13,7 +14,6 @@ use sottomano_surfaces::{
         IndicatorKey, hover_card_body::shown_hover_card::HoverCard,
         hover_source_value::HoverReadStage,
     },
-    indicator_group_key::NodeName,
     menu_handles::{menu_pins::GroupMenuPin, node_key::NodeKey},
     shell_theme::{
         engaged_looks::glyph_looks, menu_row_metrics::menu_metrics, status_look::StatusLook,
@@ -32,7 +32,7 @@ use sottomano_toml_config::Config;
 
 use super::{
     ApplicationsFromParent, ApplicationsMenu,
-    category_group::{CategoryGroup, CategoryGroupMessage},
+    category_group::{CategoryGroupMessage, CategoryInput},
 };
 
 #[derive(Debug, Clone)]
@@ -44,29 +44,6 @@ pub enum ApplicationsMenuMessage {
 }
 
 impl ApplicationsMenu {
-    fn listed_category_groups(&self) -> impl Iterator<Item = &CategoryGroup> {
-        self.category_groups
-            .values()
-            .filter(|group| !group.apps.is_empty())
-    }
-
-    fn group_views<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        placement: DrawPlacement,
-        input: ApplicationsFromParent<'node>,
-    ) -> Vec<Element<'node, ApplicationsMenuMessage>> {
-        self.listed_category_groups()
-            .map(|group| {
-                let category = group.category;
-                group
-                    .view(self.category_input(input), config, clock, placement)
-                    .map(move |message| ApplicationsMenuMessage::Category(category, message))
-            })
-            .collect()
-    }
-
     #[must_use]
     pub fn cascade_groups<'node>(
         &'node self,
@@ -77,22 +54,13 @@ impl ApplicationsMenu {
         output: &str,
         open_submenus: &[NodeKey],
     ) -> Vec<CascadeGroup<'node, ApplicationsMenuMessage>> {
-        let category_input = self.category_input(input);
-        let category_groups = self.listed_category_groups().map(|group| {
-            let category = group.category;
-            CascadeGroup::with_rows_when_open(
-                group.state.key.clone(),
-                group.view(
-                    category_input,
-                    config,
-                    clock,
-                    DrawPlacement::GroupRow(layout),
-                ),
-                open_submenus,
-                || group.rows_view(category_input, config, clock, layout),
-            )
-            .map(move |message| ApplicationsMenuMessage::Category(category, message))
-        });
+        let category_groups = self.group_cascades(
+            self.category_input(input),
+            config,
+            clock,
+            layout,
+            open_submenus,
+        );
         let frequent_group = self
             .frequent_apps_on(
                 output,
@@ -117,7 +85,7 @@ impl ApplicationsMenu {
                     || self.frequent_rows(input, output, config, clock, layout),
                 )
             });
-        category_groups.chain(frequent_group).collect()
+        category_groups.into_iter().chain(frequent_group).collect()
     }
 
     fn frequent_rows<'node>(
@@ -136,11 +104,14 @@ impl ApplicationsMenu {
         )
         .flat_map(|app| {
             let category = app.category;
-            let group = &self.category_groups[&category];
-            group
+            let group = &self[category];
+            let held_app = group
                 .indicators
-                .chosen_menu_rows(
-                    [app.app_id.clone()],
+                .contains_key(&app.app_id)
+                .then(|| app.app_id.clone());
+            group
+                .indicator_rows(
+                    held_app,
                     category_input,
                     &group.state,
                     config,
@@ -162,15 +133,7 @@ impl ApplicationsMenu {
         config: &Config,
         clock: Clock,
     ) -> Option<HoverCard> {
-        let group = self
-            .category_groups
-            .values()
-            .find(|group| group.state.key == key.group)?;
-        let row = NodeName::Named(key.name.clone());
-        match group
-            .indicators
-            .named_card(&row, self.category_input(input), config, clock)
-        {
+        match self.group_card(key, self.category_input(input), config, clock) {
             CardOffer::Card(app_card) => Some(app_card),
             CardOffer::NoCard => None,
         }
@@ -181,7 +144,7 @@ impl ApplicationsMenu {
             return None;
         };
         let app = self
-            .category_groups
+            .groups
             .values()
             .find(|group| group.state.key == key.group)?
             .apps
@@ -230,32 +193,32 @@ impl ApplicationsMenu {
 
 impl PanelNode for ApplicationsMenu {
     type Message = ApplicationsMenuMessage;
-    type FromParent<'parent> = ApplicationsFromParent<'parent>;
-    type ParentState<'parent> = ();
+    type FromParent<'parent> = ();
+    type ParentState<'parent> = ApplicationsFromParent<'parent>;
 
     fn view<'node>(
         &'node self,
         config: &'node Config,
         clock: Clock,
         placement: DrawPlacement,
-        from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
+        (): (),
+        parent_state: Self::ParentState<'node>,
     ) -> Element<'node, ApplicationsMenuMessage> {
         match placement {
             DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => {
                 Column::with_children(self.group_views(
+                    self.category_input(parent_state),
                     config,
                     clock,
                     DrawPlacement::GroupRow(layout),
-                    from_parent,
                 ))
                 .into()
             }
             DrawPlacement::PanelItem => Row::with_children(self.group_views(
+                self.category_input(parent_state),
                 config,
                 clock,
                 DrawPlacement::PanelItem,
-                from_parent,
             ))
             .into(),
             DrawPlacement::Handle(_) => Space::new().into(),
@@ -267,14 +230,21 @@ impl PanelNode for ApplicationsMenu {
         message: ApplicationsMenuMessage,
         config: &Config,
         clock: Clock,
-        _parent_state: Self::ParentState<'_>,
+        parent_state: Self::ParentState<'_>,
     ) -> NodeAction<ApplicationsMenuMessage> {
         match message {
-            ApplicationsMenuMessage::Category(category, message) => {
-                match self.category_groups.get_mut(&category) {
-                    Some(group) => group
-                        .update(message, config)
-                        .map(move |message| ApplicationsMenuMessage::Category(category, message)),
+            ApplicationsMenuMessage::Category(category, _) => {
+                let input = CategoryInput {
+                    installed_package: &self.installed_package,
+                    package_facts: &self.package_facts,
+                    usage: &self.usage,
+                    category_app_order: parent_state.category_app_order,
+                    icon_catalog: parent_state.icon_catalog,
+                };
+                match self.groups.get_mut(&category) {
+                    Some(group) => {
+                        MenuGroup::update(group, category, message, input, config, clock)
+                    }
                     None => NodeAction::None,
                 }
             }
@@ -291,11 +261,15 @@ impl PanelNode for ApplicationsMenu {
                     NodeStateMessage::Focus(focus) => self.follow_focused_app(focus, config),
                     _ => NodeAction::None,
                 };
-                let group_actions = self.category_groups.iter_mut().map(|(category, group)| {
-                    let category = *category;
-                    group
-                        .update(CategoryGroupMessage::State(shared.clone()), config)
-                        .map(move |message| ApplicationsMenuMessage::Category(category, message))
+                let input = CategoryInput {
+                    installed_package: &self.installed_package,
+                    package_facts: &self.package_facts,
+                    usage: &self.usage,
+                    category_app_order: parent_state.category_app_order,
+                    icon_catalog: parent_state.icon_catalog,
+                };
+                let group_actions = self.groups.iter_mut().map(|(category, group)| {
+                    group.state_changed(*category, shared.clone(), input, config, clock)
                 });
                 [followed_app].into_iter().chain(group_actions).collect()
             }

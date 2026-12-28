@@ -39,6 +39,10 @@ pub trait GroupNode:
         input: <Self::Parent as PanelNode>::ChildInput<'node>,
     ) -> Self::ChildInput<'node>;
 
+    fn row_keys(&self, _input: <Self::Parent as PanelNode>::ChildInput<'_>) -> Vec<Self::ChildKey> {
+        self.child_keys().collect()
+    }
+
     fn headline<'node>(
         &'node self,
         input: <Self::Parent as PanelNode>::ChildInput<'node>,

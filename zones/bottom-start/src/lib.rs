@@ -37,7 +37,6 @@ pub enum BottomStartMessage {
 pub struct BottomStartFromParent<'parent> {
     pub handles: ZoneHandles<'parent>,
     pub settings: SettingsMenuFromParent<'parent>,
-    pub icon_catalog: &'parent IconCatalog,
 }
 
 impl BottomStartZone {
@@ -58,7 +57,7 @@ impl BottomStartZone {
 impl PanelNode for BottomStartZone {
     type Message = BottomStartMessage;
     type FromParent<'parent> = BottomStartFromParent<'parent>;
-    type ParentState<'parent> = ();
+    type ParentState<'parent> = &'parent IconCatalog;
 
     fn view<'node>(
         &'node self,
@@ -66,7 +65,7 @@ impl PanelNode for BottomStartZone {
         clock: Clock,
         placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
+        icon_catalog: Self::ParentState<'node>,
     ) -> Element<'node, BottomStartMessage> {
         let handles = from_parent.handles;
         handles.strip(
@@ -82,8 +81,8 @@ impl PanelNode for BottomStartZone {
                             config,
                             clock,
                             placement,
-                            self.applications_input(from_parent.icon_catalog),
                             (),
+                            self.applications_input(icon_catalog),
                         )
                         .map(BottomStartMessage::Applications),
                 ),
@@ -105,12 +104,13 @@ impl PanelNode for BottomStartZone {
         message: BottomStartMessage,
         config: &Config,
         clock: Clock,
-        _parent_state: Self::ParentState<'_>,
+        icon_catalog: Self::ParentState<'_>,
     ) -> NodeAction<BottomStartMessage> {
+        let applications_input = self.applications_input(icon_catalog);
         match message {
             BottomStartMessage::Applications(message) => self
                 .applications
-                .update(message, config, clock, ())
+                .update(message, config, clock, applications_input)
                 .map(BottomStartMessage::Applications),
             BottomStartMessage::Settings(message) => self
                 .settings
@@ -123,7 +123,7 @@ impl PanelNode for BottomStartZone {
                         ApplicationsMenuMessage::Shared(shared.clone()),
                         config,
                         clock,
-                        (),
+                        applications_input,
                     )
                     .map(BottomStartMessage::Applications),
                 self.settings

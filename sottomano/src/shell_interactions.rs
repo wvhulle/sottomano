@@ -4,7 +4,7 @@ use sottomano_compositor_model::{
 };
 use sottomano_panel_menus::{
     indicator_group_interaction::IndicatorGroupInteraction,
-    panel_menus::menu_routing::PanelMenusMessage,
+    panel_menus::{ShellReadings, menu_routing::PanelMenusMessage},
 };
 use sottomano_panel_nodes::{
     group_indicators::node_tree::{NodeAction, NodeStateChange, NodeStateMessage, NodeTarget},
@@ -32,7 +32,11 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             ShellInteraction::PanelMenusOnSurface { origin, message } => {
                 let action = self.panel_contents.panel_menus.update(
                     message,
-                    &self.desktop_entries,
+                    ShellReadings {
+                        desktop_entries: &self.desktop_entries,
+                        icon_catalog: &self.icon_catalog,
+                        outputs: &self.outputs,
+                    },
                     &self.config,
                     self.clock,
                 );

@@ -17,7 +17,7 @@ use sottomano_compositors::compositor_connection::{
 use sottomano_panel_menus::{
     group_events::GroupEvent,
     indicator_group_interaction::IndicatorGroupInteraction,
-    panel_menus::{PanelMenus, menu_routing::PanelMenusMessage},
+    panel_menus::{PanelMenus, ShellReadings, menu_routing::PanelMenusMessage},
 };
 use sottomano_panel_nodes::{
     group_indicators::node_tree::{
@@ -95,7 +95,7 @@ pub struct ShowcasedMenus {
     pub desktop_entries: DesktopEntries,
     pub window_list: WindowList,
     pub workspace_switcher: WorkspaceSwitcher,
-    outputs: HashMap<String, OutputInfo>,
+    pub outputs: HashMap<String, OutputInfo>,
     window_placement: Placement,
 }
 
@@ -152,7 +152,11 @@ impl ShowcasedMenus {
     ) {
         let _armed_timers = self.menus.update(
             PanelMenusMessage::Shared(NodeStateMessage::Focus(MenuFocus::Closed)),
-            &self.desktop_entries,
+            ShellReadings {
+                desktop_entries: &self.desktop_entries,
+                icon_catalog: &self.icon_catalog,
+                outputs: &self.outputs,
+            },
             config,
             clock,
         );
@@ -162,7 +166,11 @@ impl ShowcasedMenus {
                     NodeTarget::Group(pinned_group),
                     NodeStateChange::TogglePin,
                 )),
-                &self.desktop_entries,
+                ShellReadings {
+                    desktop_entries: &self.desktop_entries,
+                    icon_catalog: &self.icon_catalog,
+                    outputs: &self.outputs,
+                },
                 config,
                 clock,
             );
@@ -176,20 +184,31 @@ impl ShowcasedMenus {
         let compositor_rules =
             CompositorRulesFile::new(Path::new(UNREAD_CONFIG_HOME), showcased_facts);
         let desktop_entries = DesktopEntries::default();
+        let icon_catalog = IconCatalog::default();
+        let outputs = HashMap::new();
         let mut menus = PanelMenus::new(config, SecretPaths::default(), compositor_rules, clock);
         seed.messages.into_iter().for_each(|message| {
-            let _fixture_action = menus.update(message, &desktop_entries, config, clock);
+            let _fixture_action = menus.update(
+                message,
+                ShellReadings {
+                    desktop_entries: &desktop_entries,
+                    icon_catalog: &icon_catalog,
+                    outputs: &outputs,
+                },
+                config,
+                clock,
+            );
         });
         ShowcasedMenus {
             menus,
             topic: seed.topic,
             position: seed.position,
             families: seed.families,
-            icon_catalog: IconCatalog::default(),
+            icon_catalog,
             desktop_entries,
             window_list: WindowList::default(),
             workspace_switcher: WorkspaceSwitcher::default(),
-            outputs: HashMap::new(),
+            outputs,
             window_placement: Placement::derive(&CompositorWindowState::default()),
         }
     }
@@ -200,10 +219,16 @@ impl ShowcasedMenus {
         config: &Config,
         clock: Clock,
     ) -> Task<ShowcaseMessage> {
-        node_action_task(
-            self.menus
-                .update(message, &self.desktop_entries, config, clock),
-        )
+        node_action_task(self.menus.update(
+            message,
+            ShellReadings {
+                desktop_entries: &self.desktop_entries,
+                icon_catalog: &self.icon_catalog,
+                outputs: &self.outputs,
+            },
+            config,
+            clock,
+        ))
     }
 
     fn notification_status() -> NotificationStatus {
@@ -396,8 +421,8 @@ impl ShowcasedMenus {
                     config,
                     clock,
                     place,
-                    menus.bottom_start.applications_input(&self.icon_catalog),
                     (),
+                    menus.bottom_start.applications_input(&self.icon_catalog),
                 )
                 .map(|message| lifted(PanelMenusMessage::from(message))),
             GroupMenuTopic::WindowMenuBar => Row::new().into(),

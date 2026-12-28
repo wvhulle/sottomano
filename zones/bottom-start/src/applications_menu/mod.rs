@@ -4,12 +4,19 @@ mod launch_usage;
 pub mod menu_routing;
 mod sqlite_app_launches;
 
-use std::{borrow::Cow, collections::BTreeMap};
+use std::{
+    borrow::Cow,
+    collections::BTreeMap,
+    fmt::{self, Display, Formatter},
+    ops::Index,
+};
 
+use sottomano_panel_nodes::group_indicators::node_tree::panel_node::PanelNode;
 use sottomano_surfaces::{
     hover_cards::hover_source_value::HoverSourceValue,
     icon_catalog::drawable_icon_catalog::IconCatalog,
     indicator_group_key::{IndicatorGroupFamily, IndicatorGroupInstance, IndicatorGroupKey},
+    menu_handles::group_menu_topic::GroupMenuTopic,
 };
 use sottomano_system_readings::desktop_windows_apps::{
     app_launch_history::LaunchTracker,
@@ -21,6 +28,7 @@ use sottomano_system_readings::desktop_windows_apps::{
 use self::{
     app_ranking::{AppLaunchUsage, FrequentAppScope, frequent_apps_shown},
     category_group::{CategoryGroup, CategoryInput},
+    menu_routing::ApplicationsMenuMessage,
 };
 use crate::settings_menu::launcher_settings_group::launcher_options::{
     CategoryAppOrder, OpenAppListing,
@@ -36,7 +44,7 @@ pub struct ApplicationsFromParent<'parent> {
 }
 
 pub struct ApplicationsMenu {
-    pub category_groups: BTreeMap<AppCategory, CategoryGroup>,
+    pub groups: BTreeMap<AppCategory, CategoryGroup>,
     launch_tracker: LaunchTracker,
     pub usage: AppLaunchUsage,
     pub installed_package: HoverSourceValue<InstalledAppPackageSource>,
@@ -46,7 +54,7 @@ pub struct ApplicationsMenu {
 impl Default for ApplicationsMenu {
     fn default() -> Self {
         Self {
-            category_groups: [
+            groups: [
                 AppCategory::Development,
                 AppCategory::Education,
                 AppCategory::Game,
@@ -81,22 +89,20 @@ impl ApplicationsMenu {
     }
 
     pub fn adopt_catalog(&mut self, catalog: &[LaunchableApp]) {
-        self.category_groups
-            .iter_mut()
-            .for_each(|(category, group)| {
-                group.adopt_apps(
-                    catalog
-                        .iter()
-                        .filter(|app| app.category == *category)
-                        .cloned()
-                        .collect(),
-                );
-            });
+        self.groups.iter_mut().for_each(|(category, group)| {
+            group.adopt_apps(
+                catalog
+                    .iter()
+                    .filter(|app| app.category == *category)
+                    .cloned()
+                    .collect(),
+            );
+        });
     }
 
     #[must_use]
     pub fn app_ids(&self) -> Vec<String> {
-        self.category_groups
+        self.groups
             .values()
             .flat_map(|group| group.apps.iter().map(|app| app.app_id.clone()))
             .collect()
@@ -134,5 +140,31 @@ impl ApplicationsMenu {
             .get(output)
             .map_or(&[][..], |frequent| frequent.apps.as_slice());
         frequent_apps_shown(frequent_apps, open_app_listing, maximum_frequent_apps)
+    }
+}
+
+impl Index<AppCategory> for ApplicationsMenu {
+    type Output = CategoryGroup;
+
+    fn index(&self, category: AppCategory) -> &Self::Output {
+        &self.groups[&category]
+    }
+}
+
+impl Display for ApplicationsMenu {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(GroupMenuTopic::Applications.title())
+    }
+}
+
+impl PanelNode for ApplicationsMenu {
+    type ChildKey = AppCategory;
+    type Child = CategoryGroup;
+    type ChildMessage = ApplicationsMenuMessage;
+    type ChildInput<'parent> = CategoryInput<'parent>;
+    type Message = ApplicationsMenuMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = AppCategory> {
+        self.groups.keys().copied()
     }
 }

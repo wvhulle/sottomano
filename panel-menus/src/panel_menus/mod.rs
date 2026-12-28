@@ -3,6 +3,8 @@ pub mod panel_alerts;
 pub mod theme_adoption;
 pub mod window_menu_bar;
 
+use std::collections::HashMap;
+
 use sottomano_bottom_end_zone::{
     BottomEndZone, services_menu::ServicesMenu, session_menu::SessionMenu,
     virtualization_menu::VirtualizationMenu,
@@ -10,11 +12,16 @@ use sottomano_bottom_end_zone::{
 use sottomano_bottom_start_zone::{
     BottomStartZone, applications_menu::ApplicationsMenu, settings_menu::SettingsMenu,
 };
+use sottomano_compositor_model::compositor_output_facts::OutputInfo;
 use sottomano_surfaces::{
     background_runtime::clock::Clock, hover_cards::latest_source_value::LatestSourceValue,
+    icon_catalog::drawable_icon_catalog::IconCatalog,
 };
 use sottomano_system_commands::compositor_rule_files::CompositorRulesFile;
-use sottomano_system_readings::weather::situo_location_fix::LocationUpdateSource;
+use sottomano_system_readings::{
+    desktop_windows_apps::desktop_entries::DesktopEntries,
+    weather::situo_location_fix::LocationUpdateSource,
+};
 use sottomano_toml_config::{Config, SecretPaths};
 use sottomano_top_center_zone::{TopCenterZone, agenda_menu::AgendaMenu};
 use sottomano_top_end_zone::{
@@ -24,6 +31,13 @@ use sottomano_top_end_zone::{
 use sottomano_top_start_zone::{
     TopStartZone, hardware_menu::HardwareMenu, network_menu::NetworkMenu, storage_menu::StorageMenu,
 };
+
+#[derive(Clone, Copy)]
+pub struct ShellReadings<'shell> {
+    pub desktop_entries: &'shell DesktopEntries,
+    pub icon_catalog: &'shell IconCatalog,
+    pub outputs: &'shell HashMap<String, OutputInfo>,
+}
 
 pub struct PanelMenus {
     pub location: LatestSourceValue<LocationUpdateSource>,

@@ -2,21 +2,19 @@ pub mod app_launcher_indicator;
 
 use std::{
     borrow::Cow,
+    collections::BTreeMap,
     fmt::{self, Display, Formatter},
     ops::Index,
 };
 
-use corredo::{
-    popovers::{MenuItem, MenuRowLayout},
-    theming::text_color,
-};
-use iced::Element;
+use corredo::theming::text_color;
+use iced::Subscription;
 use sottomano_compositor_model::compositor_requests::CompositorRequest;
 use sottomano_panel_nodes::{
     group_indicators::node_tree::{
-        ChildEvent, ChildNodes, DrawPlacement, GroupHeadline, GroupState, HeadlineValue,
-        IndicatorNode, KeyedChildEvent, NodeAction, NodeGestures, NodeStateMessage,
-        panel_node::PanelNode,
+        ChildEvent, DrawPlacement, GroupHeadline, GroupNode, GroupState, HeadlineValue,
+        IndicatorNode, KeyedChildEvent, KeyedGroupMessage, NodeAction, NodeGestures,
+        NodeStateMessage, Presence, panel_node::PanelNode,
     },
     menu_update::ShellRequest,
 };
@@ -38,7 +36,11 @@ use sottomano_system_readings::desktop_windows_apps::{
 use sottomano_toml_config::Config;
 
 use self::app_launcher_indicator::{AppLauncher, LauncherAppMessage};
-use super::app_ranking::{AppLaunchUsage, apps_in_order};
+use super::{
+    ApplicationsMenu,
+    app_ranking::{AppLaunchUsage, apps_in_order},
+    menu_routing::ApplicationsMenuMessage,
+};
 use crate::settings_menu::launcher_settings_group::launcher_options::CategoryAppOrder;
 
 const fn category_glyph(category: AppCategory) -> Phosphor {
@@ -85,7 +87,7 @@ pub struct CategoryGroup {
     pub category: AppCategory,
     pub state: GroupState,
     pub apps: Vec<LaunchableApp>,
-    pub indicators: ChildNodes<CategoryGroup>,
+    pub indicators: BTreeMap<String, Box<dyn IndicatorNode<CategoryGroup>>>,
 }
 
 impl From<KeyedChildEvent<String, LauncherAppMessage>> for CategoryGroupMessage {
@@ -104,7 +106,7 @@ impl Index<String> for CategoryGroup {
     type Output = dyn IndicatorNode<CategoryGroup>;
 
     fn index(&self, key: String) -> &Self::Output {
-        &self.indicators[key]
+        self.indicators[&key].as_ref()
     }
 }
 
@@ -116,7 +118,7 @@ impl PanelNode for CategoryGroup {
     type Message = CategoryGroupMessage;
 
     fn child_keys(&self) -> impl Iterator<Item = String> {
-        self.indicators.entries.keys().cloned()
+        self.indicators.keys().cloned()
     }
 }
 
@@ -135,7 +137,7 @@ impl From<AppCategory> for CategoryGroup {
                 instance: IndicatorGroupInstance::Durable(Cow::Borrowed(category.stored_name())),
             }),
             apps: Vec::new(),
-            indicators: ChildNodes::default(),
+            indicators: BTreeMap::new(),
         }
     }
 }
@@ -143,66 +145,77 @@ impl From<AppCategory> for CategoryGroup {
 impl CategoryGroup {
     pub fn adopt_apps(&mut self, apps: Vec<LaunchableApp>) {
         self.indicators
-            .entries
             .retain(|app_id, _entry| apps.iter().any(|app| app.app_id == *app_id));
         apps.iter().for_each(|app| {
-            self.indicators.renew_quiet(
+            Self::renew_indicator(
+                &mut self.indicators,
+                (app.app_id.clone(), Box::new(AppLauncher::from(app.clone()))),
                 &self.state,
-                app.app_id.clone(),
-                AppLauncher::from(app.clone()),
             );
         });
         self.apps = apps;
     }
+}
 
-    #[must_use]
-    pub fn rows_view<'node>(
-        &'node self,
-        input: CategoryInput<'node>,
-        config: &'node Config,
-        clock: Clock,
-        layout: MenuRowLayout,
-    ) -> Vec<MenuItem<'node, CategoryGroupMessage>> {
-        let ordered_apps = apps_in_order(
+fn dismissed_menu_for(request: CompositorRequest) -> NodeAction<CategoryGroupMessage> {
+    [ShellRequest::DismissMenu, ShellRequest::Compositor(request)]
+        .into_iter()
+        .map(NodeAction::Shell)
+        .collect()
+}
+
+impl GroupNode for CategoryGroup {
+    type Parent = ApplicationsMenu;
+
+    fn group_state(&self) -> &GroupState {
+        &self.state
+    }
+
+    fn presence(&self, _input: CategoryInput<'_>) -> Presence {
+        if self.apps.is_empty() {
+            Presence::Unlisted
+        } else {
+            Presence::Listed
+        }
+    }
+
+    fn child_input<'node>(&'node self, input: CategoryInput<'node>) -> CategoryInput<'node> {
+        input
+    }
+
+    fn row_keys(&self, input: CategoryInput<'_>) -> Vec<String> {
+        apps_in_order(
             &self.apps,
             input.category_app_order,
             &input.usage.most_used_app_ids,
         )
         .into_iter()
-        .map(|app| app.app_id.clone());
-        self.indicators
-            .chosen_menu_rows(ordered_apps, input, &self.state, config, clock, layout)
-            .collect()
+        .map(|app| app.app_id.clone())
+        .collect()
     }
 
-    #[must_use]
-    pub fn view<'node>(
+    fn headline<'node>(
         &'node self,
-        input: CategoryInput<'node>,
+        _input: CategoryInput<'node>,
         config: &'node Config,
-        clock: Clock,
-        placement: DrawPlacement,
-    ) -> Element<'node, CategoryGroupMessage> {
-        self.indicators.group_view(
-            GroupHeadline {
-                title: self.to_string(),
-                icon: IconGlyph::from(category_glyph(self.category))
-                    .view(config.theme.font.icon_size_px, text_color),
-                value: HeadlineValue::Absent,
-                gestures: NodeGestures::default(),
-            },
-            input,
-            &self.state,
-            config,
-            clock,
-            placement,
-        )
+        _clock: Clock,
+        _placement: DrawPlacement,
+    ) -> GroupHeadline<'node, Self::Message> {
+        GroupHeadline {
+            title: self.to_string(),
+            icon: IconGlyph::from(category_glyph(self.category))
+                .view(config.theme.font.icon_size_px, text_color),
+            value: HeadlineValue::Absent,
+            gestures: NodeGestures::default(),
+        }
     }
 
-    pub fn update(
+    fn update(
         &mut self,
         message: CategoryGroupMessage,
+        _input: CategoryInput<'_>,
         config: &Config,
+        _clock: Clock,
     ) -> NodeAction<CategoryGroupMessage> {
         match message {
             CategoryGroupMessage::Indicator(KeyedChildEvent { key, event }) => match event {
@@ -216,20 +229,37 @@ impl CategoryGroup {
                     dismissed_menu_for(CompositorRequest::FocusWindow(window))
                 }
                 ChildEvent::State(message) => {
-                    self.indicators
-                        .child_state_changed(key, message, &self.state)
+                    Self::indicator_state_changed(&mut self.indicators, key, message, &self.state)
                 }
             },
             CategoryGroupMessage::State(message) => {
-                self.indicators.state_changed(message, &mut self.state)
+                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
             }
         }
     }
+
+    fn subscription(
+        &self,
+        _input: CategoryInput<'_>,
+        _config: &Config,
+    ) -> Subscription<CategoryGroupMessage> {
+        Subscription::none()
+    }
 }
 
-fn dismissed_menu_for(request: CompositorRequest) -> NodeAction<CategoryGroupMessage> {
-    [ShellRequest::DismissMenu, ShellRequest::Compositor(request)]
-        .into_iter()
-        .map(NodeAction::Shell)
-        .collect()
+impl From<KeyedGroupMessage<AppCategory, CategoryGroupMessage>> for ApplicationsMenuMessage {
+    fn from(keyed: KeyedGroupMessage<AppCategory, CategoryGroupMessage>) -> Self {
+        ApplicationsMenuMessage::Category(keyed.key, keyed.message)
+    }
+}
+
+impl TryFrom<ApplicationsMenuMessage> for CategoryGroupMessage {
+    type Error = ApplicationsMenuMessage;
+
+    fn try_from(message: ApplicationsMenuMessage) -> Result<Self, ApplicationsMenuMessage> {
+        match message {
+            ApplicationsMenuMessage::Category(_category, message) => Ok(message),
+            other => Err(other),
+        }
+    }
 }

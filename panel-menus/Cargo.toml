@@ -19,6 +19,7 @@ sottomano-shell-themes = { path = "../shell-themes" }
 sottomano-surfaces = { path = "../surfaces" }
 corredo = { path = "../corredo", features = ["chrono", "karaoke", "markup"] }
 sottomano-toml-config = { path = "../toml-config" }
+sottomano-compositor-model = { path = "../compositors/model" }
 sottomano-system-readings = { path = "../system-readings" }
 sottomano-system-commands = { path = "../system-commands" }
 iced.workspace = true

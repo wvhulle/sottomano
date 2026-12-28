@@ -11,7 +11,7 @@ use sottomano_compositor_model::{
     program_launches::ProgramLaunch,
 };
 use sottomano_panel_menus::panel_menus::{
-    menu_routing::PanelMenusMessage, theme_adoption::ThemeAdoption,
+    ShellReadings, menu_routing::PanelMenusMessage, theme_adoption::ThemeAdoption,
 };
 use sottomano_panel_nodes::{
     group_indicators::{app_window_focus::AppWindowFocus, node_tree::NodeAction},
@@ -39,7 +39,11 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
     pub(crate) fn update_panel_menus(&mut self, message: PanelMenusMessage) -> Task<Message> {
         let action = self.panel_contents.panel_menus.update(
             message,
-            &self.desktop_entries,
+            ShellReadings {
+                desktop_entries: &self.desktop_entries,
+                icon_catalog: &self.icon_catalog,
+                outputs: &self.outputs,
+            },
             &self.config,
             self.clock,
         );
@@ -66,7 +70,11 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
     pub(crate) fn adopt_stored_theme(&mut self, stored_theme: StoredTheme) -> Task<Message> {
         let adoption = self.panel_contents.panel_menus.adopt_stored_theme(
             stored_theme,
-            &self.desktop_entries,
+            ShellReadings {
+                desktop_entries: &self.desktop_entries,
+                icon_catalog: &self.icon_catalog,
+                outputs: &self.outputs,
+            },
             &self.config,
             self.clock,
         );
@@ -75,7 +83,11 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
 
     pub(crate) fn adopt_theme_look(&mut self) -> Task<Message> {
         let adoption = self.panel_contents.panel_menus.adopt_theme_look(
-            &self.desktop_entries,
+            ShellReadings {
+                desktop_entries: &self.desktop_entries,
+                icon_catalog: &self.icon_catalog,
+                outputs: &self.outputs,
+            },
             &self.config,
             self.clock,
         );

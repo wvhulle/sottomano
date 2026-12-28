@@ -175,9 +175,8 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                     BottomStartFromParent {
                         handles,
                         settings: self.settings_input(),
-                        icon_catalog: &self.icon_catalog,
                     },
-                    (),
+                    &self.icon_catalog,
                 )
                 .map(PanelMenusMessage::BottomStart),
             (Position::Bottom, PanelZone::End) => menus

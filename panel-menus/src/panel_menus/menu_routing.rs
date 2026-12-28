@@ -18,8 +18,7 @@ use sottomano_panel_nodes::{
 };
 use sottomano_surfaces::background_runtime::{background_work::source_subscription, clock::Clock};
 use sottomano_system_readings::{
-    Source, desktop_windows_apps::desktop_entries::DesktopEntries,
-    system_protocol_clients::dbus_desktop_buses::SystemBus,
+    Source, system_protocol_clients::dbus_desktop_buses::SystemBus,
     weather::situo_location_fix::LocationUpdateSource,
 };
 use sottomano_toml_config::Config;
@@ -45,7 +44,7 @@ use sottomano_top_start_zone::{
     network_menu::menu_routing::NetworkMenuMessage, storage_menu::menu_routing::StorageMenuMessage,
 };
 
-use super::PanelMenus;
+use super::{PanelMenus, ShellReadings};
 
 #[derive(Debug, Clone)]
 pub enum PanelMenusMessage {
@@ -146,7 +145,7 @@ impl PanelMenus {
     pub fn update(
         &mut self,
         message: PanelMenusMessage,
-        desktop_entries: &DesktopEntries,
+        shell_readings: ShellReadings<'_>,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<PanelMenusMessage> {
@@ -167,7 +166,7 @@ impl PanelMenus {
                                 .idle_pause_groups
                                 .chain_state
                                 .idle_chain(),
-                            desktop_entries,
+                            desktop_entries: shell_readings.desktop_entries,
                         },
                     )
                     .map(PanelMenusMessage::TopEnd);
@@ -239,13 +238,13 @@ impl PanelMenus {
                             .idle_pause_groups
                             .chain_state
                             .idle_chain(),
-                        desktop_entries,
+                        desktop_entries: shell_readings.desktop_entries,
                     },
                 )
                 .map(PanelMenusMessage::TopEnd),
             PanelMenusMessage::BottomStart(message) => self
                 .bottom_start
-                .update(message, config, clock, ())
+                .update(message, config, clock, shell_readings.icon_catalog)
                 .map(PanelMenusMessage::BottomStart),
             PanelMenusMessage::BottomEnd(message) => self
                 .bottom_end
@@ -280,7 +279,7 @@ impl PanelMenus {
                                 .idle_pause_groups
                                 .chain_state
                                 .idle_chain(),
-                            desktop_entries,
+                            desktop_entries: shell_readings.desktop_entries,
                         },
                     )
                     .map(PanelMenusMessage::TopEnd),
@@ -289,7 +288,7 @@ impl PanelMenus {
                         BottomStartMessage::Shared(shared.clone()),
                         config,
                         clock,
-                        (),
+                        shell_readings.icon_catalog,
                     )
                     .map(PanelMenusMessage::BottomStart),
                 self.bottom_end
@@ -301,7 +300,7 @@ impl PanelMenus {
 
     pub fn subscription(
         &self,
-        desktop_entries: &DesktopEntries,
+        shell_readings: ShellReadings<'_>,
         config: &Config,
     ) -> Subscription<PanelMenusMessage> {
         Subscription::batch([
@@ -324,12 +323,12 @@ impl PanelMenus {
                             .idle_pause_groups
                             .chain_state
                             .idle_chain(),
-                        desktop_entries,
+                        desktop_entries: shell_readings.desktop_entries,
                     },
                 )
                 .map(PanelMenusMessage::TopEnd),
             self.bottom_start
-                .subscription(config, ())
+                .subscription(config, shell_readings.icon_catalog)
                 .map(PanelMenusMessage::BottomStart),
             self.bottom_end
                 .subscription(config, ())

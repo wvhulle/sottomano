@@ -94,6 +94,7 @@ pub trait PanelNode:
     fn indicator_cascade<'node>(
         &'node self,
         headline: GroupHeadline<'node, Self::Message>,
+        row_keys: Vec<Self::ChildKey>,
         input: Self::ChildInput<'node>,
         group_state: &'node GroupState,
         config: &'node Config,
@@ -113,7 +114,7 @@ pub trait PanelNode:
             self.group_view(headline, input, group_state, config, clock, placement),
             open_submenus,
             || {
-                self.indicator_rows(self.child_keys(), input, group_state, config, clock, layout)
+                self.indicator_rows(row_keys, input, group_state, config, clock, layout)
                     .collect()
             },
         )

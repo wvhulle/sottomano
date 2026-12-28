@@ -6358,6 +6358,7 @@ dependencies = [
  "situo-location-proxy",
  "sottomano-bottom-end-zone",
  "sottomano-bottom-start-zone",
+ "sottomano-compositor-model",
  "sottomano-panel-nodes",
  "sottomano-shell-themes",
  "sottomano-surfaces",

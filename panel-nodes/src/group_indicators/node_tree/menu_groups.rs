@@ -140,6 +140,7 @@ where
         let group_state = self.group_state();
         self.indicator_cascade(
             headline,
+            self.row_keys(input),
             child_input,
             group_state,
             config,
