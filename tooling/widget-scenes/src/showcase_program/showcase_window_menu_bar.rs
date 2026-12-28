@@ -5,10 +5,13 @@ use sottomano_panel_menus::{
 };
 use sottomano_panel_nodes::group_menus::{
     cascading_layout::popup_growth::growth_away_from,
-    group_menu_state::{GroupMenuMessage, GroupMenuTopic},
+    group_menu_state::GroupMenuMessage,
     menu_rows::menu_row::{MenuAppearance, configured_nested_menu},
 };
-use sottomano_surfaces::hover_cards::hover_card_surfaces::CascadingMenu;
+use sottomano_surfaces::{
+    hover_cards::hover_card_surfaces::CascadingMenu,
+    menu_handles::{menu_paths::MenuPath, zone_menu_keys::TopStartMenuKey},
+};
 use sottomano_system_readings::desktop_windows_apps::application_menu_nodes::MenuItemId;
 
 use super::ShowcaseState;
@@ -64,7 +67,7 @@ impl ShowcaseState {
             |action| {
                 GroupEvent::Interaction(IndicatorGroupInteraction::GroupMenus(
                     GroupMenuMessage::Menu {
-                        menu: GroupMenuTopic::WindowMenuBar,
+                        menu: MenuPath::from(TopStartMenuKey::WindowMenuBar),
                         action,
                     },
                 ))

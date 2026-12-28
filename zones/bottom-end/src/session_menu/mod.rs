@@ -7,7 +7,9 @@ use std::{
 use sottomano_panel_nodes::group_indicators::node_tree::{MenuGroup, panel_node::PanelNode};
 use sottomano_surfaces::{
     icon_catalog::drawable_icon_catalog::IconCatalog,
-    menu_handles::{group_menu_topic::GroupMenuTopic, menu_group_keys::SessionGroupKey},
+    menu_handles::{
+        menu_group_keys::SessionGroupKey, menu_labels::MenuLabel, zone_menu_keys::BottomEndMenuKey,
+    },
 };
 use sottomano_system_readings::desktop_windows_apps::window_edge_placement::Placement;
 use sottomano_toml_config::panel_menus::session_menu::tray::TrayConfig;
@@ -77,7 +79,7 @@ impl Index<SessionGroupKey> for SessionMenu {
 
 impl Display for SessionMenu {
     fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
-        formatter.write_str(GroupMenuTopic::Session.title())
+        formatter.write_str(MenuLabel::from(BottomEndMenuKey::Session).title)
     }
 }
 

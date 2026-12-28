@@ -1,13 +1,14 @@
 use sottomano_panel_menus::{
     panel_bars::top_bar::TopBarMessage, panel_menus::menu_routing::PanelMenusMessage,
 };
-use sottomano_panel_nodes::group_menus::group_menu_state::GroupMenuTopic;
 use sottomano_pipewire_session::{
     GlobalId, GraphChange, ObjectSerial, OutputKind,
     fixture_changes::{FixtureChannel, FixtureDevice, default_device, measured_peaks},
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock, indicator_group_key::IndicatorGroupFamily,
+    background_runtime::clock::Clock,
+    indicator_group_key::IndicatorGroupFamily,
+    menu_handles::{menu_paths::MenuPath, zone_menu_keys::TopEndMenuKey},
 };
 use sottomano_toml_config::{Config, screen_edges::Position};
 use sottomano_top_end_zone::{
@@ -45,7 +46,7 @@ pub(crate) fn microphone_device() -> Vec<GraphChange> {
 #[must_use]
 pub fn seed(_clock: Clock) -> MenuSeed {
     MenuSeed {
-        topic: GroupMenuTopic::Media,
+        topic: MenuPath::from(TopEndMenuKey::Media),
         position: Position::Top,
         families: vec![IndicatorGroupFamily::Audio],
         messages: default_device(&FixtureDevice {

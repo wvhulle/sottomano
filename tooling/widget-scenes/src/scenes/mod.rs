@@ -1,7 +1,9 @@
 use corredo::popovers::NestedMenuPresentation;
 use iced::Size;
-use sottomano_panel_nodes::group_menus::group_menu_state::GroupMenuTopic;
-use sottomano_surfaces::{background_runtime::clock::Clock, node_paths::group_paths::GroupPath};
+use sottomano_surfaces::{
+    background_runtime::clock::Clock, menu_handles::menu_paths::MenuPath,
+    node_paths::group_paths::GroupPath,
+};
 use sottomano_toml_config::Config;
 
 use crate::{showcase_message::ShowcaseMessage, showcased_group::ShowcasedGroup};
@@ -17,13 +19,13 @@ pub mod menu_tour_scenes;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum GroupShown {
     OnPanel,
-    InMenu(GroupMenuTopic),
+    InMenu(MenuPath),
     InMenuPresented {
-        menu: GroupMenuTopic,
+        menu: MenuPath,
         presentation: NestedMenuPresentation,
     },
     PinnedFrom {
-        menu: GroupMenuTopic,
+        menu: MenuPath,
         group: GroupPath,
     },
 }

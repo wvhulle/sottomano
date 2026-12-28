@@ -4,13 +4,14 @@ use std::{
     ops::Index,
 };
 
-use sottomano_panel_nodes::{
-    group_indicators::node_tree::{BusLink, MenuGroup, RestoredStates, panel_node::PanelNode},
-    group_menus::group_menu_state::GroupMenuTopic,
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    BusLink, MenuGroup, RestoredStates, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     hover_cards::latest_source_value::LatestSourceValue,
-    menu_handles::menu_group_keys::HardwareGroupKey,
+    menu_handles::{
+        menu_group_keys::HardwareGroupKey, menu_labels::MenuLabel, zone_menu_keys::TopStartMenuKey,
+    },
 };
 use sottomano_system_readings::{
     cpu_memory_compute::pci_gpu_samples::GpuDiscoverySource,
@@ -85,7 +86,7 @@ impl PanelNode for HardwareMenu {
 
 impl Display for HardwareMenu {
     fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
-        formatter.write_str(GroupMenuTopic::Hardware.title())
+        formatter.write_str(MenuLabel::from(TopStartMenuKey::Hardware).title)
     }
 }
 

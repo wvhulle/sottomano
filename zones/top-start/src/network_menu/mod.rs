@@ -9,7 +9,9 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
 };
 use sottomano_surfaces::{
     hover_cards::latest_source_value::LatestSourceValue,
-    menu_handles::{group_menu_topic::GroupMenuTopic, menu_group_keys::NetworkGroupKey},
+    menu_handles::{
+        menu_group_keys::NetworkGroupKey, menu_labels::MenuLabel, zone_menu_keys::TopStartMenuKey,
+    },
 };
 use sottomano_system_readings::{
     gamepad_steer_properties::ConnectedControllersSource,
@@ -90,7 +92,7 @@ impl Index<NetworkGroupKey> for NetworkMenu {
 
 impl Display for NetworkMenu {
     fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
-        formatter.write_str(GroupMenuTopic::Network.title())
+        formatter.write_str(MenuLabel::from(TopStartMenuKey::Network).title)
     }
 }
 

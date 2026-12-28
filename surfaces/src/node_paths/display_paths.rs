@@ -42,24 +42,24 @@ impl<'path> From<&'path DisplayIndicatorPath> for &'path dyn ChildIdentity {
 
 impl From<PlacedChild<DisplayGroupKey, MonitorIndicatorKey>> for IndicatorPath {
     fn from(placed: PlacedChild<DisplayGroupKey, MonitorIndicatorKey>) -> Self {
-        IndicatorPath::Display(DisplayIndicatorPath::Monitor(placed.child))
+        IndicatorPath::from(DisplayIndicatorPath::Monitor(placed.child))
     }
 }
 
 impl From<PlacedChild<DisplayGroupKey, DarkModeIndicatorKey>> for IndicatorPath {
     fn from(placed: PlacedChild<DisplayGroupKey, DarkModeIndicatorKey>) -> Self {
-        IndicatorPath::Display(DisplayIndicatorPath::DarkMode(placed.child))
+        IndicatorPath::from(DisplayIndicatorPath::DarkMode(placed.child))
     }
 }
 
 impl From<PlacedChild<DisplayGroupKey, ColorTemperatureIndicatorKey>> for IndicatorPath {
     fn from(placed: PlacedChild<DisplayGroupKey, ColorTemperatureIndicatorKey>) -> Self {
-        IndicatorPath::Display(DisplayIndicatorPath::ColorTemperature(placed.child))
+        IndicatorPath::from(DisplayIndicatorPath::ColorTemperature(placed.child))
     }
 }
 
 impl From<PlacedChild<DisplayGroupKey, WallpaperIndicatorKey>> for IndicatorPath {
     fn from(placed: PlacedChild<DisplayGroupKey, WallpaperIndicatorKey>) -> Self {
-        IndicatorPath::Display(DisplayIndicatorPath::Wallpaper(placed.child))
+        IndicatorPath::from(DisplayIndicatorPath::Wallpaper(placed.child))
     }
 }

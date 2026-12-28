@@ -25,12 +25,10 @@ use sottomano_panel_menus::{
     panel_bars::{bottom_bar::BottomBarMessage, top_bar::TopBarMessage},
     panel_menus::menu_routing::PanelMenusMessage,
 };
-use sottomano_panel_nodes::{
-    group_indicators::node_tree::{ChildEvent, KeyedChildEvent},
-    group_menus::group_menu_state::GroupMenuTopic,
-};
+use sottomano_panel_nodes::group_indicators::node_tree::{ChildEvent, KeyedChildEvent};
 use sottomano_surfaces::{
     indicator_keys::login_session_indicators::LoginSessionIndicatorKey,
+    menu_handles::{menu_paths::MenuPath, zone_menu_keys::TopStartMenuKey},
     workspace_switcher::{
         captured_window_images::workspace_window_capture, switcher_state::WorkspaceSwitcherMessage,
     },
@@ -142,7 +140,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             tasks.push(self.collapse_groups_when_auto_collapsing());
             self.panel_contents
                 .group_menus
-                .close_topic_cascade(GroupMenuTopic::WindowMenuBar);
+                .close_topic_cascade(MenuPath::from(TopStartMenuKey::WindowMenuBar));
         }
         self.panel_contents
             .panel_menus

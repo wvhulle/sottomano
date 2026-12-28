@@ -1,3 +1,6 @@
+use sottomano_surfaces::menu_handles::{
+    menu_labels::MenuLabel, zone_menu_keys::BottomStartMenuKey,
+};
 pub mod app_ranking;
 pub mod category_group;
 pub mod launch_usage;
@@ -14,7 +17,6 @@ use sottomano_panel_nodes::group_indicators::node_tree::panel_node::PanelNode;
 use sottomano_surfaces::{
     hover_cards::hover_source_value::HoverSourceValue,
     icon_catalog::drawable_icon_catalog::IconCatalog,
-    menu_handles::group_menu_topic::GroupMenuTopic,
 };
 use sottomano_system_readings::desktop_windows_apps::{
     desktop_entry_app_catalog::{AppCategory, LaunchableApp},
@@ -121,7 +123,7 @@ impl Index<AppCategory> for ApplicationsMenu {
 
 impl Display for ApplicationsMenu {
     fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
-        formatter.write_str(GroupMenuTopic::Applications.title())
+        formatter.write_str(MenuLabel::from(BottomStartMenuKey::Applications).title)
     }
 }
 

@@ -4,10 +4,12 @@ use reqwest::Url;
 use sottomano_panel_menus::{
     panel_bars::top_bar::TopBarMessage, panel_menus::menu_routing::PanelMenusMessage,
 };
-use sottomano_panel_nodes::group_menus::group_menu_state::GroupMenuTopic;
 use sottomano_surfaces::{
-    background_runtime::clock::Clock, indicator_group_key::IndicatorGroupFamily,
-    menu_handles::menu_group_keys::PlayerKey,
+    background_runtime::clock::Clock,
+    indicator_group_key::IndicatorGroupFamily,
+    menu_handles::{
+        menu_group_keys::PlayerKey, menu_paths::MenuPath, zone_menu_keys::TopEndMenuKey,
+    },
 };
 use sottomano_system_readings::{
     media_playback_audio::{
@@ -61,7 +63,7 @@ pub fn seed(clock: Clock) -> MenuSeed {
         )
     });
     MenuSeed {
-        topic: GroupMenuTopic::Media,
+        topic: MenuPath::from(TopEndMenuKey::Media),
         position: Position::Top,
         families: vec![IndicatorGroupFamily::Media],
         messages: iter::once(discovered)

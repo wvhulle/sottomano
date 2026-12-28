@@ -54,42 +54,42 @@ impl<'path> From<&'path AgendaIndicatorPath> for &'path dyn ChildIdentity {
 
 impl From<PlacedChild<AgendaGroupKey, ClockIndicatorKey>> for IndicatorPath {
     fn from(placed: PlacedChild<AgendaGroupKey, ClockIndicatorKey>) -> Self {
-        IndicatorPath::Agenda(AgendaIndicatorPath::Clock(placed.child))
+        IndicatorPath::from(AgendaIndicatorPath::Clock(placed.child))
     }
 }
 
 impl From<PlacedChild<AgendaGroupKey, CaldavIndicatorKey>> for IndicatorPath {
     fn from(placed: PlacedChild<AgendaGroupKey, CaldavIndicatorKey>) -> Self {
-        IndicatorPath::Agenda(AgendaIndicatorPath::Caldav(placed.child))
+        IndicatorPath::from(AgendaIndicatorPath::Caldav(placed.child))
     }
 }
 
 impl From<PlacedChild<AgendaGroupKey, WeatherIndicatorKey>> for IndicatorPath {
     fn from(placed: PlacedChild<AgendaGroupKey, WeatherIndicatorKey>) -> Self {
-        IndicatorPath::Agenda(AgendaIndicatorPath::Weather(placed.child))
+        IndicatorPath::from(AgendaIndicatorPath::Weather(placed.child))
     }
 }
 
 impl From<PlacedChild<AgendaGroupKey, LocationIndicatorKey>> for IndicatorPath {
     fn from(placed: PlacedChild<AgendaGroupKey, LocationIndicatorKey>) -> Self {
-        IndicatorPath::Agenda(AgendaIndicatorPath::Location(placed.child))
+        IndicatorPath::from(AgendaIndicatorPath::Location(placed.child))
     }
 }
 
 impl From<PlacedChild<AgendaGroupKey, QuietScheduleIndicatorKey>> for IndicatorPath {
     fn from(placed: PlacedChild<AgendaGroupKey, QuietScheduleIndicatorKey>) -> Self {
-        IndicatorPath::Agenda(AgendaIndicatorPath::QuietSchedule(placed.child))
+        IndicatorPath::from(AgendaIndicatorPath::QuietSchedule(placed.child))
     }
 }
 
 impl From<PlacedChild<AgendaGroupKey, NotificationIndicatorKey>> for IndicatorPath {
     fn from(placed: PlacedChild<AgendaGroupKey, NotificationIndicatorKey>) -> Self {
-        IndicatorPath::Agenda(AgendaIndicatorPath::Notification(placed.child))
+        IndicatorPath::from(AgendaIndicatorPath::Notification(placed.child))
     }
 }
 
 impl From<PlacedChild<AgendaGroupKey, FocusIndicatorKey>> for IndicatorPath {
     fn from(placed: PlacedChild<AgendaGroupKey, FocusIndicatorKey>) -> Self {
-        IndicatorPath::Agenda(AgendaIndicatorPath::SessionFocus(placed.child))
+        IndicatorPath::from(AgendaIndicatorPath::SessionFocus(placed.child))
     }
 }

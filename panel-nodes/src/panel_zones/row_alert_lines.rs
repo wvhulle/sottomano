@@ -2,10 +2,9 @@ use std::collections::HashMap;
 
 use sottomano_surfaces::{
     hover_cards::hover_card_body::shown_hover_card::{AlertLine, AlertWatch},
+    menu_handles::menu_paths::MenuPath,
     node_paths::{IndicatorPath, group_paths::GroupPath},
 };
-
-use crate::group_menus::group_menu_state::GroupMenuTopic;
 
 #[derive(Default)]
 pub struct RowAlertLines {
@@ -28,10 +27,10 @@ impl RowAlertLines {
     }
 
     #[must_use]
-    pub fn topic_lines(&self, topic: GroupMenuTopic) -> Vec<AlertLine> {
+    pub fn topic_lines(&self, topic: MenuPath) -> Vec<AlertLine> {
         self.by_row
             .iter()
-            .filter(|(key, _)| GroupMenuTopic::from(&GroupPath::from(*key)) == topic)
+            .filter(|(key, _)| MenuPath::from(&GroupPath::from(*key)) == topic)
             .flat_map(|(_, lines)| lines.clone())
             .collect()
     }

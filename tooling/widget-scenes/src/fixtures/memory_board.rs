@@ -4,13 +4,12 @@ use bytesize::ByteSize;
 use sottomano_panel_menus::{
     panel_bars::top_bar::TopBarMessage, panel_menus::menu_routing::PanelMenusMessage,
 };
-use sottomano_panel_nodes::{
-    group_indicators::node_tree::{ChildEvent, KeyedChildEvent},
-    group_menus::group_menu_state::GroupMenuTopic,
-};
+use sottomano_panel_nodes::group_indicators::node_tree::{ChildEvent, KeyedChildEvent};
 use sottomano_surfaces::{
-    background_runtime::clock::Clock, indicator_group_key::IndicatorGroupFamily,
+    background_runtime::clock::Clock,
+    indicator_group_key::IndicatorGroupFamily,
     indicator_keys::memory_indicators::MemoryIndicatorKey,
+    menu_handles::{menu_paths::MenuPath, zone_menu_keys::TopStartMenuKey},
 };
 use sottomano_system_ids::ProcessId;
 use sottomano_system_readings::{
@@ -73,7 +72,7 @@ fn indicator_message(
 #[must_use]
 pub fn seed(_clock: Clock) -> MenuSeed {
     MenuSeed {
-        topic: GroupMenuTopic::Hardware,
+        topic: MenuPath::from(TopStartMenuKey::Hardware),
         position: Position::Top,
         families: vec![IndicatorGroupFamily::MemoryBoard],
         messages: memory_indicators(0, memory_growth(0))

@@ -45,24 +45,24 @@ impl From<PlacedChild<MediaGroupKey, PlayerIndicatorKey>> for IndicatorPath {
         let MediaGroupKey::Player(player) = placed.group else {
             unreachable!("these indicators belong to another group")
         };
-        IndicatorPath::Media(MediaIndicatorPath::Player(player, placed.child))
+        IndicatorPath::from(MediaIndicatorPath::Player(player, placed.child))
     }
 }
 
 impl From<PlacedChild<MediaGroupKey, AudioIndicatorKey>> for IndicatorPath {
     fn from(placed: PlacedChild<MediaGroupKey, AudioIndicatorKey>) -> Self {
-        IndicatorPath::Media(MediaIndicatorPath::Audio(placed.child))
+        IndicatorPath::from(MediaIndicatorPath::Audio(placed.child))
     }
 }
 
 impl From<PlacedChild<MediaGroupKey, CapturingAppKey>> for IndicatorPath {
     fn from(placed: PlacedChild<MediaGroupKey, CapturingAppKey>) -> Self {
-        IndicatorPath::Media(MediaIndicatorPath::Capture(placed.child))
+        IndicatorPath::from(MediaIndicatorPath::Capture(placed.child))
     }
 }
 
 impl From<PlacedChild<MediaGroupKey, VoiceDictationIndicatorKey>> for IndicatorPath {
     fn from(placed: PlacedChild<MediaGroupKey, VoiceDictationIndicatorKey>) -> Self {
-        IndicatorPath::Media(MediaIndicatorPath::VoiceDictation(placed.child))
+        IndicatorPath::from(MediaIndicatorPath::VoiceDictation(placed.child))
     }
 }

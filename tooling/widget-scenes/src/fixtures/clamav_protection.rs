@@ -18,9 +18,10 @@ use sottomano_bottom_end_zone::{
 use sottomano_panel_menus::{
     panel_bars::bottom_bar::BottomBarMessage, panel_menus::menu_routing::PanelMenusMessage,
 };
-use sottomano_panel_nodes::group_menus::group_menu_state::GroupMenuTopic;
 use sottomano_surfaces::{
-    background_runtime::clock::Clock, indicator_group_key::IndicatorGroupFamily,
+    background_runtime::clock::Clock,
+    indicator_group_key::IndicatorGroupFamily,
+    menu_handles::{menu_paths::MenuPath, zone_menu_keys::BottomEndMenuKey},
 };
 use sottomano_system_readings::clamav_protection::lazaret_dbus_open_detections::OpenDetections;
 use sottomano_toml_config::{Config, screen_edges::Position};
@@ -43,7 +44,7 @@ fn services_message(delivery: ProtectionDelivery) -> PanelMenusMessage {
 
 fn protection_seed(deliveries: Vec<ProtectionDelivery>) -> MenuSeed {
     MenuSeed {
-        topic: GroupMenuTopic::Services,
+        topic: MenuPath::from(BottomEndMenuKey::Services),
         position: Position::Top,
         families: vec![IndicatorGroupFamily::ClamavProtection],
         messages: deliveries.into_iter().map(services_message).collect(),

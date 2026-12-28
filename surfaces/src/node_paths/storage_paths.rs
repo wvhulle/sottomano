@@ -55,7 +55,7 @@ impl From<PlacedChild<StorageGroupKey, FilesystemIndicatorKey>> for IndicatorPat
         let StorageGroupKey::Filesystem(mount_point) = placed.group else {
             unreachable!("these indicators belong to another group")
         };
-        IndicatorPath::Storage(StorageIndicatorPath::Filesystem(mount_point, placed.child))
+        IndicatorPath::from(StorageIndicatorPath::Filesystem(mount_point, placed.child))
     }
 }
 
@@ -64,7 +64,7 @@ impl From<PlacedChild<StorageGroupKey, DriveIndicatorKey>> for IndicatorPath {
         let StorageGroupKey::Drive(disk) = placed.group else {
             unreachable!("these indicators belong to another group")
         };
-        IndicatorPath::Storage(StorageIndicatorPath::Drive(disk, placed.child))
+        IndicatorPath::from(StorageIndicatorPath::Drive(disk, placed.child))
     }
 }
 
@@ -73,6 +73,6 @@ impl From<PlacedChild<StorageGroupKey, PortableDeviceIndicatorKey>> for Indicato
         let StorageGroupKey::PortableDevice(device) = placed.group else {
             unreachable!("these indicators belong to another group")
         };
-        IndicatorPath::Storage(StorageIndicatorPath::PortableDevice(device, placed.child))
+        IndicatorPath::from(StorageIndicatorPath::PortableDevice(device, placed.child))
     }
 }

@@ -5,9 +5,10 @@ use situo_location_proxy::{
     ServingCell, SourceLookup, SourceLookupOutcome, UpdateSchedule, UpdateStatus, UpdateTrigger,
 };
 use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
-use sottomano_panel_nodes::group_menus::group_menu_state::GroupMenuTopic;
 use sottomano_surfaces::{
-    background_runtime::clock::Clock, indicator_group_key::IndicatorGroupFamily,
+    background_runtime::clock::Clock,
+    indicator_group_key::IndicatorGroupFamily,
+    menu_handles::{menu_paths::MenuPath, zone_menu_keys::TopCenterMenuKey},
 };
 use sottomano_toml_config::{Config, screen_edges::Position};
 use uom::si::{
@@ -21,7 +22,7 @@ use crate::showcased_group::{MenuSeed, ShowcasedGroup};
 #[must_use]
 pub fn seed(clock: Clock) -> MenuSeed {
     MenuSeed {
-        topic: GroupMenuTopic::Agenda,
+        topic: MenuPath::from(TopCenterMenuKey::Agenda),
         position: Position::Top,
         families: vec![IndicatorGroupFamily::Location],
         messages: vec![PanelMenusMessage::Location(Ok(porto_location(clock)))],

@@ -6,7 +6,7 @@ use std::{
 
 use sottomano_panel_nodes::group_indicators::node_tree::{MenuGroup, panel_node::PanelNode};
 use sottomano_surfaces::menu_handles::{
-    group_menu_topic::GroupMenuTopic, menu_group_keys::ServicesGroupKey,
+    menu_group_keys::ServicesGroupKey, menu_labels::MenuLabel, zone_menu_keys::BottomEndMenuKey,
 };
 
 use self::menu_routing::ServicesMenuMessage;
@@ -111,7 +111,7 @@ impl Index<ServicesGroupKey> for ServicesMenu {
 
 impl Display for ServicesMenu {
     fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
-        formatter.write_str(GroupMenuTopic::Services.title())
+        formatter.write_str(MenuLabel::from(BottomEndMenuKey::Services).title)
     }
 }
 

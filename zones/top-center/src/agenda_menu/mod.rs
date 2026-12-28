@@ -8,7 +8,9 @@ use sottomano_panel_nodes::group_indicators::node_tree::{MenuGroup, panel_node::
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     hover_cards::latest_source_value::LatestSourceValue,
-    menu_handles::{group_menu_topic::GroupMenuTopic, menu_group_keys::AgendaGroupKey},
+    menu_handles::{
+        menu_group_keys::AgendaGroupKey, menu_labels::MenuLabel, zone_menu_keys::TopCenterMenuKey,
+    },
 };
 use sottomano_system_readings::weather::situo_location_fix::LocationUpdateSource;
 use sottomano_toml_config::{Config, SecretPaths};
@@ -96,7 +98,7 @@ impl Index<AgendaGroupKey> for AgendaMenu {
 
 impl Display for AgendaMenu {
     fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
-        formatter.write_str(GroupMenuTopic::Agenda.title())
+        formatter.write_str(MenuLabel::from(TopCenterMenuKey::Agenda).title)
     }
 }
 

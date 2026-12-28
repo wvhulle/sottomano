@@ -117,9 +117,7 @@ mod tests {
         let raised = row
             .raised(alert, &ROW_NAME, &config, clock, &group)
             .addressed(
-                &IndicatorPath::Hardware(HardwareIndicatorPath::Compute(
-                    ComputeIndicatorKey::CpuLoad,
-                )),
+                &IndicatorPath::from(HardwareIndicatorPath::Compute(ComputeIndicatorKey::CpuLoad)),
                 &config,
                 clock,
             )
@@ -147,13 +145,16 @@ mod tests {
         let mut row = unwatched_row();
         let mut panel_alerts = recorded_trouble(&mut row);
         panel_alerts.record_watch(
-            &IndicatorPath::Hardware(HardwareIndicatorPath::Compute(ComputeIndicatorKey::CpuLoad)),
+            &IndicatorPath::from(HardwareIndicatorPath::Compute(ComputeIndicatorKey::CpuLoad)),
             AlertWatch::Watched,
         );
         assert_eq!(panel_alerts.toasts().ongoing_toasts.len(), 1);
-        let alert_lines = panel_alerts.row_lines.row_lines(&IndicatorPath::Hardware(
-            HardwareIndicatorPath::Compute(ComputeIndicatorKey::CpuLoad),
-        ));
+        let alert_lines =
+            panel_alerts
+                .row_lines
+                .row_lines(&IndicatorPath::from(HardwareIndicatorPath::Compute(
+                    ComputeIndicatorKey::CpuLoad,
+                )));
         assert!(
             alert_lines
                 .iter()
@@ -166,11 +167,11 @@ mod tests {
         let mut row = unwatched_row();
         let mut panel_alerts = recorded_trouble(&mut row);
         panel_alerts.record_watch(
-            &IndicatorPath::Hardware(HardwareIndicatorPath::Compute(ComputeIndicatorKey::CpuLoad)),
+            &IndicatorPath::from(HardwareIndicatorPath::Compute(ComputeIndicatorKey::CpuLoad)),
             AlertWatch::Watched,
         );
         panel_alerts.record_watch(
-            &IndicatorPath::Hardware(HardwareIndicatorPath::Compute(ComputeIndicatorKey::CpuLoad)),
+            &IndicatorPath::from(HardwareIndicatorPath::Compute(ComputeIndicatorKey::CpuLoad)),
             AlertWatch::Unwatched,
         );
         assert!(panel_alerts.toasts().ongoing_toasts.is_empty());

@@ -1,3 +1,6 @@
+use sottomano_surfaces::menu_handles::{
+    menu_labels::MenuLabel, zone_menu_keys::BottomStartMenuKey,
+};
 pub mod launcher_settings_group;
 pub mod menu_appearance_group;
 pub mod menu_bar_switch_group;
@@ -25,7 +28,7 @@ use sottomano_panel_nodes::{
     group_menus::group_menu_presentation::MenuBehaviour,
 };
 use sottomano_surfaces::{
-    menu_handles::{group_menu_topic::GroupMenuTopic, menu_group_keys::SettingsGroupKey},
+    menu_handles::menu_group_keys::SettingsGroupKey,
     window_list::workspace_window_rows::WindowList,
     workspace_switcher::switcher_state::WorkspaceSwitcher,
 };
@@ -135,7 +138,7 @@ impl Index<SettingsGroupKey> for SettingsMenu {
 
 impl Display for SettingsMenu {
     fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
-        formatter.write_str(GroupMenuTopic::Settings.title())
+        formatter.write_str(MenuLabel::from(BottomStartMenuKey::Settings).title)
     }
 }
 

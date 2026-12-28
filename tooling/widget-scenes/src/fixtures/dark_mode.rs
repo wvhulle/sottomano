@@ -1,11 +1,11 @@
 use sottomano_panel_menus::{
     panel_bars::top_bar::TopBarMessage, panel_menus::menu_routing::PanelMenusMessage,
 };
-use sottomano_panel_nodes::{
-    group_indicators::toggle_control::ToggleMessage, group_menus::group_menu_state::GroupMenuTopic,
-};
+use sottomano_panel_nodes::group_indicators::toggle_control::ToggleMessage;
 use sottomano_surfaces::{
-    background_runtime::clock::Clock, indicator_group_key::IndicatorGroupFamily,
+    background_runtime::clock::Clock,
+    indicator_group_key::IndicatorGroupFamily,
+    menu_handles::{menu_paths::MenuPath, zone_menu_keys::TopEndMenuKey},
 };
 use sottomano_system_readings::screen_brightness_color::{
     solar_switch_schedule::ColorMode, umbra_dark_mode::DarkMode,
@@ -21,7 +21,7 @@ use crate::showcased_group::MenuSeed;
 #[must_use]
 pub fn seed(_clock: Clock) -> MenuSeed {
     MenuSeed {
-        topic: GroupMenuTopic::Display,
+        topic: MenuPath::from(TopEndMenuKey::Display),
         position: Position::Top,
         families: vec![IndicatorGroupFamily::DarkMode],
         messages: Vec::new(),

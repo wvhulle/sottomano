@@ -1,8 +1,5 @@
-use crate::menu_handles::{
-    group_menu_topic::GroupMenuTopic,
-    zone_menu_keys::{
-        BottomEndMenuKey, BottomStartMenuKey, TopCenterMenuKey, TopEndMenuKey, TopStartMenuKey,
-    },
+use crate::menu_handles::zone_menu_keys::{
+    BottomEndMenuKey, BottomStartMenuKey, TopCenterMenuKey, TopEndMenuKey, TopStartMenuKey,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -212,27 +209,5 @@ impl From<BottomStartMenuKey> for MenuPath {
 impl From<BottomEndMenuKey> for MenuPath {
     fn from(menu_key: BottomEndMenuKey) -> Self {
         MenuPath::Bottom(BottomMenuPath::End(menu_key))
-    }
-}
-
-impl From<GroupMenuTopic> for MenuPath {
-    fn from(topic: GroupMenuTopic) -> Self {
-        match topic {
-            GroupMenuTopic::Hardware => MenuPath::from(TopStartMenuKey::Hardware),
-            GroupMenuTopic::Storage => MenuPath::from(TopStartMenuKey::Storage),
-            GroupMenuTopic::Network => MenuPath::from(TopStartMenuKey::Network),
-            GroupMenuTopic::Agenda => MenuPath::from(TopCenterMenuKey::Agenda),
-            GroupMenuTopic::SessionPower => MenuPath::from(TopEndMenuKey::SessionPower),
-            GroupMenuTopic::Display => MenuPath::from(TopEndMenuKey::Display),
-            GroupMenuTopic::Media => MenuPath::from(TopEndMenuKey::Media),
-            GroupMenuTopic::Gaming => MenuPath::from(TopEndMenuKey::Gaming),
-            GroupMenuTopic::Home => MenuPath::from(TopEndMenuKey::Home),
-            GroupMenuTopic::Applications => MenuPath::from(BottomStartMenuKey::Applications),
-            GroupMenuTopic::Settings => MenuPath::from(BottomStartMenuKey::Settings),
-            GroupMenuTopic::Virtualization => MenuPath::from(BottomEndMenuKey::Virtualization),
-            GroupMenuTopic::Services => MenuPath::from(BottomEndMenuKey::Services),
-            GroupMenuTopic::Session => MenuPath::from(BottomEndMenuKey::Session),
-            GroupMenuTopic::WindowMenuBar => MenuPath::from(TopStartMenuKey::WindowMenuBar),
-        }
     }
 }

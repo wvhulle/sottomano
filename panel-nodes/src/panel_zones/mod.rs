@@ -4,14 +4,14 @@ use sottomano_surfaces::{
     desktop_panels::{panel_frame::PanelGroupFrames, panel_zone_items::PanelZoneItem},
     hover_cards::{HoverCardHost, HoverCardMessage, HoverTarget},
     icon_catalog::window_icons::WindowAssets,
-    menu_handles::node_key::NodeKey,
+    menu_handles::{menu_paths::MenuPath, node_key::NodeKey},
 };
 use sottomano_toml_config::{Config, screen_edges::Position};
 
 use crate::{
     group_indicators::node_tree::{Presence, ZoneMenu, panel_node::PanelNode},
     group_menus::{
-        group_menu_state::{GroupMenuTopic, NodeStates},
+        group_menu_state::NodeStates,
         group_menu_view::{MenuHandleLook, TopicMenuNode},
     },
 };
@@ -35,7 +35,7 @@ impl<'parent> ZoneHandles<'parent> {
     pub fn menu_pill<Message: Clone + 'parent>(
         self,
         config: &'parent Config,
-        topic: GroupMenuTopic,
+        topic: MenuPath,
         handle_look: MenuHandleLook,
         on_handle_hover: impl Fn(HoverCardMessage) -> Message + 'parent,
         pinned_items: Element<'parent, Message>,
@@ -70,7 +70,7 @@ impl<'parent> ZoneHandles<'parent> {
     ) -> Element<'parent, Zone::Message>
     where
         Zone: PanelNode<
-                ChildKey: Copy + Into<GroupMenuTopic>,
+                ChildKey: Copy + Into<MenuPath>,
                 Child: ZoneMenu<Zone>,
                 Message: From<HoverCardMessage>,
             >,

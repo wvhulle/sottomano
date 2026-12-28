@@ -9,7 +9,9 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
 };
 use sottomano_surfaces::{
     hover_cards::latest_source_value::LatestSourceValue,
-    menu_handles::{group_menu_topic::GroupMenuTopic, menu_group_keys::HomeGroupKey},
+    menu_handles::{
+        menu_group_keys::HomeGroupKey, menu_labels::MenuLabel, zone_menu_keys::TopEndMenuKey,
+    },
 };
 use sottomano_system_readings::{
     home_assistant_entities::{HomeAssistantLogin, LabelledHomeSource},
@@ -97,7 +99,7 @@ impl Index<HomeGroupKey> for HomeMenu {
 
 impl Display for HomeMenu {
     fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
-        formatter.write_str(GroupMenuTopic::Home.title())
+        formatter.write_str(MenuLabel::from(TopEndMenuKey::Home).title)
     }
 }
 

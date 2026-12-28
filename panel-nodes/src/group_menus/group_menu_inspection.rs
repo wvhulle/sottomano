@@ -1,13 +1,14 @@
 use corredo::popovers::{NestedMenuAction, NestedMenuPresentation, NestedMenuState};
-use sottomano_surfaces::{menu_handles::node_key::NodeKey, node_paths::IndicatorPath};
-
-use crate::group_menus::group_menu_state::GroupMenuTopic;
+use sottomano_surfaces::{
+    menu_handles::{menu_paths::MenuPath, node_key::NodeKey},
+    node_paths::IndicatorPath,
+};
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 enum ShownTopic {
     #[default]
     Nothing,
-    Topic(GroupMenuTopic),
+    Topic(MenuPath),
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -25,7 +26,7 @@ pub struct GroupMenuInspection {
 }
 
 impl GroupMenuInspection {
-    fn showing(&mut self, menu: GroupMenuTopic) {
+    fn showing(&mut self, menu: MenuPath) {
         if self.shown_topic != ShownTopic::Topic(menu) {
             *self = Self {
                 shown_topic: ShownTopic::Topic(menu),
@@ -34,7 +35,7 @@ impl GroupMenuInspection {
         }
     }
 
-    pub fn perform(&mut self, menu: GroupMenuTopic, action: NestedMenuAction<NodeKey>) {
+    pub fn perform(&mut self, menu: MenuPath, action: NestedMenuAction<NodeKey>) {
         self.showing(menu);
         match &action {
             NestedMenuAction::Scrolled { .. } => self.row = RowInspection::Nothing,
@@ -47,7 +48,7 @@ impl GroupMenuInspection {
         self.cascade.perform(action);
     }
 
-    pub fn inspect_row(&mut self, menu: GroupMenuTopic, indicator: IndicatorPath) {
+    pub fn inspect_row(&mut self, menu: MenuPath, indicator: IndicatorPath) {
         if self.shown_topic == ShownTopic::Topic(menu) {
             self.row = RowInspection::Row(indicator);
         }
@@ -62,7 +63,7 @@ impl GroupMenuInspection {
     }
 
     #[must_use]
-    pub fn open_nodes(&self, menu: GroupMenuTopic) -> &[NodeKey] {
+    pub fn open_nodes(&self, menu: MenuPath) -> &[NodeKey] {
         if self.shown_topic == ShownTopic::Topic(menu) {
             &self.cascade.open_submenus
         } else {
@@ -70,14 +71,14 @@ impl GroupMenuInspection {
         }
     }
 
-    pub fn close_topic(&mut self, menu: GroupMenuTopic) {
+    pub fn close_topic(&mut self, menu: MenuPath) {
         if self.shown_topic == ShownTopic::Topic(menu) {
             self.cascade.close();
         }
     }
 
     #[must_use]
-    pub fn inspected_indicator(&self, menu: GroupMenuTopic) -> Option<&IndicatorPath> {
+    pub fn inspected_indicator(&self, menu: MenuPath) -> Option<&IndicatorPath> {
         if self.shown_topic != ShownTopic::Topic(menu) {
             return None;
         }

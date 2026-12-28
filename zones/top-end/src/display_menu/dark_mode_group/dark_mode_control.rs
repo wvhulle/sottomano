@@ -155,7 +155,7 @@ impl DarkModeControl {
     ) -> NodeAction<DarkModeMessage> {
         if let NodeStateMessage::Focus(focus) = message
             && focus
-                .on_group(&GroupPath::Display(DisplayGroupKey::DarkMode))
+                .on_group(&GroupPath::from(DisplayGroupKey::DarkMode))
                 .group
                 .opening()
                 == NodeOpening::Closed

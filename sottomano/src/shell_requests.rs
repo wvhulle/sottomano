@@ -29,7 +29,7 @@ use sottomano_surfaces::{
         background_work::{compositor_request, logged_compositor_request, logged_failure_task},
         layer_surfaces::{ActivationTokenOutcome, activation_token_request},
     },
-    menu_handles::group_menu_topic::GroupMenuTopic,
+    menu_handles::menu_paths::MenuPath,
     node_paths::group_paths::GroupPath,
 };
 use sottomano_system_commands::desktop_windows_apps::status_notifier_tray_activation::TrayCommand;
@@ -184,7 +184,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             ShellRequest::HoverCard(hover) => self.update_hover_card(hover),
             ShellRequest::InspectRow(indicator) => {
                 self.update_group_menus(GroupMenuMessage::InspectRow {
-                    menu: GroupMenuTopic::from(&GroupPath::from(&indicator)),
+                    menu: MenuPath::from(&GroupPath::from(&indicator)),
                     indicator,
                 })
             }

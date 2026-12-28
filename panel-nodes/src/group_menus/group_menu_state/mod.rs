@@ -2,15 +2,12 @@ use std::time::{Duration, Instant};
 
 use corredo::popovers::{NestedMenuAction, NestedMenuPresentation};
 use iced::Task;
-pub use sottomano_surfaces::menu_handles::{
-    group_menu_topic::GroupMenuTopic,
-    menu_pins::{GroupMenuPin, PanelPin, PanelPinDuration},
-};
+pub use sottomano_surfaces::menu_handles::menu_pins::{GroupMenuPin, PanelPin, PanelPinDuration};
 use sottomano_surfaces::{
     background_runtime::{background_work::logged_failure_task, sqlite_singleton_flag},
     indicator_group_key::IndicatorGroupFamily,
     indicator_keys::menu_behaviour_indicators::MenuBehaviourIndicatorKey,
-    menu_handles::node_key::NodeKey,
+    menu_handles::{menu_paths::MenuPath, node_key::NodeKey},
     node_paths::{IndicatorPath, group_paths::GroupPath},
 };
 
@@ -36,11 +33,11 @@ const MENU_SOURCE_LINGER: Duration = Duration::from_secs(30);
 #[derive(Debug, Clone)]
 pub enum GroupMenuMessage {
     Menu {
-        menu: GroupMenuTopic,
+        menu: MenuPath,
         action: NestedMenuAction<NodeKey>,
     },
     InspectRow {
-        menu: GroupMenuTopic,
+        menu: MenuPath,
         indicator: IndicatorPath,
     },
     Expansion {
@@ -71,7 +68,7 @@ pub enum MenuTopicPresence {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OpenGroupMenu {
-    pub topic: GroupMenuTopic,
+    pub topic: MenuPath,
     pub families: Vec<IndicatorGroupFamily>,
 }
 
@@ -96,7 +93,7 @@ pub enum HoveredNode {
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum ShownMenu {
     Closed,
-    Open(GroupMenuTopic),
+    Open(MenuPath),
 }
 
 #[derive(Debug, Clone)]
@@ -164,7 +161,7 @@ impl NodeStates {
     }
 
     #[must_use]
-    pub fn topic_presence(&self, topic: GroupMenuTopic) -> MenuTopicPresence {
+    pub fn topic_presence(&self, topic: MenuPath) -> MenuTopicPresence {
         if self
             .recently_open_menus
             .iter()
@@ -180,7 +177,7 @@ impl NodeStates {
         self.hovered = hovered;
     }
 
-    pub fn close_topic_cascade(&mut self, menu: GroupMenuTopic) {
+    pub fn close_topic_cascade(&mut self, menu: MenuPath) {
         self.inspection.close_topic(menu);
     }
 

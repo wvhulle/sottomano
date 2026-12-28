@@ -40,6 +40,6 @@ impl From<PlacedChild<HomeGroupKey, String>> for IndicatorPath {
         let HomeGroupKey::Area(placement) = placed.group else {
             unreachable!("these indicators belong to another group")
         };
-        IndicatorPath::Home(HomeIndicatorPath::Area(placement, placed.child))
+        IndicatorPath::from(HomeIndicatorPath::Area(placement, placed.child))
     }
 }

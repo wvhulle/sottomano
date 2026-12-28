@@ -20,9 +20,10 @@ use gamepad_steer_proxy::{
 use sottomano_panel_menus::{
     panel_bars::top_bar::TopBarMessage, panel_menus::menu_routing::PanelMenusMessage,
 };
-use sottomano_panel_nodes::group_menus::group_menu_state::GroupMenuTopic;
 use sottomano_surfaces::{
-    background_runtime::clock::Clock, indicator_group_key::IndicatorGroupFamily,
+    background_runtime::clock::Clock,
+    indicator_group_key::IndicatorGroupFamily,
+    menu_handles::{menu_paths::MenuPath, zone_menu_keys::TopEndMenuKey},
 };
 use sottomano_toml_config::{Config, screen_edges::Position};
 use sottomano_top_end_zone::{
@@ -181,7 +182,7 @@ pub fn seed(_clock: Clock) -> MenuSeed {
         )))),
     ];
     MenuSeed {
-        topic: GroupMenuTopic::Gaming,
+        topic: MenuPath::from(TopEndMenuKey::Gaming),
         position: Position::Top,
         families: vec![IndicatorGroupFamily::Gamepad],
         messages: messages

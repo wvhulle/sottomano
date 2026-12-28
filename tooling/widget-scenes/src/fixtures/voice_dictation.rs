@@ -9,16 +9,15 @@ use notulist_dictation_proxy::{
 use sottomano_panel_menus::{
     panel_bars::top_bar::TopBarMessage, panel_menus::menu_routing::PanelMenusMessage,
 };
-use sottomano_panel_nodes::{
-    group_indicators::{
-        node_tree::{ChildEvent, KeyedChildEvent},
-        unit_switch::UnitSwitchMessage,
-    },
-    group_menus::group_menu_state::GroupMenuTopic,
+use sottomano_panel_nodes::group_indicators::{
+    node_tree::{ChildEvent, KeyedChildEvent},
+    unit_switch::UnitSwitchMessage,
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock, indicator_group_key::IndicatorGroupFamily,
+    background_runtime::clock::Clock,
+    indicator_group_key::IndicatorGroupFamily,
     indicator_keys::voice_dictation_indicators::VoiceDictationIndicatorKey,
+    menu_handles::{menu_paths::MenuPath, zone_menu_keys::TopEndMenuKey},
 };
 use sottomano_system_readings::{
     systemd_units_journal::unit_active_state::{UnitActiveState, UnitActivity},
@@ -60,7 +59,7 @@ fn media_message(message: VoiceDictationMessage) -> PanelMenusMessage {
 #[must_use]
 pub fn seed(_clock: Clock) -> MenuSeed {
     MenuSeed {
-        topic: GroupMenuTopic::Media,
+        topic: MenuPath::from(TopEndMenuKey::Media),
         position: Position::Top,
         families: vec![IndicatorGroupFamily::VoiceDictation],
         messages: dictation_indicators()

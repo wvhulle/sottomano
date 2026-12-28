@@ -63,19 +63,19 @@ impl From<PlacedChild<GamingGroupKey, ControllerIndicatorKey>> for IndicatorPath
         let GamingGroupKey::Controller(controller) = placed.group else {
             unreachable!("these indicators belong to another group")
         };
-        IndicatorPath::Gaming(GamingIndicatorPath::Controller(controller, placed.child))
+        IndicatorPath::from(GamingIndicatorPath::Controller(controller, placed.child))
     }
 }
 
 impl From<PlacedChild<GamingGroupKey, ControllerDiscoveryIndicatorKey>> for IndicatorPath {
     fn from(placed: PlacedChild<GamingGroupKey, ControllerDiscoveryIndicatorKey>) -> Self {
-        IndicatorPath::Gaming(GamingIndicatorPath::ControllerDiscovery(placed.child))
+        IndicatorPath::from(GamingIndicatorPath::ControllerDiscovery(placed.child))
     }
 }
 
 impl From<PlacedChild<GamingGroupKey, SteamDownloadIndicatorKey>> for IndicatorPath {
     fn from(placed: PlacedChild<GamingGroupKey, SteamDownloadIndicatorKey>) -> Self {
-        IndicatorPath::Gaming(GamingIndicatorPath::SteamDownloads(placed.child))
+        IndicatorPath::from(GamingIndicatorPath::SteamDownloads(placed.child))
     }
 }
 
@@ -84,13 +84,13 @@ impl From<PlacedChild<GamingGroupKey, SteamGameIndicatorKey>> for IndicatorPath 
         let GamingGroupKey::SteamGame(game) = placed.group else {
             unreachable!("these indicators belong to another group")
         };
-        IndicatorPath::Gaming(GamingIndicatorPath::SteamGame(game, placed.child))
+        IndicatorPath::from(GamingIndicatorPath::SteamGame(game, placed.child))
     }
 }
 
 impl From<PlacedChild<GamingGroupKey, SteamAppKey>> for IndicatorPath {
     fn from(placed: PlacedChild<GamingGroupKey, SteamAppKey>) -> Self {
-        IndicatorPath::Gaming(match placed.group {
+        IndicatorPath::from(match placed.group {
             GamingGroupKey::SteamTools => GamingIndicatorPath::SteamTools(placed.child),
             GamingGroupKey::SteamCollection(collection) => {
                 GamingIndicatorPath::SteamCollection(collection, placed.child)
@@ -108,6 +108,6 @@ impl From<PlacedChild<GamingGroupKey, SteamAppKey>> for IndicatorPath {
 
 impl From<PlacedChild<GamingGroupKey, SteamCollectionKey>> for IndicatorPath {
     fn from(placed: PlacedChild<GamingGroupKey, SteamCollectionKey>) -> Self {
-        IndicatorPath::Gaming(GamingIndicatorPath::FilteredCollections(placed.child))
+        IndicatorPath::from(GamingIndicatorPath::FilteredCollections(placed.child))
     }
 }

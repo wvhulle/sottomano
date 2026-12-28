@@ -174,7 +174,7 @@ impl QuietScheduleControl {
     ) -> NodeAction<QuietScheduleMessage> {
         if let NodeStateMessage::Focus(focus) = message
             && focus
-                .on_group(&GroupPath::Agenda(AgendaGroupKey::QuietSchedule))
+                .on_group(&GroupPath::from(AgendaGroupKey::QuietSchedule))
                 .group
                 .opening()
                 == NodeOpening::Closed

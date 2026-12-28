@@ -5,59 +5,123 @@ use sottomano_system_readings::{
 };
 
 use crate::menu_handles::{
-    group_menu_topic::GroupMenuTopic,
     menu_group_keys::{
         AgendaGroupKey, DisplayGroupKey, GamingGroupKey, HardwareGroupKey, HomeGroupKey,
         MediaGroupKey, NetworkGroupKey, ServicesGroupKey, SessionGroupKey, SettingsGroupKey,
         StorageGroupKey, VirtualizationGroupKey,
     },
+    menu_paths::MenuPath,
+    zone_menu_keys::{
+        BottomEndMenuKey, BottomStartMenuKey, TopCenterMenuKey, TopEndMenuKey, TopStartMenuKey,
+    },
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum GroupPath {
+    Top(TopGroupPath),
+    Bottom(BottomGroupPath),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum TopGroupPath {
+    Start(TopStartGroupPath),
+    Center(TopCenterGroupPath),
+    End(TopEndGroupPath),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum BottomGroupPath {
+    Start(BottomStartGroupPath),
+    End(BottomEndGroupPath),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum TopStartGroupPath {
     Hardware(HardwareGroupKey),
     Storage(StorageGroupKey),
     Network(NetworkGroupKey),
-    Services(ServicesGroupKey),
-    Virtualization(VirtualizationGroupKey),
-    Home(HomeGroupKey),
-    Media(MediaGroupKey),
-    Display(DisplayGroupKey),
-    Gaming(GamingGroupKey),
-    Session(SessionGroupKey),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum TopCenterGroupPath {
     Agenda(AgendaGroupKey),
-    Settings(SettingsGroupKey),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum TopEndGroupPath {
+    Display(DisplayGroupKey),
+    Media(MediaGroupKey),
+    Gaming(GamingGroupKey),
+    Home(HomeGroupKey),
     SessionPower(ActionFamily),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum BottomStartGroupPath {
     Applications(AppCategory),
+    Settings(SettingsGroupKey),
     FrequentApplications,
 }
 
-impl From<&GroupPath> for GroupMenuTopic {
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum BottomEndGroupPath {
+    Virtualization(VirtualizationGroupKey),
+    Services(ServicesGroupKey),
+    Session(SessionGroupKey),
+}
+
+impl From<&GroupPath> for MenuPath {
     fn from(path: &GroupPath) -> Self {
         match path {
-            GroupPath::Hardware(_) => GroupMenuTopic::Hardware,
-            GroupPath::Storage(_) => GroupMenuTopic::Storage,
-            GroupPath::Network(_) => GroupMenuTopic::Network,
-            GroupPath::Services(_) => GroupMenuTopic::Services,
-            GroupPath::Virtualization(_) => GroupMenuTopic::Virtualization,
-            GroupPath::Home(_) => GroupMenuTopic::Home,
-            GroupPath::Media(_) => GroupMenuTopic::Media,
-            GroupPath::Display(_) => GroupMenuTopic::Display,
-            GroupPath::Gaming(_) => GroupMenuTopic::Gaming,
-            GroupPath::Session(_) => GroupMenuTopic::Session,
-            GroupPath::Agenda(_) => GroupMenuTopic::Agenda,
-            GroupPath::Settings(_) => GroupMenuTopic::Settings,
-            GroupPath::SessionPower(_) => GroupMenuTopic::SessionPower,
-            GroupPath::Applications(_) | GroupPath::FrequentApplications => {
-                GroupMenuTopic::Applications
+            GroupPath::Top(TopGroupPath::Start(TopStartGroupPath::Hardware(_))) => {
+                TopStartMenuKey::Hardware.into()
             }
+            GroupPath::Top(TopGroupPath::Start(TopStartGroupPath::Storage(_))) => {
+                TopStartMenuKey::Storage.into()
+            }
+            GroupPath::Top(TopGroupPath::Start(TopStartGroupPath::Network(_))) => {
+                TopStartMenuKey::Network.into()
+            }
+            GroupPath::Bottom(BottomGroupPath::End(BottomEndGroupPath::Services(_))) => {
+                BottomEndMenuKey::Services.into()
+            }
+            GroupPath::Bottom(BottomGroupPath::End(BottomEndGroupPath::Virtualization(_))) => {
+                BottomEndMenuKey::Virtualization.into()
+            }
+            GroupPath::Top(TopGroupPath::End(TopEndGroupPath::Home(_))) => {
+                TopEndMenuKey::Home.into()
+            }
+            GroupPath::Top(TopGroupPath::End(TopEndGroupPath::Media(_))) => {
+                TopEndMenuKey::Media.into()
+            }
+            GroupPath::Top(TopGroupPath::End(TopEndGroupPath::Display(_))) => {
+                TopEndMenuKey::Display.into()
+            }
+            GroupPath::Top(TopGroupPath::End(TopEndGroupPath::Gaming(_))) => {
+                TopEndMenuKey::Gaming.into()
+            }
+            GroupPath::Bottom(BottomGroupPath::End(BottomEndGroupPath::Session(_))) => {
+                BottomEndMenuKey::Session.into()
+            }
+            GroupPath::Top(TopGroupPath::Center(TopCenterGroupPath::Agenda(_))) => {
+                TopCenterMenuKey::Agenda.into()
+            }
+            GroupPath::Bottom(BottomGroupPath::Start(BottomStartGroupPath::Settings(_))) => {
+                BottomStartMenuKey::Settings.into()
+            }
+            GroupPath::Top(TopGroupPath::End(TopEndGroupPath::SessionPower(_))) => {
+                TopEndMenuKey::SessionPower.into()
+            }
+            GroupPath::Bottom(BottomGroupPath::Start(
+                BottomStartGroupPath::Applications(_) | BottomStartGroupPath::FrequentApplications,
+            )) => BottomStartMenuKey::Applications.into(),
         }
     }
 }
 
 impl From<HardwareGroupKey> for GroupPath {
     fn from(group_key: HardwareGroupKey) -> Self {
-        GroupPath::Hardware(group_key)
+        GroupPath::Top(TopGroupPath::Start(TopStartGroupPath::Hardware(group_key)))
     }
 }
 
@@ -66,7 +130,9 @@ impl TryFrom<GroupPath> for HardwareGroupKey {
 
     fn try_from(path: GroupPath) -> Result<Self, GroupPath> {
         match path {
-            GroupPath::Hardware(group_key) => Ok(group_key),
+            GroupPath::Top(TopGroupPath::Start(TopStartGroupPath::Hardware(group_key))) => {
+                Ok(group_key)
+            }
             other => Err(other),
         }
     }
@@ -74,7 +140,7 @@ impl TryFrom<GroupPath> for HardwareGroupKey {
 
 impl From<StorageGroupKey> for GroupPath {
     fn from(group_key: StorageGroupKey) -> Self {
-        GroupPath::Storage(group_key)
+        GroupPath::Top(TopGroupPath::Start(TopStartGroupPath::Storage(group_key)))
     }
 }
 
@@ -83,7 +149,9 @@ impl TryFrom<GroupPath> for StorageGroupKey {
 
     fn try_from(path: GroupPath) -> Result<Self, GroupPath> {
         match path {
-            GroupPath::Storage(group_key) => Ok(group_key),
+            GroupPath::Top(TopGroupPath::Start(TopStartGroupPath::Storage(group_key))) => {
+                Ok(group_key)
+            }
             other => Err(other),
         }
     }
@@ -91,7 +159,7 @@ impl TryFrom<GroupPath> for StorageGroupKey {
 
 impl From<NetworkGroupKey> for GroupPath {
     fn from(group_key: NetworkGroupKey) -> Self {
-        GroupPath::Network(group_key)
+        GroupPath::Top(TopGroupPath::Start(TopStartGroupPath::Network(group_key)))
     }
 }
 
@@ -100,7 +168,9 @@ impl TryFrom<GroupPath> for NetworkGroupKey {
 
     fn try_from(path: GroupPath) -> Result<Self, GroupPath> {
         match path {
-            GroupPath::Network(group_key) => Ok(group_key),
+            GroupPath::Top(TopGroupPath::Start(TopStartGroupPath::Network(group_key))) => {
+                Ok(group_key)
+            }
             other => Err(other),
         }
     }
@@ -108,7 +178,9 @@ impl TryFrom<GroupPath> for NetworkGroupKey {
 
 impl From<ServicesGroupKey> for GroupPath {
     fn from(group_key: ServicesGroupKey) -> Self {
-        GroupPath::Services(group_key)
+        GroupPath::Bottom(BottomGroupPath::End(BottomEndGroupPath::Services(
+            group_key,
+        )))
     }
 }
 
@@ -117,7 +189,9 @@ impl TryFrom<GroupPath> for ServicesGroupKey {
 
     fn try_from(path: GroupPath) -> Result<Self, GroupPath> {
         match path {
-            GroupPath::Services(group_key) => Ok(group_key),
+            GroupPath::Bottom(BottomGroupPath::End(BottomEndGroupPath::Services(group_key))) => {
+                Ok(group_key)
+            }
             other => Err(other),
         }
     }
@@ -125,7 +199,9 @@ impl TryFrom<GroupPath> for ServicesGroupKey {
 
 impl From<VirtualizationGroupKey> for GroupPath {
     fn from(group_key: VirtualizationGroupKey) -> Self {
-        GroupPath::Virtualization(group_key)
+        GroupPath::Bottom(BottomGroupPath::End(BottomEndGroupPath::Virtualization(
+            group_key,
+        )))
     }
 }
 
@@ -134,7 +210,9 @@ impl TryFrom<GroupPath> for VirtualizationGroupKey {
 
     fn try_from(path: GroupPath) -> Result<Self, GroupPath> {
         match path {
-            GroupPath::Virtualization(group_key) => Ok(group_key),
+            GroupPath::Bottom(BottomGroupPath::End(BottomEndGroupPath::Virtualization(
+                group_key,
+            ))) => Ok(group_key),
             other => Err(other),
         }
     }
@@ -142,7 +220,7 @@ impl TryFrom<GroupPath> for VirtualizationGroupKey {
 
 impl From<HomeGroupKey> for GroupPath {
     fn from(group_key: HomeGroupKey) -> Self {
-        GroupPath::Home(group_key)
+        GroupPath::Top(TopGroupPath::End(TopEndGroupPath::Home(group_key)))
     }
 }
 
@@ -151,7 +229,7 @@ impl TryFrom<GroupPath> for HomeGroupKey {
 
     fn try_from(path: GroupPath) -> Result<Self, GroupPath> {
         match path {
-            GroupPath::Home(group_key) => Ok(group_key),
+            GroupPath::Top(TopGroupPath::End(TopEndGroupPath::Home(group_key))) => Ok(group_key),
             other => Err(other),
         }
     }
@@ -159,7 +237,7 @@ impl TryFrom<GroupPath> for HomeGroupKey {
 
 impl From<MediaGroupKey> for GroupPath {
     fn from(group_key: MediaGroupKey) -> Self {
-        GroupPath::Media(group_key)
+        GroupPath::Top(TopGroupPath::End(TopEndGroupPath::Media(group_key)))
     }
 }
 
@@ -168,7 +246,7 @@ impl TryFrom<GroupPath> for MediaGroupKey {
 
     fn try_from(path: GroupPath) -> Result<Self, GroupPath> {
         match path {
-            GroupPath::Media(group_key) => Ok(group_key),
+            GroupPath::Top(TopGroupPath::End(TopEndGroupPath::Media(group_key))) => Ok(group_key),
             other => Err(other),
         }
     }
@@ -176,7 +254,7 @@ impl TryFrom<GroupPath> for MediaGroupKey {
 
 impl From<DisplayGroupKey> for GroupPath {
     fn from(group_key: DisplayGroupKey) -> Self {
-        GroupPath::Display(group_key)
+        GroupPath::Top(TopGroupPath::End(TopEndGroupPath::Display(group_key)))
     }
 }
 
@@ -185,7 +263,7 @@ impl TryFrom<GroupPath> for DisplayGroupKey {
 
     fn try_from(path: GroupPath) -> Result<Self, GroupPath> {
         match path {
-            GroupPath::Display(group_key) => Ok(group_key),
+            GroupPath::Top(TopGroupPath::End(TopEndGroupPath::Display(group_key))) => Ok(group_key),
             other => Err(other),
         }
     }
@@ -193,7 +271,7 @@ impl TryFrom<GroupPath> for DisplayGroupKey {
 
 impl From<GamingGroupKey> for GroupPath {
     fn from(group_key: GamingGroupKey) -> Self {
-        GroupPath::Gaming(group_key)
+        GroupPath::Top(TopGroupPath::End(TopEndGroupPath::Gaming(group_key)))
     }
 }
 
@@ -202,7 +280,7 @@ impl TryFrom<GroupPath> for GamingGroupKey {
 
     fn try_from(path: GroupPath) -> Result<Self, GroupPath> {
         match path {
-            GroupPath::Gaming(group_key) => Ok(group_key),
+            GroupPath::Top(TopGroupPath::End(TopEndGroupPath::Gaming(group_key))) => Ok(group_key),
             other => Err(other),
         }
     }
@@ -210,7 +288,7 @@ impl TryFrom<GroupPath> for GamingGroupKey {
 
 impl From<SessionGroupKey> for GroupPath {
     fn from(group_key: SessionGroupKey) -> Self {
-        GroupPath::Session(group_key)
+        GroupPath::Bottom(BottomGroupPath::End(BottomEndGroupPath::Session(group_key)))
     }
 }
 
@@ -219,7 +297,9 @@ impl TryFrom<GroupPath> for SessionGroupKey {
 
     fn try_from(path: GroupPath) -> Result<Self, GroupPath> {
         match path {
-            GroupPath::Session(group_key) => Ok(group_key),
+            GroupPath::Bottom(BottomGroupPath::End(BottomEndGroupPath::Session(group_key))) => {
+                Ok(group_key)
+            }
             other => Err(other),
         }
     }
@@ -227,7 +307,7 @@ impl TryFrom<GroupPath> for SessionGroupKey {
 
 impl From<AgendaGroupKey> for GroupPath {
     fn from(group_key: AgendaGroupKey) -> Self {
-        GroupPath::Agenda(group_key)
+        GroupPath::Top(TopGroupPath::Center(TopCenterGroupPath::Agenda(group_key)))
     }
 }
 
@@ -236,7 +316,9 @@ impl TryFrom<GroupPath> for AgendaGroupKey {
 
     fn try_from(path: GroupPath) -> Result<Self, GroupPath> {
         match path {
-            GroupPath::Agenda(group_key) => Ok(group_key),
+            GroupPath::Top(TopGroupPath::Center(TopCenterGroupPath::Agenda(group_key))) => {
+                Ok(group_key)
+            }
             other => Err(other),
         }
     }
@@ -244,7 +326,9 @@ impl TryFrom<GroupPath> for AgendaGroupKey {
 
 impl From<SettingsGroupKey> for GroupPath {
     fn from(group_key: SettingsGroupKey) -> Self {
-        GroupPath::Settings(group_key)
+        GroupPath::Bottom(BottomGroupPath::Start(BottomStartGroupPath::Settings(
+            group_key,
+        )))
     }
 }
 
@@ -253,7 +337,9 @@ impl TryFrom<GroupPath> for SettingsGroupKey {
 
     fn try_from(path: GroupPath) -> Result<Self, GroupPath> {
         match path {
-            GroupPath::Settings(group_key) => Ok(group_key),
+            GroupPath::Bottom(BottomGroupPath::Start(BottomStartGroupPath::Settings(
+                group_key,
+            ))) => Ok(group_key),
             other => Err(other),
         }
     }
@@ -261,7 +347,7 @@ impl TryFrom<GroupPath> for SettingsGroupKey {
 
 impl From<ActionFamily> for GroupPath {
     fn from(group_key: ActionFamily) -> Self {
-        GroupPath::SessionPower(group_key)
+        GroupPath::Top(TopGroupPath::End(TopEndGroupPath::SessionPower(group_key)))
     }
 }
 
@@ -270,7 +356,9 @@ impl TryFrom<GroupPath> for ActionFamily {
 
     fn try_from(path: GroupPath) -> Result<Self, GroupPath> {
         match path {
-            GroupPath::SessionPower(group_key) => Ok(group_key),
+            GroupPath::Top(TopGroupPath::End(TopEndGroupPath::SessionPower(group_key))) => {
+                Ok(group_key)
+            }
             other => Err(other),
         }
     }
@@ -278,7 +366,9 @@ impl TryFrom<GroupPath> for ActionFamily {
 
 impl From<AppCategory> for GroupPath {
     fn from(group_key: AppCategory) -> Self {
-        GroupPath::Applications(group_key)
+        GroupPath::Bottom(BottomGroupPath::Start(BottomStartGroupPath::Applications(
+            group_key,
+        )))
     }
 }
 
@@ -287,7 +377,9 @@ impl TryFrom<GroupPath> for AppCategory {
 
     fn try_from(path: GroupPath) -> Result<Self, GroupPath> {
         match path {
-            GroupPath::Applications(group_key) => Ok(group_key),
+            GroupPath::Bottom(BottomGroupPath::Start(BottomStartGroupPath::Applications(
+                group_key,
+            ))) => Ok(group_key),
             other => Err(other),
         }
     }

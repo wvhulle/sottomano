@@ -40,7 +40,7 @@ fn raised_alerts(
     let raised = row
         .raised(alert, &ROW_NAME, &config, clock, group)
         .addressed(
-            &IndicatorPath::Hardware(HardwareIndicatorPath::Compute(ComputeIndicatorKey::CpuLoad)),
+            &IndicatorPath::from(HardwareIndicatorPath::Compute(ComputeIndicatorKey::CpuLoad)),
             &config,
             clock,
         );
@@ -92,7 +92,7 @@ fn switching_the_bell_tells_the_shell_at_once() {
     let group = GroupState::default();
     let mut row = toasting_row(AlertWatch::Unwatched);
     let switched: NodeAction<NodeStateMessage> = row.update(
-        &IndicatorPath::Hardware(HardwareIndicatorPath::Compute(ComputeIndicatorKey::CpuLoad)),
+        &IndicatorPath::from(HardwareIndicatorPath::Compute(ComputeIndicatorKey::CpuLoad)),
         NodeStateMessage::Change(NodeStateChange::SetWatch(AlertWatch::Watched)),
         &group,
     );

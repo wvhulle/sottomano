@@ -10,13 +10,12 @@ use sottomano_bottom_end_zone::{
 use sottomano_panel_menus::{
     panel_bars::bottom_bar::BottomBarMessage, panel_menus::menu_routing::PanelMenusMessage,
 };
-use sottomano_panel_nodes::{
-    group_indicators::node_tree::{ChildEvent, KeyedChildEvent},
-    group_menus::group_menu_state::GroupMenuTopic,
-};
+use sottomano_panel_nodes::group_indicators::node_tree::{ChildEvent, KeyedChildEvent};
 use sottomano_surfaces::{
-    background_runtime::clock::Clock, indicator_group_key::IndicatorGroupFamily,
+    background_runtime::clock::Clock,
+    indicator_group_key::IndicatorGroupFamily,
     indicator_keys::login_session_indicators::LoginSessionIndicatorKey,
+    menu_handles::{menu_paths::MenuPath, zone_menu_keys::BottomEndMenuKey},
 };
 use sottomano_system_ids::UserId;
 use sottomano_system_readings::{
@@ -47,7 +46,7 @@ fn session_message(message: LoginSessionMessage) -> PanelMenusMessage {
 #[must_use]
 pub fn seed(_clock: Clock) -> MenuSeed {
     MenuSeed {
-        topic: GroupMenuTopic::Session,
+        topic: MenuPath::from(BottomEndMenuKey::Session),
         position: Position::Bottom,
         families: vec![IndicatorGroupFamily::LoginSession],
         messages: session_indicators()

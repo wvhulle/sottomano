@@ -1,5 +1,11 @@
-use sottomano_panel_nodes::group_menus::group_menu_state::GroupMenuTopic;
-use sottomano_surfaces::{hover_cards::HoverTarget, menu_handles::node_key::NodeKey};
+use sottomano_surfaces::{
+    hover_cards::HoverTarget,
+    menu_handles::{
+        menu_paths::{MenuPath, TopMenuPath},
+        node_key::NodeKey,
+        zone_menu_keys::TopStartMenuKey,
+    },
+};
 use sottomano_system_readings::screen_brightness_color::solar_switch_schedule::ColorMode;
 use sottomano_widget_scenes::{
     scenes::group_menu_scenes, script_steps::Step, scripted_session::ScriptedSession,
@@ -17,7 +23,7 @@ fn hardware_menu_opens_compute_group() {
         ColorMode::Dark,
     );
     session.perform(&Step::Press(HoverTarget::Node(NodeKey::Menu(
-        GroupMenuTopic::Hardware,
+        MenuPath::Top(TopMenuPath::Start(TopStartMenuKey::Hardware)),
     ))));
     assert_matches_snapshot(&mut session, "group_menus/hardware_open");
     session.perform(&Step::PressText("Compute"));

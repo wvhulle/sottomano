@@ -6,7 +6,8 @@ use std::{
 
 use sottomano_panel_nodes::group_indicators::node_tree::{MenuGroup, panel_node::PanelNode};
 use sottomano_surfaces::menu_handles::{
-    group_menu_topic::GroupMenuTopic, menu_group_keys::VirtualizationGroupKey,
+    menu_group_keys::VirtualizationGroupKey, menu_labels::MenuLabel,
+    zone_menu_keys::BottomEndMenuKey,
 };
 
 pub mod apptainer_containers_group;
@@ -119,7 +120,7 @@ impl Index<VirtualizationGroupKey> for VirtualizationMenu {
 
 impl Display for VirtualizationMenu {
     fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
-        formatter.write_str(GroupMenuTopic::Virtualization.title())
+        formatter.write_str(MenuLabel::from(BottomEndMenuKey::Virtualization).title)
     }
 }
 

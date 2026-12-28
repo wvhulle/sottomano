@@ -14,8 +14,7 @@ use sottomano_panel_menus::{
     group_events::GroupEvent, indicator_group_interaction::IndicatorGroupInteraction,
 };
 use sottomano_panel_nodes::{
-    group_menus::{group_menu_state::GroupMenuTopic, group_menu_view::TopicMenuNode},
-    panel_zones::ZoneHandles,
+    group_menus::group_menu_view::TopicMenuNode, panel_zones::ZoneHandles,
 };
 use sottomano_shell_themes::{
     palette_theme::inverted_palette_theme,
@@ -28,7 +27,11 @@ use sottomano_surfaces::{
         region_reporter::{PointerInput, RegionRoles, region_reporter},
     },
     hover_cards::HoverTarget,
-    menu_handles::{menu_paths::ZonePath, node_key::NodeKey},
+    menu_handles::{
+        menu_paths::{MenuPath, ZonePath},
+        node_key::NodeKey,
+        zone_menu_keys::TopStartMenuKey,
+    },
     shell_theme::configured_scroll::configured_scroll,
     workspace_switcher::{inline_strip, switcher_state::WorkspacesPlacement},
 };
@@ -164,7 +167,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             }
             PanelZoneEntry::ZoneMenus(_) => Vec::new(),
             PanelZoneEntry::TopMenuHandles => {
-                let topic = GroupMenuTopic::WindowMenuBar;
+                let topic = MenuPath::from(TopStartMenuKey::WindowMenuBar);
                 let topic_menu = TopicMenuNode {
                     handle_expansion: self
                         .hover_card

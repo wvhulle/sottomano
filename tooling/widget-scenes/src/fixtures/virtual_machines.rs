@@ -10,9 +10,10 @@ use sottomano_bottom_end_zone::{
 use sottomano_panel_menus::{
     panel_bars::bottom_bar::BottomBarMessage, panel_menus::menu_routing::PanelMenusMessage,
 };
-use sottomano_panel_nodes::group_menus::group_menu_state::GroupMenuTopic;
 use sottomano_surfaces::{
-    background_runtime::clock::Clock, indicator_group_key::IndicatorGroupFamily,
+    background_runtime::clock::Clock,
+    indicator_group_key::IndicatorGroupFamily,
+    menu_handles::{menu_paths::MenuPath, zone_menu_keys::BottomEndMenuKey},
 };
 use sottomano_system_ids::ProcessId;
 use sottomano_system_readings::{
@@ -115,7 +116,7 @@ fn paused_libvirt_domain(clock: Clock) -> RunningVirtualMachine {
 #[must_use]
 pub fn seed(clock: Clock) -> MenuSeed {
     MenuSeed {
-        topic: GroupMenuTopic::Virtualization,
+        topic: MenuPath::from(BottomEndMenuKey::Virtualization),
         position: Position::Top,
         families: vec![IndicatorGroupFamily::VirtualMachines],
         messages: [VirtualMachinesMessage::Machines(Ok(

@@ -5,13 +5,12 @@ use chrono::TimeDelta;
 use sottomano_panel_menus::{
     panel_bars::top_bar::TopBarMessage, panel_menus::menu_routing::PanelMenusMessage,
 };
-use sottomano_panel_nodes::{
-    group_indicators::node_tree::{ChildEvent, KeyedChildEvent},
-    group_menus::group_menu_state::GroupMenuTopic,
-};
+use sottomano_panel_nodes::group_indicators::node_tree::{ChildEvent, KeyedChildEvent};
 use sottomano_surfaces::{
-    background_runtime::clock::Clock, indicator_group_key::IndicatorGroupFamily,
+    background_runtime::clock::Clock,
+    indicator_group_key::IndicatorGroupFamily,
     indicator_keys::tailnet_indicators::TailnetIndicatorKey,
+    menu_handles::{menu_paths::MenuPath, zone_menu_keys::TopStartMenuKey},
 };
 use sottomano_system_readings::network_connectivity::{
     tailscale_exit_nodes::{
@@ -49,7 +48,7 @@ pub fn network_message(message: TailnetMessage) -> PanelMenusMessage {
 #[must_use]
 pub fn seed(clock: Clock) -> MenuSeed {
     MenuSeed {
-        topic: GroupMenuTopic::Network,
+        topic: MenuPath::from(TopStartMenuKey::Network),
         position: Position::Top,
         families: vec![IndicatorGroupFamily::Tailnet],
         messages: routed_through_home_server(ExitNodeUse::InUse, clock)

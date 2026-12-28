@@ -7,7 +7,7 @@ use std::{
 use sottomano_panel_nodes::group_indicators::node_tree::{
     BusLink, MenuGroup, panel_node::PanelNode,
 };
-use sottomano_surfaces::menu_handles::group_menu_topic::GroupMenuTopic;
+use sottomano_surfaces::menu_handles::{menu_labels::MenuLabel, zone_menu_keys::TopEndMenuKey};
 use sottomano_system_readings::{
     login_session_presence::{
         logind_action_permissions::Permissions, session_power_actions::ActionFamily,
@@ -61,7 +61,7 @@ impl Index<ActionFamily> for SessionPowerMenu {
 
 impl Display for SessionPowerMenu {
     fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
-        formatter.write_str(GroupMenuTopic::SessionPower.title())
+        formatter.write_str(MenuLabel::from(TopEndMenuKey::SessionPower).title)
     }
 }
 

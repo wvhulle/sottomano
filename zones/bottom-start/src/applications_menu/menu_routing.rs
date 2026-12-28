@@ -9,7 +9,11 @@ use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::hover_source_value::HoverReadStage,
     menu_handles::{menu_pins::GroupMenuPin, node_key::NodeKey},
-    node_paths::{IndicatorPath, group_paths::GroupPath},
+    node_paths::{
+        IndicatorPath,
+        group_paths::{BottomGroupPath, BottomStartGroupPath, GroupPath},
+        indicator_paths::{BottomIndicatorPath, BottomStartIndicatorPath},
+    },
     shell_theme::{
         engaged_looks::glyph_looks, menu_row_metrics::menu_metrics, status_look::StatusLook,
     },
@@ -41,8 +45,12 @@ pub enum ApplicationsMenuMessage {
 }
 
 fn focused_app_program(focus: &MenuFocus, launchable_apps: &[LaunchableApp]) -> Option<AppProgram> {
-    let (MenuFocus::Row(IndicatorPath::Applications(placed))
-    | MenuFocus::PanelCard(GroupMenuPin::Item(IndicatorPath::Applications(placed)))) = focus
+    let (MenuFocus::Row(IndicatorPath::Bottom(BottomIndicatorPath::Start(
+        BottomStartIndicatorPath::Applications(placed),
+    )))
+    | MenuFocus::PanelCard(GroupMenuPin::Item(IndicatorPath::Bottom(
+        BottomIndicatorPath::Start(BottomStartIndicatorPath::Applications(placed)),
+    )))) = focus
     else {
         return None;
     };
@@ -158,7 +166,9 @@ impl MenuNode for ApplicationsMenu {
             .next()
             .map(|_| {
                 CascadeGroup::with_rows_when_open(
-                    GroupPath::FrequentApplications,
+                    GroupPath::Bottom(BottomGroupPath::Start(
+                        BottomStartGroupPath::FrequentApplications,
+                    )),
                     MenuRow::new(
                         MenuRowContent::new(input.frequent_scope().submenu_title()).icon(
                             glyph_looks(

@@ -86,7 +86,7 @@ impl<'path> From<&'path VirtualizationIndicatorPath> for &'path dyn ChildIdentit
 
 impl From<PlacedChild<VirtualizationGroupKey, GuestName>> for IndicatorPath {
     fn from(placed: PlacedChild<VirtualizationGroupKey, GuestName>) -> Self {
-        IndicatorPath::Virtualization(match placed.group {
+        IndicatorPath::from(match placed.group {
             VirtualizationGroupKey::VirtualMachines => {
                 VirtualizationIndicatorPath::VirtualMachines(placed.child)
             }
@@ -132,6 +132,6 @@ impl From<PlacedChild<VirtualizationGroupKey, GuestName>> for IndicatorPath {
 
 impl From<PlacedChild<VirtualizationGroupKey, WaydroidKey>> for IndicatorPath {
     fn from(placed: PlacedChild<VirtualizationGroupKey, WaydroidKey>) -> Self {
-        IndicatorPath::Virtualization(VirtualizationIndicatorPath::WaydroidContainer(placed.child))
+        IndicatorPath::from(VirtualizationIndicatorPath::WaydroidContainer(placed.child))
     }
 }

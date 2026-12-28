@@ -42,24 +42,24 @@ impl<'path> From<&'path SessionIndicatorPath> for &'path dyn ChildIdentity {
 
 impl From<PlacedChild<SessionGroupKey, ClipboardIndicatorKey>> for IndicatorPath {
     fn from(placed: PlacedChild<SessionGroupKey, ClipboardIndicatorKey>) -> Self {
-        IndicatorPath::Session(SessionIndicatorPath::Clipboard(placed.child))
+        IndicatorPath::from(SessionIndicatorPath::Clipboard(placed.child))
     }
 }
 
 impl From<PlacedChild<SessionGroupKey, IdlePauseIndicatorKey>> for IndicatorPath {
     fn from(placed: PlacedChild<SessionGroupKey, IdlePauseIndicatorKey>) -> Self {
-        IndicatorPath::Session(SessionIndicatorPath::IdlePause(placed.child))
+        IndicatorPath::from(SessionIndicatorPath::IdlePause(placed.child))
     }
 }
 
 impl From<PlacedChild<SessionGroupKey, LoginSessionIndicatorKey>> for IndicatorPath {
     fn from(placed: PlacedChild<SessionGroupKey, LoginSessionIndicatorKey>) -> Self {
-        IndicatorPath::Session(SessionIndicatorPath::LoginSession(placed.child))
+        IndicatorPath::from(SessionIndicatorPath::LoginSession(placed.child))
     }
 }
 
 impl From<PlacedChild<SessionGroupKey, TrayItemKey>> for IndicatorPath {
     fn from(placed: PlacedChild<SessionGroupKey, TrayItemKey>) -> Self {
-        IndicatorPath::Session(SessionIndicatorPath::Tray(placed.child))
+        IndicatorPath::from(SessionIndicatorPath::Tray(placed.child))
     }
 }

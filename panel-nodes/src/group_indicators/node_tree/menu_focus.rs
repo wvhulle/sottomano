@@ -1,10 +1,9 @@
 use sottomano_surfaces::{
-    menu_handles::menu_pins::GroupMenuPin,
+    menu_handles::{menu_paths::MenuPath, menu_pins::GroupMenuPin},
     node_paths::{IndicatorPath, group_paths::GroupPath},
 };
 
 use super::{Liveness, NodeOpening};
-use crate::group_menus::group_menu_state::GroupMenuTopic;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum NodeTarget {
@@ -24,7 +23,7 @@ impl From<&NodeTarget> for GroupPath {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum MenuFocus {
     Closed,
-    Menu(GroupMenuTopic),
+    Menu(MenuPath),
     Group(GroupPath),
     Row(IndicatorPath),
     PanelCard(GroupMenuPin),
@@ -44,7 +43,7 @@ pub struct GroupFocus {
 }
 
 impl MenuFocus {
-    fn topic(&self) -> Option<GroupMenuTopic> {
+    fn topic(&self) -> Option<MenuPath> {
         match self {
             MenuFocus::Closed | MenuFocus::PanelCard(_) => None,
             MenuFocus::Menu(topic) => Some(*topic),

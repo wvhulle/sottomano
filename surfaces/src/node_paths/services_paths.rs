@@ -66,43 +66,43 @@ impl<'path> From<&'path ServicesIndicatorPath> for &'path dyn ChildIdentity {
 
 impl From<PlacedChild<ServicesGroupKey, LlamaServerKey>> for IndicatorPath {
     fn from(placed: PlacedChild<ServicesGroupKey, LlamaServerKey>) -> Self {
-        IndicatorPath::Services(ServicesIndicatorPath::LlamaServer(placed.child))
+        IndicatorPath::from(ServicesIndicatorPath::LlamaServer(placed.child))
     }
 }
 
 impl From<PlacedChild<ServicesGroupKey, CiRunKey>> for IndicatorPath {
     fn from(placed: PlacedChild<ServicesGroupKey, CiRunKey>) -> Self {
-        IndicatorPath::Services(ServicesIndicatorPath::CiRuns(placed.child))
+        IndicatorPath::from(ServicesIndicatorPath::CiRuns(placed.child))
     }
 }
 
 impl From<PlacedChild<ServicesGroupKey, ClaudeUsageKey>> for IndicatorPath {
     fn from(placed: PlacedChild<ServicesGroupKey, ClaudeUsageKey>) -> Self {
-        IndicatorPath::Services(ServicesIndicatorPath::ClaudeUsage(placed.child))
+        IndicatorPath::from(ServicesIndicatorPath::ClaudeUsage(placed.child))
     }
 }
 
 impl From<PlacedChild<ServicesGroupKey, CopilotUsageKey>> for IndicatorPath {
     fn from(placed: PlacedChild<ServicesGroupKey, CopilotUsageKey>) -> Self {
-        IndicatorPath::Services(ServicesIndicatorPath::CopilotUsage(placed.child))
+        IndicatorPath::from(ServicesIndicatorPath::CopilotUsage(placed.child))
     }
 }
 
 impl From<PlacedChild<ServicesGroupKey, OpenRouterCreditKey>> for IndicatorPath {
     fn from(placed: PlacedChild<ServicesGroupKey, OpenRouterCreditKey>) -> Self {
-        IndicatorPath::Services(ServicesIndicatorPath::OpenRouterCredit(placed.child))
+        IndicatorPath::from(ServicesIndicatorPath::OpenRouterCredit(placed.child))
     }
 }
 
 impl From<PlacedChild<ServicesGroupKey, SystemdIndicatorKey>> for IndicatorPath {
     fn from(placed: PlacedChild<ServicesGroupKey, SystemdIndicatorKey>) -> Self {
-        IndicatorPath::Services(ServicesIndicatorPath::SystemdManager(placed.child))
+        IndicatorPath::from(ServicesIndicatorPath::SystemdManager(placed.child))
     }
 }
 
 impl From<PlacedChild<ServicesGroupKey, JournalIndicatorKey>> for IndicatorPath {
     fn from(placed: PlacedChild<ServicesGroupKey, JournalIndicatorKey>) -> Self {
-        IndicatorPath::Services(match placed.group {
+        IndicatorPath::from(match placed.group {
             ServicesGroupKey::SystemJournal => ServicesIndicatorPath::SystemJournal(placed.child),
             ServicesGroupKey::UserJournal => ServicesIndicatorPath::UserJournal(placed.child),
             ServicesGroupKey::LlamaServer
@@ -122,18 +122,18 @@ impl From<PlacedChild<ServicesGroupKey, JournalIndicatorKey>> for IndicatorPath 
 
 impl From<PlacedChild<ServicesGroupKey, ProtectionIndicatorKey>> for IndicatorPath {
     fn from(placed: PlacedChild<ServicesGroupKey, ProtectionIndicatorKey>) -> Self {
-        IndicatorPath::Services(ServicesIndicatorPath::ClamavProtection(placed.child))
+        IndicatorPath::from(ServicesIndicatorPath::ClamavProtection(placed.child))
     }
 }
 
 impl From<PlacedChild<ServicesGroupKey, PendingUpgradeKey>> for IndicatorPath {
     fn from(placed: PlacedChild<ServicesGroupKey, PendingUpgradeKey>) -> Self {
-        IndicatorPath::Services(ServicesIndicatorPath::PendingUpgrades(placed.child))
+        IndicatorPath::from(ServicesIndicatorPath::PendingUpgrades(placed.child))
     }
 }
 
 impl From<PlacedChild<ServicesGroupKey, MessageBusKey>> for IndicatorPath {
     fn from(placed: PlacedChild<ServicesGroupKey, MessageBusKey>) -> Self {
-        IndicatorPath::Services(ServicesIndicatorPath::MessageBuses(placed.child))
+        IndicatorPath::from(ServicesIndicatorPath::MessageBuses(placed.child))
     }
 }

@@ -43,19 +43,19 @@ impl<'path> From<&'path HardwareIndicatorPath> for &'path dyn ChildIdentity {
 
 impl From<PlacedChild<HardwareGroupKey, PowerIndicatorKey>> for IndicatorPath {
     fn from(placed: PlacedChild<HardwareGroupKey, PowerIndicatorKey>) -> Self {
-        IndicatorPath::Hardware(HardwareIndicatorPath::Power(placed.child))
+        IndicatorPath::from(HardwareIndicatorPath::Power(placed.child))
     }
 }
 
 impl From<PlacedChild<HardwareGroupKey, ComputeIndicatorKey>> for IndicatorPath {
     fn from(placed: PlacedChild<HardwareGroupKey, ComputeIndicatorKey>) -> Self {
-        IndicatorPath::Hardware(HardwareIndicatorPath::Compute(placed.child))
+        IndicatorPath::from(HardwareIndicatorPath::Compute(placed.child))
     }
 }
 
 impl From<PlacedChild<HardwareGroupKey, MemoryIndicatorKey>> for IndicatorPath {
     fn from(placed: PlacedChild<HardwareGroupKey, MemoryIndicatorKey>) -> Self {
-        IndicatorPath::Hardware(HardwareIndicatorPath::MemoryBoard(placed.child))
+        IndicatorPath::from(HardwareIndicatorPath::MemoryBoard(placed.child))
     }
 }
 
@@ -64,6 +64,6 @@ impl From<PlacedChild<HardwareGroupKey, GpuIndicatorKey>> for IndicatorPath {
         let HardwareGroupKey::Gpu(bus) = placed.group else {
             unreachable!("these indicators belong to another group")
         };
-        IndicatorPath::Hardware(HardwareIndicatorPath::Gpu(bus, placed.child))
+        IndicatorPath::from(HardwareIndicatorPath::Gpu(bus, placed.child))
     }
 }

@@ -59,7 +59,7 @@ mod slow_jobs;
 
 fn unit_toast_key(indicator: SystemdIndicatorKey, unit_name: String) -> OngoingKey {
     OngoingKey::SampleDetail {
-        indicator: IndicatorPath::Services(ServicesIndicatorPath::SystemdManager(indicator)),
+        indicator: IndicatorPath::from(ServicesIndicatorPath::SystemdManager(indicator)),
         detail: Cow::Owned(unit_name),
     }
 }

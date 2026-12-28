@@ -16,12 +16,12 @@ use sottomano_bottom_end_zone::{
 use sottomano_panel_menus::{
     panel_bars::bottom_bar::BottomBarMessage, panel_menus::menu_routing::PanelMenusMessage,
 };
-use sottomano_panel_nodes::{
-    group_indicators::unit_switch::UnitSwitchMessage, group_menus::group_menu_state::GroupMenuTopic,
-};
+use sottomano_panel_nodes::group_indicators::unit_switch::UnitSwitchMessage;
 use sottomano_surfaces::{
-    background_runtime::clock::Clock, indicator_group_key::IndicatorGroupFamily,
+    background_runtime::clock::Clock,
+    indicator_group_key::IndicatorGroupFamily,
     indicator_keys::guest_indicators::GuestName,
+    menu_handles::{menu_paths::MenuPath, zone_menu_keys::BottomEndMenuKey},
 };
 use sottomano_system_ids::ProcessId;
 use sottomano_system_readings::{
@@ -98,7 +98,7 @@ pub fn seed(clock: Clock) -> MenuSeed {
         .map(|container| switch_activity(&container.machine_name, container.activity))
         .collect();
     MenuSeed {
-        topic: GroupMenuTopic::Virtualization,
+        topic: MenuPath::from(BottomEndMenuKey::Virtualization),
         position: Position::Top,
         families: vec![IndicatorGroupFamily::NspawnContainers],
         messages: iter::once(NspawnContainersMessage::Containers(Ok(

@@ -9,7 +9,9 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
 };
 use sottomano_surfaces::{
     hover_cards::latest_source_value::LatestSourceValue,
-    menu_handles::{group_menu_topic::GroupMenuTopic, menu_group_keys::MediaGroupKey},
+    menu_handles::{
+        menu_group_keys::MediaGroupKey, menu_labels::MenuLabel, zone_menu_keys::TopEndMenuKey,
+    },
 };
 use sottomano_system_readings::{
     desktop_windows_apps::desktop_entries::DesktopEntries,
@@ -94,7 +96,7 @@ impl Index<MediaGroupKey> for MediaMenu {
 
 impl Display for MediaMenu {
     fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
-        formatter.write_str(GroupMenuTopic::Media.title())
+        formatter.write_str(MenuLabel::from(TopEndMenuKey::Media).title)
     }
 }
 

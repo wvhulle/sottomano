@@ -39,7 +39,7 @@ impl IdleChainControl {
         self.session_bus.adopt(message);
         if let NodeStateMessage::Focus(focus) = message
             && focus
-                .on_group(&GroupPath::Session(SessionGroupKey::IdlePause))
+                .on_group(&GroupPath::from(SessionGroupKey::IdlePause))
                 .group
                 .opening()
                 == NodeOpening::Closed

@@ -11,13 +11,12 @@ use sottomano_bottom_end_zone::{
 use sottomano_panel_menus::{
     panel_bars::bottom_bar::BottomBarMessage, panel_menus::menu_routing::PanelMenusMessage,
 };
-use sottomano_panel_nodes::{
-    group_indicators::node_tree::{ChildEvent, KeyedChildEvent},
-    group_menus::group_menu_state::GroupMenuTopic,
-};
+use sottomano_panel_nodes::group_indicators::node_tree::{ChildEvent, KeyedChildEvent};
 use sottomano_surfaces::{
-    background_runtime::clock::Clock, indicator_group_key::IndicatorGroupFamily,
+    background_runtime::clock::Clock,
+    indicator_group_key::IndicatorGroupFamily,
     indicator_keys::claude_usage_indicators::ClaudeUsageKey,
+    menu_handles::{menu_paths::MenuPath, zone_menu_keys::BottomEndMenuKey},
 };
 use sottomano_system_readings::ai_usage_spend::{
     calendar_spend_forecast::{CalendarSpan, SpendBudget},
@@ -53,7 +52,7 @@ fn services_message(message: ClaudeUsageMessage) -> PanelMenusMessage {
 #[must_use]
 pub fn seed(clock: Clock) -> MenuSeed {
     MenuSeed {
-        topic: GroupMenuTopic::Services,
+        topic: MenuPath::from(BottomEndMenuKey::Services),
         position: Position::Bottom,
         families: vec![IndicatorGroupFamily::ClaudeUsage],
         messages: [

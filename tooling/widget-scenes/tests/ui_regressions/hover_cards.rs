@@ -1,5 +1,5 @@
 use sottomano_panel_nodes::group_menus::group_menu_state::{
-    GroupMenuPin, GroupMenuTopic, PanelPin, PanelPinDuration,
+    GroupMenuPin, PanelPin, PanelPinDuration,
 };
 use sottomano_surfaces::{
     hover_cards::HoverTarget,
@@ -8,7 +8,9 @@ use sottomano_surfaces::{
     },
     menu_handles::{
         menu_group_keys::{HardwareGroupKey, SessionGroupKey},
+        menu_paths::{BottomMenuPath, MenuPath, TopMenuPath},
         node_key::NodeKey,
+        zone_menu_keys::{BottomEndMenuKey, TopCenterMenuKey, TopStartMenuKey},
     },
     node_paths::{
         IndicatorPath, agenda_paths::AgendaIndicatorPath, group_paths::GroupPath,
@@ -34,11 +36,11 @@ fn weather_forecast_card_shows_on_hover() {
         ColorMode::Dark,
     );
     session.perform(&Step::Press(HoverTarget::Node(NodeKey::Menu(
-        GroupMenuTopic::Agenda,
+        MenuPath::Top(TopMenuPath::Center(TopCenterMenuKey::Agenda)),
     ))));
     session.perform(&Step::PressText("Weather"));
     session.perform(&Step::HoverRow(|| {
-        IndicatorPath::Agenda(AgendaIndicatorPath::Weather(
+        IndicatorPath::from(AgendaIndicatorPath::Weather(
             WeatherIndicatorKey::OutsideTemperature,
         ))
     }));
@@ -52,8 +54,8 @@ fn top_panel_card_ends_in_its_title() {
         &menu_tour_scenes::HARDWARE_MENU,
         "Compute",
         &PanelPin {
-            menu: GroupMenuTopic::Hardware,
-            entry: GroupMenuPin::Group(GroupPath::Hardware(HardwareGroupKey::Compute)),
+            menu: MenuPath::Top(TopMenuPath::Start(TopStartMenuKey::Hardware)),
+            entry: GroupMenuPin::Group(GroupPath::from(HardwareGroupKey::Compute)),
             duration: PanelPinDuration::Permanent,
         },
         "hover_cards/pinned_on_top_panel",
@@ -67,8 +69,8 @@ fn bottom_panel_card_starts_with_its_title() {
         &indicator_group_scenes::LOGIN_SESSION_KERNEL,
         "Login session",
         &PanelPin {
-            menu: GroupMenuTopic::Session,
-            entry: GroupMenuPin::Group(GroupPath::Session(SessionGroupKey::LoginSession)),
+            menu: MenuPath::Bottom(BottomMenuPath::End(BottomEndMenuKey::Session)),
+            entry: GroupMenuPin::Group(GroupPath::from(SessionGroupKey::LoginSession)),
             duration: PanelPinDuration::Permanent,
         },
         "hover_cards/pinned_on_bottom_panel",
@@ -101,11 +103,11 @@ fn malware_protection_card_names_the_latest_detection() {
         ColorMode::Dark,
     );
     session.perform(&Step::Press(HoverTarget::Node(NodeKey::Menu(
-        GroupMenuTopic::Services,
+        MenuPath::Bottom(BottomMenuPath::End(BottomEndMenuKey::Services)),
     ))));
     session.perform(&Step::PressText("Malware protection"));
     session.perform(&Step::HoverRow(|| {
-        IndicatorPath::Services(ServicesIndicatorPath::ClamavProtection(
+        IndicatorPath::from(ServicesIndicatorPath::ClamavProtection(
             ProtectionIndicatorKey::UnresolvedDetections,
         ))
     }));
@@ -121,11 +123,11 @@ fn malware_protection_card_shows_when_reductions_end() {
         ColorMode::Dark,
     );
     session.perform(&Step::Press(HoverTarget::Node(NodeKey::Menu(
-        GroupMenuTopic::Services,
+        MenuPath::Bottom(BottomMenuPath::End(BottomEndMenuKey::Services)),
     ))));
     session.perform(&Step::PressText("Malware protection"));
     session.perform(&Step::HoverRow(|| {
-        IndicatorPath::Services(ServicesIndicatorPath::ClamavProtection(
+        IndicatorPath::from(ServicesIndicatorPath::ClamavProtection(
             ProtectionIndicatorKey::ProtectionState,
         ))
     }));
@@ -141,11 +143,11 @@ fn clear_malware_protection_card_reports_nothing_detected() {
         ColorMode::Dark,
     );
     session.perform(&Step::Press(HoverTarget::Node(NodeKey::Menu(
-        GroupMenuTopic::Services,
+        MenuPath::Bottom(BottomMenuPath::End(BottomEndMenuKey::Services)),
     ))));
     session.perform(&Step::PressText("Malware protection"));
     session.perform(&Step::HoverRow(|| {
-        IndicatorPath::Services(ServicesIndicatorPath::ClamavProtection(
+        IndicatorPath::from(ServicesIndicatorPath::ClamavProtection(
             ProtectionIndicatorKey::SignatureFreshness,
         ))
     }));

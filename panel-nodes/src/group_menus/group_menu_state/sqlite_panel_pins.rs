@@ -72,7 +72,7 @@ mod tests {
     use super::*;
 
     fn player_row(bus: &str) -> GroupMenuPin {
-        GroupMenuPin::Item(IndicatorPath::Media(MediaIndicatorPath::Player(
+        GroupMenuPin::Item(IndicatorPath::from(MediaIndicatorPath::Player(
             PlayerKey {
                 bus: bus.to_owned(),
                 player_name: "Mozilla Firefox".to_owned(),
@@ -87,8 +87,8 @@ mod tests {
         assert_eq!(
             pins,
             HashSet::from([
-                GroupMenuPin::Group(GroupPath::Agenda(AgendaGroupKey::Notification)),
-                GroupMenuPin::Group(GroupPath::Session(SessionGroupKey::Tray)),
+                GroupMenuPin::Group(GroupPath::from(AgendaGroupKey::Notification)),
+                GroupMenuPin::Group(GroupPath::from(SessionGroupKey::Tray)),
             ])
         );
     }
@@ -96,11 +96,10 @@ mod tests {
     #[test]
     fn a_pinned_row_is_read_back_by_its_path_until_it_is_unpinned() {
         let mut connection = migrated_in_memory_store();
-        let root_usage =
-            GroupMenuPin::Item(IndicatorPath::Storage(StorageIndicatorPath::Filesystem(
-                PathBuf::from("/"),
-                FilesystemIndicatorKey::InodeUsage,
-            )));
+        let root_usage = GroupMenuPin::Item(IndicatorPath::from(StorageIndicatorPath::Filesystem(
+            PathBuf::from("/"),
+            FilesystemIndicatorKey::InodeUsage,
+        )));
         write_pin(&mut connection, &root_usage, PinState::Pinned).unwrap();
         assert!(read_pins(&mut connection).unwrap().contains(&root_usage));
         write_pin(&mut connection, &root_usage, PinState::Unpinned).unwrap();
@@ -124,7 +123,7 @@ mod tests {
         );
         assert_ne!(
             restarted.remembered(),
-            GroupMenuPin::Group(GroupPath::Media(MediaGroupKey::Audio))
+            GroupMenuPin::Group(GroupPath::from(MediaGroupKey::Audio))
         );
     }
 }

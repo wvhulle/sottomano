@@ -5,7 +5,7 @@ use iced::{Element, Subscription, widget::Row};
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     hover_cards::HoverCardMessage,
-    menu_handles::{group_menu_topic::GroupMenuTopic, menu_paths::MenuPath, node_key::NodeKey},
+    menu_handles::{menu_paths::MenuPath, node_key::NodeKey},
 };
 use sottomano_toml_config::Config;
 
@@ -108,7 +108,7 @@ where
     Bar: BarNode,
     Bar::Message: From<Zone::Message>,
     Zone: ZoneNode,
-    Zone::ChildKey: Copy + Into<GroupMenuTopic> + Into<MenuPath> + TryFrom<Bar::MenuPath>,
+    Zone::ChildKey: Copy + Into<MenuPath> + TryFrom<Bar::MenuPath>,
     Zone::Message: From<HoverCardMessage> + TryFrom<Bar::Message>,
     for<'input> Zone::ChildInput<'input>: From<Bar::ChildInput<'input>>,
 {
@@ -116,7 +116,6 @@ where
         self.child_keys()
             .map(|menu_key| ListedMenu {
                 path: menu_key.into(),
-                topic: menu_key.into(),
                 groups: self[menu_key].listed_groups(),
             })
             .collect()

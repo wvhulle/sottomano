@@ -1,4 +1,7 @@
-use sottomano_surfaces::background_runtime::clock::Clock;
+use sottomano_surfaces::{
+    background_runtime::clock::Clock,
+    menu_handles::{menu_labels::MenuLabel, zone_menu_keys::TopEndMenuKey},
+};
 pub mod gamepad_group;
 pub mod menu_routing;
 pub mod steam_collections_group;
@@ -20,7 +23,7 @@ use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::latest_source_value::LatestSourceValue,
     icon_catalog::drawable_icon_catalog::{IconCatalog, IconLookup},
-    menu_handles::{group_menu_topic::GroupMenuTopic, menu_group_keys::GamingGroupKey},
+    menu_handles::menu_group_keys::GamingGroupKey,
 };
 use sottomano_system_readings::{
     steam_client_files::{
@@ -142,7 +145,7 @@ impl Index<GamingGroupKey> for GamingMenu {
 
 impl Display for GamingMenu {
     fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
-        formatter.write_str(GroupMenuTopic::Gaming.title())
+        formatter.write_str(MenuLabel::from(TopEndMenuKey::Gaming).title)
     }
 }
 

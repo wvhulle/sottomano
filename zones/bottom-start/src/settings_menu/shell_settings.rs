@@ -70,7 +70,7 @@ impl ShellSettings {
     }
 
     pub fn close_hidden_sliders(&mut self, focus: &MenuFocus) {
-        let opening = |key| focus.on_group(&GroupPath::Settings(key)).group.opening();
+        let opening = |key| focus.on_group(&GroupPath::from(key)).group.opening();
         if opening(SettingsGroupKey::Panels) == NodeOpening::Closed {
             self.panels.close_sliders();
         }

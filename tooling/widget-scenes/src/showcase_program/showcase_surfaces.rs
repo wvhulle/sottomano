@@ -14,7 +14,7 @@ use sottomano_panel_nodes::{
     group_indicators::node_tree::{CardOffer, MenuFocus, NodeTarget},
     group_menus::{
         cascading_layout::popup_growth::growth_away_from,
-        group_menu_state::{GroupMenuMessage, GroupMenuTopic},
+        group_menu_state::GroupMenuMessage,
         group_menu_view::{InspectionCard, TopicMenuNode},
         menu_rows::menu_row::{MenuAppearance, group_cascade_menu},
     },
@@ -29,7 +29,7 @@ use sottomano_surfaces::{
         hover_card_surfaces::{CascadingMenu, HoverCardSurfaceStyle},
     },
     icon_catalog::window_icons::WindowAssets,
-    menu_handles::node_key::NodeKey,
+    menu_handles::{menu_paths::MenuPath, node_key::NodeKey},
     notification_toasts::{
         ToastSurfaceStyle,
         toast_messages::{NotificationMessage, ToastLifecycleMessage},
@@ -50,7 +50,7 @@ use crate::{
 };
 
 impl ShowcaseState {
-    pub(super) fn group_menu(&self, kind: GroupMenuTopic) -> TopicMenuNode<'_> {
+    pub(super) fn group_menu(&self, kind: MenuPath) -> TopicMenuNode<'_> {
         TopicMenuNode {
             topic: kind,
             group_menus: &self.group_menus,
@@ -98,7 +98,7 @@ impl ShowcaseState {
 
     pub(super) fn menu_cascade(
         &self,
-        kind: GroupMenuTopic,
+        kind: MenuPath,
     ) -> Option<CascadingMenu<'_, ShowcaseInteraction>> {
         let orientation = CascadeOrientation::toward_room(
             self.hover_card.menu_anchor().unwrap_or_default(),

@@ -95,29 +95,24 @@ pub fn shell_menus() -> Result<Vec<ListedMenu>, MenuListingError> {
 }
 
 #[cfg(test)]
-mod menu_key_tests {
+mod menu_path_tests {
     use std::collections::BTreeSet;
 
-    use sottomano_surfaces::menu_handles::{
-        group_menu_topic::{GroupMenuTopic, UnhintedLetter},
-        menu_paths::MenuPath,
-    };
+    use sottomano_surfaces::menu_handles::menu_paths::MenuPath;
 
     use super::unfed_menus;
 
     #[test]
-    fn every_menu_key_opens_a_menu_of_its_zone() {
-        let hinted_keys: BTreeSet<MenuPath> = ('A'..='Z')
-            .filter_map(|letter| match GroupMenuTopic::try_from(letter) {
-                Ok(topic) => Some(MenuPath::from(topic)),
-                Err(UnhintedLetter { .. }) => None,
-            })
-            .collect();
-        let listed_keys: BTreeSet<MenuPath> = unfed_menus()
+    fn every_hinted_menu_is_held_by_its_zone() {
+        let held_menus: BTreeSet<MenuPath> = unfed_menus()
             .unwrap()
             .into_iter()
             .map(|menu| menu.path)
             .collect();
-        assert_eq!(listed_keys, hinted_keys);
+        ('A'..='Z').for_each(|letter| {
+            if let Ok(menu) = MenuPath::try_from(letter) {
+                assert!(held_menus.contains(&menu), "{menu:?} is held by no zone");
+            }
+        });
     }
 }

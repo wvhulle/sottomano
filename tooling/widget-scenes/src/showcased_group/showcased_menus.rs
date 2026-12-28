@@ -22,7 +22,7 @@ use sottomano_panel_nodes::{
     },
     group_menus::{
         group_menu_presentation::MenuBehaviour,
-        group_menu_state::{GroupMenuMessage, GroupMenuTopic, NodeStates},
+        group_menu_state::{GroupMenuMessage, NodeStates},
         group_menu_view::MenuHandleLook,
     },
     menu_update::ShellRequest,
@@ -32,7 +32,7 @@ use sottomano_surfaces::{
     hover_cards::PopupMessage,
     icon_catalog::drawable_icon_catalog::IconCatalog,
     indicator_group_key::{IndicatorGroupFamily, IndicatorGroupInstance},
-    menu_handles::node_key::NodeKey,
+    menu_handles::{menu_paths::MenuPath, node_key::NodeKey},
     node_paths::group_paths::GroupPath,
     notification_toasts::toast_preferences::{AlertSound, ToastArrangement},
     window_list::workspace_window_rows::WindowList,
@@ -53,7 +53,7 @@ use crate::{
 const UNREAD_CONFIG_HOME: &str = "showcase-never-reads-this";
 
 pub struct MenuSeed {
-    pub topic: GroupMenuTopic,
+    pub topic: MenuPath,
     pub position: Position,
     pub families: Vec<IndicatorGroupFamily>,
     pub messages: Vec<PanelMenusMessage>,
@@ -75,7 +75,7 @@ impl MenuSeed {
 
 pub struct ShowcasedMenus {
     pub menus: PanelMenus,
-    pub topic: GroupMenuTopic,
+    pub topic: MenuPath,
     pub position: Position,
     pub families: Vec<IndicatorGroupFamily>,
     pub icon_catalog: IconCatalog,
@@ -98,7 +98,7 @@ pub fn node_action_task(action: NodeAction<PanelMenusMessage>) -> Task<ShowcaseM
         }
         NodeAction::Shell(ShellRequest::InspectRow(indicator)) => {
             Task::done(ShowcaseMessage::NodeStates(GroupMenuMessage::InspectRow {
-                menu: GroupMenuTopic::from(&GroupPath::from(&indicator)),
+                menu: MenuPath::from(&GroupPath::from(&indicator)),
                 indicator,
             }))
         }
@@ -121,7 +121,7 @@ impl ShowcasedMenus {
     pub fn sole_groups(&self, config: &Config, clock: Clock) -> Vec<GroupPath> {
         self.menus
             .cascade_groups(
-                self.topic.into(),
+                self.topic,
                 self.shell_readings(MenuBehaviour::default()),
                 config,
                 clock,
@@ -273,7 +273,7 @@ impl ShowcasedMenus {
 
     pub fn handle_look(&self, clock: Clock) -> MenuHandleLook {
         self.menus.handle_look(
-            self.topic.into(),
+            self.topic,
             self.shell_readings(MenuBehaviour::default()),
             clock,
         )
@@ -288,7 +288,7 @@ impl ShowcasedMenus {
     ) -> Element<'view, GroupEvent> {
         self.menus
             .menu_view(
-                self.topic.into(),
+                self.topic,
                 self.shell_readings(group_menus.behaviour()),
                 config,
                 clock,
@@ -308,7 +308,7 @@ impl ShowcasedMenus {
         let menu_groups = self
             .menus
             .cascade_groups(
-                self.topic.into(),
+                self.topic,
                 self.shell_readings(group_menus.behaviour()),
                 config,
                 clock,
@@ -334,7 +334,7 @@ impl ShowcasedMenus {
         clock: Clock,
     ) -> CardOffer {
         self.menus.card(
-            GroupMenuTopic::from(&GroupPath::from(card_target)).into(),
+            MenuPath::from(&GroupPath::from(card_target)),
             card_target,
             self.shell_readings(group_menus.behaviour()),
             config,

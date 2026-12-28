@@ -4,7 +4,10 @@ use corredo::press_actions::{MouseGesture, PressAction};
 use sottomano_panel_nodes::group_indicators::node_tree::{
     ListedGroup, ListedIndicator, ListedMenu,
 };
-use sottomano_surfaces::menu_handles::menu_paths::{BottomMenuPath, MenuPath, TopMenuPath};
+use sottomano_surfaces::menu_handles::{
+    menu_labels::MenuLabel,
+    menu_paths::{BottomMenuPath, MenuPath, TopMenuPath},
+};
 
 fn unique_texts<'text>(texts: impl IntoIterator<Item = &'text str>) -> Vec<&'text str> {
     texts.into_iter().fold(Vec::new(), |mut unique, text| {
@@ -91,7 +94,7 @@ impl From<MenuPath> for PanelPlace {
 }
 
 pub fn menu_page_name(menu: &ListedMenu) -> String {
-    format!("{}.md", menu.topic.title().to_lowercase())
+    format!("{}.md", MenuLabel::from(menu.path).title.to_lowercase())
 }
 
 fn menu_row(menu: &ListedMenu) -> String {
@@ -102,7 +105,11 @@ fn menu_row(menu: &ListedMenu) -> String {
         .map(|group| group.title.as_str())
         .collect();
     table_row(&[
-        &format!("[{}]({})", menu.topic.title(), menu_page_name(menu)),
+        &format!(
+            "[{}]({})",
+            MenuLabel::from(menu.path).title,
+            menu_page_name(menu)
+        ),
         place.panel,
         place.zone,
         &group_titles.join(", "),

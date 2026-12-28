@@ -7,7 +7,7 @@ use std::{
 use sottomano_compositor_model::compositor_output_facts::OutputInfo;
 use sottomano_panel_nodes::group_indicators::node_tree::{MenuGroup, panel_node::PanelNode};
 use sottomano_surfaces::menu_handles::{
-    group_menu_topic::GroupMenuTopic, menu_group_keys::DisplayGroupKey,
+    menu_group_keys::DisplayGroupKey, menu_labels::MenuLabel, zone_menu_keys::TopEndMenuKey,
 };
 use sottomano_toml_config::{Config, SecretPaths};
 
@@ -66,7 +66,7 @@ impl Index<DisplayGroupKey> for DisplayMenu {
 
 impl Display for DisplayMenu {
     fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
-        formatter.write_str(GroupMenuTopic::Display.title())
+        formatter.write_str(MenuLabel::from(TopEndMenuKey::Display).title)
     }
 }
 

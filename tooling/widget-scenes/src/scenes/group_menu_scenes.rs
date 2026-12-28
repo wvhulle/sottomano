@@ -2,9 +2,13 @@ use corredo::popovers::{
     NestedMenuLayout, NestedMenuOpenTrigger, NestedMenuPresentation, OpenGroupLimit,
     SubmenuConnector,
 };
-use sottomano_panel_nodes::group_menus::group_menu_state::GroupMenuTopic;
 use sottomano_surfaces::{
-    menu_handles::menu_group_keys::HardwareGroupKey, node_paths::group_paths::GroupPath,
+    menu_handles::{
+        menu_group_keys::HardwareGroupKey,
+        menu_paths::{BottomMenuPath, MenuPath, TopMenuPath},
+        zone_menu_keys::{BottomStartMenuKey, TopStartMenuKey},
+    },
+    node_paths::group_paths::{GroupPath, TopGroupPath, TopStartGroupPath},
 };
 
 use crate::{
@@ -17,7 +21,7 @@ pub static GROUP_MENU_ACCORDION_SEVERAL: Scene = Scene {
     group: group_menu_members::hardware_group_menu,
     live: group_menu_members::hardware_menu_live,
     shown: GroupShown::InMenuPresented {
-        menu: GroupMenuTopic::Hardware,
+        menu: MenuPath::Top(TopMenuPath::Start(TopStartMenuKey::Hardware)),
         presentation: NestedMenuPresentation {
             layout: NestedMenuLayout::Accordion,
             open_trigger: NestedMenuOpenTrigger::Press,
@@ -31,7 +35,9 @@ pub static GROUP_MENU_SETTINGS: Scene = Scene {
     name: "group_menu_settings",
     group: shell_settings::surface_settings,
     live: |_| unchanging(),
-    shown: GroupShown::InMenu(GroupMenuTopic::Settings),
+    shown: GroupShown::InMenu(MenuPath::Bottom(BottomMenuPath::Start(
+        BottomStartMenuKey::Settings,
+    ))),
 };
 
 pub static COMPUTE_CPU_PINNED: Scene = Scene {
@@ -39,7 +45,9 @@ pub static COMPUTE_CPU_PINNED: Scene = Scene {
     group: compute::group,
     live: compute::live,
     shown: GroupShown::PinnedFrom {
-        menu: GroupMenuTopic::Hardware,
-        group: GroupPath::Hardware(HardwareGroupKey::Compute),
+        menu: MenuPath::Top(TopMenuPath::Start(TopStartMenuKey::Hardware)),
+        group: GroupPath::Top(TopGroupPath::Start(TopStartGroupPath::Hardware(
+            HardwareGroupKey::Compute,
+        ))),
     },
 };

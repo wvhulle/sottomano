@@ -3,16 +3,15 @@ use std::time::Duration;
 use sottomano_panel_menus::{
     panel_bars::top_bar::TopBarMessage, panel_menus::menu_routing::PanelMenusMessage,
 };
-use sottomano_panel_nodes::{
-    group_indicators::{
-        node_tree::{ChildEvent, KeyedChildEvent},
-        toggle_control::ToggleMessage,
-    },
-    group_menus::group_menu_state::GroupMenuTopic,
+use sottomano_panel_nodes::group_indicators::{
+    node_tree::{ChildEvent, KeyedChildEvent},
+    toggle_control::ToggleMessage,
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock, indicator_group_key::IndicatorGroupFamily,
+    background_runtime::clock::Clock,
+    indicator_group_key::IndicatorGroupFamily,
     indicator_keys::compute_indicators::ComputeIndicatorKey,
+    menu_handles::{menu_paths::MenuPath, zone_menu_keys::TopStartMenuKey},
 };
 use sottomano_system_ids::ProcessId;
 use sottomano_system_readings::{
@@ -102,7 +101,7 @@ pub fn seed(_clock: Clock) -> MenuSeed {
         ))),
     );
     MenuSeed {
-        topic: GroupMenuTopic::Hardware,
+        topic: MenuPath::from(TopStartMenuKey::Hardware),
         position: Position::Top,
         families: vec![IndicatorGroupFamily::Compute],
         messages: latest_snapshot_messages(0)

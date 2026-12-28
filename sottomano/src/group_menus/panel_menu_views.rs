@@ -6,10 +6,11 @@ use sottomano_panel_menus::{
 };
 use sottomano_panel_nodes::{
     group_indicators::node_tree::{CardOffer, CascadeGroup, NodeTarget},
-    group_menus::{group_menu_state::GroupMenuTopic, group_menu_view::TopicMenuNode},
+    group_menus::group_menu_view::TopicMenuNode,
 };
 use sottomano_surfaces::{
-    hover_cards::menu_key_hints::HintLetters, menu_handles::node_key::NodeKey,
+    hover_cards::menu_key_hints::HintLetters,
+    menu_handles::{menu_paths::MenuPath, node_key::NodeKey},
     node_paths::group_paths::GroupPath,
 };
 use sottomano_top_center_zone::agenda_menu::notification_group::pending_notifications::NotificationStatus;
@@ -40,12 +41,11 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
         }
     }
 
-    pub(crate) fn topic_menu(&self, topic: GroupMenuTopic) -> TopicMenuNode<'_> {
-        let handle_look = self.panel_contents.panel_menus.handle_look(
-            topic.into(),
-            self.shell_readings(),
-            self.clock,
-        );
+    pub(crate) fn topic_menu(&self, topic: MenuPath) -> TopicMenuNode<'_> {
+        let handle_look =
+            self.panel_contents
+                .panel_menus
+                .handle_look(topic, self.shell_readings(), self.clock);
         TopicMenuNode {
             topic,
             group_menus: &self.panel_contents.group_menus,
@@ -60,7 +60,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
 
     pub(crate) fn topic_cascade_groups(
         &self,
-        topic: GroupMenuTopic,
+        topic: MenuPath,
         layout: MenuRowLayout,
         open_submenus: &[NodeKey],
     ) -> Vec<CascadeGroup<'_, GroupEvent>> {
@@ -70,7 +70,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
         contents
             .panel_menus
             .cascade_groups(
-                topic.into(),
+                topic,
                 self.shell_readings(),
                 config,
                 clock,
@@ -88,7 +88,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
     pub(crate) fn node_card(&self, card_target: &NodeTarget) -> CardOffer {
         let contents = &self.panel_contents;
         contents.panel_menus.card(
-            GroupMenuTopic::from(&GroupPath::from(card_target)).into(),
+            MenuPath::from(&GroupPath::from(card_target)),
             card_target,
             self.shell_readings(),
             &self.config,

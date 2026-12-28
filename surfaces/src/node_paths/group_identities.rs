@@ -10,6 +10,10 @@ use crate::{
         MediaGroupKey, NetworkGroupKey, ServicesGroupKey, SessionGroupKey, SettingsGroupKey,
         StorageGroupKey, VirtualizationGroupKey,
     },
+    node_paths::group_paths::{
+        BottomEndGroupPath, BottomGroupPath, BottomStartGroupPath, TopCenterGroupPath,
+        TopEndGroupPath, TopGroupPath, TopStartGroupPath,
+    },
 };
 
 impl From<&HardwareGroupKey> for IndicatorGroupFamily {
@@ -186,22 +190,46 @@ impl From<&SettingsGroupKey> for IndicatorGroupFamily {
 impl From<&GroupPath> for IndicatorGroupFamily {
     fn from(path: &GroupPath) -> Self {
         match path {
-            GroupPath::Hardware(group_key) => group_key.into(),
-            GroupPath::Storage(group_key) => group_key.into(),
-            GroupPath::Network(group_key) => group_key.into(),
-            GroupPath::Services(group_key) => group_key.into(),
-            GroupPath::Virtualization(group_key) => group_key.into(),
-            GroupPath::Home(group_key) => group_key.into(),
-            GroupPath::Media(group_key) => group_key.into(),
-            GroupPath::Display(group_key) => group_key.into(),
-            GroupPath::Gaming(group_key) => group_key.into(),
-            GroupPath::Session(group_key) => group_key.into(),
-            GroupPath::Agenda(group_key) => group_key.into(),
-            GroupPath::Settings(group_key) => group_key.into(),
-            GroupPath::SessionPower(_) => IndicatorGroupFamily::SessionPower,
-            GroupPath::Applications(_) | GroupPath::FrequentApplications => {
-                IndicatorGroupFamily::AppLaunchers
+            GroupPath::Top(TopGroupPath::Start(TopStartGroupPath::Hardware(group_key))) => {
+                group_key.into()
             }
+            GroupPath::Top(TopGroupPath::Start(TopStartGroupPath::Storage(group_key))) => {
+                group_key.into()
+            }
+            GroupPath::Top(TopGroupPath::Start(TopStartGroupPath::Network(group_key))) => {
+                group_key.into()
+            }
+            GroupPath::Bottom(BottomGroupPath::End(BottomEndGroupPath::Services(group_key))) => {
+                group_key.into()
+            }
+            GroupPath::Bottom(BottomGroupPath::End(BottomEndGroupPath::Virtualization(
+                group_key,
+            ))) => group_key.into(),
+            GroupPath::Top(TopGroupPath::End(TopEndGroupPath::Home(group_key))) => group_key.into(),
+            GroupPath::Top(TopGroupPath::End(TopEndGroupPath::Media(group_key))) => {
+                group_key.into()
+            }
+            GroupPath::Top(TopGroupPath::End(TopEndGroupPath::Display(group_key))) => {
+                group_key.into()
+            }
+            GroupPath::Top(TopGroupPath::End(TopEndGroupPath::Gaming(group_key))) => {
+                group_key.into()
+            }
+            GroupPath::Bottom(BottomGroupPath::End(BottomEndGroupPath::Session(group_key))) => {
+                group_key.into()
+            }
+            GroupPath::Top(TopGroupPath::Center(TopCenterGroupPath::Agenda(group_key))) => {
+                group_key.into()
+            }
+            GroupPath::Bottom(BottomGroupPath::Start(BottomStartGroupPath::Settings(
+                group_key,
+            ))) => group_key.into(),
+            GroupPath::Top(TopGroupPath::End(TopEndGroupPath::SessionPower(_))) => {
+                IndicatorGroupFamily::SessionPower
+            }
+            GroupPath::Bottom(BottomGroupPath::Start(
+                BottomStartGroupPath::Applications(_) | BottomStartGroupPath::FrequentApplications,
+            )) => IndicatorGroupFamily::AppLaunchers,
         }
     }
 }
@@ -209,61 +237,106 @@ impl From<&GroupPath> for IndicatorGroupFamily {
 impl From<&GroupPath> for IndicatorGroupInstance {
     fn from(path: &GroupPath) -> Self {
         let durable: Cow<'static, str> = match path {
-            GroupPath::Hardware(HardwareGroupKey::Gpu(bus)) => bus.bus_address.clone().into(),
-            GroupPath::Storage(StorageGroupKey::Filesystem(mount_point)) => {
-                mount_point.display().to_string().into()
+            GroupPath::Top(TopGroupPath::Start(TopStartGroupPath::Hardware(
+                HardwareGroupKey::Gpu(bus),
+            ))) => bus.bus_address.clone().into(),
+            GroupPath::Top(TopGroupPath::Start(TopStartGroupPath::Storage(
+                StorageGroupKey::Filesystem(mount_point),
+            ))) => mount_point.display().to_string().into(),
+            GroupPath::Top(TopGroupPath::Start(TopStartGroupPath::Storage(
+                StorageGroupKey::Drive(disk),
+            ))) => disk.name.clone().into(),
+            GroupPath::Top(TopGroupPath::Start(TopStartGroupPath::Storage(
+                StorageGroupKey::PortableDevice(device),
+            ))) => device.clone().into(),
+            GroupPath::Top(TopGroupPath::Start(TopStartGroupPath::Network(
+                NetworkGroupKey::WifiAdapter(adapter) | NetworkGroupKey::BluetoothAdapter(adapter),
+            ))) => adapter.clone().into(),
+            GroupPath::Top(TopGroupPath::Start(TopStartGroupPath::Network(
+                NetworkGroupKey::MobileModem(modem),
+            ))) => modem.clone().into(),
+            GroupPath::Top(TopGroupPath::Start(TopStartGroupPath::Network(
+                NetworkGroupKey::EthernetPort(port),
+            ))) => port.clone().into(),
+            GroupPath::Top(TopGroupPath::End(TopEndGroupPath::Home(HomeGroupKey::Area(
+                AreaPlacement::Named { area_id, .. },
+            )))) => area_id.clone().into(),
+            GroupPath::Top(TopGroupPath::End(TopEndGroupPath::Home(HomeGroupKey::Area(
+                AreaPlacement::Unplaced,
+            )))) => "unplaced".into(),
+            GroupPath::Top(TopGroupPath::End(TopEndGroupPath::Media(MediaGroupKey::Player(
+                player,
+            )))) => player.player_name.clone().into(),
+            GroupPath::Top(TopGroupPath::End(TopEndGroupPath::Gaming(
+                GamingGroupKey::Controller(controller),
+            ))) => controller.clone().into(),
+            GroupPath::Top(TopGroupPath::End(TopEndGroupPath::Gaming(
+                GamingGroupKey::ControllerDiscovery,
+            ))) => "controller_discovery".into(),
+            GroupPath::Top(TopGroupPath::End(TopEndGroupPath::Gaming(
+                GamingGroupKey::SteamGame(game),
+            ))) => game.number.to_string().into(),
+            GroupPath::Top(TopGroupPath::End(TopEndGroupPath::Gaming(
+                GamingGroupKey::SteamCollection(collection),
+            ))) => collection.to_string().into(),
+            GroupPath::Bottom(BottomGroupPath::End(BottomEndGroupPath::Session(
+                SessionGroupKey::IdlePause,
+            ))) => "chain".into(),
+            GroupPath::Top(TopGroupPath::End(TopEndGroupPath::SessionPower(group))) => {
+                group.title().into()
             }
-            GroupPath::Storage(StorageGroupKey::Drive(disk)) => disk.name.clone().into(),
-            GroupPath::Storage(StorageGroupKey::PortableDevice(device)) => device.clone().into(),
-            GroupPath::Network(NetworkGroupKey::WifiAdapter(adapter)) => adapter.clone().into(),
-            GroupPath::Network(NetworkGroupKey::MobileModem(modem)) => modem.clone().into(),
-            GroupPath::Network(NetworkGroupKey::EthernetPort(port)) => port.clone().into(),
-            GroupPath::Network(NetworkGroupKey::BluetoothAdapter(adapter)) => {
-                adapter.clone().into()
+            GroupPath::Bottom(BottomGroupPath::Start(BottomStartGroupPath::Applications(
+                group,
+            ))) => group.stored_name().into(),
+            GroupPath::Bottom(BottomGroupPath::Start(
+                BottomStartGroupPath::FrequentApplications,
+            )) => "frequent".into(),
+            GroupPath::Top(
+                TopGroupPath::Start(
+                    TopStartGroupPath::Hardware(
+                        HardwareGroupKey::Power
+                        | HardwareGroupKey::Compute
+                        | HardwareGroupKey::MemoryBoard,
+                    )
+                    | TopStartGroupPath::Storage(
+                        StorageGroupKey::FilesystemDiscovery | StorageGroupKey::DriveDiscovery,
+                    )
+                    | TopStartGroupPath::Network(
+                        NetworkGroupKey::Reachability
+                        | NetworkGroupKey::Tailnet
+                        | NetworkGroupKey::VpnTunnels,
+                    ),
+                )
+                | TopGroupPath::End(
+                    TopEndGroupPath::Home(HomeGroupKey::Server)
+                    | TopEndGroupPath::Media(
+                        MediaGroupKey::Audio
+                        | MediaGroupKey::Capture
+                        | MediaGroupKey::VoiceDictation,
+                    )
+                    | TopEndGroupPath::Display(_)
+                    | TopEndGroupPath::Gaming(
+                        GamingGroupKey::SteamDownloads
+                        | GamingGroupKey::SteamTools
+                        | GamingGroupKey::FilteredCollections,
+                    ),
+                )
+                | TopGroupPath::Center(TopCenterGroupPath::Agenda(_)),
+            )
+            | GroupPath::Bottom(
+                BottomGroupPath::End(
+                    BottomEndGroupPath::Services(_)
+                    | BottomEndGroupPath::Virtualization(_)
+                    | BottomEndGroupPath::Session(
+                        SessionGroupKey::Clipboard
+                        | SessionGroupKey::LoginSession
+                        | SessionGroupKey::Tray,
+                    ),
+                )
+                | BottomGroupPath::Start(BottomStartGroupPath::Settings(_)),
+            ) => {
+                return IndicatorGroupInstance::Sole;
             }
-            GroupPath::Home(HomeGroupKey::Area(AreaPlacement::Named { area_id, .. })) => {
-                area_id.clone().into()
-            }
-            GroupPath::Home(HomeGroupKey::Area(AreaPlacement::Unplaced)) => "unplaced".into(),
-            GroupPath::Media(MediaGroupKey::Player(player)) => player.player_name.clone().into(),
-            GroupPath::Gaming(GamingGroupKey::Controller(controller)) => controller.clone().into(),
-            GroupPath::Gaming(GamingGroupKey::ControllerDiscovery) => "controller_discovery".into(),
-            GroupPath::Gaming(GamingGroupKey::SteamGame(game)) => game.number.to_string().into(),
-            GroupPath::Gaming(GamingGroupKey::SteamCollection(collection)) => {
-                collection.to_string().into()
-            }
-            GroupPath::Session(SessionGroupKey::IdlePause) => "chain".into(),
-            GroupPath::SessionPower(group) => group.title().into(),
-            GroupPath::Applications(group) => group.stored_name().into(),
-            GroupPath::FrequentApplications => "frequent".into(),
-            GroupPath::Hardware(
-                HardwareGroupKey::Power | HardwareGroupKey::Compute | HardwareGroupKey::MemoryBoard,
-            )
-            | GroupPath::Storage(
-                StorageGroupKey::FilesystemDiscovery | StorageGroupKey::DriveDiscovery,
-            )
-            | GroupPath::Network(
-                NetworkGroupKey::Reachability
-                | NetworkGroupKey::Tailnet
-                | NetworkGroupKey::VpnTunnels,
-            )
-            | GroupPath::Services(_)
-            | GroupPath::Virtualization(_)
-            | GroupPath::Home(HomeGroupKey::Server)
-            | GroupPath::Media(
-                MediaGroupKey::Audio | MediaGroupKey::Capture | MediaGroupKey::VoiceDictation,
-            )
-            | GroupPath::Display(_)
-            | GroupPath::Gaming(
-                GamingGroupKey::SteamDownloads
-                | GamingGroupKey::SteamTools
-                | GamingGroupKey::FilteredCollections,
-            )
-            | GroupPath::Session(
-                SessionGroupKey::Clipboard | SessionGroupKey::LoginSession | SessionGroupKey::Tray,
-            )
-            | GroupPath::Agenda(_)
-            | GroupPath::Settings(_) => return IndicatorGroupInstance::Sole,
         };
         IndicatorGroupInstance::Durable(durable)
     }

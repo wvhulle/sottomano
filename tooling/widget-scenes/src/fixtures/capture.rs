@@ -1,12 +1,13 @@
 use std::time::Duration;
 
-use sottomano_panel_nodes::group_menus::group_menu_state::GroupMenuTopic;
 use sottomano_pipewire_session::{
     GlobalId, ObjectSerial,
     fixture_changes::{FixtureCapture, FixtureCaptureSource, running_capture},
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock, indicator_group_key::IndicatorGroupFamily,
+    background_runtime::clock::Clock,
+    indicator_group_key::IndicatorGroupFamily,
+    menu_handles::{menu_paths::MenuPath, zone_menu_keys::TopEndMenuKey},
 };
 use sottomano_system_ids::ProcessId;
 use sottomano_toml_config::{Config, screen_edges::Position};
@@ -21,7 +22,7 @@ pub fn seed(clock: Clock) -> MenuSeed {
     let call_started = clock.wall - Duration::from_mins(14);
     let share_started = clock.wall - Duration::from_mins(3);
     MenuSeed {
-        topic: GroupMenuTopic::Media,
+        topic: MenuPath::from(TopEndMenuKey::Media),
         position: Position::Top,
         families: vec![IndicatorGroupFamily::Capture],
         messages: microphone_device()

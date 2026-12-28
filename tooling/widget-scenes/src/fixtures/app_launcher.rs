@@ -14,14 +14,12 @@ use sottomano_panel_menus::{
 };
 use sottomano_panel_nodes::{
     group_indicators::node_tree::{NodeStateChange, NodeStateMessage, NodeTarget},
-    group_menus::{
-        group_menu_presentation::MenuBehaviour,
-        group_menu_state::{GroupMenuMessage, GroupMenuTopic},
-    },
+    group_menus::{group_menu_presentation::MenuBehaviour, group_menu_state::GroupMenuMessage},
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     indicator_group_key::IndicatorGroupFamily,
+    menu_handles::{menu_paths::MenuPath, zone_menu_keys::BottomStartMenuKey},
     node_paths::{IndicatorPath, PlacedChild},
     notification_toasts::toast_preferences::ToastArrangement,
 };
@@ -265,7 +263,7 @@ fn long_utility_app(app_id: &str) -> LaunchableApp {
 pub fn scrolled_item_list() -> Vec<ShowcaseMessage> {
     vec![ShowcaseMessage::Interaction(ShowcaseInteraction::Group(
         IndicatorGroupInteraction::GroupMenus(GroupMenuMessage::Menu {
-            menu: GroupMenuTopic::Applications,
+            menu: MenuPath::from(BottomStartMenuKey::Applications),
             action: NestedMenuAction::Scrolled {
                 depth: 1,
                 scrolled_px: SCROLLED_PAST_FIRST_ROWS_PX,
@@ -321,7 +319,7 @@ fn frequent_apps(open_windows: &HashMap<String, OpenAppWindows>) -> Vec<Frequent
 
 pub fn group(config: &Config, clock: Clock) -> ShowcasedGroup {
     let open_windows = open_windows();
-    let pinned_launcher = IndicatorPath::Applications(PlacedChild {
+    let pinned_launcher = IndicatorPath::from(PlacedChild {
         group: AppCategory::Graphics,
         child: PINNED_APP_ID.to_owned(),
     });
@@ -332,7 +330,7 @@ pub fn group(config: &Config, clock: Clock) -> ShowcasedGroup {
         .collect();
     let mut menus = ShowcasedMenus::seeded(
         MenuSeed {
-            topic: GroupMenuTopic::Applications,
+            topic: MenuPath::from(BottomStartMenuKey::Applications),
             position: Position::Bottom,
             families: vec![IndicatorGroupFamily::AppLaunchers],
             messages: vec![PanelMenusMessage::from(

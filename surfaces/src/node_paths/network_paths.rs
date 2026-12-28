@@ -65,7 +65,7 @@ impl From<PlacedChild<NetworkGroupKey, WifiAdapterIndicatorKey>> for IndicatorPa
         let NetworkGroupKey::WifiAdapter(adapter) = placed.group else {
             unreachable!("these indicators belong to another group")
         };
-        IndicatorPath::Network(NetworkIndicatorPath::WifiAdapter(adapter, placed.child))
+        IndicatorPath::from(NetworkIndicatorPath::WifiAdapter(adapter, placed.child))
     }
 }
 
@@ -74,7 +74,7 @@ impl From<PlacedChild<NetworkGroupKey, MobileModemIndicatorKey>> for IndicatorPa
         let NetworkGroupKey::MobileModem(modem) = placed.group else {
             unreachable!("these indicators belong to another group")
         };
-        IndicatorPath::Network(NetworkIndicatorPath::MobileModem(modem, placed.child))
+        IndicatorPath::from(NetworkIndicatorPath::MobileModem(modem, placed.child))
     }
 }
 
@@ -83,7 +83,7 @@ impl From<PlacedChild<NetworkGroupKey, EthernetPortIndicatorKey>> for IndicatorP
         let NetworkGroupKey::EthernetPort(port) = placed.group else {
             unreachable!("these indicators belong to another group")
         };
-        IndicatorPath::Network(NetworkIndicatorPath::EthernetPort(port, placed.child))
+        IndicatorPath::from(NetworkIndicatorPath::EthernetPort(port, placed.child))
     }
 }
 
@@ -92,7 +92,7 @@ impl From<PlacedChild<NetworkGroupKey, BluetoothAdapterIndicatorKey>> for Indica
         let NetworkGroupKey::BluetoothAdapter(adapter) = placed.group else {
             unreachable!("these indicators belong to another group")
         };
-        IndicatorPath::Network(NetworkIndicatorPath::BluetoothAdapter(
+        IndicatorPath::from(NetworkIndicatorPath::BluetoothAdapter(
             adapter,
             placed.child,
         ))
@@ -101,18 +101,18 @@ impl From<PlacedChild<NetworkGroupKey, BluetoothAdapterIndicatorKey>> for Indica
 
 impl From<PlacedChild<NetworkGroupKey, ReachabilityIndicatorKey>> for IndicatorPath {
     fn from(placed: PlacedChild<NetworkGroupKey, ReachabilityIndicatorKey>) -> Self {
-        IndicatorPath::Network(NetworkIndicatorPath::Reachability(placed.child))
+        IndicatorPath::from(NetworkIndicatorPath::Reachability(placed.child))
     }
 }
 
 impl From<PlacedChild<NetworkGroupKey, TailnetIndicatorKey>> for IndicatorPath {
     fn from(placed: PlacedChild<NetworkGroupKey, TailnetIndicatorKey>) -> Self {
-        IndicatorPath::Network(NetworkIndicatorPath::Tailnet(placed.child))
+        IndicatorPath::from(NetworkIndicatorPath::Tailnet(placed.child))
     }
 }
 
 impl From<PlacedChild<NetworkGroupKey, VpnTunnelIndicatorKey>> for IndicatorPath {
     fn from(placed: PlacedChild<NetworkGroupKey, VpnTunnelIndicatorKey>) -> Self {
-        IndicatorPath::Network(NetworkIndicatorPath::VpnTunnels(placed.child))
+        IndicatorPath::from(NetworkIndicatorPath::VpnTunnels(placed.child))
     }
 }

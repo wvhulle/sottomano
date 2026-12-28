@@ -16,7 +16,7 @@ use sottomano_panel_nodes::{
     group_indicators::node_tree::{CardOffer, MenuFocus, NodeTarget},
     group_menus::{
         cascading_layout::popup_growth::growth_away_from,
-        group_menu_state::{GroupMenuMessage, GroupMenuTopic, MenuTopicPresence},
+        group_menu_state::{GroupMenuMessage, MenuTopicPresence},
         group_menu_view::InspectionCard,
         menu_rows::menu_row::{MenuAppearance, configured_nested_menu, group_cascade_menu},
     },
@@ -27,13 +27,21 @@ use sottomano_surfaces::{
         hover_card_surfaces::CascadingMenu,
     },
     icon_catalog::window_icons::WindowAssets,
-    menu_handles::node_key::NodeKey,
-    node_paths::{IndicatorPath, session_paths::SessionIndicatorPath},
+    menu_handles::{
+        menu_paths::{BottomMenuPath, MenuPath, TopMenuPath},
+        node_key::NodeKey,
+        zone_menu_keys::{BottomEndMenuKey, TopStartMenuKey},
+    },
+    node_paths::{
+        IndicatorPath,
+        indicator_paths::{BottomEndIndicatorPath, BottomIndicatorPath},
+        session_paths::SessionIndicatorPath,
+    },
 };
 
 use crate::{desktop_shell::DesktopShell, shell_message::ShellInteraction};
 
-fn menu_action(menu: GroupMenuTopic) -> impl Fn(NestedMenuAction<NodeKey>) -> GroupEvent {
+fn menu_action(menu: MenuPath) -> impl Fn(NestedMenuAction<NodeKey>) -> GroupEvent {
     move |action| {
         GroupEvent::Interaction(IndicatorGroupInteraction::GroupMenus(
             GroupMenuMessage::Menu { menu, action },
@@ -93,7 +101,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
         CascadeOrientation::toward_room(anchor, growth_away_from(placement.position), output_width)
     }
 
-    pub(crate) fn open_group_menu(&self) -> Option<GroupMenuTopic> {
+    pub(crate) fn open_group_menu(&self) -> Option<MenuPath> {
         match self.hover_card.menu.target() {
             Some(HoverTarget::Node(NodeKey::Menu(topic))) => Some(*topic),
             _ => None,
@@ -106,7 +114,9 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             _ => self
                 .panel_contents
                 .group_menus
-                .topic_presence(GroupMenuTopic::WindowMenuBar),
+                .topic_presence(MenuPath::Top(TopMenuPath::Start(
+                    TopStartMenuKey::WindowMenuBar,
+                ))),
         }
     }
 
@@ -132,12 +142,12 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                         .submenu_entries(open_submenu, config, icon_catalog)
                 },
                 BesideRow::Nothing,
-                GroupMenuTopic::WindowMenuBar,
+                MenuPath::Top(TopMenuPath::Start(TopStartMenuKey::WindowMenuBar)),
             ),
             HoverTarget::Node(NodeKey::Menu(topic)) => self.group_menu_surfaces(*topic),
-            HoverTarget::Node(NodeKey::Row(IndicatorPath::Session(
-                SessionIndicatorPath::Tray(item_key),
-            ))) => {
+            HoverTarget::Node(NodeKey::Row(IndicatorPath::Bottom(BottomIndicatorPath::End(
+                BottomEndIndicatorPath::Session(SessionIndicatorPath::Tray(item_key)),
+            )))) => {
                 let tray_group = &contents.panel_menus.shared_state.tray;
                 self.cascading_menu(
                     tray_group
@@ -153,7 +163,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                             .collect()
                     },
                     BesideRow::Nothing,
-                    GroupMenuTopic::Session,
+                    MenuPath::Bottom(BottomMenuPath::End(BottomEndMenuKey::Session)),
                 )
             }
             _ => None,
@@ -165,7 +175,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
         entries: Vec<MenuEntry<'view, NodeKey, GroupEvent>>,
         submenu_entries: impl FnMut(&NodeKey) -> Vec<MenuEntry<'view, NodeKey, GroupEvent>>,
         side_card: BesideRow<'view, GroupEvent>,
-        menu: GroupMenuTopic,
+        menu: MenuPath,
     ) -> Option<NestedMenuSurfaces<'view, ShellInteraction>> {
         configured_nested_menu(
             entries,
@@ -233,43 +243,38 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
 
     fn group_menu_surfaces(
         &self,
-        topic: GroupMenuTopic,
+        topic: MenuPath,
     ) -> Option<NestedMenuSurfaces<'_, ShellInteraction>> {
         let contents = &self.panel_contents;
         let config = &self.config;
         let icon_catalog = &self.icon_catalog;
         let layout = MenuRowLayout::in_panel(IconColumn::Reserved);
         match topic {
-            GroupMenuTopic::WindowMenuBar => self.cascading_menu(
-                contents
-                    .panel_menus
-                    .shared_state
-                    .window_menu_bar
-                    .menu_entries(config),
-                |open_submenu| {
+            MenuPath::Top(TopMenuPath::Start(TopStartMenuKey::WindowMenuBar)) => self
+                .cascading_menu(
                     contents
                         .panel_menus
                         .shared_state
                         .window_menu_bar
-                        .submenu_entries(open_submenu, config, icon_catalog)
-                },
-                BesideRow::Nothing,
-                topic,
-            ),
-            GroupMenuTopic::Applications
-            | GroupMenuTopic::Hardware
-            | GroupMenuTopic::Storage
-            | GroupMenuTopic::Network
-            | GroupMenuTopic::Agenda
-            | GroupMenuTopic::Media
-            | GroupMenuTopic::Display
-            | GroupMenuTopic::Virtualization
-            | GroupMenuTopic::Services
-            | GroupMenuTopic::Session
-            | GroupMenuTopic::Settings
-            | GroupMenuTopic::Gaming
-            | GroupMenuTopic::Home
-            | GroupMenuTopic::SessionPower => group_cascade_menu(
+                        .menu_entries(config),
+                    |open_submenu| {
+                        contents
+                            .panel_menus
+                            .shared_state
+                            .window_menu_bar
+                            .submenu_entries(open_submenu, config, icon_catalog)
+                    },
+                    BesideRow::Nothing,
+                    topic,
+                ),
+            MenuPath::Top(
+                TopMenuPath::Start(
+                    TopStartMenuKey::Hardware | TopStartMenuKey::Storage | TopStartMenuKey::Network,
+                )
+                | TopMenuPath::Center(_)
+                | TopMenuPath::End(_),
+            )
+            | MenuPath::Bottom(_) => group_cascade_menu(
                 self.topic_cascade_groups(
                     topic,
                     layout,

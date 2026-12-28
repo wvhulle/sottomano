@@ -10,9 +10,10 @@ use sottomano_bottom_end_zone::{
 use sottomano_panel_menus::{
     panel_bars::bottom_bar::BottomBarMessage, panel_menus::menu_routing::PanelMenusMessage,
 };
-use sottomano_panel_nodes::group_menus::group_menu_state::GroupMenuTopic;
 use sottomano_surfaces::{
-    background_runtime::clock::Clock, indicator_group_key::IndicatorGroupFamily,
+    background_runtime::clock::Clock,
+    indicator_group_key::IndicatorGroupFamily,
+    menu_handles::{menu_paths::MenuPath, zone_menu_keys::BottomEndMenuKey},
 };
 use sottomano_system_ids::ProcessId;
 use sottomano_system_readings::login_session_presence::{
@@ -30,7 +31,7 @@ use crate::showcased_group::{MenuSeed, ShowcasedGroup};
 #[must_use]
 pub fn seed(_clock: Clock) -> MenuSeed {
     MenuSeed {
-        topic: GroupMenuTopic::Session,
+        topic: MenuPath::from(BottomEndMenuKey::Session),
         position: Position::Bottom,
         families: vec![IndicatorGroupFamily::IdleTimeouts],
         messages: [

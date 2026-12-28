@@ -9,7 +9,9 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
 };
 use sottomano_surfaces::{
     hover_cards::latest_source_value::LatestSourceValue,
-    menu_handles::{group_menu_topic::GroupMenuTopic, menu_group_keys::StorageGroupKey},
+    menu_handles::{
+        menu_group_keys::StorageGroupKey, menu_labels::MenuLabel, zone_menu_keys::TopStartMenuKey,
+    },
 };
 use sottomano_system_readings::{
     disk_storage::block_filesystem_mounts::BlockFilesystemDiscoverySource,
@@ -77,7 +79,7 @@ impl Index<StorageGroupKey> for StorageMenu {
 
 impl Display for StorageMenu {
     fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
-        formatter.write_str(GroupMenuTopic::Storage.title())
+        formatter.write_str(MenuLabel::from(TopStartMenuKey::Storage).title)
     }
 }
 

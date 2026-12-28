@@ -9,13 +9,16 @@ use sottomano_system_readings::{
     login_session_presence::session_power_actions::{ActionFamily, SessionAction},
 };
 
+pub use self::indicator_paths::IndicatorPath;
 use self::{
-    agenda_paths::AgendaIndicatorPath, display_paths::DisplayIndicatorPath,
-    gaming_paths::GamingIndicatorPath, hardware_paths::HardwareIndicatorPath,
-    home_paths::HomeIndicatorPath, media_paths::MediaIndicatorPath,
-    network_paths::NetworkIndicatorPath, services_paths::ServicesIndicatorPath,
-    session_paths::SessionIndicatorPath, settings_paths::SettingsIndicatorPath,
-    storage_paths::StorageIndicatorPath, virtualization_paths::VirtualizationIndicatorPath,
+    group_paths::{
+        BottomEndGroupPath, BottomGroupPath, BottomStartGroupPath, TopCenterGroupPath,
+        TopEndGroupPath, TopGroupPath, TopStartGroupPath,
+    },
+    indicator_paths::{
+        BottomEndIndicatorPath, BottomIndicatorPath, BottomStartIndicatorPath,
+        TopCenterIndicatorPath, TopEndIndicatorPath, TopIndicatorPath, TopStartIndicatorPath,
+    },
 };
 use crate::{indicator_keys::child_identity::ChildIdentity, node_paths::group_paths::GroupPath};
 
@@ -26,6 +29,7 @@ pub mod group_identities;
 pub mod group_paths;
 pub mod hardware_paths;
 pub mod home_paths;
+pub mod indicator_paths;
 pub mod media_paths;
 pub mod network_paths;
 pub mod services_paths;
@@ -40,41 +44,63 @@ pub struct PlacedChild<GroupKey, ChildKey> {
     pub child: ChildKey,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum IndicatorPath {
-    Hardware(HardwareIndicatorPath),
-    Storage(StorageIndicatorPath),
-    Network(NetworkIndicatorPath),
-    Services(ServicesIndicatorPath),
-    Virtualization(VirtualizationIndicatorPath),
-    Home(HomeIndicatorPath),
-    Media(MediaIndicatorPath),
-    Display(DisplayIndicatorPath),
-    Gaming(GamingIndicatorPath),
-    Session(SessionIndicatorPath),
-    Agenda(AgendaIndicatorPath),
-    Settings(SettingsIndicatorPath),
-    SessionPower(PlacedChild<ActionFamily, SessionAction>),
-    Applications(PlacedChild<AppCategory, String>),
-}
-
 impl From<&IndicatorPath> for GroupPath {
     fn from(path: &IndicatorPath) -> Self {
         match path {
-            IndicatorPath::Hardware(path) => GroupPath::Hardware(path.into()),
-            IndicatorPath::Storage(path) => GroupPath::Storage(path.into()),
-            IndicatorPath::Network(path) => GroupPath::Network(path.into()),
-            IndicatorPath::Services(path) => GroupPath::Services(path.into()),
-            IndicatorPath::Virtualization(path) => GroupPath::Virtualization(path.into()),
-            IndicatorPath::Home(path) => GroupPath::Home(path.into()),
-            IndicatorPath::Media(path) => GroupPath::Media(path.into()),
-            IndicatorPath::Display(path) => GroupPath::Display(path.into()),
-            IndicatorPath::Gaming(path) => GroupPath::Gaming(path.into()),
-            IndicatorPath::Session(path) => GroupPath::Session(path.into()),
-            IndicatorPath::Agenda(path) => GroupPath::Agenda(path.into()),
-            IndicatorPath::Settings(path) => GroupPath::Settings(path.into()),
-            IndicatorPath::SessionPower(path) => GroupPath::SessionPower(path.group),
-            IndicatorPath::Applications(path) => GroupPath::Applications(path.group),
+            IndicatorPath::Top(TopIndicatorPath::Start(TopStartIndicatorPath::Hardware(path))) => {
+                GroupPath::Top(TopGroupPath::Start(TopStartGroupPath::Hardware(
+                    path.into(),
+                )))
+            }
+            IndicatorPath::Top(TopIndicatorPath::Start(TopStartIndicatorPath::Storage(path))) => {
+                GroupPath::Top(TopGroupPath::Start(TopStartGroupPath::Storage(path.into())))
+            }
+            IndicatorPath::Top(TopIndicatorPath::Start(TopStartIndicatorPath::Network(path))) => {
+                GroupPath::Top(TopGroupPath::Start(TopStartGroupPath::Network(path.into())))
+            }
+            IndicatorPath::Bottom(BottomIndicatorPath::End(BottomEndIndicatorPath::Services(
+                path,
+            ))) => GroupPath::Bottom(BottomGroupPath::End(BottomEndGroupPath::Services(
+                path.into(),
+            ))),
+            IndicatorPath::Bottom(BottomIndicatorPath::End(
+                BottomEndIndicatorPath::Virtualization(path),
+            )) => GroupPath::Bottom(BottomGroupPath::End(BottomEndGroupPath::Virtualization(
+                path.into(),
+            ))),
+            IndicatorPath::Top(TopIndicatorPath::End(TopEndIndicatorPath::Home(path))) => {
+                GroupPath::Top(TopGroupPath::End(TopEndGroupPath::Home(path.into())))
+            }
+            IndicatorPath::Top(TopIndicatorPath::End(TopEndIndicatorPath::Media(path))) => {
+                GroupPath::Top(TopGroupPath::End(TopEndGroupPath::Media(path.into())))
+            }
+            IndicatorPath::Top(TopIndicatorPath::End(TopEndIndicatorPath::Display(path))) => {
+                GroupPath::Top(TopGroupPath::End(TopEndGroupPath::Display(path.into())))
+            }
+            IndicatorPath::Top(TopIndicatorPath::End(TopEndIndicatorPath::Gaming(path))) => {
+                GroupPath::Top(TopGroupPath::End(TopEndGroupPath::Gaming(path.into())))
+            }
+            IndicatorPath::Bottom(BottomIndicatorPath::End(BottomEndIndicatorPath::Session(
+                path,
+            ))) => GroupPath::Bottom(BottomGroupPath::End(BottomEndGroupPath::Session(
+                path.into(),
+            ))),
+            IndicatorPath::Top(TopIndicatorPath::Center(TopCenterIndicatorPath::Agenda(path))) => {
+                GroupPath::Top(TopGroupPath::Center(TopCenterGroupPath::Agenda(
+                    path.into(),
+                )))
+            }
+            IndicatorPath::Bottom(BottomIndicatorPath::Start(
+                BottomStartIndicatorPath::Settings(path),
+            )) => GroupPath::Bottom(BottomGroupPath::Start(BottomStartGroupPath::Settings(
+                path.into(),
+            ))),
+            IndicatorPath::Top(TopIndicatorPath::End(TopEndIndicatorPath::SessionPower(path))) => {
+                path.group.into()
+            }
+            IndicatorPath::Bottom(BottomIndicatorPath::Start(
+                BottomStartIndicatorPath::Applications(path),
+            )) => path.group.into(),
         }
     }
 }
@@ -82,20 +108,48 @@ impl From<&IndicatorPath> for GroupPath {
 impl<'path> From<&'path IndicatorPath> for &'path dyn ChildIdentity {
     fn from(path: &'path IndicatorPath) -> Self {
         match path {
-            IndicatorPath::Hardware(path) => path.into(),
-            IndicatorPath::Storage(path) => path.into(),
-            IndicatorPath::Network(path) => path.into(),
-            IndicatorPath::Services(path) => path.into(),
-            IndicatorPath::Virtualization(path) => path.into(),
-            IndicatorPath::Home(path) => path.into(),
-            IndicatorPath::Media(path) => path.into(),
-            IndicatorPath::Display(path) => path.into(),
-            IndicatorPath::Gaming(path) => path.into(),
-            IndicatorPath::Session(path) => path.into(),
-            IndicatorPath::Agenda(path) => path.into(),
-            IndicatorPath::Settings(path) => path.into(),
-            IndicatorPath::SessionPower(path) => &path.child,
-            IndicatorPath::Applications(path) => &path.child,
+            IndicatorPath::Top(TopIndicatorPath::Start(TopStartIndicatorPath::Hardware(path))) => {
+                path.into()
+            }
+            IndicatorPath::Top(TopIndicatorPath::Start(TopStartIndicatorPath::Storage(path))) => {
+                path.into()
+            }
+            IndicatorPath::Top(TopIndicatorPath::Start(TopStartIndicatorPath::Network(path))) => {
+                path.into()
+            }
+            IndicatorPath::Bottom(BottomIndicatorPath::End(BottomEndIndicatorPath::Services(
+                path,
+            ))) => path.into(),
+            IndicatorPath::Bottom(BottomIndicatorPath::End(
+                BottomEndIndicatorPath::Virtualization(path),
+            )) => path.into(),
+            IndicatorPath::Top(TopIndicatorPath::End(TopEndIndicatorPath::Home(path))) => {
+                path.into()
+            }
+            IndicatorPath::Top(TopIndicatorPath::End(TopEndIndicatorPath::Media(path))) => {
+                path.into()
+            }
+            IndicatorPath::Top(TopIndicatorPath::End(TopEndIndicatorPath::Display(path))) => {
+                path.into()
+            }
+            IndicatorPath::Top(TopIndicatorPath::End(TopEndIndicatorPath::Gaming(path))) => {
+                path.into()
+            }
+            IndicatorPath::Bottom(BottomIndicatorPath::End(BottomEndIndicatorPath::Session(
+                path,
+            ))) => path.into(),
+            IndicatorPath::Top(TopIndicatorPath::Center(TopCenterIndicatorPath::Agenda(path))) => {
+                path.into()
+            }
+            IndicatorPath::Bottom(BottomIndicatorPath::Start(
+                BottomStartIndicatorPath::Settings(path),
+            )) => path.into(),
+            IndicatorPath::Top(TopIndicatorPath::End(TopEndIndicatorPath::SessionPower(path))) => {
+                &path.child
+            }
+            IndicatorPath::Bottom(BottomIndicatorPath::Start(
+                BottomStartIndicatorPath::Applications(path),
+            )) => &path.child,
         }
     }
 }
@@ -129,12 +183,16 @@ impl Display for IndicatorPath {
 
 impl From<PlacedChild<ActionFamily, SessionAction>> for IndicatorPath {
     fn from(placed: PlacedChild<ActionFamily, SessionAction>) -> Self {
-        IndicatorPath::SessionPower(placed)
+        IndicatorPath::Top(TopIndicatorPath::End(TopEndIndicatorPath::SessionPower(
+            placed,
+        )))
     }
 }
 
 impl From<PlacedChild<AppCategory, String>> for IndicatorPath {
     fn from(placed: PlacedChild<AppCategory, String>) -> Self {
-        IndicatorPath::Applications(placed)
+        IndicatorPath::Bottom(BottomIndicatorPath::Start(
+            BottomStartIndicatorPath::Applications(placed),
+        ))
     }
 }

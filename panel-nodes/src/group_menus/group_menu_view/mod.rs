@@ -22,17 +22,17 @@ use sottomano_surfaces::{
         menu_key_hints::HintLetters,
     },
     icon_catalog::{icon_handle::IconHandle, window_icons::WindowAssets},
-    menu_handles::node_key::NodeKey,
+    menu_handles::{menu_labels::MenuLabel, menu_paths::MenuPath, node_key::NodeKey},
     shell_theme::{
         engaged_looks::status_glyph, status_look::StatusLook, themed_text::hint_letter_text,
     },
 };
 use sottomano_toml_config::{Config, menus::MenuHintTrigger};
 
-use crate::group_menus::group_menu_state::{GroupMenuTopic, NodeStates};
+use crate::group_menus::group_menu_state::NodeStates;
 
 pub struct TopicMenuNode<'model> {
-    pub topic: GroupMenuTopic,
+    pub topic: MenuPath,
     pub group_menus: &'model NodeStates,
     pub config: &'model Config,
     pub assets: WindowAssets<'model>,
@@ -97,7 +97,7 @@ impl<'model> TopicMenuNode<'model> {
     }
 
     fn toggle_description(&self) -> String {
-        let topic_name = self.topic.title().to_lowercase();
+        let topic_name = MenuLabel::from(self.topic).title.to_lowercase();
         match self.handle_expansion {
             ExpansionState::Collapsed => format!("open the {topic_name} menu"),
             ExpansionState::Expanded => format!("close the {topic_name} menu"),
@@ -119,7 +119,7 @@ impl<'model> TopicMenuNode<'model> {
         let icon_size = self.config.theme.font.icon_size_px;
         let handle_icon = match &self.handle_look.icon {
             MenuHandleIcon::TopicGlyph => status_glyph(
-                IconGlyph::from(self.topic.glyph()),
+                IconGlyph::from(MenuLabel::from(self.topic).glyph),
                 StatusLook::default().engaged_as(match self.handle_expansion {
                     ExpansionState::Expanded => Engagement::Engaged,
                     ExpansionState::Collapsed => Engagement::AtRest,
@@ -146,7 +146,7 @@ impl<'model> TopicMenuNode<'model> {
         let content_size_px = diameter_px * CORNER_BADGE_CONTENT_SCALE;
         let badge_content = match self.hint_letters {
             HintLetters::Shown => {
-                hint_letter_text(self.topic.hint_letter(), content_size_px).into()
+                hint_letter_text(MenuLabel::from(self.topic).hint_letter, content_size_px).into()
             }
             HintLetters::Hidden => match &self.handle_look.badge {
                 MenuHandleBadge::Badged(badge_glyph) => {
@@ -173,9 +173,14 @@ impl<'model> TopicMenuNode<'model> {
         HoverCard {
             keybinds: vec![KeyChordAction {
                 chord: match self.config.menus.hint_trigger {
-                    MenuHintTrigger::Hold => format!("Super+Ctrl+{}", self.topic.hint_letter()),
+                    MenuHintTrigger::Hold => {
+                        format!("Super+Ctrl+{}", MenuLabel::from(self.topic).hint_letter)
+                    }
                     MenuHintTrigger::Tap => {
-                        format!("Super+Ctrl, then {}", self.topic.hint_letter())
+                        format!(
+                            "Super+Ctrl, then {}",
+                            MenuLabel::from(self.topic).hint_letter
+                        )
                     }
                 },
                 does: Cow::Owned(self.toggle_description()),

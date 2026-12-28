@@ -13,8 +13,10 @@ use sottomano_panel_menus::{
 };
 use sottomano_panel_nodes::group_indicators::node_tree::{ChildEvent, KeyedChildEvent};
 use sottomano_surfaces::{
-    background_runtime::clock::Clock, indicator_group_key::IndicatorGroupFamily,
-    menu_handles::menu_group_keys::GamingGroupKey, node_paths::group_paths::GroupPath,
+    background_runtime::clock::Clock,
+    indicator_group_key::IndicatorGroupFamily,
+    menu_handles::menu_group_keys::GamingGroupKey,
+    node_paths::group_paths::{GroupPath, TopEndGroupPath, TopGroupPath},
 };
 use sottomano_top_start_zone::{
     TopStartMessage,
@@ -142,7 +144,9 @@ pub fn hover_fetch_replies(hovered_group: &GroupPath) -> Vec<ShowcaseMessage> {
         IndicatorGroupFamily::Tailnet => tailnet::on_hover(),
         IndicatorGroupFamily::VpnTunnels => vpn_tunnels::on_hover(),
         IndicatorGroupFamily::SteamGame => match hovered_group {
-            GroupPath::Gaming(GamingGroupKey::SteamGame(game)) => steam_client::on_hover(*game),
+            GroupPath::Top(TopGroupPath::End(TopEndGroupPath::Gaming(
+                GamingGroupKey::SteamGame(game),
+            ))) => steam_client::on_hover(*game),
             _ => Vec::new(),
         },
         IndicatorGroupFamily::LoginSession => login_session::on_hover(),

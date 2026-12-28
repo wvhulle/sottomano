@@ -4,16 +4,15 @@ use bytesize::ByteSize;
 use sottomano_panel_menus::{
     panel_bars::top_bar::TopBarMessage, panel_menus::menu_routing::PanelMenusMessage,
 };
-use sottomano_panel_nodes::{
-    group_indicators::{
-        node_tree::{ChildEvent, KeyedChildEvent},
-        toggle_control::SwitchPosition,
-    },
-    group_menus::group_menu_state::GroupMenuTopic,
+use sottomano_panel_nodes::group_indicators::{
+    node_tree::{ChildEvent, KeyedChildEvent},
+    toggle_control::SwitchPosition,
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock, indicator_group_key::IndicatorGroupFamily,
+    background_runtime::clock::Clock,
+    indicator_group_key::IndicatorGroupFamily,
     indicator_keys::vpn_tunnel_indicators::VpnTunnelIndicatorKey,
+    menu_handles::{menu_paths::MenuPath, zone_menu_keys::TopStartMenuKey},
 };
 use sottomano_system_readings::network_connectivity::wireguard_tunnels::{
     self, PeerEndpoint, PeerStatistics, PeerTraffic, StatisticsAccess, Tunnel, TunnelActivity,
@@ -43,7 +42,7 @@ fn network_message(message: VpnTunnelsMessage) -> PanelMenusMessage {
 #[must_use]
 pub fn seed(_clock: Clock) -> MenuSeed {
     MenuSeed {
-        topic: GroupMenuTopic::Network,
+        topic: MenuPath::from(TopStartMenuKey::Network),
         position: Position::Top,
         families: vec![IndicatorGroupFamily::VpnTunnels],
         messages: vec![network_message(tunnels_delivered(
