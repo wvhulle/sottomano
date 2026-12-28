@@ -62,8 +62,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             )) => {
                 self.panel_contents
                     .panel_menus
-                    .top_end
-                    .media
+                    .shared_state
                     .audio_session
                     .toggle_window_mute(pid);
                 Task::none()

@@ -1,3 +1,4 @@
+use sottomano_surfaces::background_runtime::clock::Clock;
 pub mod gamepad_group;
 pub mod menu_routing;
 pub mod steam_collections_group;
@@ -52,7 +53,6 @@ pub struct GamingReadings {
 }
 
 pub struct GamingMenu {
-    pub readings: GamingReadings,
     pub session_bus: BusLink<SessionBus>,
     pub system_bus: BusLink<SystemBus>,
     pub stored: RestoredStates,
@@ -83,7 +83,6 @@ impl Default for GamingMenu {
             ),
         ];
         Self {
-            readings: GamingReadings::default(),
             session_bus: BusLink::default(),
             system_bus: BusLink::default(),
             stored: RestoredStates::default(),
@@ -92,17 +91,44 @@ impl Default for GamingMenu {
     }
 }
 
-impl GamingMenu {
+impl GamingReadings {
     #[must_use]
     pub fn icon_requests(&self) -> Vec<IconRequest> {
-        self.readings
-            .running_games
+        self.running_games
             .get()
             .into_iter()
             .flat_map(|running| running.games.iter())
             .map(|running_game| steam_game_icon_request(running_game.app_id))
-            .chain(collection_icon_requests(&self.readings))
+            .chain(collection_icon_requests(self))
             .collect()
+    }
+
+    pub fn receive(&mut self, message: &GamingMenuMessage, clock: Clock) {
+        match message {
+            GamingMenuMessage::SteerProperty(reading) => {
+                self.gamepad_state.receive_property(reading.clone(), clock);
+            }
+            GamingMenuMessage::ContentActivity(delivery) => {
+                self.content_activity.receive(delivery.clone(), clock);
+            }
+            GamingMenuMessage::RunningGames(delivery) => {
+                self.running_games.receive(delivery.clone(), clock);
+            }
+            GamingMenuMessage::LibraryUsage(delivery) => {
+                self.library_usage.receive(delivery.clone(), clock);
+            }
+            GamingMenuMessage::Collections(delivery) => {
+                self.collections.receive(delivery.clone(), clock);
+            }
+            GamingMenuMessage::Controller(..)
+            | GamingMenuMessage::ControllerDiscovery(_)
+            | GamingMenuMessage::SteamDownloads(_)
+            | GamingMenuMessage::SteamGame(..)
+            | GamingMenuMessage::SteamTools(_)
+            | GamingMenuMessage::SteamCollection(..)
+            | GamingMenuMessage::FilteredCollections(_)
+            | GamingMenuMessage::Shared(_) => {}
+        }
     }
 }
 

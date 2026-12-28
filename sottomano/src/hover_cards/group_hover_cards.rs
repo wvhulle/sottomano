@@ -54,11 +54,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
     fn window_press_actions(&self, window: WindowId) -> Vec<PressAction> {
         self.panel_contents.output_windows.window_press_actions(
             &self.window_snapshot,
-            self.panel_contents
-                .panel_menus
-                .top_end
-                .media
-                .window_sounds(),
+            self.panel_contents.panel_menus.shared_state.window_sounds(),
             window,
             &self.config,
         )

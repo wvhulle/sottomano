@@ -221,11 +221,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                 .drag_ghost(
                     snapshot,
                     self.window_assets(),
-                    self.panel_contents
-                        .panel_menus
-                        .top_end
-                        .media
-                        .window_sounds(),
+                    self.panel_contents.panel_menus.shared_state.window_sounds(),
                     window,
                     slot_context,
                 )?

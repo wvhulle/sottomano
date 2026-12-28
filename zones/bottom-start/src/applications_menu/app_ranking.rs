@@ -50,11 +50,11 @@ pub struct AppLaunchUsage {
 }
 
 pub(super) fn apps_in_order<'apps>(
-    apps: &'apps [LaunchableApp],
+    apps: impl Iterator<Item = &'apps LaunchableApp>,
     app_order: CategoryAppOrder,
     most_used_app_ids: &[String],
 ) -> Vec<&'apps LaunchableApp> {
-    let mut ordered_apps: Vec<&LaunchableApp> = apps.iter().collect();
+    let mut ordered_apps: Vec<&LaunchableApp> = apps.collect();
     if app_order == CategoryAppOrder::ByUsage {
         ordered_apps.sort_by_cached_key(|app| {
             Reverse(

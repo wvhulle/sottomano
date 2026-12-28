@@ -78,11 +78,14 @@ fn running_activity(readings: &GamingReadings, app_id: SteamAppId) -> RunningGam
 }
 
 impl GamingMenu {
-    pub(super) fn settle_running_games(&mut self) -> Vec<GamingGroupKey> {
+    pub(super) fn settle_running_games(
+        &mut self,
+        readings: &GamingReadings,
+    ) -> Vec<GamingGroupKey> {
         settle_discovered_groups(
             &mut self.groups,
             |key| matches!(key, GamingGroupKey::SteamGame(_)),
-            game_activities(&self.readings).into_iter().map(|activity| {
+            game_activities(readings).into_iter().map(|activity| {
                 let game = activity.installed_game.installed_app;
                 (GamingGroupKey::SteamGame(game.app_id), move || {
                     let name = NodeName::Named(game.name.clone().into());

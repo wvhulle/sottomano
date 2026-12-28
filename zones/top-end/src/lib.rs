@@ -19,19 +19,23 @@ use sottomano_panel_nodes::{
     menu_update::ShellRequest,
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock, hover_cards::HoverCardMessage,
-    icon_catalog::drawable_icon_catalog::IconCatalog, menu_handles::zone_menu_keys::TopEndMenuKey,
+    background_runtime::clock::Clock,
+    hover_cards::{HoverCardMessage, latest_source_value::LatestSourceValue},
+    icon_catalog::drawable_icon_catalog::IconCatalog,
+    menu_handles::zone_menu_keys::TopEndMenuKey,
 };
-use sottomano_system_readings::desktop_windows_apps::desktop_entries::DesktopEntries;
+use sottomano_system_readings::{
+    desktop_windows_apps::desktop_entries::DesktopEntries, v4l2_camera_holders::CameraHoldersSource,
+};
 use sottomano_toml_config::Config;
 
 use crate::{
     display_menu::{
         DisplayMenu, dark_mode_group::DarkModeReadings, menu_routing::DisplayMenuMessage,
     },
-    gaming_menu::{GamingMenu, menu_routing::GamingMenuMessage},
+    gaming_menu::{GamingMenu, GamingReadings, menu_routing::GamingMenuMessage},
     home_menu::{HomeMenu, menu_routing::HomeMenuMessage},
-    media_menu::{MediaMenu, menu_routing::MediaMenuMessage},
+    media_menu::{MediaMenu, audio_session::AudioSession, menu_routing::MediaMenuMessage},
     session_power_menu::{SessionPowerMenu, menu_routing::SessionPowerMenuMessage},
 };
 
@@ -56,6 +60,9 @@ pub enum TopEndMessage {
 
 #[derive(Clone, Copy)]
 pub struct TopEndParentState<'parent> {
+    pub gaming_readings: &'parent GamingReadings,
+    pub audio_session: &'parent AudioSession,
+    pub camera_holders: &'parent LatestSourceValue<CameraHoldersSource>,
     pub dark_mode: &'parent DarkModeReadings,
     pub idle_chain: ResolvedIdleChain,
     pub desktop_entries: &'parent DesktopEntries,

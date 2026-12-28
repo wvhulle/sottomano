@@ -8,7 +8,9 @@ use sottomano_bottom_end_zone::{
     },
 };
 use sottomano_bottom_start_zone::{
-    BottomStartMessage, settings_menu::shell_settings::ShellSettings,
+    BottomStartMessage,
+    applications_menu::{launch_usage::AppLaunches, menu_routing::ApplicationsMenuMessage},
+    settings_menu::shell_settings::ShellSettings,
 };
 use sottomano_panel_nodes::group_indicators::node_tree::{
     ChildEvent, KeyedChildEvent, NodeAction, NodeStateMessage,
@@ -16,11 +18,12 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
     hover_cards::latest_source_value::LatestSourceValue,
+    window_list::window_sounds::WindowSounds,
 };
 use sottomano_system_commands::compositor_rule_files::CompositorRulesFile;
 use sottomano_system_readings::{
     system_protocol_clients::dbus_desktop_buses::SystemBus,
-    weather::situo_location_fix::LocationUpdateSource,
+    v4l2_camera_holders::CameraHoldersSource, weather::situo_location_fix::LocationUpdateSource,
 };
 use sottomano_toml_config::Config;
 use sottomano_top_center_zone::{
@@ -40,6 +43,8 @@ use sottomano_top_end_zone::{
         dark_mode_group::{DarkModeMessage, dark_mode_control::DarkModeControl},
         menu_routing::DisplayMenuMessage,
     },
+    gaming_menu::GamingReadings,
+    media_menu::{audio_session::AudioSession, menu_routing::MediaMenuMessage},
 };
 
 use super::menu_routing::PanelMenusMessage;
@@ -52,6 +57,10 @@ pub struct SharedMenuState {
     pub session_focus: SessionFocusState,
     pub idle_control: IdleChainControl,
     pub tray: TrayItems,
+    pub gaming_readings: GamingReadings,
+    pub audio_session: AudioSession,
+    pub camera_holders: LatestSourceValue<CameraHoldersSource>,
+    pub app_launches: AppLaunches,
 }
 
 impl SharedMenuState {
@@ -68,6 +77,18 @@ impl SharedMenuState {
             ),
             idle_control: IdleChainControl::default(),
             tray: TrayItems::default(),
+            gaming_readings: GamingReadings::default(),
+            audio_session: AudioSession::default(),
+            camera_holders: LatestSourceValue::default(),
+            app_launches: AppLaunches::default(),
+        }
+    }
+
+    #[must_use]
+    pub const fn window_sounds(&self) -> WindowSounds<'_> {
+        WindowSounds {
+            graph: &self.audio_session.graph,
+            camera_holders: &self.camera_holders,
         }
     }
 
@@ -150,6 +171,30 @@ impl SharedMenuState {
                 .update(message.clone(), clock)
                 .map(DisplayMenuMessage::DarkMode)
                 .map(PanelMenusMessage::from),
+            PanelMenusMessage::TopEnd(TopEndMessage::Gaming(message)) => {
+                self.gaming_readings.receive(message, clock);
+                NodeAction::None
+            }
+            PanelMenusMessage::TopEnd(TopEndMessage::Media(MediaMenuMessage::AudioSession(
+                message,
+            ))) => {
+                self.audio_session.update(message.clone(), config, clock);
+                NodeAction::None
+            }
+            PanelMenusMessage::TopEnd(TopEndMessage::Media(MediaMenuMessage::CameraHolders(
+                delivery,
+            ))) => {
+                self.camera_holders.receive(delivery.clone(), clock);
+                NodeAction::None
+            }
+            PanelMenusMessage::BottomStart(BottomStartMessage::Applications(
+                ApplicationsMenuMessage::CatalogRead(launchable_apps),
+            )) => {
+                self.app_launches
+                    .launchable_apps
+                    .clone_from(launchable_apps);
+                NodeAction::None
+            }
             PanelMenusMessage::TopCenter(TopCenterMessage::Agenda(message)) => {
                 self.agenda_changed(message, config, clock)
             }

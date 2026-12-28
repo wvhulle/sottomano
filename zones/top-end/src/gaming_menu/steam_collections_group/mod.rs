@@ -56,11 +56,11 @@ pub(super) fn collection_icon_requests(readings: &GamingReadings) -> Vec<IconReq
 }
 
 impl GamingMenu {
-    pub(super) fn settle_collections(&mut self) -> Vec<GamingGroupKey> {
+    pub(super) fn settle_collections(&mut self, readings: &GamingReadings) -> Vec<GamingGroupKey> {
         settle_discovered_groups(
             &mut self.groups,
             |key| matches!(key, GamingGroupKey::SteamCollection(_)),
-            installed_collections(&self.readings)
+            installed_collections(readings)
                 .into_iter()
                 .map(|installed| {
                     let collection = installed.collection;

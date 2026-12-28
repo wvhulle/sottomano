@@ -46,12 +46,6 @@ pub enum SteerPropertyReading {
     RadioSurroundings(SteerReading<RadioSurroundingsSource>),
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum GroupReconciling {
-    Needed,
-    Unneeded,
-}
-
 #[derive(Clone, Copy)]
 pub struct ControllerInput<'parent> {
     pub gamepad_state: &'parent GamepadState,
@@ -84,31 +78,22 @@ const fn custody_switch_position(controller_custody: ControllerCustody) -> Switc
 }
 
 impl GamepadState {
-    pub(super) fn receive_property(
-        &mut self,
-        reading: SteerPropertyReading,
-        clock: Clock,
-    ) -> GroupReconciling {
+    pub(super) fn receive_property(&mut self, reading: SteerPropertyReading, clock: Clock) {
         match reading {
             SteerPropertyReading::Controllers(outcome) => {
                 self.controllers.receive(*outcome, clock);
-                GroupReconciling::Needed
             }
             SteerPropertyReading::Bindings(outcome) => {
                 self.bindings.receive(*outcome, clock);
-                GroupReconciling::Needed
             }
             SteerPropertyReading::CompositorControllers(outcome) => {
                 self.compositor_controllers.receive(*outcome, clock);
-                GroupReconciling::Unneeded
             }
             SteerPropertyReading::Discovery(outcome) => {
                 self.discovery.receive(*outcome, clock);
-                GroupReconciling::Unneeded
             }
             SteerPropertyReading::RadioSurroundings(outcome) => {
                 self.radio_surroundings.receive(*outcome, clock);
-                GroupReconciling::Unneeded
             }
         }
     }

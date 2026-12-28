@@ -6,21 +6,27 @@ use sottomano_compositor_model::{
     compositor_window_facts::WorkspaceName, compositor_window_state::CompositorWindowState,
 };
 use sottomano_system_readings::desktop_windows_apps::{
-    app_launch_history::{Launch, LaunchScope},
+    app_launch_history::{Launch, LaunchScope, LaunchTracker},
     desktop_entries::DesktopEntries,
     desktop_entry_app_catalog::{LaunchableApp, open_windows_by_app},
     workspace_window_snapshot,
 };
 
 use super::{
-    ApplicationsMenu,
     app_ranking::{
         AppLaunchUsage, FrequentApp, FrequentAppScope, OutputFrequentApps, WorkspaceWindowPresence,
     },
     sqlite_app_launches,
 };
 
-impl ApplicationsMenu {
+#[derive(Default)]
+pub struct AppLaunches {
+    pub launchable_apps: Vec<LaunchableApp>,
+    pub usage: AppLaunchUsage,
+    launch_tracker: LaunchTracker,
+}
+
+impl AppLaunches {
     pub fn load_launches(now: DateTime<Utc>) -> Task<Vec<Launch>> {
         Task::future(sqlite_app_launches::load(now))
     }

@@ -1,8 +1,11 @@
 use std::collections::HashMap;
 
 use corredo::popovers::NestedMenuAction;
-use sottomano_bottom_start_zone::applications_menu::app_ranking::{
-    AppLaunchUsage, FrequentApp, FrequentAppScope, OutputFrequentApps, WorkspaceWindowPresence,
+use sottomano_bottom_start_zone::applications_menu::{
+    app_ranking::{
+        AppLaunchUsage, FrequentApp, FrequentAppScope, OutputFrequentApps, WorkspaceWindowPresence,
+    },
+    menu_routing::ApplicationsMenuMessage,
 };
 use sottomano_compositor_model::{compositor_ids::WindowId, program_launches::ProgramLaunch};
 use sottomano_panel_menus::{
@@ -320,24 +323,24 @@ pub fn group(config: &Config, clock: Clock) -> ShowcasedGroup {
         group: AppCategory::Graphics,
         child: PINNED_APP_ID.to_owned(),
     });
-    let mut menus = ShowcasedMenus::seeded(
-        MenuSeed {
-            topic: GroupMenuTopic::Applications,
-            position: Position::Bottom,
-            families: vec![IndicatorGroupFamily::AppLaunchers],
-            messages: Vec::new(),
-        },
-        config,
-        clock,
-    );
     let catalog: Vec<LaunchableApp> = CATALOG
         .iter()
         .map(launchable_app)
         .chain(LONG_UTILITY_APP_IDS.map(long_utility_app))
         .collect();
-    let applications = &mut menus.menus.bottom_start.applications;
-    applications.adopt_catalog(&catalog);
-    applications.usage = AppLaunchUsage {
+    let mut menus = ShowcasedMenus::seeded(
+        MenuSeed {
+            topic: GroupMenuTopic::Applications,
+            position: Position::Bottom,
+            families: vec![IndicatorGroupFamily::AppLaunchers],
+            messages: vec![PanelMenusMessage::from(
+                ApplicationsMenuMessage::CatalogRead(catalog),
+            )],
+        },
+        config,
+        clock,
+    );
+    menus.menus.shared_state.app_launches.usage = AppLaunchUsage {
         frequent_by_output: HashMap::from([(
             SHOWCASE_OUTPUT.to_owned(),
             OutputFrequentApps {

@@ -122,8 +122,8 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
         let mut tasks: Vec<Task<Message>> = vec![
             self.panel_contents
                 .panel_menus
-                .bottom_start
-                .applications
+                .shared_state
+                .app_launches
                 .observe_launches(&self.compositor),
         ];
         if config_reloaded {
@@ -199,12 +199,6 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
     }
 
     pub(crate) fn request_icons(&mut self) -> Task<Message> {
-        let launcher_app_ids = self
-            .panel_contents
-            .panel_menus
-            .bottom_start
-            .applications
-            .app_ids();
         let requests = window_icon_requests(&self.window_snapshot)
             .into_iter()
             .chain(
@@ -220,16 +214,20 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                     .icon_requests(&self.config),
             )
             .chain(
-                launcher_app_ids
+                self.panel_contents
+                    .panel_menus
+                    .shared_state
+                    .app_launches
+                    .launchable_apps
                     .iter()
-                    .map(|app_id| app_icon_request(app_id)),
+                    .map(|app| app_icon_request(&app.app_id)),
             )
             .chain(self.notifications.icon_requests())
             .chain(
                 self.panel_contents
                     .panel_menus
-                    .top_end
-                    .gaming
+                    .shared_state
+                    .gaming_readings
                     .icon_requests(),
             );
         self.icon_catalog

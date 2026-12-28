@@ -34,7 +34,7 @@ impl PanelMenus {
         match menu_key {
             PanelMenuKey::TopStart(menu_key) => self.top_start[menu_key]
                 .view(
-                    &self.top_end.gaming.readings.gamepad_state.controllers,
+                    &self.shared_state.gaming_readings.gamepad_state.controllers,
                     config,
                     clock,
                 )
@@ -84,7 +84,7 @@ impl PanelMenus {
         match menu_key {
             PanelMenuKey::TopStart(menu_key) => lifted_cascades(
                 self.top_start[menu_key].cascade_groups(
-                    &self.top_end.gaming.readings.gamepad_state.controllers,
+                    &self.shared_state.gaming_readings.gamepad_state.controllers,
                     config,
                     clock,
                     layout,
@@ -148,7 +148,7 @@ impl PanelMenus {
         match menu_key {
             PanelMenuKey::TopStart(menu_key) => self.top_start[menu_key].card(
                 card_target,
-                &self.top_end.gaming.readings.gamepad_state.controllers,
+                &self.shared_state.gaming_readings.gamepad_state.controllers,
                 config,
                 clock,
             ),
@@ -189,7 +189,7 @@ impl PanelMenus {
     ) -> MenuHandleLook {
         match menu_key {
             PanelMenuKey::TopStart(menu_key) => self.top_start[menu_key]
-                .handle_look(&self.top_end.gaming.readings.gamepad_state.controllers),
+                .handle_look(&self.shared_state.gaming_readings.gamepad_state.controllers),
             PanelMenuKey::TopCenter(menu_key) => self.top_center[menu_key]
                 .handle_look(shell_readings.agenda_state(&self.shared_state, clock)),
             PanelMenuKey::TopEnd(menu_key) => {

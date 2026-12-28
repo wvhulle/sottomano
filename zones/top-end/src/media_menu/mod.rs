@@ -10,7 +10,6 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
 use sottomano_surfaces::{
     hover_cards::latest_source_value::LatestSourceValue,
     menu_handles::{group_menu_topic::GroupMenuTopic, menu_group_keys::MediaGroupKey},
-    window_list::window_sounds::WindowSounds,
 };
 use sottomano_system_readings::{
     desktop_windows_apps::desktop_entries::DesktopEntries,
@@ -20,12 +19,10 @@ use sottomano_system_readings::{
 };
 
 use self::{
-    audio_group::AudioGroup,
-    audio_session::AudioSession,
-    capture_group::{CaptureGroup, CaptureReadings},
-    menu_routing::MediaMenuMessage,
-    voice_dictation_group::VoiceDictationGroup,
+    audio_group::AudioGroup, audio_session::AudioSession, capture_group::CaptureGroup,
+    menu_routing::MediaMenuMessage, voice_dictation_group::VoiceDictationGroup,
 };
+use crate::TopEndParentState;
 
 pub mod audio_group;
 pub mod audio_session;
@@ -35,8 +32,6 @@ pub mod menu_routing;
 pub mod voice_dictation_group;
 
 pub struct MediaMenu {
-    pub audio_session: AudioSession,
-    pub camera_holders: LatestSourceValue<CameraHoldersSource>,
     pub player_owners: LatestSourceValue<PlayerBusOwnersSource>,
     pub player_media: BTreeMap<String, LatestSourceValue<MediaSource>>,
     pub session_bus: BusLink<SessionBus>,
@@ -64,8 +59,6 @@ impl Default for MediaMenu {
             ),
         ];
         Self {
-            audio_session: AudioSession::default(),
-            camera_holders: LatestSourceValue::default(),
             player_owners: LatestSourceValue::default(),
             player_media: BTreeMap::new(),
             session_bus: BusLink::default(),
@@ -78,28 +71,15 @@ impl Default for MediaMenu {
 
 impl MediaMenu {
     #[must_use]
-    pub fn input<'menu>(&'menu self, desktop_entries: &'menu DesktopEntries) -> MediaInput<'menu> {
+    pub const fn input<'menu>(
+        &'menu self,
+        parent_state: TopEndParentState<'menu>,
+    ) -> MediaInput<'menu> {
         MediaInput {
-            audio_session: &self.audio_session,
-            camera_holders: &self.camera_holders,
+            audio_session: parent_state.audio_session,
+            camera_holders: parent_state.camera_holders,
             player_media: &self.player_media,
-            desktop_entries,
-        }
-    }
-
-    #[must_use]
-    pub fn capture_readings(&self) -> CaptureReadings<'_> {
-        CaptureReadings {
-            graph: &self.audio_session.graph,
-            camera_holders: &self.camera_holders,
-        }
-    }
-
-    #[must_use]
-    pub fn window_sounds(&self) -> WindowSounds<'_> {
-        WindowSounds {
-            graph: &self.audio_session.graph,
-            camera_holders: &self.camera_holders,
+            desktop_entries: parent_state.desktop_entries,
         }
     }
 }

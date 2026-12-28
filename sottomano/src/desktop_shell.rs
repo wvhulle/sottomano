@@ -19,7 +19,7 @@ use iced::{
 use sottomano_app_integration::{
     browser::firefox::firefox_tabs::FirefoxTabs, shell_integration::shell_label::ShellReports,
 };
-use sottomano_bottom_start_zone::applications_menu::ApplicationsMenu;
+use sottomano_bottom_start_zone::applications_menu::launch_usage::AppLaunches;
 use sottomano_compositor_model::{
     compositor_backend::CompositorBackend,
     compositor_output_facts,
@@ -186,7 +186,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
         let init = Task::batch([
             Task::done(Message::ConfigLoaded(loaded)),
             Task::perform(desktop_entry_changes::load(), Message::DesktopEntriesLoaded),
-            ApplicationsMenu::load_launches(clock.utc()).map(Message::TrackerLoaded),
+            AppLaunches::load_launches(clock.utc()).map(Message::TrackerLoaded),
             PanelContents::load(&shell.config, clock),
             NotificationSettings::load().map(Message::from),
             WorkspaceSwitcher::load().map(Message::WorkspaceSwitcher),

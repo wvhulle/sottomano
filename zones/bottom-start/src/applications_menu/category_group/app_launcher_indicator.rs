@@ -211,7 +211,7 @@ impl From<LaunchableApp> for AppLauncher {
 
 impl AppLauncher {
     fn open_windows<'node>(&self, input: CategoryInput<'node>) -> AppWindowsShown<'node> {
-        match input.usage.open_windows.get(&self.app.app_id) {
+        match input.app_launches.usage.open_windows.get(&self.app.app_id) {
             Some(open_windows) => AppWindowsShown::Open(open_windows),
             None => AppWindowsShown::NoneOpen,
         }

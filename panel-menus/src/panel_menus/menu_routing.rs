@@ -169,7 +169,7 @@ impl PanelMenus {
                 .top_start
                 .update(
                     message,
-                    &self.top_end.gaming.readings.gamepad_state.controllers,
+                    &self.shared_state.gaming_readings.gamepad_state.controllers,
                     config,
                     clock,
                 )
@@ -214,7 +214,7 @@ impl PanelMenus {
                 self.top_start
                     .update(
                         TopStartMessage::Shared(shared.clone()),
-                        &self.top_end.gaming.readings.gamepad_state.controllers,
+                        &self.shared_state.gaming_readings.gamepad_state.controllers,
                         config,
                         clock,
                     )
@@ -266,7 +266,7 @@ impl PanelMenus {
             self.shared_state.subscription(config),
             zone_subscriptions(
                 &self.top_start,
-                &self.top_end.gaming.readings.gamepad_state.controllers,
+                &self.shared_state.gaming_readings.gamepad_state.controllers,
                 config,
             )
             .map(PanelMenusMessage::TopStart),

@@ -14,7 +14,6 @@ use sottomano_surfaces::{
         background_work::{SourceDelivery, source_subscription},
         clock::Clock,
     },
-    icon_catalog::drawable_icon_catalog::IconCatalog,
     indicator_group_key::IndicatorGroupFamily,
     menu_handles::menu_group_keys::GamingGroupKey,
 };
@@ -30,7 +29,7 @@ use sottomano_toml_config::Config;
 use super::{
     GamingInput, GamingMenu, IconLookup, MenuHandleBadge, MenuHandleIcon, Phosphor,
     SteamDownloadActivity, Weight, download_activity,
-    gamepad_group::{ControllerMessage, DiscoveryMessage, GroupReconciling, SteerPropertyReading},
+    gamepad_group::{ControllerMessage, DiscoveryMessage, SteerPropertyReading},
     steam_collections_group::{
         filtered_collections::FilteredCollectionsMessage,
         hand_picked_collection::HandPickedCollectionMessage,
@@ -70,7 +69,7 @@ impl GamingMenu {
         &mut self,
         in_family: impl Fn(&GamingGroupKey) -> bool,
         fresh_keys: &[GamingGroupKey],
-        icon_catalog: &IconCatalog,
+        input: GamingInput<'_>,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<GamingMenuMessage> {
@@ -79,10 +78,7 @@ impl GamingMenu {
             in_family,
             fresh_keys,
             &self.stored,
-            GamingInput {
-                readings: &self.readings,
-                icon_catalog,
-            },
+            input,
             config,
             clock,
         )
@@ -92,14 +88,10 @@ impl GamingMenu {
         &mut self,
         key: GamingGroupKey,
         message: GamingMenuMessage,
-        icon_catalog: &IconCatalog,
+        input: GamingInput<'_>,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<GamingMenuMessage> {
-        let input = GamingInput {
-            readings: &self.readings,
-            icon_catalog,
-        };
         match self.groups.get_mut(&key) {
             Some(group) => group.update(key, message, input, config, clock),
             None => NodeAction::None,
@@ -108,11 +100,15 @@ impl GamingMenu {
 
     fn library_changed(
         &mut self,
-        icon_catalog: &IconCatalog,
+        input: GamingInput<'_>,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<GamingMenuMessage> {
-        let fresh_keys = [self.settle_running_games(), self.settle_collections()].concat();
+        let fresh_keys = [
+            self.settle_running_games(input.readings),
+            self.settle_collections(input.readings),
+        ]
+        .concat();
         self.renewed(
             |key| {
                 matches!(
@@ -123,7 +119,7 @@ impl GamingMenu {
                 )
             },
             &fresh_keys,
-            icon_catalog,
+            input,
             config,
             clock,
         )
@@ -158,8 +154,8 @@ impl MenuNode for GamingMenu {
     fn handle_look(&self, parent_state: TopEndParentState<'_>) -> MenuHandleLook {
         let icon_catalog = parent_state.icon_catalog;
 
-        let running_game = self
-            .readings
+        let running_game = parent_state
+            .gaming_readings
             .running_games
             .get()
             .and_then(|running| running.games.first());
@@ -174,7 +170,7 @@ impl MenuNode for GamingMenu {
             }
             None => MenuHandleIcon::TopicGlyph,
         };
-        let badge = match download_activity(&self.readings.content_activity) {
+        let badge = match download_activity(&parent_state.gaming_readings.content_activity) {
             SteamDownloadActivity::Downloading => {
                 MenuHandleBadge::Badged(Phosphor::ArrowDown(Weight::Bold))
             }
@@ -188,10 +184,7 @@ impl MenuNode for GamingMenu {
         parent_state: TopEndParentState<'node>,
         _config: &'node Config,
     ) -> Self::ChildInput<'node> {
-        GamingInput {
-            readings: &self.readings,
-            icon_catalog: parent_state.icon_catalog,
-        }
+        GamingInput::from(parent_state)
     }
 
     fn update(
@@ -201,7 +194,7 @@ impl MenuNode for GamingMenu {
         config: &Config,
         clock: Clock,
     ) -> NodeAction<GamingMenuMessage> {
-        let icon_catalog = parent_state.icon_catalog;
+        let input = GamingInput::from(parent_state);
 
         let key = match &message {
             GamingMenuMessage::Controller(
@@ -210,7 +203,7 @@ impl MenuNode for GamingMenu {
                     event: ChildEvent::Node(press),
                     ..
                 }),
-            ) => return self.controller_pressed(custody_key.clone(), *press),
+            ) => return self.controller_pressed(custody_key.clone(), *press, input.readings),
             GamingMenuMessage::Controller(custody_key, _) => {
                 GamingGroupKey::Controller(custody_key.clone())
             }
@@ -228,10 +221,10 @@ impl MenuNode for GamingMenu {
             | GamingMenuMessage::LibraryUsage(_)
             | GamingMenuMessage::Collections(_)
             | GamingMenuMessage::Shared(_) => {
-                return self.reading_delivered(message, icon_catalog, config, clock);
+                return self.reading_delivered(message, input, config, clock);
             }
         };
-        self.group_update(key, message, icon_catalog, config, clock)
+        self.group_update(key, message, input, config, clock)
     }
 
     fn subscription<'node>(
@@ -239,12 +232,7 @@ impl MenuNode for GamingMenu {
         parent_state: TopEndParentState<'node>,
         config: &'node Config,
     ) -> Subscription<GamingMenuMessage> {
-        let icon_catalog = parent_state.icon_catalog;
-
-        let input = GamingInput {
-            readings: &self.readings,
-            icon_catalog,
-        };
+        let input = GamingInput::from(parent_state);
         Subscription::batch([
             self.gamepad_steer_feeds(),
             source_subscription(SteamContentActivitySource).map(GamingMenuMessage::ContentActivity),
@@ -260,54 +248,44 @@ impl GamingMenu {
     fn reading_delivered(
         &mut self,
         message: GamingMenuMessage,
-        icon_catalog: &IconCatalog,
+        input: GamingInput<'_>,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<GamingMenuMessage> {
         match message {
-            GamingMenuMessage::SteerProperty(reading) => {
-                match self.readings.gamepad_state.receive_property(reading, clock) {
-                    GroupReconciling::Needed => {
-                        let fresh_keys = self.settle_controllers();
-                        self.renewed(
-                            |key| matches!(key, GamingGroupKey::Controller(_)),
-                            &fresh_keys,
-                            icon_catalog,
-                            config,
-                            clock,
-                        )
-                    }
-                    GroupReconciling::Unneeded => NodeAction::None,
-                }
-            }
-            GamingMenuMessage::ContentActivity(delivery) => {
-                self.readings.content_activity.receive(delivery, clock);
+            GamingMenuMessage::SteerProperty(
+                SteerPropertyReading::Controllers(_) | SteerPropertyReading::Bindings(_),
+            ) => {
+                let fresh_keys = self.settle_controllers(input.readings);
                 self.renewed(
-                    |key| *key == GamingGroupKey::SteamDownloads,
-                    &[],
-                    icon_catalog,
+                    |key| matches!(key, GamingGroupKey::Controller(_)),
+                    &fresh_keys,
+                    input,
                     config,
                     clock,
                 )
             }
-            GamingMenuMessage::RunningGames(delivery) => {
-                self.readings.running_games.receive(delivery, clock);
-                let fresh_keys = self.settle_running_games();
+            GamingMenuMessage::SteerProperty(_) => NodeAction::None,
+            GamingMenuMessage::ContentActivity(_) => self.renewed(
+                |key| *key == GamingGroupKey::SteamDownloads,
+                &[],
+                input,
+                config,
+                clock,
+            ),
+            GamingMenuMessage::RunningGames(_) => {
+                let fresh_keys = self.settle_running_games(input.readings);
                 self.renewed(
                     |key| matches!(key, GamingGroupKey::SteamGame(_)),
                     &fresh_keys,
-                    icon_catalog,
+                    input,
                     config,
                     clock,
                 )
             }
-            GamingMenuMessage::LibraryUsage(delivery) => {
-                self.readings.library_usage.receive(delivery, clock);
-                self.library_changed(icon_catalog, config, clock)
-            }
-            GamingMenuMessage::Collections(delivery) => {
-                self.readings.collections.receive(delivery, clock);
-                let fresh_keys = self.settle_collections();
+            GamingMenuMessage::LibraryUsage(_) => self.library_changed(input, config, clock),
+            GamingMenuMessage::Collections(_) => {
+                let fresh_keys = self.settle_collections(input.readings);
                 self.renewed(
                     |key| {
                         matches!(
@@ -317,7 +295,7 @@ impl GamingMenu {
                         )
                     },
                     &fresh_keys,
-                    icon_catalog,
+                    input,
                     config,
                     clock,
                 )
@@ -326,10 +304,6 @@ impl GamingMenu {
                 self.session_bus.adopt(&shared);
                 self.system_bus.adopt(&shared);
                 self.stored.update(&shared);
-                let input = GamingInput {
-                    readings: &self.readings,
-                    icon_catalog,
-                };
                 share_state_change(&mut self.groups, &shared, input, config, clock)
             }
             GamingMenuMessage::Controller(..)
@@ -341,6 +315,15 @@ impl GamingMenu {
             | GamingMenuMessage::FilteredCollections(_) => {
                 unreachable!("group messages go to their group")
             }
+        }
+    }
+}
+
+impl<'parent> From<TopEndParentState<'parent>> for GamingInput<'parent> {
+    fn from(parent_state: TopEndParentState<'parent>) -> Self {
+        Self {
+            readings: parent_state.gaming_readings,
+            icon_catalog: parent_state.icon_catalog,
         }
     }
 }

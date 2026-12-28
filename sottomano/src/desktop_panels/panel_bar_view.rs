@@ -120,7 +120,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             (Position::Top, PanelZone::Start) => handles
                 .zone_view(
                     &menus.top_start,
-                    &menus.top_end.gaming.readings.gamepad_state.controllers,
+                    &menus.shared_state.gaming_readings.gamepad_state.controllers,
                     config,
                     clock,
                 )
@@ -405,11 +405,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             .pill_views::<GroupEvent>(
                 &self.window_snapshot,
                 self.window_assets(),
-                self.panel_contents
-                    .panel_menus
-                    .top_end
-                    .media
-                    .window_sounds(),
+                self.panel_contents.panel_menus.shared_state.window_sounds(),
                 output,
                 self.panel_slot_context(position),
             )
@@ -426,11 +422,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             .view::<GroupEvent>(
                 &self.window_snapshot,
                 self.window_assets(),
-                self.panel_contents
-                    .panel_menus
-                    .top_end
-                    .media
-                    .window_sounds(),
+                self.panel_contents.panel_menus.shared_state.window_sounds(),
                 output,
                 self.panel_slot_context(position),
             )

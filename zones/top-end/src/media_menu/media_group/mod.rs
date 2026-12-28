@@ -11,7 +11,6 @@ use sottomano_surfaces::{
 };
 use sottomano_system_readings::{
     Source,
-    desktop_windows_apps::desktop_entries::DesktopEntries,
     media_playback_audio::mpris_players::{
         MediaSource, PlayerBusOwners, PlayerBusOwnersSource, mpris_player_name,
     },
@@ -20,6 +19,7 @@ use sottomano_toml_config::Config;
 
 pub use self::player_group::{PlayerGroup, PlayerIndicatorMessage, PlayerInput, PlayerMessage};
 use super::{MediaInput, MediaMenu, menu_routing::MediaMenuMessage};
+use crate::TopEndParentState;
 
 mod lyrics;
 mod player_commands;
@@ -58,7 +58,7 @@ impl MediaMenu {
         &mut self,
         bus: String,
         delivery: SourceDelivery<MediaSource>,
-        desktop_entries: &DesktopEntries,
+        parent_state: TopEndParentState<'_>,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<MediaMenuMessage> {
@@ -99,10 +99,10 @@ impl MediaMenu {
             .or_default()
             .receive(delivery, clock);
         let input = MediaInput {
-            audio_session: &self.audio_session,
-            camera_holders: &self.camera_holders,
+            audio_session: parent_state.audio_session,
+            camera_holders: parent_state.camera_holders,
             player_media: &self.player_media,
-            desktop_entries,
+            desktop_entries: parent_state.desktop_entries,
         };
         let Some(player) = self.groups.get_mut(&key) else {
             return NodeAction::None;

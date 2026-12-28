@@ -1,6 +1,8 @@
 use sottomano_panel_nodes::group_indicators::node_tree::{
     ListedIndicator, group_state_changed, indicator_state_changed,
 };
+
+use crate::applications_menu::launch_usage::AppLaunches;
 pub mod app_launcher_indicator;
 
 use std::{
@@ -37,11 +39,7 @@ use sottomano_system_readings::desktop_windows_apps::{
 use sottomano_toml_config::Config;
 
 use self::app_launcher_indicator::{AppLauncher, LauncherAppMessage};
-use super::{
-    ApplicationsMenu,
-    app_ranking::{AppLaunchUsage, apps_in_order},
-    menu_routing::ApplicationsMenuMessage,
-};
+use super::{ApplicationsMenu, app_ranking::apps_in_order, menu_routing::ApplicationsMenuMessage};
 use crate::settings_menu::launcher_settings_group::launcher_options::CategoryAppOrder;
 
 const fn category_glyph(category: AppCategory) -> Phosphor {
@@ -77,7 +75,7 @@ pub enum CategoryGroupMessage {
 
 #[derive(Clone, Copy)]
 pub struct CategoryInput<'parent> {
-    pub usage: &'parent AppLaunchUsage,
+    pub app_launches: &'parent AppLaunches,
     pub category_app_order: CategoryAppOrder,
     pub icon_catalog: &'parent IconCatalog,
     pub installed_package: &'parent HoverSourceValue<InstalledAppPackageSource>,
@@ -87,7 +85,6 @@ pub struct CategoryInput<'parent> {
 pub struct CategoryGroup {
     pub category: AppCategory,
     pub state: GroupState,
-    pub apps: Vec<LaunchableApp>,
     pub indicators: BTreeMap<String, Box<dyn IndicatorNode<CategoryGroup>>>,
 }
 
@@ -134,25 +131,17 @@ impl From<AppCategory> for CategoryGroup {
         Self {
             category,
             state: GroupState::default(),
-            apps: Vec::new(),
             indicators: BTreeMap::new(),
         }
     }
 }
 
-impl CategoryGroup {
-    pub fn adopt_apps(&mut self, group_key: &AppCategory, apps: Vec<LaunchableApp>) {
-        self.indicators
-            .retain(|app_id, _entry| apps.iter().any(|app| app.app_id == *app_id));
-        apps.iter().for_each(|app| {
-            Self::renew_indicator(
-                &mut self.indicators,
-                (app.app_id.clone(), Box::new(AppLauncher::from(app.clone()))),
-                group_key,
-                &self.state,
-            );
-        });
-        self.apps = apps;
+impl<'parent> CategoryInput<'parent> {
+    fn apps_in(self, category: AppCategory) -> impl Iterator<Item = &'parent LaunchableApp> {
+        self.app_launches
+            .launchable_apps
+            .iter()
+            .filter(move |app| app.category == category)
     }
 }
 
@@ -177,11 +166,10 @@ impl GroupNode for CategoryGroup {
         &self.state
     }
 
-    fn presence(&self, _input: CategoryInput<'_>) -> Presence {
-        if self.apps.is_empty() {
-            Presence::Unlisted
-        } else {
-            Presence::Listed
+    fn presence(&self, input: CategoryInput<'_>) -> Presence {
+        match input.apps_in(self.category).next() {
+            Some(_) => Presence::Listed,
+            None => Presence::Unlisted,
         }
     }
 
@@ -191,9 +179,9 @@ impl GroupNode for CategoryGroup {
 
     fn row_keys(&self, input: CategoryInput<'_>) -> Vec<String> {
         apps_in_order(
-            &self.apps,
+            input.apps_in(self.category),
             input.category_app_order,
-            &input.usage.most_used_app_ids,
+            &input.app_launches.usage.most_used_app_ids,
         )
         .into_iter()
         .map(|app| app.app_id.clone())
@@ -220,14 +208,14 @@ impl GroupNode for CategoryGroup {
         &mut self,
         group_key: &AppCategory,
         message: CategoryGroupMessage,
-        _input: CategoryInput<'_>,
+        input: CategoryInput<'_>,
         config: &Config,
         _clock: Clock,
     ) -> NodeAction<CategoryGroupMessage> {
         match message {
             CategoryGroupMessage::Indicator(KeyedChildEvent { key, event }) => match event {
                 ChildEvent::Node(LauncherAppMessage::Launch) => {
-                    match self.apps.iter().find(|app| app.app_id == key) {
+                    match input.apps_in(self.category).find(|app| app.app_id == key) {
                         Some(app) => dismissed_menu_for(launch_request(app, config)),
                         None => NodeAction::None,
                     }
@@ -247,6 +235,29 @@ impl GroupNode for CategoryGroup {
                 group_state_changed(&mut self.indicators, message, group_key, &mut self.state)
             }
         }
+    }
+
+    fn parent_reading_changed(
+        &mut self,
+        group_key: &AppCategory,
+        input: CategoryInput<'_>,
+        _config: &Config,
+        _clock: Clock,
+    ) -> NodeAction<CategoryGroupMessage> {
+        self.indicators.retain(|app_id, _entry| {
+            input
+                .apps_in(self.category)
+                .any(|app| app.app_id == *app_id)
+        });
+        input.apps_in(self.category).for_each(|app| {
+            Self::renew_indicator(
+                &mut self.indicators,
+                (app.app_id.clone(), Box::new(AppLauncher::from(app.clone()))),
+                group_key,
+                &self.state,
+            );
+        });
+        NodeAction::None
     }
 
     fn subscription(

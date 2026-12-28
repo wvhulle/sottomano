@@ -14,14 +14,17 @@ use sottomano_system_readings::gamepad_steer_properties::{
 };
 
 use super::{ControllerGroup, ControllerIndicatorMessage, SteerPropertyReading};
-use crate::gaming_menu::{GamingMenu, menu_routing::GamingMenuMessage};
+use crate::gaming_menu::{GamingMenu, GamingReadings, menu_routing::GamingMenuMessage};
 
 impl GamingMenu {
-    pub(in crate::gaming_menu) fn settle_controllers(&mut self) -> Vec<GamingGroupKey> {
+    pub(in crate::gaming_menu) fn settle_controllers(
+        &mut self,
+        readings: &GamingReadings,
+    ) -> Vec<GamingGroupKey> {
         settle_discovered_groups(
             &mut self.groups,
             |key| matches!(key, GamingGroupKey::Controller(_)),
-            self.readings
+            readings
                 .gamepad_state
                 .controllers_in_player_order()
                 .into_iter()
@@ -38,13 +41,14 @@ impl GamingMenu {
         &self,
         custody_key: String,
         press: ControllerIndicatorMessage,
+        readings: &GamingReadings,
     ) -> NodeAction<GamingMenuMessage> {
         match press {
             ControllerIndicatorMessage::ToggleCompositorDriving => {
                 let BusLink::Connected(session_bus) = &self.session_bus else {
                     return NodeAction::None;
                 };
-                let custody = match self.readings.gamepad_state.compositor_controllers.get() {
+                let custody = match readings.gamepad_state.compositor_controllers.get() {
                     Some(driving) if driving.custody_keys.contains(&custody_key) => {
                         ControllerCustody::HandedOver
                     }
@@ -57,8 +61,7 @@ impl GamingMenu {
                 .into()
             }
             ControllerIndicatorMessage::DisconnectBluetooth => {
-                let Some(hardware_address) = self
-                    .readings
+                let Some(hardware_address) = readings
                     .gamepad_state
                     .controllers
                     .get()

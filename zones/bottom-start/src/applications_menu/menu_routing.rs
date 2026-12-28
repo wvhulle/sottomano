@@ -15,7 +15,7 @@ use sottomano_surfaces::{
     },
 };
 use sottomano_system_readings::desktop_windows_apps::{
-    desktop_entry_app_catalog::AppCategory,
+    desktop_entry_app_catalog::{AppCategory, LaunchableApp},
     installed_app_package::{
         AppProgram, Error as InstalledPackageError, InstalledAppPackage, InstalledAppPackageSource,
     },
@@ -34,75 +34,70 @@ use crate::{BottomStartParentState, BottomStartZone};
 #[derive(Debug, Clone)]
 pub enum ApplicationsMenuMessage {
     Category(AppCategory, CategoryGroupMessage),
+    CatalogRead(Vec<LaunchableApp>),
     Shared(NodeStateMessage),
     InstalledPackageRead(Box<Result<InstalledAppPackage, InstalledPackageError>>),
     PackageFactsRead(Box<Result<NixPackageFacts, NixFactsError>>),
+}
+
+fn focused_app_program(focus: &MenuFocus, launchable_apps: &[LaunchableApp]) -> Option<AppProgram> {
+    let (MenuFocus::Row(IndicatorPath::Applications(placed))
+    | MenuFocus::PanelCard(GroupMenuPin::Item(IndicatorPath::Applications(placed)))) = focus
+    else {
+        return None;
+    };
+    launchable_apps
+        .iter()
+        .find(|app| app.category == placed.group && app.app_id == placed.child)
+        .map(|app| AppProgram {
+            app_id: app.app_id.clone(),
+            program: app.launch.program.clone(),
+            arguments: app.launch.arguments.clone(),
+        })
 }
 
 impl ApplicationsMenu {
     fn frequent_rows<'node>(
         &'node self,
         input: ApplicationsFromParent<'node>,
-        output: &str,
         config: &'node Config,
         clock: Clock,
         layout: MenuRowLayout,
     ) -> Vec<MenuItem<'node, ApplicationsMenuMessage>> {
         let category_input = self.category_input(input);
-        self.frequent_apps_on(
-            output,
-            input.open_app_listing,
-            config.app_launcher.maximum_frequent_apps,
-        )
-        .flat_map(|app| {
-            let category = app.category;
-            let group = &self[category];
-            let held_app = group
-                .indicators
-                .contains_key(&app.app_id)
-                .then(|| app.app_id.clone());
-            group
-                .indicator_rows(
-                    held_app,
-                    category_input,
-                    &app.category,
-                    &group.state,
-                    config,
-                    clock,
-                    layout,
-                )
-                .map(move |row| {
-                    row.map(move |message| ApplicationsMenuMessage::Category(category, message))
-                })
-        })
-        .collect()
-    }
-
-    fn focused_app_program(&self, focus: &MenuFocus) -> Option<AppProgram> {
-        let (MenuFocus::Row(IndicatorPath::Applications(placed))
-        | MenuFocus::PanelCard(GroupMenuPin::Item(IndicatorPath::Applications(placed)))) = focus
-        else {
-            return None;
-        };
-        let app = self
-            .groups
-            .get(&placed.group)?
-            .apps
-            .iter()
-            .find(|app| app.app_id == placed.child)?;
-        Some(AppProgram {
-            app_id: app.app_id.clone(),
-            program: app.launch.program.clone(),
-            arguments: app.launch.arguments.clone(),
-        })
+        input
+            .frequent_apps(config.app_launcher.maximum_frequent_apps)
+            .flat_map(|app| {
+                let category = app.category;
+                let group = &self[category];
+                let held_app = group
+                    .indicators
+                    .contains_key(&app.app_id)
+                    .then(|| app.app_id.clone());
+                group
+                    .indicator_rows(
+                        held_app,
+                        category_input,
+                        &app.category,
+                        &group.state,
+                        config,
+                        clock,
+                        layout,
+                    )
+                    .map(move |row| {
+                        row.map(move |message| ApplicationsMenuMessage::Category(category, message))
+                    })
+            })
+            .collect()
     }
 
     fn follow_focused_app(
         &mut self,
         focus: &MenuFocus,
+        launchable_apps: &[LaunchableApp],
         config: &Config,
     ) -> NodeAction<ApplicationsMenuMessage> {
-        let Some(app_program) = self.focused_app_program(focus) else {
+        let Some(app_program) = focused_app_program(focus, launchable_apps) else {
             self.installed_package.stop();
             self.package_facts.stop();
             return NodeAction::None;
@@ -151,8 +146,6 @@ impl MenuNode for ApplicationsMenu {
         open_submenus: &[NodeKey],
     ) -> Vec<CascadeGroup<'node, ApplicationsMenuMessage>> {
         let input = parent_state.applications;
-        let output = input.output;
-
         let category_groups = self.group_cascades(
             self.category_input(input),
             config,
@@ -160,18 +153,14 @@ impl MenuNode for ApplicationsMenu {
             layout,
             open_submenus,
         );
-        let frequent_group = self
-            .frequent_apps_on(
-                output,
-                input.open_app_listing,
-                config.app_launcher.maximum_frequent_apps,
-            )
+        let frequent_group = input
+            .frequent_apps(config.app_launcher.maximum_frequent_apps)
             .next()
             .map(|_| {
                 CascadeGroup::with_rows_when_open(
                     GroupPath::FrequentApplications,
                     MenuRow::new(
-                        MenuRowContent::new(self.frequent_scope(output).submenu_title()).icon(
+                        MenuRowContent::new(input.frequent_scope().submenu_title()).icon(
                             glyph_looks(
                                 Phosphor::ClockCounterClockwise(Weight::Regular).into(),
                                 StatusLook::default(),
@@ -181,7 +170,7 @@ impl MenuNode for ApplicationsMenu {
                     )
                     .view(layout, menu_metrics(config)),
                     open_submenus,
-                    || self.frequent_rows(input, output, config, clock, layout),
+                    || self.frequent_rows(input, config, clock, layout),
                 )
             });
         category_groups.into_iter().chain(frequent_group).collect()
@@ -201,7 +190,7 @@ impl MenuNode for ApplicationsMenu {
                 let input = CategoryInput {
                     installed_package: &self.installed_package,
                     package_facts: &self.package_facts,
-                    usage: &self.usage,
+                    app_launches: parent_state.app_launches,
                     category_app_order: parent_state.category_app_order,
                     icon_catalog: parent_state.icon_catalog,
                 };
@@ -211,6 +200,21 @@ impl MenuNode for ApplicationsMenu {
                     }
                     None => NodeAction::None,
                 }
+            }
+            ApplicationsMenuMessage::CatalogRead(_) => {
+                let input = CategoryInput {
+                    installed_package: &self.installed_package,
+                    package_facts: &self.package_facts,
+                    app_launches: parent_state.app_launches,
+                    category_app_order: parent_state.category_app_order,
+                    icon_catalog: parent_state.icon_catalog,
+                };
+                self.groups
+                    .iter_mut()
+                    .map(|(category, group)| {
+                        group.menu_reading_changed(*category, input, config, clock)
+                    })
+                    .collect()
             }
             ApplicationsMenuMessage::InstalledPackageRead(received) => {
                 self.installed_package.receive(*received, clock);
@@ -222,13 +226,17 @@ impl MenuNode for ApplicationsMenu {
             }
             ApplicationsMenuMessage::Shared(shared) => {
                 let followed_app = match &shared {
-                    NodeStateMessage::Focus(focus) => self.follow_focused_app(focus, config),
+                    NodeStateMessage::Focus(focus) => self.follow_focused_app(
+                        focus,
+                        &parent_state.app_launches.launchable_apps,
+                        config,
+                    ),
                     _ => NodeAction::None,
                 };
                 let input = CategoryInput {
                     installed_package: &self.installed_package,
                     package_facts: &self.package_facts,
-                    usage: &self.usage,
+                    app_launches: parent_state.app_launches,
                     category_app_order: parent_state.category_app_order,
                     icon_catalog: parent_state.icon_catalog,
                 };

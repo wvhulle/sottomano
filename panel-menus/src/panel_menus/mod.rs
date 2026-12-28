@@ -66,6 +66,9 @@ impl<'shell> ShellReadings<'shell> {
     #[must_use]
     pub fn top_end_state(self, shared_state: &'shell SharedMenuState) -> TopEndParentState<'shell> {
         TopEndParentState {
+            gaming_readings: &shared_state.gaming_readings,
+            audio_session: &shared_state.audio_session,
+            camera_holders: &shared_state.camera_holders,
             dark_mode: &shared_state.dark_mode.readings,
             idle_chain: shared_state.idle_control.chain_state.idle_chain(),
             desktop_entries: self.desktop_entries,
@@ -97,6 +100,7 @@ impl<'shell> ShellReadings<'shell> {
         let launcher_options = shared_state.shell_settings.launcher;
         BottomStartParentState {
             applications: ApplicationsFromParent {
+                app_launches: &shared_state.app_launches,
                 open_app_listing: launcher_options.open_app_listing,
                 category_app_order: launcher_options.category_app_order,
                 icon_catalog: self.icon_catalog,
