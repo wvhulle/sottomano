@@ -1,3 +1,4 @@
+use serde::{Deserialize, Serialize};
 use sottomano_system_readings::cpu_memory_compute::pci_gpu_samples::PciBusId;
 
 use super::{IndicatorPath, PlacedChild};
@@ -10,7 +11,7 @@ use crate::{
     menu_handles::menu_group_keys::HardwareGroupKey,
 };
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum HardwareIndicatorPath {
     Power(PowerIndicatorKey),
     Compute(ComputeIndicatorKey),

@@ -1,5 +1,6 @@
 use std::path::PathBuf;
 
+use serde::{Deserialize, Serialize};
 use sottomano_system_readings::{
     cpu_memory_compute::pci_gpu_samples::PciBusId,
     disk_storage::block_filesystem_mounts::KernelDevice,
@@ -7,7 +8,7 @@ use sottomano_system_readings::{
     steam_client_files::{steam_collections::SteamCollectionId, steam_log_lines::SteamAppId},
 };
 
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum HardwareGroupKey {
     Power,
     Compute,
@@ -15,7 +16,7 @@ pub enum HardwareGroupKey {
     Gpu(PciBusId),
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum StorageGroupKey {
     FilesystemDiscovery,
     Filesystem(PathBuf),
@@ -24,7 +25,7 @@ pub enum StorageGroupKey {
     PortableDevice(String),
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum NetworkGroupKey {
     WifiAdapter(String),
     MobileModem(String),
@@ -35,7 +36,7 @@ pub enum NetworkGroupKey {
     VpnTunnels,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum ServicesGroupKey {
     LlamaServer,
     CiRuns,
@@ -50,7 +51,7 @@ pub enum ServicesGroupKey {
     MessageBuses,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum VirtualizationGroupKey {
     VirtualMachines,
     VirtualBoxMachines,
@@ -67,19 +68,19 @@ pub enum VirtualizationGroupKey {
     CgroupMemoryLimits,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum HomeGroupKey {
     Server,
     Area(AreaPlacement),
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct PlayerKey {
     pub bus: String,
     pub player_name: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum MediaGroupKey {
     Player(PlayerKey),
     Audio,
@@ -87,7 +88,7 @@ pub enum MediaGroupKey {
     VoiceDictation,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum DisplayGroupKey {
     Monitor,
     DarkMode,
@@ -95,7 +96,7 @@ pub enum DisplayGroupKey {
     Wallpaper,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum GamingGroupKey {
     Controller(String),
     ControllerDiscovery,
@@ -106,7 +107,7 @@ pub enum GamingGroupKey {
     FilteredCollections,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum SessionGroupKey {
     Clipboard,
     IdlePause,
@@ -114,7 +115,7 @@ pub enum SessionGroupKey {
     Tray,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum AgendaGroupKey {
     Clock,
     Caldav,
@@ -125,7 +126,7 @@ pub enum AgendaGroupKey {
     SessionFocus,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum SettingsGroupKey {
     Theme,
     Panels,
@@ -140,13 +141,13 @@ pub enum SettingsGroupKey {
     CategorySounds,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum MenuSettingsGroupKey {
     Appearance,
     Behaviour,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum WindowMenuBarGroupKey {
     Switch,
 }

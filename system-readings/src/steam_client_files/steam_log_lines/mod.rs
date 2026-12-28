@@ -1,3 +1,4 @@
+use serde::{Deserialize, Serialize};
 pub mod content_log_lines;
 pub mod game_process_log_lines;
 
@@ -9,7 +10,7 @@ use winnow::{
     token::take,
 };
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct SteamAppId {
     pub number: u32,
 }

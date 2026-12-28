@@ -164,7 +164,7 @@ impl PodmanEnginesGroup {
         }
     }
 
-    fn reconcile_containers(&mut self) {
+    fn reconcile_containers(&mut self, group_key: VirtualizationGroupKey) {
         let containers = self
             .engines
             .iter()
@@ -176,7 +176,7 @@ impl PodmanEnginesGroup {
                 )
             })
             .collect();
-        replace_indicators(&mut self.indicators, containers, &self.state);
+        replace_indicators(&mut self.indicators, containers, &group_key, &self.state);
     }
 }
 
@@ -227,7 +227,7 @@ impl GroupNode for PodmanEnginesGroup {
             PodmanEnginesMessage::Services(scoped_commands) => {
                 self.services.receive(scoped_commands, clock);
                 self.adopt_discovered();
-                self.reconcile_containers();
+                self.reconcile_containers(*group_key);
                 NodeAction::None
             }
             PodmanEnginesMessage::Engine(socket_path, delivery) => {
@@ -235,7 +235,7 @@ impl GroupNode for PodmanEnginesGroup {
                     .entry(socket_path)
                     .or_default()
                     .receive(delivery, clock);
-                self.reconcile_containers();
+                self.reconcile_containers(*group_key);
                 NodeAction::None
             }
             PodmanEnginesMessage::Indicator(KeyedChildEvent { key, event }) => {

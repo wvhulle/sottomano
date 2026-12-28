@@ -91,19 +91,15 @@ diesel::table! {
 }
 
 diesel::table! {
-    alert_watches (group_family, group_instance, indicator_name) {
-        group_family -> Text,
-        group_instance -> Text,
-        indicator_name -> Text,
+    alert_watches (node_path) {
+        node_path -> Text,
         watching -> Text,
     }
 }
 
 diesel::table! {
-    panel_pins (group_family, group_instance, indicator_name) {
-        group_family -> Text,
-        group_instance -> Text,
-        indicator_name -> Text,
+    panel_pins (node_path) {
+        node_path -> Text,
     }
 }
 

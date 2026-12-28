@@ -23,14 +23,13 @@ use sottomano_surfaces::{
         hover_card_body::{SectionBody, dictionary_table},
         value_cells::LabeledValue,
     },
-    indicator_keys::capture_indicators::CapturingAppKey,
     localized_text::localized_durations::duration_text,
     shell_theme::status_look::StatusLook,
 };
 use sottomano_system_readings::{
     Source,
     media_playback_audio::pipewire_audio::{
-        AppCapture, AudioGraphSource, CapturedMedium, DeviceDescription, WindowCapture,
+        AppCapture, AudioGraphSource, CapturedMedium, DeviceDescription, ProcessId, WindowCapture,
     },
 };
 use sottomano_toml_config::{Config, severity::Severity};
@@ -39,8 +38,8 @@ use super::{CaptureGroup, CaptureReadings};
 
 #[derive(Debug, Clone, Copy)]
 pub enum CapturingAppMessage {
-    FocusWindow,
-    ToggleRecordingMute,
+    FocusWindow(ProcessId),
+    ToggleRecordingMute(ProcessId),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -104,7 +103,8 @@ fn capture_cell(app_capture: &AppCapture, clock: Clock, config: &Config) -> Labe
 
 pub struct CapturingApp {
     pub state: ChildState,
-    pub app: CapturingAppKey,
+    pub app_label: String,
+    pub process: ProcessId,
     pub sections: BTreeMap<CapturingAppSection, SectionNode<CapturingApp>>,
     pub press_states: PressStates<CapturingApp, MicrophoneCapture>,
 }
@@ -119,7 +119,7 @@ impl CapturingApp {
                     readings.graph.section(|_graph| {
                         SectionBody::from(dictionary_table(
                             readings
-                                .process_captures(node.app.process)
+                                .process_captures(node.process)
                                 .captures
                                 .iter()
                                 .map(|app_capture| capture_cell(app_capture, clock, config)),
@@ -134,7 +134,7 @@ impl CapturingApp {
         PressStates {
             current: |node, readings| {
                 let records_microphone = readings
-                    .process_captures(node.app.process)
+                    .process_captures(node.process)
                     .captures
                     .iter()
                     .any(|app_capture| app_capture.medium == CapturedMedium::Microphone);
@@ -152,8 +152,10 @@ impl CapturingApp {
                         PressNode {
                             gesture: MouseGesture::RightClick,
                             does: "mute or unmute its recording",
-                            respond: |_node, _microphone, _readings, _config| {
-                                GestureResponse::Sends(CapturingAppMessage::ToggleRecordingMute)
+                            respond: |node: &CapturingApp, _microphone, _readings, _config| {
+                                GestureResponse::Sends(CapturingAppMessage::ToggleRecordingMute(
+                                    node.process,
+                                ))
                             },
                         },
                     ],
@@ -173,17 +175,18 @@ fn focus_press() -> PressNode<CapturingApp, MicrophoneCapture> {
     PressNode {
         gesture: MouseGesture::LeftClick,
         does: "focus its window",
-        respond: |_node, _microphone, _readings, _config| {
-            GestureResponse::Sends(CapturingAppMessage::FocusWindow)
+        respond: |node: &CapturingApp, _microphone, _readings, _config| {
+            GestureResponse::Sends(CapturingAppMessage::FocusWindow(node.process))
         },
     }
 }
 
-impl From<CapturingAppKey> for CapturingApp {
-    fn from(app: CapturingAppKey) -> Self {
+impl CapturingApp {
+    pub fn new(app_label: String, process: ProcessId) -> Self {
         Self {
             state: ChildState::default(),
-            app,
+            app_label,
+            process,
             sections: Self::listed_sections(),
             press_states: Self::listed_presses(),
         }
@@ -192,7 +195,7 @@ impl From<CapturingAppKey> for CapturingApp {
 
 impl Display for CapturingApp {
     fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
-        self.app.fmt(formatter)
+        formatter.write_str(&self.app_label)
     }
 }
 
@@ -231,7 +234,7 @@ impl IndicatorNode<CaptureGroup> for CapturingApp {
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, CapturingAppMessage> {
-        media_glyphs(config, &input.process_captures(self.app.process))
+        media_glyphs(config, &input.process_captures(self.process))
     }
 
     fn gestures<'node>(

@@ -1,6 +1,7 @@
 use std::{borrow::Cow, cmp::Reverse, collections::HashMap};
 
 use freedesktop_desktop_entry::DesktopEntry;
+use serde::{Deserialize, Serialize};
 use sottomano_compositor_model::{
     compositor_ids::WindowId, compositor_window_facts::WindowAppId,
     compositor_window_state::CompositorWindow, program_launches::ProgramLaunch,
@@ -8,7 +9,7 @@ use sottomano_compositor_model::{
 
 use super::desktop_entries::DesktopEntries;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum AppCategory {
     Development,
     Education,

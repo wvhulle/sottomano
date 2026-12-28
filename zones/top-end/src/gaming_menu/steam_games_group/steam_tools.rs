@@ -187,7 +187,7 @@ impl GroupNode for SteamTools {
 
     fn parent_reading_changed(
         &mut self,
-        _group_key: &GamingGroupKey,
+        group_key: &GamingGroupKey,
         input: GamingInput<'_>,
         _config: &Config,
         _clock: Clock,
@@ -201,7 +201,7 @@ impl GroupNode for SteamTools {
             .map(|entry| SteamAppKey::from(entry.installed_app))
             .map(|app| (app.clone(), SteamTool::from(app)))
             .collect();
-        replace_indicators(&mut self.indicators, tools, &self.state);
+        replace_indicators(&mut self.indicators, tools, group_key, &self.state);
         NodeAction::None
     }
 }

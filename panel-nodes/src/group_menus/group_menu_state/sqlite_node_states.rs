@@ -1,22 +1,19 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{HashMap, HashSet};
 
 use iced::Task;
 use sottomano_surfaces::{
     hover_cards::hover_card_body::shown_hover_card::AlertWatch,
-    menu_handles::menu_pins::GroupMenuPin, node_paths::group_paths::GroupPath,
+    menu_handles::menu_pins::GroupMenuPin,
 };
 use sottomano_system_readings::sqlite_state_store::StoreError;
 
-use super::{
-    sqlite_alert_watches, sqlite_panel_pins,
-    sqlite_panel_pins::{StoredIndicatorName, StoredNodeKey},
-};
+use super::{sqlite_alert_watches, sqlite_panel_pins};
 use crate::group_indicators::node_tree::{PinState, WatchSetting};
 
 #[derive(Debug, Clone, Default)]
 pub struct StoredNodeStates {
-    pub pins: BTreeSet<StoredNodeKey>,
-    pub watches: BTreeMap<StoredNodeKey, AlertWatch>,
+    pub pins: HashSet<GroupMenuPin>,
+    pub watches: HashMap<GroupMenuPin, AlertWatch>,
 }
 
 impl StoredNodeStates {
@@ -28,55 +25,8 @@ impl StoredNodeStates {
     }
 
     #[must_use]
-    pub fn in_group(&self, group: &GroupPath) -> StoredGroupStates {
-        let whole_group = StoredNodeKey::from(&GroupMenuPin::Group(group.clone()));
-        let row_name = |stored: &StoredNodeKey| match &stored.indicator_name {
-            StoredIndicatorName::Indicator(row_name)
-                if stored.group_family == whole_group.group_family
-                    && stored.group_instance == whole_group.group_instance =>
-            {
-                Some(row_name.clone())
-            }
-            StoredIndicatorName::Indicator(_) | StoredIndicatorName::WholeGroup => None,
-        };
-        StoredGroupStates {
-            pin: if self.pins.contains(&whole_group) {
-                PinState::Pinned
-            } else {
-                PinState::Unpinned
-            },
-            watch: self
-                .watches
-                .get(&whole_group)
-                .map_or(WatchSetting::Unset, |watch| WatchSetting::Set(*watch)),
-            rows: StoredRowStates {
-                pins: self.pins.iter().filter_map(row_name).collect(),
-                watches: self
-                    .watches
-                    .iter()
-                    .filter_map(|(stored, watch)| Some((row_name(stored)?, *watch)))
-                    .collect(),
-            },
-        }
-    }
-}
-
-pub struct StoredGroupStates {
-    pub pin: PinState,
-    pub watch: WatchSetting,
-    pub rows: StoredRowStates,
-}
-
-#[derive(Debug, Clone, Default)]
-pub struct StoredRowStates {
-    pins: BTreeSet<String>,
-    watches: BTreeMap<String, AlertWatch>,
-}
-
-impl StoredRowStates {
-    #[must_use]
-    pub fn pin(&self, row_name: &str) -> PinState {
-        if self.pins.contains(row_name) {
+    pub fn pin(&self, node: &GroupMenuPin) -> PinState {
+        if self.pins.contains(&node.remembered()) {
             PinState::Pinned
         } else {
             PinState::Unpinned
@@ -84,46 +34,30 @@ impl StoredRowStates {
     }
 
     #[must_use]
-    pub fn watch(&self, row_name: &str) -> WatchSetting {
+    pub fn watch(&self, node: &GroupMenuPin) -> WatchSetting {
         self.watches
-            .get(row_name)
+            .get(&node.remembered())
             .map_or(WatchSetting::Unset, |watch| WatchSetting::Set(*watch))
     }
 }
 
 pub enum NodeStateSave {
     Pin {
-        target: StoredNodeKey,
+        node: GroupMenuPin,
         pin: PinState,
     },
     Watch {
-        target: StoredNodeKey,
+        node: GroupMenuPin,
         setting: WatchSetting,
     },
 }
 
 impl NodeStateSave {
-    #[must_use]
-    pub fn pin(target: &GroupMenuPin, pin: PinState) -> Self {
-        NodeStateSave::Pin {
-            target: StoredNodeKey::from(target),
-            pin,
-        }
-    }
-
-    #[must_use]
-    pub fn watch(target: &GroupMenuPin, setting: WatchSetting) -> Self {
-        NodeStateSave::Watch {
-            target: StoredNodeKey::from(target),
-            setting,
-        }
-    }
-
     async fn written(self) -> Result<(), StoreError> {
         match self {
-            NodeStateSave::Pin { target, pin } => sqlite_panel_pins::save(target, pin).await,
-            NodeStateSave::Watch { target, setting } => {
-                sqlite_alert_watches::save(target, setting).await
+            NodeStateSave::Pin { node, pin } => sqlite_panel_pins::save(node, pin).await,
+            NodeStateSave::Watch { node, setting } => {
+                sqlite_alert_watches::save(node, setting).await
             }
         }
     }

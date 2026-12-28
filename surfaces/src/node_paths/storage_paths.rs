@@ -1,5 +1,6 @@
 use std::{convert::Infallible, path::PathBuf};
 
+use serde::{Deserialize, Serialize};
 use sottomano_system_readings::disk_storage::block_filesystem_mounts::KernelDevice;
 
 use super::{IndicatorPath, PlacedChild};
@@ -12,7 +13,7 @@ use crate::{
     menu_handles::menu_group_keys::StorageGroupKey,
 };
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum StorageIndicatorPath {
     Filesystem(PathBuf, FilesystemIndicatorKey),
     Drive(KernelDevice, DriveIndicatorKey),

@@ -116,7 +116,7 @@ impl Display for NspawnContainersGroup {
 }
 
 impl NspawnContainersGroup {
-    fn reconcile_containers(&mut self) {
+    fn reconcile_containers(&mut self, group_key: VirtualizationGroupKey) {
         let Some(readout) = self.readings.readout.get() else {
             return;
         };
@@ -145,7 +145,7 @@ impl NspawnContainersGroup {
         self.readings
             .switches
             .adopt_units(service_names, &CONTAINER_SWITCH_FACE, &self.system_bus);
-        replace_indicators(&mut self.indicators, containers, &self.state);
+        replace_indicators(&mut self.indicators, containers, &group_key, &self.state);
     }
 }
 
@@ -200,7 +200,7 @@ impl GroupNode for NspawnContainersGroup {
         match message {
             NspawnContainersMessage::Containers(delivery) => {
                 self.readings.readout.receive(delivery, clock);
-                self.reconcile_containers();
+                self.reconcile_containers(*group_key);
                 NodeAction::None
             }
             NspawnContainersMessage::Switch(delivery) => self

@@ -1,3 +1,5 @@
+use serde::{Deserialize, Serialize};
+
 use super::{IndicatorPath, PlacedChild};
 use crate::{
     indicator_keys::{
@@ -8,7 +10,7 @@ use crate::{
     menu_handles::menu_group_keys::{MediaGroupKey, PlayerKey},
 };
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum MediaIndicatorPath {
     Player(PlayerKey, PlayerIndicatorKey),
     Audio(AudioIndicatorKey),

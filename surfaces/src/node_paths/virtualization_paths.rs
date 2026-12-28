@@ -1,3 +1,5 @@
+use serde::{Deserialize, Serialize};
+
 use super::{IndicatorPath, PlacedChild};
 use crate::{
     indicator_keys::{
@@ -7,7 +9,7 @@ use crate::{
     menu_handles::menu_group_keys::VirtualizationGroupKey,
 };
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum VirtualizationIndicatorPath {
     VirtualMachines(GuestName),
     VirtualBoxMachines(GuestName),

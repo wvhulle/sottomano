@@ -2,6 +2,7 @@ use sottomano_panel_nodes::group_indicators::node_tree::panel_node::PanelNode;
 use sottomano_surfaces::{
     indicator_group_key::NodeName,
     indicator_keys::audio_indicators::{AudioDeviceKey, AudioIndicatorKey},
+    menu_handles::menu_group_keys::MediaGroupKey,
 };
 use sottomano_system_readings::media_playback_audio::pipewire_audio::{
     AudioGraph, DefaultCandidate, DeviceDescription,
@@ -22,7 +23,7 @@ impl AudioGroup {
             .retain(|key, _entry| !matches!(key, AudioIndicatorKey::Device(_)));
     }
 
-    pub(super) fn reconcile_devices(&mut self, graph: &AudioGraph) {
+    pub(super) fn reconcile_devices(&mut self, group_key: &MediaGroupKey, graph: &AudioGraph) {
         let candidates = graph.default_candidates();
         let labels = NodeName::numbered_namesakes(candidates.iter().map(candidate_label));
         let devices: Vec<AudioDevice> = candidates
@@ -51,6 +52,7 @@ impl AudioGroup {
                     AudioIndicatorKey::Device(device.device.clone()),
                     Box::new(device),
                 ),
+                group_key,
                 &self.state,
             );
         });

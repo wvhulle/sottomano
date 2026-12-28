@@ -1,3 +1,5 @@
+use serde::{Deserialize, Serialize};
+
 use super::{IndicatorPath, PlacedChild};
 use crate::{
     indicator_keys::{
@@ -11,7 +13,7 @@ use crate::{
     menu_handles::menu_group_keys::AgendaGroupKey,
 };
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum AgendaIndicatorPath {
     Clock(ClockIndicatorKey),
     Caldav(CaldavIndicatorKey),

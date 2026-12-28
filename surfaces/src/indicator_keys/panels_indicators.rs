@@ -1,8 +1,10 @@
 use std::fmt::{Display, Formatter, Result as FmtResult};
 
+use serde::{Deserialize, Serialize};
+
 use super::layer_appearance_indicators::LayerIndicatorKey;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum PanelsIndicatorKey {
     Layer(LayerIndicatorKey),
     FloatOffset,

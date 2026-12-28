@@ -1,8 +1,9 @@
 use std::fmt::{Display, Formatter, Result as FmtResult};
 
+use serde::{Deserialize, Serialize};
 use sottomano_system_readings::desktop_windows_apps::status_notifier_tray::TrayItem;
 
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct TrayItemKey {
     pub item_name: String,
     pub address: String,

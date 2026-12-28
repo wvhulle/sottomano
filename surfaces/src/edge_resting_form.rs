@@ -1,6 +1,9 @@
+use serde::{Deserialize, Serialize};
 use sottomano_system_readings::sqlite_state_store::UnknownStoredName;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default, Serialize, Deserialize,
+)]
 pub enum EdgeRestingForm {
     #[default]
     Shown,

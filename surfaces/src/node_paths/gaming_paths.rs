@@ -1,3 +1,4 @@
+use serde::{Deserialize, Serialize};
 use sottomano_system_readings::steam_client_files::{
     steam_collections::SteamCollectionId, steam_log_lines::SteamAppId,
 };
@@ -14,7 +15,7 @@ use crate::{
     menu_handles::menu_group_keys::GamingGroupKey,
 };
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum GamingIndicatorPath {
     Controller(String, ControllerIndicatorKey),
     ControllerDiscovery(ControllerDiscoveryIndicatorKey),

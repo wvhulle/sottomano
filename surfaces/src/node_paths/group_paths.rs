@@ -1,3 +1,4 @@
+use serde::{Deserialize, Serialize};
 use sottomano_system_readings::{
     desktop_windows_apps::desktop_entry_app_catalog::AppCategory,
     login_session_presence::session_power_actions::ActionFamily,
@@ -12,7 +13,7 @@ use crate::menu_handles::{
     },
 };
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum GroupPath {
     Hardware(HardwareGroupKey),
     Storage(StorageGroupKey),

@@ -197,7 +197,7 @@ impl TailnetGroup {
         group
     }
 
-    fn reconcile_exit_nodes(&mut self) {
+    fn reconcile_exit_nodes(&mut self, group_key: &NetworkGroupKey) {
         let options = running_exit_node_choices(&self.exit_nodes)
             .map_or(&[][..], |exit_node_choices| {
                 exit_node_choices.options.as_slice()
@@ -217,6 +217,7 @@ impl TailnetGroup {
                     },
                     Box::new(ExitNodeChoice::from(option.clone())),
                 ),
+                group_key,
                 &self.state,
             );
         });
@@ -279,7 +280,7 @@ impl GroupNode for TailnetGroup {
             }
             TailnetMessage::ExitNodes(delivery) => {
                 self.exit_nodes.receive(delivery, clock);
-                self.reconcile_exit_nodes();
+                self.reconcile_exit_nodes(group_key);
                 NodeAction::None
             }
             TailnetMessage::Indicator(KeyedChildEvent {

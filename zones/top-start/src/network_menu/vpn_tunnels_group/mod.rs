@@ -151,6 +151,7 @@ impl VpnTunnelsGroup {
                 Self::renew_indicator(
                     &mut self.indicators,
                     (key, Box::new(WireguardTunnel::from(tunnel.clone()))),
+                    group_key,
                     &self.state,
                 );
             }
@@ -170,7 +171,7 @@ impl VpnTunnelsGroup {
         )
     }
 
-    fn reconcile_connections(&mut self) {
+    fn reconcile_connections(&mut self, group_key: &NetworkGroupKey) {
         let connections = self
             .network_manager_vpns
             .get()
@@ -190,6 +191,7 @@ impl VpnTunnelsGroup {
                     },
                     Box::new(VpnConnectionRow::from(connection.clone())),
                 ),
+                group_key,
                 &self.state,
             );
         });
@@ -256,7 +258,7 @@ impl GroupNode for VpnTunnelsGroup {
             }
             VpnTunnelsMessage::NetworkManagerVpns(delivery) => {
                 self.network_manager_vpns.receive(delivery, clock);
-                self.reconcile_connections();
+                self.reconcile_connections(group_key);
                 NodeAction::None
             }
             VpnTunnelsMessage::Indicator(KeyedChildEvent { key, event }) => {

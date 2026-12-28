@@ -216,7 +216,7 @@ impl GroupNode for TrayGroup {
 
     fn parent_reading_changed(
         &mut self,
-        _group_key: &SessionGroupKey,
+        group_key: &SessionGroupKey,
         input: SessionInput<'_>,
         _config: &Config,
         _clock: Clock,
@@ -233,7 +233,7 @@ impl GroupNode for TrayGroup {
                 (TrayItemKey::from(item), indicator)
             })
             .collect();
-        replace_indicators(&mut self.indicators, items, &self.state);
+        replace_indicators(&mut self.indicators, items, group_key, &self.state);
         NodeAction::None
     }
 }

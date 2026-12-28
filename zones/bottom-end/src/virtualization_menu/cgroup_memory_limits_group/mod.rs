@@ -90,7 +90,7 @@ impl Display for CgroupMemoryLimitsGroup {
 }
 
 impl CgroupMemoryLimitsGroup {
-    fn reconcile_cgroups(&mut self) {
+    fn reconcile_cgroups(&mut self, group_key: VirtualizationGroupKey) {
         let Some(readout) = self.readout.get() else {
             return;
         };
@@ -119,7 +119,7 @@ impl CgroupMemoryLimitsGroup {
                 )
             })
             .collect();
-        replace_indicators(&mut self.indicators, cgroups, &self.state);
+        replace_indicators(&mut self.indicators, cgroups, &group_key, &self.state);
     }
 }
 
@@ -173,7 +173,7 @@ impl GroupNode for CgroupMemoryLimitsGroup {
         match message {
             CgroupMemoryLimitsMessage::Cgroups(delivery) => {
                 self.readout.receive(delivery, clock);
-                self.reconcile_cgroups();
+                self.reconcile_cgroups(*group_key);
                 NodeAction::None
             }
             CgroupMemoryLimitsMessage::Indicator(KeyedChildEvent { key, event }) => {

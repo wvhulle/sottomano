@@ -193,7 +193,7 @@ impl DockerEnginesGroup {
         }
     }
 
-    fn reconcile_containers(&mut self) {
+    fn reconcile_containers(&mut self, group_key: VirtualizationGroupKey) {
         let containers = self
             .engines
             .iter()
@@ -205,7 +205,7 @@ impl DockerEnginesGroup {
                 )
             })
             .collect();
-        replace_indicators(&mut self.indicators, containers, &self.state);
+        replace_indicators(&mut self.indicators, containers, &group_key, &self.state);
     }
 }
 
@@ -261,7 +261,7 @@ impl GroupNode for DockerEnginesGroup {
                     .entry(socket_path)
                     .or_default()
                     .receive(delivery, clock);
-                self.reconcile_containers();
+                self.reconcile_containers(*group_key);
                 NodeAction::None
             }
             DockerEnginesMessage::Listing(socket_path, delivery) => {
@@ -269,7 +269,7 @@ impl GroupNode for DockerEnginesGroup {
                     .entry(socket_path)
                     .or_default()
                     .receive(delivery, clock);
-                self.reconcile_containers();
+                self.reconcile_containers(*group_key);
                 NodeAction::None
             }
             DockerEnginesMessage::Readout(socket_path, delivery) => {
@@ -277,7 +277,7 @@ impl GroupNode for DockerEnginesGroup {
                     .entry(socket_path)
                     .or_default()
                     .receive(delivery, clock);
-                self.reconcile_containers();
+                self.reconcile_containers(*group_key);
                 NodeAction::None
             }
             DockerEnginesMessage::Indicator(KeyedChildEvent { key, event }) => {

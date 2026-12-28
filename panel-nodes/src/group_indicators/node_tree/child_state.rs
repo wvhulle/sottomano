@@ -1,7 +1,7 @@
 use corredo::popovers::RowToggles;
 use sottomano_surfaces::{
     background_runtime::clock::Clock, indicator_group_key::NodeName,
-    indicator_keys::child_identity::ChildIdentity, node_paths::IndicatorPath,
+    menu_handles::menu_pins::GroupMenuPin, node_paths::IndicatorPath,
 };
 use sottomano_toml_config::Config;
 
@@ -35,11 +35,11 @@ impl ChildState {
         }
     }
 
-    pub fn restore(&mut self, child_key: &dyn ChildIdentity, group_state: &GroupState) {
-        let stored_name = child_key.to_string();
-        self.indicator_mut().pin = group_state.restored.pin(&stored_name);
+    pub fn restore(&mut self, indicator_path: &IndicatorPath, group_state: &GroupState) {
+        let row = GroupMenuPin::Item(indicator_path.clone());
+        self.indicator_mut().pin = group_state.restored.pin(&row);
         if let ChildState::Toasting(toasting) = self {
-            toasting.watch = group_state.restored.watch(&stored_name);
+            toasting.watch = group_state.restored.watch(&row);
         }
     }
 

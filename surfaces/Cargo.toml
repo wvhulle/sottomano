@@ -25,6 +25,7 @@ sottomano-system-commands = { path = "../system-commands" }
 bytesize.workspace = true
 chrono.workspace = true
 diesel.workspace = true
+serde.workspace = true
 thiserror.workspace = true
 fixed_decimal = { version = "0.7.3", features = ["ryu"] }
 icu_decimal = { version = "2.4.0", features = ["alloc"] }

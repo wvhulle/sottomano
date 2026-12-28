@@ -1,5 +1,6 @@
 use std::fmt::{Display, Formatter, Result as FmtResult};
 
+use serde::{Deserialize, Serialize};
 use sottomano_system_readings::{
     Source,
     disk_storage::{
@@ -8,7 +9,7 @@ use sottomano_system_readings::{
     },
 };
 
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum DriveIndicatorKey {
     DiskSpace,
     BcachefsMember { partition: String },

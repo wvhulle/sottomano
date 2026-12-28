@@ -178,7 +178,7 @@ impl IncusInstancesGroup {
         }
     }
 
-    fn reconcile_instances(&mut self) {
+    fn reconcile_instances(&mut self, group_key: VirtualizationGroupKey) {
         let instances = WATCHED_DAEMONS
             .into_iter()
             .flat_map(|instance_daemon| self.daemon_records(instance_daemon))
@@ -189,7 +189,7 @@ impl IncusInstancesGroup {
                 )
             })
             .collect();
-        replace_indicators(&mut self.indicators, instances, &self.state);
+        replace_indicators(&mut self.indicators, instances, &group_key, &self.state);
     }
 }
 
@@ -242,7 +242,7 @@ impl GroupNode for IncusInstancesGroup {
                     .entry(instance_daemon)
                     .or_default()
                     .receive(delivery, clock);
-                self.reconcile_instances();
+                self.reconcile_instances(*group_key);
                 NodeAction::None
             }
             IncusInstancesMessage::Listings(instance_daemon, delivery) => {
@@ -250,7 +250,7 @@ impl GroupNode for IncusInstancesGroup {
                     .entry(instance_daemon)
                     .or_default()
                     .receive(delivery, clock);
-                self.reconcile_instances();
+                self.reconcile_instances(*group_key);
                 NodeAction::None
             }
             IncusInstancesMessage::Details(instance_daemon, delivery) => {
@@ -258,7 +258,7 @@ impl GroupNode for IncusInstancesGroup {
                     .entry(instance_daemon)
                     .or_default()
                     .receive(delivery, clock);
-                self.reconcile_instances();
+                self.reconcile_instances(*group_key);
                 NodeAction::None
             }
             IncusInstancesMessage::Indicator(KeyedChildEvent { key, event }) => {

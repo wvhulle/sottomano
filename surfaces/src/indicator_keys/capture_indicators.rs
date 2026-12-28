@@ -1,11 +1,10 @@
 use std::fmt::{Display, Formatter, Result as FmtResult};
 
-use sottomano_system_readings::media_playback_audio::pipewire_audio::ProcessId;
+use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct CapturingAppKey {
     pub app_label: String,
-    pub process: ProcessId,
 }
 
 impl Display for CapturingAppKey {

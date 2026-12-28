@@ -182,7 +182,7 @@ impl DiskDriveCard {
         }
     }
 
-    fn reconcile_members(&mut self) {
+    fn reconcile_members(&mut self, group_key: &StorageGroupKey) {
         let Some(occupancy) = self.space.get() else {
             return;
         };
@@ -201,6 +201,7 @@ impl DiskDriveCard {
                     },
                     Box::new(BcachefsMember::new(device.partition.clone())),
                 ),
+                group_key,
                 &self.state,
             );
         });
@@ -270,7 +271,7 @@ impl GroupNode for DiskDriveCard {
         match message {
             DiskDriveMessage::Space(delivery) => {
                 self.space.receive(*delivery, clock);
-                self.reconcile_members();
+                self.reconcile_members(group_key);
                 let input = DriveInput {
                     disk: &self.disk,
                     space: &self.space,

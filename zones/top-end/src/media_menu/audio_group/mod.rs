@@ -292,7 +292,7 @@ impl GroupNode for AudioGroup {
             AppliedChange::Measured => NodeAction::None,
             AppliedChange::Restructured => {
                 self.sliders.follow_graph(graph);
-                self.reconcile_devices(graph);
+                self.reconcile_devices(group_key, graph);
                 Self::readings_changed(
                     &mut self.indicators,
                     |_key| true,

@@ -156,7 +156,7 @@ impl GroupNode for FilteredCollections {
 
     fn parent_reading_changed(
         &mut self,
-        _group_key: &GamingGroupKey,
+        group_key: &GamingGroupKey,
         input: GamingInput<'_>,
         _config: &Config,
         _clock: Clock,
@@ -171,7 +171,7 @@ impl GroupNode for FilteredCollections {
             .map(SteamCollectionKey::from)
             .map(|collection| (collection.clone(), FilteredCollection::from(collection)))
             .collect();
-        replace_indicators(&mut self.indicators, filtered, &self.state);
+        replace_indicators(&mut self.indicators, filtered, group_key, &self.state);
         NodeAction::None
     }
 }

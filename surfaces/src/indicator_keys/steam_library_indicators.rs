@@ -1,12 +1,13 @@
 use std::fmt::{Display, Formatter, Result as FmtResult};
 
+use serde::{Deserialize, Serialize};
 use sottomano_system_readings::steam_client_files::{
     steam_app_manifests::InstalledSteamApp,
     steam_collections::{SteamCollection, SteamCollectionId},
     steam_log_lines::SteamAppId,
 };
 
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct SteamAppKey {
     pub app_name: String,
     pub app_id: SteamAppId,
@@ -27,7 +28,7 @@ impl Display for SteamAppKey {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct SteamCollectionKey {
     pub collection_name: String,
     pub collection_id: SteamCollectionId,
@@ -48,7 +49,7 @@ impl From<&SteamCollection> for SteamCollectionKey {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum SteamDownloadIndicatorKey {
     Rate,
     Entry(SteamAppKey),

@@ -103,7 +103,7 @@ fn zone_clock_keys(zones: &[Tz]) -> impl Iterator<Item = ClockIndicatorKey> {
 
 impl ClockGroup {
     #[must_use]
-    pub fn new(config: &Config) -> Self {
+    pub fn new(group_key: &AgendaGroupKey, config: &Config) -> Self {
         let state = GroupState::default();
         let mut clock_group = Self {
             indicators: {
@@ -118,11 +118,11 @@ impl ClockGroup {
             },
             state,
         };
-        clock_group.follow_config(config);
+        clock_group.follow_config(*group_key, config);
         clock_group
     }
 
-    fn follow_config(&mut self, config: &Config) {
+    fn follow_config(&mut self, group_key: AgendaGroupKey, config: &Config) {
         if let Some(local_time) = self.indicators.get_mut(&ClockIndicatorKey::LocalTime) {
             local_time.state_mut().indicator_mut().pinning = local_time_pinning(config);
         }
@@ -138,6 +138,7 @@ impl ClockGroup {
                 Self::renew_indicator(
                     &mut self.indicators,
                     (key, Box::new(ZoneClock::from(*zone))),
+                    &group_key,
                     &self.state,
                 );
             }
@@ -200,7 +201,7 @@ impl GroupNode for ClockGroup {
         config: &Config,
         clock: Clock,
     ) -> NodeAction<ClockMessage> {
-        self.follow_config(config);
+        self.follow_config(*group_key, config);
         match message {
             ClockMessage::Indicator(KeyedChildEvent { key, event }) => Self::update_indicator(
                 &mut self.indicators,

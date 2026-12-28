@@ -141,13 +141,14 @@ impl From<AppCategory> for CategoryGroup {
 }
 
 impl CategoryGroup {
-    pub fn adopt_apps(&mut self, apps: Vec<LaunchableApp>) {
+    pub fn adopt_apps(&mut self, group_key: &AppCategory, apps: Vec<LaunchableApp>) {
         self.indicators
             .retain(|app_id, _entry| apps.iter().any(|app| app.app_id == *app_id));
         apps.iter().for_each(|app| {
             Self::renew_indicator(
                 &mut self.indicators,
                 (app.app_id.clone(), Box::new(AppLauncher::from(app.clone()))),
+                group_key,
                 &self.state,
             );
         });

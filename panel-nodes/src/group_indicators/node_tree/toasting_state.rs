@@ -60,10 +60,10 @@ impl ToastingState {
         &self,
         indicator_path: &IndicatorPath,
     ) -> NodeAction<Message> {
-        persisted(NodeStateSave::watch(
-            &GroupMenuPin::Item(indicator_path.clone()),
-            self.watch,
-        ))
+        persisted(NodeStateSave::Watch {
+            node: GroupMenuPin::Item(indicator_path.clone()),
+            setting: self.watch,
+        })
         .into()
     }
 

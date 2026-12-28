@@ -289,13 +289,16 @@ pub trait PanelNode:
             .collect()
     }
 
-    fn renew_indicator(
+    fn renew_indicator<GroupKey>(
         indicators: &mut BTreeMap<Self::ChildKey, Box<dyn IndicatorNode<Self>>>,
         fresh: (Self::ChildKey, Box<dyn IndicatorNode<Self>>),
+        group_key: &GroupKey,
         group_state: &GroupState,
     ) where
         Self: PanelNode<Child = dyn IndicatorNode<Self>> + Sized,
         Self::ChildKey: Hash + ChildIdentity,
+        GroupKey: Clone,
+        IndicatorPath: From<PlacedChild<GroupKey, Self::ChildKey>>,
     {
         let (key, mut fresh_node) = fresh;
         match indicators.entry(key) {
@@ -304,7 +307,9 @@ pub trait PanelNode:
                 present.insert(fresh_node);
             }
             Entry::Vacant(vacant) => {
-                fresh_node.state_mut().restore(vacant.key(), group_state);
+                fresh_node
+                    .state_mut()
+                    .restore(&IndicatorPath::placed(group_key, vacant.key()), group_state);
                 vacant.insert(fresh_node);
             }
         }

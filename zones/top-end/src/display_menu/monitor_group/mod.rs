@@ -209,6 +209,7 @@ impl MonitorGroup {
                     },
                     toasting_indicator(AlertWatch::Watched, BacklightSlider::new(serial.clone())),
                 ),
+                &group_key,
                 &self.state,
             );
         });

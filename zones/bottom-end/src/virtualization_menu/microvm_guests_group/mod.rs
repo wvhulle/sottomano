@@ -138,7 +138,7 @@ impl MicrovmGuestsGroup {
         }
     }
 
-    fn reconcile_guests(&mut self) {
+    fn reconcile_guests(&mut self, group_key: VirtualizationGroupKey) {
         let units: &[MicrovmUnit] = match self.readings.units.get() {
             Some(units) => &units.units,
             None => &[],
@@ -200,7 +200,7 @@ impl MicrovmGuestsGroup {
         self.readings
             .switches
             .adopt_units(unit_names, &MICROVM_SWITCH_FACE, &self.system_bus);
-        replace_indicators(&mut self.indicators, guests, &self.state);
+        replace_indicators(&mut self.indicators, guests, &group_key, &self.state);
     }
 }
 
@@ -259,17 +259,17 @@ impl GroupNode for MicrovmGuestsGroup {
             }
             MicrovmGuestsMessage::Listings(delivery) => {
                 self.readings.listings.receive(delivery, clock);
-                self.reconcile_guests();
+                self.reconcile_guests(*group_key);
                 NodeAction::None
             }
             MicrovmGuestsMessage::Machines(delivery) => {
                 self.readings.detail.receive(delivery, clock);
-                self.reconcile_guests();
+                self.reconcile_guests(*group_key);
                 NodeAction::None
             }
             MicrovmGuestsMessage::Units(delivery) => {
                 self.readings.units.receive(delivery, clock);
-                self.reconcile_guests();
+                self.reconcile_guests(*group_key);
                 NodeAction::None
             }
             MicrovmGuestsMessage::Switch(delivery) => self

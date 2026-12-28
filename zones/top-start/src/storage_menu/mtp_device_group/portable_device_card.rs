@@ -99,7 +99,7 @@ impl PortableDeviceCard {
         }
     }
 
-    fn reconcile_indicators(&mut self) {
+    fn reconcile_indicators(&mut self, group_key: &StorageGroupKey) {
         let storage_access = &self.device.storage_access;
         self.indicators
             .retain(|key, _entry| match (key, storage_access) {
@@ -123,6 +123,7 @@ impl PortableDeviceCard {
                     PortableDeviceIndicatorKey::DeviceLock,
                     Box::new(DeviceLock::default()),
                 ),
+                group_key,
                 &self.state,
             ),
             DeviceStorageAccess::HeldByAnotherProgram => Self::renew_indicator(
@@ -131,6 +132,7 @@ impl PortableDeviceCard {
                     PortableDeviceIndicatorKey::DeviceAccess,
                     Box::new(DeviceAccess::default()),
                 ),
+                group_key,
                 &self.state,
             ),
             DeviceStorageAccess::Unlocked(storages) => storages.iter().for_each(|storage| {
@@ -142,6 +144,7 @@ impl PortableDeviceCard {
                         },
                         Box::new(StorageSpace::new(storage.description.clone())),
                     ),
+                    group_key,
                     &self.state,
                 );
             }),
@@ -228,7 +231,7 @@ impl GroupNode for PortableDeviceCard {
 
     fn parent_reading_changed(
         &mut self,
-        _group_key: &StorageGroupKey,
+        group_key: &StorageGroupKey,
         input: StorageInput<'_>,
         _config: &Config,
         _clock: Clock,
@@ -240,7 +243,7 @@ impl GroupNode for PortableDeviceCard {
                 .find(|device| device.instance_key == self.device.instance_key)
         {
             self.device = device.clone();
-            self.reconcile_indicators();
+            self.reconcile_indicators(group_key);
         }
         NodeAction::None
     }

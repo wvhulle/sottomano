@@ -78,7 +78,10 @@ impl AgendaMenu {
     #[must_use]
     pub fn new(config: &Config, secrets: &SecretPaths, clock: Clock) -> Self {
         let groups: [(AgendaGroupKey, Box<dyn MenuGroup<AgendaMenu>>); 7] = [
-            (AgendaGroupKey::Clock, Box::new(ClockGroup::new(config))),
+            (
+                AgendaGroupKey::Clock,
+                Box::new(ClockGroup::new(&AgendaGroupKey::Clock, config)),
+            ),
             (AgendaGroupKey::Caldav, Box::new(CaldavGroup::new(secrets))),
             (AgendaGroupKey::Weather, Box::<WeatherGroup>::default()),
             (AgendaGroupKey::Location, Box::<LocationGroup>::default()),

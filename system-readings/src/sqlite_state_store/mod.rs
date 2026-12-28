@@ -47,6 +47,8 @@ pub enum StoreError {
     UnknownIdleAction(#[from] UnknownIdleAction),
     #[error("{0}")]
     UnknownStoredName(#[from] UnknownStoredName),
+    #[error("stored node path is malformed: {0}")]
+    MalformedNodePath(#[from] serde_json::Error),
     #[error("state store path {} is not unicode", .0.display())]
     NonUnicodePath(PathBuf),
     #[error("{0}")]

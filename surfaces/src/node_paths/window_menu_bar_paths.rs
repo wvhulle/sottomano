@@ -1,10 +1,12 @@
+use serde::{Deserialize, Serialize};
+
 use super::{IndicatorPath, PlacedChild};
 use crate::{
     indicator_keys::{child_identity::ChildIdentity, menu_bar_switch_indicators::MenuBarSwitchKey},
     menu_handles::menu_group_keys::WindowMenuBarGroupKey,
 };
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum WindowMenuBarIndicatorPath {
     Switch(MenuBarSwitchKey),
 }

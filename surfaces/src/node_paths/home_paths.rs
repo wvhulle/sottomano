@@ -1,5 +1,6 @@
 use std::convert::Infallible;
 
+use serde::{Deserialize, Serialize};
 use sottomano_system_readings::home_assistant_entities::AreaPlacement;
 
 use super::{IndicatorPath, PlacedChild};
@@ -7,7 +8,7 @@ use crate::{
     indicator_keys::child_identity::ChildIdentity, menu_handles::menu_group_keys::HomeGroupKey,
 };
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum HomeIndicatorPath {
     Area(AreaPlacement, String),
 }

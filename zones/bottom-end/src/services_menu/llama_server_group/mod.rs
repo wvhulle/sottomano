@@ -123,7 +123,7 @@ impl Display for LlamaServerGroup {
 }
 
 impl LlamaServerGroup {
-    fn reconcile_indicators(&mut self) {
+    fn reconcile_indicators(&mut self, group_key: ServicesGroupKey) {
         let discovered_units: BTreeSet<_> = self.readings.servers.keys().cloned().collect();
         self.indicators
             .retain(|key, _entry| discovered_units.contains(&key.unit));
@@ -142,26 +142,35 @@ impl LlamaServerGroup {
             Self::renew_indicator(
                 nodes,
                 (loaded_model, Box::new(loaded_model_node)),
+                &group_key,
                 &self.state,
             );
             let generation_rate_node = GenerationRate::from(&generation_rate);
             Self::renew_indicator(
                 nodes,
                 (generation_rate, Box::new(generation_rate_node)),
+                &group_key,
                 &self.state,
             );
             let busy_slots_node = SlotOccupancy::from(&busy_slots);
-            Self::renew_indicator(nodes, (busy_slots, Box::new(busy_slots_node)), &self.state);
+            Self::renew_indicator(
+                nodes,
+                (busy_slots, Box::new(busy_slots_node)),
+                &group_key,
+                &self.state,
+            );
             let context_fill_node = ContextFill::from(&context_fill);
             Self::renew_indicator(
                 nodes,
                 (context_fill, Box::new(context_fill_node)),
+                &group_key,
                 &self.state,
             );
             let server_switch_node = ServerSwitch::from(&server_switch);
             Self::renew_indicator(
                 nodes,
                 (server_switch, Box::new(server_switch_node)),
+                &group_key,
                 &self.state,
             );
         });
@@ -222,7 +231,7 @@ impl GroupNode for LlamaServerGroup {
                     &self.session_bus,
                     &self.system_bus,
                 );
-                self.reconcile_indicators();
+                self.reconcile_indicators(*group_key);
                 NodeAction::None
             }
             LlamaServerMessage::Server(unit, delivery) => {

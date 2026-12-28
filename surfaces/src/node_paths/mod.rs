@@ -3,6 +3,7 @@ use std::{
     fmt::{self, Display, Formatter},
 };
 
+use serde::{Deserialize, Serialize};
 use sottomano_system_readings::{
     desktop_windows_apps::desktop_entry_app_catalog::AppCategory,
     login_session_presence::session_power_actions::{ActionFamily, SessionAction},
@@ -37,13 +38,13 @@ pub mod storage_paths;
 pub mod virtualization_paths;
 pub mod window_menu_bar_paths;
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct PlacedChild<GroupKey, ChildKey> {
     pub group: GroupKey,
     pub child: ChildKey,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum IndicatorPath {
     Hardware(HardwareIndicatorPath),
     Storage(StorageIndicatorPath),

@@ -4,13 +4,15 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use serde::{Deserialize, Serialize};
+
 use crate::{
     event_sounds::EventSound,
     notification_categories::{CategoryEvent, NotificationCategory},
     sound_themes::{SoundTheme, SoundThemeError, SoundThemeSearch},
 };
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum UrgencyChime {
     Critical,
     Warning,
@@ -31,7 +33,7 @@ impl fmt::Display for UrgencyChime {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum SoundVariant {
     Urgency(UrgencyChime),
     Category(NotificationCategory),

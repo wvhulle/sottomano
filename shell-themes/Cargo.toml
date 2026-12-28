@@ -15,6 +15,7 @@ sottomano-phosphor-icons = { path = "../icons/phosphor" }
 sottomano-compositor-model = { path = "../compositors/model" }
 sottomano-system-readings = { path = "../system-readings" }
 diesel.workspace = true
+serde.workspace = true
 iced.workspace = true
 
 [dev-dependencies]

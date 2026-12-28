@@ -80,6 +80,7 @@ impl ApplicationsMenu {
     pub fn adopt_catalog(&mut self, catalog: &[LaunchableApp]) {
         self.groups.iter_mut().for_each(|(category, group)| {
             group.adopt_apps(
+                category,
                 catalog
                     .iter()
                     .filter(|app| app.category == *category)

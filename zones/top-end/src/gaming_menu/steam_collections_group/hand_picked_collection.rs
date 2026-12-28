@@ -189,7 +189,7 @@ impl GroupNode for HandPickedCollection {
 
     fn parent_reading_changed(
         &mut self,
-        _group_key: &GamingGroupKey,
+        group_key: &GamingGroupKey,
         input: GamingInput<'_>,
         _config: &Config,
         _clock: Clock,
@@ -205,7 +205,7 @@ impl GroupNode for HandPickedCollection {
                     .map(|member| SteamAppKey::from(member.installed_app))
                     .map(|app| (app.clone(), CollectionGame::from(app)))
                     .collect();
-                replace_indicators(&mut self.indicators, games, &self.state);
+                replace_indicators(&mut self.indicators, games, group_key, &self.state);
             });
         NodeAction::None
     }

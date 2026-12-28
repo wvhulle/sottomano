@@ -4,6 +4,7 @@ use sottomano_panel_nodes::group_indicators::node_tree::panel_node::PanelNode;
 use sottomano_surfaces::{
     hover_cards::latest_source_value::LatestSourceValue, indicator_group_key::NodeName,
     indicator_keys::memory_indicators::MemoryIndicatorKey,
+    menu_handles::menu_group_keys::HardwareGroupKey,
 };
 use sottomano_system_readings::host_machine_identity::udev_hardware_identity::HostHardwareSource;
 
@@ -14,7 +15,11 @@ use super::{
 };
 
 impl MemoryBoardGroup {
-    pub(super) fn reconcile_slots(&mut self, hardware: &LatestSourceValue<HostHardwareSource>) {
+    pub(super) fn reconcile_slots(
+        &mut self,
+        group_key: &HardwareGroupKey,
+        hardware: &LatestSourceValue<HostHardwareSource>,
+    ) {
         let Some(hardware) = hardware.get() else {
             return;
         };
@@ -43,12 +48,13 @@ impl MemoryBoardGroup {
                         },
                         Box::new(MemorySlot::new(name, bank, board)),
                     ),
+                    group_key,
                     &self.state,
                 );
             });
     }
 
-    pub(super) fn reconcile_modules(&mut self) {
+    pub(super) fn reconcile_modules(&mut self, group_key: &HardwareGroupKey) {
         let Some(temperatures) = self.module_temperatures.get() else {
             return;
         };
@@ -68,6 +74,7 @@ impl MemoryBoardGroup {
                     },
                     Box::new(ModuleTemperature::new(module.bus_address.clone())),
                 ),
+                group_key,
                 &self.state,
             );
         });

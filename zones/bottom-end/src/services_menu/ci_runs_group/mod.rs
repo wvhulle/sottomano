@@ -138,7 +138,7 @@ impl Display for CiRunsGroup {
 }
 
 impl CiRunsGroup {
-    fn reconcile_indicators(&mut self) {
+    fn reconcile_indicators(&mut self, group_key: ServicesGroupKey) {
         let mut reported_keys = BTreeSet::new();
         self.readings.watched_runners().for_each(|watched| {
             let runner_key = |subject| CiRunKey {
@@ -149,7 +149,12 @@ impl CiRunsGroup {
             if let Some(failure) = CiRunnerFailure::reported(&watched) {
                 let key = runner_key(CiRunSubject::RunnerFailure);
                 reported_keys.insert(key.clone());
-                Self::renew_indicator(&mut self.indicators, (key, Box::new(failure)), &self.state);
+                Self::renew_indicator(
+                    &mut self.indicators,
+                    (key, Box::new(failure)),
+                    &group_key,
+                    &self.state,
+                );
             }
             watched.runner.tasks.iter().for_each(|task| {
                 let key = runner_key(CiRunSubject::Task {
@@ -159,6 +164,7 @@ impl CiRunsGroup {
                 Self::renew_indicator(
                     &mut self.indicators,
                     (key, Box::new(CiTaskIndicator::running(&watched, task))),
+                    &group_key,
                     &self.state,
                 );
             });
@@ -223,21 +229,21 @@ impl GroupNode for CiRunsGroup {
                 self.readings
                     .forgejo_watches
                     .adopt_discovered(&self.services);
-                self.reconcile_indicators();
+                self.reconcile_indicators(*group_key);
                 NodeAction::None
             }
             CiRunsMessage::WoodpeckerRunner(runner_label, delivery) => {
                 self.readings
                     .woodpecker_watches
                     .receive(runner_label, delivery, clock);
-                self.reconcile_indicators();
+                self.reconcile_indicators(*group_key);
                 NodeAction::None
             }
             CiRunsMessage::ForgejoRunner(runner_label, delivery) => {
                 self.readings
                     .forgejo_watches
                     .receive(runner_label, delivery, clock);
-                self.reconcile_indicators();
+                self.reconcile_indicators(*group_key);
                 NodeAction::None
             }
             CiRunsMessage::Indicator(KeyedChildEvent { key, event }) => Self::update_indicator(

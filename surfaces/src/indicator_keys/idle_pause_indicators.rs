@@ -1,8 +1,9 @@
 use std::fmt::{Display, Formatter, Result as FmtResult};
 
+use serde::{Deserialize, Serialize};
 use sottomano_system_readings::login_session_presence::idle_session_actions::IdleAction;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum IdlePauseIndicatorKey {
     Timeline,
     Lock,

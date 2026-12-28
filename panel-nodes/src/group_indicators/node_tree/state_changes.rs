@@ -93,7 +93,7 @@ where
             let group_restored = group_state.update(&group_path, message);
             let rows_restored = indicators.iter_mut().map(|(key, node)| {
                 let indicator_path = IndicatorPath::placed(group_key, key);
-                node.state_mut().restore(key, group_state);
+                node.state_mut().restore(&indicator_path, group_state);
                 node.state().announced_watch(&indicator_path, group_state)
             });
             once(group_restored).chain(rows_restored).collect()

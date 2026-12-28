@@ -205,7 +205,7 @@ impl<Family: ContainerFamily> ContainerFamilyGroup<Family> {
         }
     }
 
-    fn reconcile_members(&mut self) {
+    fn reconcile_members(&mut self, group_key: VirtualizationGroupKey) {
         let Some(listings) = self.listings.get() else {
             return;
         };
@@ -218,7 +218,7 @@ impl<Family: ContainerFamily> ContainerFamilyGroup<Family> {
                 )
             })
             .collect();
-        replace_indicators(&mut self.indicators, members, &self.state);
+        replace_indicators(&mut self.indicators, members, &group_key, &self.state);
     }
 }
 
@@ -276,12 +276,12 @@ impl<Family: ContainerFamily> GroupNode for ContainerFamilyGroup<Family> {
             }
             ContainerFamilyMessage::Listings(delivery) => {
                 Family::receive_listings(&mut self.listings, delivery, clock);
-                self.reconcile_members();
+                self.reconcile_members(*group_key);
                 NodeAction::None
             }
             ContainerFamilyMessage::Detail(delivery) => {
                 Family::receive_detail(&mut self.detail, delivery, clock);
-                self.reconcile_members();
+                self.reconcile_members(*group_key);
                 NodeAction::None
             }
             ContainerFamilyMessage::Indicator(KeyedChildEvent { key, event }) => {

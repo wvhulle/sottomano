@@ -179,7 +179,7 @@ impl FilesystemCard {
         }
     }
 
-    fn reconcile_subvolumes(&mut self) {
+    fn reconcile_subvolumes(&mut self, group_key: &StorageGroupKey) {
         let Some(subvolume_usage) = self.subvolume_usage.get() else {
             return;
         };
@@ -199,6 +199,7 @@ impl FilesystemCard {
                     },
                     Box::new(SubvolumeSpace::new(subvolume.path.clone())),
                 ),
+                group_key,
                 &self.state,
             );
         });
@@ -321,7 +322,7 @@ impl GroupNode for FilesystemCard {
             }
             FilesystemMessage::SubvolumeUsage(delivery) => {
                 self.subvolume_usage.receive(*delivery, clock);
-                self.reconcile_subvolumes();
+                self.reconcile_subvolumes(group_key);
                 NodeAction::None
             }
             FilesystemMessage::Indicator(keyed) => Self::update_indicator(

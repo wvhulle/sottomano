@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use corredo::{
     popovers::{NestedMenuOpenTrigger, RowToggles},
     transitions::ExpansionState,
@@ -19,7 +21,7 @@ use super::{
 use crate::{
     group_indicators::indicator_controls::IndicatorPinning,
     group_menus::group_menu_state::sqlite_node_states::{
-        NodeStateSave, StoredRowStates, persisted,
+        NodeStateSave, StoredNodeStates, persisted,
     },
     menu_update::ShellRequest,
 };
@@ -30,7 +32,7 @@ pub struct GroupState {
     pub watch: WatchSetting,
     pub focus: GroupFocus,
     pub panel_expansion: ExpansionState,
-    pub restored: StoredRowStates,
+    pub restored: Arc<StoredNodeStates>,
 }
 
 impl Default for GroupState {
@@ -40,7 +42,7 @@ impl Default for GroupState {
             watch: WatchSetting::Unset,
             focus: GroupFocus::default(),
             panel_expansion: ExpansionState::Collapsed,
-            restored: StoredRowStates::default(),
+            restored: Arc::default(),
         }
     }
 }
@@ -58,10 +60,10 @@ impl GroupState {
             }
             NodeStateMessage::Change(NodeStateChange::TogglePin) => {
                 self.pin = self.pin.toggled();
-                persisted(NodeStateSave::pin(
-                    &GroupMenuPin::Group(group_path.clone()),
-                    self.pin,
-                ))
+                persisted(NodeStateSave::Pin {
+                    node: GroupMenuPin::Group(group_path.clone()),
+                    pin: self.pin,
+                })
                 .into()
             }
             NodeStateMessage::Change(NodeStateChange::TogglePanelExpansion) => {
@@ -77,17 +79,17 @@ impl GroupState {
             }
             NodeStateMessage::Change(NodeStateChange::SetWatch(watch)) => {
                 self.watch = WatchSetting::Set(watch);
-                persisted(NodeStateSave::watch(
-                    &GroupMenuPin::Group(group_path.clone()),
-                    self.watch,
-                ))
+                persisted(NodeStateSave::Watch {
+                    node: GroupMenuPin::Group(group_path.clone()),
+                    setting: self.watch,
+                })
                 .into()
             }
             NodeStateMessage::Restore(stored) => {
-                let stored = stored.in_group(group_path);
-                self.pin = stored.pin;
-                self.watch = stored.watch;
-                self.restored = stored.rows;
+                let whole_group = GroupMenuPin::Group(group_path.clone());
+                self.pin = stored.pin(&whole_group);
+                self.watch = stored.watch(&whole_group);
+                self.restored = stored;
                 NodeAction::None
             }
             NodeStateMessage::Focus(focus) => {

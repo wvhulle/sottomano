@@ -1,5 +1,7 @@
 use std::fmt;
 
+use serde::{Deserialize, Serialize};
+
 use super::{AudioGraph, AudioNode, NodePlacement};
 use crate::{DeviceDescription, DeviceFlow, object_props::GlobalId};
 
@@ -16,7 +18,7 @@ pub(crate) struct EnumeratedRoute {
     pub(crate) availability: PortAvailability,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct AudioNodeName(String);
 
 impl fmt::Display for AudioNodeName {

@@ -195,10 +195,10 @@ impl IndicatorState {
             NodeStateMessage::Change(NodeStateChange::TogglePin) => {
                 self.pin = self.pin.toggled();
                 NodeAction::Batch(vec![
-                    persisted(NodeStateSave::pin(
-                        &GroupMenuPin::Item(indicator_path.clone()),
-                        self.pin,
-                    ))
+                    persisted(NodeStateSave::Pin {
+                        node: GroupMenuPin::Item(indicator_path.clone()),
+                        pin: self.pin,
+                    })
                     .into(),
                     NodeAction::Shell(ShellRequest::PanelPinChanged {
                         indicator: indicator_path.clone(),

@@ -236,6 +236,7 @@ impl GroupNode for AreaGroup {
                     entity.entity_id.clone(),
                     Box::new(EntityRow::from(entity.clone())),
                 ),
+                group_key,
                 &self.state,
             );
         });

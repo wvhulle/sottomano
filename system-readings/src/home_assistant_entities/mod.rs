@@ -1,3 +1,4 @@
+use serde::Serialize;
 pub mod entity_controls;
 mod entity_state_diffs;
 mod labelled_registry;
@@ -33,7 +34,7 @@ pub struct HomeAssistantLogin {
     pub access_token: PathBuf,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum AreaPlacement {
     Named { area_name: String, area_id: String },
     Unplaced,

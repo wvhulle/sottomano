@@ -187,7 +187,7 @@ impl GroupNode for MemoryBoardGroup {
         match message {
             MemoryBoardMessage::ModuleTemperatures(delivery) => {
                 self.module_temperatures.receive(delivery, clock);
-                self.reconcile_modules();
+                self.reconcile_modules(group_key);
                 NodeAction::None
             }
             MemoryBoardMessage::Indicator(KeyedChildEvent { key, event }) => {
@@ -214,12 +214,12 @@ impl GroupNode for MemoryBoardGroup {
 
     fn parent_reading_changed(
         &mut self,
-        _group_key: &HardwareGroupKey,
+        group_key: &HardwareGroupKey,
         input: HardwareInput<'_>,
         _config: &Config,
         _clock: Clock,
     ) -> NodeAction<MemoryBoardMessage> {
-        self.reconcile_slots(input.host_hardware);
+        self.reconcile_slots(group_key, input.host_hardware);
         NodeAction::None
     }
 

@@ -1,8 +1,9 @@
 use std::fmt::{Display, Formatter, Result as FmtResult};
 
+use serde::{Deserialize, Serialize};
 use sottomano_system_readings::systemd_units_journal::{ScopedSystemdUnit, SystemdUnitScope};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum LlamaServerFact {
     LoadedModel,
     GenerationRate,
@@ -11,7 +12,7 @@ pub enum LlamaServerFact {
     ServerSwitch,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct LlamaServerKey {
     pub unit: ScopedSystemdUnit,
     pub fact: LlamaServerFact,

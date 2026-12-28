@@ -1,6 +1,7 @@
 use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::node_tree::{
     GroupNode, KeyedGroupMessage, ListedIndicator, group_state_changed, indicator_state_changed,
+    replace_indicators,
 };
 use sottomano_surfaces::menu_handles::menu_group_keys::MediaGroupKey;
 
@@ -130,28 +131,30 @@ fn started_notice(
 }
 
 impl CaptureGroup {
-    fn reconcile_apps(&mut self, capturing: &BTreeMap<ProcessId, WindowCapture>) {
+    fn reconcile_apps(
+        &mut self,
+        group_key: &MediaGroupKey,
+        capturing: &BTreeMap<ProcessId, WindowCapture>,
+    ) {
         let labels = NodeName::numbered_namesakes(
             capturing
                 .iter()
                 .map(|(process, window_capture)| application_label(*process, window_capture)),
         );
-        let apps: Vec<CapturingAppKey> = capturing
+        let fresh_apps = capturing
             .keys()
             .zip(labels)
-            .map(|(process, label)| CapturingAppKey {
-                app_label: label.to_string(),
-                process: *process,
+            .map(|(process, label)| {
+                let app_label = label.to_string();
+                (
+                    CapturingAppKey {
+                        app_label: app_label.clone(),
+                    },
+                    CapturingApp::new(app_label, *process),
+                )
             })
             .collect();
-        self.indicators.retain(|app, _entry| apps.contains(app));
-        apps.into_iter().for_each(|app| {
-            Self::renew_indicator(
-                &mut self.indicators,
-                (app.clone(), Box::new(CapturingApp::from(app))),
-                &self.state,
-            );
-        });
+        replace_indicators(&mut self.indicators, fresh_apps, group_key, &self.state);
     }
 }
 
@@ -195,9 +198,9 @@ impl GroupNode for CaptureGroup {
         let value = match placement {
             DrawPlacement::PanelItem => HeadlineValue::Shown(
                 Row::with_children(
-                    self.indicators
+                    self.seen_captures
                         .keys()
-                        .map(|app| media_glyphs(config, &readings.process_captures(app.process))),
+                        .map(|process| media_glyphs(config, &readings.process_captures(*process))),
                 )
                 .spacing(config.theme.spacing.item_gap)
                 .align_y(Alignment::Center)
@@ -258,7 +261,7 @@ impl GroupNode for CaptureGroup {
                     })
             })
             .collect();
-        self.reconcile_apps(&capturing);
+        self.reconcile_apps(group_key, &capturing);
         self.seen_captures = capturing;
         NodeAction::Batch(notices)
     }
@@ -278,14 +281,14 @@ impl GroupNode for CaptureGroup {
                 NodeAction::None
             }
             CaptureMessage::Indicator(KeyedChildEvent { key, event }) => match event {
-                ChildEvent::Node(CapturingAppMessage::FocusWindow) => {
+                ChildEvent::Node(CapturingAppMessage::FocusWindow(process)) => {
                     NodeAction::Shell(ShellRequest::FocusAppWindow(AppWindowFocus {
-                        owner: WindowOwner::Process(key.process),
-                        unmatched: CaptureMessage::WindowNotFound(key.process),
+                        owner: WindowOwner::Process(process),
+                        unmatched: CaptureMessage::WindowNotFound(process),
                     }))
                 }
-                ChildEvent::Node(CapturingAppMessage::ToggleRecordingMute) => {
-                    audio_session.toggle_mute(LevelTarget::AppRecording(key.process));
+                ChildEvent::Node(CapturingAppMessage::ToggleRecordingMute(process)) => {
+                    audio_session.toggle_mute(LevelTarget::AppRecording(process));
                     NodeAction::None
                 }
                 ChildEvent::State(message) => indicator_state_changed(

@@ -165,7 +165,12 @@ impl BluetoothAdapterGroup {
         }
     }
 
-    pub fn renew(&mut self, adapter: BluetoothAdapter, naming: AdapterNaming) {
+    pub fn renew(
+        &mut self,
+        group_key: &NetworkGroupKey,
+        adapter: BluetoothAdapter,
+        naming: AdapterNaming,
+    ) {
         self.adapter = adapter;
         self.naming = naming;
         let connected = self.adapter.power.connected_devices();
@@ -186,6 +191,7 @@ impl BluetoothAdapterGroup {
                     },
                     Box::new(ConnectedPeripheral::from(device.clone())),
                 ),
+                group_key,
                 &self.state,
             );
         });
@@ -211,7 +217,7 @@ impl GroupNode for BluetoothAdapterGroup {
 
     fn parent_reading_changed(
         &mut self,
-        _group_key: &NetworkGroupKey,
+        group_key: &NetworkGroupKey,
         input: NetworkInput<'_>,
         _config: &Config,
         _clock: Clock,
@@ -222,7 +228,11 @@ impl GroupNode for BluetoothAdapterGroup {
                 .iter()
                 .find(|adapter| adapter.controller_name == self.adapter.controller_name)
         {
-            self.renew(adapter.clone(), adapter_naming(bluetooth, adapter));
+            self.renew(
+                group_key,
+                adapter.clone(),
+                adapter_naming(bluetooth, adapter),
+            );
         }
         NodeAction::None
     }

@@ -5,6 +5,7 @@ use std::{
 
 use bytesize::ByteSize;
 use futures::{Stream, future::join};
+use serde::{Deserialize, Serialize};
 use sottomano_system_ids::ProcessId;
 use uom::si::{
     f64::{Power, Ratio},
@@ -29,7 +30,7 @@ use crate::{
 
 const GPU_RUNTIME_POWER_POLLING: Duration = Duration::from_secs(3);
 
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct PciBusId {
     pub bus_address: String,
 }

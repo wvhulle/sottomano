@@ -1,3 +1,4 @@
+use serde::{Deserialize, Serialize};
 use sottomano_shell_themes::shell_themes::ShellTheme;
 use sottomano_toml_config::toast_sound_palette::SoundVariant;
 
@@ -15,7 +16,7 @@ use crate::{
     menu_handles::menu_group_keys::SettingsGroupKey,
 };
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum SettingsIndicatorPath {
     Theme(ShellTheme),
     Panels(PanelsIndicatorKey),

@@ -6,6 +6,7 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     hover_cards::hover_card_body::shown_hover_card::{AlertWatch, HoverCard},
     indicator_keys::child_identity::ChildIdentity,
+    node_paths::{IndicatorPath, PlacedChild},
 };
 use sottomano_toml_config::Config;
 
@@ -140,17 +141,20 @@ pub fn toasting_indicator<Group: PanelNode>(
     Box::new(node)
 }
 
-pub fn replace_indicators<Group, Node>(
+pub fn replace_indicators<Group, Node, GroupKey>(
     indicators: &mut BTreeMap<Group::ChildKey, Box<dyn IndicatorNode<Group>>>,
     fresh_nodes: BTreeMap<Group::ChildKey, Node>,
+    group_key: &GroupKey,
     group_state: &GroupState,
 ) where
     Group: PanelNode<Child = dyn IndicatorNode<Group>> + 'static,
     Group::ChildKey: Hash + ChildIdentity,
     Node: IndicatorNode<Group> + 'static,
+    GroupKey: Clone,
+    IndicatorPath: From<PlacedChild<GroupKey, Group::ChildKey>>,
 {
     indicators.retain(|key, _node| fresh_nodes.contains_key(key));
     fresh_nodes.into_iter().for_each(|(key, node)| {
-        Group::renew_indicator(indicators, (key, Box::new(node)), group_state);
+        Group::renew_indicator(indicators, (key, Box::new(node)), group_key, group_state);
     });
 }

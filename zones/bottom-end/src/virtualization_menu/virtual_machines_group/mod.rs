@@ -108,7 +108,7 @@ impl Display for VirtualMachinesGroup {
 }
 
 impl VirtualMachinesGroup {
-    fn reconcile_machines(&mut self) {
+    fn reconcile_machines(&mut self, group_key: VirtualizationGroupKey) {
         let Some(readout) = self.readout.get() else {
             return;
         };
@@ -132,7 +132,7 @@ impl VirtualMachinesGroup {
                 )
             })
             .collect();
-        replace_indicators(&mut self.indicators, machines, &self.state);
+        replace_indicators(&mut self.indicators, machines, &group_key, &self.state);
     }
 }
 
@@ -187,7 +187,7 @@ impl GroupNode for VirtualMachinesGroup {
         match message {
             VirtualMachinesMessage::Machines(delivery) => {
                 self.readout.receive(delivery, clock);
-                self.reconcile_machines();
+                self.reconcile_machines(*group_key);
                 NodeAction::None
             }
             VirtualMachinesMessage::Indicator(KeyedChildEvent { key, event }) => {

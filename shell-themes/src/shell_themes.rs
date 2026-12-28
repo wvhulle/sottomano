@@ -8,6 +8,7 @@ use diesel::{
     sql_types::Text,
     sqlite::{Sqlite, SqliteValue},
 };
+use serde::{Deserialize, Serialize};
 use sottomano_compositor_model::compositor_styling_model::EdgeShadowVisibility;
 use sottomano_phosphor_icons::{Phosphor, Weight};
 use sottomano_system_readings::{
@@ -31,7 +32,19 @@ pub const SHELL_THEMES: [ShellTheme; 4] = [
 ];
 
 #[derive(
-    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default, AsExpression, FromSqlRow,
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Hash,
+    Default,
+    AsExpression,
+    FromSqlRow,
+    Serialize,
+    Deserialize,
 )]
 #[diesel(sql_type = Text)]
 pub enum ShellTheme {

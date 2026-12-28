@@ -1,151 +1,130 @@
-use std::collections::BTreeSet;
+use std::collections::HashSet;
 
-use diesel::{
-    ExpressionMethods, Insertable, QueryDsl, Queryable, RunQueryDsl, Selectable, SelectableHelper,
-    SqliteConnection,
-    deserialize::{self, FromSql, FromSqlRow},
-    expression::AsExpression,
-    serialize::{self, IsNull, Output, ToSql},
-    sql_types::Text,
-    sqlite::{Sqlite, SqliteValue},
-};
-use sottomano_surfaces::{
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupInstance},
-    menu_handles::menu_pins::GroupMenuPin,
-    node_paths::group_paths::GroupPath,
-};
+use diesel::{ExpressionMethods, QueryDsl, RunQueryDsl, SqliteConnection};
+use sottomano_surfaces::menu_handles::menu_pins::GroupMenuPin;
 use sottomano_system_readings::sqlite_state_store::{
     StoreError, in_state_store, table_schema::panel_pins, with_state_store,
 };
 
 use crate::group_indicators::node_tree::PinState;
 
-const ABSENT_IN_COLUMN: &str = "";
-
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, AsExpression, FromSqlRow)]
-#[diesel(sql_type = Text)]
-pub enum StoredGroupInstance {
-    Sole,
-    Named(String),
-}
-
-impl From<&IndicatorGroupInstance> for StoredGroupInstance {
-    fn from(instance: &IndicatorGroupInstance) -> Self {
-        match instance {
-            IndicatorGroupInstance::Sole => StoredGroupInstance::Sole,
-            IndicatorGroupInstance::Durable(durable) => {
-                StoredGroupInstance::Named(durable.clone().into_owned())
-            }
-        }
-    }
-}
-
-impl ToSql<Text, Sqlite> for StoredGroupInstance {
-    fn to_sql<'bytes>(&'bytes self, out: &mut Output<'bytes, '_, Sqlite>) -> serialize::Result {
-        match self {
-            StoredGroupInstance::Sole => out.set_value(ABSENT_IN_COLUMN),
-            StoredGroupInstance::Named(instance_name) => out.set_value(instance_name.as_str()),
-        }
-        Ok(IsNull::No)
-    }
-}
-
-impl FromSql<Text, Sqlite> for StoredGroupInstance {
-    fn from_sql(value: SqliteValue<'_, '_, '_>) -> deserialize::Result<Self> {
-        let stored = <String as FromSql<Text, Sqlite>>::from_sql(value)?;
-        Ok(match stored.as_str() {
-            ABSENT_IN_COLUMN => StoredGroupInstance::Sole,
-            _ => StoredGroupInstance::Named(stored),
-        })
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, AsExpression, FromSqlRow)]
-#[diesel(sql_type = Text)]
-pub enum StoredIndicatorName {
-    WholeGroup,
-    Indicator(String),
-}
-
-impl ToSql<Text, Sqlite> for StoredIndicatorName {
-    fn to_sql<'bytes>(&'bytes self, out: &mut Output<'bytes, '_, Sqlite>) -> serialize::Result {
-        match self {
-            StoredIndicatorName::WholeGroup => out.set_value(ABSENT_IN_COLUMN),
-            StoredIndicatorName::Indicator(indicator_name) => {
-                out.set_value(indicator_name.as_str());
-            }
-        }
-        Ok(IsNull::No)
-    }
-}
-
-impl FromSql<Text, Sqlite> for StoredIndicatorName {
-    fn from_sql(value: SqliteValue<'_, '_, '_>) -> deserialize::Result<Self> {
-        let stored = <String as FromSql<Text, Sqlite>>::from_sql(value)?;
-        Ok(match stored.as_str() {
-            ABSENT_IN_COLUMN => StoredIndicatorName::WholeGroup,
-            _ => StoredIndicatorName::Indicator(stored),
-        })
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Queryable, Selectable, Insertable)]
-#[diesel(table_name = panel_pins, check_for_backend(Sqlite))]
-pub struct StoredNodeKey {
-    pub group_family: IndicatorGroupFamily,
-    pub group_instance: StoredGroupInstance,
-    pub indicator_name: StoredIndicatorName,
-}
-
-impl From<&GroupMenuPin> for StoredNodeKey {
-    fn from(pin: &GroupMenuPin) -> Self {
-        let (group, indicator_name) = match pin {
-            GroupMenuPin::Group(group) => (group.clone(), StoredIndicatorName::WholeGroup),
-            GroupMenuPin::Item(indicator) => (
-                GroupPath::from(indicator),
-                StoredIndicatorName::Indicator(indicator.to_string()),
-            ),
-        };
-        Self {
-            group_family: IndicatorGroupFamily::from(&group),
-            group_instance: StoredGroupInstance::from(&IndicatorGroupInstance::from(&group)),
-            indicator_name,
-        }
-    }
-}
-
-pub async fn load() -> BTreeSet<StoredNodeKey> {
+pub async fn load() -> HashSet<GroupMenuPin> {
     with_state_store("group menu pins: load failed", read_pins)
         .await
         .unwrap_or_default()
 }
 
-pub async fn save(target: StoredNodeKey, pin: PinState) -> Result<(), StoreError> {
-    in_state_store(move |connection| write_pin(connection, &target, pin)).await
+pub async fn save(node: GroupMenuPin, pin: PinState) -> Result<(), StoreError> {
+    in_state_store(move |connection| write_pin(connection, &node, pin)).await
 }
 
-fn read_pins(connection: &mut SqliteConnection) -> Result<BTreeSet<StoredNodeKey>, StoreError> {
-    Ok(panel_pins::table
-        .select(StoredNodeKey::as_select())
-        .load(connection)?
-        .into_iter()
+fn read_pins(connection: &mut SqliteConnection) -> Result<HashSet<GroupMenuPin>, StoreError> {
+    let node_paths: Vec<String> = panel_pins::table
+        .select(panel_pins::node_path)
+        .load(connection)?;
+    Ok(node_paths
+        .iter()
+        .filter_map(|node_path| {
+            serde_json::from_str(node_path)
+                .inspect_err(|error| {
+                    tracing::warn!(node_path, error = %error, "stored pin addresses no node");
+                })
+                .ok()
+        })
         .collect())
 }
 
 fn write_pin(
     connection: &mut SqliteConnection,
-    target: &StoredNodeKey,
+    node: &GroupMenuPin,
     pin: PinState,
 ) -> Result<(), StoreError> {
+    let node_path = serde_json::to_string(&node.remembered())?;
     match pin {
         PinState::Pinned => diesel::insert_or_ignore_into(panel_pins::table)
-            .values(target)
+            .values(panel_pins::node_path.eq(node_path))
             .execute(connection)?,
         PinState::Unpinned => diesel::delete(panel_pins::table)
-            .filter(panel_pins::group_family.eq(target.group_family))
-            .filter(panel_pins::group_instance.eq(&target.group_instance))
-            .filter(panel_pins::indicator_name.eq(&target.indicator_name))
+            .filter(panel_pins::node_path.eq(node_path))
             .execute(connection)?,
     };
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::PathBuf;
+
+    use sottomano_surfaces::{
+        indicator_keys::{
+            filesystem_indicators::FilesystemIndicatorKey, player_indicators::PlayerIndicatorKey,
+        },
+        menu_handles::menu_group_keys::{
+            AgendaGroupKey, MediaGroupKey, PlayerKey, SessionGroupKey,
+        },
+        node_paths::{
+            IndicatorPath, group_paths::GroupPath, media_paths::MediaIndicatorPath,
+            storage_paths::StorageIndicatorPath,
+        },
+    };
+    use sottomano_system_readings::sqlite_state_store::migrated_in_memory_store;
+
+    use super::*;
+
+    fn player_row(bus: &str) -> GroupMenuPin {
+        GroupMenuPin::Item(IndicatorPath::Media(MediaIndicatorPath::Player(
+            PlayerKey {
+                bus: bus.to_owned(),
+                player_name: "Mozilla Firefox".to_owned(),
+            },
+            PlayerIndicatorKey::Lyrics,
+        )))
+    }
+
+    #[test]
+    fn a_fresh_store_pins_notifications_and_the_tray() {
+        let pins = read_pins(&mut migrated_in_memory_store()).unwrap();
+        assert_eq!(
+            pins,
+            HashSet::from([
+                GroupMenuPin::Group(GroupPath::Agenda(AgendaGroupKey::Notification)),
+                GroupMenuPin::Group(GroupPath::Session(SessionGroupKey::Tray)),
+            ])
+        );
+    }
+
+    #[test]
+    fn a_pinned_row_is_read_back_by_its_path_until_it_is_unpinned() {
+        let mut connection = migrated_in_memory_store();
+        let root_usage =
+            GroupMenuPin::Item(IndicatorPath::Storage(StorageIndicatorPath::Filesystem(
+                PathBuf::from("/"),
+                FilesystemIndicatorKey::InodeUsage,
+            )));
+        write_pin(&mut connection, &root_usage, PinState::Pinned).unwrap();
+        assert!(read_pins(&mut connection).unwrap().contains(&root_usage));
+        write_pin(&mut connection, &root_usage, PinState::Unpinned).unwrap();
+        assert!(!read_pins(&mut connection).unwrap().contains(&root_usage));
+    }
+
+    #[test]
+    fn a_pinned_player_is_found_again_on_another_bus() {
+        let mut connection = migrated_in_memory_store();
+        write_pin(
+            &mut connection,
+            &player_row("org.mpris.MediaPlayer2.firefox.instance_1_23"),
+            PinState::Pinned,
+        )
+        .unwrap();
+        let restarted = player_row("org.mpris.MediaPlayer2.firefox.instance_1_57");
+        assert!(
+            read_pins(&mut connection)
+                .unwrap()
+                .contains(&restarted.remembered())
+        );
+        assert_ne!(
+            restarted.remembered(),
+            GroupMenuPin::Group(GroupPath::Media(MediaGroupKey::Audio))
+        );
+    }
 }

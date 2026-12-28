@@ -9,6 +9,7 @@ use std::{
 
 use procfs::process::{MountInfo, Process};
 use rustix::fs::{FileType, stat};
+use serde::{Deserialize, Serialize};
 use udev::{Device, DeviceType};
 
 use crate::{
@@ -291,7 +292,7 @@ impl FilesystemMount {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct KernelDevice {
     pub name: String,
 }

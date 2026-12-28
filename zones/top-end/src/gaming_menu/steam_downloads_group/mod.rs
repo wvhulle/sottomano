@@ -297,7 +297,7 @@ impl GroupNode for SteamDownloadsGroup {
 
     fn parent_reading_changed(
         &mut self,
-        _group_key: &GamingGroupKey,
+        group_key: &GamingGroupKey,
         input: GamingInput<'_>,
         _config: &Config,
         _clock: Clock,
@@ -321,6 +321,7 @@ impl GroupNode for SteamDownloadsGroup {
                     SteamDownloadIndicatorKey::Entry(app.clone()),
                     Box::new(DownloadEntry::from(app)),
                 ),
+                group_key,
                 &self.state,
             );
         });

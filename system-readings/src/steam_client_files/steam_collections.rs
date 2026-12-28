@@ -7,7 +7,7 @@ use std::{
 };
 
 use futures::{Stream, StreamExt, TryStreamExt, stream};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::error::Category;
 
 use super::{
@@ -27,7 +27,7 @@ const HIDDEN_COLLECTION_ID: &str = "hidden";
 const REGISTRY_STEAM_PATH: [&str; 5] = ["Registry", "HKCU", "Software", "Valve", "Steam"];
 const ACCOUNT_NUMBER_BITS: u64 = 0xFFFF_FFFF;
 
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Deserialize, Serialize)]
 #[serde(transparent)]
 pub struct SteamCollectionId(String);
 

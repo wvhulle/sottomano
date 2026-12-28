@@ -1,16 +1,17 @@
 use std::fmt::{Display, Formatter, Result as FmtResult};
 
+use serde::{Deserialize, Serialize};
 use sottomano_toml_config::screen_edges::Position;
 
 use crate::edge_resting_form::EdgeRestingForm;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum EdgeLayerSetting {
     RestingForm(EdgeRestingForm),
     WindowOverlap,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum ScreenEdgeIndicatorKey {
     EdgeShadow,
     EdgeShadowOpacity,
