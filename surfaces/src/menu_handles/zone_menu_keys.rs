@@ -13,11 +13,11 @@ pub enum TopCenterMenuKey {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum TopEndMenuKey {
-    SessionPower,
     Display,
     Media,
     Gaming,
     Home,
+    SessionPower,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
