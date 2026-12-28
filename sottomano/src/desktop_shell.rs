@@ -132,7 +132,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
         wayland: WaylandLink,
         config: Config,
         config_file: ConfigFile,
-        secrets: SecretPaths,
+        secrets: &SecretPaths,
         config_home: PathBuf,
         compositor_backend: Backend,
         loaded: Result<Box<Config>, Arc<LoadError>>,
@@ -145,7 +145,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             CompositorStylingFacts::from(&compositor_backend),
         );
         let shell = Self {
-            panel_contents: PanelContents::new(&config, &secrets, compositor_rules, clock),
+            panel_contents: PanelContents::new(&config, secrets, compositor_rules, clock),
             compositor: CompositorWindowState::default(),
             window_snapshot: workspace_window_snapshot::Snapshot::default(),
             window_placement: Placement::derive(&CompositorWindowState::default()),

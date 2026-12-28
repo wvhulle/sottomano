@@ -16,7 +16,6 @@ use sottomano_panel_nodes::{
     group_indicators::node_tree::{NodeStateChange, NodeStateMessage, NodeTarget},
     group_menus::group_menu_state::{GroupMenuMessage, GroupMenuTopic},
 };
-use sottomano_shell_themes::theme_overrides::LayerOverrides;
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     indicator_group_key::IndicatorGroupFamily,
@@ -362,7 +361,6 @@ pub fn group(config: &Config, clock: Clock) -> ShowcasedGroup {
             outputs: &menus.outputs,
             window_placement: &menus.window_placement,
             notification_status: ShowcasedMenus::notification_status(),
-            menu_overrides: LayerOverrides::default(),
             workspace_switcher: &menus.workspace_switcher,
             window_list: &menus.window_list,
             toast_arrangement: ToastArrangement::BesideSender,

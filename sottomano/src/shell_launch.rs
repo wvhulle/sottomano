@@ -45,7 +45,7 @@ impl CompositorBackendConsumer for DesktopShellLaunch {
                     wayland.clone(),
                     config.clone(),
                     config_file.clone(),
-                    secrets.clone(),
+                    &secrets,
                     config_home.clone(),
                     backend.clone(),
                     loaded.clone(),

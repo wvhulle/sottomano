@@ -1,9 +1,6 @@
 use sottomano_panel_nodes::{
     group_indicators::node_tree::{ListedGroup, ListedMenu, ZoneMenu, panel_node::PanelNode},
-    group_menus::{
-        group_menu_state::NodeStates, menu_appearance_group::MenuAppearanceGroup,
-        menu_behaviour_group::MenuBehaviourGroup,
-    },
+    group_menus::{group_menu_state::NodeStates, menu_behaviour_group::MenuBehaviourGroup},
 };
 use sottomano_surfaces::{
     indicator_group_key::IndicatorGroupFamily,
@@ -32,12 +29,8 @@ where
 fn menu_setting_groups(
     node_states: &NodeStates,
     menu_bar_switch: &WindowMenuBarSwitch,
-) -> [ListedGroup; 3] {
+) -> [ListedGroup; 2] {
     [
-        ListedGroup::unfed::<MenuAppearanceGroup>(
-            IndicatorGroupFamily::Menus,
-            &node_states.appearance_group.indicators,
-        ),
         ListedGroup::unfed::<MenuBehaviourGroup>(
             IndicatorGroupFamily::GroupMenuBehaviour,
             &node_states.behaviour_group.indicators,

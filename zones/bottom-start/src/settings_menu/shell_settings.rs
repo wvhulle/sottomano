@@ -5,9 +5,7 @@ use sottomano_panel_nodes::{
     layer_appearance_controls::LayerAppearanceControls,
 };
 use sottomano_shell_themes::{
-    layer_appearance::ShellLayer,
-    shell_themes::ShellTheme,
-    theme_overrides::{LayerOverrides, ShellOverrides},
+    layer_appearance::ShellLayer, shell_themes::ShellTheme, theme_overrides::ShellOverrides,
 };
 use sottomano_surfaces::{
     indicator_keys::{
@@ -20,7 +18,8 @@ use sottomano_surfaces::{
 use sottomano_system_commands::compositor_rule_files::CompositorRulesFile;
 
 use super::{
-    launcher_settings_group::launcher_options::LauncherOptions, menu_routing::SettingsMenuMessage,
+    launcher_settings_group::launcher_options::LauncherOptions,
+    menu_appearance_group::MenuAppearanceMessage, menu_routing::SettingsMenuMessage,
     notification_popups_group::NotificationPopupsMessage,
     panels_group::panel_settings::PanelSettings,
     screen_edge_group::screen_edge_settings::ScreenEdgeSettings,
@@ -37,6 +36,7 @@ pub struct ShellSettings {
     pub screen_edge: ScreenEdgeSettings,
     pub windows: WindowStylingControls,
     pub launcher: LauncherOptions,
+    pub menus: LayerAppearanceControls,
 }
 
 impl From<CompositorRulesFile> for ShellSettings {
@@ -50,20 +50,21 @@ impl From<CompositorRulesFile> for ShellSettings {
             screen_edge: ScreenEdgeSettings::default(),
             windows: WindowStylingControls::from(compositor_rules),
             launcher: LauncherOptions::default(),
+            menus: LayerAppearanceControls::from(ShellLayer::Menus),
         }
     }
 }
 
 impl ShellSettings {
     #[must_use]
-    pub const fn overrides(&self, menu_overrides: LayerOverrides) -> ShellOverrides {
+    pub const fn overrides(&self) -> ShellOverrides {
         ShellOverrides {
             panels: self.panels.layer.overrides,
             panel_framing: self.panels.framing_controls.framing_overrides,
             sidebar: self.sidebar.overrides,
             notifications: self.notification_popups.overrides,
             tooltips: self.tooltips.overrides,
-            menus: menu_overrides,
+            menus: self.menus.overrides,
             screen_edge_shadow: self.screen_edge.shadow_controls.overrides,
         }
     }
@@ -84,6 +85,9 @@ impl ShellSettings {
         }
         if opening(SettingsGroupKey::ScreenEdge) == NodeOpening::Closed {
             self.screen_edge.close_sliders();
+        }
+        if opening(SettingsGroupKey::Menus) == NodeOpening::Closed {
+            self.menus.close();
         }
         if opening(SettingsGroupKey::Windows) == NodeOpening::Closed {
             self.windows.close_sliders();
@@ -129,6 +133,28 @@ impl ShellSettings {
         }
     }
 
+    fn update_menus(
+        &mut self,
+        message: MenuAppearanceMessage,
+    ) -> NodeAction<MenuAppearanceMessage> {
+        match message {
+            MenuAppearanceMessage::Appearance(message) => {
+                self.menus.adopt(message);
+                NodeAction::None
+            }
+            MenuAppearanceMessage::Indicator(KeyedChildEvent {
+                key,
+                event: ChildEvent::Node(message),
+            }) => self
+                .menus
+                .update(key, message)
+                .map(MenuAppearanceMessage::Indicator),
+            MenuAppearanceMessage::Indicator(_) | MenuAppearanceMessage::State(_) => {
+                NodeAction::None
+            }
+        }
+    }
+
     fn update_popups(
         &mut self,
         message: NotificationPopupsMessage,
@@ -166,6 +192,9 @@ impl ShellSettings {
             SettingsMenuMessage::Tooltips(message) => self
                 .update_tooltips(message)
                 .map(SettingsMenuMessage::Tooltips),
+            SettingsMenuMessage::Menus(message) => {
+                self.update_menus(message).map(SettingsMenuMessage::Menus)
+            }
             SettingsMenuMessage::NotificationPopups(message) => self
                 .update_popups(message)
                 .map(SettingsMenuMessage::NotificationPopups),

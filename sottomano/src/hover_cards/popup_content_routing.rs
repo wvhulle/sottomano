@@ -176,7 +176,13 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
     pub(crate) fn menu_appearance(&self) -> MenuAppearance {
         let group_menus = &self.panel_contents.group_menus;
         MenuAppearance {
-            submenus: group_menus.appearance_group.layer.appearance(),
+            submenus: self
+                .panel_contents
+                .panel_menus
+                .shared_state
+                .shell_settings
+                .menus
+                .appearance(),
             side_cards: self
                 .panel_contents
                 .panel_menus

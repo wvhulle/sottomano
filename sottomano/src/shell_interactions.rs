@@ -38,12 +38,6 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                         outputs: &self.outputs,
                         window_placement: &self.window_placement,
                         notification_status: self.notification_status(),
-                        menu_overrides: self
-                            .panel_contents
-                            .group_menus
-                            .appearance_group
-                            .layer
-                            .overrides,
                         workspace_switcher: &self.workspace_switcher,
                         window_list: &self.panel_contents.output_windows.window_list,
                         toast_arrangement: self.notifications.settings.toast_arrangement,
@@ -197,12 +191,8 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
 
     #[tracing::instrument(level = "trace", skip_all)]
     pub(crate) fn update_group_menus(&mut self, message: GroupMenuMessage) -> Task<Message> {
-        let group_menus = &self.panel_contents.group_menus;
-        let expanded_before = group_menus.expansions.expanded.clone();
         let action = self.panel_contents.group_menus.update(message);
-        let task = group_menu_task(action);
-        self.panel_contents.close_collapsed_groups(&expanded_before);
-        task
+        group_menu_task(action)
     }
 }
 

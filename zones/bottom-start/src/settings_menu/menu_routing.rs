@@ -10,6 +10,7 @@ use sottomano_toml_config::Config;
 use super::{
     SettingsInput, SettingsMenu,
     launcher_settings_group::{LauncherSettingsMessage, launcher_options::LauncherOptions},
+    menu_appearance_group::MenuAppearanceMessage,
     notification_popups_group::NotificationPopupsMessage,
     notification_sounds_group::NotificationSoundsMessage,
     panels_group::{PanelsMessage, panel_settings::PanelSettings},
@@ -35,6 +36,7 @@ pub enum SettingsMenuMessage {
     Windows(WindowsMessage),
     ScreenEdge(ScreenEdgeMessage),
     LauncherSettings(LauncherSettingsMessage),
+    Menus(MenuAppearanceMessage),
     Shared(NodeStateMessage),
 }
 
@@ -87,6 +89,7 @@ impl MenuNode for SettingsMenu {
             SettingsMenuMessage::Windows(_) => SettingsGroupKey::Windows,
             SettingsMenuMessage::ScreenEdge(_) => SettingsGroupKey::ScreenEdge,
             SettingsMenuMessage::LauncherSettings(_) => SettingsGroupKey::LauncherSettings,
+            SettingsMenuMessage::Menus(_) => SettingsGroupKey::Menus,
             SettingsMenuMessage::Shared(shared) => {
                 return share_state_change(&mut self.groups, shared, input, config, clock);
             }

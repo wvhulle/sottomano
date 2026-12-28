@@ -139,11 +139,11 @@ pub enum SettingsGroupKey {
     LauncherSettings,
     UrgencySounds,
     CategorySounds,
+    Menus,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum MenuSettingsGroupKey {
-    Appearance,
     Behaviour,
 }
 

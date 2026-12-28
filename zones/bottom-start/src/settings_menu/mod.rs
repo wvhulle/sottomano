@@ -1,4 +1,5 @@
 pub mod launcher_settings_group;
+pub mod menu_appearance_group;
 pub mod menu_routing;
 pub mod notification_popups_group;
 pub mod notification_sounds_group;
@@ -18,7 +19,6 @@ use std::{
 };
 
 use sottomano_panel_nodes::group_indicators::node_tree::{MenuGroup, panel_node::PanelNode};
-use sottomano_shell_themes::theme_overrides::LayerOverrides;
 use sottomano_surfaces::{
     menu_handles::{group_menu_topic::GroupMenuTopic, menu_group_keys::SettingsGroupKey},
     window_list::workspace_window_rows::WindowList,
@@ -29,6 +29,7 @@ use sottomano_toml_config::Config;
 
 use self::{
     launcher_settings_group::LauncherSettingsGroup,
+    menu_appearance_group::MenuAppearanceGroup,
     menu_routing::SettingsMenuMessage,
     notification_popups_group::{NotificationPopupsGroup, ToastArrangement},
     notification_sounds_group::NotificationSoundsGroup,
@@ -50,7 +51,6 @@ pub struct SettingsMenu {
 pub struct SettingsParentState<'parent> {
     pub shell_settings: &'parent ShellSettings,
     pub scheme: ColorMode,
-    pub menu_overrides: LayerOverrides,
     pub workspace_switcher: &'parent WorkspaceSwitcher,
     pub window_list: &'parent WindowList,
     pub toast_arrangement: ToastArrangement,
@@ -64,7 +64,7 @@ pub struct SettingsInput<'menu> {
 
 impl Default for SettingsMenu {
     fn default() -> Self {
-        let groups: [(SettingsGroupKey, Box<dyn MenuGroup<SettingsMenu>>); 11] = [
+        let groups: [(SettingsGroupKey, Box<dyn MenuGroup<SettingsMenu>>); 12] = [
             (SettingsGroupKey::Theme, Box::<ThemeGroup>::default()),
             (SettingsGroupKey::Panels, Box::<PanelsGroup>::default()),
             (
@@ -96,6 +96,10 @@ impl Default for SettingsMenu {
             (
                 SettingsGroupKey::CategorySounds,
                 Box::new(NotificationSoundsGroup::categories()),
+            ),
+            (
+                SettingsGroupKey::Menus,
+                Box::<MenuAppearanceGroup>::default(),
             ),
         ];
         Self {

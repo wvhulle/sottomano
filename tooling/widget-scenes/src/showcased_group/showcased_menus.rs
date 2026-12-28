@@ -27,7 +27,6 @@ use sottomano_panel_nodes::{
     },
     menu_update::ShellRequest,
 };
-use sottomano_shell_themes::theme_overrides::LayerOverrides;
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     hover_cards::PopupMessage,
@@ -123,7 +122,7 @@ impl ShowcasedMenus {
         self.menus
             .cascade_groups(
                 self.topic.into(),
-                self.shell_readings(LayerOverrides::default()),
+                self.shell_readings(),
                 config,
                 clock,
                 MenuRowLayout::in_panel(IconColumn::Reserved),
@@ -145,7 +144,6 @@ impl ShowcasedMenus {
                 outputs: &self.outputs,
                 window_placement: &self.window_placement,
                 notification_status: ShowcasedMenus::notification_status(),
-                menu_overrides: LayerOverrides::default(),
                 workspace_switcher: &self.workspace_switcher,
                 window_list: &self.window_list,
                 toast_arrangement: ToastArrangement::BesideSender,
@@ -166,7 +164,6 @@ impl ShowcasedMenus {
                     outputs: &self.outputs,
                     window_placement: &self.window_placement,
                     notification_status: ShowcasedMenus::notification_status(),
-                    menu_overrides: LayerOverrides::default(),
                     workspace_switcher: &self.workspace_switcher,
                     window_list: &self.window_list,
                     toast_arrangement: ToastArrangement::BesideSender,
@@ -200,7 +197,6 @@ impl ShowcasedMenus {
                     outputs: &outputs,
                     window_placement: &window_placement,
                     notification_status: ShowcasedMenus::notification_status(),
-                    menu_overrides: LayerOverrides::default(),
                     workspace_switcher: &workspace_switcher,
                     window_list: &window_list,
                     toast_arrangement: ToastArrangement::BesideSender,
@@ -238,7 +234,6 @@ impl ShowcasedMenus {
                 outputs: &self.outputs,
                 window_placement: &self.window_placement,
                 notification_status: ShowcasedMenus::notification_status(),
-                menu_overrides: LayerOverrides::default(),
                 workspace_switcher: &self.workspace_switcher,
                 window_list: &self.window_list,
                 toast_arrangement: ToastArrangement::BesideSender,
@@ -257,14 +252,13 @@ impl ShowcasedMenus {
         }
     }
 
-    fn shell_readings(&self, menu_overrides: LayerOverrides) -> ShellReadings<'_> {
+    fn shell_readings(&self) -> ShellReadings<'_> {
         ShellReadings {
             desktop_entries: &self.desktop_entries,
             icon_catalog: &self.icon_catalog,
             outputs: &self.outputs,
             window_placement: &self.window_placement,
             notification_status: Self::notification_status(),
-            menu_overrides,
             workspace_switcher: &self.workspace_switcher,
             window_list: &self.window_list,
             toast_arrangement: ToastArrangement::BesideSender,
@@ -273,27 +267,19 @@ impl ShowcasedMenus {
     }
 
     pub fn handle_look(&self, clock: Clock) -> MenuHandleLook {
-        self.menus.handle_look(
-            self.topic.into(),
-            self.shell_readings(LayerOverrides::default()),
-            clock,
-        )
+        self.menus
+            .handle_look(self.topic.into(), self.shell_readings(), clock)
     }
 
     #[must_use]
     pub fn panel_items<'view>(
         &'view self,
         config: &'view Config,
-        group_menus: &'view NodeStates,
+        _group_menus: &'view NodeStates,
         clock: Clock,
     ) -> Element<'view, GroupEvent> {
         self.menus
-            .menu_view(
-                self.topic.into(),
-                self.shell_readings(group_menus.appearance_group.layer.overrides),
-                config,
-                clock,
-            )
+            .menu_view(self.topic.into(), self.shell_readings(), config, clock)
             .map(lifted)
     }
 
@@ -310,7 +296,7 @@ impl ShowcasedMenus {
             .menus
             .cascade_groups(
                 self.topic.into(),
-                self.shell_readings(group_menus.appearance_group.layer.overrides),
+                self.shell_readings(),
                 config,
                 clock,
                 layout,
@@ -353,7 +339,7 @@ impl ShowcasedMenus {
             CardOffer::NoCard => self.menus.card(
                 GroupMenuTopic::from(&GroupPath::from(card_target)).into(),
                 card_target,
-                self.shell_readings(group_menus.appearance_group.layer.overrides),
+                self.shell_readings(),
                 config,
                 clock,
             ),

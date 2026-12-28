@@ -1,6 +1,5 @@
 use sottomano_bottom_end_zone::session_menu::SessionParentState;
 use sottomano_bottom_start_zone::applications_menu::ApplicationsFromParent;
-use sottomano_shell_themes::theme_overrides::LayerOverrides;
 use sottomano_surfaces::{
     notification_toasts::toast_preferences::ToastArrangement,
     window_list::workspace_window_rows::WindowList,
@@ -45,7 +44,6 @@ pub struct ShellReadings<'shell> {
     pub outputs: &'shell HashMap<String, OutputInfo>,
     pub window_placement: &'shell Placement,
     pub notification_status: NotificationStatus,
-    pub menu_overrides: LayerOverrides,
     pub workspace_switcher: &'shell WorkspaceSwitcher,
     pub window_list: &'shell WindowList,
     pub toast_arrangement: ToastArrangement,
@@ -99,7 +97,6 @@ impl<'shell> ShellReadings<'shell> {
             settings: SettingsParentState {
                 shell_settings: &shared_state.shell_settings,
                 scheme: shared_state.dark_mode.scheme(),
-                menu_overrides: self.menu_overrides,
                 workspace_switcher: self.workspace_switcher,
                 window_list: self.window_list,
                 toast_arrangement: self.toast_arrangement,

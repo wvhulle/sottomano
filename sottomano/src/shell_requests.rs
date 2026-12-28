@@ -10,14 +10,10 @@ use sottomano_compositor_model::{
     compositor_backend::CompositorBackend, compositor_requests::CompositorRequest,
     program_launches::ProgramLaunch,
 };
-use sottomano_panel_menus::panel_menus::{
-    ShellReadings, menu_routing::PanelMenusMessage, theme_adoption::ThemeAdoption,
-};
+use sottomano_panel_menus::panel_menus::{ShellReadings, menu_routing::PanelMenusMessage};
 use sottomano_panel_nodes::{
     group_indicators::{app_window_focus::AppWindowFocus, node_tree::NodeAction},
-    group_menus::{
-        group_menu_state::GroupMenuMessage, menu_appearance_group::MenuAppearanceMessage,
-    },
+    group_menus::group_menu_state::GroupMenuMessage,
     menu_update::ShellRequest,
 };
 use sottomano_shell_themes::{
@@ -48,12 +44,6 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                 outputs: &self.outputs,
                 window_placement: &self.window_placement,
                 notification_status: self.notification_status(),
-                menu_overrides: self
-                    .panel_contents
-                    .group_menus
-                    .appearance_group
-                    .layer
-                    .overrides,
                 workspace_switcher: &self.workspace_switcher,
                 window_list: &self.panel_contents.output_windows.window_list,
                 toast_arrangement: self.notifications.settings.toast_arrangement,
@@ -65,23 +55,6 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
         self.apply_node_action(action)
     }
 
-    fn apply_theme_adoption(&mut self, adoption: ThemeAdoption) -> Task<Message> {
-        let ThemeAdoption {
-            panel_menus_action,
-            menu_layer_messages,
-        } = adoption;
-        let panel_menus_adopted = self.apply_node_action(panel_menus_action);
-        let menus_adopted: Vec<_> = menu_layer_messages
-            .into_iter()
-            .map(|layer_message| {
-                self.update_group_menus(GroupMenuMessage::MenuAppearance(
-                    MenuAppearanceMessage::Appearance(layer_message),
-                ))
-            })
-            .collect();
-        Task::batch([panel_menus_adopted, Task::batch(menus_adopted)])
-    }
-
     pub(crate) fn adopt_stored_theme(&mut self, stored_theme: StoredTheme) -> Task<Message> {
         let adoption = self.panel_contents.panel_menus.adopt_stored_theme(
             stored_theme,
@@ -91,12 +64,6 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                 outputs: &self.outputs,
                 window_placement: &self.window_placement,
                 notification_status: self.notification_status(),
-                menu_overrides: self
-                    .panel_contents
-                    .group_menus
-                    .appearance_group
-                    .layer
-                    .overrides,
                 workspace_switcher: &self.workspace_switcher,
                 window_list: &self.panel_contents.output_windows.window_list,
                 toast_arrangement: self.notifications.settings.toast_arrangement,
@@ -105,7 +72,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             &self.config,
             self.clock,
         );
-        self.apply_theme_adoption(adoption)
+        self.apply_node_action(adoption)
     }
 
     pub(crate) fn adopt_theme_look(&mut self) -> Task<Message> {
@@ -116,12 +83,6 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                 outputs: &self.outputs,
                 window_placement: &self.window_placement,
                 notification_status: self.notification_status(),
-                menu_overrides: self
-                    .panel_contents
-                    .group_menus
-                    .appearance_group
-                    .layer
-                    .overrides,
                 workspace_switcher: &self.workspace_switcher,
                 window_list: &self.panel_contents.output_windows.window_list,
                 toast_arrangement: self.notifications.settings.toast_arrangement,
@@ -130,7 +91,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             &self.config,
             self.clock,
         );
-        self.apply_theme_adoption(adoption)
+        self.apply_node_action(adoption)
     }
 
     fn choose_shell_theme(&mut self, theme: ShellTheme) -> Task<Message> {

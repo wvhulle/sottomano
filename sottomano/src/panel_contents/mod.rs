@@ -1,12 +1,6 @@
-use sottomano_surfaces::{
-    menu_handles::menu_group_keys::MenuSettingsGroupKey, node_paths::group_paths::GroupPath,
-};
 pub(crate) mod group_subscriptions;
 pub(crate) mod surface_appearance_settings;
 
-use std::collections::HashSet;
-
-use corredo::transitions::ExpansionState;
 use iced::Task;
 use sottomano_bottom_start_zone::settings_menu::menu_routing::SettingsMenuMessage;
 use sottomano_compositor_model::compositor_window_state::CompositorWindowState;
@@ -99,19 +93,6 @@ impl PanelContents {
         {
             return;
         }
-        let expanded_before = self.group_menus.expansions.expanded.clone();
         self.group_menus.collapse_groups();
-        self.close_collapsed_groups(&expanded_before);
-    }
-
-    pub(crate) fn close_collapsed_groups(&mut self, expanded_before: &HashSet<GroupPath>) {
-        let group_menus = &mut self.group_menus;
-        expanded_before
-            .iter()
-            .filter(|group| {
-                group_menus.expansions.group_expansion(group) == ExpansionState::Collapsed
-            })
-            .filter(|group| **group == GroupPath::MenuSettings(MenuSettingsGroupKey::Appearance))
-            .for_each(|_group| group_menus.appearance_group.layer.close());
     }
 }

@@ -30,7 +30,6 @@ use crate::{
     group_menus::{
         group_menu_inspection::GroupMenuInspection,
         group_menu_presentation::EmptyGroupListing,
-        menu_appearance_group::{MenuAppearanceGroup, MenuAppearanceMessage},
         menu_behaviour_group::{MenuBehaviour, MenuBehaviourGroup, MenuBehaviourMessage},
     },
     setting_indicators::SettingMessage,
@@ -58,7 +57,6 @@ pub enum GroupMenuMessage {
         group: GroupPath,
         expansion: IndicatorGroupExpansionMessage,
     },
-    MenuAppearance(MenuAppearanceMessage),
     MenuBehaviour(MenuBehaviourMessage),
     PresentationLoaded(NestedMenuPresentation),
     EmptyGroupListingLoaded(EmptyGroupListing),
@@ -118,7 +116,6 @@ struct RecentlyOpenMenu {
 }
 
 pub struct NodeStates {
-    pub appearance_group: MenuAppearanceGroup,
     pub behaviour_group: MenuBehaviourGroup,
     pub expansions: GroupExpansions,
     pub presentation: NestedMenuPresentation,
@@ -132,7 +129,6 @@ pub struct NodeStates {
 impl Default for NodeStates {
     fn default() -> Self {
         Self {
-            appearance_group: MenuAppearanceGroup::default(),
             behaviour_group: MenuBehaviourGroup::default(),
             expansions: GroupExpansions::default(),
             presentation: NestedMenuPresentation::default(),
@@ -219,10 +215,6 @@ impl NodeStates {
                 self.expansions.update(group, expansion);
                 NodeAction::None
             }
-            GroupMenuMessage::MenuAppearance(message) => self
-                .appearance_group
-                .update(message)
-                .map(GroupMenuMessage::MenuAppearance),
             GroupMenuMessage::MenuBehaviour(message) => self.update_behaviour(message),
             GroupMenuMessage::PresentationLoaded(presentation) => {
                 self.adopt_presentation(presentation);
@@ -259,9 +251,6 @@ impl NodeStates {
             return CardOffer::NoCard;
         };
         match *setting {
-            MenuSettingsIndicatorPath::Appearance(key) => {
-                self.appearance_group[key].hover_card(&self.appearance_group.layer, config, clock)
-            }
             MenuSettingsIndicatorPath::Behaviour(key) => {
                 self.behaviour_group[key].hover_card(self.behaviour(), config, clock)
             }

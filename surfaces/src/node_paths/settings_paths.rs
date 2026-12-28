@@ -29,6 +29,7 @@ pub enum SettingsIndicatorPath {
     LauncherSettings(LauncherIndicatorKey),
     UrgencySounds(SoundVariant),
     CategorySounds(SoundVariant),
+    Menus(LayerIndicatorKey),
 }
 
 impl From<&SettingsIndicatorPath> for SettingsGroupKey {
@@ -45,6 +46,7 @@ impl From<&SettingsIndicatorPath> for SettingsGroupKey {
             SettingsIndicatorPath::LauncherSettings(_) => SettingsGroupKey::LauncherSettings,
             SettingsIndicatorPath::UrgencySounds(_) => SettingsGroupKey::UrgencySounds,
             SettingsIndicatorPath::CategorySounds(_) => SettingsGroupKey::CategorySounds,
+            SettingsIndicatorPath::Menus(_) => SettingsGroupKey::Menus,
         }
     }
 }
@@ -55,7 +57,7 @@ impl<'path> From<&'path SettingsIndicatorPath> for &'path dyn ChildIdentity {
             SettingsIndicatorPath::Theme(child) => child,
             SettingsIndicatorPath::Panels(child) => child,
             SettingsIndicatorPath::SidebarSettings(child) => child,
-            SettingsIndicatorPath::Tooltips(child) => child,
+            SettingsIndicatorPath::Tooltips(child) | SettingsIndicatorPath::Menus(child) => child,
             SettingsIndicatorPath::NotificationPopups(child) => child,
             SettingsIndicatorPath::ScreenEdge(child) => child,
             SettingsIndicatorPath::Windows(child) => child,
@@ -87,7 +89,22 @@ impl From<PlacedChild<SettingsGroupKey, SidebarIndicatorKey>> for IndicatorPath 
 
 impl From<PlacedChild<SettingsGroupKey, LayerIndicatorKey>> for IndicatorPath {
     fn from(placed: PlacedChild<SettingsGroupKey, LayerIndicatorKey>) -> Self {
-        IndicatorPath::Settings(SettingsIndicatorPath::Tooltips(placed.child))
+        IndicatorPath::Settings(match placed.group {
+            SettingsGroupKey::Tooltips => SettingsIndicatorPath::Tooltips(placed.child),
+            SettingsGroupKey::Menus => SettingsIndicatorPath::Menus(placed.child),
+            SettingsGroupKey::Theme
+            | SettingsGroupKey::Panels
+            | SettingsGroupKey::SidebarSettings
+            | SettingsGroupKey::NotificationPopups
+            | SettingsGroupKey::ScreenEdge
+            | SettingsGroupKey::Windows
+            | SettingsGroupKey::WindowListSettings
+            | SettingsGroupKey::LauncherSettings
+            | SettingsGroupKey::UrgencySounds
+            | SettingsGroupKey::CategorySounds => {
+                unreachable!("these indicators belong to another group")
+            }
+        })
     }
 }
 
@@ -134,7 +151,8 @@ impl From<PlacedChild<SettingsGroupKey, SoundVariant>> for IndicatorPath {
             | SettingsGroupKey::ScreenEdge
             | SettingsGroupKey::Windows
             | SettingsGroupKey::WindowListSettings
-            | SettingsGroupKey::LauncherSettings => {
+            | SettingsGroupKey::LauncherSettings
+            | SettingsGroupKey::Menus => {
                 unreachable!("these indicators belong to another group")
             }
         })

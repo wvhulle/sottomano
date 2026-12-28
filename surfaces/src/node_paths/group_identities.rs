@@ -176,6 +176,7 @@ impl From<&SettingsGroupKey> for IndicatorGroupFamily {
             SettingsGroupKey::LauncherSettings => IndicatorGroupFamily::LauncherSettings,
             SettingsGroupKey::UrgencySounds => IndicatorGroupFamily::UrgencySounds,
             SettingsGroupKey::CategorySounds => IndicatorGroupFamily::CategorySounds,
+            SettingsGroupKey::Menus => IndicatorGroupFamily::Menus,
         }
     }
 }
@@ -183,7 +184,6 @@ impl From<&SettingsGroupKey> for IndicatorGroupFamily {
 impl From<&MenuSettingsGroupKey> for IndicatorGroupFamily {
     fn from(group_key: &MenuSettingsGroupKey) -> Self {
         match group_key {
-            MenuSettingsGroupKey::Appearance => IndicatorGroupFamily::Menus,
             MenuSettingsGroupKey::Behaviour => IndicatorGroupFamily::GroupMenuBehaviour,
         }
     }

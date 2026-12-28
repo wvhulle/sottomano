@@ -19,23 +19,17 @@ impl<'model> GroupMenuSettingsPanel<'model> {
         clock: Clock,
         layout: MenuRowLayout,
         open_submenus: &[NodeKey],
-    ) -> [CascadeGroup<'model, GroupMenuMessage>; 2] {
+    ) -> [CascadeGroup<'model, GroupMenuMessage>; 1] {
         let node_states = self.node_states;
-        [
-            node_states
-                .appearance_group
-                .cascade_group(config, clock, layout, open_submenus)
-                .map(GroupMenuMessage::MenuAppearance),
-            node_states
-                .behaviour_group
-                .cascade_group(
-                    config,
-                    clock,
-                    layout,
-                    node_states.behaviour(),
-                    open_submenus,
-                )
-                .map(GroupMenuMessage::MenuBehaviour),
-        ]
+        [node_states
+            .behaviour_group
+            .cascade_group(
+                config,
+                clock,
+                layout,
+                node_states.behaviour(),
+                open_submenus,
+            )
+            .map(GroupMenuMessage::MenuBehaviour)]
     }
 }

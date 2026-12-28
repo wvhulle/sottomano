@@ -130,10 +130,7 @@ impl GroupNode for ThemeGroup {
         ShellThemeInput {
             selected: input.parent_state.shell_settings.theme,
             scheme: input.parent_state.scheme,
-            overrides: input
-                .parent_state
-                .shell_settings
-                .overrides(input.parent_state.menu_overrides),
+            overrides: input.parent_state.shell_settings.overrides(),
         }
     }
 
