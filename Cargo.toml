@@ -39,7 +39,7 @@ resolver = "3"
 publish = false
 edition = "2024"
 license = "GPL-3.0-or-later"
-version = "0.2.2"
+version = "0.3.0"
 
 [workspace.metadata.dylint]
 libraries = [{ git = "https://codeberg.org/wvhulle/kanna", pattern = "lints" }]

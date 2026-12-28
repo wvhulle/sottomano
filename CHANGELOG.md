@@ -7,6 +7,65 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0](https://codeberg.org/wvhulle/sottomano/compare/v0.2.2...v0.3.0) - 2026-12-28
+
+### Added
+
+- center center zones
+- partial hide of panels
+- unfold the sidebar horizontally when scroll
+- support mod+enter on foot and ghostty in same cwd
+- missing command notification
+- [**breaking**] intuitive config names, unit-carrying values and configurable limits
+- green marks indicators that just recovered
+- notification toast when copying
+- pin app launchers like other indicators
+- momentum for touchpad swipes
+- show collections steam
+
+### Changed
+
+- drive surface transitions from widgets with the iced transition backport
+- keep colours and bells at their own node level
+- build menu rows of open groups only
+- hold the network menu's indicators in indexed node maps
+- hold the session power and home menus' indicators in indexed node maps
+- hold the applications menu's indicators in indexed node maps
+- hold the settings menu's indicators in indexed node maps
+- hold the session menu's indicators in indexed node maps
+- hold the hardware menu's groups in an indexed map
+- indicators hold their own keyless pin and bell state
+- hold the session power menu's action families as groups in its map
+- hold the media menu's players and groups in one map
+- index the applications menu's categories and share the shell's readings with updates
+- hold the display menu's groups in one map and its dark mode control on the menu
+- hold the gaming menu's controllers, games and collections as groups in its map
+- hold the session menu's groups in one map and its idle chain and tray host on the menu
+- hold the agenda menu's groups in one map and its quiet schedule and focus tracker on the menu
+- hold the settings menu's groups in one map and its values in one settings struct on the menu
+- index zones and panel menus by menu key and share the menus' drawing and card lookup
+- look up headline cards by typed node target instead of comparing titles
+- address indicators by their group's typed key instead of searching for their name
+- address every menu, group and indicator by a typed path
+- keep the shell settings at the root of the panel menus
+- keep dark mode and the location at the root of the panel menus
+- keep quiet hours, the focus session, the idle chain and the tray at the root of the panel menus
+- keep the gaming readings, the audio session and app launches at the root of the panel menus
+- hold each zone's menus in a map
+- make the menu appearance group an ordinary group of the Settings menu
+- make the menu behaviour and menu bar groups ordinary groups of the Settings menu
+- make the top and bottom bars nodes that hold their zones
+- [**breaking**] start every node path at the bar
+
+### Fixed
+
+- separate theme from overrides
+- remove ugly white shadow in light mode
+- reset of cwd in kitty new window
+- dont kill apps on kill bar, use consistent command spawning
+- switching a bell takes effect at once
+- dont move windows on reveal sidebar
+
 ## [0.2.2](https://codeberg.org/wvhulle/sottomano/compare/v0.2.1...v0.2.2) - 2026-12-22
 
 ### Build
