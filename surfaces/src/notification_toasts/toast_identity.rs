@@ -3,13 +3,13 @@ use sottomano_system_ids::ProcessId;
 use sottomano_system_readings::desktop_notifications::notification_data::Outbound;
 
 use super::{ongoing_toast::OngoingKey, toast_updates::StoppedChangeWatch};
-use crate::hover_cards::IndicatorKey;
+use crate::node_paths::IndicatorPath;
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum ToastId {
     Bus(NotificationId),
     Ongoing(OngoingKey),
-    ChangeAnnouncement(IndicatorKey),
+    ChangeAnnouncement(IndicatorPath),
     CompositorFailure(String),
     ChangeWatchFailure(StoppedChangeWatch),
     ShellNotice(String),

@@ -3,8 +3,9 @@ use std::time::Duration;
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     hover_cards::hover_card_body::shown_hover_card::AlertWatch,
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
+    indicator_group_key::NodeName,
     indicator_keys::compute_indicators::ComputeIndicatorKey,
+    node_paths::{IndicatorPath, hardware_paths::HardwareIndicatorPath},
     notification_toasts::ongoing_toast::SeverityToast,
 };
 use sottomano_toml_config::{Config, severity::Severity};
@@ -16,10 +17,6 @@ use super::{
 use crate::{group_indicators::indicator_alert::NodeAlert, menu_update::ShellRequest};
 
 const ROW_NAME: NodeName = NodeName::fixed("Toasting row");
-
-fn compute_group() -> GroupState {
-    GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::Compute))
-}
 
 fn toasting_row(default_watch: AlertWatch) -> ToastingState {
     ToastingState {
@@ -43,7 +40,7 @@ fn raised_alerts(
     let raised = row
         .raised(alert, &ROW_NAME, &config, clock, group)
         .addressed(
-            &group.indicator_key(&ComputeIndicatorKey::CpuLoad),
+            &IndicatorPath::Hardware(HardwareIndicatorPath::Compute(ComputeIndicatorKey::CpuLoad)),
             &config,
             clock,
         );
@@ -63,7 +60,7 @@ fn raised_alerts(
 fn pinning_leaves_the_bell_off() {
     let group = GroupState {
         pin: PinState::Pinned,
-        ..compute_group()
+        ..GroupState::default()
     };
     let mut row = toasting_row(AlertWatch::Unwatched);
     row.indicator.pin = PinState::Pinned;
@@ -72,7 +69,7 @@ fn pinning_leaves_the_bell_off() {
 
 #[test]
 fn the_row_setting_outranks_the_group_which_outranks_the_default() {
-    let mut group = compute_group();
+    let mut group = GroupState::default();
     let mut row = toasting_row(AlertWatch::Watched);
     assert_eq!(row.effective_watch(&group), AlertWatch::Watched);
     group.watch = WatchSetting::Set(AlertWatch::Unwatched);
@@ -83,7 +80,7 @@ fn the_row_setting_outranks_the_group_which_outranks_the_default() {
 
 #[test]
 fn a_switched_off_bell_still_reports_its_toast_as_unwatched() {
-    let group = compute_group();
+    let group = GroupState::default();
     let mut row = toasting_row(AlertWatch::Unwatched);
     let alerts = raised_alerts(&mut row, &group, Severity::Critical);
     assert_eq!(alerts.watch, AlertWatch::Unwatched);
@@ -92,10 +89,10 @@ fn a_switched_off_bell_still_reports_its_toast_as_unwatched() {
 
 #[test]
 fn switching_the_bell_tells_the_shell_at_once() {
-    let group = compute_group();
+    let group = GroupState::default();
     let mut row = toasting_row(AlertWatch::Unwatched);
     let switched: NodeAction<NodeStateMessage> = row.update(
-        &group.indicator_key(&ComputeIndicatorKey::CpuLoad),
+        &IndicatorPath::Hardware(HardwareIndicatorPath::Compute(ComputeIndicatorKey::CpuLoad)),
         NodeStateMessage::Change(NodeStateChange::SetWatch(AlertWatch::Watched)),
         &group,
     );
@@ -113,7 +110,7 @@ fn switching_the_bell_tells_the_shell_at_once() {
 
 #[test]
 fn a_switched_on_bell_sends_the_toast() {
-    let group = compute_group();
+    let group = GroupState::default();
     let mut row = toasting_row(AlertWatch::Watched);
     let alerts = raised_alerts(&mut row, &group, Severity::Critical);
     assert_eq!(alerts.watch, AlertWatch::Watched);

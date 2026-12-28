@@ -10,9 +10,9 @@ use diesel::{
     sqlite::{Sqlite, SqliteValue},
 };
 use sottomano_surfaces::{
-    hover_cards::IndicatorKey,
     indicator_group_key::{IndicatorGroupFamily, IndicatorGroupInstance},
     menu_handles::menu_pins::GroupMenuPin,
+    node_paths::group_paths::GroupPath,
 };
 use sottomano_system_readings::sqlite_state_store::{
     StoreError, in_state_store, table_schema::panel_pins, with_state_store,
@@ -33,8 +33,7 @@ impl From<&IndicatorGroupInstance> for StoredGroupInstance {
     fn from(instance: &IndicatorGroupInstance) -> Self {
         match instance {
             IndicatorGroupInstance::Sole => StoredGroupInstance::Sole,
-            IndicatorGroupInstance::Durable(durable)
-            | IndicatorGroupInstance::Session { durable, .. } => {
+            IndicatorGroupInstance::Durable(durable) => {
                 StoredGroupInstance::Named(durable.clone().into_owned())
             }
         }
@@ -100,17 +99,17 @@ pub struct StoredNodeKey {
 
 impl From<&GroupMenuPin> for StoredNodeKey {
     fn from(pin: &GroupMenuPin) -> Self {
-        match pin {
-            GroupMenuPin::Group(group) => Self {
-                group_family: group.family,
-                group_instance: StoredGroupInstance::from(&group.instance),
-                indicator_name: StoredIndicatorName::WholeGroup,
-            },
-            GroupMenuPin::Item(IndicatorKey { group, child }) => Self {
-                group_family: group.family,
-                group_instance: StoredGroupInstance::from(&group.instance),
-                indicator_name: StoredIndicatorName::Indicator(child.to_string()),
-            },
+        let (group, indicator_name) = match pin {
+            GroupMenuPin::Group(group) => (group.clone(), StoredIndicatorName::WholeGroup),
+            GroupMenuPin::Item(indicator) => (
+                GroupPath::from(indicator),
+                StoredIndicatorName::Indicator(indicator.to_string()),
+            ),
+        };
+        Self {
+            group_family: IndicatorGroupFamily::from(&group),
+            group_instance: StoredGroupInstance::from(&IndicatorGroupInstance::from(&group)),
+            indicator_name,
         }
     }
 }

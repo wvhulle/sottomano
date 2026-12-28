@@ -11,7 +11,8 @@ use sottomano_panel_nodes::{
         node_tree::{
             ChildEvent, DrawPlacement, GroupHeadline, GroupNode, GroupState, HeadlineValue,
             IndicatorNode, KeyedChildEvent, KeyedGroupMessage, Liveness, NodeAction, NodeGestures,
-            NodeStateMessage, Presence, panel_node::PanelNode,
+            NodeStateMessage, Presence, group_state_changed, indicator_state_changed,
+            panel_node::PanelNode,
         },
         toggle_control::{SwitchPosition, SwitchPresses},
     },
@@ -29,7 +30,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
+    indicator_group_key::IndicatorGroupFamily,
     indicator_keys::panels_indicators::PanelsIndicatorKey,
     menu_handles::menu_group_keys::SettingsGroupKey,
 };
@@ -85,7 +86,7 @@ pub struct PanelsGroup {
 
 impl Default for PanelsGroup {
     fn default() -> Self {
-        let state = GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::Panels));
+        let state = GroupState::default();
         let mut indicators = layer_indicators::<PanelsGroup>(|_input| Presence::Listed);
         let group_indicators: [(PanelsIndicatorKey, Box<dyn IndicatorNode<PanelsGroup>>); 3] = [
             (
@@ -230,6 +231,7 @@ impl GroupNode for PanelsGroup {
 
     fn update(
         &mut self,
+        group_key: &SettingsGroupKey,
         message: PanelsMessage,
         _input: SettingsInput<'_>,
         _config: &Config,
@@ -239,9 +241,11 @@ impl GroupNode for PanelsGroup {
             PanelsMessage::Indicator(KeyedChildEvent {
                 key,
                 event: ChildEvent::State(message),
-            }) => Self::indicator_state_changed(&mut self.indicators, key, message, &self.state),
+            }) => {
+                indicator_state_changed(&mut self.indicators, key, message, group_key, &self.state)
+            }
             PanelsMessage::State(message) => {
-                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
+                group_state_changed(&mut self.indicators, message, group_key, &mut self.state)
             }
             _ => NodeAction::None,
         }

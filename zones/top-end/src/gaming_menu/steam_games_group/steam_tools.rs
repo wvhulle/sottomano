@@ -10,7 +10,8 @@ use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::node_tree::{
     ChildEvent, DrawPlacement, GroupHeadline, GroupNode, GroupState, HeadlineValue, IndicatorNode,
     KeyedChildEvent, KeyedGroupMessage, ListedIndicator, NodeAction, NodeGestures,
-    NodeStateMessage, Presence, panel_node::PanelNode, replace_indicators,
+    NodeStateMessage, Presence, group_state_changed, indicator_state_changed,
+    panel_node::PanelNode, replace_indicators,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -18,7 +19,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
+    indicator_group_key::IndicatorGroupFamily,
     indicator_keys::steam_library_indicators::SteamAppKey,
     menu_handles::menu_group_keys::GamingGroupKey,
     shell_theme::themed_text::panel_text,
@@ -40,6 +41,7 @@ pub(super) fn wrench_view<'node, Message: 'node>(config: &Config) -> Element<'no
         .view(config.theme.font.icon_size_px, text_color)
 }
 
+#[derive(Default)]
 pub struct SteamTools {
     pub indicators: BTreeMap<SteamAppKey, Box<dyn IndicatorNode<SteamTools>>>,
     pub state: GroupState,
@@ -86,15 +88,6 @@ impl PanelNode for SteamTools {
 impl Display for SteamTools {
     fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
         formatter.write_str(IndicatorGroupFamily::SteamTools.title())
-    }
-}
-
-impl Default for SteamTools {
-    fn default() -> Self {
-        Self {
-            indicators: BTreeMap::new(),
-            state: GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::SteamTools)),
-        }
     }
 }
 
@@ -165,6 +158,7 @@ impl GroupNode for SteamTools {
 
     fn update(
         &mut self,
+        group_key: &GamingGroupKey,
         message: SteamToolsMessage,
         _input: GamingInput<'_>,
         _config: &Config,
@@ -174,9 +168,11 @@ impl GroupNode for SteamTools {
             SteamToolsMessage::Indicator(KeyedChildEvent {
                 key,
                 event: ChildEvent::State(message),
-            }) => Self::indicator_state_changed(&mut self.indicators, key, message, &self.state),
+            }) => {
+                indicator_state_changed(&mut self.indicators, key, message, group_key, &self.state)
+            }
             SteamToolsMessage::State(message) => {
-                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
+                group_state_changed(&mut self.indicators, message, group_key, &mut self.state)
             }
         }
     }
@@ -191,6 +187,7 @@ impl GroupNode for SteamTools {
 
     fn parent_reading_changed(
         &mut self,
+        _group_key: &GamingGroupKey,
         input: GamingInput<'_>,
         _config: &Config,
         _clock: Clock,

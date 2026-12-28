@@ -15,7 +15,7 @@ use sottomano_toml_config::severity::Severity;
 use uom::si::f64::Ratio;
 
 use crate::{
-    glyph_icons::icon_glyph::IconGlyph, hover_cards::IndicatorKey,
+    glyph_icons::icon_glyph::IconGlyph, node_paths::IndicatorPath,
     notification_toasts::toast_body::ToastBody,
 };
 
@@ -29,7 +29,7 @@ pub struct AnnouncedChange {
 
 #[derive(Debug, Clone)]
 pub struct ChangeToastRequest<Message> {
-    pub indicator: IndicatorKey,
+    pub indicator: IndicatorPath,
     pub glyph: IconGlyph,
     pub change: AnnouncedChange,
     pub on_body_clicked: Message,

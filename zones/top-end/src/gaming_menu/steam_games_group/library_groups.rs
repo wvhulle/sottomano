@@ -9,11 +9,10 @@ use sottomano_compositor_model::program_launches::ProgramLaunch;
 use sottomano_panel_nodes::group_indicators::node_tree::{
     ChildEvent, DrawPlacement, GroupHeadline, GroupNode, GroupState, IndicatorNode,
     KeyedChildEvent, KeyedGroupMessage, NodeAction, NodeGestures, NodeStateMessage,
-    panel_node::PanelNode,
+    group_state_changed, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
+    background_runtime::clock::Clock, indicator_group_key::NodeName,
     indicator_keys::steam_game_indicators::SteamGameIndicatorKey,
     menu_handles::menu_group_keys::GamingGroupKey,
 };
@@ -128,10 +127,7 @@ impl SteamGame {
 
     #[must_use]
     pub fn new(app_id: SteamAppId, name: NodeName) -> Self {
-        let state = GroupState::from(IndicatorGroupKey::durable(
-            IndicatorGroupFamily::SteamGame,
-            app_id.number.to_string(),
-        ));
+        let state = GroupState::default();
         Self {
             app_id,
             name,
@@ -178,6 +174,7 @@ impl GroupNode for SteamGame {
 
     fn update(
         &mut self,
+        group_key: &GamingGroupKey,
         message: SteamGameMessage,
         input: GamingInput<'_>,
         config: &Config,
@@ -193,12 +190,13 @@ impl GroupNode for SteamGame {
                 &mut self.indicators,
                 KeyedChildEvent { key, event },
                 activity,
+                group_key,
                 &self.state,
                 config,
                 clock,
             ),
             SteamGameMessage::State(message) => {
-                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
+                group_state_changed(&mut self.indicators, message, group_key, &mut self.state)
             }
         }
     }
@@ -214,6 +212,7 @@ impl GroupNode for SteamGame {
 
     fn parent_reading_changed(
         &mut self,
+        _group_key: &GamingGroupKey,
         input: GamingInput<'_>,
         _config: &Config,
         _clock: Clock,

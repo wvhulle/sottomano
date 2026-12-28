@@ -13,7 +13,8 @@ use sottomano_panel_nodes::group_indicators::{
     node_tree::{
         CardOffer, ChildEvent, DrawPlacement, GroupHeadline, GroupNode, GroupState, HeadlineValue,
         IndicatorNode, KeyedChildEvent, KeyedGroupMessage, NodeAction, NodeGestures,
-        NodeStateMessage, Presence, panel_node::PanelNode,
+        NodeStateMessage, Presence, group_state_changed, indicator_state_changed,
+        panel_node::PanelNode,
     },
 };
 use sottomano_surfaces::{
@@ -22,7 +23,6 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
     indicator_keys::controller_discovery_indicators::ControllerDiscoveryIndicatorKey,
     menu_handles::menu_group_keys::GamingGroupKey,
 };
@@ -30,8 +30,6 @@ use sottomano_toml_config::Config;
 
 use super::controller_discovery_failure::{DiscoveryFailure, DiscoveryReading, FAILED_LOOK};
 use crate::gaming_menu::{GamingInput, GamingMenu, menu_routing::GamingMenuMessage};
-
-const CONTROLLER_DISCOVERY_GROUP: &str = "controller_discovery";
 
 pub struct DiscoveryGroup {
     pub indicators:
@@ -85,10 +83,7 @@ impl Display for DiscoveryGroup {
 
 impl Default for DiscoveryGroup {
     fn default() -> Self {
-        let state = GroupState::from(IndicatorGroupKey::durable(
-            IndicatorGroupFamily::Gamepad,
-            CONTROLLER_DISCOVERY_GROUP,
-        ));
+        let state = GroupState::default();
         Self {
             indicators: {
                 let indicators: [(
@@ -153,6 +148,7 @@ impl GroupNode for DiscoveryGroup {
 
     fn update(
         &mut self,
+        group_key: &GamingGroupKey,
         message: DiscoveryMessage,
         _input: GamingInput<'_>,
         _config: &Config,
@@ -162,9 +158,11 @@ impl GroupNode for DiscoveryGroup {
             DiscoveryMessage::Indicator(KeyedChildEvent {
                 key,
                 event: ChildEvent::State(message),
-            }) => Self::indicator_state_changed(&mut self.indicators, key, message, &self.state),
+            }) => {
+                indicator_state_changed(&mut self.indicators, key, message, group_key, &self.state)
+            }
             DiscoveryMessage::State(message) => {
-                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
+                group_state_changed(&mut self.indicators, message, group_key, &mut self.state)
             }
         }
     }

@@ -5,9 +5,11 @@ pub mod cascade_entries;
 pub mod child_node_views;
 pub mod child_state;
 pub mod group_node;
+pub mod group_state;
 pub mod hovered_card_target;
 pub mod indicator_node;
 pub mod listed_nodes;
+pub mod menu_focus;
 pub mod menu_groups;
 pub mod menu_node;
 pub mod node_action;
@@ -19,8 +21,10 @@ pub mod panel_node;
 pub mod press_states;
 pub mod restored_states;
 pub mod section_node;
+pub mod state_changes;
 #[cfg(test)]
 mod toast_bell_tests;
+pub mod toasting_state;
 
 pub use sottomano_surfaces::shell_theme::alert_recovery::{AlertRecovery, RecoveryHighlight};
 
@@ -30,25 +34,28 @@ pub use self::{
     child_node_views::{GroupHeadline, HeadlineValue},
     child_state::ChildState,
     group_node::{GroupNode, KeyedGroupMessage},
+    group_state::GroupState,
     hovered_card_target::hovered_card_target,
     indicator_node::{
         CardOffer, ChildEvent, IndicatorNode, KeyedChildEvent, replace_indicators,
         toasting_indicator,
     },
     listed_nodes::{ListedGroup, ListedIndicator, ListedMenu},
-    menu_groups::{MenuGroup, change_groups, renew_groups, settle_discovered_groups},
+    menu_focus::{GroupFocus, MenuFocus, MenuPresence, NodeTarget, RowFocus},
+    menu_groups::{
+        MenuGroup, change_groups, renew_groups, settle_discovered_groups, share_state_change,
+    },
     menu_node::{MenuNode, ZoneMenu, zone_subscriptions},
     node_action::{NodeAction, NodeAlerts, RaisedAlert},
     node_gesture::{GestureResponse, NodeGesture, NodeGestures, PowerGlyph},
-    node_state::{
-        AddressedChange, GroupState, IndicatorState, MenuFocus, MenuPresence, NodeStateChange,
-        NodeStateMessage, NodeTarget, PinState, ToastingState, WatchSetting,
-    },
+    node_state::{IndicatorState, NodeStateChange, NodeStateMessage, PinState, WatchSetting},
     node_value::{MissingCause, NodeValue, Presence},
     panel_item::PanelItem,
     press_states::{PressNode, PressOffer, PressStates},
     restored_states::RestoredStates,
     section_node::{IndexedSections, SectionNode},
+    state_changes::{group_state_changed, indicator_state_changed},
+    toasting_state::ToastingState,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

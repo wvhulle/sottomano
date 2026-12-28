@@ -1,8 +1,9 @@
-use sottomano_panel_nodes::group_indicators::node_tree::ListedIndicator;
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    ListedIndicator, group_state_changed, indicator_state_changed,
+};
 pub mod app_launcher_indicator;
 
 use std::{
-    borrow::Cow,
     collections::BTreeMap,
     fmt::{self, Display, Formatter},
     ops::Index,
@@ -27,7 +28,6 @@ use sottomano_surfaces::{
     },
     hover_cards::hover_source_value::HoverSourceValue,
     icon_catalog::drawable_icon_catalog::IconCatalog,
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupInstance, IndicatorGroupKey},
 };
 use sottomano_system_readings::desktop_windows_apps::{
     desktop_entry_app_catalog::{AppCategory, LaunchSurface, LaunchableApp},
@@ -133,10 +133,7 @@ impl From<AppCategory> for CategoryGroup {
     fn from(category: AppCategory) -> Self {
         Self {
             category,
-            state: GroupState::from(IndicatorGroupKey {
-                family: IndicatorGroupFamily::AppLaunchers,
-                instance: IndicatorGroupInstance::Durable(Cow::Borrowed(category.stored_name())),
-            }),
+            state: GroupState::default(),
             apps: Vec::new(),
             indicators: BTreeMap::new(),
         }
@@ -220,6 +217,7 @@ impl GroupNode for CategoryGroup {
 
     fn update(
         &mut self,
+        group_key: &AppCategory,
         message: CategoryGroupMessage,
         _input: CategoryInput<'_>,
         config: &Config,
@@ -236,12 +234,16 @@ impl GroupNode for CategoryGroup {
                 ChildEvent::Node(LauncherAppMessage::JumpToWindow(window)) => {
                     dismissed_menu_for(CompositorRequest::FocusWindow(window))
                 }
-                ChildEvent::State(message) => {
-                    Self::indicator_state_changed(&mut self.indicators, key, message, &self.state)
-                }
+                ChildEvent::State(message) => indicator_state_changed(
+                    &mut self.indicators,
+                    key,
+                    message,
+                    group_key,
+                    &self.state,
+                ),
             },
             CategoryGroupMessage::State(message) => {
-                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
+                group_state_changed(&mut self.indicators, message, group_key, &mut self.state)
             }
         }
     }

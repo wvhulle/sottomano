@@ -1,13 +1,11 @@
 use corredo::popovers::RowToggles;
 use sottomano_surfaces::{
-    background_runtime::clock::Clock, hover_cards::IndicatorKey, indicator_group_key::NodeName,
+    background_runtime::clock::Clock, indicator_group_key::NodeName,
+    indicator_keys::child_identity::ChildIdentity, node_paths::IndicatorPath,
 };
 use sottomano_toml_config::Config;
 
-use super::{
-    GroupState, IndicatorState, Liveness, NodeAction, NodeStateMessage, RestoredStates,
-    ToastingState,
-};
+use super::{GroupState, IndicatorState, Liveness, NodeAction, NodeStateMessage, ToastingState};
 use crate::group_indicators::indicator_alert::NodeAlert;
 
 impl Default for ChildState {
@@ -37,43 +35,55 @@ impl ChildState {
         }
     }
 
-    pub fn restore(&mut self, indicator_key: &IndicatorKey, restored: &RestoredStates) {
+    pub fn restore(&mut self, child_key: &dyn ChildIdentity, group_state: &GroupState) {
+        let stored_name = child_key.to_string();
+        self.indicator_mut().pin = group_state.restored.pin(&stored_name);
+        if let ChildState::Toasting(toasting) = self {
+            toasting.watch = group_state.restored.watch(&stored_name);
+        }
+    }
+
+    pub fn announced_watch<Message>(
+        &self,
+        indicator_path: &IndicatorPath,
+        group_state: &GroupState,
+    ) -> NodeAction<Message> {
         match self {
-            ChildState::Quiet(indicator) => restored.prepare(indicator_key, indicator),
-            ChildState::Toasting(toasting) => restored.prepare_toasting(indicator_key, toasting),
+            ChildState::Quiet(_) => NodeAction::None,
+            ChildState::Toasting(toasting) => toasting.watch_changed(indicator_path, group_state),
         }
     }
 
     #[must_use]
-    pub fn liveness(&self, indicator_key: &IndicatorKey, group_state: &GroupState) -> Liveness {
+    pub fn liveness(&self, group_state: &GroupState) -> Liveness {
         match self {
-            ChildState::Quiet(indicator) => indicator.liveness(indicator_key, group_state),
-            ChildState::Toasting(toasting) => toasting.liveness(indicator_key, group_state),
+            ChildState::Quiet(indicator) => indicator.liveness(group_state),
+            ChildState::Toasting(toasting) => toasting.liveness(group_state),
         }
     }
 
     #[must_use]
     pub fn toggles<'node, Message: From<NodeStateMessage> + Clone + 'node>(
         &self,
-        indicator_key: &IndicatorKey,
+        indicator_path: &IndicatorPath,
         config: &Config,
         group_state: &GroupState,
     ) -> RowToggles<'node, Message> {
         match self {
-            ChildState::Quiet(indicator) => indicator.toggles(indicator_key, config),
-            ChildState::Toasting(toasting) => toasting.toggles(indicator_key, config, group_state),
+            ChildState::Quiet(indicator) => indicator.toggles(indicator_path, config),
+            ChildState::Toasting(toasting) => toasting.toggles(indicator_path, config, group_state),
         }
     }
 
     pub fn update<Message: Send + 'static>(
         &mut self,
-        indicator_key: &IndicatorKey,
+        indicator_path: &IndicatorPath,
         message: NodeStateMessage,
         group_state: &GroupState,
     ) -> NodeAction<Message> {
         match self {
-            ChildState::Quiet(indicator) => indicator.update(indicator_key, message, group_state),
-            ChildState::Toasting(toasting) => toasting.update(indicator_key, message, group_state),
+            ChildState::Quiet(indicator) => indicator.update(indicator_path, message),
+            ChildState::Toasting(toasting) => toasting.update(indicator_path, message, group_state),
         }
     }
 

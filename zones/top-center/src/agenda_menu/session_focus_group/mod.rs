@@ -10,7 +10,7 @@ use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::node_tree::{
     CardOffer, ChildEvent, DrawPlacement, GroupHeadline, GroupNode, GroupState, IndicatorNode,
     KeyedChildEvent, KeyedGroupMessage, NodeAction, NodeGestures, NodeStateMessage,
-    panel_node::PanelNode, toasting_indicator,
+    group_state_changed, indicator_state_changed, panel_node::PanelNode, toasting_indicator,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -19,7 +19,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::hover_card_body::shown_hover_card::AlertWatch,
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
+    indicator_group_key::IndicatorGroupFamily,
     indicator_keys::focus_indicators::FocusIndicatorKey,
     menu_handles::menu_group_keys::AgendaGroupKey,
 };
@@ -124,7 +124,7 @@ impl Display for SessionFocusGroup {
 
 impl Default for SessionFocusGroup {
     fn default() -> Self {
-        let state = GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::SessionFocus));
+        let state = GroupState::default();
         Self {
             indicators: {
                 let indicators: [(FocusIndicatorKey, Box<dyn IndicatorNode<SessionFocusGroup>>);
@@ -218,6 +218,7 @@ impl GroupNode for SessionFocusGroup {
 
     fn update(
         &mut self,
+        group_key: &AgendaGroupKey,
         message: SessionFocusMessage,
         _input: AgendaInput<'_>,
         _config: &Config,
@@ -229,12 +230,16 @@ impl GroupNode for SessionFocusGroup {
                 ChildEvent::Node(FocusIndicatorMessage::WarningSnoozed) => {
                     unreachable!("the menu's focus state handles a snooze")
                 }
-                ChildEvent::State(message) => {
-                    Self::indicator_state_changed(&mut self.indicators, key, message, &self.state)
-                }
+                ChildEvent::State(message) => indicator_state_changed(
+                    &mut self.indicators,
+                    key,
+                    message,
+                    group_key,
+                    &self.state,
+                ),
             },
             SessionFocusMessage::State(message) => {
-                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
+                group_state_changed(&mut self.indicators, message, group_key, &mut self.state)
             }
             SessionFocusMessage::Tracker(_) => {
                 unreachable!("the menu's focus state handles tracker messages")
@@ -244,6 +249,7 @@ impl GroupNode for SessionFocusGroup {
 
     fn parent_reading_changed(
         &mut self,
+        group_key: &AgendaGroupKey,
         input: AgendaInput<'_>,
         config: &Config,
         clock: Clock,
@@ -252,7 +258,7 @@ impl GroupNode for SessionFocusGroup {
             &mut self.indicators,
             |_key| true,
             focus_input(input, &self.state),
-            &self.state,
+            group_key,
             config,
             clock,
         )

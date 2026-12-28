@@ -10,7 +10,7 @@ use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::node_tree::{
     BusLink, DrawPlacement, GroupHeadline, GroupNode, GroupState, HeadlineValue, IndicatorNode,
     KeyedChildEvent, KeyedGroupMessage, Liveness, NodeAction, NodeGestures, NodeStateMessage,
-    Presence, panel_node::PanelNode,
+    Presence, group_state_changed, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -20,7 +20,7 @@ use sottomano_surfaces::{
         simple_icons::SimpleIcon,
     },
     hover_cards::latest_source_value::LatestSourceValue,
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
+    indicator_group_key::IndicatorGroupFamily,
     indicator_keys::caldav_indicators::CaldavIndicatorKey,
     menu_handles::menu_group_keys::AgendaGroupKey,
 };
@@ -112,7 +112,7 @@ impl Display for CaldavGroup {
 impl CaldavGroup {
     #[must_use]
     pub fn new(secrets: &SecretPaths) -> Self {
-        let state = GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::Caldav));
+        let state = GroupState::default();
         Self {
             system_bus: BusLink::Connecting,
             password: secrets.caldav_password.clone(),
@@ -208,6 +208,7 @@ impl GroupNode for CaldavGroup {
 
     fn update(
         &mut self,
+        group_key: &AgendaGroupKey,
         message: CaldavMessage,
         _input: AgendaInput<'_>,
         config: &Config,
@@ -226,7 +227,7 @@ impl GroupNode for CaldavGroup {
                     &mut self.indicators,
                     |changed_key| *changed_key == CaldavIndicatorKey::UpcomingEvents,
                     input,
-                    &self.state,
+                    group_key,
                     config,
                     clock,
                 )
@@ -243,7 +244,7 @@ impl GroupNode for CaldavGroup {
                     &mut self.indicators,
                     |changed_key| *changed_key == CaldavIndicatorKey::OpenTasks,
                     input,
-                    &self.state,
+                    group_key,
                     config,
                     clock,
                 )
@@ -259,6 +260,7 @@ impl GroupNode for CaldavGroup {
                     &mut self.indicators,
                     KeyedChildEvent { key, event },
                     input,
+                    group_key,
                     &self.state,
                     config,
                     clock,
@@ -266,7 +268,7 @@ impl GroupNode for CaldavGroup {
             }
             CaldavMessage::State(message) => {
                 self.system_bus.adopt(&message);
-                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
+                group_state_changed(&mut self.indicators, message, group_key, &mut self.state)
             }
         }
     }

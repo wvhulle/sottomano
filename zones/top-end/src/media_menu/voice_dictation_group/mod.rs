@@ -1,7 +1,9 @@
 use std::collections::BTreeMap;
 
 use iced::Subscription;
-use sottomano_panel_nodes::group_indicators::node_tree::{GroupNode, KeyedGroupMessage};
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    GroupNode, KeyedGroupMessage, group_state_changed,
+};
 use sottomano_surfaces::menu_handles::menu_group_keys::MediaGroupKey;
 
 use crate::media_menu::{MediaInput, MediaMenu, menu_routing::MediaMenuMessage};
@@ -39,7 +41,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
+    indicator_group_key::IndicatorGroupFamily,
     indicator_keys::voice_dictation_indicators::VoiceDictationIndicatorKey,
 };
 use sottomano_system_readings::{
@@ -138,9 +140,7 @@ impl Display for VoiceDictationGroup {
 
 impl Default for VoiceDictationGroup {
     fn default() -> Self {
-        let state = GroupState::from(IndicatorGroupKey::sole(
-            IndicatorGroupFamily::VoiceDictation,
-        ));
+        let state = GroupState::default();
         Self {
             readings: VoiceDictationReadings::default(),
             indicators: {
@@ -248,6 +248,7 @@ impl GroupNode for VoiceDictationGroup {
 
     fn update(
         &mut self,
+        group_key: &MediaGroupKey,
         message: VoiceDictationMessage,
         _input: MediaInput<'_>,
         config: &Config,
@@ -260,7 +261,7 @@ impl GroupNode for VoiceDictationGroup {
                     &mut self.indicators,
                     |changed_key| *changed_key == VoiceDictationIndicatorKey::DictationPhase,
                     &self.readings,
-                    &self.state,
+                    group_key,
                     config,
                     clock,
                 )
@@ -275,7 +276,7 @@ impl GroupNode for VoiceDictationGroup {
                     &mut self.indicators,
                     |changed_key| *changed_key == VoiceDictationIndicatorKey::SpeechModel,
                     &self.readings,
-                    &self.state,
+                    group_key,
                     config,
                     clock,
                 )
@@ -304,6 +305,7 @@ impl GroupNode for VoiceDictationGroup {
                     &mut self.indicators,
                     KeyedChildEvent { key, event },
                     &self.readings,
+                    group_key,
                     &self.state,
                     config,
                     clock,
@@ -312,7 +314,7 @@ impl GroupNode for VoiceDictationGroup {
             VoiceDictationMessage::State(message) => {
                 self.readings.session_bus.adopt(&message);
                 self.readings.speech_runtime.adopt_buses(&message);
-                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
+                group_state_changed(&mut self.indicators, message, group_key, &mut self.state)
             }
         }
     }

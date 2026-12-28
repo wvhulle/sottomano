@@ -5,7 +5,8 @@ use sottomano_compositor_model::{
 };
 use sottomano_shell_themes::{shell_themes::ShellTheme, theme_store::StoredTheme};
 use sottomano_surfaces::{
-    hover_cards::{HoverCardMessage, IndicatorKey, hover_card_body::shown_hover_card::AlertWatch},
+    hover_cards::{HoverCardMessage, hover_card_body::shown_hover_card::AlertWatch},
+    node_paths::IndicatorPath,
     notification_toasts::{ongoing_toast::ToastPanelPin, toast_messages::NotificationMessage},
     window_list::window_preferences::WindowPreferenceMessage,
     workspace_switcher::switcher_state::WorkspaceSwitcherMessage,
@@ -46,13 +47,13 @@ pub enum ShellRequest<Message> {
     QuietStatus(QuietStatus),
     AppearanceStatus(AppearanceStatus),
     HoverCard(HoverCardMessage),
-    InspectRow(IndicatorKey),
+    InspectRow(IndicatorPath),
     PanelPinChanged {
-        indicator: IndicatorKey,
+        indicator: IndicatorPath,
         panel_pin: ToastPanelPin,
     },
     AlertWatchChanged {
-        indicator: IndicatorKey,
+        indicator: IndicatorPath,
         watch: AlertWatch,
     },
 }

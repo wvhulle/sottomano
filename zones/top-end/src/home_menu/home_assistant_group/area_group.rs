@@ -10,7 +10,7 @@ use sottomano_panel_nodes::group_indicators::{
     node_tree::{
         ChildEvent, DrawPlacement, GroupHeadline, GroupNode, GroupState, HeadlineValue,
         IndicatorNode, KeyedChildEvent, KeyedGroupMessage, ListedIndicator, Liveness, NodeAction,
-        NodeGestures, NodeStateMessage, panel_node::PanelNode,
+        NodeGestures, NodeStateMessage, group_state_changed, panel_node::PanelNode,
     },
     slider_control::ControlMessage,
 };
@@ -21,7 +21,6 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::latest_source_value::LatestSourceValue,
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
     menu_handles::menu_group_keys::HomeGroupKey,
 };
 use sottomano_system_commands::home_assistant_services::{EntityServiceCall, call_entity_service};
@@ -106,7 +105,7 @@ impl Display for AreaGroup {
 
 impl From<&AreaPlacement> for AreaGroup {
     fn from(placement: &AreaPlacement) -> Self {
-        let (durable_key, title) = match placement {
+        let (_durable_key, title) = match placement {
             AreaPlacement::Named { area_name, area_id } => (area_id.clone(), area_name.clone()),
             AreaPlacement::Unplaced => {
                 (UNPLACED_AREA_KEY.to_owned(), UNPLACED_AREA_TITLE.to_owned())
@@ -116,10 +115,7 @@ impl From<&AreaPlacement> for AreaGroup {
             placement: placement.clone(),
             title,
             indicators: BTreeMap::new(),
-            state: GroupState::from(IndicatorGroupKey::durable(
-                IndicatorGroupFamily::HomeArea,
-                durable_key,
-            )),
+            state: GroupState::default(),
         }
     }
 }
@@ -160,6 +156,7 @@ impl GroupNode for AreaGroup {
 
     fn update(
         &mut self,
+        group_key: &HomeGroupKey,
         message: AreaMessage,
         input: HomeInput<'_>,
         config: &Config,
@@ -197,18 +194,20 @@ impl GroupNode for AreaGroup {
                 &mut self.indicators,
                 keyed,
                 AreaInput { home: input.home },
+                group_key,
                 &self.state,
                 config,
                 clock,
             ),
             AreaMessage::State(message) => {
-                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
+                group_state_changed(&mut self.indicators, message, group_key, &mut self.state)
             }
         }
     }
 
     fn parent_reading_changed(
         &mut self,
+        group_key: &HomeGroupKey,
         input: HomeInput<'_>,
         config: &Config,
         clock: Clock,
@@ -244,7 +243,7 @@ impl GroupNode for AreaGroup {
             &mut self.indicators,
             |_entity_id| true,
             AreaInput { home: input.home },
-            &self.state,
+            group_key,
             config,
             clock,
         )

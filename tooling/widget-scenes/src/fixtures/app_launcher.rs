@@ -1,4 +1,4 @@
-use std::{borrow::Cow, collections::HashMap};
+use std::collections::HashMap;
 
 use corredo::popovers::NestedMenuAction;
 use sottomano_bottom_start_zone::applications_menu::app_ranking::{
@@ -16,9 +16,8 @@ use sottomano_panel_nodes::{
 use sottomano_shell_themes::theme_overrides::LayerOverrides;
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    hover_cards::IndicatorKey,
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupInstance, IndicatorGroupKey},
-    indicator_keys::erased_child_key::ErasedChildKey,
+    indicator_group_key::IndicatorGroupFamily,
+    node_paths::{IndicatorPath, PlacedChild},
     notification_toasts::toast_preferences::ToastArrangement,
 };
 use sottomano_system_readings::desktop_windows_apps::desktop_entry_app_catalog::{
@@ -317,15 +316,10 @@ fn frequent_apps(open_windows: &HashMap<String, OpenAppWindows>) -> Vec<Frequent
 
 pub fn group(config: &Config, clock: Clock) -> ShowcasedGroup {
     let open_windows = open_windows();
-    let pinned_launcher = IndicatorKey {
-        group: IndicatorGroupKey {
-            family: IndicatorGroupFamily::AppLaunchers,
-            instance: IndicatorGroupInstance::Durable(Cow::Borrowed(
-                AppCategory::Graphics.stored_name(),
-            )),
-        },
-        child: ErasedChildKey::erasing(PINNED_APP_ID.to_owned()),
-    };
+    let pinned_launcher = IndicatorPath::Applications(PlacedChild {
+        group: AppCategory::Graphics,
+        child: PINNED_APP_ID.to_owned(),
+    });
     let mut menus = ShowcasedMenus::seeded(
         MenuSeed {
             topic: GroupMenuTopic::Applications,

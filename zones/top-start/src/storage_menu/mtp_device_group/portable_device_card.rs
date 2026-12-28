@@ -9,7 +9,7 @@ use iced::{Subscription, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
     DrawPlacement, GroupHeadline, GroupNode, GroupState, HeadlineValue, IndicatorNode,
     KeyedChildEvent, ListedIndicator, NodeAction, NodeGestures, NodeStateMessage,
-    panel_node::PanelNode,
+    group_state_changed, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -18,8 +18,8 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::latest_source_value::LatestSourceValue,
-    indicator_group_key::IndicatorGroupKey,
     indicator_keys::portable_device_indicators::PortableDeviceIndicatorKey,
+    menu_handles::menu_group_keys::StorageGroupKey,
 };
 use sottomano_system_readings::portable_media_devices::{
     DeviceStorageAccess, PortableMediaDevice, PortableMediaDevicesSource,
@@ -91,11 +91,11 @@ impl Display for PortableDeviceCard {
 
 impl PortableDeviceCard {
     #[must_use]
-    pub fn new(device: PortableMediaDevice, group_key: IndicatorGroupKey) -> Self {
+    pub fn new(device: PortableMediaDevice) -> Self {
         Self {
             device,
             indicators: BTreeMap::new(),
-            state: GroupState::from(group_key),
+            state: GroupState::default(),
         }
     }
 
@@ -198,6 +198,7 @@ impl GroupNode for PortableDeviceCard {
 
     fn update(
         &mut self,
+        group_key: &StorageGroupKey,
         message: PortableDeviceMessage,
         input: StorageInput<'_>,
         config: &Config,
@@ -213,19 +214,21 @@ impl GroupNode for PortableDeviceCard {
                     &mut self.indicators,
                     keyed,
                     input,
+                    group_key,
                     &self.state,
                     config,
                     clock,
                 )
             }
             PortableDeviceMessage::State(message) => {
-                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
+                group_state_changed(&mut self.indicators, message, group_key, &mut self.state)
             }
         }
     }
 
     fn parent_reading_changed(
         &mut self,
+        _group_key: &StorageGroupKey,
         input: StorageInput<'_>,
         _config: &Config,
         _clock: Clock,

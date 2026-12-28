@@ -1,6 +1,9 @@
 use sottomano_compositor_model::compositor_ids::{WindowId, WorkspaceId};
 
-use crate::hover_cards::hover_card_body::shown_hover_card::AlertWatch;
+use crate::{
+    hover_cards::hover_card_body::shown_hover_card::AlertWatch,
+    node_paths::{IndicatorPath, group_paths::GroupPath},
+};
 pub mod anchored_popup;
 pub mod core_grid;
 pub mod hardware_identity_sections;
@@ -33,20 +36,13 @@ use crate::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    indicator_group_key::{IndicatorGroupKey, NodeName},
-    indicator_keys::erased_child_key::ErasedChildKey,
+    indicator_group_key::NodeName,
     menu_handles::{
         menu_pins::{GroupMenuPin, PanelPin},
         node_key::NodeKey,
     },
     window_list::OutputWindowsInteraction,
 };
-
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct IndicatorKey {
-    pub group: IndicatorGroupKey,
-    pub child: ErasedChildKey,
-}
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum HoverTarget {
@@ -58,8 +54,8 @@ pub enum HoverTarget {
     WorkspaceFolding,
 }
 
-impl From<IndicatorKey> for HoverTarget {
-    fn from(indicator_key: IndicatorKey) -> Self {
+impl From<IndicatorPath> for HoverTarget {
+    fn from(indicator_key: IndicatorPath) -> Self {
         HoverTarget::Node(NodeKey::Row(indicator_key))
     }
 }
@@ -87,7 +83,7 @@ impl HoverTarget {
     }
 
     #[must_use]
-    pub fn indicator_key(&self) -> Option<&IndicatorKey> {
+    pub fn indicator_key(&self) -> Option<&IndicatorPath> {
         match self {
             HoverTarget::Node(node) => match node {
                 NodeKey::Row(indicator_key) => Some(indicator_key),
@@ -108,7 +104,7 @@ impl HoverTarget {
     }
 
     #[must_use]
-    pub fn headline_group(&self) -> Option<&IndicatorGroupKey> {
+    pub fn headline_group(&self) -> Option<&GroupPath> {
         match self {
             HoverTarget::Node(node) => match node {
                 NodeKey::Group(group_key) => Some(group_key),
@@ -217,9 +213,9 @@ pub enum PopupMessage {
     OutputWindows(OutputWindowsInteraction),
     ReleaseFromPanel(PanelPin),
     ToggleAlertWatch {
-        indicator: IndicatorKey,
+        indicator: IndicatorPath,
         current: AlertWatch,
     },
-    TogglePanelPin(IndicatorKey),
+    TogglePanelPin(IndicatorPath),
     PreviewSound(SoundChoice),
 }

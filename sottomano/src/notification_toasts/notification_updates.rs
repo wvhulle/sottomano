@@ -13,6 +13,7 @@ use sottomano_panel_nodes::{
 };
 use sottomano_surfaces::{
     hover_cards::PopupMessage,
+    indicator_group_key::IndicatorGroupFamily,
     notification_toasts::{toast_lifecycle::ToastContent, toast_messages::NotificationMessage},
 };
 use sottomano_system_readings::desktop_notifications::notification_data::{
@@ -64,7 +65,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             Some(topic) => self
                 .topic_cascade_groups(topic, MenuRowLayout::in_panel(IconColumn::Reserved), &[])
                 .iter()
-                .map(|group| group.key.family)
+                .map(|group| IndicatorGroupFamily::from(&group.path))
                 .collect(),
             None => Vec::new(),
         };

@@ -9,7 +9,7 @@ use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::node_tree::{
     BusLink, CardOffer, DrawPlacement, GroupHeadline, GroupNode, GroupState, IndicatorNode,
     KeyedChildEvent, KeyedGroupMessage, Liveness, NodeAction, NodeGestures, NodeStateMessage,
-    panel_node::PanelNode, toasting_indicator,
+    group_state_changed, panel_node::PanelNode, toasting_indicator,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -18,7 +18,7 @@ use sottomano_surfaces::{
         hover_card_body::{Section, SectionBody, shown_hover_card::AlertWatch},
         latest_source_value::LatestSourceValue,
     },
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
+    indicator_group_key::IndicatorGroupFamily,
     indicator_keys::claude_usage_indicators::ClaudeUsageKey,
     menu_handles::menu_group_keys::ServicesGroupKey,
 };
@@ -123,7 +123,7 @@ fn ranking_section(input: ClaudeUsageInput<'_>, body: SectionBody) -> Section {
 
 impl From<StoredSecret> for ClaudeUsageGroup {
     fn from(credentials: StoredSecret) -> Self {
-        let state = GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::ClaudeUsage));
+        let state = GroupState::default();
         Self {
             models: LatestSourceValue::default(),
             system_bus: BusLink::Connecting,
@@ -259,6 +259,7 @@ impl GroupNode for ClaudeUsageGroup {
 
     fn update(
         &mut self,
+        group_key: &ServicesGroupKey,
         message: ClaudeUsageMessage,
         _input: (),
         config: &Config,
@@ -279,6 +280,7 @@ impl GroupNode for ClaudeUsageGroup {
                         system_bus: &self.system_bus,
                         group_state: &self.state,
                     },
+                    group_key,
                     &self.state,
                     config,
                     clock,
@@ -286,7 +288,7 @@ impl GroupNode for ClaudeUsageGroup {
             }
             ClaudeUsageMessage::State(message) => {
                 self.system_bus.adopt(&message);
-                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
+                group_state_changed(&mut self.indicators, message, group_key, &mut self.state)
             }
         }
     }

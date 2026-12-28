@@ -1,6 +1,6 @@
 use iced::Task;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    Liveness, MenuNode, NodeAction, NodeStateMessage, change_groups, panel_node::PanelNode,
+    Liveness, MenuNode, NodeAction, NodeStateMessage, panel_node::PanelNode, share_state_change,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock, menu_handles::menu_group_keys::SettingsGroupKey,
@@ -106,9 +106,7 @@ impl MenuNode for SettingsMenu {
             SettingsMenuMessage::ScreenEdge(_) => SettingsGroupKey::ScreenEdge,
             SettingsMenuMessage::LauncherSettings(_) => SettingsGroupKey::LauncherSettings,
             SettingsMenuMessage::Shared(shared) => {
-                let changed = change_groups(&mut self.groups, |key, group| {
-                    group.state_changed(key, shared.clone(), input, config, clock)
-                });
+                let changed = share_state_change(&mut self.groups, shared, input, config, clock);
                 let group_keys: Vec<_> = self.child_keys().collect();
                 group_keys
                     .into_iter()

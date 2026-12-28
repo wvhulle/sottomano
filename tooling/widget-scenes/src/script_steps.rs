@@ -2,34 +2,22 @@ use std::time::Duration;
 
 use sottomano_panel_nodes::group_menus::group_menu_state::{GroupMenuPin, PanelPin};
 use sottomano_surfaces::{
-    hover_cards::{HoverTarget, IndicatorKey},
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
-    indicator_keys::erased_child_key::{ChildIdentity, ErasedChildKey},
+    hover_cards::HoverTarget,
+    node_paths::{IndicatorPath, group_paths::GroupPath},
 };
 
 pub enum Step {
     Hover(HoverTarget),
-    HoverRow(fn() -> IndicatorKey),
+    HoverRow(fn() -> IndicatorPath),
     Press(HoverTarget),
-    HoverFace(IndicatorGroupKey),
-    PressFace(IndicatorGroupKey),
+    HoverFace(GroupPath),
+    PressFace(GroupPath),
     PressPin(GroupMenuPin),
     HoverPinned(PanelPin),
     ReleasePinned(PanelPin),
     PressAway,
-    DragFace { group: IndicatorGroupKey, by: f32 },
+    DragFace { group: GroupPath, by: f32 },
     HoverText(&'static str),
     PressText(&'static str),
     RestFor(Duration),
-}
-
-#[must_use]
-pub fn sole_indicator_key(
-    family: IndicatorGroupFamily,
-    child_key: impl ChildIdentity,
-) -> IndicatorKey {
-    IndicatorKey {
-        group: IndicatorGroupKey::sole(family),
-        child: ErasedChildKey::erasing(child_key),
-    }
 }

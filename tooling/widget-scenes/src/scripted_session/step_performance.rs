@@ -3,11 +3,10 @@ use std::time::Duration;
 use iced::{Point, Size, Vector, mouse::Button};
 use iced_test::instruction::{Mouse, Target};
 use sottomano_panel_nodes::group_menus::group_menu_state::{
-    GroupMenuPin, PanelPin, PanelPinDuration, family_topic,
+    GroupMenuPin, PanelPin, PanelPinDuration,
 };
 use sottomano_surfaces::{
-    hover_cards::HoverTarget, indicator_group_key::IndicatorGroupKey,
-    menu_handles::node_key::NodeKey,
+    hover_cards::HoverTarget, menu_handles::node_key::NodeKey, node_paths::group_paths::GroupPath,
 };
 
 use crate::{
@@ -137,7 +136,7 @@ impl<Watcher: FrameWatcher> ScriptedSession<Watcher> {
         }
     }
 
-    fn face_target(&self, group: &IndicatorGroupKey) -> HoverTarget {
+    fn face_target(&self, group: &GroupPath) -> HoverTarget {
         match &self.scene.shown {
             GroupShown::PinnedFrom {
                 menu,
@@ -148,7 +147,7 @@ impl<Watcher: FrameWatcher> ScriptedSession<Watcher> {
                 duration: PanelPinDuration::Permanent,
             })),
             GroupShown::OnPanel => HoverTarget::PinnedOnPanel(Box::new(PanelPin {
-                menu: family_topic(group.family),
+                menu: group.into(),
                 entry: GroupMenuPin::Group(group.clone()),
                 duration: PanelPinDuration::Permanent,
             })),

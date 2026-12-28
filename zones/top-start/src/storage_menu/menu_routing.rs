@@ -2,8 +2,8 @@ use std::{collections::BTreeMap, path::PathBuf};
 
 use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    GroupNode, ListedGroup, MenuNode, NodeAction, NodeStateMessage, change_groups,
-    panel_node::PanelNode, renew_groups,
+    GroupNode, ListedGroup, MenuNode, NodeAction, NodeStateMessage, panel_node::PanelNode,
+    renew_groups, share_state_change,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -163,9 +163,7 @@ impl MenuNode for StorageMenu {
                     block_discovery: &self.block_discovery,
                     portable_devices: &self.portable_devices,
                 };
-                return change_groups(&mut self.groups, |key, group| {
-                    group.state_changed(key, shared.clone(), input, config, clock)
-                });
+                return share_state_change(&mut self.groups, shared, input, config, clock);
             }
         };
         let input = StorageInput {

@@ -11,7 +11,7 @@ use sottomano_panel_nodes::group_indicators::{
     node_tree::{
         CardOffer, DrawPlacement, GroupHeadline, GroupNode, GroupState, IndicatorNode,
         KeyedChildEvent, ListedIndicator, Liveness, NodeAction, NodeGestures, NodeStateMessage,
-        panel_node::PanelNode, toasting_indicator,
+        group_state_changed, panel_node::PanelNode, toasting_indicator,
     },
 };
 use sottomano_surfaces::{
@@ -23,8 +23,9 @@ use sottomano_surfaces::{
     hover_cards::{
         hover_card_body::shown_hover_card::AlertWatch, latest_source_value::LatestSourceValue,
     },
-    indicator_group_key::{IndicatorGroupKey, NodeName},
+    indicator_group_key::NodeName,
     indicator_keys::drive_indicators::DriveIndicatorKey,
+    menu_handles::menu_group_keys::StorageGroupKey,
     shell_theme::status_look::{Activity, StatusLook},
 };
 use sottomano_system_readings::{
@@ -149,7 +150,6 @@ impl DiskDriveCard {
     #[must_use]
     pub fn new(
         disk: KernelDevice,
-        group_key: IndicatorGroupKey,
         name: NodeName,
         occupancy_source: DiskSpaceOccupancySource,
     ) -> Self {
@@ -161,7 +161,7 @@ impl DiskDriveCard {
             space: LatestSourceValue::default(),
             activity: LatestSourceValue::default(),
             indicators: drive_indicators(),
-            state: GroupState::from(group_key),
+            state: GroupState::default(),
         }
     }
 
@@ -261,6 +261,7 @@ impl GroupNode for DiskDriveCard {
 
     fn update(
         &mut self,
+        group_key: &StorageGroupKey,
         message: DiskDriveMessage,
         _input: StorageInput<'_>,
         config: &Config,
@@ -280,7 +281,7 @@ impl GroupNode for DiskDriveCard {
                     &mut self.indicators,
                     |_key| true,
                     input,
-                    &self.state,
+                    group_key,
                     config,
                     clock,
                 )
@@ -300,19 +301,21 @@ impl GroupNode for DiskDriveCard {
                     &mut self.indicators,
                     keyed,
                     input,
+                    group_key,
                     &self.state,
                     config,
                     clock,
                 )
             }
             DiskDriveMessage::State(message) => {
-                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
+                group_state_changed(&mut self.indicators, message, group_key, &mut self.state)
             }
         }
     }
 
     fn parent_reading_changed(
         &mut self,
+        _group_key: &StorageGroupKey,
         input: StorageInput<'_>,
         _config: &Config,
         _clock: Clock,

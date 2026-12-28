@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    GroupNode, KeyedGroupMessage, ListedIndicator, replace_indicators,
+    GroupNode, KeyedGroupMessage, ListedIndicator, group_state_changed, replace_indicators,
 };
 use sottomano_surfaces::menu_handles::menu_group_keys::VirtualizationGroupKey;
 
@@ -26,7 +26,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::latest_source_value::LatestSourceValue,
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
+    indicator_group_key::IndicatorGroupFamily,
     indicator_keys::guest_indicators::GuestName,
 };
 use sottomano_system_readings::{
@@ -72,9 +72,7 @@ impl Default for NspawnContainersGroup {
             readings: NspawnReadings::default(),
             system_bus: BusLink::Connecting,
             indicators: BTreeMap::new(),
-            state: GroupState::from(IndicatorGroupKey::sole(
-                IndicatorGroupFamily::NspawnContainers,
-            )),
+            state: GroupState::default(),
         }
     }
 }
@@ -193,6 +191,7 @@ impl GroupNode for NspawnContainersGroup {
 
     fn update(
         &mut self,
+        group_key: &VirtualizationGroupKey,
         message: NspawnContainersMessage,
         _input: (),
         config: &Config,
@@ -224,6 +223,7 @@ impl GroupNode for NspawnContainersGroup {
                     &mut self.indicators,
                     KeyedChildEvent { key, event },
                     &self.readings,
+                    group_key,
                     &self.state,
                     config,
                     clock,
@@ -232,7 +232,7 @@ impl GroupNode for NspawnContainersGroup {
             NspawnContainersMessage::State(message) => {
                 self.system_bus.adopt(&message);
                 self.readings.switches.adopt_buses(&message);
-                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
+                group_state_changed(&mut self.indicators, message, group_key, &mut self.state)
             }
         }
     }

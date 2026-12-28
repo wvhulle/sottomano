@@ -1,7 +1,7 @@
 use iced::{Subscription, Task};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    ChildEvent, KeyedChildEvent, Liveness, MenuNode, NodeAction, NodeStateMessage, change_groups,
-    panel_node::PanelNode,
+    ChildEvent, KeyedChildEvent, Liveness, MenuNode, NodeAction, NodeStateMessage,
+    panel_node::PanelNode, share_state_change,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock, menu_handles::menu_group_keys::AgendaGroupKey,
@@ -215,9 +215,7 @@ impl MenuNode for AgendaMenu {
             AgendaMenuMessage::Shared(shared) => {
                 let input =
                     parent_state.menu_input(&self.quiet_schedule, &self.session_focus, config);
-                let changed = change_groups(&mut self.groups, |key, group| {
-                    group.state_changed(key, shared.clone(), input, config, clock)
-                });
+                let changed = share_state_change(&mut self.groups, shared, input, config, clock);
                 let scheduled =
                     self.quiet_schedule_updated(QuietScheduleMessage::State(shared.clone()), clock);
                 return NodeAction::Batch(vec![changed, scheduled]);

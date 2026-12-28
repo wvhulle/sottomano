@@ -19,9 +19,7 @@ use sottomano_panel_nodes::group_indicators::{
     },
 };
 use sottomano_surfaces::{
-    background_runtime::background_work::SourceDelivery,
-    icon_catalog::icon_handle::IconHandle,
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupInstance, IndicatorGroupKey},
+    background_runtime::background_work::SourceDelivery, icon_catalog::icon_handle::IconHandle,
     indicator_keys::player_indicators::PlayerIndicatorKey,
 };
 use sottomano_system_readings::{
@@ -110,16 +108,6 @@ impl Display for PlayerGroup {
     }
 }
 
-pub(super) fn player_identity(bus: &str, durable: String) -> IndicatorGroupKey {
-    IndicatorGroupKey {
-        family: IndicatorGroupFamily::Media,
-        instance: IndicatorGroupInstance::Session {
-            durable: durable.into(),
-            session: bus.to_owned().into(),
-        },
-    }
-}
-
 fn unpinnable<Node: IndicatorNode<PlayerGroup> + 'static>(
     mut node: Node,
 ) -> Box<dyn IndicatorNode<PlayerGroup>> {
@@ -167,11 +155,10 @@ impl PlayerGroup {
     #[must_use]
     pub fn new(
         bus: String,
-        group_key: IndicatorGroupKey,
         session_bus: BusLink<SessionBus>,
         system_bus: BusLink<SystemBus>,
     ) -> Self {
-        let state = GroupState::from(group_key);
+        let state = GroupState::default();
         Self {
             session_bus,
             system_bus,

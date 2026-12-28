@@ -2,7 +2,6 @@ use std::{
     collections::{BTreeMap, btree_map::Entry},
     fmt::Display,
     hash::Hash,
-    iter::once,
     mem::take,
     ops::Index,
 };
@@ -10,8 +9,10 @@ use std::{
 use corredo::popovers::{MenuItem, MenuRowLayout};
 use iced::{Element, Subscription};
 use sottomano_surfaces::{
-    background_runtime::clock::Clock, hover_cards::IndicatorKey,
-    indicator_keys::erased_child_key::ChildIdentity, menu_handles::node_key::NodeKey,
+    background_runtime::clock::Clock,
+    indicator_keys::child_identity::ChildIdentity,
+    menu_handles::node_key::NodeKey,
+    node_paths::{IndicatorPath, PlacedChild, group_paths::GroupPath},
 };
 use sottomano_toml_config::Config;
 
@@ -39,10 +40,11 @@ pub trait PanelNode:
             .then(|| &self[key.clone()])
     }
 
-    fn indicator_rows<'node>(
+    fn indicator_rows<'node, GroupKey>(
         &'node self,
         shown_keys: impl IntoIterator<Item = Self::ChildKey>,
         input: Self::ChildInput<'node>,
+        group_key: &GroupKey,
         group_state: &'node GroupState,
         config: &'node Config,
         clock: Clock,
@@ -51,22 +53,26 @@ pub trait PanelNode:
     where
         Self: PanelNode<Child = dyn IndicatorNode<Self>> + Sized + 'static,
         Self::ChildKey: Hash + ChildIdentity,
+        GroupKey: Clone,
+        IndicatorPath: From<PlacedChild<GroupKey, Self::ChildKey>>,
         Self::Message:
             From<NodeStateMessage> + From<KeyedChildEvent<Self::ChildKey, Self::ChildMessage>>,
     {
+        let group_key = group_key.clone();
         shown_keys
             .into_iter()
             .map(|key| (&self[key.clone()], key))
             .filter(move |(entry, _key)| entry.presence(input, clock) == Presence::Listed)
             .map(move |(entry, key)| {
-                entry.menu_item(key, input, group_state, config, clock, layout)
+                entry.menu_item(key, input, &group_key, group_state, config, clock, layout)
             })
     }
 
-    fn group_view<'node>(
+    fn group_view<'node, GroupKey>(
         &'node self,
         headline: GroupHeadline<'node, Self::Message>,
         input: Self::ChildInput<'node>,
+        group_key: &GroupKey,
         group_state: &'node GroupState,
         config: &'node Config,
         clock: Clock,
@@ -75,6 +81,9 @@ pub trait PanelNode:
     where
         Self: PanelNode<Child = dyn IndicatorNode<Self>> + Sized + 'static,
         Self::ChildKey: Hash + ChildIdentity,
+        GroupKey: Clone,
+        GroupPath: From<GroupKey>,
+        IndicatorPath: From<PlacedChild<GroupKey, Self::ChildKey>>,
         Self::Message:
             From<NodeStateMessage> + From<KeyedChildEvent<Self::ChildKey, Self::ChildMessage>>,
     {
@@ -82,6 +91,8 @@ pub trait PanelNode:
             ChildState::Toasting(toasting) => Some(toasting),
             ChildState::Quiet(_) => None,
         });
+        let group_path = GroupPath::from(group_key.clone());
+        let group_key = group_key.clone();
         let pinned_indicators = self
             .child_keys()
             .map(|key| (&self[key.clone()], key))
@@ -89,8 +100,11 @@ pub trait PanelNode:
                 entry.presence(input, clock) == Presence::Listed
                     && entry.state().indicator().effective_pin(group_state) == PinState::Pinned
             })
-            .map(move |(entry, key)| entry.pinned_item(key, input, group_state, config, clock));
+            .map(move |(entry, key)| {
+                entry.pinned_item(key, input, &group_key, group_state, config, clock)
+            });
         headline.view(
+            &group_path,
             group_state,
             toasting_states,
             pinned_indicators,
@@ -99,11 +113,12 @@ pub trait PanelNode:
         )
     }
 
-    fn indicator_cascade<'node>(
+    fn indicator_cascade<'node, GroupKey>(
         &'node self,
         headline: GroupHeadline<'node, Self::Message>,
         row_keys: Vec<Self::ChildKey>,
         input: Self::ChildInput<'node>,
+        group_key: &GroupKey,
         group_state: &'node GroupState,
         config: &'node Config,
         clock: Clock,
@@ -113,24 +128,43 @@ pub trait PanelNode:
     where
         Self: PanelNode<Child = dyn IndicatorNode<Self>> + Sized + 'static,
         Self::ChildKey: Hash + ChildIdentity,
+        GroupKey: Clone,
+        GroupPath: From<GroupKey>,
+        IndicatorPath: From<PlacedChild<GroupKey, Self::ChildKey>>,
         Self::Message:
             From<NodeStateMessage> + From<KeyedChildEvent<Self::ChildKey, Self::ChildMessage>>,
     {
         let placement = DrawPlacement::GroupRow(layout);
         CascadeGroup::with_rows_when_open(
-            group_state.key.clone(),
-            self.group_view(headline, input, group_state, config, clock, placement),
+            GroupPath::from(group_key.clone()),
+            self.group_view(
+                headline,
+                input,
+                group_key,
+                group_state,
+                config,
+                clock,
+                placement,
+            ),
             open_submenus,
             || {
-                self.indicator_rows(row_keys, input, group_state, config, clock, layout)
-                    .collect()
+                self.indicator_rows(
+                    row_keys,
+                    input,
+                    group_key,
+                    group_state,
+                    config,
+                    clock,
+                    layout,
+                )
+                .collect()
             },
         )
     }
 
     fn indicator_card<'node>(
         &'node self,
-        indicator_key: &IndicatorKey,
+        indicator_path: &IndicatorPath,
         input: Self::ChildInput<'node>,
         config: &'node Config,
         clock: Clock,
@@ -141,9 +175,8 @@ pub trait PanelNode:
         Self::Message:
             From<NodeStateMessage> + From<KeyedChildEvent<Self::ChildKey, Self::ChildMessage>>,
     {
-        indicator_key
-            .child
-            .typed()
+        indicator_path
+            .typed_child()
             .and_then(|child_key| self.present_child(child_key))
             .map_or(CardOffer::NoCard, |indicator| {
                 indicator.hover_card(input, config, clock)
@@ -163,9 +196,7 @@ pub trait PanelNode:
             From<NodeStateMessage> + From<KeyedChildEvent<Self::ChildKey, Self::ChildMessage>>,
     {
         Subscription::batch(self.child_keys().map(|key| {
-            let liveness = self[key.clone()]
-                .state()
-                .liveness(&group_state.indicator_key(&key), group_state);
+            let liveness = self[key.clone()].state().liveness(group_state);
             self[key.clone()]
                 .subscription(input, liveness, config)
                 .with(key)
@@ -186,17 +217,15 @@ pub trait PanelNode:
         Self::ChildKey: Hash + ChildIdentity,
     {
         keys.into_iter()
-            .map(|key| {
-                let indicator_key = group_state.indicator_key(&key);
-                self[key].state().liveness(&indicator_key, group_state)
-            })
+            .map(|key| self[key].state().liveness(group_state))
             .fold(Liveness::Closed, Liveness::min)
     }
 
-    fn update_indicator(
+    fn update_indicator<GroupKey>(
         indicators: &mut BTreeMap<Self::ChildKey, Box<dyn IndicatorNode<Self>>>,
         keyed: KeyedChildEvent<Self::ChildKey, Self::ChildMessage>,
         input: Self::ChildInput<'_>,
+        group_key: &GroupKey,
         group_state: &GroupState,
         config: &Config,
         clock: Clock,
@@ -204,6 +233,8 @@ pub trait PanelNode:
     where
         Self: PanelNode<Child = dyn IndicatorNode<Self>> + Sized + 'static,
         Self::ChildKey: Hash + ChildIdentity,
+        GroupKey: Clone,
+        IndicatorPath: From<PlacedChild<GroupKey, Self::ChildKey>>,
         Self::Message:
             From<NodeStateMessage> + From<KeyedChildEvent<Self::ChildKey, Self::ChildMessage>>,
     {
@@ -211,85 +242,34 @@ pub trait PanelNode:
         let Some(node) = indicators.get_mut(&key) else {
             return NodeAction::None;
         };
-        let indicator_key = group_state.indicator_key(&key);
+        let indicator_path = IndicatorPath::placed(group_key, &key);
         match event {
             ChildEvent::Node(message) => node.update(message, input, config, clock),
             ChildEvent::State(message) => {
                 node.state_mut()
-                    .update(&indicator_key, message, group_state)
+                    .update(&indicator_path, message, group_state)
             }
         }
-        .addressed(&indicator_key, config, clock)
+        .addressed(&indicator_path, config, clock)
         .map(move |event| {
             let key = key.clone();
             Self::Message::from(KeyedChildEvent { key, event })
         })
     }
 
-    fn indicator_state_changed(
-        indicators: &mut BTreeMap<Self::ChildKey, Box<dyn IndicatorNode<Self>>>,
-        key: Self::ChildKey,
-        message: NodeStateMessage,
-        group_state: &GroupState,
-    ) -> NodeAction<Self::Message>
-    where
-        Self: PanelNode<Child = dyn IndicatorNode<Self>> + Sized + 'static,
-        Self::ChildKey: Hash + ChildIdentity,
-        Self::Message: From<KeyedChildEvent<Self::ChildKey, Self::ChildMessage>>,
-    {
-        let Some(node) = indicators.get_mut(&key) else {
-            return NodeAction::None;
-        };
-        let indicator_key = group_state.indicator_key(&key);
-        let state_change = node
-            .state_mut()
-            .update(&indicator_key, message, group_state);
-        state_change.map(move |event| {
-            KeyedChildEvent {
-                key: key.clone(),
-                event,
-            }
-            .into()
-        })
-    }
-
-    fn group_state_changed(
-        indicators: &mut BTreeMap<Self::ChildKey, Box<dyn IndicatorNode<Self>>>,
-        message: NodeStateMessage,
-        group_state: &mut GroupState,
-    ) -> NodeAction<Self::Message>
-    where
-        Self: PanelNode<Child = dyn IndicatorNode<Self>> + Sized + 'static,
-        Self::ChildKey: Hash + ChildIdentity,
-        Self::Message:
-            From<NodeStateMessage> + From<KeyedChildEvent<Self::ChildKey, Self::ChildMessage>>,
-    {
-        let for_children = match &message {
-            NodeStateMessage::Restore(_) | NodeStateMessage::BusConnectionChanged(_) => {
-                message.clone()
-            }
-            _ => NodeStateMessage::GroupChanged,
-        };
-        let group_changed = group_state.update(message);
-        let children_changed = indicators.iter_mut().map(|(key, node)| {
-            let indicator_key = group_state.indicator_key(key);
-            node.state_mut()
-                .update(&indicator_key, for_children.clone(), group_state)
-        });
-        once(group_changed).chain(children_changed).collect()
-    }
-
-    fn readings_changed(
+    fn readings_changed<GroupKey>(
         indicators: &mut BTreeMap<Self::ChildKey, Box<dyn IndicatorNode<Self>>>,
         reads_changed: impl Fn(&Self::ChildKey) -> bool,
         input: Self::ChildInput<'_>,
-        group_state: &GroupState,
+        group_key: &GroupKey,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<Self::Message>
     where
         Self: PanelNode<Child = dyn IndicatorNode<Self>> + Sized + 'static,
         Self::ChildKey: Hash + ChildIdentity,
+        GroupKey: Clone,
+        IndicatorPath: From<PlacedChild<GroupKey, Self::ChildKey>>,
         Self::Message:
             From<NodeStateMessage> + From<KeyedChildEvent<Self::ChildKey, Self::ChildMessage>>,
     {
@@ -298,9 +278,9 @@ pub trait PanelNode:
             .filter(|(key, _entry)| reads_changed(key))
             .map(|(key, node)| {
                 let key = key.clone();
-                let indicator_key = group_state.indicator_key(&key);
+                let indicator_path = IndicatorPath::placed(group_key, &key);
                 node.reading_changed(input, config, clock)
-                    .addressed(&indicator_key, config, clock)
+                    .addressed(&indicator_path, config, clock)
                     .map(move |event| {
                         let key = key.clone();
                         Self::Message::from(KeyedChildEvent { key, event })
@@ -324,10 +304,7 @@ pub trait PanelNode:
                 present.insert(fresh_node);
             }
             Entry::Vacant(vacant) => {
-                let indicator_key = group_state.indicator_key(vacant.key());
-                fresh_node
-                    .state_mut()
-                    .restore(&indicator_key, &group_state.restored);
+                fresh_node.state_mut().restore(vacant.key(), group_state);
                 vacant.insert(fresh_node);
             }
         }
@@ -378,12 +355,16 @@ pub trait PanelNode:
     ) -> CardOffer
     where
         Self: Sized,
+        Self::ChildKey: TryFrom<GroupPath>,
         Self::Child: MenuGroup<Self>,
     {
-        self.child_keys()
-            .map(|key| self[key].card(card_target, input, config, clock))
-            .find(|offer| matches!(offer, CardOffer::Card(_)))
-            .unwrap_or(CardOffer::NoCard)
+        let Ok(group_key) = Self::ChildKey::try_from(card_target.into()) else {
+            return CardOffer::NoCard;
+        };
+        self.present_child(&group_key)
+            .map_or(CardOffer::NoCard, |group| {
+                group.card(card_target, input, config, clock)
+            })
     }
 
     fn group_subscriptions(

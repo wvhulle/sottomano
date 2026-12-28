@@ -40,8 +40,9 @@ use sottomano_surfaces::{
         latest_source_value::LatestSourceValue,
         value_cells::LabeledValue,
     },
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
+    indicator_group_key::IndicatorGroupFamily,
     indicator_keys::clipboard_indicators::ClipboardIndicatorKey,
+    menu_handles::menu_group_keys::SessionGroupKey,
     shell_theme::themed_text::panel_text,
 };
 use sottomano_system_commands::desktop_windows_apps::{
@@ -198,9 +199,7 @@ impl CurrentClipboard {
                 content_kind(watched).glyph(),
                 COPY_TOAST_SUMMARY,
                 NotificationCategory::Unspecified,
-                GroupMenuMessage::expand_group(IndicatorGroupKey::sole(
-                    IndicatorGroupFamily::Clipboard,
-                )),
+                GroupMenuMessage::expand_group(SessionGroupKey::Clipboard.into()),
             )
         };
         match watched {

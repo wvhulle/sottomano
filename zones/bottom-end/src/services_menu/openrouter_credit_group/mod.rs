@@ -9,7 +9,7 @@ use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::node_tree::{
     BusLink, CardOffer, DrawPlacement, GroupHeadline, GroupNode, GroupState, IndicatorNode,
     KeyedChildEvent, KeyedGroupMessage, Liveness, NodeAction, NodeGestures, NodeStateMessage,
-    Presence, panel_node::PanelNode, toasting_indicator,
+    Presence, group_state_changed, panel_node::PanelNode, toasting_indicator,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -18,7 +18,7 @@ use sottomano_surfaces::{
         hover_card_body::{Section, SectionBody, shown_hover_card::AlertWatch},
         latest_source_value::LatestSourceValue,
     },
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
+    indicator_group_key::IndicatorGroupFamily,
     indicator_keys::openrouter_credit_indicators::OpenRouterCreditKey,
     menu_handles::menu_group_keys::ServicesGroupKey,
 };
@@ -115,9 +115,7 @@ fn ranking_section(input: OpenRouterCreditInput<'_>, body: SectionBody) -> Secti
 
 impl From<StoredSecret> for OpenRouterCreditGroup {
     fn from(management_key: StoredSecret) -> Self {
-        let state = GroupState::from(IndicatorGroupKey::sole(
-            IndicatorGroupFamily::OpenRouterCredit,
-        ));
+        let state = GroupState::default();
         Self {
             spend: LatestSourceValue::keyed_by_secret(&management_key),
             system_bus: BusLink::Connecting,
@@ -251,6 +249,7 @@ impl GroupNode for OpenRouterCreditGroup {
 
     fn update(
         &mut self,
+        group_key: &ServicesGroupKey,
         message: OpenRouterCreditMessage,
         _input: (),
         config: &Config,
@@ -268,7 +267,7 @@ impl GroupNode for OpenRouterCreditGroup {
                         system_bus: &self.system_bus,
                         group_state: &self.state,
                     },
-                    &self.state,
+                    group_key,
                     config,
                     clock,
                 )
@@ -283,6 +282,7 @@ impl GroupNode for OpenRouterCreditGroup {
                         system_bus: &self.system_bus,
                         group_state: &self.state,
                     },
+                    group_key,
                     &self.state,
                     config,
                     clock,
@@ -290,7 +290,7 @@ impl GroupNode for OpenRouterCreditGroup {
             }
             OpenRouterCreditMessage::State(message) => {
                 self.system_bus.adopt(&message);
-                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
+                group_state_changed(&mut self.indicators, message, group_key, &mut self.state)
             }
         }
     }

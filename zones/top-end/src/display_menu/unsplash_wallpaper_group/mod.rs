@@ -10,7 +10,7 @@ use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::node_tree::{
     BusLink, CardOffer, ChildEvent, DrawPlacement, GroupHeadline, GroupNode, GroupState,
     IndicatorNode, KeyedChildEvent, KeyedGroupMessage, Liveness, NodeAction, NodeGestures,
-    NodeStateMessage, panel_node::PanelNode,
+    NodeStateMessage, group_state_changed, indicator_state_changed, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -19,7 +19,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::latest_source_value::LatestSourceValue,
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
+    indicator_group_key::IndicatorGroupFamily,
     indicator_keys::wallpaper_indicators::WallpaperIndicatorKey,
     menu_handles::menu_group_keys::DisplayGroupKey,
 };
@@ -99,9 +99,7 @@ impl Display for UnsplashWallpaperGroup {
 
 impl From<&SecretPaths> for UnsplashWallpaperGroup {
     fn from(secrets: &SecretPaths) -> Self {
-        let state = GroupState::from(IndicatorGroupKey::sole(
-            IndicatorGroupFamily::UnsplashWallpaper,
-        ));
+        let state = GroupState::default();
         Self {
             lookup: LatestSourceValue::keyed_by_secret(&secrets.unsplash_access_key),
             unsplash_key: secrets.unsplash_access_key.clone(),
@@ -180,6 +178,7 @@ impl GroupNode for UnsplashWallpaperGroup {
 
     fn update(
         &mut self,
+        group_key: &DisplayGroupKey,
         message: WallpaperMessage,
         _input: DisplayInput<'_>,
         _config: &Config,
@@ -193,10 +192,12 @@ impl GroupNode for UnsplashWallpaperGroup {
             WallpaperMessage::Indicator(KeyedChildEvent {
                 key,
                 event: ChildEvent::State(message),
-            }) => Self::indicator_state_changed(&mut self.indicators, key, message, &self.state),
+            }) => {
+                indicator_state_changed(&mut self.indicators, key, message, group_key, &self.state)
+            }
             WallpaperMessage::State(message) => {
                 self.system_bus.adopt(&message);
-                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
+                group_state_changed(&mut self.indicators, message, group_key, &mut self.state)
             }
         }
     }

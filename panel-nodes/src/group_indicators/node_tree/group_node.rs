@@ -2,7 +2,7 @@ use std::hash::Hash;
 
 use iced::Subscription;
 use sottomano_surfaces::{
-    background_runtime::clock::Clock, indicator_keys::erased_child_key::ChildIdentity,
+    background_runtime::clock::Clock, indicator_keys::child_identity::ChildIdentity,
 };
 use sottomano_toml_config::Config;
 
@@ -69,6 +69,7 @@ pub trait GroupNode:
 
     fn update(
         &mut self,
+        group_key: &<Self::Parent as PanelNode>::ChildKey,
         message: Self::Message,
         input: <Self::Parent as PanelNode>::ChildInput<'_>,
         config: &Config,
@@ -77,6 +78,7 @@ pub trait GroupNode:
 
     fn parent_reading_changed(
         &mut self,
+        _group_key: &<Self::Parent as PanelNode>::ChildKey,
         _input: <Self::Parent as PanelNode>::ChildInput<'_>,
         _config: &Config,
         _clock: Clock,

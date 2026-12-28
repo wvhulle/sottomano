@@ -9,14 +9,13 @@ use sottomano_compositor_model::program_launches::ProgramLaunch;
 use sottomano_panel_nodes::group_indicators::node_tree::{
     ChildEvent, DrawPlacement, GroupHeadline, GroupNode, GroupState, HeadlineValue, IndicatorNode,
     KeyedChildEvent, KeyedGroupMessage, ListedIndicator, NodeAction, NodeGestures,
-    NodeStateMessage, Presence, panel_node::PanelNode, replace_indicators,
+    NodeStateMessage, Presence, group_state_changed, indicator_state_changed,
+    panel_node::PanelNode, replace_indicators,
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
+    background_runtime::clock::Clock, indicator_group_key::IndicatorGroupFamily,
     indicator_keys::steam_library_indicators::SteamCollectionKey,
-    localized_text::localized_quantities::Quantity,
-    menu_handles::menu_group_keys::GamingGroupKey,
+    localized_text::localized_quantities::Quantity, menu_handles::menu_group_keys::GamingGroupKey,
     shell_theme::themed_text::panel_text,
 };
 use sottomano_system_commands::steam_client_pages::SteamCollectionPage;
@@ -26,6 +25,7 @@ use sottomano_toml_config::Config;
 use super::filtered_collection::{FilteredCollection, OpenCollection, funnel_view};
 use crate::gaming_menu::{GamingInput, GamingMenu, menu_routing::GamingMenuMessage};
 
+#[derive(Default)]
 pub struct FilteredCollections {
     pub indicators: BTreeMap<SteamCollectionKey, Box<dyn IndicatorNode<FilteredCollections>>>,
     pub state: GroupState,
@@ -72,17 +72,6 @@ impl PanelNode for FilteredCollections {
 impl Display for FilteredCollections {
     fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
         formatter.write_str(IndicatorGroupFamily::SteamFilteredCollections.title())
-    }
-}
-
-impl Default for FilteredCollections {
-    fn default() -> Self {
-        Self {
-            indicators: BTreeMap::new(),
-            state: GroupState::from(IndicatorGroupKey::sole(
-                IndicatorGroupFamily::SteamFilteredCollections,
-            )),
-        }
     }
 }
 
@@ -134,6 +123,7 @@ impl GroupNode for FilteredCollections {
 
     fn update(
         &mut self,
+        group_key: &GamingGroupKey,
         message: FilteredCollectionsMessage,
         _input: GamingInput<'_>,
         _config: &Config,
@@ -147,9 +137,11 @@ impl GroupNode for FilteredCollections {
             FilteredCollectionsMessage::Indicator(KeyedChildEvent {
                 key,
                 event: ChildEvent::State(message),
-            }) => Self::indicator_state_changed(&mut self.indicators, key, message, &self.state),
+            }) => {
+                indicator_state_changed(&mut self.indicators, key, message, group_key, &self.state)
+            }
             FilteredCollectionsMessage::State(message) => {
-                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
+                group_state_changed(&mut self.indicators, message, group_key, &mut self.state)
             }
         }
     }
@@ -164,6 +156,7 @@ impl GroupNode for FilteredCollections {
 
     fn parent_reading_changed(
         &mut self,
+        _group_key: &GamingGroupKey,
         input: GamingInput<'_>,
         _config: &Config,
         _clock: Clock,

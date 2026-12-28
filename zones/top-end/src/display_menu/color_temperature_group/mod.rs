@@ -12,7 +12,8 @@ use sottomano_panel_nodes::group_indicators::{
     node_tree::{
         BusLink, ChildEvent, DrawPlacement, GestureResponse, GroupHeadline, GroupNode, GroupState,
         HeadlineValue, IndicatorNode, KeyedChildEvent, KeyedGroupMessage, Liveness, NodeAction,
-        NodeOpening, NodeStateMessage, Presence, PressStates,
+        NodeOpening, NodeStateMessage, Presence, PressStates, group_state_changed,
+        indicator_state_changed,
         panel_node::PanelNode,
         press_states::{PressNode, PressOffer},
     },
@@ -26,7 +27,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::latest_source_value::LatestSourceValue,
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
+    indicator_group_key::IndicatorGroupFamily,
     indicator_keys::color_temperature_indicators::ColorTemperatureIndicatorKey,
     menu_handles::menu_group_keys::DisplayGroupKey,
 };
@@ -132,9 +133,7 @@ impl Display for ColorTemperatureGroup {
 impl ColorTemperatureGroup {
     #[must_use]
     pub fn new(config: &Config) -> Self {
-        let state = GroupState::from(IndicatorGroupKey::sole(
-            IndicatorGroupFamily::ColorTemperature,
-        ));
+        let state = GroupState::default();
         Self {
             readings: ColorTemperatureReadings {
                 gamma: LatestSourceValue::default(),
@@ -278,6 +277,7 @@ impl GroupNode for ColorTemperatureGroup {
 
     fn update(
         &mut self,
+        group_key: &DisplayGroupKey,
         message: ColorTemperatureMessage,
         _input: DisplayInput<'_>,
         config: &Config,
@@ -317,15 +317,19 @@ impl GroupNode for ColorTemperatureGroup {
                     .press()
                     .map(ColorTemperatureMessage::SunFollow)
                     .into(),
-                ChildEvent::State(message) => {
-                    Self::indicator_state_changed(&mut self.indicators, key, message, &self.state)
-                }
+                ChildEvent::State(message) => indicator_state_changed(
+                    &mut self.indicators,
+                    key,
+                    message,
+                    group_key,
+                    &self.state,
+                ),
             },
             ColorTemperatureMessage::State(message) => {
                 self.readings.session_bus.adopt(&message);
                 self.readings.sun_follow.adopt_buses(&message);
                 let changed =
-                    Self::group_state_changed(&mut self.indicators, message, &mut self.state);
+                    group_state_changed(&mut self.indicators, message, group_key, &mut self.state);
                 if self.state.opening() == NodeOpening::Closed {
                     self.readings.warmth.close();
                     self.readings.dimming.close();

@@ -31,7 +31,7 @@ impl HoverCardContent<'_> {
         let group_name = self.small_dim_text(breadcrumb.group_title.to_string());
         let pinned_entry = match &breadcrumb.pin.entry {
             GroupMenuPin::Group(_) => self.small_dim_text("whole group".to_owned()),
-            GroupMenuPin::Item(indicator_key) => self.small_text(indicator_key.child.to_string()),
+            GroupMenuPin::Item(indicator_key) => self.small_text(indicator_key.to_string()),
         };
         let trail: Element<'static, PopupMessage> = row([
             group_name.into(),

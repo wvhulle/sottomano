@@ -12,7 +12,7 @@ use sottomano_panel_nodes::group_indicators::{
     node_tree::{
         CardOffer, DrawPlacement, GroupHeadline, GroupNode, GroupState, IndicatorNode,
         KeyedChildEvent, KeyedGroupMessage, Liveness, NodeAction, NodeGestures, NodeStateMessage,
-        Presence, panel_node::PanelNode, toasting_indicator,
+        Presence, group_state_changed, panel_node::PanelNode, toasting_indicator,
     },
 };
 use sottomano_surfaces::{
@@ -22,7 +22,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::hover_card_body::shown_hover_card::AlertWatch,
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
+    indicator_group_key::IndicatorGroupFamily,
     indicator_keys::protection_indicators::ProtectionIndicatorKey,
     menu_handles::menu_group_keys::ServicesGroupKey,
     shell_theme::status_look::StatusLook,
@@ -67,9 +67,7 @@ pub struct ClamavProtectionGroup {
 
 impl Default for ClamavProtectionGroup {
     fn default() -> Self {
-        let state = GroupState::from(IndicatorGroupKey::sole(
-            IndicatorGroupFamily::ClamavProtection,
-        ));
+        let state = GroupState::default();
         Self {
             readings: ProtectionReadings::default(),
             indicators: {
@@ -207,6 +205,7 @@ impl GroupNode for ClamavProtectionGroup {
 
     fn update(
         &mut self,
+        group_key: &ServicesGroupKey,
         message: ClamavProtectionMessage,
         _input: (),
         config: &Config,
@@ -223,7 +222,7 @@ impl GroupNode for ClamavProtectionGroup {
                     &mut self.indicators,
                     |changed_key| *changed_key == changed_indicator,
                     input,
-                    &self.state,
+                    group_key,
                     config,
                     clock,
                 )
@@ -237,6 +236,7 @@ impl GroupNode for ClamavProtectionGroup {
                     &mut self.indicators,
                     KeyedChildEvent { key, event },
                     input,
+                    group_key,
                     &self.state,
                     config,
                     clock,
@@ -244,7 +244,7 @@ impl GroupNode for ClamavProtectionGroup {
             }
             ClamavProtectionMessage::State(message) => {
                 self.readings.session_bus.adopt(&message);
-                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
+                group_state_changed(&mut self.indicators, message, group_key, &mut self.state)
             }
         }
     }

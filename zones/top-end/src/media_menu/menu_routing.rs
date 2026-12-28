@@ -1,7 +1,7 @@
 use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::node_tree::{
     GroupNode, ListedGroup, MenuNode, NodeAction, NodeStateMessage, change_groups,
-    panel_node::PanelNode,
+    panel_node::PanelNode, share_state_change,
 };
 use sottomano_surfaces::{
     background_runtime::{
@@ -10,7 +10,7 @@ use sottomano_surfaces::{
     },
     hover_cards::latest_source_value::CommandOutcome,
     indicator_group_key::IndicatorGroupFamily,
-    menu_handles::menu_group_keys::MediaGroupKey,
+    menu_handles::menu_group_keys::{MediaGroupKey, PlayerKey},
 };
 use sottomano_system_readings::{
     Source,
@@ -37,7 +37,7 @@ use crate::{TopEndParentState, TopEndZone, media_menu::media_group::player_group
 pub enum MediaMenuMessage {
     PlayerOwners(Result<PlayerBusOwners, <PlayerBusOwnersSource as Source>::SourceError>),
     PlayerSampled(String, Box<SourceDelivery<MediaSource>>),
-    Player(String, PlayerMessage),
+    Player(PlayerKey, PlayerMessage),
     AudioSession(AudioSessionMessage),
     Audio(AudioMessage),
     Capture(CaptureMessage),
@@ -128,8 +128,8 @@ impl MenuNode for MediaMenu {
             MediaMenuMessage::PlayerSampled(bus, delivery) => {
                 self.player_sampled(bus, *delivery, desktop_entries, config, clock)
             }
-            MediaMenuMessage::Player(bus, PlayerMessage::CommandRefused(refusal)) => {
-                if let Some(media) = self.player_media.get_mut(&bus) {
+            MediaMenuMessage::Player(player, PlayerMessage::CommandRefused(refusal)) => {
+                if let Some(media) = self.player_media.get_mut(&player.bus) {
                     media.apply_command(CommandOutcome::Refused { refusal });
                 }
                 NodeAction::None
@@ -155,9 +155,9 @@ impl MenuNode for MediaMenu {
                 self.camera_holders.receive(delivery, clock);
                 self.reading_changed(&[MediaGroupKey::Capture], desktop_entries, config, clock)
             }
-            MediaMenuMessage::Player(bus, message) => self.group_update(
-                MediaGroupKey::Player(bus.clone()),
-                MediaMenuMessage::Player(bus, message),
+            MediaMenuMessage::Player(player, message) => self.group_update(
+                MediaGroupKey::Player(player.clone()),
+                MediaMenuMessage::Player(player, message),
                 desktop_entries,
                 config,
                 clock,
@@ -193,9 +193,7 @@ impl MenuNode for MediaMenu {
                     player_media: &self.player_media,
                     desktop_entries,
                 };
-                change_groups(&mut self.groups, |key, group| {
-                    group.state_changed(key, shared.clone(), input, config, clock)
-                })
+                share_state_change(&mut self.groups, &shared, input, config, clock)
             }
         }
     }

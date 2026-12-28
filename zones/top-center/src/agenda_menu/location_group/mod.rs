@@ -10,7 +10,7 @@ use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::node_tree::{
     DrawPlacement, GroupHeadline, GroupNode, GroupState, HeadlineValue, IndicatorNode,
     KeyedChildEvent, KeyedGroupMessage, NodeAction, NodeGestures, NodeStateMessage,
-    panel_node::PanelNode,
+    group_state_changed, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -19,7 +19,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::latest_source_value::LatestSourceValue,
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
+    indicator_group_key::IndicatorGroupFamily,
     indicator_keys::location_indicators::LocationIndicatorKey,
     menu_handles::menu_group_keys::AgendaGroupKey,
 };
@@ -91,7 +91,7 @@ impl Display for LocationGroup {
 
 impl Default for LocationGroup {
     fn default() -> Self {
-        let state = GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::Location));
+        let state = GroupState::default();
         Self {
             indicators: {
                 let indicators: [(LocationIndicatorKey, Box<dyn IndicatorNode<LocationGroup>>); 5] = [
@@ -152,6 +152,7 @@ impl GroupNode for LocationGroup {
 
     fn update(
         &mut self,
+        group_key: &AgendaGroupKey,
         message: LocationMessage,
         input: AgendaInput<'_>,
         config: &Config,
@@ -163,12 +164,13 @@ impl GroupNode for LocationGroup {
                 &mut self.indicators,
                 KeyedChildEvent { key, event },
                 location,
+                group_key,
                 &self.state,
                 config,
                 clock,
             ),
             LocationMessage::State(message) => {
-                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
+                group_state_changed(&mut self.indicators, message, group_key, &mut self.state)
             }
         }
     }
@@ -183,6 +185,7 @@ impl GroupNode for LocationGroup {
 
     fn parent_reading_changed(
         &mut self,
+        group_key: &AgendaGroupKey,
         input: AgendaInput<'_>,
         config: &Config,
         clock: Clock,
@@ -191,7 +194,7 @@ impl GroupNode for LocationGroup {
             &mut self.indicators,
             |_key| true,
             input.location,
-            &self.state,
+            group_key,
             config,
             clock,
         )

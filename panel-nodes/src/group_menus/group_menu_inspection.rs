@@ -1,5 +1,5 @@
 use corredo::popovers::{NestedMenuAction, NestedMenuPresentation, NestedMenuState};
-use sottomano_surfaces::{hover_cards::IndicatorKey, menu_handles::node_key::NodeKey};
+use sottomano_surfaces::{menu_handles::node_key::NodeKey, node_paths::IndicatorPath};
 
 use crate::group_menus::group_menu_state::GroupMenuTopic;
 
@@ -14,7 +14,7 @@ enum ShownTopic {
 enum RowInspection {
     #[default]
     Nothing,
-    Row(IndicatorKey),
+    Row(IndicatorPath),
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -47,7 +47,7 @@ impl GroupMenuInspection {
         self.cascade.perform(action);
     }
 
-    pub fn inspect_row(&mut self, menu: GroupMenuTopic, indicator: IndicatorKey) {
+    pub fn inspect_row(&mut self, menu: GroupMenuTopic, indicator: IndicatorPath) {
         if self.shown_topic == ShownTopic::Topic(menu) {
             self.row = RowInspection::Row(indicator);
         }
@@ -77,7 +77,7 @@ impl GroupMenuInspection {
     }
 
     #[must_use]
-    pub fn inspected_indicator(&self, menu: GroupMenuTopic) -> Option<&IndicatorKey> {
+    pub fn inspected_indicator(&self, menu: GroupMenuTopic) -> Option<&IndicatorPath> {
         if self.shown_topic != ShownTopic::Topic(menu) {
             return None;
         }

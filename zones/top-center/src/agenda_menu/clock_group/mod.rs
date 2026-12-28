@@ -11,7 +11,7 @@ use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::node_tree::{
     CardOffer, DrawPlacement, GroupHeadline, GroupNode, GroupState, IndicatorNode, KeyedChildEvent,
     KeyedGroupMessage, ListedIndicator, NodeAction, NodeGestures, NodeStateMessage,
-    panel_node::PanelNode,
+    group_state_changed, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -19,7 +19,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
+    indicator_group_key::IndicatorGroupFamily,
     indicator_keys::clock_indicators::ClockIndicatorKey,
     menu_handles::menu_group_keys::AgendaGroupKey,
 };
@@ -104,7 +104,7 @@ fn zone_clock_keys(zones: &[Tz]) -> impl Iterator<Item = ClockIndicatorKey> {
 impl ClockGroup {
     #[must_use]
     pub fn new(config: &Config) -> Self {
-        let state = GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::Clock));
+        let state = GroupState::default();
         let mut clock_group = Self {
             indicators: {
                 let indicators: [(ClockIndicatorKey, Box<dyn IndicatorNode<ClockGroup>>); 2] = [
@@ -194,6 +194,7 @@ impl GroupNode for ClockGroup {
 
     fn update(
         &mut self,
+        group_key: &AgendaGroupKey,
         message: ClockMessage,
         _input: AgendaInput<'_>,
         config: &Config,
@@ -205,12 +206,13 @@ impl GroupNode for ClockGroup {
                 &mut self.indicators,
                 KeyedChildEvent { key, event },
                 (),
+                group_key,
                 &self.state,
                 config,
                 clock,
             ),
             ClockMessage::State(message) => {
-                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
+                group_state_changed(&mut self.indicators, message, group_key, &mut self.state)
             }
         }
     }

@@ -14,6 +14,7 @@ use sottomano_panel_nodes::group_indicators::{
         CardOffer, ChildEvent, DrawPlacement, GestureResponse, GroupHeadline, GroupNode,
         GroupState, HeadlineValue, IndicatorNode, KeyedChildEvent, KeyedGroupMessage,
         ListedIndicator, NodeAction, NodeOpening, NodeStateMessage, PressStates,
+        group_state_changed,
         panel_node::PanelNode,
         press_states::{PressNode, PressOffer},
         toasting_indicator,
@@ -30,7 +31,7 @@ use sottomano_surfaces::{
     hover_cards::{
         hover_card_body::shown_hover_card::AlertWatch, latest_source_value::CommandOutcome,
     },
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
+    indicator_group_key::IndicatorGroupFamily,
     indicator_keys::monitor_indicators::MonitorIndicatorKey,
     menu_handles::menu_group_keys::DisplayGroupKey,
 };
@@ -132,7 +133,7 @@ impl Display for MonitorGroup {
 
 impl Default for MonitorGroup {
     fn default() -> Self {
-        let state = GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::Monitor));
+        let state = GroupState::default();
         Self {
             readings: MonitorReadings::default(),
             indicators: {
@@ -188,6 +189,7 @@ impl MonitorGroup {
 
     fn synced(
         &mut self,
+        group_key: DisplayGroupKey,
         outputs: &HashMap<String, OutputInfo>,
         config: &Config,
         clock: Clock,
@@ -219,7 +221,7 @@ impl MonitorGroup {
             &mut self.indicators,
             |_key| true,
             input,
-            &self.state,
+            &group_key,
             config,
             clock,
         )
@@ -288,6 +290,7 @@ impl GroupNode for MonitorGroup {
 
     fn update(
         &mut self,
+        group_key: &DisplayGroupKey,
         message: MonitorMessage,
         input: DisplayInput<'_>,
         config: &Config,
@@ -296,7 +299,7 @@ impl GroupNode for MonitorGroup {
         match message {
             MonitorMessage::Backlights(delivery) => {
                 self.readings.backlights.receive(delivery, clock);
-                self.synced(input.outputs, config, clock)
+                self.synced(*group_key, input.outputs, config, clock)
             }
             MonitorMessage::BacklightsReread(reread_backlights) => {
                 self.readings
@@ -304,7 +307,7 @@ impl GroupNode for MonitorGroup {
                     .apply_command(CommandOutcome::Reread {
                         reread_outcome: Ok(reread_backlights),
                     });
-                self.synced(input.outputs, config, clock)
+                self.synced(*group_key, input.outputs, config, clock)
             }
             MonitorMessage::ScrollAll(delta) => {
                 let serials: Vec<String> = self.readings.sliders.keys().cloned().collect();
@@ -337,6 +340,7 @@ impl GroupNode for MonitorGroup {
                     &mut self.indicators,
                     KeyedChildEvent { key, event },
                     input,
+                    group_key,
                     &self.state,
                     config,
                     clock,
@@ -346,7 +350,7 @@ impl GroupNode for MonitorGroup {
                 self.readings.session_bus.adopt(&message);
                 self.readings.system_bus.adopt(&message);
                 let changed =
-                    Self::group_state_changed(&mut self.indicators, message, &mut self.state);
+                    group_state_changed(&mut self.indicators, message, group_key, &mut self.state);
                 if self.state.opening() == NodeOpening::Closed {
                     self.readings.close_sliders();
                 }

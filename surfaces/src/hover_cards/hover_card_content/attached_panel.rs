@@ -31,6 +31,7 @@ use crate::{
         hover_card_content::secondary_text_color,
     },
     indicator_group_key::IndicatorGroupInstance,
+    node_paths::group_paths::GroupPath,
     shell_theme::themed_text::column_heading,
 };
 
@@ -152,13 +153,12 @@ impl HoverCardContent<'_> {
 
     fn alert_title_cell(&self, alert: &AlertLine) -> Element<'static, PopupMessage> {
         let icon_size_px = self.config.theme.font.icon_size_px;
-        let instance_label = match &alert.indicator.group.instance {
+        let instance_label = match IndicatorGroupInstance::from(&GroupPath::from(&alert.indicator))
+        {
             IndicatorGroupInstance::Sole => Vec::new(),
-            IndicatorGroupInstance::Durable(instance_name)
-            | IndicatorGroupInstance::Session {
-                durable: instance_name,
-                ..
-            } => vec![self.small_dim_text(instance_name.to_string()).into()],
+            IndicatorGroupInstance::Durable(instance_name) => {
+                vec![self.small_dim_text(instance_name.to_string()).into()]
+            }
         };
         let toggle_watch = PopupMessage::ToggleAlertWatch {
             indicator: alert.indicator.clone(),

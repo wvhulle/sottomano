@@ -1,6 +1,7 @@
 use sottomano_panel_nodes::group_indicators::node_tree::NodeAction;
 use sottomano_surfaces::{
     background_runtime::clock::Clock, indicator_keys::power_indicators::PowerIndicatorKey,
+    menu_handles::menu_group_keys::HardwareGroupKey,
 };
 use sottomano_system_readings::{
     Source,
@@ -16,6 +17,7 @@ use super::{
 impl PowerGroup {
     pub(super) fn receive_battery(
         &mut self,
+        group_key: &HardwareGroupKey,
         delivery: Result<Battery, <BatterySource as Source>::SourceError>,
         config: &Config,
         clock: Clock,
@@ -48,7 +50,7 @@ impl PowerGroup {
             PowerIndicatorKey::PowerFlow,
             PowerIndicatorKey::BatteryTimeLeft,
         ]
-        .map(|key| self.reading_changed(key, config, clock));
+        .map(|key| self.reading_changed(group_key, key, config, clock));
         [learned.into(), observed.into()]
             .into_iter()
             .chain(raised_alerts)

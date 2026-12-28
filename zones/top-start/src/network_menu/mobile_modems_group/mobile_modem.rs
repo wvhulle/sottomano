@@ -9,7 +9,7 @@ use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::node_tree::{
     BusLink, CardOffer, DrawPlacement, GroupHeadline, GroupNode, GroupState, IndicatorNode,
     KeyedChildEvent, KeyedGroupMessage, NodeAction, NodeGestures, NodeStateMessage,
-    panel_node::PanelNode,
+    group_state_changed, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -18,7 +18,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::latest_source_value::LatestSourceValue,
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, NodeName},
     indicator_keys::mobile_modem_indicators::MobileModemIndicatorKey,
     menu_handles::menu_group_keys::NetworkGroupKey,
 };
@@ -149,10 +149,7 @@ impl MobileModemGroup {
         any_radio_power: RadioPower,
         system_bus: &BusLink<SystemBus>,
     ) -> Self {
-        let state = GroupState::from(IndicatorGroupKey::durable(
-            IndicatorGroupFamily::MobileModems,
-            modem.modem_path.clone(),
-        ));
+        let state = GroupState::default();
         Self {
             name,
             modem,
@@ -173,6 +170,7 @@ impl GroupNode for MobileModemGroup {
 
     fn parent_reading_changed(
         &mut self,
+        _group_key: &NetworkGroupKey,
         input: NetworkInput<'_>,
         _config: &Config,
         _clock: Clock,
@@ -247,6 +245,7 @@ impl GroupNode for MobileModemGroup {
 
     fn update(
         &mut self,
+        group_key: &NetworkGroupKey,
         message: MobileModemMessage,
         input: NetworkInput<'_>,
         config: &Config,
@@ -265,6 +264,7 @@ impl GroupNode for MobileModemGroup {
                     &mut self.indicators,
                     KeyedChildEvent { key, event },
                     input,
+                    group_key,
                     &self.state,
                     config,
                     clock,
@@ -272,7 +272,7 @@ impl GroupNode for MobileModemGroup {
             }
             MobileModemMessage::State(message) => {
                 self.system_bus.adopt(&message);
-                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
+                group_state_changed(&mut self.indicators, message, group_key, &mut self.state)
             }
         }
     }

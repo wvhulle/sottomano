@@ -5,7 +5,6 @@ pub mod menu_routing;
 mod sqlite_app_launches;
 
 use std::{
-    borrow::Cow,
     collections::BTreeMap,
     fmt::{self, Display, Formatter},
     ops::Index,
@@ -15,7 +14,6 @@ use sottomano_panel_nodes::group_indicators::node_tree::panel_node::PanelNode;
 use sottomano_surfaces::{
     hover_cards::hover_source_value::HoverSourceValue,
     icon_catalog::drawable_icon_catalog::IconCatalog,
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupInstance, IndicatorGroupKey},
     menu_handles::group_menu_topic::GroupMenuTopic,
 };
 use sottomano_system_readings::desktop_windows_apps::{
@@ -33,8 +31,6 @@ use self::{
 use crate::settings_menu::launcher_settings_group::launcher_options::{
     CategoryAppOrder, OpenAppListing,
 };
-
-const FREQUENT_GROUP_NAME: &str = "frequent";
 
 #[derive(Clone, Copy)]
 pub struct ApplicationsFromParent<'parent> {
@@ -81,14 +77,6 @@ impl Default for ApplicationsMenu {
 }
 
 impl ApplicationsMenu {
-    #[must_use]
-    pub fn frequent_group_key() -> IndicatorGroupKey {
-        IndicatorGroupKey {
-            family: IndicatorGroupFamily::AppLaunchers,
-            instance: IndicatorGroupInstance::Durable(Cow::Borrowed(FREQUENT_GROUP_NAME)),
-        }
-    }
-
     pub fn adopt_catalog(&mut self, catalog: &[LaunchableApp]) {
         self.groups.iter_mut().for_each(|(category, group)| {
             group.adopt_apps(

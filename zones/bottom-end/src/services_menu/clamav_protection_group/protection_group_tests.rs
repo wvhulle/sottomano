@@ -5,7 +5,9 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
     AlertRecovery, GroupNode, NodeAction, NodeAlerts, Presence,
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock, indicator_keys::protection_indicators::ProtectionIndicatorKey,
+    background_runtime::clock::Clock,
+    indicator_keys::protection_indicators::ProtectionIndicatorKey,
+    menu_handles::menu_group_keys::ServicesGroupKey,
 };
 use sottomano_system_readings::{
     clamav_protection::lazaret_dbus_open_detections::OpenDetections,
@@ -60,6 +62,7 @@ fn a_detection_toasts_until_it_is_resolved() {
     let deliver = |protection_group: &mut ClamavProtectionGroup, detections| {
         GroupNode::update(
             protection_group,
+            &ServicesGroupKey::ClamavProtection,
             ClamavProtectionMessage::Delivered(ProtectionDelivery::Detections(Ok(
                 OpenDetections { detections },
             ))),

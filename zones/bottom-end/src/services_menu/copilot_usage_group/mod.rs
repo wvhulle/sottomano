@@ -9,7 +9,7 @@ use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::node_tree::{
     BusLink, CardOffer, DrawPlacement, GroupHeadline, GroupNode, GroupState, IndicatorNode,
     KeyedChildEvent, KeyedGroupMessage, Liveness, NodeAction, NodeGestures, NodeStateMessage,
-    Presence, panel_node::PanelNode, toasting_indicator,
+    Presence, group_state_changed, panel_node::PanelNode, toasting_indicator,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -18,7 +18,7 @@ use sottomano_surfaces::{
         hover_card_body::{Section, SectionBody, shown_hover_card::AlertWatch},
         latest_source_value::LatestSourceValue,
     },
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
+    indicator_group_key::IndicatorGroupFamily,
     indicator_keys::copilot_usage_indicators::CopilotUsageKey,
     menu_handles::menu_group_keys::ServicesGroupKey,
 };
@@ -100,7 +100,7 @@ fn ranking_section(input: CopilotUsageInput<'_>, body: SectionBody) -> Section {
 
 impl From<StoredSecret> for CopilotUsageGroup {
     fn from(gh_auth_token: StoredSecret) -> Self {
-        let state = GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::CopilotUsage));
+        let state = GroupState::default();
         Self {
             cli: LatestSourceValue::default(),
             system_bus: BusLink::Connecting,
@@ -232,6 +232,7 @@ impl GroupNode for CopilotUsageGroup {
 
     fn update(
         &mut self,
+        group_key: &ServicesGroupKey,
         message: CopilotUsageMessage,
         _input: (),
         config: &Config,
@@ -249,7 +250,7 @@ impl GroupNode for CopilotUsageGroup {
                         system_bus: &self.system_bus,
                         group_state: &self.state,
                     },
-                    &self.state,
+                    group_key,
                     config,
                     clock,
                 )
@@ -264,6 +265,7 @@ impl GroupNode for CopilotUsageGroup {
                         system_bus: &self.system_bus,
                         group_state: &self.state,
                     },
+                    group_key,
                     &self.state,
                     config,
                     clock,
@@ -271,7 +273,7 @@ impl GroupNode for CopilotUsageGroup {
             }
             CopilotUsageMessage::State(message) => {
                 self.system_bus.adopt(&message);
-                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
+                group_state_changed(&mut self.indicators, message, group_key, &mut self.state)
             }
         }
     }

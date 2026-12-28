@@ -7,7 +7,7 @@ use sottomano_surfaces::{
         background_work::{SourceDelivery, source_subscription},
         clock::Clock,
     },
-    menu_handles::menu_group_keys::MediaGroupKey,
+    menu_handles::menu_group_keys::{MediaGroupKey, PlayerKey},
 };
 use sottomano_system_readings::{
     Source,
@@ -18,7 +18,6 @@ use sottomano_system_readings::{
 };
 use sottomano_toml_config::Config;
 
-use self::player_group::player_identity;
 pub use self::player_group::{PlayerGroup, PlayerIndicatorMessage, PlayerInput, PlayerMessage};
 use super::{MediaInput, MediaMenu, menu_routing::MediaMenuMessage};
 
@@ -50,7 +49,7 @@ impl MediaMenu {
         self.player_media
             .retain(|bus, _media| listed_buses.contains(bus));
         self.groups.retain(|key, _group| match key {
-            MediaGroupKey::Player(bus) => listed_buses.contains(bus),
+            MediaGroupKey::Player(player) => listed_buses.contains(&player.bus),
             MediaGroupKey::Audio | MediaGroupKey::Capture | MediaGroupKey::VoiceDictation => true,
         });
     }
@@ -72,16 +71,24 @@ impl MediaMenu {
         if !listed {
             return NodeAction::None;
         }
-        let key = MediaGroupKey::Player(bus.clone());
-        let newly_listed = !self.groups.contains_key(&key);
+        let listed_key = self
+            .groups
+            .keys()
+            .find(|key| matches!(key, MediaGroupKey::Player(player) if player.bus == bus))
+            .cloned();
+        let newly_listed = listed_key.is_none();
+        let key = listed_key.unwrap_or_else(|| {
+            MediaGroupKey::Player(PlayerKey {
+                bus: bus.clone(),
+                player_name: match &delivery {
+                    Ok(media) => media.identity.clone(),
+                    Err(_) => mpris_player_name(&bus).to_owned(),
+                },
+            })
+        });
         if newly_listed {
-            let durable = match &delivery {
-                Ok(media) => media.identity.clone(),
-                Err(_) => mpris_player_name(&bus).to_owned(),
-            };
             let player: Box<dyn MenuGroup<MediaMenu>> = Box::new(PlayerGroup::new(
                 bus.clone(),
-                player_identity(&bus, durable),
                 self.session_bus.clone(),
                 self.system_bus.clone(),
             ));

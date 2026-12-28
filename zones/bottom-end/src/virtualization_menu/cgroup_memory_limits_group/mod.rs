@@ -1,5 +1,5 @@
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    GroupNode, KeyedGroupMessage, ListedIndicator, replace_indicators,
+    GroupNode, KeyedGroupMessage, ListedIndicator, group_state_changed, replace_indicators,
 };
 use sottomano_surfaces::menu_handles::menu_group_keys::VirtualizationGroupKey;
 
@@ -25,7 +25,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::latest_source_value::LatestSourceValue,
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
+    indicator_group_key::IndicatorGroupFamily,
     indicator_keys::guest_indicators::GuestName,
 };
 use sottomano_system_readings::{
@@ -36,6 +36,7 @@ use sottomano_toml_config::Config;
 
 pub use self::limited_cgroup_indicator::{LimitedCgroupIndicator, WatchCgroupPressed};
 
+#[derive(Default)]
 pub struct CgroupMemoryLimitsGroup {
     pub readout: LatestSourceValue<LimitedCgroupsSource>,
     pub first_seen_oom_kills: BTreeMap<GuestName, u64>,
@@ -48,19 +49,6 @@ pub enum CgroupMemoryLimitsMessage {
     Cgroups(Result<LimitedCgroups, <LimitedCgroupsSource as Source>::SourceError>),
     Indicator(KeyedChildEvent<GuestName, WatchCgroupPressed>),
     State(NodeStateMessage),
-}
-
-impl Default for CgroupMemoryLimitsGroup {
-    fn default() -> Self {
-        Self {
-            readout: LatestSourceValue::default(),
-            first_seen_oom_kills: BTreeMap::new(),
-            indicators: BTreeMap::new(),
-            state: GroupState::from(IndicatorGroupKey::sole(
-                IndicatorGroupFamily::CgroupMemoryLimits,
-            )),
-        }
-    }
 }
 
 impl From<KeyedChildEvent<GuestName, WatchCgroupPressed>> for CgroupMemoryLimitsMessage {
@@ -176,6 +164,7 @@ impl GroupNode for CgroupMemoryLimitsGroup {
 
     fn update(
         &mut self,
+        group_key: &VirtualizationGroupKey,
         message: CgroupMemoryLimitsMessage,
         _input: (),
         config: &Config,
@@ -192,13 +181,14 @@ impl GroupNode for CgroupMemoryLimitsGroup {
                     &mut self.indicators,
                     KeyedChildEvent { key, event },
                     &self.readout,
+                    group_key,
                     &self.state,
                     config,
                     clock,
                 )
             }
             CgroupMemoryLimitsMessage::State(message) => {
-                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
+                group_state_changed(&mut self.indicators, message, group_key, &mut self.state)
             }
         }
     }

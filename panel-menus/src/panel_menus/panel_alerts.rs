@@ -4,7 +4,8 @@ use sottomano_panel_nodes::{
     group_indicators::node_tree::NodeAlerts, panel_zones::row_alert_lines::RowAlertLines,
 };
 use sottomano_surfaces::{
-    hover_cards::{IndicatorKey, hover_card_body::shown_hover_card::AlertWatch},
+    hover_cards::hover_card_body::shown_hover_card::AlertWatch,
+    node_paths::IndicatorPath,
     notification_toasts::{
         ongoing_toast::{ToastIndicatorControls, ToastPanelPin},
         toast_requests::ToastRequests,
@@ -25,16 +26,16 @@ struct RowToasts {
 #[derive(Default)]
 pub struct PanelAlerts {
     pub row_lines: RowAlertLines,
-    toasts_by_row: HashMap<IndicatorKey, RowToasts>,
+    toasts_by_row: HashMap<IndicatorPath, RowToasts>,
 }
 
 impl PanelAlerts {
     pub fn record(&mut self, alerts: NodeAlerts<PanelMenusMessage>) {
         if alerts.toasts.ongoing_toasts.is_empty() && alerts.toasts.changes.is_empty() {
-            self.toasts_by_row.remove(&alerts.key);
+            self.toasts_by_row.remove(&alerts.path);
         } else {
             self.toasts_by_row.insert(
-                alerts.key.clone(),
+                alerts.path.clone(),
                 RowToasts {
                     toasts: alerts.toasts,
                     panel_pin: alerts.panel_pin,
@@ -42,16 +43,16 @@ impl PanelAlerts {
                 },
             );
         }
-        self.row_lines.record(alerts.key, alerts.lines);
+        self.row_lines.record(alerts.path, alerts.lines);
     }
 
-    pub fn record_panel_pin(&mut self, indicator: &IndicatorKey, panel_pin: ToastPanelPin) {
+    pub fn record_panel_pin(&mut self, indicator: &IndicatorPath, panel_pin: ToastPanelPin) {
         if let Some(row) = self.toasts_by_row.get_mut(indicator) {
             row.panel_pin = panel_pin;
         }
     }
 
-    pub fn record_watch(&mut self, indicator: &IndicatorKey, watch: AlertWatch) {
+    pub fn record_watch(&mut self, indicator: &IndicatorPath, watch: AlertWatch) {
         if let Some(row) = self.toasts_by_row.get_mut(indicator) {
             row.watch = watch;
         }
@@ -85,8 +86,9 @@ mod tests {
     use sottomano_surfaces::{
         background_runtime::clock::Clock,
         hover_cards::hover_card_body::shown_hover_card::AlertWatch,
-        indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
+        indicator_group_key::NodeName,
         indicator_keys::compute_indicators::ComputeIndicatorKey,
+        node_paths::{IndicatorPath, hardware_paths::HardwareIndicatorPath},
         notification_toasts::ongoing_toast::SeverityToast,
     };
     use sottomano_toml_config::{Config, severity::Severity};
@@ -95,10 +97,6 @@ mod tests {
     use crate::panel_menus::menu_routing::PanelMenusMessage;
 
     const ROW_NAME: NodeName = NodeName::fixed("Toasting row");
-
-    fn compute_group() -> GroupState {
-        GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::Compute))
-    }
 
     fn unwatched_row() -> ToastingState {
         ToastingState {
@@ -109,7 +107,7 @@ mod tests {
     }
 
     fn recorded_trouble(row: &mut ToastingState) -> PanelAlerts {
-        let group = compute_group();
+        let group = GroupState::default();
         let alert = NodeAlert::new(
             Severity::Critical,
             SeverityToast::new(Severity::Critical, "Row in trouble"),
@@ -119,7 +117,9 @@ mod tests {
         let raised = row
             .raised(alert, &ROW_NAME, &config, clock, &group)
             .addressed(
-                &group.indicator_key(&ComputeIndicatorKey::CpuLoad),
+                &IndicatorPath::Hardware(HardwareIndicatorPath::Compute(
+                    ComputeIndicatorKey::CpuLoad,
+                )),
                 &config,
                 clock,
             )
@@ -147,13 +147,13 @@ mod tests {
         let mut row = unwatched_row();
         let mut panel_alerts = recorded_trouble(&mut row);
         panel_alerts.record_watch(
-            &compute_group().indicator_key(&ComputeIndicatorKey::CpuLoad),
+            &IndicatorPath::Hardware(HardwareIndicatorPath::Compute(ComputeIndicatorKey::CpuLoad)),
             AlertWatch::Watched,
         );
         assert_eq!(panel_alerts.toasts().ongoing_toasts.len(), 1);
-        let alert_lines = panel_alerts
-            .row_lines
-            .row_lines(&compute_group().indicator_key(&ComputeIndicatorKey::CpuLoad));
+        let alert_lines = panel_alerts.row_lines.row_lines(&IndicatorPath::Hardware(
+            HardwareIndicatorPath::Compute(ComputeIndicatorKey::CpuLoad),
+        ));
         assert!(
             alert_lines
                 .iter()
@@ -166,11 +166,11 @@ mod tests {
         let mut row = unwatched_row();
         let mut panel_alerts = recorded_trouble(&mut row);
         panel_alerts.record_watch(
-            &compute_group().indicator_key(&ComputeIndicatorKey::CpuLoad),
+            &IndicatorPath::Hardware(HardwareIndicatorPath::Compute(ComputeIndicatorKey::CpuLoad)),
             AlertWatch::Watched,
         );
         panel_alerts.record_watch(
-            &compute_group().indicator_key(&ComputeIndicatorKey::CpuLoad),
+            &IndicatorPath::Hardware(HardwareIndicatorPath::Compute(ComputeIndicatorKey::CpuLoad)),
             AlertWatch::Unwatched,
         );
         assert!(panel_alerts.toasts().ongoing_toasts.is_empty());

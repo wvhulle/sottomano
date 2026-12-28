@@ -8,7 +8,8 @@ use corredo::theming::text_color;
 use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::node_tree::{
     CardOffer, DrawPlacement, GroupHeadline, GroupNode, GroupState, IndicatorNode, KeyedChildEvent,
-    Liveness, NodeAction, NodeGestures, panel_node::PanelNode, toasting_indicator,
+    Liveness, NodeAction, NodeGestures, group_state_changed, panel_node::PanelNode,
+    toasting_indicator,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -19,8 +20,9 @@ use sottomano_surfaces::{
     hover_cards::{
         hover_card_body::shown_hover_card::AlertWatch, latest_source_value::LatestSourceValue,
     },
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
+    indicator_group_key::IndicatorGroupFamily,
     indicator_keys::compute_indicators::ComputeIndicatorKey,
+    menu_handles::menu_group_keys::HardwareGroupKey,
 };
 use sottomano_system_readings::{
     cpu_memory_compute::{
@@ -63,7 +65,7 @@ mod x3d_cache_mode;
 
 impl Default for ComputeGroup {
     fn default() -> Self {
-        let state = GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::Compute));
+        let state = GroupState::default();
         let indicators = {
             let indicators: [(ComputeIndicatorKey, Box<dyn IndicatorNode<ComputeGroup>>); 9] = [
                 (ComputeIndicatorKey::CpuLoad, Box::new(CpuLoad::default())),
@@ -145,6 +147,7 @@ pub struct ComputeGroup {
 impl ComputeGroup {
     fn reading_changed(
         &mut self,
+        group_key: &HardwareGroupKey,
         key: ComputeIndicatorKey,
         hardware: &LatestSourceValue<HostHardwareSource>,
         config: &Config,
@@ -159,7 +162,7 @@ impl ComputeGroup {
             &mut self.indicators,
             |changed_key| *changed_key == key,
             input,
-            &self.state,
+            group_key,
             config,
             clock,
         )
@@ -213,6 +216,7 @@ impl GroupNode for ComputeGroup {
 
     fn update(
         &mut self,
+        group_key: &HardwareGroupKey,
         message: ComputeMessage,
         input: HardwareInput<'_>,
         config: &Config,
@@ -222,6 +226,7 @@ impl GroupNode for ComputeGroup {
             ComputeMessage::CpuClock(delivery) => {
                 self.readings.cpu_clock.receive(delivery, clock);
                 self.reading_changed(
+                    group_key,
                     ComputeIndicatorKey::CpuClockLimits,
                     input.host_hardware,
                     config,
@@ -231,6 +236,7 @@ impl GroupNode for ComputeGroup {
             ComputeMessage::CpuTemperature(delivery) => {
                 self.readings.temperature.receive(delivery, clock);
                 self.reading_changed(
+                    group_key,
                     ComputeIndicatorKey::CpuTemperature,
                     input.host_hardware,
                     config,
@@ -246,7 +252,7 @@ impl GroupNode for ComputeGroup {
                 NodeAction::None
             }
             ComputeMessage::State(message) => {
-                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
+                group_state_changed(&mut self.indicators, message, group_key, &mut self.state)
             }
             ComputeMessage::Indicator(KeyedChildEvent { key, event }) => {
                 let input = ComputeInput {
@@ -258,6 +264,7 @@ impl GroupNode for ComputeGroup {
                     &mut self.indicators,
                     KeyedChildEvent { key, event },
                     input,
+                    group_key,
                     &self.state,
                     config,
                     clock,

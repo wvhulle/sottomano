@@ -9,7 +9,7 @@ use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::node_tree::{
     BusLink, DrawPlacement, GroupHeadline, GroupNode, GroupState, HeadlineValue, IndicatorNode,
     KeyedChildEvent, KeyedGroupMessage, ListedIndicator, Liveness, NodeAction, NodeGestures,
-    NodeStateMessage, panel_node::PanelNode,
+    NodeStateMessage, group_state_changed, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -17,7 +17,6 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
     indicator_keys::ci_run_indicators::{CiRunKey, CiRunSubject},
     menu_handles::menu_group_keys::ServicesGroupKey,
 };
@@ -85,7 +84,7 @@ impl Default for CiRunsGroup {
             services: DiscoveredSystemdServices::default(),
             readings: CiRunnerReadings::default(),
             indicators: BTreeMap::new(),
-            state: GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::CiRuns)),
+            state: GroupState::default(),
             session_bus: BusLink::Connecting,
             system_bus: BusLink::Connecting,
         }
@@ -209,6 +208,7 @@ impl GroupNode for CiRunsGroup {
 
     fn update(
         &mut self,
+        group_key: &ServicesGroupKey,
         message: CiRunsMessage,
         _input: (),
         config: &Config,
@@ -244,6 +244,7 @@ impl GroupNode for CiRunsGroup {
                 &mut self.indicators,
                 KeyedChildEvent { key, event },
                 &self.readings,
+                group_key,
                 &self.state,
                 config,
                 clock,
@@ -251,7 +252,7 @@ impl GroupNode for CiRunsGroup {
             CiRunsMessage::State(message) => {
                 self.session_bus.adopt(&message);
                 self.system_bus.adopt(&message);
-                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
+                group_state_changed(&mut self.indicators, message, group_key, &mut self.state)
             }
         }
     }

@@ -5,7 +5,7 @@ use iced::{Alignment, Element, Subscription, widget::row};
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     hover_cards::hover_card_body::shown_hover_card::{AlertWatch, HoverCard},
-    indicator_keys::erased_child_key::ChildIdentity,
+    indicator_keys::child_identity::ChildIdentity,
 };
 use sottomano_toml_config::Config;
 

@@ -9,7 +9,7 @@ use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::node_tree::{
     BusLink, DrawPlacement, GroupHeadline, GroupNode, GroupState, HeadlineValue, IndicatorNode,
     KeyedChildEvent, KeyedGroupMessage, Liveness, NodeAction, NodeGestures, NodeStateMessage,
-    panel_node::PanelNode, toasting_indicator,
+    group_state_changed, panel_node::PanelNode, toasting_indicator,
 };
 use sottomano_surfaces::{
     background_runtime::{
@@ -17,12 +17,12 @@ use sottomano_surfaces::{
     },
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        IndicatorKey, hover_card_body::shown_hover_card::AlertWatch,
-        latest_source_value::LatestSourceValue,
+        hover_card_body::shown_hover_card::AlertWatch, latest_source_value::LatestSourceValue,
     },
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
-    indicator_keys::{erased_child_key::ErasedChildKey, systemd_indicators::SystemdIndicatorKey},
+    indicator_group_key::IndicatorGroupFamily,
+    indicator_keys::systemd_indicators::SystemdIndicatorKey,
     menu_handles::menu_group_keys::ServicesGroupKey,
+    node_paths::{IndicatorPath, services_paths::ServicesIndicatorPath},
     notification_toasts::ongoing_toast::OngoingKey,
     shell_theme::{
         engaged_looks::status_glyph,
@@ -59,10 +59,7 @@ mod slow_jobs;
 
 fn unit_toast_key(indicator: SystemdIndicatorKey, unit_name: String) -> OngoingKey {
     OngoingKey::SampleDetail {
-        indicator: IndicatorKey {
-            group: IndicatorGroupKey::sole(IndicatorGroupFamily::SystemdManager),
-            child: ErasedChildKey::erasing(indicator),
-        },
+        indicator: IndicatorPath::Services(ServicesIndicatorPath::SystemdManager(indicator)),
         detail: Cow::Owned(unit_name),
     }
 }
@@ -125,9 +122,7 @@ pub struct SystemdManagerGroup {
 
 impl Default for SystemdManagerGroup {
     fn default() -> Self {
-        let state = GroupState::from(IndicatorGroupKey::sole(
-            IndicatorGroupFamily::SystemdManager,
-        ));
+        let state = GroupState::default();
         let indicators = {
             let indicators: [(
                 SystemdIndicatorKey,
@@ -283,6 +278,7 @@ impl GroupNode for SystemdManagerGroup {
 
     fn update(
         &mut self,
+        group_key: &ServicesGroupKey,
         message: SystemdManagerMessage,
         _input: (),
         config: &Config,
@@ -301,7 +297,7 @@ impl GroupNode for SystemdManagerGroup {
                         &mut self.indicators,
                         |changed_key| *changed_key == key,
                         self.readings.input(&self.state),
-                        &self.state,
+                        group_key,
                         config,
                         clock,
                     )
@@ -313,6 +309,7 @@ impl GroupNode for SystemdManagerGroup {
                     &mut self.indicators,
                     KeyedChildEvent { key, event },
                     self.readings.input(&self.state),
+                    group_key,
                     &self.state,
                     config,
                     clock,
@@ -321,7 +318,7 @@ impl GroupNode for SystemdManagerGroup {
             SystemdManagerMessage::State(message) => {
                 self.readings.session_bus.adopt(&message);
                 self.readings.system_bus.adopt(&message);
-                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
+                group_state_changed(&mut self.indicators, message, group_key, &mut self.state)
             }
         }
     }

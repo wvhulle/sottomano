@@ -27,9 +27,8 @@ use sottomano_surfaces::{
         hover_card_surfaces::CascadingMenu,
     },
     icon_catalog::window_icons::WindowAssets,
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
-    indicator_keys::tray_indicators::TrayItemKey,
     menu_handles::node_key::NodeKey,
+    node_paths::{IndicatorPath, session_paths::SessionIndicatorPath},
 };
 
 use crate::{desktop_shell::DesktopShell, shell_message::ShellInteraction};
@@ -130,10 +129,9 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                 GroupMenuTopic::WindowMenuBar,
             ),
             HoverTarget::Node(NodeKey::Menu(topic)) => self.group_menu_surfaces(*topic),
-            HoverTarget::Node(NodeKey::Row(indicator_key))
-                if indicator_key.group == IndicatorGroupKey::sole(IndicatorGroupFamily::Tray) =>
-            {
-                let item_key: &TrayItemKey = indicator_key.child.typed()?;
+            HoverTarget::Node(NodeKey::Row(IndicatorPath::Session(
+                SessionIndicatorPath::Tray(item_key),
+            ))) => {
                 let tray_group = &contents.panel_menus.bottom_end.session.tray;
                 self.cascading_menu(
                     tray_group

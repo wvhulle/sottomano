@@ -38,6 +38,7 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     hover_cards::HoverCardHost,
     icon_catalog::{drawable_icon_catalog::IconCatalog, favicons::Favicons},
+    indicator_group_key::IndicatorGroupFamily,
     notification_toasts::{
         NotificationLayer, NotificationSettings, typing_under_cards::TypingUnderCards,
     },
@@ -260,7 +261,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                             &[],
                         )
                         .iter()
-                        .map(|group| group.key.family)
+                        .map(|group| IndicatorGroupFamily::from(&group.path))
                         .collect(),
                 })
             });

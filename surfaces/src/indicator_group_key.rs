@@ -185,34 +185,6 @@ impl IndicatorGroupFamily {
 pub enum IndicatorGroupInstance {
     Sole,
     Durable(Cow<'static, str>),
-    Session {
-        durable: Cow<'static, str>,
-        session: Cow<'static, str>,
-    },
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct IndicatorGroupKey {
-    pub family: IndicatorGroupFamily,
-    pub instance: IndicatorGroupInstance,
-}
-
-impl IndicatorGroupKey {
-    #[must_use]
-    pub const fn sole(family: IndicatorGroupFamily) -> Self {
-        Self {
-            family,
-            instance: IndicatorGroupInstance::Sole,
-        }
-    }
-
-    #[must_use]
-    pub fn durable(family: IndicatorGroupFamily, durable: impl Into<Cow<'static, str>>) -> Self {
-        Self {
-            family,
-            instance: IndicatorGroupInstance::Durable(durable.into()),
-        }
-    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

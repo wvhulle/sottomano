@@ -13,7 +13,8 @@ use sottomano_panel_nodes::{
         node_tree::{
             ChildEvent, DrawPlacement, GroupHeadline, GroupNode, GroupState, HeadlineValue,
             IndicatorNode, KeyedChildEvent, KeyedGroupMessage, ListedIndicator, NodeAction,
-            NodeGestures, NodeStateMessage, panel_node::PanelNode, replace_indicators,
+            NodeGestures, NodeStateMessage, group_state_changed, indicator_state_changed,
+            panel_node::PanelNode, replace_indicators,
         },
     },
     menu_update::ShellRequest,
@@ -26,7 +27,7 @@ use sottomano_surfaces::{
     },
     hover_cards::latest_source_value::LatestSourceValue,
     icon_catalog::drawable_icon_catalog::DrawableIconSources,
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
+    indicator_group_key::IndicatorGroupFamily,
     indicator_keys::tray_indicators::TrayItemKey,
     menu_handles::menu_group_keys::SessionGroupKey,
 };
@@ -53,6 +54,7 @@ pub struct TrayInput<'parent> {
     pub tray_config: &'parent TrayConfig,
 }
 
+#[derive(Default)]
 pub struct TrayGroup {
     pub indicators: BTreeMap<TrayItemKey, Box<dyn IndicatorNode<TrayGroup>>>,
     pub state: GroupState,
@@ -72,15 +74,6 @@ pub enum TrayMessage {
         id: MenuItemId,
     },
     State(NodeStateMessage),
-}
-
-impl Default for TrayGroup {
-    fn default() -> Self {
-        Self {
-            indicators: BTreeMap::new(),
-            state: GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::Tray)),
-        }
-    }
 }
 
 impl From<KeyedChildEvent<TrayItemKey, TrayItemMessage>> for TrayMessage {
@@ -193,6 +186,7 @@ impl GroupNode for TrayGroup {
 
     fn update(
         &mut self,
+        group_key: &SessionGroupKey,
         message: TrayMessage,
         _input: SessionInput<'_>,
         _config: &Config,
@@ -201,12 +195,16 @@ impl GroupNode for TrayGroup {
         match message {
             TrayMessage::Indicator(KeyedChildEvent { key, event }) => match event {
                 ChildEvent::Node(message) => Self::item_request(key, message),
-                ChildEvent::State(message) => {
-                    Self::indicator_state_changed(&mut self.indicators, key, message, &self.state)
-                }
+                ChildEvent::State(message) => indicator_state_changed(
+                    &mut self.indicators,
+                    key,
+                    message,
+                    group_key,
+                    &self.state,
+                ),
             },
             TrayMessage::State(message) => {
-                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
+                group_state_changed(&mut self.indicators, message, group_key, &mut self.state)
             }
             TrayMessage::Update(_)
             | TrayMessage::Send { .. }
@@ -218,6 +216,7 @@ impl GroupNode for TrayGroup {
 
     fn parent_reading_changed(
         &mut self,
+        _group_key: &SessionGroupKey,
         input: SessionInput<'_>,
         _config: &Config,
         _clock: Clock,

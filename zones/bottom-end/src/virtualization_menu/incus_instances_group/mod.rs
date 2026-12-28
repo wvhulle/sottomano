@@ -1,5 +1,5 @@
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    GroupNode, KeyedGroupMessage, ListedIndicator, replace_indicators,
+    GroupNode, KeyedGroupMessage, ListedIndicator, group_state_changed, replace_indicators,
 };
 use sottomano_surfaces::menu_handles::menu_group_keys::VirtualizationGroupKey;
 
@@ -21,7 +21,7 @@ use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::latest_source_value::LatestSourceValue,
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
+    indicator_group_key::IndicatorGroupFamily,
     indicator_keys::guest_indicators::GuestName,
     shell_theme::{
         engaged_looks::status_glyph,
@@ -45,6 +45,7 @@ use super::{engine_containers::engine_failure_label, guest_power::GuestPowerMess
 
 const WATCHED_DAEMONS: [InstanceDaemon; 2] = [InstanceDaemon::Incus, InstanceDaemon::Lxd];
 
+#[derive(Default)]
 pub struct IncusInstancesGroup {
     pub probes: BTreeMap<InstanceDaemon, LatestSourceValue<InstanceDaemonProbeSource>>,
     pub listings: BTreeMap<InstanceDaemon, LatestSourceValue<DaemonInstanceListingsSource>>,
@@ -69,20 +70,6 @@ pub enum IncusInstancesMessage {
     ),
     Indicator(KeyedChildEvent<GuestName, GuestPowerMessage>),
     State(NodeStateMessage),
-}
-
-impl Default for IncusInstancesGroup {
-    fn default() -> Self {
-        Self {
-            probes: BTreeMap::new(),
-            listings: BTreeMap::new(),
-            details: BTreeMap::new(),
-            indicators: BTreeMap::new(),
-            state: GroupState::from(IndicatorGroupKey::sole(
-                IndicatorGroupFamily::IncusInstances,
-            )),
-        }
-    }
 }
 
 impl From<KeyedChildEvent<GuestName, GuestPowerMessage>> for IncusInstancesMessage {
@@ -243,6 +230,7 @@ impl GroupNode for IncusInstancesGroup {
 
     fn update(
         &mut self,
+        group_key: &VirtualizationGroupKey,
         message: IncusInstancesMessage,
         _input: (),
         config: &Config,
@@ -278,13 +266,14 @@ impl GroupNode for IncusInstancesGroup {
                     &mut self.indicators,
                     KeyedChildEvent { key, event },
                     (),
+                    group_key,
                     &self.state,
                     config,
                     clock,
                 )
             }
             IncusInstancesMessage::State(message) => {
-                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
+                group_state_changed(&mut self.indicators, message, group_key, &mut self.state)
             }
         }
     }

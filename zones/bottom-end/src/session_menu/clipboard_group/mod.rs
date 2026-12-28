@@ -9,7 +9,7 @@ use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::node_tree::{
     DrawPlacement, GroupHeadline, GroupNode, GroupState, HeadlineValue, IndicatorNode,
     KeyedChildEvent, KeyedGroupMessage, NodeAction, NodeGestures, NodeStateMessage,
-    panel_node::PanelNode,
+    group_state_changed, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -17,7 +17,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
+    indicator_group_key::IndicatorGroupFamily,
     indicator_keys::clipboard_indicators::ClipboardIndicatorKey,
     menu_handles::menu_group_keys::SessionGroupKey,
 };
@@ -42,7 +42,7 @@ pub enum ClipboardMessage {
 
 impl Default for ClipboardGroup {
     fn default() -> Self {
-        let state = GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::Clipboard));
+        let state = GroupState::default();
         Self {
             indicators: {
                 let indicators: [(
@@ -124,6 +124,7 @@ impl GroupNode for ClipboardGroup {
 
     fn update(
         &mut self,
+        group_key: &SessionGroupKey,
         message: ClipboardMessage,
         _input: SessionInput<'_>,
         config: &Config,
@@ -134,12 +135,13 @@ impl GroupNode for ClipboardGroup {
                 &mut self.indicators,
                 KeyedChildEvent { key, event },
                 (),
+                group_key,
                 &self.state,
                 config,
                 clock,
             ),
             ClipboardMessage::State(message) => {
-                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
+                group_state_changed(&mut self.indicators, message, group_key, &mut self.state)
             }
         }
     }

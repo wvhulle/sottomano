@@ -11,7 +11,7 @@ use sottomano_panel_nodes::group_indicators::{
     node_tree::{
         BusLink, CardOffer, DrawPlacement, GroupHeadline, GroupNode, GroupState, HeadlineValue,
         IndicatorNode, KeyedChildEvent, KeyedGroupMessage, Liveness, NodeAction, NodeGestures,
-        NodeStateMessage, panel_node::PanelNode, toasting_indicator,
+        NodeStateMessage, group_state_changed, panel_node::PanelNode, toasting_indicator,
     },
 };
 use sottomano_surfaces::{
@@ -25,7 +25,7 @@ use sottomano_surfaces::{
     hover_cards::{
         hover_card_body::shown_hover_card::AlertWatch, latest_source_value::LatestSourceValue,
     },
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
+    indicator_group_key::IndicatorGroupFamily,
     indicator_keys::pending_upgrade_indicators::PendingUpgradeKey,
     menu_handles::menu_group_keys::ServicesGroupKey,
     shell_theme::status_look::StatusLook,
@@ -79,9 +79,7 @@ pub struct PendingUpgradesGroup {
 
 impl Default for PendingUpgradesGroup {
     fn default() -> Self {
-        let state = GroupState::from(IndicatorGroupKey::sole(
-            IndicatorGroupFamily::PendingUpgrades,
-        ));
+        let state = GroupState::default();
         Self {
             firmware: LatestSourceValue::default(),
             system_bus: BusLink::Connecting,
@@ -200,6 +198,7 @@ impl GroupNode for PendingUpgradesGroup {
 
     fn update(
         &mut self,
+        group_key: &ServicesGroupKey,
         message: PendingUpgradesMessage,
         _input: (),
         config: &Config,
@@ -216,7 +215,7 @@ impl GroupNode for PendingUpgradesGroup {
                     &mut self.indicators,
                     |changed_key| *changed_key == PendingUpgradeKey::FirmwareUpgrades,
                     input,
-                    &self.state,
+                    group_key,
                     config,
                     clock,
                 )
@@ -230,6 +229,7 @@ impl GroupNode for PendingUpgradesGroup {
                     &mut self.indicators,
                     KeyedChildEvent { key, event },
                     input,
+                    group_key,
                     &self.state,
                     config,
                     clock,
@@ -237,7 +237,7 @@ impl GroupNode for PendingUpgradesGroup {
             }
             PendingUpgradesMessage::State(message) => {
                 self.system_bus.adopt(&message);
-                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
+                group_state_changed(&mut self.indicators, message, group_key, &mut self.state)
             }
         }
     }

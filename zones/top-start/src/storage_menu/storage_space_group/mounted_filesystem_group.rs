@@ -2,15 +2,14 @@ use std::{
     collections::BTreeMap,
     fmt::{self, Display, Formatter},
     ops::Index,
-    path::Path,
 };
 
 use corredo::theming::text_color;
 use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::node_tree::{
     CardOffer, DrawPlacement, GroupHeadline, GroupNode, GroupState, IndicatorNode, KeyedChildEvent,
-    ListedIndicator, Liveness, NodeAction, NodeGestures, NodeStateMessage, panel_node::PanelNode,
-    toasting_indicator,
+    ListedIndicator, Liveness, NodeAction, NodeGestures, NodeStateMessage, group_state_changed,
+    panel_node::PanelNode, toasting_indicator,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -21,8 +20,8 @@ use sottomano_surfaces::{
     hover_cards::{
         hover_card_body::shown_hover_card::AlertWatch, latest_source_value::LatestSourceValue,
     },
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
     indicator_keys::filesystem_indicators::FilesystemIndicatorKey,
+    menu_handles::menu_group_keys::StorageGroupKey,
 };
 use sottomano_system_readings::{
     Source,
@@ -42,13 +41,6 @@ use super::{
     subvolume_usage::{SubvolumeSpace, SubvolumeUsageFailure},
 };
 use crate::storage_menu::{StorageInput, StorageMenu};
-
-pub fn mount_group_identity(primary_mount_point: &Path) -> IndicatorGroupKey {
-    IndicatorGroupKey::durable(
-        IndicatorGroupFamily::StorageSpace,
-        primary_mount_point.display().to_string(),
-    )
-}
 
 pub struct FilesystemCard {
     pub mount: FilesystemMount,
@@ -182,7 +174,7 @@ impl FilesystemCard {
             usage: LatestSourceValue::default(),
             subvolume_usage: LatestSourceValue::default(),
             indicators: filesystem_indicators(),
-            state: GroupState::from(mount_group_identity(mount.primary_mount_point())),
+            state: GroupState::default(),
             mount,
         }
     }
@@ -299,6 +291,7 @@ impl GroupNode for FilesystemCard {
 
     fn update(
         &mut self,
+        group_key: &StorageGroupKey,
         message: FilesystemMessage,
         _input: StorageInput<'_>,
         config: &Config,
@@ -321,7 +314,7 @@ impl GroupNode for FilesystemCard {
                     &mut self.indicators,
                     |_key| true,
                     input,
-                    &self.state,
+                    group_key,
                     config,
                     clock,
                 )
@@ -335,18 +328,20 @@ impl GroupNode for FilesystemCard {
                 &mut self.indicators,
                 keyed,
                 input,
+                group_key,
                 &self.state,
                 config,
                 clock,
             ),
             FilesystemMessage::State(message) => {
-                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
+                group_state_changed(&mut self.indicators, message, group_key, &mut self.state)
             }
         }
     }
 
     fn parent_reading_changed(
         &mut self,
+        _group_key: &StorageGroupKey,
         input: StorageInput<'_>,
         _config: &Config,
         _clock: Clock,

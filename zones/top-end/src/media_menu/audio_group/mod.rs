@@ -1,7 +1,8 @@
 use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    GroupNode, ListedIndicator, toasting_indicator,
+    GroupNode, ListedIndicator, group_state_changed, indicator_state_changed, toasting_indicator,
 };
+use sottomano_surfaces::menu_handles::menu_group_keys::MediaGroupKey;
 
 use crate::media_menu::{MediaInput, MediaMenu, audio_group::audio_device::AudioDevice};
 mod audio_connection;
@@ -41,7 +42,7 @@ use sottomano_surfaces::{
     hover_cards::{
         hover_card_body::shown_hover_card::AlertWatch, latest_source_value::LatestSourceValue,
     },
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
+    indicator_group_key::IndicatorGroupFamily,
     indicator_keys::audio_indicators::AudioIndicatorKey,
     notification_toasts::announced_change::ControlKind,
     shell_theme::engaged_looks::status_glyph,
@@ -124,7 +125,7 @@ impl Display for AudioGroup {
 
 impl Default for AudioGroup {
     fn default() -> Self {
-        let state = GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::Audio));
+        let state = GroupState::default();
         Self {
             sliders: ChannelSliders::default(),
             indicators: {
@@ -274,6 +275,7 @@ impl GroupNode for AudioGroup {
 
     fn parent_reading_changed(
         &mut self,
+        group_key: &MediaGroupKey,
         input: MediaInput<'_>,
         config: &Config,
         clock: Clock,
@@ -299,7 +301,7 @@ impl GroupNode for AudioGroup {
                         sliders: &self.sliders,
                         group_state: &self.state,
                     },
-                    &self.state,
+                    group_key,
                     config,
                     clock,
                 )
@@ -309,6 +311,7 @@ impl GroupNode for AudioGroup {
 
     fn update(
         &mut self,
+        group_key: &MediaGroupKey,
         message: AudioMessage,
         input: MediaInput<'_>,
         config: &Config,
@@ -336,11 +339,13 @@ impl GroupNode for AudioGroup {
             AudioMessage::Indicator(KeyedChildEvent {
                 key,
                 event: ChildEvent::State(message),
-            }) => Self::indicator_state_changed(&mut self.indicators, key, message, &self.state),
+            }) => {
+                indicator_state_changed(&mut self.indicators, key, message, group_key, &self.state)
+            }
             AudioMessage::State(message) => {
                 let opening_before = self.state.opening();
                 let changed =
-                    Self::group_state_changed(&mut self.indicators, message, &mut self.state);
+                    group_state_changed(&mut self.indicators, message, group_key, &mut self.state);
                 if opening_before == NodeOpening::Opened
                     && self.state.opening() == NodeOpening::Closed
                 {

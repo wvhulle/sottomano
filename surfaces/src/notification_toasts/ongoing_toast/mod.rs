@@ -23,11 +23,11 @@ pub use crate::notification_toasts::{
 use crate::{
     background_runtime::clock::Clock,
     glyph_icons::icon_glyph::IconGlyph,
-    hover_cards::IndicatorKey,
     localized_text::{
         amount_text::percent_text, localized_durations::duration_text,
         localized_time::LocalizedTimeFormat,
     },
+    node_paths::IndicatorPath,
     notification_toasts::{
         announced_change::{AnnouncedChange, ChangeToastRequest},
         toast_body::definition_list,
@@ -143,9 +143,9 @@ pub fn routed_button_actions<Message, Routed>(
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum OngoingKey {
-    Sample(IndicatorKey),
+    Sample(IndicatorPath),
     SampleDetail {
-        indicator: IndicatorKey,
+        indicator: IndicatorPath,
         detail: Cow<'static, str>,
     },
     ConfigFile,
@@ -164,7 +164,7 @@ pub enum ToastPanelPin {
 pub enum ToastIndicatorControls {
     Uncontrolled,
     Controlled {
-        indicator: IndicatorKey,
+        indicator: IndicatorPath,
         panel_pin: ToastPanelPin,
     },
 }
@@ -211,7 +211,7 @@ pub fn state_alert_severity(state: StatusLook, state_toast: &StateToast) -> Opti
 impl ChangeNotice {
     pub fn toast_request<Message>(
         &self,
-        indicator: IndicatorKey,
+        indicator: IndicatorPath,
         on_body_clicked: Message,
     ) -> Option<ChangeToastRequest<Message>> {
         let ChangeNotice::Announced { change, glyph } = self else {
@@ -229,7 +229,7 @@ impl ChangeNotice {
 impl<Message> OngoingToast<Message> {
     pub fn indicator_state_alert(
         widget_name: Cow<'static, str>,
-        indicator: IndicatorKey,
+        indicator: IndicatorPath,
         look: StatusLook,
         state_toast: &StateToast,
         on_body_clicked: Message,
@@ -256,7 +256,7 @@ impl<Message> OngoingToast<Message> {
 
     pub fn quota_pace_alert(
         widget_name: Cow<'static, str>,
-        indicator: IndicatorKey,
+        indicator: IndicatorPath,
         quota_windows: &[Quota],
         on_body_clicked: Message,
         locale: Locale,

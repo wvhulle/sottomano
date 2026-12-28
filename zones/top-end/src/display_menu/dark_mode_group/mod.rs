@@ -12,7 +12,7 @@ use sottomano_panel_nodes::group_indicators::{
     node_tree::{
         ChildEvent, DrawPlacement, GroupHeadline, GroupNode, GroupState, HeadlineValue,
         IndicatorNode, KeyedChildEvent, KeyedGroupMessage, Liveness, NodeAction, NodeGestures,
-        NodeStateMessage, panel_node::PanelNode,
+        NodeStateMessage, group_state_changed, indicator_state_changed, panel_node::PanelNode,
     },
     slider_control::ControlMessage,
     toggle_control::ToggleMessage,
@@ -23,7 +23,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
+    indicator_group_key::IndicatorGroupFamily,
     indicator_keys::dark_mode_indicators::DarkModeIndicatorKey,
     menu_handles::menu_group_keys::DisplayGroupKey,
 };
@@ -147,7 +147,7 @@ impl Default for DarkModeGroup {
         ];
         Self {
             indicators: BTreeMap::from(indicators),
-            state: GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::DarkMode)),
+            state: GroupState::default(),
         }
     }
 }
@@ -183,6 +183,7 @@ impl GroupNode for DarkModeGroup {
 
     fn update(
         &mut self,
+        group_key: &DisplayGroupKey,
         message: DarkModeMessage,
         _input: DisplayInput<'_>,
         _config: &Config,
@@ -192,9 +193,11 @@ impl GroupNode for DarkModeGroup {
             DarkModeMessage::Indicator(KeyedChildEvent {
                 key,
                 event: ChildEvent::State(message),
-            }) => Self::indicator_state_changed(&mut self.indicators, key, message, &self.state),
+            }) => {
+                indicator_state_changed(&mut self.indicators, key, message, group_key, &self.state)
+            }
             DarkModeMessage::State(message) => {
-                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
+                group_state_changed(&mut self.indicators, message, group_key, &mut self.state)
             }
             _ => unreachable!("the menu's dark mode control handles every other message"),
         }

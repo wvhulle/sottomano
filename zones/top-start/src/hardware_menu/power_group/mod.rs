@@ -9,7 +9,7 @@ use iced::{Element, Subscription, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
     ChildEvent, DrawPlacement, GroupHeadline, GroupNode, GroupState, HeadlineValue, IndicatorNode,
     KeyedChildEvent, Liveness, NodeAction, NodeGestures, NodeOpening, NodeStateMessage,
-    panel_node::PanelNode, toasting_indicator,
+    group_state_changed, panel_node::PanelNode, toasting_indicator,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -18,8 +18,9 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::hover_card_body::shown_hover_card::AlertWatch,
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
+    indicator_group_key::IndicatorGroupFamily,
     indicator_keys::power_indicators::PowerIndicatorKey,
+    menu_handles::menu_group_keys::HardwareGroupKey,
 };
 use sottomano_system_readings::battery_power_profiles::{
     power_profiles_daemon::{ConditionsSource, ProfileStatusSource},
@@ -63,7 +64,7 @@ pub struct PowerGroup {
 
 impl Default for PowerGroup {
     fn default() -> Self {
-        let state = GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::Power));
+        let state = GroupState::default();
         let indicators = {
             let indicators: [(PowerIndicatorKey, Box<dyn IndicatorNode<PowerGroup>>); 4] = [
                 (
@@ -150,6 +151,7 @@ impl PowerGroup {
 
     fn reading_changed(
         &mut self,
+        group_key: &HardwareGroupKey,
         key: PowerIndicatorKey,
         config: &Config,
         clock: Clock,
@@ -162,22 +164,24 @@ impl PowerGroup {
             &mut self.indicators,
             |changed_key| *changed_key == key,
             input,
-            &self.state,
+            group_key,
             config,
             clock,
         )
     }
 
-    fn state_changed(&mut self, message: NodeStateMessage) -> NodeAction<PowerMessage> {
+    fn state_changed(
+        &mut self,
+        group_key: &HardwareGroupKey,
+        message: NodeStateMessage,
+    ) -> NodeAction<PowerMessage> {
         self.readings.system_bus.adopt(&message);
-        let changed = Self::group_state_changed(&mut self.indicators, message, &mut self.state);
+        let changed =
+            group_state_changed(&mut self.indicators, message, group_key, &mut self.state);
         let profile_opening = self[PowerIndicatorKey::PowerProfile]
             .state()
             .indicator()
-            .opening(
-                &self.state.indicator_key(&PowerIndicatorKey::PowerProfile),
-                &self.state,
-            );
+            .opening(&self.state);
         if profile_opening == NodeOpening::Closed {
             self.readings.profile.close();
         }
@@ -213,13 +217,16 @@ impl GroupNode for PowerGroup {
 
     fn update(
         &mut self,
+        group_key: &HardwareGroupKey,
         message: PowerMessage,
         _input: HardwareInput<'_>,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<PowerMessage> {
         match message {
-            PowerMessage::Battery(delivery) => self.receive_battery(delivery, config, clock),
+            PowerMessage::Battery(delivery) => {
+                self.receive_battery(group_key, delivery, config, clock)
+            }
             PowerMessage::ChargeCurveLoaded(curve) => {
                 self.readings.charge_curve.loaded(curve);
                 NodeAction::None
@@ -232,7 +239,7 @@ impl GroupNode for PowerGroup {
                     .map(PowerMessage::ProfileControl);
                 [
                     committed.into(),
-                    self.reading_changed(PowerIndicatorKey::PowerProfile, config, clock),
+                    self.reading_changed(group_key, PowerIndicatorKey::PowerProfile, config, clock),
                 ]
                 .into_iter()
                 .collect()
@@ -258,13 +265,14 @@ impl GroupNode for PowerGroup {
                         &mut self.indicators,
                         KeyedChildEvent { key, event },
                         input,
+                        group_key,
                         &self.state,
                         config,
                         clock,
                     )
                 }
             },
-            PowerMessage::State(message) => self.state_changed(message),
+            PowerMessage::State(message) => self.state_changed(group_key, message),
         }
     }
 

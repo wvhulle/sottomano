@@ -1,6 +1,8 @@
 use std::collections::BTreeMap;
 
-use sottomano_panel_nodes::group_indicators::node_tree::{GroupNode, KeyedGroupMessage};
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    GroupNode, KeyedGroupMessage, group_state_changed,
+};
 use sottomano_surfaces::menu_handles::menu_group_keys::VirtualizationGroupKey;
 
 use crate::virtualization_menu::{VirtualizationMenu, menu_routing::VirtualizationMenuMessage};
@@ -25,7 +27,7 @@ use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
     glyph_icons::{icon_glyph::IconGlyph, simple_icons::SimpleIcon},
     hover_cards::latest_source_value::LatestSourceValue,
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
+    indicator_group_key::IndicatorGroupFamily,
     indicator_keys::waydroid_indicators::WaydroidKey,
     shell_theme::{
         engaged_looks::status_glyph,
@@ -94,9 +96,7 @@ pub enum WaydroidGroupMessage {
 
 impl Default for WaydroidContainerGroup {
     fn default() -> Self {
-        let state = GroupState::from(IndicatorGroupKey::sole(
-            IndicatorGroupFamily::WaydroidContainer,
-        ));
+        let state = GroupState::default();
         Self {
             readings: WaydroidReadings {
                 probe: LatestSourceValue::default(),
@@ -211,6 +211,7 @@ impl GroupNode for WaydroidContainerGroup {
 
     fn update(
         &mut self,
+        group_key: &VirtualizationGroupKey,
         message: WaydroidGroupMessage,
         _input: (),
         config: &Config,
@@ -249,6 +250,7 @@ impl GroupNode for WaydroidContainerGroup {
                     &mut self.indicators,
                     KeyedChildEvent { key, event },
                     &self.readings,
+                    group_key,
                     &self.state,
                     config,
                     clock,
@@ -257,7 +259,7 @@ impl GroupNode for WaydroidContainerGroup {
             WaydroidGroupMessage::State(message) => {
                 self.system_bus.adopt(&message);
                 self.readings.container_switch.adopt_buses(&message);
-                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
+                group_state_changed(&mut self.indicators, message, group_key, &mut self.state)
             }
         }
     }

@@ -9,7 +9,7 @@ use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::node_tree::{
     BusLink, CardOffer, DrawPlacement, GroupHeadline, GroupNode, GroupState, IndicatorNode,
     KeyedChildEvent, KeyedGroupMessage, NodeAction, NodeGestures, NodeStateMessage, Presence,
-    panel_node::PanelNode, toasting_indicator,
+    group_state_changed, panel_node::PanelNode, toasting_indicator,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -20,7 +20,7 @@ use sottomano_surfaces::{
     hover_cards::{
         hover_card_body::shown_hover_card::AlertWatch, latest_source_value::LatestSourceValue,
     },
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
+    indicator_group_key::IndicatorGroupFamily,
     indicator_keys::weather_indicators::WeatherIndicatorKey,
     menu_handles::menu_group_keys::AgendaGroupKey,
 };
@@ -133,7 +133,7 @@ impl Display for WeatherGroup {
 
 impl Default for WeatherGroup {
     fn default() -> Self {
-        let state = GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::Weather));
+        let state = GroupState::default();
         Self {
             system_bus: BusLink::Connecting,
             pollen: LatestSourceValue::default(),
@@ -257,6 +257,7 @@ impl GroupNode for WeatherGroup {
 
     fn update(
         &mut self,
+        group_key: &AgendaGroupKey,
         message: WeatherMessage,
         input: AgendaInput<'_>,
         config: &Config,
@@ -276,7 +277,7 @@ impl GroupNode for WeatherGroup {
                     &mut self.indicators,
                     |_key| true,
                     input,
-                    &self.state,
+                    group_key,
                     config,
                     clock,
                 )
@@ -292,6 +293,7 @@ impl GroupNode for WeatherGroup {
                     &mut self.indicators,
                     KeyedChildEvent { key, event },
                     input,
+                    group_key,
                     &self.state,
                     config,
                     clock,
@@ -299,7 +301,7 @@ impl GroupNode for WeatherGroup {
             }
             WeatherMessage::State(message) => {
                 self.system_bus.adopt(&message);
-                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
+                group_state_changed(&mut self.indicators, message, group_key, &mut self.state)
             }
         }
     }

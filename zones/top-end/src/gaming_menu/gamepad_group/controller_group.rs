@@ -14,7 +14,7 @@ use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::node_tree::{
     CardOffer, ChildEvent, DrawPlacement, GroupHeadline, GroupNode, GroupState, HeadlineValue,
     IndicatorNode, KeyedChildEvent, KeyedGroupMessage, NodeAction, NodeGestures, NodeStateMessage,
-    panel_node::PanelNode,
+    group_state_changed, indicator_state_changed, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -22,7 +22,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
+    indicator_group_key::NodeName,
     indicator_keys::controller_indicators::ControllerIndicatorKey,
     menu_handles::menu_group_keys::GamingGroupKey,
 };
@@ -138,10 +138,7 @@ impl ControllerGroup {
 
     #[must_use]
     pub fn new(custody_key: String, name: NodeName, family: impl ControllerFamily) -> Self {
-        let state = GroupState::from(IndicatorGroupKey::durable(
-            IndicatorGroupFamily::Gamepad,
-            custody_key.clone(),
-        ));
+        let state = GroupState::default();
         Self {
             custody_key,
             name,
@@ -201,6 +198,7 @@ impl GroupNode for ControllerGroup {
 
     fn update(
         &mut self,
+        group_key: &GamingGroupKey,
         message: ControllerMessage,
         _input: GamingInput<'_>,
         _config: &Config,
@@ -210,13 +208,15 @@ impl GroupNode for ControllerGroup {
             ControllerMessage::Indicator(KeyedChildEvent {
                 key,
                 event: ChildEvent::State(message),
-            }) => Self::indicator_state_changed(&mut self.indicators, key, message, &self.state),
+            }) => {
+                indicator_state_changed(&mut self.indicators, key, message, group_key, &self.state)
+            }
             ControllerMessage::Indicator(KeyedChildEvent {
                 event: ChildEvent::Node(_),
                 ..
             }) => unreachable!("the menu handles presses on a controller"),
             ControllerMessage::State(message) => {
-                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
+                group_state_changed(&mut self.indicators, message, group_key, &mut self.state)
             }
         }
     }
@@ -231,6 +231,7 @@ impl GroupNode for ControllerGroup {
 
     fn parent_reading_changed(
         &mut self,
+        _group_key: &GamingGroupKey,
         input: GamingInput<'_>,
         _config: &Config,
         _clock: Clock,

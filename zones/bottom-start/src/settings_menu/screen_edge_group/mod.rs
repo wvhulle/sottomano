@@ -12,7 +12,7 @@ use sottomano_panel_nodes::{
         node_tree::{
             ChildEvent, DrawPlacement, GroupHeadline, GroupNode, GroupState, HeadlineValue,
             IndicatorNode, KeyedChildEvent, KeyedGroupMessage, Liveness, NodeAction, NodeGestures,
-            NodeStateMessage, panel_node::PanelNode,
+            NodeStateMessage, group_state_changed, indicator_state_changed, panel_node::PanelNode,
         },
         toggle_control::SwitchPresses,
     },
@@ -33,7 +33,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
+    indicator_group_key::IndicatorGroupFamily,
     indicator_keys::screen_edge_indicators::{EdgeLayerSetting, ScreenEdgeIndicatorKey},
     menu_handles::menu_group_keys::SettingsGroupKey,
 };
@@ -79,7 +79,7 @@ pub struct ScreenEdgeGroup {
 
 impl Default for ScreenEdgeGroup {
     fn default() -> Self {
-        let state = GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::ScreenEdge));
+        let state = GroupState::default();
         let mut indicators = {
             let indicators: [(
                 ScreenEdgeIndicatorKey,
@@ -260,6 +260,7 @@ impl GroupNode for ScreenEdgeGroup {
 
     fn update(
         &mut self,
+        group_key: &SettingsGroupKey,
         message: ScreenEdgeMessage,
         _input: SettingsInput<'_>,
         _config: &Config,
@@ -269,9 +270,11 @@ impl GroupNode for ScreenEdgeGroup {
             ScreenEdgeMessage::Indicator(KeyedChildEvent {
                 key,
                 event: ChildEvent::State(message),
-            }) => Self::indicator_state_changed(&mut self.indicators, key, message, &self.state),
+            }) => {
+                indicator_state_changed(&mut self.indicators, key, message, group_key, &self.state)
+            }
             ScreenEdgeMessage::State(message) => {
-                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
+                group_state_changed(&mut self.indicators, message, group_key, &mut self.state)
             }
             _ => NodeAction::None,
         }

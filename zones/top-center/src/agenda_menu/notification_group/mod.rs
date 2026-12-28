@@ -11,7 +11,7 @@ use sottomano_panel_nodes::{
     group_indicators::node_tree::{
         CardOffer, ChildEvent, DrawPlacement, GroupHeadline, GroupNode, GroupState, IndicatorNode,
         KeyedChildEvent, KeyedGroupMessage, NodeAction, NodeGestures, NodeStateMessage,
-        panel_node::PanelNode,
+        group_state_changed, indicator_state_changed, panel_node::PanelNode,
     },
     menu_update::ShellRequest,
 };
@@ -21,7 +21,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
+    indicator_group_key::IndicatorGroupFamily,
     indicator_keys::notification_indicators::NotificationIndicatorKey,
     menu_handles::menu_group_keys::AgendaGroupKey,
     notification_toasts::toast_messages::{NotificationMessage, ToastPreferenceMessage},
@@ -110,7 +110,7 @@ impl Display for NotificationGroup {
 
 impl Default for NotificationGroup {
     fn default() -> Self {
-        let state = GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::Notification));
+        let state = GroupState::default();
         Self {
             indicators: {
                 let indicators: [(
@@ -202,6 +202,7 @@ impl GroupNode for NotificationGroup {
 
     fn update(
         &mut self,
+        group_key: &AgendaGroupKey,
         message: NotificationGroupMessage,
         _input: AgendaInput<'_>,
         _config: &Config,
@@ -217,12 +218,16 @@ impl GroupNode for NotificationGroup {
                         ToastPreferenceMessage::ToggleAlertSound,
                     )))
                 }
-                ChildEvent::State(message) => {
-                    Self::indicator_state_changed(&mut self.indicators, key, message, &self.state)
-                }
+                ChildEvent::State(message) => indicator_state_changed(
+                    &mut self.indicators,
+                    key,
+                    message,
+                    group_key,
+                    &self.state,
+                ),
             },
             NotificationGroupMessage::State(message) => {
-                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
+                group_state_changed(&mut self.indicators, message, group_key, &mut self.state)
             }
         }
     }

@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    GroupNode, KeyedGroupMessage, ListedIndicator, replace_indicators,
+    GroupNode, KeyedGroupMessage, ListedIndicator, group_state_changed, replace_indicators,
 };
 use sottomano_surfaces::menu_handles::menu_group_keys::VirtualizationGroupKey;
 
@@ -23,7 +23,7 @@ use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::latest_source_value::LatestSourceValue,
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
+    indicator_group_key::IndicatorGroupFamily,
     indicator_keys::guest_indicators::GuestName,
     shell_theme::{
         engaged_looks::status_glyph,
@@ -84,7 +84,7 @@ impl Default for MicrovmGuestsGroup {
             readings: MicrovmReadings::default(),
             system_bus: BusLink::Connecting,
             indicators: BTreeMap::new(),
-            state: GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::MicrovmGuests)),
+            state: GroupState::default(),
         }
     }
 }
@@ -246,6 +246,7 @@ impl GroupNode for MicrovmGuestsGroup {
 
     fn update(
         &mut self,
+        group_key: &VirtualizationGroupKey,
         message: MicrovmGuestsMessage,
         _input: (),
         config: &Config,
@@ -291,6 +292,7 @@ impl GroupNode for MicrovmGuestsGroup {
                     &mut self.indicators,
                     KeyedChildEvent { key, event },
                     &self.readings,
+                    group_key,
                     &self.state,
                     config,
                     clock,
@@ -299,7 +301,7 @@ impl GroupNode for MicrovmGuestsGroup {
             MicrovmGuestsMessage::State(message) => {
                 self.system_bus.adopt(&message);
                 self.readings.switches.adopt_buses(&message);
-                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
+                group_state_changed(&mut self.indicators, message, group_key, &mut self.state)
             }
         }
     }

@@ -7,7 +7,8 @@ use sottomano_system_readings::desktop_notifications::{
 
 use crate::{
     background_runtime::layer_surfaces::ActivationTokenOutcome,
-    hover_cards::{IndicatorKey, PointerPresence},
+    hover_cards::PointerPresence,
+    node_paths::IndicatorPath,
     notification_toasts::{
         toast_identity::ToastId,
         toast_preferences::{AlertSound, QuietPhase, ToastArrangement},
@@ -70,8 +71,8 @@ pub enum ToastLifecycleMessage {
         pointer_presence: PointerPresence,
     },
     Dismiss(ToastId),
-    MuteIndicator(IndicatorKey),
-    TogglePanelPin(IndicatorKey),
+    MuteIndicator(IndicatorPath),
+    TogglePanelPin(IndicatorPath),
     Reply {
         id: ToastId,
         message: ReplyMessage,

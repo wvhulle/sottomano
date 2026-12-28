@@ -1,6 +1,9 @@
 use corredo::popovers::MenuRowLayout;
 use iced::{Alignment, Element, Subscription, widget::Row};
-use sottomano_surfaces::{background_runtime::clock::Clock, menu_handles::node_key::NodeKey};
+use sottomano_surfaces::{
+    background_runtime::clock::Clock, menu_handles::node_key::NodeKey,
+    node_paths::group_paths::GroupPath,
+};
 use sottomano_toml_config::Config;
 
 use super::{
@@ -9,7 +12,9 @@ use super::{
 };
 use crate::group_menus::group_menu_view::MenuHandleLook;
 
-pub trait MenuNode: PanelNode<Child: MenuGroup<Self>> + Sized + 'static {
+pub trait MenuNode:
+    PanelNode<ChildKey: TryFrom<GroupPath>, Child: MenuGroup<Self>> + Sized + 'static
+{
     type Zone: PanelNode;
 
     #[must_use]
@@ -111,7 +116,7 @@ where
 {
     fn listed_groups(&self) -> Vec<ListedGroup> {
         self.child_keys()
-            .map(|key| self[key].listed())
+            .map(|key| self[key.clone()].listed(key))
             .chain(Menu::discovered_groups())
             .collect()
     }

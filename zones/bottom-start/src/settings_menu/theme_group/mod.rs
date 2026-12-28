@@ -12,7 +12,7 @@ use sottomano_panel_nodes::{
         node_tree::{
             ChildEvent, DrawPlacement, GroupHeadline, GroupNode, GroupState, HeadlineValue,
             IndicatorNode, KeyedChildEvent, KeyedGroupMessage, NodeAction, NodeGestures,
-            NodeStateMessage, panel_node::PanelNode,
+            NodeStateMessage, group_state_changed, indicator_state_changed, panel_node::PanelNode,
         },
     },
     menu_update::ShellRequest,
@@ -28,7 +28,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
+    indicator_group_key::IndicatorGroupFamily,
     menu_handles::menu_group_keys::SettingsGroupKey,
 };
 use sottomano_system_readings::screen_brightness_color::solar_switch_schedule::ColorMode;
@@ -61,7 +61,7 @@ pub struct ThemeGroup {
 
 impl Default for ThemeGroup {
     fn default() -> Self {
-        let state = GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::Theme));
+        let state = GroupState::default();
         let indicators = SHELL_THEMES
             .into_iter()
             .map(|theme| {
@@ -154,6 +154,7 @@ impl GroupNode for ThemeGroup {
 
     fn update(
         &mut self,
+        group_key: &SettingsGroupKey,
         message: ThemeGroupMessage,
         _input: SettingsInput<'_>,
         _config: &Config,
@@ -168,12 +169,16 @@ impl GroupNode for ThemeGroup {
                 ChildEvent::Node(ThemePressed) => {
                     NodeAction::Shell(ShellRequest::ChooseShellTheme(key))
                 }
-                ChildEvent::State(message) => {
-                    Self::indicator_state_changed(&mut self.indicators, key, message, &self.state)
-                }
+                ChildEvent::State(message) => indicator_state_changed(
+                    &mut self.indicators,
+                    key,
+                    message,
+                    group_key,
+                    &self.state,
+                ),
             },
             ThemeGroupMessage::State(message) => {
-                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
+                group_state_changed(&mut self.indicators, message, group_key, &mut self.state)
             }
         }
     }

@@ -1,9 +1,9 @@
 use corredo::popovers::MenuItem;
 use iced::Element;
-use sottomano_surfaces::{indicator_group_key::IndicatorGroupKey, menu_handles::node_key::NodeKey};
+use sottomano_surfaces::{menu_handles::node_key::NodeKey, node_paths::group_paths::GroupPath};
 
 pub struct CascadeGroup<'node, Message> {
-    pub key: IndicatorGroupKey,
+    pub path: GroupPath,
     pub group_row: Element<'node, Message>,
     pub rows: Vec<MenuItem<'node, Message>>,
 }
@@ -11,17 +11,17 @@ pub struct CascadeGroup<'node, Message> {
 impl<'node, Message: 'node> CascadeGroup<'node, Message> {
     #[must_use]
     pub fn with_rows_when_open(
-        key: IndicatorGroupKey,
+        path: GroupPath,
         group_row: Element<'node, Message>,
         open_submenus: &[NodeKey],
         rows: impl FnOnce() -> Vec<MenuItem<'node, Message>>,
     ) -> Self {
-        let opened = open_submenus
-            .iter()
-            .any(|open_node| matches!(open_node, NodeKey::Group(open_group) if *open_group == key));
+        let opened = open_submenus.iter().any(
+            |open_node| matches!(open_node, NodeKey::Group(open_group) if *open_group == path),
+        );
         let rows = if opened { rows() } else { Vec::new() };
         Self {
-            key,
+            path,
             group_row,
             rows,
         }
@@ -33,7 +33,7 @@ impl<'node, Message: 'node> CascadeGroup<'node, Message> {
         lift: impl Fn(Message) -> Lifted + Clone + 'node,
     ) -> CascadeGroup<'node, Lifted> {
         CascadeGroup {
-            key: self.key,
+            path: self.path,
             group_row: self.group_row.map(lift.clone()),
             rows: self
                 .rows

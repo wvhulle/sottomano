@@ -7,8 +7,10 @@ use std::{
 use corredo::popovers::MenuRowLayout;
 use iced::{Element, Subscription};
 use sottomano_surfaces::{
-    background_runtime::clock::Clock, indicator_group_key::IndicatorGroupInstance,
+    background_runtime::clock::Clock,
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupInstance},
     menu_handles::node_key::NodeKey,
+    node_paths::{IndicatorPath, PlacedChild, group_paths::GroupPath},
 };
 use sottomano_toml_config::Config;
 
@@ -19,7 +21,7 @@ use super::{
 };
 
 pub trait MenuGroup<Menu: PanelNode>: Display {
-    fn listed(&self) -> ListedGroup;
+    fn listed(&self, key: Menu::ChildKey) -> ListedGroup;
 
     fn presence(&self, input: Menu::ChildInput<'_>) -> Presence;
 
@@ -104,16 +106,17 @@ where
     Menu::Message: From<KeyedGroupMessage<Menu::ChildKey, Group::Message>>,
     Group: GroupNode<Parent = Menu>,
     Group::Message: TryFrom<Menu::Message>,
+    GroupPath: From<Menu::ChildKey>,
+    IndicatorPath: From<PlacedChild<Menu::ChildKey, Group::ChildKey>>,
 {
-    fn listed(&self) -> ListedGroup {
-        let group_key = &self.group_state().key;
+    fn listed(&self, key: Menu::ChildKey) -> ListedGroup {
+        let group_path = GroupPath::from(key);
+        let family = IndicatorGroupFamily::from(&group_path);
         ListedGroup {
-            family: group_key.family,
-            title: match group_key.instance {
-                IndicatorGroupInstance::Sole => group_key.family.title().to_owned(),
-                IndicatorGroupInstance::Durable(_) | IndicatorGroupInstance::Session { .. } => {
-                    self.to_string()
-                }
+            family,
+            title: match IndicatorGroupInstance::from(&group_path) {
+                IndicatorGroupInstance::Sole => family.title().to_owned(),
+                IndicatorGroupInstance::Durable(_) => self.to_string(),
             },
             indicators: self
                 .child_keys()
@@ -140,6 +143,7 @@ where
         self.group_view(
             headline,
             child_input,
+            &key,
             self.group_state(),
             config,
             clock,
@@ -164,6 +168,7 @@ where
             headline,
             self.row_keys(input),
             child_input,
+            &key,
             group_state,
             config,
             clock,
@@ -180,15 +185,11 @@ where
         config: &'node Config,
         clock: Clock,
     ) -> CardOffer {
-        let group_key = &self.group_state().key;
         match card_target {
-            NodeTarget::Group(target_key) if target_key == group_key => {
-                self.headline_card(input, config, clock)
+            NodeTarget::Group(_) => self.headline_card(input, config, clock),
+            NodeTarget::Row(indicator_path) => {
+                self.indicator_card(indicator_path, self.child_input(input), config, clock)
             }
-            NodeTarget::Row(indicator_key) if indicator_key.group == *group_key => {
-                self.indicator_card(indicator_key, self.child_input(input), config, clock)
-            }
-            NodeTarget::Group(_) | NodeTarget::Row(_) => CardOffer::NoCard,
         }
     }
 
@@ -203,7 +204,7 @@ where
         let Ok(message) = Group::Message::try_from(message) else {
             return NodeAction::None;
         };
-        GroupNode::update(self, message, input, config, clock)
+        GroupNode::update(self, &key, message, input, config, clock)
             .map(keyed::<Menu, Group::Message>(key))
     }
 
@@ -215,12 +216,15 @@ where
         config: &Config,
         clock: Clock,
     ) -> NodeAction<Menu::Message> {
-        GroupNode::update(self, Group::Message::from(message), input, config, clock).map(keyed::<
-            Menu,
-            Group::Message,
-        >(
-            key
-        ))
+        GroupNode::update(
+            self,
+            &key,
+            Group::Message::from(message),
+            input,
+            config,
+            clock,
+        )
+        .map(keyed::<Menu, Group::Message>(key))
     }
 
     fn menu_reading_changed(
@@ -230,7 +234,7 @@ where
         config: &Config,
         clock: Clock,
     ) -> NodeAction<Menu::Message> {
-        self.parent_reading_changed(input, config, clock)
+        self.parent_reading_changed(&key, input, config, clock)
             .map(keyed::<Menu, Group::Message>(key))
     }
 
@@ -311,4 +315,28 @@ pub fn change_groups<Menu: PanelNode>(
         .iter_mut()
         .map(|(key, group)| change(key.clone(), group.as_mut()))
         .collect()
+}
+
+pub fn share_state_change<Menu>(
+    groups: &mut BTreeMap<Menu::ChildKey, Box<dyn MenuGroup<Menu>>>,
+    message: &NodeStateMessage,
+    input: Menu::ChildInput<'_>,
+    config: &Config,
+    clock: Clock,
+) -> NodeAction<Menu::Message>
+where
+    Menu: PanelNode<ChildKey: TryFrom<GroupPath>>,
+{
+    let NodeStateMessage::Addressed(target, _) = message else {
+        return change_groups(groups, |key, group| {
+            group.state_changed(key, message.clone(), input, config, clock)
+        });
+    };
+    let Ok(group_key) = Menu::ChildKey::try_from(target.into()) else {
+        return NodeAction::None;
+    };
+    match groups.get_mut(&group_key) {
+        Some(group) => group.state_changed(group_key, message.clone(), input, config, clock),
+        None => NodeAction::None,
+    }
 }

@@ -12,10 +12,9 @@ use sottomano_panel_menus::{
 };
 use sottomano_panel_nodes::group_indicators::node_tree::{ChildEvent, KeyedChildEvent};
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupInstance, IndicatorGroupKey},
+    background_runtime::clock::Clock, indicator_group_key::IndicatorGroupFamily,
+    menu_handles::menu_group_keys::GamingGroupKey, node_paths::group_paths::GroupPath,
 };
-use sottomano_system_readings::steam_client_files::steam_log_lines::SteamAppId;
 use sottomano_top_start_zone::{
     TopStartMessage,
     network_menu::{
@@ -134,20 +133,16 @@ pub fn press_replies(
 }
 
 #[must_use]
-pub fn hover_fetch_replies(hovered_group: &IndicatorGroupKey) -> Vec<ShowcaseMessage> {
-    let replies = match hovered_group.family {
+pub fn hover_fetch_replies(hovered_group: &GroupPath) -> Vec<ShowcaseMessage> {
+    let replies = match IndicatorGroupFamily::from(hovered_group) {
         IndicatorGroupFamily::Compute => compute::on_hover(),
         IndicatorGroupFamily::MemoryBoard => memory_board::on_hover(),
         IndicatorGroupFamily::VoiceDictation => voice_dictation::on_hover(),
         IndicatorGroupFamily::Tailnet => tailnet::on_hover(),
         IndicatorGroupFamily::VpnTunnels => vpn_tunnels::on_hover(),
-        IndicatorGroupFamily::SteamGame => match &hovered_group.instance {
-            IndicatorGroupInstance::Durable(app_number) => steam_client::on_hover(SteamAppId {
-                number: app_number
-                    .parse()
-                    .expect("Steam game groups are keyed by their app number"),
-            }),
-            IndicatorGroupInstance::Sole | IndicatorGroupInstance::Session { .. } => Vec::new(),
+        IndicatorGroupFamily::SteamGame => match hovered_group {
+            GroupPath::Gaming(GamingGroupKey::SteamGame(game)) => steam_client::on_hover(*game),
+            _ => Vec::new(),
         },
         IndicatorGroupFamily::LoginSession => login_session::on_hover(),
         _ => Vec::new(),

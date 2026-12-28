@@ -8,7 +8,7 @@ use sottomano_panel_nodes::{
 };
 use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
+    indicator_group_key::IndicatorGroupFamily,
     menu_handles::menu_group_keys::StorageGroupKey,
     notification_toasts::membership_changes::{MemberBaseline, membership_changes},
 };
@@ -22,13 +22,6 @@ mod device_access;
 pub(crate) mod portable_device_card;
 mod storage_space;
 
-fn device_group_identity(device: &PortableMediaDevice) -> IndicatorGroupKey {
-    IndicatorGroupKey::durable(
-        IndicatorGroupFamily::PortableDevice,
-        device.instance_key.clone(),
-    )
-}
-
 fn device_notice(
     device: &PortableMediaDevice,
     summary_text: &'static str,
@@ -39,7 +32,9 @@ fn device_notice(
         Phosphor::DeviceTablet(Weight::Regular).into(),
         summary_text,
         category,
-        GroupMenuMessage::expand_group(device_group_identity(device)),
+        GroupMenuMessage::expand_group(
+            StorageGroupKey::PortableDevice(device.instance_key.clone()).into(),
+        ),
     )
     .with_body(html! { (device.name) })
 }
@@ -73,10 +68,7 @@ impl StorageMenu {
             (
                 StorageGroupKey::PortableDevice(device.instance_key.clone()),
                 move || -> Box<dyn MenuGroup<StorageMenu>> {
-                    Box::new(PortableDeviceCard::new(
-                        device.clone(),
-                        device_group_identity(device),
-                    ))
+                    Box::new(PortableDeviceCard::new(device.clone()))
                 },
             )
         });

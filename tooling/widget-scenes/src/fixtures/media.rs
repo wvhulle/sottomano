@@ -5,6 +5,7 @@ use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
 use sottomano_panel_nodes::group_menus::group_menu_state::GroupMenuTopic;
 use sottomano_surfaces::{
     background_runtime::clock::Clock, indicator_group_key::IndicatorGroupFamily,
+    menu_handles::menu_group_keys::PlayerKey,
 };
 use sottomano_system_readings::{
     media_playback_audio::{
@@ -50,7 +51,10 @@ pub fn seed(clock: Clock) -> MenuSeed {
         .map(|media| MediaMenuMessage::PlayerSampled(media.bus.clone(), Box::new(Ok(media))));
     let lyrics = now_playing(clock).lyrics_query().map(|query| {
         MediaMenuMessage::Player(
-            SPOTIFY_BUS.to_owned(),
+            PlayerKey {
+                bus: SPOTIFY_BUS.to_owned(),
+                player_name: now_playing(clock).identity,
+            },
             PlayerMessage::Lyrics(query, Box::new(Ok(low_tide_lyrics()))),
         )
     });

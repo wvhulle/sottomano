@@ -9,7 +9,8 @@ use corredo::theming::text_color;
 use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::node_tree::{
     CardOffer, DrawPlacement, GroupHeadline, GroupNode, GroupState, IndicatorNode, KeyedChildEvent,
-    ListedIndicator, Liveness, NodeAction, NodeGestures, panel_node::PanelNode, toasting_indicator,
+    ListedIndicator, Liveness, NodeAction, NodeGestures, group_state_changed,
+    panel_node::PanelNode, toasting_indicator,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -20,8 +21,9 @@ use sottomano_surfaces::{
     hover_cards::{
         hover_card_body::shown_hover_card::AlertWatch, latest_source_value::LatestSourceValue,
     },
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
+    indicator_group_key::IndicatorGroupFamily,
     indicator_keys::memory_indicators::MemoryIndicatorKey,
+    menu_handles::menu_group_keys::HardwareGroupKey,
 };
 use sottomano_system_readings::{
     cpu_memory_compute::memory_module_temperatures::MemoryModuleTemperaturesSource,
@@ -63,7 +65,7 @@ pub struct MemoryInput<'group> {
 
 impl Default for MemoryBoardGroup {
     fn default() -> Self {
-        let state = GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::MemoryBoard));
+        let state = GroupState::default();
         let indicators = {
             let indicators: [(MemoryIndicatorKey, Box<dyn IndicatorNode<MemoryBoardGroup>>); 4] = [
                 (
@@ -176,6 +178,7 @@ impl GroupNode for MemoryBoardGroup {
 
     fn update(
         &mut self,
+        group_key: &HardwareGroupKey,
         message: MemoryBoardMessage,
         input: HardwareInput<'_>,
         config: &Config,
@@ -197,19 +200,21 @@ impl GroupNode for MemoryBoardGroup {
                     &mut self.indicators,
                     KeyedChildEvent { key, event },
                     input,
+                    group_key,
                     &self.state,
                     config,
                     clock,
                 )
             }
             MemoryBoardMessage::State(message) => {
-                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
+                group_state_changed(&mut self.indicators, message, group_key, &mut self.state)
             }
         }
     }
 
     fn parent_reading_changed(
         &mut self,
+        _group_key: &HardwareGroupKey,
         input: HardwareInput<'_>,
         _config: &Config,
         _clock: Clock,

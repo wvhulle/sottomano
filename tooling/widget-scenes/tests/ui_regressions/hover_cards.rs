@@ -3,16 +3,22 @@ use sottomano_panel_nodes::group_menus::group_menu_state::{
 };
 use sottomano_surfaces::{
     hover_cards::HoverTarget,
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
     indicator_keys::{
         protection_indicators::ProtectionIndicatorKey, weather_indicators::WeatherIndicatorKey,
     },
-    menu_handles::node_key::NodeKey,
+    menu_handles::{
+        menu_group_keys::{HardwareGroupKey, SessionGroupKey},
+        node_key::NodeKey,
+    },
+    node_paths::{
+        IndicatorPath, agenda_paths::AgendaIndicatorPath, group_paths::GroupPath,
+        services_paths::ServicesIndicatorPath,
+    },
 };
 use sottomano_system_readings::screen_brightness_color::solar_switch_schedule::ColorMode;
 use sottomano_widget_scenes::{
     scenes::{Scene, indicator_group_scenes, menu_tour_scenes},
-    script_steps::{Step, sole_indicator_key},
+    script_steps::Step,
     scripted_session::ScriptedSession,
     showcase_program::booting_clock,
 };
@@ -32,10 +38,9 @@ fn weather_forecast_card_shows_on_hover() {
     ))));
     session.perform(&Step::PressText("Weather"));
     session.perform(&Step::HoverRow(|| {
-        sole_indicator_key(
-            IndicatorGroupFamily::Weather,
+        IndicatorPath::Agenda(AgendaIndicatorPath::Weather(
             WeatherIndicatorKey::OutsideTemperature,
-        )
+        ))
     }));
     assert_matches_snapshot(&mut session, "hover_cards/weather_forecast");
 }
@@ -48,7 +53,7 @@ fn top_panel_card_ends_in_its_title() {
         "Compute",
         &PanelPin {
             menu: GroupMenuTopic::Hardware,
-            entry: GroupMenuPin::Group(IndicatorGroupKey::sole(IndicatorGroupFamily::Compute)),
+            entry: GroupMenuPin::Group(GroupPath::Hardware(HardwareGroupKey::Compute)),
             duration: PanelPinDuration::Permanent,
         },
         "hover_cards/pinned_on_top_panel",
@@ -63,7 +68,7 @@ fn bottom_panel_card_starts_with_its_title() {
         "Login session",
         &PanelPin {
             menu: GroupMenuTopic::Session,
-            entry: GroupMenuPin::Group(IndicatorGroupKey::sole(IndicatorGroupFamily::LoginSession)),
+            entry: GroupMenuPin::Group(GroupPath::Session(SessionGroupKey::LoginSession)),
             duration: PanelPinDuration::Permanent,
         },
         "hover_cards/pinned_on_bottom_panel",
@@ -100,10 +105,9 @@ fn malware_protection_card_names_the_latest_detection() {
     ))));
     session.perform(&Step::PressText("Malware protection"));
     session.perform(&Step::HoverRow(|| {
-        sole_indicator_key(
-            IndicatorGroupFamily::ClamavProtection,
+        IndicatorPath::Services(ServicesIndicatorPath::ClamavProtection(
             ProtectionIndicatorKey::UnresolvedDetections,
-        )
+        ))
     }));
     assert_matches_snapshot(&mut session, "hover_cards/malware_protection_detection");
 }
@@ -121,10 +125,9 @@ fn malware_protection_card_shows_when_reductions_end() {
     ))));
     session.perform(&Step::PressText("Malware protection"));
     session.perform(&Step::HoverRow(|| {
-        sole_indicator_key(
-            IndicatorGroupFamily::ClamavProtection,
+        IndicatorPath::Services(ServicesIndicatorPath::ClamavProtection(
             ProtectionIndicatorKey::ProtectionState,
-        )
+        ))
     }));
     assert_matches_snapshot(&mut session, "hover_cards/malware_protection_reductions");
 }
@@ -142,10 +145,9 @@ fn clear_malware_protection_card_reports_nothing_detected() {
     ))));
     session.perform(&Step::PressText("Malware protection"));
     session.perform(&Step::HoverRow(|| {
-        sole_indicator_key(
-            IndicatorGroupFamily::ClamavProtection,
+        IndicatorPath::Services(ServicesIndicatorPath::ClamavProtection(
             ProtectionIndicatorKey::SignatureFreshness,
-        )
+        ))
     }));
     assert_matches_snapshot(&mut session, "hover_cards/malware_protection_clear");
 }

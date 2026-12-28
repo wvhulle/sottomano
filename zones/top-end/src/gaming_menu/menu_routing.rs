@@ -5,7 +5,7 @@ use iced::Subscription;
 use sottomano_panel_nodes::{
     group_indicators::node_tree::{
         ChildEvent, GroupNode, KeyedChildEvent, ListedGroup, MenuNode, NodeAction,
-        NodeStateMessage, change_groups, panel_node::PanelNode, renew_groups,
+        NodeStateMessage, panel_node::PanelNode, renew_groups, share_state_change,
     },
     group_menus::group_menu_view::MenuHandleLook,
 };
@@ -330,9 +330,7 @@ impl GamingMenu {
                     readings: &self.readings,
                     icon_catalog,
                 };
-                change_groups(&mut self.groups, |key, group| {
-                    group.state_changed(key, shared.clone(), input, config, clock)
-                })
+                share_state_change(&mut self.groups, &shared, input, config, clock)
             }
             GamingMenuMessage::Controller(..)
             | GamingMenuMessage::ControllerDiscovery(_)

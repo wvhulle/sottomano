@@ -1,5 +1,5 @@
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    MenuNode, NodeAction, NodeStateMessage, change_groups,
+    MenuNode, NodeAction, NodeStateMessage, share_state_change,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock, menu_handles::menu_group_keys::VirtualizationGroupKey,
@@ -82,9 +82,7 @@ impl MenuNode for VirtualizationMenu {
                 VirtualizationGroupKey::CgroupMemoryLimits
             }
             VirtualizationMenuMessage::Shared(shared) => {
-                return change_groups(&mut self.groups, |key, group| {
-                    group.state_changed(key, shared.clone(), (), config, clock)
-                });
+                return share_state_change(&mut self.groups, shared, (), config, clock);
             }
         };
         match self.groups.get_mut(&group_key) {

@@ -1,5 +1,5 @@
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    GroupNode, KeyedGroupMessage, ListedIndicator,
+    GroupNode, KeyedGroupMessage, ListedIndicator, group_state_changed, indicator_state_changed,
 };
 use sottomano_surfaces::menu_handles::menu_group_keys::GamingGroupKey;
 
@@ -30,7 +30,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::latest_source_value::LatestSourceValue,
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
+    indicator_group_key::IndicatorGroupFamily,
     indicator_keys::steam_library_indicators::{SteamAppKey, SteamDownloadIndicatorKey},
 };
 use sottomano_system_commands::steam_client_pages::SteamClientPage;
@@ -137,9 +137,7 @@ impl Display for SteamDownloadsGroup {
 
 impl Default for SteamDownloadsGroup {
     fn default() -> Self {
-        let state = GroupState::from(IndicatorGroupKey::sole(
-            IndicatorGroupFamily::SteamDownloads,
-        ));
+        let state = GroupState::default();
         Self {
             indicators: {
                 let indicators: [(
@@ -265,6 +263,7 @@ impl GroupNode for SteamDownloadsGroup {
 
     fn update(
         &mut self,
+        group_key: &GamingGroupKey,
         message: SteamDownloadsMessage,
         _input: GamingInput<'_>,
         _config: &Config,
@@ -279,9 +278,11 @@ impl GroupNode for SteamDownloadsGroup {
             SteamDownloadsMessage::Indicator(KeyedChildEvent {
                 key,
                 event: ChildEvent::State(message),
-            }) => Self::indicator_state_changed(&mut self.indicators, key, message, &self.state),
+            }) => {
+                indicator_state_changed(&mut self.indicators, key, message, group_key, &self.state)
+            }
             SteamDownloadsMessage::State(message) => {
-                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
+                group_state_changed(&mut self.indicators, message, group_key, &mut self.state)
             }
         }
     }
@@ -296,6 +297,7 @@ impl GroupNode for SteamDownloadsGroup {
 
     fn parent_reading_changed(
         &mut self,
+        _group_key: &GamingGroupKey,
         input: GamingInput<'_>,
         _config: &Config,
         _clock: Clock,

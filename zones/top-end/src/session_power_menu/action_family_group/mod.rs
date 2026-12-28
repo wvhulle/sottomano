@@ -11,7 +11,8 @@ use sottomano_panel_nodes::{
     group_indicators::node_tree::{
         ChildEvent, DrawPlacement, GroupHeadline, GroupNode, GroupState, HeadlineValue,
         IndicatorNode, KeyedChildEvent, KeyedGroupMessage, NodeAction, NodeGestures,
-        NodeStateMessage, Presence, panel_node::PanelNode,
+        NodeStateMessage, Presence, group_state_changed, indicator_state_changed,
+        panel_node::PanelNode,
     },
     idle_chain::relative_idle_chain::{ResolvedIdleChain, ScheduledAfterIdle},
     menu_update::ShellRequest,
@@ -22,7 +23,6 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
     localized_text::localized_durations::duration_text,
     shell_theme::themed_text::panel_text,
 };
@@ -143,10 +143,7 @@ impl Display for ActionFamilyGroup {
 
 impl From<ActionFamily> for ActionFamilyGroup {
     fn from(family: ActionFamily) -> Self {
-        let state = GroupState::from(IndicatorGroupKey::durable(
-            IndicatorGroupFamily::SessionPower,
-            family.title(),
-        ));
+        let state = GroupState::default();
         Self {
             family,
             indicators: family
@@ -235,6 +232,7 @@ impl GroupNode for ActionFamilyGroup {
 
     fn update(
         &mut self,
+        group_key: &ActionFamily,
         message: ActionFamilyMessage,
         _input: PowerMenuReadings<'_>,
         _config: &Config,
@@ -252,15 +250,16 @@ impl GroupNode for ActionFamilyGroup {
                     NodeAction::Shell(ShellRequest::DismissMenu),
                 ]),
                 ChildEvent::Node(SessionActionMessage::Settled) => action.into(),
-                ChildEvent::State(message) => Self::indicator_state_changed(
+                ChildEvent::State(message) => indicator_state_changed(
                     &mut self.indicators,
                     action,
                     message,
+                    group_key,
                     &self.state,
                 ),
             },
             ActionFamilyMessage::State(message) => {
-                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
+                group_state_changed(&mut self.indicators, message, group_key, &mut self.state)
             }
         }
     }

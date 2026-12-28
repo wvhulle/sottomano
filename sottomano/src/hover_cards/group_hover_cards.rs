@@ -8,6 +8,7 @@ use sottomano_surfaces::{
         hover_card_body::shown_hover_card::{HoverCard, ShownHoverCard},
     },
     menu_handles::node_key::NodeKey,
+    node_paths::group_paths::GroupPath,
     window_list::workspace_window_rows::browser_page_sections,
     workspace_switcher::{workspace_hover_card, workspace_order_press_actions},
 };
@@ -32,7 +33,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
         };
         Some(row_card.shown_for(
             target,
-            card_target.group_key(),
+            &GroupPath::from(&card_target),
             match &card_target {
                 NodeTarget::Row(indicator_key) => {
                     self.panel_alerts.row_lines.row_lines(indicator_key)

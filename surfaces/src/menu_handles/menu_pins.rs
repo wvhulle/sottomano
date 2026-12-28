@@ -1,10 +1,10 @@
 use super::group_menu_topic::GroupMenuTopic;
-use crate::{hover_cards::IndicatorKey, indicator_group_key::IndicatorGroupKey};
+use crate::node_paths::{IndicatorPath, group_paths::GroupPath};
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum GroupMenuPin {
-    Group(IndicatorGroupKey),
-    Item(IndicatorKey),
+    Group(GroupPath),
+    Item(IndicatorPath),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

@@ -9,13 +9,13 @@ use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::node_tree::{
     DrawPlacement, GroupHeadline, GroupNode, GroupState, HeadlineValue, IndicatorNode,
     KeyedChildEvent, KeyedGroupMessage, ListedIndicator, Liveness, NodeAction, NodeGestures,
-    NodeStateMessage, panel_node::PanelNode, replace_indicators,
+    NodeStateMessage, group_state_changed, panel_node::PanelNode, replace_indicators,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
     glyph_icons::{icon_glyph::IconGlyph, simple_icons::SimpleIcon},
     hover_cards::latest_source_value::LatestSourceValue,
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
+    indicator_group_key::IndicatorGroupFamily,
     indicator_keys::guest_indicators::GuestName,
     menu_handles::menu_group_keys::VirtualizationGroupKey,
     shell_theme::{
@@ -80,7 +80,7 @@ impl Default for DockerEnginesGroup {
             listings: BTreeMap::new(),
             readouts: BTreeMap::new(),
             indicators: BTreeMap::new(),
-            state: GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::DockerEngines)),
+            state: GroupState::default(),
         }
     }
 }
@@ -249,6 +249,7 @@ impl GroupNode for DockerEnginesGroup {
 
     fn update(
         &mut self,
+        group_key: &VirtualizationGroupKey,
         message: DockerEnginesMessage,
         _input: (),
         config: &Config,
@@ -284,13 +285,14 @@ impl GroupNode for DockerEnginesGroup {
                     &mut self.indicators,
                     KeyedChildEvent { key, event },
                     (),
+                    group_key,
                     &self.state,
                     config,
                     clock,
                 )
             }
             DockerEnginesMessage::State(message) => {
-                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
+                group_state_changed(&mut self.indicators, message, group_key, &mut self.state)
             }
         }
     }

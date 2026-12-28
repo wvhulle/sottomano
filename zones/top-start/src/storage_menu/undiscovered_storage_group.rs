@@ -10,7 +10,7 @@ use iced::{Subscription, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
     CardOffer, DrawPlacement, GroupHeadline, GroupNode, GroupState, HeadlineValue, IndicatorNode,
     KeyedChildEvent, KeyedGroupMessage, NodeAction, NodeGestures, NodeStateMessage, NodeValue,
-    panel_node::PanelNode,
+    group_state_changed, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -18,7 +18,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
+    indicator_group_key::IndicatorGroupFamily,
     menu_handles::menu_group_keys::StorageGroupKey,
 };
 use sottomano_toml_config::Config;
@@ -89,7 +89,7 @@ impl From<UndiscoveredStorage> for UndiscoveredStorageGroup {
         Self {
             storage,
             indicators: BTreeMap::new(),
-            state: GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::from(storage))),
+            state: GroupState::default(),
         }
     }
 }
@@ -170,6 +170,7 @@ impl GroupNode for UndiscoveredStorageGroup {
 
     fn update(
         &mut self,
+        group_key: &StorageGroupKey,
         message: UndiscoveredStorageMessage,
         _input: StorageInput<'_>,
         _config: &Config,
@@ -178,7 +179,7 @@ impl GroupNode for UndiscoveredStorageGroup {
         match message {
             UndiscoveredStorageMessage::Indicator(keyed) => match keyed.key {},
             UndiscoveredStorageMessage::State(message) => {
-                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
+                group_state_changed(&mut self.indicators, message, group_key, &mut self.state)
             }
         }
     }

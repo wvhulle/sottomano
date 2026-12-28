@@ -1,7 +1,7 @@
 use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::node_tree::{
     GroupNode, KeyedGroupMessage, ListedGroup, Liveness, MenuNode, NodeAction, NodeStateMessage,
-    change_groups, panel_node::PanelNode,
+    change_groups, panel_node::PanelNode, share_state_change,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -140,9 +140,7 @@ impl MenuNode for HardwareMenu {
                     host_hardware: &self.host_hardware,
                     gpu_discovery: &self.gpu_discovery,
                 };
-                return change_groups(&mut self.groups, |key, group| {
-                    group.state_changed(key, shared.clone(), input, config, clock)
-                });
+                return share_state_change(&mut self.groups, shared, input, config, clock);
             }
         };
         let input = HardwareInput {

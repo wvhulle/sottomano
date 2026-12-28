@@ -14,9 +14,9 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
+    indicator_group_key::IndicatorGroupFamily,
     indicator_keys::menu_behaviour_indicators::MenuBehaviourIndicatorKey,
-    menu_handles::node_key::NodeKey,
+    menu_handles::{menu_group_keys::MenuSettingsGroupKey, node_key::NodeKey},
 };
 use sottomano_toml_config::Config;
 
@@ -55,9 +55,6 @@ pub struct MenuBehaviourGroup {
 
 impl Default for MenuBehaviourGroup {
     fn default() -> Self {
-        let state = GroupState::from(IndicatorGroupKey::sole(
-            IndicatorGroupFamily::GroupMenuBehaviour,
-        ));
         let mut indicators = {
             let indicators: [(
                 MenuBehaviourIndicatorKey,
@@ -156,7 +153,10 @@ impl Default for MenuBehaviourGroup {
         indicators.values_mut().for_each(|indicator| {
             indicator.state_mut().indicator_mut().pinning = IndicatorPinning::Unpinnable;
         });
-        Self { indicators, state }
+        Self {
+            indicators,
+            state: GroupState::default(),
+        }
     }
 }
 
@@ -218,6 +218,7 @@ impl MenuBehaviourGroup {
             },
             self.child_keys().collect(),
             behaviour,
+            &MenuSettingsGroupKey::Behaviour,
             &self.state,
             config,
             clock,

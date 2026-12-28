@@ -1,7 +1,7 @@
 use iced::{Subscription, Task};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    ChildEvent, KeyedChildEvent, Liveness, MenuNode, NodeAction, NodeStateMessage, change_groups,
-    panel_node::PanelNode,
+    ChildEvent, KeyedChildEvent, Liveness, MenuNode, NodeAction, NodeStateMessage,
+    panel_node::PanelNode, share_state_change,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock, menu_handles::menu_group_keys::SessionGroupKey,
@@ -207,9 +207,7 @@ impl MenuNode for SessionMenu {
                     icon_catalog: parent_state.icon_catalog,
                     window_placement: parent_state.window_placement,
                 };
-                let changed = change_groups(&mut self.groups, |key, group| {
-                    group.state_changed(key, shared.clone(), input, config, clock)
-                });
+                let changed = share_state_change(&mut self.groups, &shared, input, config, clock);
                 self.close_hidden_timers();
                 changed
             }

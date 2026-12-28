@@ -10,7 +10,8 @@ use sottomano_compositor_model::program_launches::ProgramLaunch;
 use sottomano_panel_nodes::group_indicators::node_tree::{
     ChildEvent, DrawPlacement, GroupHeadline, GroupNode, GroupState, HeadlineValue, IndicatorNode,
     KeyedChildEvent, KeyedGroupMessage, ListedIndicator, NodeAction, NodeGestures,
-    NodeStateMessage, panel_node::PanelNode, replace_indicators,
+    NodeStateMessage, group_state_changed, indicator_state_changed, panel_node::PanelNode,
+    replace_indicators,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -19,7 +20,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     icon_catalog::drawable_icon_catalog::IconCatalog,
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
+    indicator_group_key::NodeName,
     indicator_keys::steam_library_indicators::SteamAppKey,
     localized_text::localized_quantities::Quantity,
     menu_handles::menu_group_keys::GamingGroupKey,
@@ -102,10 +103,7 @@ impl Display for HandPickedCollection {
 impl HandPickedCollection {
     #[must_use]
     pub fn new(collection_id: SteamCollectionId, name: NodeName) -> Self {
-        let state = GroupState::from(IndicatorGroupKey::durable(
-            IndicatorGroupFamily::SteamCollection,
-            collection_id.to_string(),
-        ));
+        let state = GroupState::default();
         Self {
             collection_id,
             name,
@@ -158,6 +156,7 @@ impl GroupNode for HandPickedCollection {
 
     fn update(
         &mut self,
+        group_key: &GamingGroupKey,
         message: HandPickedCollectionMessage,
         _input: GamingInput<'_>,
         _config: &Config,
@@ -171,9 +170,11 @@ impl GroupNode for HandPickedCollection {
             HandPickedCollectionMessage::Indicator(KeyedChildEvent {
                 key,
                 event: ChildEvent::State(message),
-            }) => Self::indicator_state_changed(&mut self.indicators, key, message, &self.state),
+            }) => {
+                indicator_state_changed(&mut self.indicators, key, message, group_key, &self.state)
+            }
             HandPickedCollectionMessage::State(message) => {
-                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
+                group_state_changed(&mut self.indicators, message, group_key, &mut self.state)
             }
         }
     }
@@ -188,6 +189,7 @@ impl GroupNode for HandPickedCollection {
 
     fn parent_reading_changed(
         &mut self,
+        _group_key: &GamingGroupKey,
         input: GamingInput<'_>,
         _config: &Config,
         _clock: Clock,

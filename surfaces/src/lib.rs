@@ -8,6 +8,7 @@ pub mod indicator_group_key;
 pub mod indicator_keys;
 pub mod localized_text;
 pub mod menu_handles;
+pub mod node_paths;
 pub mod notification_toasts;
 pub mod shell_theme;
 pub mod sqlite_menu_state_columns;

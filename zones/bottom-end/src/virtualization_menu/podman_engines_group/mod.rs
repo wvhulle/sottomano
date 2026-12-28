@@ -10,13 +10,13 @@ use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::node_tree::{
     BusLink, DrawPlacement, GroupHeadline, GroupNode, GroupState, HeadlineValue, IndicatorNode,
     KeyedChildEvent, KeyedGroupMessage, ListedIndicator, Liveness, NodeAction, NodeGestures,
-    NodeStateMessage, panel_node::PanelNode, replace_indicators,
+    NodeStateMessage, group_state_changed, panel_node::PanelNode, replace_indicators,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
     glyph_icons::{icon_glyph::IconGlyph, simple_icons::SimpleIcon},
     hover_cards::latest_source_value::LatestSourceValue,
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
+    indicator_group_key::IndicatorGroupFamily,
     indicator_keys::guest_indicators::GuestName,
     menu_handles::menu_group_keys::VirtualizationGroupKey,
 };
@@ -75,7 +75,7 @@ impl Default for PodmanEnginesGroup {
             session_bus: BusLink::Connecting,
             system_bus: BusLink::Connecting,
             indicators: BTreeMap::new(),
-            state: GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::PodmanEngines)),
+            state: GroupState::default(),
         }
     }
 }
@@ -217,6 +217,7 @@ impl GroupNode for PodmanEnginesGroup {
 
     fn update(
         &mut self,
+        group_key: &VirtualizationGroupKey,
         message: PodmanEnginesMessage,
         _input: (),
         config: &Config,
@@ -242,6 +243,7 @@ impl GroupNode for PodmanEnginesGroup {
                     &mut self.indicators,
                     KeyedChildEvent { key, event },
                     (),
+                    group_key,
                     &self.state,
                     config,
                     clock,
@@ -250,7 +252,7 @@ impl GroupNode for PodmanEnginesGroup {
             PodmanEnginesMessage::State(message) => {
                 self.session_bus.adopt(&message);
                 self.system_bus.adopt(&message);
-                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
+                group_state_changed(&mut self.indicators, message, group_key, &mut self.state)
             }
         }
     }

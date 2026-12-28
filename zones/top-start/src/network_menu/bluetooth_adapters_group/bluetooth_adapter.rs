@@ -9,7 +9,7 @@ use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::node_tree::{
     BusLink, CardOffer, DrawPlacement, GroupHeadline, GroupNode, GroupState, IndicatorNode,
     KeyedChildEvent, KeyedGroupMessage, ListedIndicator, NodeAction, NodeGestures,
-    NodeStateMessage, panel_node::PanelNode,
+    NodeStateMessage, group_state_changed, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -18,7 +18,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::latest_source_value::LatestSourceValue,
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
+    indicator_group_key::IndicatorGroupFamily,
     indicator_keys::bluetooth_adapter_indicators::BluetoothAdapterIndicatorKey,
     menu_handles::menu_group_keys::NetworkGroupKey,
 };
@@ -155,10 +155,7 @@ impl BluetoothAdapterGroup {
         naming: AdapterNaming,
         system_bus: &BusLink<SystemBus>,
     ) -> Self {
-        let state = GroupState::from(IndicatorGroupKey::durable(
-            IndicatorGroupFamily::BluetoothAdapters,
-            adapter.controller_name.clone(),
-        ));
+        let state = GroupState::default();
         Self {
             adapter,
             naming,
@@ -214,6 +211,7 @@ impl GroupNode for BluetoothAdapterGroup {
 
     fn parent_reading_changed(
         &mut self,
+        _group_key: &NetworkGroupKey,
         input: NetworkInput<'_>,
         _config: &Config,
         _clock: Clock,
@@ -298,6 +296,7 @@ impl GroupNode for BluetoothAdapterGroup {
 
     fn update(
         &mut self,
+        group_key: &NetworkGroupKey,
         message: BluetoothAdapterMessage,
         input: NetworkInput<'_>,
         config: &Config,
@@ -324,6 +323,7 @@ impl GroupNode for BluetoothAdapterGroup {
                     &mut self.indicators,
                     KeyedChildEvent { key, event },
                     input,
+                    group_key,
                     &self.state,
                     config,
                     clock,
@@ -331,7 +331,7 @@ impl GroupNode for BluetoothAdapterGroup {
             }
             BluetoothAdapterMessage::State(message) => {
                 self.system_bus.adopt(&message);
-                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
+                group_state_changed(&mut self.indicators, message, group_key, &mut self.state)
             }
         }
     }

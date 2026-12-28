@@ -9,7 +9,7 @@ use iced::{Subscription, Task};
 use sottomano_panel_nodes::group_indicators::node_tree::{
     BusLink, CardOffer, DrawPlacement, GroupHeadline, GroupNode, GroupState, IndicatorNode,
     KeyedChildEvent, KeyedGroupMessage, NodeAction, NodeGestures, NodeStateMessage,
-    panel_node::PanelNode,
+    group_state_changed, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -18,7 +18,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::latest_source_value::LatestSourceValue,
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
+    indicator_group_key::IndicatorGroupFamily,
     indicator_keys::reachability_indicators::ReachabilityIndicatorKey,
     menu_handles::menu_group_keys::NetworkGroupKey,
 };
@@ -126,7 +126,7 @@ impl Display for ReachabilityGroup {
 
 impl Default for ReachabilityGroup {
     fn default() -> Self {
-        let state = GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::Reachability));
+        let state = GroupState::default();
         Self {
             system_bus: BusLink::Connecting,
             throughput: LatestSourceValue::default(),
@@ -246,6 +246,7 @@ impl GroupNode for ReachabilityGroup {
 
     fn update(
         &mut self,
+        group_key: &NetworkGroupKey,
         message: ReachabilityMessage,
         _input: NetworkInput<'_>,
         config: &Config,
@@ -278,6 +279,7 @@ impl GroupNode for ReachabilityGroup {
                     &mut self.indicators,
                     KeyedChildEvent { key, event },
                     input,
+                    group_key,
                     &self.state,
                     config,
                     clock,
@@ -285,7 +287,7 @@ impl GroupNode for ReachabilityGroup {
             }
             ReachabilityMessage::State(message) => {
                 self.system_bus.adopt(&message);
-                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
+                group_state_changed(&mut self.indicators, message, group_key, &mut self.state)
             }
         }
     }

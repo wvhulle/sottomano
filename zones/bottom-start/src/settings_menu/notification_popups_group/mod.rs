@@ -11,7 +11,8 @@ use sottomano_panel_nodes::{
         node_tree::{
             ChildEvent, DrawPlacement, GroupHeadline, GroupNode, GroupState, HeadlineValue,
             IndicatorNode, KeyedChildEvent, KeyedGroupMessage, Liveness, NodeAction, NodeGestures,
-            NodeStateMessage, Presence, panel_node::PanelNode,
+            NodeStateMessage, Presence, group_state_changed, indicator_state_changed,
+            panel_node::PanelNode,
         },
         toggle_control::{SwitchPosition, SwitchPresses},
     },
@@ -31,7 +32,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
+    indicator_group_key::IndicatorGroupFamily,
     indicator_keys::notification_popup_indicators::NotificationPopupIndicatorKey,
     menu_handles::menu_group_keys::SettingsGroupKey,
     notification_toasts::toast_messages::{NotificationMessage, ToastPreferenceMessage},
@@ -67,9 +68,7 @@ pub struct NotificationPopupsGroup {
 
 impl Default for NotificationPopupsGroup {
     fn default() -> Self {
-        let state = GroupState::from(IndicatorGroupKey::sole(
-            IndicatorGroupFamily::NotificationPopups,
-        ));
+        let state = GroupState::default();
         let mut indicators = layer_indicators::<NotificationPopupsGroup>(|_input| Presence::Listed);
         let group_indicators: [(
             NotificationPopupIndicatorKey,
@@ -177,6 +176,7 @@ impl GroupNode for NotificationPopupsGroup {
 
     fn update(
         &mut self,
+        group_key: &SettingsGroupKey,
         message: NotificationPopupsMessage,
         _input: SettingsInput<'_>,
         _config: &Config,
@@ -186,9 +186,11 @@ impl GroupNode for NotificationPopupsGroup {
             NotificationPopupsMessage::Indicator(KeyedChildEvent {
                 key,
                 event: ChildEvent::State(message),
-            }) => Self::indicator_state_changed(&mut self.indicators, key, message, &self.state),
+            }) => {
+                indicator_state_changed(&mut self.indicators, key, message, group_key, &self.state)
+            }
             NotificationPopupsMessage::State(message) => {
-                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
+                group_state_changed(&mut self.indicators, message, group_key, &mut self.state)
             }
             NotificationPopupsMessage::Indicator(KeyedChildEvent {
                 key: NotificationPopupIndicatorKey::ToastLayout,

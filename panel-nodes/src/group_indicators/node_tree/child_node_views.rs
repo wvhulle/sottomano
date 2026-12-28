@@ -6,7 +6,9 @@ use iced::{
     widget::{Row, row},
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock, indicator_keys::erased_child_key::ChildIdentity,
+    background_runtime::clock::Clock,
+    indicator_keys::child_identity::ChildIdentity,
+    node_paths::{IndicatorPath, PlacedChild, group_paths::GroupPath},
     shell_theme::menu_row_metrics::menu_metrics,
 };
 use sottomano_toml_config::Config;
@@ -33,6 +35,7 @@ impl<'node, Message: From<NodeStateMessage> + Clone + Send + 'static>
 {
     pub fn view<'states>(
         self,
+        group_path: &GroupPath,
         group_state: &GroupState,
         toasting_states: impl Iterator<Item = &'states ToastingState>,
         pinned_indicators: impl Iterator<Item = Element<'node, Message>>,
@@ -49,7 +52,7 @@ impl<'node, Message: From<NodeStateMessage> + Clone + Send + 'static>
             DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => {
                 let content = MenuRowContent::new(title)
                     .glyph(icon)
-                    .toggles(group_state.toggles(config, toasting_states));
+                    .toggles(group_state.toggles(group_path, config, toasting_states));
                 let row = MenuRow::new(match value {
                     HeadlineValue::Absent => content,
                     HeadlineValue::Shown(value) => content.value(value),
@@ -66,7 +69,7 @@ impl<'node, Message: From<NodeStateMessage> + Clone + Send + 'static>
                     .then(|| {
                         PanelItem::new(headline_handle(icon, value, config))
                             .pressed_by(gestures)
-                            .group_view(group_state, config)
+                            .group_view(group_path, group_state, config)
                     })
                     .into_iter()
                     .chain(pinned_indicators),
@@ -106,22 +109,26 @@ where
         + From<NodeStateMessage>
         + From<KeyedChildEvent<Group::ChildKey, Group::ChildMessage>>,
 {
-    pub(super) fn menu_item<'node>(
+    pub(super) fn menu_item<'node, GroupKey: Clone>(
         &'node self,
         key: Group::ChildKey,
         input: Group::ChildInput<'node>,
+        group_key: &GroupKey,
         group_state: &'node GroupState,
         config: &'node Config,
         clock: Clock,
         layout: MenuRowLayout,
-    ) -> MenuItem<'node, Group::Message> {
+    ) -> MenuItem<'node, Group::Message>
+    where
+        IndicatorPath: From<PlacedChild<GroupKey, Group::ChildKey>>,
+    {
         let indicator = self.state().indicator();
-        let indicator_key = group_state.indicator_key(&key);
+        let indicator_path = IndicatorPath::placed(group_key, &key);
         let row = MenuRow::new(
             MenuRowContent::new(self.to_string())
                 .glyph(self.icon(input, config, clock).map(ChildEvent::Node))
                 .controlled_value(child_event(self.value(input, config, clock)))
-                .toggles(self.state().toggles(&indicator_key, config, group_state)),
+                .toggles(self.state().toggles(&indicator_path, config, group_state)),
         );
         let gestures = self.gestures(input, config).map(ChildEvent::Node);
         let row = if gestures.gestures.is_empty() {
@@ -130,7 +137,7 @@ where
             gestures.menu_row(row)
         };
         indicator.menu_item(
-            &indicator_key,
+            &indicator_path,
             row.view(layout, menu_metrics(config)).map(move |event| {
                 Group::Message::from(KeyedChildEvent {
                     key: key.clone(),
@@ -141,19 +148,23 @@ where
         )
     }
 
-    pub(super) fn pinned_item<'node>(
+    pub(super) fn pinned_item<'node, GroupKey: Clone>(
         &'node self,
         key: Group::ChildKey,
         input: Group::ChildInput<'node>,
+        group_key: &GroupKey,
         group_state: &'node GroupState,
         config: &'node Config,
         clock: Clock,
-    ) -> Element<'node, Group::Message> {
+    ) -> Element<'node, Group::Message>
+    where
+        IndicatorPath: From<PlacedChild<GroupKey, Group::ChildKey>>,
+    {
         let indicator = self.state().indicator();
-        let indicator_key = group_state.indicator_key(&key);
+        let indicator_path = IndicatorPath::placed(group_key, &key);
         PanelItem::new(self.pinned_view(input, config, clock).map(ChildEvent::Node))
             .pressed_by(self.gestures(input, config).map(ChildEvent::Node))
-            .view(&indicator_key, indicator, group_state, config)
+            .view(&indicator_path, indicator, group_state, config)
             .map(move |event| {
                 Group::Message::from(KeyedChildEvent {
                     key: key.clone(),

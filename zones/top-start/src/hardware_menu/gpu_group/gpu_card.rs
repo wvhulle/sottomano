@@ -8,8 +8,8 @@ use corredo::theming::text_color;
 use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::node_tree::{
     CardOffer, DrawPlacement, GroupHeadline, GroupNode, GroupState, IndicatorNode, KeyedChildEvent,
-    Liveness, NodeAction, NodeGestures, NodeStateMessage, Presence, panel_node::PanelNode,
-    toasting_indicator,
+    Liveness, NodeAction, NodeGestures, NodeStateMessage, Presence, group_state_changed,
+    panel_node::PanelNode, toasting_indicator,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -20,8 +20,9 @@ use sottomano_surfaces::{
     hover_cards::{
         hover_card_body::shown_hover_card::AlertWatch, latest_source_value::LatestSourceValue,
     },
-    indicator_group_key::{IndicatorGroupKey, NodeName},
+    indicator_group_key::NodeName,
     indicator_keys::gpu_indicators::GpuIndicatorKey,
+    menu_handles::menu_group_keys::HardwareGroupKey,
 };
 use sottomano_system_readings::{
     Source,
@@ -132,8 +133,8 @@ pub fn gpu_indicators() -> BTreeMap<GpuIndicatorKey, Box<dyn IndicatorNode<GpuCa
 
 impl GpuCard {
     #[must_use]
-    pub fn new(group_key: IndicatorGroupKey, device: GpuDevice) -> Self {
-        let state = GroupState::from(group_key);
+    pub fn new(device: GpuDevice) -> Self {
+        let state = GroupState::default();
         Self {
             name: NodeName::Named(device.model.names.preferred_name().to_owned().into()),
             device,
@@ -197,6 +198,7 @@ impl GroupNode for GpuCard {
 
     fn update(
         &mut self,
+        group_key: &HardwareGroupKey,
         message: GpuCardMessage,
         input: HardwareInput<'_>,
         config: &Config,
@@ -228,7 +230,7 @@ impl GroupNode for GpuCard {
                         &mut self.indicators,
                         |changed_key| *changed_key == key,
                         input,
-                        &self.state,
+                        group_key,
                         config,
                         clock,
                     )
@@ -245,19 +247,21 @@ impl GroupNode for GpuCard {
                     &mut self.indicators,
                     KeyedChildEvent { key, event },
                     input,
+                    group_key,
                     &self.state,
                     config,
                     clock,
                 )
             }
             GpuCardMessage::State(message) => {
-                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
+                group_state_changed(&mut self.indicators, message, group_key, &mut self.state)
             }
         }
     }
 
     fn parent_reading_changed(
         &mut self,
+        _group_key: &HardwareGroupKey,
         input: HardwareInput<'_>,
         _config: &Config,
         _clock: Clock,

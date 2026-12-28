@@ -10,7 +10,7 @@ use sottomano_panel_nodes::group_indicators::{
     node_tree::{
         BusLink, DrawPlacement, GroupHeadline, GroupNode, GroupState, HeadlineValue, IndicatorNode,
         KeyedChildEvent, KeyedGroupMessage, ListedIndicator, NodeAction, NodeGestures,
-        NodeStateMessage, panel_node::PanelNode,
+        NodeStateMessage, group_state_changed, panel_node::PanelNode,
     },
     toggle_control::SwitchPosition,
 };
@@ -21,7 +21,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::latest_source_value::LatestSourceValue,
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
+    indicator_group_key::IndicatorGroupFamily,
     indicator_keys::vpn_tunnel_indicators::VpnTunnelIndicatorKey,
     menu_handles::menu_group_keys::NetworkGroupKey,
 };
@@ -120,7 +120,7 @@ impl Default for VpnTunnelsGroup {
             wireguard: LatestSourceValue::default(),
             network_manager_vpns: LatestSourceValue::default(),
             indicators: BTreeMap::new(),
-            state: GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::VpnTunnels)),
+            state: GroupState::default(),
         }
     }
 }
@@ -128,6 +128,7 @@ impl Default for VpnTunnelsGroup {
 impl VpnTunnelsGroup {
     fn reconcile_tunnels(
         &mut self,
+        group_key: &NetworkGroupKey,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<VpnTunnelsMessage> {
@@ -163,7 +164,7 @@ impl VpnTunnelsGroup {
             &mut self.indicators,
             |_key| true,
             input,
-            &self.state,
+            group_key,
             config,
             clock,
         )
@@ -242,6 +243,7 @@ impl GroupNode for VpnTunnelsGroup {
 
     fn update(
         &mut self,
+        group_key: &NetworkGroupKey,
         message: VpnTunnelsMessage,
         _input: NetworkInput<'_>,
         config: &Config,
@@ -250,7 +252,7 @@ impl GroupNode for VpnTunnelsGroup {
         match message {
             VpnTunnelsMessage::Wireguard(delivery) => {
                 self.wireguard.receive(delivery, clock);
-                self.reconcile_tunnels(config, clock)
+                self.reconcile_tunnels(group_key, config, clock)
             }
             VpnTunnelsMessage::NetworkManagerVpns(delivery) => {
                 self.network_manager_vpns.receive(delivery, clock);
@@ -267,6 +269,7 @@ impl GroupNode for VpnTunnelsGroup {
                     &mut self.indicators,
                     KeyedChildEvent { key, event },
                     input,
+                    group_key,
                     &self.state,
                     config,
                     clock,
@@ -274,7 +277,7 @@ impl GroupNode for VpnTunnelsGroup {
             }
             VpnTunnelsMessage::State(message) => {
                 self.system_bus.adopt(&message);
-                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
+                group_state_changed(&mut self.indicators, message, group_key, &mut self.state)
             }
         }
     }

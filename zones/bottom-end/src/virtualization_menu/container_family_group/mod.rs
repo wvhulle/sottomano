@@ -1,8 +1,9 @@
 use std::collections::BTreeMap;
 
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    GroupNode, ListedIndicator, replace_indicators,
+    GroupNode, ListedIndicator, group_state_changed, replace_indicators,
 };
+use sottomano_surfaces::menu_handles::menu_group_keys::VirtualizationGroupKey;
 
 use crate::virtualization_menu::VirtualizationMenu;
 mod family_member;
@@ -22,7 +23,7 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::icon_glyph::IconGlyph,
     hover_cards::{latest_source_value::LatestSourceValue, value_cells::LabeledValue},
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
+    indicator_group_key::IndicatorGroupFamily,
     indicator_keys::guest_indicators::GuestName,
     shell_theme::{
         engaged_looks::status_glyph,
@@ -141,7 +142,7 @@ impl<Family: ContainerFamily> Default for ContainerFamilyGroup<Family> {
             listings: LatestSourceValue::default(),
             detail: LatestSourceValue::default(),
             indicators: BTreeMap::new(),
-            state: GroupState::from(IndicatorGroupKey::sole(Family::FAMILY)),
+            state: GroupState::default(),
         }
     }
 }
@@ -262,6 +263,7 @@ impl<Family: ContainerFamily> GroupNode for ContainerFamilyGroup<Family> {
 
     fn update(
         &mut self,
+        group_key: &VirtualizationGroupKey,
         message: ContainerFamilyMessage<Family>,
         _input: (),
         config: &Config,
@@ -291,13 +293,14 @@ impl<Family: ContainerFamily> GroupNode for ContainerFamilyGroup<Family> {
                     &mut self.indicators,
                     KeyedChildEvent { key, event },
                     family_readings,
+                    group_key,
                     &self.state,
                     config,
                     clock,
                 )
             }
             ContainerFamilyMessage::State(message) => {
-                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
+                group_state_changed(&mut self.indicators, message, group_key, &mut self.state)
             }
         }
     }

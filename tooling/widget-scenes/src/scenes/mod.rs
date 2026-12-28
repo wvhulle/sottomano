@@ -1,9 +1,7 @@
 use corredo::popovers::NestedMenuPresentation;
 use iced::Size;
 use sottomano_panel_nodes::group_menus::group_menu_state::GroupMenuTopic;
-use sottomano_surfaces::{
-    background_runtime::clock::Clock, indicator_group_key::IndicatorGroupKey,
-};
+use sottomano_surfaces::{background_runtime::clock::Clock, node_paths::group_paths::GroupPath};
 use sottomano_toml_config::Config;
 
 use crate::{showcase_message::ShowcaseMessage, showcased_group::ShowcasedGroup};
@@ -26,7 +24,7 @@ pub enum GroupShown {
     },
     PinnedFrom {
         menu: GroupMenuTopic,
-        group: IndicatorGroupKey,
+        group: GroupPath,
     },
 }
 

@@ -1,3 +1,6 @@
+use sottomano_surfaces::{
+    menu_handles::menu_group_keys::MenuSettingsGroupKey, node_paths::group_paths::GroupPath,
+};
 pub(crate) mod group_subscriptions;
 pub(crate) mod surface_appearance_settings;
 
@@ -14,11 +17,7 @@ use sottomano_panel_nodes::{
     group_indicators::node_tree::NodeAction, group_menus::group_menu_state::NodeStates,
     panel_layout::GroupCollapsing,
 };
-use sottomano_surfaces::{
-    background_runtime::clock::Clock,
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
-    window_list::OutputWindows,
-};
+use sottomano_surfaces::{background_runtime::clock::Clock, window_list::OutputWindows};
 use sottomano_system_commands::compositor_rule_files::CompositorRulesFile;
 use sottomano_toml_config::{Config, SecretPaths};
 
@@ -109,14 +108,14 @@ impl PanelContents {
         self.close_collapsed_groups(&expanded_before);
     }
 
-    pub(crate) fn close_collapsed_groups(&mut self, expanded_before: &HashSet<IndicatorGroupKey>) {
+    pub(crate) fn close_collapsed_groups(&mut self, expanded_before: &HashSet<GroupPath>) {
         let group_menus = &mut self.group_menus;
         expanded_before
             .iter()
             .filter(|group| {
                 group_menus.expansions.group_expansion(group) == ExpansionState::Collapsed
             })
-            .filter(|group| group.family == IndicatorGroupFamily::Menus)
+            .filter(|group| **group == GroupPath::MenuSettings(MenuSettingsGroupKey::Appearance))
             .for_each(|_group| group_menus.appearance_group.layer.close());
     }
 }

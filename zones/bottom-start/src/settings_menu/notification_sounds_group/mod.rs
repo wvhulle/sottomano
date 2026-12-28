@@ -10,7 +10,7 @@ use sottomano_panel_nodes::{
     group_indicators::node_tree::{
         ChildEvent, DrawPlacement, GroupHeadline, GroupNode, GroupState, HeadlineValue,
         IndicatorNode, KeyedChildEvent, KeyedGroupMessage, NodeAction, NodeGestures,
-        NodeStateMessage, panel_node::PanelNode,
+        NodeStateMessage, group_state_changed, indicator_state_changed, panel_node::PanelNode,
     },
     menu_update::ShellRequest,
 };
@@ -20,7 +20,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
+    indicator_group_key::IndicatorGroupFamily,
     menu_handles::menu_group_keys::SettingsGroupKey,
     notification_toasts::toast_messages::NotificationMessage,
 };
@@ -44,6 +44,7 @@ pub enum NotificationSoundsMessage {
 
 pub struct NotificationSoundsGroup {
     pub indicators: BTreeMap<SoundVariant, Box<dyn IndicatorNode<NotificationSoundsGroup>>>,
+    pub family: IndicatorGroupFamily,
     pub group_glyph: Phosphor,
     pub state: GroupState,
 }
@@ -82,7 +83,7 @@ impl PanelNode for NotificationSoundsGroup {
 
 impl Display for NotificationSoundsGroup {
     fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
-        formatter.write_str(self.state.key.family.title())
+        formatter.write_str(self.family.title())
     }
 }
 
@@ -118,7 +119,7 @@ impl NotificationSoundsGroup {
         group_glyph: Phosphor,
         variants: impl IntoIterator<Item = SoundVariant>,
     ) -> Self {
-        let state = GroupState::from(IndicatorGroupKey::sole(family));
+        let state = GroupState::default();
         let indicators = variants
             .into_iter()
             .map(|variant| {
@@ -129,6 +130,7 @@ impl NotificationSoundsGroup {
             .collect();
         Self {
             indicators,
+            family,
             group_glyph,
             state,
         }
@@ -164,6 +166,7 @@ impl GroupNode for NotificationSoundsGroup {
 
     fn update(
         &mut self,
+        group_key: &SettingsGroupKey,
         message: NotificationSoundsMessage,
         _input: SettingsInput<'_>,
         _config: &Config,
@@ -174,12 +177,16 @@ impl GroupNode for NotificationSoundsGroup {
                 ChildEvent::Node(sound_choice) => NodeAction::Shell(ShellRequest::Notification(
                     NotificationMessage::PreviewSound(sound_choice),
                 )),
-                ChildEvent::State(message) => {
-                    Self::indicator_state_changed(&mut self.indicators, key, message, &self.state)
-                }
+                ChildEvent::State(message) => indicator_state_changed(
+                    &mut self.indicators,
+                    key,
+                    message,
+                    group_key,
+                    &self.state,
+                ),
             },
             NotificationSoundsMessage::State(message) => {
-                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
+                group_state_changed(&mut self.indicators, message, group_key, &mut self.state)
             }
         }
     }

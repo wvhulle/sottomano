@@ -9,6 +9,7 @@ use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::hover_source_value::HoverReadStage,
     menu_handles::{menu_pins::GroupMenuPin, node_key::NodeKey},
+    node_paths::{IndicatorPath, group_paths::GroupPath},
     shell_theme::{
         engaged_looks::glyph_looks, menu_row_metrics::menu_metrics, status_look::StatusLook,
     },
@@ -64,6 +65,7 @@ impl ApplicationsMenu {
                 .indicator_rows(
                     held_app,
                     category_input,
+                    &app.category,
                     &group.state,
                     config,
                     clock,
@@ -77,17 +79,17 @@ impl ApplicationsMenu {
     }
 
     fn focused_app_program(&self, focus: &MenuFocus) -> Option<AppProgram> {
-        let (MenuFocus::Row(key) | MenuFocus::PanelCard(GroupMenuPin::Item(key))) = focus else {
+        let (MenuFocus::Row(IndicatorPath::Applications(placed))
+        | MenuFocus::PanelCard(GroupMenuPin::Item(IndicatorPath::Applications(placed)))) = focus
+        else {
             return None;
         };
-        let app_id: &String = key.child.typed()?;
         let app = self
             .groups
-            .values()
-            .find(|group| group.state.key == key.group)?
+            .get(&placed.group)?
             .apps
             .iter()
-            .find(|app| app.app_id == *app_id)?;
+            .find(|app| app.app_id == placed.child)?;
         Some(AppProgram {
             app_id: app.app_id.clone(),
             program: app.launch.program.clone(),
@@ -167,7 +169,7 @@ impl MenuNode for ApplicationsMenu {
             .next()
             .map(|_| {
                 CascadeGroup::with_rows_when_open(
-                    ApplicationsMenu::frequent_group_key(),
+                    GroupPath::FrequentApplications,
                     MenuRow::new(
                         MenuRowContent::new(self.frequent_scope(output).submenu_title()).icon(
                             glyph_looks(

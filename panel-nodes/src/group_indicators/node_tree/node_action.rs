@@ -8,10 +8,8 @@ use sottomano_surfaces::{
     background_runtime::{
         background_work::logged_failure_task, clock::Clock, terminal_command::TerminalCommand,
     },
-    hover_cards::{
-        IndicatorKey,
-        hover_card_body::shown_hover_card::{AlertLine, AlertWatch},
-    },
+    hover_cards::hover_card_body::shown_hover_card::{AlertLine, AlertWatch},
+    node_paths::IndicatorPath,
     notification_toasts::{ongoing_toast::ToastPanelPin, toast_requests::ToastRequests},
 };
 use sottomano_system_commands::login_session_presence::logind_session_commands::{
@@ -31,7 +29,7 @@ use crate::{
 
 #[derive(Debug, Clone)]
 pub struct NodeAlerts<Message> {
-    pub key: IndicatorKey,
+    pub path: IndicatorPath,
     pub panel_pin: ToastPanelPin,
     pub watch: AlertWatch,
     pub toasts: ToastRequests<Message>,
@@ -66,7 +64,7 @@ impl<Message: Send + 'static> NodeAction<Message> {
             NodeAction::None => NodeAction::None,
             NodeAction::Run(task) => NodeAction::Run(task.map(lift)),
             NodeAction::Alerts(alerts) => NodeAction::Alerts(NodeAlerts {
-                key: alerts.key,
+                path: alerts.path,
                 panel_pin: alerts.panel_pin,
                 watch: alerts.watch,
                 toasts: alerts.toasts.map_messages(lift),
@@ -94,26 +92,26 @@ impl<Message: Send + 'static> NodeAction<Message> {
 }
 
 impl<Message: From<NodeStateMessage> + Clone> NodeAction<Message> {
-    pub fn addressed(self, indicator_key: &IndicatorKey, config: &Config, clock: Clock) -> Self {
+    pub fn addressed(self, indicator_path: &IndicatorPath, config: &Config, clock: Clock) -> Self {
         match self {
             NodeAction::Raised(raised) => NodeAction::Alerts(NodeAlerts {
-                key: indicator_key.clone(),
+                path: indicator_path.clone(),
                 panel_pin: raised.panel_pin,
                 watch: raised.watch,
                 lines: raised
                     .alert
-                    .alert_lines(&raised.name, indicator_key.clone(), raised.watch),
+                    .alert_lines(&raised.name, indicator_path.clone(), raised.watch),
                 toasts: raised.alert.toast_requests(
                     raised.name,
-                    indicator_key.clone(),
-                    Message::from(NodeStateMessage::Inspected(indicator_key.clone())),
+                    indicator_path.clone(),
+                    Message::from(NodeStateMessage::Inspected(indicator_path.clone())),
                     config.calendar.locale,
                     clock,
                 ),
             }),
             NodeAction::Batch(actions) => actions
                 .into_iter()
-                .map(|action| action.addressed(indicator_key, config, clock))
+                .map(|action| action.addressed(indicator_path, config, clock))
                 .collect(),
             unaddressed => unaddressed,
         }

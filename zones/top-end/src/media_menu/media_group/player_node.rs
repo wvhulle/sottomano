@@ -5,7 +5,7 @@ use sottomano_panel_nodes::group_indicators::{
     node_tree::{
         CardOffer, ChildEvent, DrawPlacement, GroupHeadline, GroupNode, GroupState, HeadlineValue,
         KeyedChildEvent, KeyedGroupMessage, Liveness, NodeAction, NodeGestures, NodeValue,
-        Presence, panel_node::PanelNode,
+        Presence, group_state_changed, indicator_state_changed, panel_node::PanelNode,
     },
 };
 use sottomano_surfaces::{
@@ -147,6 +147,7 @@ impl GroupNode for PlayerGroup {
 
     fn update(
         &mut self,
+        group_key: &MediaGroupKey,
         message: PlayerMessage,
         input: MediaInput<'_>,
         _config: &Config,
@@ -181,20 +182,25 @@ impl GroupNode for PlayerGroup {
             PlayerMessage::Seek(seek) => self.seek(media, seek, clock.instant),
             PlayerMessage::Indicator(KeyedChildEvent { key, event }) => match event {
                 ChildEvent::Node(message) => self.pressed(media, message, clock),
-                ChildEvent::State(message) => {
-                    Self::indicator_state_changed(&mut self.indicators, key, message, &self.state)
-                }
+                ChildEvent::State(message) => indicator_state_changed(
+                    &mut self.indicators,
+                    key,
+                    message,
+                    group_key,
+                    &self.state,
+                ),
             },
             PlayerMessage::State(message) => {
                 self.session_bus.adopt(&message);
                 self.system_bus.adopt(&message);
-                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
+                group_state_changed(&mut self.indicators, message, group_key, &mut self.state)
             }
         }
     }
 
     fn parent_reading_changed(
         &mut self,
+        _group_key: &MediaGroupKey,
         input: MediaInput<'_>,
         _config: &Config,
         clock: Clock,
@@ -237,10 +243,10 @@ impl GroupNode for PlayerGroup {
 
 impl From<KeyedGroupMessage<MediaGroupKey, PlayerMessage>> for MediaMenuMessage {
     fn from(keyed: KeyedGroupMessage<MediaGroupKey, PlayerMessage>) -> Self {
-        let MediaGroupKey::Player(bus) = keyed.key else {
+        let MediaGroupKey::Player(player) = keyed.key else {
             unreachable!("only a player sends player messages")
         };
-        MediaMenuMessage::Player(bus, keyed.message)
+        MediaMenuMessage::Player(player, keyed.message)
     }
 }
 

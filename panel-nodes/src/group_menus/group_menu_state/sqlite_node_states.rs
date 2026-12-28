@@ -3,11 +3,14 @@ use std::collections::{BTreeMap, BTreeSet};
 use iced::Task;
 use sottomano_surfaces::{
     hover_cards::hover_card_body::shown_hover_card::AlertWatch,
-    menu_handles::menu_pins::GroupMenuPin,
+    menu_handles::menu_pins::GroupMenuPin, node_paths::group_paths::GroupPath,
 };
 use sottomano_system_readings::sqlite_state_store::StoreError;
 
-use super::{sqlite_alert_watches, sqlite_panel_pins, sqlite_panel_pins::StoredNodeKey};
+use super::{
+    sqlite_alert_watches, sqlite_panel_pins,
+    sqlite_panel_pins::{StoredIndicatorName, StoredNodeKey},
+};
 use crate::group_indicators::node_tree::{PinState, WatchSetting};
 
 #[derive(Debug, Clone, Default)]
@@ -25,8 +28,55 @@ impl StoredNodeStates {
     }
 
     #[must_use]
-    pub fn pin(&self, target: &GroupMenuPin) -> PinState {
-        if self.pins.contains(&StoredNodeKey::from(target)) {
+    pub fn in_group(&self, group: &GroupPath) -> StoredGroupStates {
+        let whole_group = StoredNodeKey::from(&GroupMenuPin::Group(group.clone()));
+        let row_name = |stored: &StoredNodeKey| match &stored.indicator_name {
+            StoredIndicatorName::Indicator(row_name)
+                if stored.group_family == whole_group.group_family
+                    && stored.group_instance == whole_group.group_instance =>
+            {
+                Some(row_name.clone())
+            }
+            StoredIndicatorName::Indicator(_) | StoredIndicatorName::WholeGroup => None,
+        };
+        StoredGroupStates {
+            pin: if self.pins.contains(&whole_group) {
+                PinState::Pinned
+            } else {
+                PinState::Unpinned
+            },
+            watch: self
+                .watches
+                .get(&whole_group)
+                .map_or(WatchSetting::Unset, |watch| WatchSetting::Set(*watch)),
+            rows: StoredRowStates {
+                pins: self.pins.iter().filter_map(row_name).collect(),
+                watches: self
+                    .watches
+                    .iter()
+                    .filter_map(|(stored, watch)| Some((row_name(stored)?, *watch)))
+                    .collect(),
+            },
+        }
+    }
+}
+
+pub struct StoredGroupStates {
+    pub pin: PinState,
+    pub watch: WatchSetting,
+    pub rows: StoredRowStates,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct StoredRowStates {
+    pins: BTreeSet<String>,
+    watches: BTreeMap<String, AlertWatch>,
+}
+
+impl StoredRowStates {
+    #[must_use]
+    pub fn pin(&self, row_name: &str) -> PinState {
+        if self.pins.contains(row_name) {
             PinState::Pinned
         } else {
             PinState::Unpinned
@@ -34,9 +84,9 @@ impl StoredNodeStates {
     }
 
     #[must_use]
-    pub fn watch(&self, target: &GroupMenuPin) -> WatchSetting {
+    pub fn watch(&self, row_name: &str) -> WatchSetting {
         self.watches
-            .get(&StoredNodeKey::from(target))
+            .get(row_name)
             .map_or(WatchSetting::Unset, |watch| WatchSetting::Set(*watch))
     }
 }

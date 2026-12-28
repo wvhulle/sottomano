@@ -1,6 +1,6 @@
 use iced::Task;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    BusLink, MenuNode, NodeAction, NodeStateMessage, Presence, change_groups,
+    BusLink, MenuNode, NodeAction, NodeStateMessage, Presence, share_state_change,
 };
 use sottomano_surfaces::background_runtime::clock::Clock;
 use sottomano_system_readings::login_session_presence::{
@@ -83,9 +83,8 @@ impl MenuNode for SessionPowerMenu {
                     }
                     _ => NodeAction::None,
                 };
-                let groups_changed = change_groups(&mut self.groups, |family, group| {
-                    group.state_changed(family, shared.clone(), readings, config, clock)
-                });
+                let groups_changed =
+                    share_state_change(&mut self.groups, &shared, readings, config, clock);
                 NodeAction::Batch(vec![permissions_read, groups_changed])
             }
         }

@@ -4,12 +4,13 @@ use sottomano_panel_nodes::{
 };
 use sottomano_surfaces::{
     indicator_group_key::IndicatorGroupFamily,
+    menu_handles::menu_group_keys::StorageGroupKey,
     notification_toasts::membership_changes::{MemberBaseline, membership_changes},
 };
 use sottomano_system_readings::disk_storage::block_filesystem_mounts::KernelDevice;
 use sottomano_toml_config::{Config, notification_categories::NotificationCategory};
 
-use super::{HARD_DRIVES_GLYPH, disk_group_identity};
+use super::HARD_DRIVES_GLYPH;
 use crate::storage_menu::StorageMenu;
 
 impl StorageMenu {
@@ -34,7 +35,7 @@ impl StorageMenu {
                 HARD_DRIVES_GLYPH.into(),
                 summary_text,
                 category,
-                GroupMenuMessage::expand_group(disk_group_identity(disk)),
+                GroupMenuMessage::expand_group(StorageGroupKey::Drive(disk.clone()).into()),
             )
             .with_body(html! { (drive_name) })
         };

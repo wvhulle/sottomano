@@ -74,8 +74,14 @@ pub enum HomeGroupKey {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct PlayerKey {
+    pub bus: String,
+    pub player_name: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum MediaGroupKey {
-    Player(String),
+    Player(PlayerKey),
     Audio,
     Capture,
     VoiceDictation,
@@ -132,4 +138,15 @@ pub enum SettingsGroupKey {
     LauncherSettings,
     UrgencySounds,
     CategorySounds,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum MenuSettingsGroupKey {
+    Appearance,
+    Behaviour,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum WindowMenuBarGroupKey {
+    Switch,
 }

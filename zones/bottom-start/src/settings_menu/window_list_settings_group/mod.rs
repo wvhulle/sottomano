@@ -11,7 +11,7 @@ use sottomano_panel_nodes::{
         node_tree::{
             ChildEvent, DrawPlacement, GroupHeadline, GroupNode, GroupState, HeadlineValue,
             IndicatorNode, KeyedChildEvent, KeyedGroupMessage, NodeAction, NodeGestures,
-            NodeStateMessage, panel_node::PanelNode,
+            NodeStateMessage, group_state_changed, indicator_state_changed, panel_node::PanelNode,
         },
         toggle_control::{SwitchPosition, SwitchPresses},
     },
@@ -27,7 +27,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
+    indicator_group_key::IndicatorGroupFamily,
     indicator_keys::window_list_setting_indicators::WindowListIndicatorKey,
     menu_handles::menu_group_keys::SettingsGroupKey,
     window_list::{window_preferences::WindowPreferenceMessage, workspace_window_rows::WindowList},
@@ -50,9 +50,7 @@ pub struct WindowListSettingsGroup {
 
 impl Default for WindowListSettingsGroup {
     fn default() -> Self {
-        let state = GroupState::from(IndicatorGroupKey::sole(
-            IndicatorGroupFamily::WindowListSettings,
-        ));
+        let state = GroupState::default();
         let indicators = {
             let indicators: [(
                 WindowListIndicatorKey,
@@ -157,6 +155,7 @@ impl GroupNode for WindowListSettingsGroup {
 
     fn update(
         &mut self,
+        group_key: &SettingsGroupKey,
         message: WindowListSettingsMessage,
         _input: SettingsInput<'_>,
         _config: &Config,
@@ -177,12 +176,16 @@ impl GroupNode for WindowListSettingsGroup {
                 ChildEvent::Node(SettingMessage::ResetToTheme | SettingMessage::Controlled(_)) => {
                     NodeAction::None
                 }
-                ChildEvent::State(message) => {
-                    Self::indicator_state_changed(&mut self.indicators, key, message, &self.state)
-                }
+                ChildEvent::State(message) => indicator_state_changed(
+                    &mut self.indicators,
+                    key,
+                    message,
+                    group_key,
+                    &self.state,
+                ),
             },
             WindowListSettingsMessage::State(message) => {
-                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
+                group_state_changed(&mut self.indicators, message, group_key, &mut self.state)
             }
         }
     }

@@ -1,6 +1,6 @@
 use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    GroupNode, KeyedGroupMessage, ListedIndicator,
+    GroupNode, KeyedGroupMessage, ListedIndicator, group_state_changed, indicator_state_changed,
 };
 use sottomano_surfaces::menu_handles::menu_group_keys::MediaGroupKey;
 
@@ -36,7 +36,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, NodeName},
     indicator_keys::capture_indicators::CapturingAppKey,
 };
 use sottomano_system_readings::{
@@ -50,6 +50,7 @@ use sottomano_toml_config::{Config, notification_categories::NotificationCategor
 pub use self::capture_readings::CaptureReadings;
 use self::capturing_app::{CapturingApp, CapturingAppMessage, media_glyphs, medium_glyph};
 
+#[derive(Default)]
 pub struct CaptureGroup {
     pub seen_captures: BTreeMap<ProcessId, WindowCapture>,
     pub indicators: BTreeMap<CapturingAppKey, Box<dyn IndicatorNode<CaptureGroup>>>,
@@ -101,16 +102,6 @@ impl Display for CaptureGroup {
     }
 }
 
-impl Default for CaptureGroup {
-    fn default() -> Self {
-        Self {
-            seen_captures: BTreeMap::new(),
-            indicators: BTreeMap::new(),
-            state: GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::Capture)),
-        }
-    }
-}
-
 fn application_label(process: ProcessId, window_capture: &WindowCapture) -> String {
     match &window_capture.application {
         ApplicationName::Named(name) => name.clone(),
@@ -119,7 +110,7 @@ fn application_label(process: ProcessId, window_capture: &WindowCapture) -> Stri
 }
 
 fn started_notice(
-    group_key: &IndicatorGroupKey,
+    group_key: &MediaGroupKey,
     captured_medium: CapturedMedium,
     application: &str,
 ) -> ShellNotice {
@@ -133,7 +124,7 @@ fn started_notice(
         medium_glyph(captured_medium).into(),
         summary_text,
         NotificationCategory::Device,
-        GroupMenuMessage::expand_group(group_key.clone()),
+        GroupMenuMessage::expand_group(group_key.clone().into()),
     )
     .with_body(html! { (application) })
 }
@@ -235,6 +226,7 @@ impl GroupNode for CaptureGroup {
 
     fn parent_reading_changed(
         &mut self,
+        group_key: &MediaGroupKey,
         input: MediaInput<'_>,
         _config: &Config,
         _clock: Clock,
@@ -259,7 +251,7 @@ impl GroupNode for CaptureGroup {
                     })
                     .map(|app_capture| {
                         NodeAction::Notify(started_notice(
-                            &self.state.key,
+                            group_key,
                             app_capture.medium,
                             &application_label(*process, window_capture),
                         ))
@@ -273,6 +265,7 @@ impl GroupNode for CaptureGroup {
 
     fn update(
         &mut self,
+        group_key: &MediaGroupKey,
         message: CaptureMessage,
         input: MediaInput<'_>,
         _config: &Config,
@@ -295,12 +288,16 @@ impl GroupNode for CaptureGroup {
                     audio_session.toggle_mute(LevelTarget::AppRecording(key.process));
                     NodeAction::None
                 }
-                ChildEvent::State(message) => {
-                    Self::indicator_state_changed(&mut self.indicators, key, message, &self.state)
-                }
+                ChildEvent::State(message) => indicator_state_changed(
+                    &mut self.indicators,
+                    key,
+                    message,
+                    group_key,
+                    &self.state,
+                ),
             },
             CaptureMessage::State(message) => {
-                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
+                group_state_changed(&mut self.indicators, message, group_key, &mut self.state)
             }
         }
     }

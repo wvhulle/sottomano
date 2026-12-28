@@ -2,9 +2,7 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
     KeyedGroupMessage, MenuGroup, NodeAction, renew_groups, settle_discovered_groups,
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
-    hover_cards::latest_source_value::LatestSourceValue,
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
+    background_runtime::clock::Clock, hover_cards::latest_source_value::LatestSourceValue,
     menu_handles::menu_group_keys::HardwareGroupKey,
 };
 use sottomano_system_readings::{
@@ -72,26 +70,20 @@ impl HardwareMenu {
                 (
                     HardwareGroupKey::Gpu(gpu.bus.clone()),
                     move || -> Box<dyn MenuGroup<HardwareMenu>> {
-                        Box::new(GpuCard::new(
-                            IndicatorGroupKey::durable(
-                                IndicatorGroupFamily::Gpu,
-                                gpu.bus.bus_address.clone(),
-                            ),
-                            GpuDevice {
-                                bus: gpu.bus.clone(),
-                                model: gpu.model.clone(),
-                                access: match &gpu.handle {
-                                    Ok(handle) => GpuDeviceAccess::Readable {
-                                        handle: handle.clone(),
-                                        snapshot: LatestSourceValue::default(),
-                                    },
-                                    Err(failure) => GpuDeviceAccess::Unreadable {
-                                        handle_failure: failure.clone(),
-                                    },
+                        Box::new(GpuCard::new(GpuDevice {
+                            bus: gpu.bus.clone(),
+                            model: gpu.model.clone(),
+                            access: match &gpu.handle {
+                                Ok(handle) => GpuDeviceAccess::Readable {
+                                    handle: handle.clone(),
+                                    snapshot: LatestSourceValue::default(),
                                 },
-                                runtime_power: GpuRuntimePower::Unreported,
+                                Err(failure) => GpuDeviceAccess::Unreadable {
+                                    handle_failure: failure.clone(),
+                                },
                             },
-                        ))
+                            runtime_power: GpuRuntimePower::Unreported,
+                        }))
                     },
                 )
             });

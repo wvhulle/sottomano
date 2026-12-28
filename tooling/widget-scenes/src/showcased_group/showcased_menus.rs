@@ -1,6 +1,6 @@
 use std::{collections::HashMap, path::Path};
 
-use corredo::popovers::MenuRowLayout;
+use corredo::popovers::{IconColumn, MenuRowLayout};
 use iced::{Element, Task};
 use sottomano_compositor_model::{
     compositor_backend::CompositorBackend, compositor_output_facts::OutputInfo,
@@ -22,7 +22,7 @@ use sottomano_panel_nodes::{
     },
     group_menus::{
         group_menu_settings::GroupMenuSettingsPanel,
-        group_menu_state::{GroupMenuMessage, GroupMenuTopic, NodeStates, family_topic},
+        group_menu_state::{GroupMenuMessage, GroupMenuTopic, NodeStates},
         group_menu_view::MenuHandleLook,
     },
     menu_update::ShellRequest,
@@ -32,8 +32,9 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock,
     hover_cards::PopupMessage,
     icon_catalog::drawable_icon_catalog::IconCatalog,
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupInstance},
     menu_handles::node_key::NodeKey,
+    node_paths::group_paths::GroupPath,
     notification_toasts::toast_preferences::{AlertSound, ToastArrangement},
     window_list::workspace_window_rows::WindowList,
     workspace_switcher::switcher_state::WorkspaceSwitcher,
@@ -98,7 +99,7 @@ pub fn node_action_task(action: NodeAction<PanelMenusMessage>) -> Task<ShowcaseM
         }
         NodeAction::Shell(ShellRequest::InspectRow(indicator)) => {
             Task::done(ShowcaseMessage::NodeStates(GroupMenuMessage::InspectRow {
-                menu: family_topic(indicator.group.family),
+                menu: GroupMenuTopic::from(&GroupPath::from(&indicator)),
                 indicator,
             }))
         }
@@ -118,12 +119,24 @@ pub fn node_action_task(action: NodeAction<PanelMenusMessage>) -> Task<ShowcaseM
 }
 
 impl ShowcasedMenus {
-    pub fn pin_groups(
-        &mut self,
-        pinned_groups: Vec<IndicatorGroupKey>,
-        config: &Config,
-        clock: Clock,
-    ) {
+    pub fn sole_groups(&self, config: &Config, clock: Clock) -> Vec<GroupPath> {
+        self.menus
+            .cascade_groups(
+                self.topic.into(),
+                self.shell_readings(LayerOverrides::default()),
+                config,
+                clock,
+                MenuRowLayout::in_panel(IconColumn::Reserved),
+                &[],
+            )
+            .into_iter()
+            .map(|cascade_group| cascade_group.path)
+            .filter(|group| self.families.contains(&IndicatorGroupFamily::from(group)))
+            .filter(|group| IndicatorGroupInstance::from(group) == IndicatorGroupInstance::Sole)
+            .collect()
+    }
+
+    pub fn pin_groups(&mut self, pinned_groups: Vec<GroupPath>, config: &Config, clock: Clock) {
         let _armed_timers = self.menus.update(
             PanelMenusMessage::Shared(NodeStateMessage::Focus(MenuFocus::Closed)),
             ShellReadings {
@@ -321,7 +334,10 @@ impl ShowcasedMenus {
             .flatten();
         menu_groups
             .chain(menu_settings)
-            .filter(|group| self.families.contains(&group.key.family))
+            .filter(|group| {
+                self.families
+                    .contains(&IndicatorGroupFamily::from(&group.path))
+            })
             .collect()
     }
 
@@ -335,7 +351,7 @@ impl ShowcasedMenus {
     ) -> CardOffer {
         match group_menus.card(card_target, config, clock) {
             CardOffer::NoCard => self.menus.card(
-                family_topic(card_target.group_key().family).into(),
+                GroupMenuTopic::from(&GroupPath::from(card_target)).into(),
                 card_target,
                 self.shell_readings(group_menus.appearance_group.layer.overrides),
                 config,

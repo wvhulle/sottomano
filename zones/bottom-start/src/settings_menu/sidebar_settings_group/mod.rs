@@ -11,7 +11,8 @@ use sottomano_panel_nodes::{
         node_tree::{
             ChildEvent, DrawPlacement, GroupHeadline, GroupNode, GroupState, HeadlineValue,
             IndicatorNode, KeyedChildEvent, KeyedGroupMessage, Liveness, NodeAction, NodeGestures,
-            NodeStateMessage, Presence, panel_node::PanelNode,
+            NodeStateMessage, Presence, group_state_changed, indicator_state_changed,
+            panel_node::PanelNode,
         },
         toggle_control::{SwitchPosition, SwitchPresses},
     },
@@ -30,7 +31,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
+    indicator_group_key::IndicatorGroupFamily,
     indicator_keys::sidebar_setting_indicators::SidebarIndicatorKey,
     menu_handles::menu_group_keys::SettingsGroupKey,
     workspace_switcher::switcher_state::{
@@ -67,9 +68,7 @@ pub struct SidebarSettingsGroup {
 
 impl Default for SidebarSettingsGroup {
     fn default() -> Self {
-        let state = GroupState::from(IndicatorGroupKey::sole(
-            IndicatorGroupFamily::SidebarSettings,
-        ));
+        let state = GroupState::default();
         let mut indicators = layer_indicators::<SidebarSettingsGroup>(|input| {
             match input.workspace_switcher.placement {
                 WorkspacesPlacement::Sidebar => Presence::Listed,
@@ -196,6 +195,7 @@ impl GroupNode for SidebarSettingsGroup {
 
     fn update(
         &mut self,
+        group_key: &SettingsGroupKey,
         message: SidebarSettingsMessage,
         _input: SettingsInput<'_>,
         _config: &Config,
@@ -205,9 +205,11 @@ impl GroupNode for SidebarSettingsGroup {
             SidebarSettingsMessage::Indicator(KeyedChildEvent {
                 key,
                 event: ChildEvent::State(message),
-            }) => Self::indicator_state_changed(&mut self.indicators, key, message, &self.state),
+            }) => {
+                indicator_state_changed(&mut self.indicators, key, message, group_key, &self.state)
+            }
             SidebarSettingsMessage::State(message) => {
-                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
+                group_state_changed(&mut self.indicators, message, group_key, &mut self.state)
             }
             SidebarSettingsMessage::Indicator(KeyedChildEvent {
                 key: SidebarIndicatorKey::WorkspacesSidebar,

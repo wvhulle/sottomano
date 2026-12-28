@@ -10,7 +10,8 @@ use iced::{Subscription, Task};
 use sottomano_panel_nodes::group_indicators::node_tree::{
     BusLink, ChildEvent, DrawPlacement, GroupHeadline, GroupNode, GroupState, HeadlineValue,
     IndicatorNode, KeyedChildEvent, KeyedGroupMessage, ListedIndicator, Liveness, NodeAction,
-    NodeGestures, NodeStateMessage, NodeValue, Presence, panel_node::PanelNode,
+    NodeGestures, NodeStateMessage, NodeValue, Presence, group_state_changed,
+    panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{
@@ -19,7 +20,7 @@ use sottomano_surfaces::{
     },
     glyph_icons::{icon_glyph::IconGlyph, simple_icons::SimpleIcon},
     hover_cards::latest_source_value::LatestSourceValue,
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
+    indicator_group_key::IndicatorGroupFamily,
     indicator_keys::tailnet_indicators::TailnetIndicatorKey,
     menu_handles::menu_group_keys::NetworkGroupKey,
 };
@@ -151,7 +152,7 @@ fn refreshed_feeds() -> Task<TailnetMessage> {
 impl TailnetGroup {
     #[must_use]
     pub fn without_policy_file() -> Self {
-        let state = GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::Tailnet));
+        let state = GroupState::default();
         Self {
             tailscale: LatestSourceValue::default(),
             exit_nodes: LatestSourceValue::default(),
@@ -265,6 +266,7 @@ impl GroupNode for TailnetGroup {
 
     fn update(
         &mut self,
+        group_key: &NetworkGroupKey,
         message: TailnetMessage,
         _input: NetworkInput<'_>,
         config: &Config,
@@ -294,6 +296,7 @@ impl GroupNode for TailnetGroup {
                     &mut self.indicators,
                     KeyedChildEvent { key, event },
                     input,
+                    group_key,
                     &self.state,
                     config,
                     clock,
@@ -301,7 +304,7 @@ impl GroupNode for TailnetGroup {
             }
             TailnetMessage::State(message) => {
                 self.system_bus.adopt(&message);
-                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
+                group_state_changed(&mut self.indicators, message, group_key, &mut self.state)
             }
         }
     }

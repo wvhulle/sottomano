@@ -3,10 +3,8 @@ use std::{borrow::Cow, iter::once};
 use chrono::Locale;
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    hover_cards::{
-        IndicatorKey,
-        hover_card_body::shown_hover_card::{AlertLine, AlertWatch, LimitLine},
-    },
+    hover_cards::hover_card_body::shown_hover_card::{AlertLine, AlertWatch, LimitLine},
+    node_paths::IndicatorPath,
     notification_toasts::{
         ongoing_toast::{ChangeNotice, OngoingToast, SeverityToast, StateToast, ToastActionButton},
         toast_requests::ToastRequests,
@@ -58,7 +56,7 @@ impl<Message: Clone> NodeAlert<Message> {
     pub fn alert_lines(
         &self,
         name: &str,
-        indicator: IndicatorKey,
+        indicator: IndicatorPath,
         watch: AlertWatch,
     ) -> Vec<AlertLine> {
         let (title, sound_request) = match &self.toast_source {
@@ -108,7 +106,7 @@ impl<Message: Clone> NodeAlert<Message> {
     pub fn toast_requests(
         &self,
         name: Cow<'static, str>,
-        indicator: IndicatorKey,
+        indicator: IndicatorPath,
         on_body_clicked: Message,
         locale: Locale,
         clock: Clock,

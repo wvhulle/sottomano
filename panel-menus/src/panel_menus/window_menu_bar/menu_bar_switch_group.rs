@@ -7,16 +7,17 @@ use std::{
 use corredo::popovers::MenuRowLayout;
 use sottomano_panel_nodes::group_indicators::node_tree::{
     CascadeGroup, ChildEvent, GroupHeadline, GroupState, HeadlineValue, IndicatorNode,
-    KeyedChildEvent, NodeAction, NodeGestures, NodeStateMessage, panel_node::PanelNode,
+    KeyedChildEvent, NodeAction, NodeGestures, NodeStateMessage, group_state_changed,
+    indicator_state_changed, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{
         background_work::logged_failure_task, clock::Clock, sqlite_singleton_flag,
     },
     glyph_icons::phosphor::{Phosphor, Weight},
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
+    indicator_group_key::IndicatorGroupFamily,
     indicator_keys::menu_bar_switch_indicators::MenuBarSwitchKey,
-    menu_handles::node_key::NodeKey,
+    menu_handles::{menu_group_keys::WindowMenuBarGroupKey, node_key::NodeKey},
     shell_theme::{
         engaged_looks::status_glyph,
         status_look::{Activity, StatusLook},
@@ -81,9 +82,7 @@ pub struct WindowMenuBarSwitch {
 
 impl Default for WindowMenuBarSwitch {
     fn default() -> Self {
-        let state = GroupState::from(IndicatorGroupKey::sole(
-            IndicatorGroupFamily::WindowMenuBarSwitch,
-        ));
+        let state = GroupState::default();
         Self {
             menu_bar_use: WindowMenuBarUse::default(),
             menu_bar_layout: WindowMenuBarLayout::default(),
@@ -180,6 +179,7 @@ impl WindowMenuBarSwitch {
             },
             self.child_keys().collect(),
             self.input(focused_menu_bar),
+            &WindowMenuBarGroupKey::Switch,
             &self.state,
             config,
             clock,
@@ -229,13 +229,20 @@ impl WindowMenuBarSwitch {
                     )
                     .into()
                 }
-                ChildEvent::State(message) => {
-                    Self::indicator_state_changed(&mut self.indicators, key, message, &self.state)
-                }
+                ChildEvent::State(message) => indicator_state_changed(
+                    &mut self.indicators,
+                    key,
+                    message,
+                    &WindowMenuBarGroupKey::Switch,
+                    &self.state,
+                ),
             },
-            WindowMenuBarSwitchMessage::State(message) => {
-                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
-            }
+            WindowMenuBarSwitchMessage::State(message) => group_state_changed(
+                &mut self.indicators,
+                message,
+                &WindowMenuBarGroupKey::Switch,
+                &mut self.state,
+            ),
         }
     }
 }

@@ -136,10 +136,10 @@ pub fn group_cascade_menu<'view, Message: Clone + 'view>(
         .map(|group| {
             (
                 MenuEntry::from(MenuSubmenu::new(
-                    NodeKey::Group(group.key.clone()),
+                    NodeKey::Group(group.path.clone()),
                     group.group_row,
                 )),
-                (group.key, group.rows),
+                (group.path, group.rows),
             )
         })
         .unzip();

@@ -10,14 +10,13 @@ use sottomano_panel_nodes::group_indicators::{
     node_tree::{
         ChildEvent, DrawPlacement, GroupHeadline, GroupNode, GroupState, HeadlineValue,
         IndicatorNode, KeyedChildEvent, KeyedGroupMessage, Liveness, NodeAction, NodeGestures,
-        NodeStateMessage, panel_node::PanelNode,
+        NodeStateMessage, group_state_changed, indicator_state_changed, panel_node::PanelNode,
     },
     slider_control::ControlMessage,
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
-    glyph_icons::icon_glyph::IconGlyph,
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
+    background_runtime::clock::Clock, glyph_icons::icon_glyph::IconGlyph,
+    indicator_group_key::IndicatorGroupFamily,
     indicator_keys::quiet_schedule_indicators::QuietScheduleIndicatorKey,
     menu_handles::menu_group_keys::AgendaGroupKey,
 };
@@ -119,7 +118,7 @@ impl Display for QuietScheduleGroup {
 
 impl Default for QuietScheduleGroup {
     fn default() -> Self {
-        let state = GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::QuietSchedule));
+        let state = GroupState::default();
         Self {
             indicators: {
                 let indicators: [(
@@ -191,6 +190,7 @@ impl GroupNode for QuietScheduleGroup {
 
     fn update(
         &mut self,
+        group_key: &AgendaGroupKey,
         message: QuietScheduleMessage,
         _input: AgendaInput<'_>,
         _config: &Config,
@@ -200,9 +200,11 @@ impl GroupNode for QuietScheduleGroup {
             QuietScheduleMessage::Indicator(KeyedChildEvent {
                 key,
                 event: ChildEvent::State(message),
-            }) => Self::indicator_state_changed(&mut self.indicators, key, message, &self.state),
+            }) => {
+                indicator_state_changed(&mut self.indicators, key, message, group_key, &self.state)
+            }
             QuietScheduleMessage::State(message) => {
-                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
+                group_state_changed(&mut self.indicators, message, group_key, &mut self.state)
             }
             _ => unreachable!("the menu's quiet schedule handles every other message"),
         }

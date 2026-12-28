@@ -3,7 +3,7 @@ use sottomano_panel_nodes::group_indicators::node_tree::{
 };
 use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, NodeName},
     menu_handles::menu_group_keys::StorageGroupKey,
 };
 use sottomano_system_readings::disk_storage::{
@@ -24,10 +24,6 @@ mod drive_health;
 mod drive_notices;
 
 const HARD_DRIVES_GLYPH: Phosphor = Phosphor::HardDrives(Weight::Regular);
-
-fn disk_group_identity(disk: &KernelDevice) -> IndicatorGroupKey {
-    IndicatorGroupKey::durable(IndicatorGroupFamily::PhysicalDrive, disk.name.clone())
-}
 
 fn disk_group_title(discovery: &BlockFilesystemDiscovery, disk: &KernelDevice) -> NodeName {
     match discovery.drive_models.get(disk) {
@@ -98,7 +94,6 @@ impl StorageMenu {
                 move || -> Box<dyn MenuGroup<StorageMenu>> {
                     Box::new(DiskDriveCard::new(
                         disk.clone(),
-                        disk_group_identity(disk),
                         disk_group_title(discovery, disk),
                         occupancy_source(discovery, disk),
                     ))

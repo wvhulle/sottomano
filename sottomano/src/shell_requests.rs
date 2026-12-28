@@ -16,8 +16,7 @@ use sottomano_panel_menus::panel_menus::{
 use sottomano_panel_nodes::{
     group_indicators::{app_window_focus::AppWindowFocus, node_tree::NodeAction},
     group_menus::{
-        group_menu_state::{GroupMenuMessage, family_topic},
-        menu_appearance_group::MenuAppearanceMessage,
+        group_menu_state::GroupMenuMessage, menu_appearance_group::MenuAppearanceMessage,
     },
     menu_update::ShellRequest,
 };
@@ -26,9 +25,13 @@ use sottomano_shell_themes::{
     theme_overrides::ShellOverrides,
     theme_store::{self, StoredTheme},
 };
-use sottomano_surfaces::background_runtime::{
-    background_work::{compositor_request, logged_compositor_request, logged_failure_task},
-    layer_surfaces::{ActivationTokenOutcome, activation_token_request},
+use sottomano_surfaces::{
+    background_runtime::{
+        background_work::{compositor_request, logged_compositor_request, logged_failure_task},
+        layer_surfaces::{ActivationTokenOutcome, activation_token_request},
+    },
+    menu_handles::group_menu_topic::GroupMenuTopic,
+    node_paths::group_paths::GroupPath,
 };
 use sottomano_system_commands::desktop_windows_apps::status_notifier_tray_activation::TrayCommand;
 
@@ -211,7 +214,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             ShellRequest::HoverCard(hover) => self.update_hover_card(hover),
             ShellRequest::InspectRow(indicator) => {
                 self.update_group_menus(GroupMenuMessage::InspectRow {
-                    menu: family_topic(indicator.group.family),
+                    menu: GroupMenuTopic::from(&GroupPath::from(&indicator)),
                     indicator,
                 })
             }

@@ -12,17 +12,17 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
+    indicator_group_key::IndicatorGroupFamily,
     indicator_keys::layer_appearance_indicators::LayerIndicatorKey,
-    menu_handles::node_key::NodeKey,
+    menu_handles::{menu_group_keys::MenuSettingsGroupKey, node_key::NodeKey},
 };
 use sottomano_toml_config::Config;
 
 use crate::{
     group_indicators::node_tree::{
         CascadeGroup, ChildEvent, GroupHeadline, GroupState, HeadlineValue, IndicatorNode,
-        KeyedChildEvent, NodeAction, NodeGestures, NodeStateMessage, Presence,
-        panel_node::PanelNode,
+        KeyedChildEvent, NodeAction, NodeGestures, NodeStateMessage, Presence, group_state_changed,
+        indicator_state_changed, panel_node::PanelNode,
     },
     layer_appearance_controls::{
         AppearanceMessage, LayerAppearanceControls, layer_indicators::layer_indicators,
@@ -45,11 +45,10 @@ pub struct MenuAppearanceGroup {
 
 impl Default for MenuAppearanceGroup {
     fn default() -> Self {
-        let state = GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::Menus));
         Self {
             layer: LayerAppearanceControls::from(ShellLayer::Menus),
             indicators: layer_indicators::<MenuAppearanceGroup>(|_layer| Presence::Listed),
-            state,
+            state: GroupState::default(),
         }
     }
 }
@@ -111,6 +110,7 @@ impl MenuAppearanceGroup {
             },
             self.child_keys().collect(),
             &self.layer,
+            &MenuSettingsGroupKey::Appearance,
             &self.state,
             config,
             clock,
@@ -130,13 +130,20 @@ impl MenuAppearanceGroup {
                     .layer
                     .update(key, message)
                     .map(MenuAppearanceMessage::Indicator),
-                ChildEvent::State(message) => {
-                    Self::indicator_state_changed(&mut self.indicators, key, message, &self.state)
-                }
+                ChildEvent::State(message) => indicator_state_changed(
+                    &mut self.indicators,
+                    key,
+                    message,
+                    &MenuSettingsGroupKey::Appearance,
+                    &self.state,
+                ),
             },
-            MenuAppearanceMessage::State(message) => {
-                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
-            }
+            MenuAppearanceMessage::State(message) => group_state_changed(
+                &mut self.indicators,
+                message,
+                &MenuSettingsGroupKey::Appearance,
+                &mut self.state,
+            ),
         }
     }
 }

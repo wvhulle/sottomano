@@ -1,5 +1,6 @@
 use sottomano_panel_nodes::group_indicators::node_tree::{CardOffer, hovered_card_target};
 use sottomano_shell_themes::shell_appearance::ShellAppearance;
+use sottomano_surfaces::node_paths::group_paths::GroupPath;
 mod showcased_menus;
 use iced::{Element, Task};
 use sottomano_compositor_model::compositor_window_state::CompositorWindowState;
@@ -69,6 +70,16 @@ impl ShowcasedGroup {
     pub fn shown_families(&self) -> Vec<IndicatorGroupFamily> {
         match self {
             ShowcasedGroup::Menus(menus) => menus.families.clone(),
+            ShowcasedGroup::WindowMenuBar(_)
+            | ShowcasedGroup::BottomPanel(_)
+            | ShowcasedGroup::WorkspaceSidebar(_)
+            | ShowcasedGroup::Toasts(_) => Vec::new(),
+        }
+    }
+
+    pub fn sole_groups(&self, config: &Config, clock: Clock) -> Vec<GroupPath> {
+        match self {
+            ShowcasedGroup::Menus(menus) => menus.sole_groups(config, clock),
             ShowcasedGroup::WindowMenuBar(_)
             | ShowcasedGroup::BottomPanel(_)
             | ShowcasedGroup::WorkspaceSidebar(_)
@@ -171,9 +182,9 @@ impl ShowcasedGroup {
         }
         target
             .indicator_key()
-            .map(|indicator| &indicator.group)
-            .or(target.headline_group())
-            .map_or_else(Vec::new, hover_fetch_replies)
+            .map(GroupPath::from)
+            .or_else(|| target.headline_group().cloned())
+            .map_or_else(Vec::new, |group| hover_fetch_replies(&group))
     }
 
     pub fn described_hover_card(
@@ -188,7 +199,7 @@ impl ShowcasedGroup {
                 let card_target = hovered_card_target(target)?;
                 match menus.card(&card_target, config, group_menus, clock) {
                     CardOffer::Card(row_card) => {
-                        Some(row_card.shown_for(target, card_target.group_key(), Vec::new()))
+                        Some(row_card.shown_for(target, &GroupPath::from(&card_target), Vec::new()))
                     }
                     CardOffer::NoCard => None,
                 }

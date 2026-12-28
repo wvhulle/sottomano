@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    GroupNode, KeyedGroupMessage, ListedIndicator, replace_indicators,
+    GroupNode, KeyedGroupMessage, ListedIndicator, group_state_changed, replace_indicators,
 };
 use sottomano_surfaces::menu_handles::menu_group_keys::VirtualizationGroupKey;
 
@@ -27,7 +27,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::latest_source_value::LatestSourceValue,
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
+    indicator_group_key::IndicatorGroupFamily,
     indicator_keys::guest_indicators::GuestName,
 };
 use sottomano_system_readings::{
@@ -64,9 +64,7 @@ impl Default for VirtualMachinesGroup {
             readout: LatestSourceValue::default(),
             system_bus: BusLink::Connecting,
             indicators: BTreeMap::new(),
-            state: GroupState::from(IndicatorGroupKey::sole(
-                IndicatorGroupFamily::VirtualMachines,
-            )),
+            state: GroupState::default(),
         }
     }
 }
@@ -180,6 +178,7 @@ impl GroupNode for VirtualMachinesGroup {
 
     fn update(
         &mut self,
+        group_key: &VirtualizationGroupKey,
         message: VirtualMachinesMessage,
         _input: (),
         config: &Config,
@@ -196,6 +195,7 @@ impl GroupNode for VirtualMachinesGroup {
                     &mut self.indicators,
                     KeyedChildEvent { key, event },
                     &self.readout,
+                    group_key,
                     &self.state,
                     config,
                     clock,
@@ -203,7 +203,7 @@ impl GroupNode for VirtualMachinesGroup {
             }
             VirtualMachinesMessage::State(message) => {
                 self.system_bus.adopt(&message);
-                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
+                group_state_changed(&mut self.indicators, message, group_key, &mut self.state)
             }
         }
     }

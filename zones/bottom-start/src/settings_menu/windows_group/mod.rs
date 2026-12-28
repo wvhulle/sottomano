@@ -18,7 +18,8 @@ use sottomano_panel_nodes::{
         node_tree::{
             ChildEvent, DrawPlacement, GroupHeadline, GroupNode, GroupState, HeadlineValue,
             IndicatorNode, KeyedChildEvent, KeyedGroupMessage, Liveness, NodeAction, NodeGestures,
-            NodeStateMessage, Presence, SectionNode, panel_node::PanelNode,
+            NodeStateMessage, Presence, SectionNode, group_state_changed, indicator_state_changed,
+            panel_node::PanelNode,
         },
         toggle_control::{SwitchPosition, SwitchPresses},
     },
@@ -39,7 +40,7 @@ use sottomano_surfaces::{
         hover_card_body::{Section, dictionary_table},
         value_cells::{LabeledValue, ValueCell},
     },
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
+    indicator_group_key::IndicatorGroupFamily,
     indicator_keys::window_styling_indicators::WindowStylingIndicatorKey,
     menu_handles::menu_group_keys::SettingsGroupKey,
 };
@@ -111,7 +112,7 @@ pub struct WindowsGroup {
 
 impl Default for WindowsGroup {
     fn default() -> Self {
-        let state = GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::Windows));
+        let state = GroupState::default();
         let indicators = {
             let indicators: [(
                 WindowStylingIndicatorKey,
@@ -268,6 +269,7 @@ impl GroupNode for WindowsGroup {
 
     fn update(
         &mut self,
+        group_key: &SettingsGroupKey,
         message: WindowsMessage,
         _input: SettingsInput<'_>,
         _config: &Config,
@@ -277,9 +279,11 @@ impl GroupNode for WindowsGroup {
             WindowsMessage::Indicator(KeyedChildEvent {
                 key,
                 event: ChildEvent::State(message),
-            }) => Self::indicator_state_changed(&mut self.indicators, key, message, &self.state),
+            }) => {
+                indicator_state_changed(&mut self.indicators, key, message, group_key, &self.state)
+            }
             WindowsMessage::State(message) => {
-                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
+                group_state_changed(&mut self.indicators, message, group_key, &mut self.state)
             }
             _ => NodeAction::None,
         }

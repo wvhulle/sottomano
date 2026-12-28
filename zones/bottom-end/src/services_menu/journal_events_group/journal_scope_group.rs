@@ -9,7 +9,7 @@ use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::node_tree::{
     DrawPlacement, GroupHeadline, GroupNode, GroupState, HeadlineValue, IndicatorNode,
     KeyedChildEvent, KeyedGroupMessage, NodeAction, NodeGestures, NodeStateMessage,
-    panel_node::PanelNode,
+    group_state_changed, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -17,7 +17,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
+    indicator_group_key::IndicatorGroupFamily,
     indicator_keys::journal_indicators::JournalIndicatorKey,
     menu_handles::menu_group_keys::ServicesGroupKey,
 };
@@ -66,11 +66,7 @@ pub struct JournalScopeGroup {
 
 impl From<SystemdUnitScope> for JournalScopeGroup {
     fn from(unit_scope: SystemdUnitScope) -> Self {
-        let family = match unit_scope {
-            SystemdUnitScope::SystemWide => IndicatorGroupFamily::SystemJournal,
-            SystemdUnitScope::UserSession => IndicatorGroupFamily::UserJournal,
-        };
-        let state = GroupState::from(IndicatorGroupKey::sole(family));
+        let state = GroupState::default();
         let unit_logs: [(
             JournalIndicatorKey,
             Box<dyn IndicatorNode<JournalScopeGroup>>,
@@ -141,7 +137,11 @@ impl PanelNode for JournalScopeGroup {
 
 impl Display for JournalScopeGroup {
     fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
-        formatter.write_str(self.state.key.family.title())
+        let family = match self.unit_scope {
+            SystemdUnitScope::SystemWide => IndicatorGroupFamily::SystemJournal,
+            SystemdUnitScope::UserSession => IndicatorGroupFamily::UserJournal,
+        };
+        formatter.write_str(family.title())
     }
 }
 
@@ -175,6 +175,7 @@ impl GroupNode for JournalScopeGroup {
 
     fn update(
         &mut self,
+        group_key: &ServicesGroupKey,
         message: JournalScopeMessage,
         _input: (),
         config: &Config,
@@ -186,13 +187,14 @@ impl GroupNode for JournalScopeGroup {
                     &mut self.indicators,
                     KeyedChildEvent { key, event },
                     (),
+                    group_key,
                     &self.state,
                     config,
                     clock,
                 )
             }
             JournalScopeMessage::State(message) => {
-                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
+                group_state_changed(&mut self.indicators, message, group_key, &mut self.state)
             }
         }
     }

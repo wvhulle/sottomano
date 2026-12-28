@@ -9,7 +9,7 @@ use sottomano_panel_nodes::{
     group_indicators::node_tree::{
         ChildEvent, DrawPlacement, GroupHeadline, GroupNode, GroupState, HeadlineValue,
         IndicatorNode, KeyedChildEvent, KeyedGroupMessage, Liveness, NodeAction, NodeGestures,
-        NodeStateMessage, panel_node::PanelNode,
+        NodeStateMessage, group_state_changed, indicator_state_changed, panel_node::PanelNode,
     },
     menu_update::ScreenOffOverride,
     setting_indicators::SettingMessage,
@@ -20,7 +20,6 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
     indicator_keys::idle_pause_indicators::IdlePauseIndicatorKey,
     menu_handles::menu_group_keys::SessionGroupKey,
     shell_theme::engaged_looks::status_glyph,
@@ -51,7 +50,6 @@ use super::{
 };
 use crate::session_menu::{SessionInput, SessionMenu, menu_routing::SessionMenuMessage};
 
-const IDLE_CHAIN_INSTANCE: &str = "chain";
 const IDLE_CHAIN_TITLE: &str = "Idle";
 
 pub struct IdlePauseGroups {
@@ -126,10 +124,7 @@ impl Default for IdlePauseGroups {
         ];
         Self {
             indicators: stage_timers.into_iter().chain(chain_indicators).collect(),
-            state: GroupState::from(IndicatorGroupKey::durable(
-                IndicatorGroupFamily::IdleTimeouts,
-                IDLE_CHAIN_INSTANCE,
-            )),
+            state: GroupState::default(),
         }
     }
 }
@@ -212,6 +207,7 @@ impl GroupNode for IdlePauseGroups {
 
     fn update(
         &mut self,
+        group_key: &SessionGroupKey,
         message: IdlePauseMessage,
         _input: SessionInput<'_>,
         _config: &Config,
@@ -221,9 +217,11 @@ impl GroupNode for IdlePauseGroups {
             IdlePauseMessage::Indicator(KeyedChildEvent {
                 key,
                 event: ChildEvent::State(message),
-            }) => Self::indicator_state_changed(&mut self.indicators, key, message, &self.state),
+            }) => {
+                indicator_state_changed(&mut self.indicators, key, message, group_key, &self.state)
+            }
             IdlePauseMessage::State(message) => {
-                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
+                group_state_changed(&mut self.indicators, message, group_key, &mut self.state)
             }
             _ => unreachable!("the menu's idle chain control handles every other message"),
         }
@@ -231,6 +229,7 @@ impl GroupNode for IdlePauseGroups {
 
     fn parent_reading_changed(
         &mut self,
+        group_key: &SessionGroupKey,
         input: SessionInput<'_>,
         config: &Config,
         clock: Clock,
@@ -239,7 +238,7 @@ impl GroupNode for IdlePauseGroups {
             &mut self.indicators,
             |changed_key| *changed_key == IdlePauseIndicatorKey::ScheduledShutdown,
             input.chain_state,
-            &self.state,
+            group_key,
             config,
             clock,
         )

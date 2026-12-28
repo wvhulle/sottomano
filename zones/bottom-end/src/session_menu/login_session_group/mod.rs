@@ -9,7 +9,7 @@ use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::node_tree::{
     BusLink, DrawPlacement, GroupHeadline, GroupNode, GroupState, HeadlineValue, IndicatorNode,
     KeyedChildEvent, KeyedGroupMessage, Liveness, NodeAction, NodeGestures, NodeStateMessage,
-    Presence, panel_node::PanelNode,
+    Presence, group_state_changed, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -18,7 +18,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::latest_source_value::LatestSourceValue,
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
+    indicator_group_key::IndicatorGroupFamily,
     indicator_keys::login_session_indicators::LoginSessionIndicatorKey,
     menu_handles::menu_group_keys::SessionGroupKey,
 };
@@ -96,7 +96,7 @@ pub struct LoginSessionGroup {
 
 impl Default for LoginSessionGroup {
     fn default() -> Self {
-        let state = GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::LoginSession));
+        let state = GroupState::default();
         let indicators = {
             let indicators: [(
                 LoginSessionIndicatorKey,
@@ -231,6 +231,7 @@ impl GroupNode for LoginSessionGroup {
 
     fn update(
         &mut self,
+        group_key: &SessionGroupKey,
         message: LoginSessionMessage,
         _input: SessionInput<'_>,
         config: &Config,
@@ -246,6 +247,7 @@ impl GroupNode for LoginSessionGroup {
                     &mut self.indicators,
                     KeyedChildEvent { key, event },
                     self.readings.input(),
+                    group_key,
                     &self.state,
                     config,
                     clock,
@@ -254,7 +256,7 @@ impl GroupNode for LoginSessionGroup {
             LoginSessionMessage::State(message) => {
                 self.readings.system_bus.adopt(&message);
                 self.readings.session_bus.adopt(&message);
-                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
+                group_state_changed(&mut self.indicators, message, group_key, &mut self.state)
             }
         }
     }

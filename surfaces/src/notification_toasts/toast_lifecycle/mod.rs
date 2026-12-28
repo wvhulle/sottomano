@@ -1,4 +1,6 @@
-use crate::notification_toasts::ongoing_toast::ToastIndicatorControls;
+use crate::{
+    node_paths::IndicatorPath, notification_toasts::ongoing_toast::ToastIndicatorControls,
+};
 pub mod toast_countdown;
 pub mod toast_reveal;
 
@@ -16,7 +18,6 @@ use super::{
 };
 use crate::{
     glyph_icons::icon_glyph::IconGlyph,
-    hover_cards::IndicatorKey,
     notification_toasts::{
         announced_change::ChangeToastRequest,
         ongoing_toast::{OngoingKey, OngoingToast, RoutedToastAction, routed_button_actions},
@@ -60,7 +61,7 @@ pub enum EventSource {
     ShellFailure,
     FinishedCommand,
     ChangeAnnouncement {
-        indicator: IndicatorKey,
+        indicator: IndicatorPath,
         glyph: IconGlyph,
     },
     ShellNotice {
