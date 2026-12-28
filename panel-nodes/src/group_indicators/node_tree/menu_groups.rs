@@ -17,7 +17,7 @@ use super::{
 };
 
 pub trait MenuGroup<Menu: PanelNode>: Display {
-    fn presence(&self) -> Presence;
+    fn presence(&self, input: Menu::ChildInput<'_>) -> Presence;
 
     fn view<'node>(
         &'node self,
@@ -101,8 +101,8 @@ where
     Group: GroupNode<Parent = Menu>,
     Group::Message: TryFrom<Menu::Message>,
 {
-    fn presence(&self) -> Presence {
-        GroupNode::presence(self)
+    fn presence(&self, input: Menu::ChildInput<'_>) -> Presence {
+        GroupNode::presence(self, input)
     }
 
     fn view<'node>(
@@ -273,5 +273,15 @@ pub fn renew_groups<Menu: PanelNode>(
             };
             NodeAction::Batch(vec![renewed, restored])
         })
+        .collect()
+}
+
+pub fn change_groups<Menu: PanelNode>(
+    groups: &mut BTreeMap<Menu::ChildKey, Box<dyn MenuGroup<Menu>>>,
+    change: impl Fn(Menu::ChildKey, &mut dyn MenuGroup<Menu>) -> NodeAction<Menu::Message>,
+) -> NodeAction<Menu::Message> {
+    groups
+        .iter_mut()
+        .map(|(key, group)| change(key.clone(), group.as_mut()))
         .collect()
 }

@@ -370,13 +370,13 @@ impl ShowcasedMenus {
                     config,
                     clock,
                     place,
+                    (),
                     menus
                         .bottom_end
                         .session
                         .idle_pause_groups
                         .chain_state
                         .idle_chain(),
-                    (),
                 )
                 .map(|message| {
                     lifted(PanelMenusMessage::TopEnd(TopEndMessage::SessionPower(

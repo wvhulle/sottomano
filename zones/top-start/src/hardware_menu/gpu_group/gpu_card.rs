@@ -150,7 +150,7 @@ impl GroupNode for GpuCard {
         &self.state
     }
 
-    fn presence(&self) -> Presence {
+    fn presence(&self, _input: HardwareInput<'_>) -> Presence {
         match self.device.runtime_power {
             GpuRuntimePower::Awake => Presence::Listed,
             GpuRuntimePower::Asleep | GpuRuntimePower::Unreported => Presence::Unlisted,

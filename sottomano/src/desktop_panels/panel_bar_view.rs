@@ -155,14 +155,13 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                         handles,
                         outputs: &self.outputs,
                         desktop_entries: &self.desktop_entries,
-                        idle_chain: menus
-                            .bottom_end
-                            .session
-                            .idle_pause_groups
-                            .chain_state
-                            .idle_chain(),
                     },
-                    (),
+                    menus
+                        .bottom_end
+                        .session
+                        .idle_pause_groups
+                        .chain_state
+                        .idle_chain(),
                 )
                 .map(PanelMenusMessage::TopEnd),
             (Position::Bottom, PanelZone::Start) => menus

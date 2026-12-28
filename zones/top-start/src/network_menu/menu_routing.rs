@@ -4,7 +4,7 @@ use iced::{
     widget::{Column, Row},
 };
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CascadeGroup, DrawPlacement, Liveness, NodeAction, NodeStateMessage, PanelNode,
+    CascadeGroup, DrawPlacement, Liveness, NodeAction, NodeStateMessage, PanelNode, change_groups,
     panel_node::PanelNode as IndexedNode, renew_groups,
 };
 use sottomano_surfaces::{
@@ -189,11 +189,9 @@ impl PanelNode for NetworkMenu {
                     readings: &self.readings,
                     connected_controllers,
                 };
-                return Self::change_groups(
-                    &mut self.groups,
-                    |_key| true,
-                    |key, group| group.state_changed(key, shared.clone(), input, config, clock),
-                );
+                return change_groups(&mut self.groups, |key, group| {
+                    group.state_changed(key, shared.clone(), input, config, clock)
+                });
             }
         };
         let input = NetworkInput {

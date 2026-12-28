@@ -5,7 +5,7 @@ use iced::{
 };
 use sottomano_panel_nodes::group_indicators::node_tree::{
     CascadeGroup, DrawPlacement, KeyedGroupMessage, Liveness, NodeAction, NodeStateMessage,
-    PanelNode, panel_node::PanelNode as IndexedNode,
+    PanelNode, change_groups, panel_node::PanelNode as IndexedNode,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -131,11 +131,9 @@ impl PanelNode for HardwareMenu {
                     host_hardware: &self.host_hardware,
                     gpu_discovery: &self.gpu_discovery,
                 };
-                return Self::change_groups(
-                    &mut self.groups,
-                    |_key| true,
-                    |key, group| group.menu_reading_changed(key, input, config, clock),
-                );
+                return change_groups(&mut self.groups, |key, group| {
+                    group.menu_reading_changed(key, input, config, clock)
+                });
             }
             HardwareMenuMessage::Shared(shared) => {
                 self.system_bus.adopt(shared);
@@ -144,11 +142,9 @@ impl PanelNode for HardwareMenu {
                     host_hardware: &self.host_hardware,
                     gpu_discovery: &self.gpu_discovery,
                 };
-                return Self::change_groups(
-                    &mut self.groups,
-                    |_key| true,
-                    |key, group| group.state_changed(key, shared.clone(), input, config, clock),
-                );
+                return change_groups(&mut self.groups, |key, group| {
+                    group.state_changed(key, shared.clone(), input, config, clock)
+                });
             }
         };
         let input = HardwareInput {

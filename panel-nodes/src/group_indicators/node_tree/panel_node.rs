@@ -215,6 +215,33 @@ pub trait PanelNode:
         })
     }
 
+    fn indicator_state_changed(
+        indicators: &mut BTreeMap<Self::ChildKey, Box<dyn IndicatorNode<Self>>>,
+        key: Self::ChildKey,
+        message: NodeStateMessage,
+        group_state: &GroupState,
+    ) -> NodeAction<Self::Message>
+    where
+        Self: PanelNode<Child = dyn IndicatorNode<Self>> + Sized + 'static,
+        Self::ChildKey: Display,
+        Self::Message: From<KeyedChildEvent<Self::ChildKey, Self::ChildMessage>>,
+    {
+        let Some(node) = indicators.get_mut(&key) else {
+            return NodeAction::None;
+        };
+        let indicator_key = group_state.indicator_key(&key);
+        let state_change = node
+            .state_mut()
+            .update(&indicator_key, message, group_state);
+        state_change.map(move |event| {
+            KeyedChildEvent {
+                key: key.clone(),
+                event,
+            }
+            .into()
+        })
+    }
+
     fn group_state_changed(
         indicators: &mut BTreeMap<Self::ChildKey, Box<dyn IndicatorNode<Self>>>,
         message: NodeStateMessage,
@@ -307,7 +334,7 @@ pub trait PanelNode:
         Self::Child: MenuGroup<Self>,
     {
         self.child_keys()
-            .filter(|key| self[key.clone()].presence() == Presence::Listed)
+            .filter(move |key| self[key.clone()].presence(input) == Presence::Listed)
             .map(move |key| self[key.clone()].view(key, input, config, clock, placement))
     }
 
@@ -324,7 +351,7 @@ pub trait PanelNode:
         Self::Child: MenuGroup<Self>,
     {
         self.child_keys()
-            .filter(|key| self[key.clone()].presence() == Presence::Listed)
+            .filter(move |key| self[key.clone()].presence(input) == Presence::Listed)
             .map(|key| {
                 self[key.clone()].cascade_group(key, input, config, clock, layout, open_submenus)
             })
@@ -361,21 +388,5 @@ pub trait PanelNode:
             self.child_keys()
                 .map(|key| self[key.clone()].subscription(key, input, config)),
         )
-    }
-
-    fn change_groups(
-        groups: &mut BTreeMap<Self::ChildKey, Box<Self::Child>>,
-        concerns: impl Fn(&Self::ChildKey) -> bool,
-        change: impl Fn(Self::ChildKey, &mut Self::Child) -> NodeAction<Self::Message>,
-    ) -> NodeAction<Self::Message>
-    where
-        Self: Sized,
-        Self::Child: MenuGroup<Self>,
-    {
-        groups
-            .iter_mut()
-            .filter(|(key, _group)| concerns(key))
-            .map(|(key, group)| change(key.clone(), group))
-            .collect()
     }
 }

@@ -158,7 +158,11 @@ impl PanelMenus {
                         )),
                         config,
                         clock,
-                        (),
+                        self.bottom_end
+                            .session
+                            .idle_pause_groups
+                            .chain_state
+                            .idle_chain(),
                     )
                     .map(PanelMenusMessage::TopEnd);
                 self.location.receive(delivery, clock);
@@ -218,7 +222,16 @@ impl PanelMenus {
                 .map(PanelMenusMessage::TopCenter),
             PanelMenusMessage::TopEnd(message) => self
                 .top_end
-                .update(message, config, clock, ())
+                .update(
+                    message,
+                    config,
+                    clock,
+                    self.bottom_end
+                        .session
+                        .idle_pause_groups
+                        .chain_state
+                        .idle_chain(),
+                )
                 .map(PanelMenusMessage::TopEnd),
             PanelMenusMessage::BottomStart(message) => self
                 .bottom_start
@@ -246,7 +259,16 @@ impl PanelMenus {
                     )
                     .map(PanelMenusMessage::TopCenter),
                 self.top_end
-                    .update(TopEndMessage::Shared(shared.clone()), config, clock, ())
+                    .update(
+                        TopEndMessage::Shared(shared.clone()),
+                        config,
+                        clock,
+                        self.bottom_end
+                            .session
+                            .idle_pause_groups
+                            .chain_state
+                            .idle_chain(),
+                    )
                     .map(PanelMenusMessage::TopEnd),
                 self.bottom_start
                     .update(
@@ -275,7 +297,14 @@ impl PanelMenus {
                 .subscription(config, &self.location)
                 .map(PanelMenusMessage::TopCenter),
             self.top_end
-                .subscription(config, ())
+                .subscription(
+                    config,
+                    self.bottom_end
+                        .session
+                        .idle_pause_groups
+                        .chain_state
+                        .idle_chain(),
+                )
                 .map(PanelMenusMessage::TopEnd),
             self.bottom_start
                 .subscription(config, ())

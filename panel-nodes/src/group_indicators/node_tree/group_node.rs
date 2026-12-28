@@ -30,7 +30,7 @@ pub trait GroupNode:
 
     fn group_state(&self) -> &GroupState;
 
-    fn presence(&self) -> Presence {
+    fn presence(&self, _input: <Self::Parent as PanelNode>::ChildInput<'_>) -> Presence {
         Presence::Listed
     }
 

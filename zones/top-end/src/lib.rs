@@ -58,13 +58,12 @@ pub struct TopEndFromParent<'parent> {
     pub handles: ZoneHandles<'parent>,
     pub outputs: &'parent HashMap<String, OutputInfo>,
     pub desktop_entries: &'parent DesktopEntries,
-    pub idle_chain: ResolvedIdleChain,
 }
 
 impl PanelNode for TopEndZone {
     type Message = TopEndMessage;
     type FromParent<'parent> = TopEndFromParent<'parent>;
-    type ParentState<'parent> = ();
+    type ParentState<'parent> = ResolvedIdleChain;
 
     fn view<'node>(
         &'node self,
@@ -72,7 +71,7 @@ impl PanelNode for TopEndZone {
         clock: Clock,
         _placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
+        idle_chain: ResolvedIdleChain,
     ) -> Element<'node, TopEndMessage> {
         let handles = from_parent.handles;
         let session_power_pill = match self.session_power.menu_presence() {
@@ -83,13 +82,7 @@ impl PanelNode for TopEndZone {
                     MenuHandleLook::default(),
                     TopEndMessage::Handle,
                     self.session_power
-                        .view(
-                            config,
-                            clock,
-                            DrawPlacement::PanelItem,
-                            from_parent.idle_chain,
-                            (),
-                        )
+                        .view(config, clock, DrawPlacement::PanelItem, (), idle_chain)
                         .map(TopEndMessage::SessionPower),
                 ),
             ],
@@ -167,7 +160,7 @@ impl PanelNode for TopEndZone {
         message: TopEndMessage,
         config: &Config,
         clock: Clock,
-        _parent_state: Self::ParentState<'_>,
+        idle_chain: ResolvedIdleChain,
     ) -> NodeAction<TopEndMessage> {
         match message {
             TopEndMessage::Display(message) => self
@@ -188,7 +181,7 @@ impl PanelNode for TopEndZone {
                 .map(TopEndMessage::Home),
             TopEndMessage::SessionPower(message) => self
                 .session_power
-                .update(message, config, clock, ())
+                .update(message, config, clock, idle_chain)
                 .map(TopEndMessage::SessionPower),
             TopEndMessage::Handle(hover) => NodeAction::Shell(ShellRequest::HoverCard(hover)),
             TopEndMessage::Shared(shared) => NodeAction::Batch(vec![
@@ -210,7 +203,12 @@ impl PanelNode for TopEndZone {
                     .update(HomeMenuMessage::Shared(shared.clone()), config, clock, ())
                     .map(TopEndMessage::Home),
                 self.session_power
-                    .update(SessionPowerMenuMessage::Shared(shared), config, clock, ())
+                    .update(
+                        SessionPowerMenuMessage::Shared(shared),
+                        config,
+                        clock,
+                        idle_chain,
+                    )
                     .map(TopEndMessage::SessionPower),
             ]),
         }
