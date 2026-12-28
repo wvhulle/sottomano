@@ -25,6 +25,7 @@ use sottomano_bottom_start_zone::{
     BottomStartParentState, BottomStartZone, settings_menu::SettingsParentState,
 };
 use sottomano_compositor_model::compositor_output_facts::OutputInfo;
+use sottomano_panel_nodes::group_menus::group_menu_presentation::MenuBehaviour;
 use sottomano_surfaces::{
     background_runtime::clock::Clock, icon_catalog::drawable_icon_catalog::IconCatalog,
 };
@@ -47,6 +48,7 @@ pub struct ShellReadings<'shell> {
     pub workspace_switcher: &'shell WorkspaceSwitcher,
     pub window_list: &'shell WindowList,
     pub toast_arrangement: ToastArrangement,
+    pub menu_behaviour: MenuBehaviour,
     pub menu_output: &'shell str,
 }
 
@@ -100,6 +102,8 @@ impl<'shell> ShellReadings<'shell> {
                 workspace_switcher: self.workspace_switcher,
                 window_list: self.window_list,
                 toast_arrangement: self.toast_arrangement,
+                menu_behaviour: self.menu_behaviour,
+                menu_bar: shared_state.window_menu_bar.switch_input(),
             },
         }
     }

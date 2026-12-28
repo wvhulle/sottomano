@@ -194,14 +194,26 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
         let config = &self.config;
         match entry {
             PanelZoneEntry::Menu(GroupMenuTopic::WindowMenuBar)
-                if !self.panel_contents.window_menu_bar.shows_top_menus() =>
+                if !self
+                    .panel_contents
+                    .panel_menus
+                    .shared_state
+                    .window_menu_bar
+                    .shows_top_menus() =>
             {
                 Vec::new()
             }
             PanelZoneEntry::Menu(GroupMenuTopic::WindowMenuBar)
-                if self.panel_contents.window_menu_bar.shows_inline_top_menus() =>
+                if self
+                    .panel_contents
+                    .panel_menus
+                    .shared_state
+                    .window_menu_bar
+                    .shows_inline_top_menus() =>
             {
                 self.panel_contents
+                    .panel_menus
+                    .shared_state
                     .window_menu_bar
                     .inline_handle_views(
                         config,

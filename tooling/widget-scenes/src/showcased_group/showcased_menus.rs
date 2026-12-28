@@ -21,7 +21,7 @@ use sottomano_panel_nodes::{
         NodeTarget,
     },
     group_menus::{
-        group_menu_settings::GroupMenuSettingsPanel,
+        group_menu_presentation::MenuBehaviour,
         group_menu_state::{GroupMenuMessage, GroupMenuTopic, NodeStates},
         group_menu_view::MenuHandleLook,
     },
@@ -122,7 +122,7 @@ impl ShowcasedMenus {
         self.menus
             .cascade_groups(
                 self.topic.into(),
-                self.shell_readings(),
+                self.shell_readings(MenuBehaviour::default()),
                 config,
                 clock,
                 MenuRowLayout::in_panel(IconColumn::Reserved),
@@ -147,6 +147,7 @@ impl ShowcasedMenus {
                 workspace_switcher: &self.workspace_switcher,
                 window_list: &self.window_list,
                 toast_arrangement: ToastArrangement::BesideSender,
+                menu_behaviour: MenuBehaviour::default(),
                 menu_output: SHOWCASE_OUTPUT,
             },
             config,
@@ -167,6 +168,7 @@ impl ShowcasedMenus {
                     workspace_switcher: &self.workspace_switcher,
                     window_list: &self.window_list,
                     toast_arrangement: ToastArrangement::BesideSender,
+                    menu_behaviour: MenuBehaviour::default(),
                     menu_output: SHOWCASE_OUTPUT,
                 },
                 config,
@@ -200,6 +202,7 @@ impl ShowcasedMenus {
                     workspace_switcher: &workspace_switcher,
                     window_list: &window_list,
                     toast_arrangement: ToastArrangement::BesideSender,
+                    menu_behaviour: MenuBehaviour::default(),
                     menu_output: SHOWCASE_OUTPUT,
                 },
                 config,
@@ -237,6 +240,7 @@ impl ShowcasedMenus {
                 workspace_switcher: &self.workspace_switcher,
                 window_list: &self.window_list,
                 toast_arrangement: ToastArrangement::BesideSender,
+                menu_behaviour: MenuBehaviour::default(),
                 menu_output: SHOWCASE_OUTPUT,
             },
             config,
@@ -252,7 +256,7 @@ impl ShowcasedMenus {
         }
     }
 
-    fn shell_readings(&self) -> ShellReadings<'_> {
+    fn shell_readings(&self, _menu_behaviour: MenuBehaviour) -> ShellReadings<'_> {
         ShellReadings {
             desktop_entries: &self.desktop_entries,
             icon_catalog: &self.icon_catalog,
@@ -262,24 +266,33 @@ impl ShowcasedMenus {
             workspace_switcher: &self.workspace_switcher,
             window_list: &self.window_list,
             toast_arrangement: ToastArrangement::BesideSender,
+            menu_behaviour: MenuBehaviour::default(),
             menu_output: SHOWCASE_OUTPUT,
         }
     }
 
     pub fn handle_look(&self, clock: Clock) -> MenuHandleLook {
-        self.menus
-            .handle_look(self.topic.into(), self.shell_readings(), clock)
+        self.menus.handle_look(
+            self.topic.into(),
+            self.shell_readings(MenuBehaviour::default()),
+            clock,
+        )
     }
 
     #[must_use]
     pub fn panel_items<'view>(
         &'view self,
         config: &'view Config,
-        _group_menus: &'view NodeStates,
+        group_menus: &'view NodeStates,
         clock: Clock,
     ) -> Element<'view, GroupEvent> {
         self.menus
-            .menu_view(self.topic.into(), self.shell_readings(), config, clock)
+            .menu_view(
+                self.topic.into(),
+                self.shell_readings(group_menus.behaviour()),
+                config,
+                clock,
+            )
             .map(lifted)
     }
 
@@ -296,7 +309,7 @@ impl ShowcasedMenus {
             .menus
             .cascade_groups(
                 self.topic.into(),
-                self.shell_readings(),
+                self.shell_readings(group_menus.behaviour()),
                 config,
                 clock,
                 layout,
@@ -304,22 +317,7 @@ impl ShowcasedMenus {
             )
             .into_iter()
             .map(|cascade_group| cascade_group.map(lifted));
-        let menu_settings = (self.topic == GroupMenuTopic::Settings)
-            .then(|| {
-                GroupMenuSettingsPanel {
-                    node_states: group_menus,
-                }
-                .cascade_groups(config, clock, layout, open_submenus)
-                .map(|cascade_group| {
-                    cascade_group.map(|message| {
-                        GroupEvent::from(IndicatorGroupInteraction::GroupMenus(message))
-                    })
-                })
-            })
-            .into_iter()
-            .flatten();
         menu_groups
-            .chain(menu_settings)
             .filter(|group| {
                 self.families
                     .contains(&IndicatorGroupFamily::from(&group.path))
@@ -335,16 +333,13 @@ impl ShowcasedMenus {
         group_menus: &NodeStates,
         clock: Clock,
     ) -> CardOffer {
-        match group_menus.card(card_target, config, clock) {
-            CardOffer::NoCard => self.menus.card(
-                GroupMenuTopic::from(&GroupPath::from(card_target)).into(),
-                card_target,
-                self.shell_readings(),
-                config,
-                clock,
-            ),
-            settings_card @ CardOffer::Card(_) => settings_card,
-        }
+        self.menus.card(
+            GroupMenuTopic::from(&GroupPath::from(card_target)).into(),
+            card_target,
+            self.shell_readings(group_menus.behaviour()),
+            config,
+            clock,
+        )
     }
 }
 

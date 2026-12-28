@@ -81,7 +81,7 @@ pub fn shell_menus() -> Result<Vec<ListedMenu>, MenuListingError> {
         CompositorRulesFile::new(Path::new(UNREAD_CONFIG_HOME), styling_facts),
         Clock::real(),
     )
-    .listed_menus(&NodeStates::default(), &WindowMenuBar::default().switch)
+    .listed_menus()
     .into_iter()
     .map(|menu| {
         Ok(ListedMenu {

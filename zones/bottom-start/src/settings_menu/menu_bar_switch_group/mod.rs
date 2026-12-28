@@ -1,23 +1,24 @@
+pub mod menu_bar_switch;
+pub mod menu_lookup_failure;
+
 use std::{
     collections::BTreeMap,
     fmt::{self, Display, Formatter},
     ops::Index,
 };
 
-use corredo::popovers::MenuRowLayout;
+use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CascadeGroup, ChildEvent, GroupHeadline, GroupState, HeadlineValue, IndicatorNode,
-    KeyedChildEvent, NodeAction, NodeGestures, NodeStateMessage, group_state_changed,
-    indicator_state_changed, panel_node::PanelNode,
+    ChildEvent, DrawPlacement, GroupHeadline, GroupNode, GroupState, HeadlineValue, IndicatorNode,
+    KeyedChildEvent, KeyedGroupMessage, Liveness, NodeAction, NodeGestures, NodeStateMessage,
+    group_state_changed, indicator_state_changed, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
-    background_runtime::{
-        background_work::logged_failure_task, clock::Clock, sqlite_singleton_flag,
-    },
+    background_runtime::clock::Clock,
     glyph_icons::phosphor::{Phosphor, Weight},
     indicator_group_key::IndicatorGroupFamily,
     indicator_keys::menu_bar_switch_indicators::MenuBarSwitchKey,
-    menu_handles::{menu_group_keys::WindowMenuBarGroupKey, node_key::NodeKey},
+    menu_handles::menu_group_keys::SettingsGroupKey,
     shell_theme::{
         engaged_looks::status_glyph,
         status_look::{Activity, StatusLook},
@@ -28,12 +29,13 @@ use sottomano_system_readings::desktop_windows_apps::{
 };
 use sottomano_toml_config::{Config, severity::Severity};
 
-use super::{
+use self::{
     menu_bar_switch::{
         MenuBarLayoutSwitch, MenuBarUseSwitch, WindowMenuBarLayout, WindowMenuBarUse,
     },
     menu_lookup_failure::MenuLookupFailure,
 };
+use crate::settings_menu::{SettingsInput, SettingsMenu, menu_routing::SettingsMenuMessage};
 
 #[derive(Debug, Clone, Copy)]
 pub enum MenuBarSwitchPress {
@@ -74,8 +76,6 @@ impl<'parent> MenuBarSwitchInput<'parent> {
 }
 
 pub struct WindowMenuBarSwitch {
-    pub menu_bar_use: WindowMenuBarUse,
-    pub menu_bar_layout: WindowMenuBarLayout,
     pub indicators: BTreeMap<MenuBarSwitchKey, Box<dyn IndicatorNode<WindowMenuBarSwitch>>>,
     pub state: GroupState,
 }
@@ -84,8 +84,6 @@ impl Default for WindowMenuBarSwitch {
     fn default() -> Self {
         let state = GroupState::default();
         Self {
-            menu_bar_use: WindowMenuBarUse::default(),
-            menu_bar_layout: WindowMenuBarLayout::default(),
             indicators: {
                 let indicators: [(
                     MenuBarSwitchKey,
@@ -149,100 +147,90 @@ impl Display for WindowMenuBarSwitch {
     }
 }
 
-impl WindowMenuBarSwitch {
-    #[must_use]
-    pub fn cascade_group<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        layout: MenuRowLayout,
-        focused_menu_bar: &'node FocusedMenuBar,
-        open_submenus: &[NodeKey],
-    ) -> CascadeGroup<'node, WindowMenuBarSwitchMessage> {
-        let look = match self.input(focused_menu_bar).lookup() {
-            MenuLookup::Failed(_) => StatusLook {
-                activity: Activity::Off,
-                severity: Severity::Critical,
-            },
-            MenuLookup::Working => StatusLook::default(),
-        };
-        self.indicator_cascade(
-            GroupHeadline {
-                title: self.to_string(),
-                icon: status_glyph(
-                    Phosphor::CursorClick(Weight::Regular).into(),
-                    look,
-                    config.theme.font.icon_size_px,
-                ),
-                value: HeadlineValue::Absent,
-                gestures: NodeGestures::default(),
-            },
-            self.child_keys().collect(),
-            self.input(focused_menu_bar),
-            &WindowMenuBarGroupKey::Switch,
-            &self.state,
-            config,
-            clock,
-            layout,
-            open_submenus,
-        )
+impl GroupNode for WindowMenuBarSwitch {
+    type Parent = SettingsMenu;
+
+    fn group_state(&self) -> &GroupState {
+        &self.state
     }
 
-    const fn input<'parent>(
-        &self,
-        focused_menu_bar: &'parent FocusedMenuBar,
-    ) -> MenuBarSwitchInput<'parent> {
-        MenuBarSwitchInput {
-            menu_bar_use: self.menu_bar_use,
-            menu_bar_layout: self.menu_bar_layout,
-            focused_menu_bar,
+    fn child_input<'node>(&'node self, input: SettingsInput<'node>) -> MenuBarSwitchInput<'node> {
+        input.parent_state.menu_bar
+    }
+
+    fn headline<'node>(
+        &'node self,
+        input: SettingsInput<'node>,
+        config: &'node Config,
+        _clock: Clock,
+        _placement: DrawPlacement,
+    ) -> GroupHeadline<'node, Self::Message> {
+        GroupHeadline {
+            title: self.to_string(),
+            icon: status_glyph(
+                Phosphor::CursorClick(Weight::Regular).into(),
+                match input.parent_state.menu_bar.lookup() {
+                    MenuLookup::Failed(_) => StatusLook {
+                        activity: Activity::Off,
+                        severity: Severity::Critical,
+                    },
+                    MenuLookup::Working => StatusLook::default(),
+                },
+                config.theme.font.icon_size_px,
+            ),
+            value: HeadlineValue::Absent,
+            gestures: NodeGestures::default(),
         }
     }
 
-    pub fn update(
+    fn subscription(
+        &self,
+        _input: SettingsInput<'_>,
+        _config: &Config,
+    ) -> Subscription<WindowMenuBarSwitchMessage> {
+        Subscription::none()
+    }
+
+    fn update(
         &mut self,
+        group_key: &SettingsGroupKey,
         message: WindowMenuBarSwitchMessage,
+        _input: SettingsInput<'_>,
+        _config: &Config,
+        _clock: Clock,
     ) -> NodeAction<WindowMenuBarSwitchMessage> {
         match message {
-            WindowMenuBarSwitchMessage::MenuBarUseLoaded(menu_bar_use) => {
-                self.menu_bar_use = menu_bar_use;
-                NodeAction::None
+            WindowMenuBarSwitchMessage::Indicator(KeyedChildEvent {
+                key,
+                event: ChildEvent::State(message),
+            }) => {
+                indicator_state_changed(&mut self.indicators, key, message, group_key, &self.state)
             }
-            WindowMenuBarSwitchMessage::MenuBarLayoutLoaded(menu_bar_layout) => {
-                self.menu_bar_layout = menu_bar_layout;
-                NodeAction::None
+            WindowMenuBarSwitchMessage::State(message) => {
+                group_state_changed(&mut self.indicators, message, group_key, &mut self.state)
             }
-            WindowMenuBarSwitchMessage::Indicator(KeyedChildEvent { key, event }) => match event {
-                ChildEvent::Node(MenuBarSwitchPress::MenuBarUse) => {
-                    self.menu_bar_use = self.menu_bar_use.toggled();
-                    logged_failure_task(
-                        "singleton flag: save".to_owned(),
-                        sqlite_singleton_flag::save(self.menu_bar_use),
-                    )
-                    .into()
-                }
-                ChildEvent::Node(MenuBarSwitchPress::MenuBarLayout) => {
-                    self.menu_bar_layout = self.menu_bar_layout.toggled();
-                    logged_failure_task(
-                        "singleton flag: save".to_owned(),
-                        sqlite_singleton_flag::save(self.menu_bar_layout),
-                    )
-                    .into()
-                }
-                ChildEvent::State(message) => indicator_state_changed(
-                    &mut self.indicators,
-                    key,
-                    message,
-                    &WindowMenuBarGroupKey::Switch,
-                    &self.state,
-                ),
-            },
-            WindowMenuBarSwitchMessage::State(message) => group_state_changed(
-                &mut self.indicators,
-                message,
-                &WindowMenuBarGroupKey::Switch,
-                &mut self.state,
-            ),
+            _ => NodeAction::None,
+        }
+    }
+
+    fn parent_reading_liveness(&self) -> Liveness {
+        self.state.liveness()
+    }
+}
+
+impl From<KeyedGroupMessage<SettingsGroupKey, WindowMenuBarSwitchMessage>> for SettingsMenuMessage {
+    fn from(keyed: KeyedGroupMessage<SettingsGroupKey, WindowMenuBarSwitchMessage>) -> Self {
+        SettingsMenuMessage::WindowMenuBarSwitch(keyed.message)
+    }
+}
+
+impl TryFrom<SettingsMenuMessage> for WindowMenuBarSwitchMessage {
+    type Error = SettingsMenuMessage;
+
+    fn try_from(message: SettingsMenuMessage) -> Result<Self, SettingsMenuMessage> {
+        match message {
+            SettingsMenuMessage::WindowMenuBarSwitch(message) => Ok(message),
+            other => Err(other),
         }
     }
 }

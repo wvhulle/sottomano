@@ -7,8 +7,8 @@ use crate::{
     indicator_group_key::{IndicatorGroupFamily, IndicatorGroupInstance},
     menu_handles::menu_group_keys::{
         AgendaGroupKey, DisplayGroupKey, GamingGroupKey, HardwareGroupKey, HomeGroupKey,
-        MediaGroupKey, MenuSettingsGroupKey, NetworkGroupKey, ServicesGroupKey, SessionGroupKey,
-        SettingsGroupKey, StorageGroupKey, VirtualizationGroupKey, WindowMenuBarGroupKey,
+        MediaGroupKey, NetworkGroupKey, ServicesGroupKey, SessionGroupKey, SettingsGroupKey,
+        StorageGroupKey, VirtualizationGroupKey,
     },
 };
 
@@ -177,22 +177,8 @@ impl From<&SettingsGroupKey> for IndicatorGroupFamily {
             SettingsGroupKey::UrgencySounds => IndicatorGroupFamily::UrgencySounds,
             SettingsGroupKey::CategorySounds => IndicatorGroupFamily::CategorySounds,
             SettingsGroupKey::Menus => IndicatorGroupFamily::Menus,
-        }
-    }
-}
-
-impl From<&MenuSettingsGroupKey> for IndicatorGroupFamily {
-    fn from(group_key: &MenuSettingsGroupKey) -> Self {
-        match group_key {
-            MenuSettingsGroupKey::Behaviour => IndicatorGroupFamily::GroupMenuBehaviour,
-        }
-    }
-}
-
-impl From<&WindowMenuBarGroupKey> for IndicatorGroupFamily {
-    fn from(group_key: &WindowMenuBarGroupKey) -> Self {
-        match group_key {
-            WindowMenuBarGroupKey::Switch => IndicatorGroupFamily::WindowMenuBarSwitch,
+            SettingsGroupKey::MenuBehaviour => IndicatorGroupFamily::GroupMenuBehaviour,
+            SettingsGroupKey::WindowMenuBarSwitch => IndicatorGroupFamily::WindowMenuBarSwitch,
         }
     }
 }
@@ -212,8 +198,6 @@ impl From<&GroupPath> for IndicatorGroupFamily {
             GroupPath::Session(group_key) => group_key.into(),
             GroupPath::Agenda(group_key) => group_key.into(),
             GroupPath::Settings(group_key) => group_key.into(),
-            GroupPath::MenuSettings(group_key) => group_key.into(),
-            GroupPath::WindowMenuBar(group_key) => group_key.into(),
             GroupPath::SessionPower(_) => IndicatorGroupFamily::SessionPower,
             GroupPath::Applications(_) | GroupPath::FrequentApplications => {
                 IndicatorGroupFamily::AppLaunchers
@@ -279,9 +263,7 @@ impl From<&GroupPath> for IndicatorGroupInstance {
                 SessionGroupKey::Clipboard | SessionGroupKey::LoginSession | SessionGroupKey::Tray,
             )
             | GroupPath::Agenda(_)
-            | GroupPath::Settings(_)
-            | GroupPath::MenuSettings(_)
-            | GroupPath::WindowMenuBar(_) => return IndicatorGroupInstance::Sole,
+            | GroupPath::Settings(_) => return IndicatorGroupInstance::Sole,
         };
         IndicatorGroupInstance::Durable(durable)
     }

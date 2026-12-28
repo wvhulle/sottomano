@@ -14,7 +14,10 @@ use sottomano_panel_menus::{
 };
 use sottomano_panel_nodes::{
     group_indicators::node_tree::{NodeStateChange, NodeStateMessage, NodeTarget},
-    group_menus::group_menu_state::{GroupMenuMessage, GroupMenuTopic},
+    group_menus::{
+        group_menu_presentation::MenuBehaviour,
+        group_menu_state::{GroupMenuMessage, GroupMenuTopic},
+    },
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -364,6 +367,7 @@ pub fn group(config: &Config, clock: Clock) -> ShowcasedGroup {
             workspace_switcher: &menus.workspace_switcher,
             window_list: &menus.window_list,
             toast_arrangement: ToastArrangement::BesideSender,
+            menu_behaviour: MenuBehaviour::default(),
             menu_output: SHOWCASE_OUTPUT,
         },
         config,

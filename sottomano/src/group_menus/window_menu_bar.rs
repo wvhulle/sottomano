@@ -2,14 +2,10 @@ use iced::Task;
 use sottomano_compositor_model::compositor_backend::CompositorBackend;
 use sottomano_panel_menus::panel_menus::{
     window_menu_bar,
-    window_menu_bar::{
-        WindowMenuBarInteraction, WindowMenuBarMessage, WindowMenuBarRequest,
-        menu_bar_switch_group::WindowMenuBarSwitchMessage,
-    },
+    window_menu_bar::{WindowMenuBarInteraction, WindowMenuBarMessage, WindowMenuBarRequest},
 };
 use sottomano_panel_nodes::{
-    group_indicators::node_tree::{BusLink, NodeAction},
-    group_menus::menu_node_entries::PressDismissal,
+    group_indicators::node_tree::BusLink, group_menus::menu_node_entries::PressDismissal,
 };
 use sottomano_surfaces::background_runtime::background_work::logged_failure_task;
 
@@ -20,8 +16,10 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
     pub(crate) fn update_window_menu_bar(&mut self, msg: WindowMenuBarMessage) -> Task<Message> {
         let action = self
             .panel_contents
+            .panel_menus
+            .shared_state
             .window_menu_bar
-            .update(msg, &self.config, self.clock);
+            .update(msg);
         self.run_window_menu_bar_action(action)
     }
 
@@ -29,10 +27,12 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
         &mut self,
         interaction: WindowMenuBarInteraction,
     ) -> Task<Message> {
-        let action =
-            self.panel_contents
-                .window_menu_bar
-                .interact(interaction, &self.config, self.clock);
+        let action = self
+            .panel_contents
+            .panel_menus
+            .shared_state
+            .window_menu_bar
+            .interact(interaction);
         self.run_window_menu_bar_action(action)
     }
 
@@ -40,7 +40,6 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
         match action {
             window_menu_bar::Action::None => Task::none(),
             window_menu_bar::Action::Run(task) => task.map(Message::WindowMenuBar),
-            window_menu_bar::Action::Switch(action) => switch_task(action),
             window_menu_bar::Action::Activate { request, dismissal } => {
                 let activation = self.send_window_menu_bar_request(request);
                 match dismissal {
@@ -59,20 +58,5 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             format!("window menu bar: {request:?}"),
             request.send(session_bus.connection.clone()),
         )
-    }
-}
-
-fn switch_task(action: NodeAction<WindowMenuBarSwitchMessage>) -> Task<Message> {
-    match action {
-        NodeAction::Run(task) => {
-            task.map(|message| Message::WindowMenuBar(WindowMenuBarMessage::Switch(message)))
-        }
-        NodeAction::Notify(notice) => Task::done(Message::ShellNotices(vec![notice])),
-        NodeAction::Batch(actions) => Task::batch(actions.into_iter().map(switch_task)),
-        NodeAction::None
-        | NodeAction::Alerts(_)
-        | NodeAction::Raised(_)
-        | NodeAction::NotifyWithActions(_)
-        | NodeAction::Shell(_) => Task::none(),
     }
 }

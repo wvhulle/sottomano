@@ -118,10 +118,14 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
         match target {
             HoverTarget::Node(NodeKey::MenuItem(top_menu_id)) => self.cascading_menu(
                 contents
+                    .panel_menus
+                    .shared_state
                     .window_menu_bar
                     .top_menu_entries(*top_menu_id, config, icon_catalog),
                 |open_submenu| {
                     contents
+                        .panel_menus
+                        .shared_state
                         .window_menu_bar
                         .submenu_entries(open_submenu, config, icon_catalog)
                 },
@@ -235,9 +239,15 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
         let layout = MenuRowLayout::in_panel(IconColumn::Reserved);
         match topic {
             GroupMenuTopic::WindowMenuBar => self.cascading_menu(
-                contents.window_menu_bar.menu_entries(config),
+                contents
+                    .panel_menus
+                    .shared_state
+                    .window_menu_bar
+                    .menu_entries(config),
                 |open_submenu| {
                     contents
+                        .panel_menus
+                        .shared_state
                         .window_menu_bar
                         .submenu_entries(open_submenu, config, icon_catalog)
                 },

@@ -8,8 +8,8 @@ use crate::menu_handles::{
     group_menu_topic::GroupMenuTopic,
     menu_group_keys::{
         AgendaGroupKey, DisplayGroupKey, GamingGroupKey, HardwareGroupKey, HomeGroupKey,
-        MediaGroupKey, MenuSettingsGroupKey, NetworkGroupKey, ServicesGroupKey, SessionGroupKey,
-        SettingsGroupKey, StorageGroupKey, VirtualizationGroupKey, WindowMenuBarGroupKey,
+        MediaGroupKey, NetworkGroupKey, ServicesGroupKey, SessionGroupKey, SettingsGroupKey,
+        StorageGroupKey, VirtualizationGroupKey,
     },
 };
 
@@ -27,8 +27,6 @@ pub enum GroupPath {
     Session(SessionGroupKey),
     Agenda(AgendaGroupKey),
     Settings(SettingsGroupKey),
-    MenuSettings(MenuSettingsGroupKey),
-    WindowMenuBar(WindowMenuBarGroupKey),
     SessionPower(ActionFamily),
     Applications(AppCategory),
     FrequentApplications,
@@ -48,8 +46,7 @@ impl From<&GroupPath> for GroupMenuTopic {
             GroupPath::Gaming(_) => GroupMenuTopic::Gaming,
             GroupPath::Session(_) => GroupMenuTopic::Session,
             GroupPath::Agenda(_) => GroupMenuTopic::Agenda,
-            GroupPath::Settings(_) | GroupPath::MenuSettings(_) => GroupMenuTopic::Settings,
-            GroupPath::WindowMenuBar(_) => GroupMenuTopic::WindowMenuBar,
+            GroupPath::Settings(_) => GroupMenuTopic::Settings,
             GroupPath::SessionPower(_) => GroupMenuTopic::SessionPower,
             GroupPath::Applications(_) | GroupPath::FrequentApplications => {
                 GroupMenuTopic::Applications
@@ -257,40 +254,6 @@ impl TryFrom<GroupPath> for SettingsGroupKey {
     fn try_from(path: GroupPath) -> Result<Self, GroupPath> {
         match path {
             GroupPath::Settings(group_key) => Ok(group_key),
-            other => Err(other),
-        }
-    }
-}
-
-impl From<MenuSettingsGroupKey> for GroupPath {
-    fn from(group_key: MenuSettingsGroupKey) -> Self {
-        GroupPath::MenuSettings(group_key)
-    }
-}
-
-impl TryFrom<GroupPath> for MenuSettingsGroupKey {
-    type Error = GroupPath;
-
-    fn try_from(path: GroupPath) -> Result<Self, GroupPath> {
-        match path {
-            GroupPath::MenuSettings(group_key) => Ok(group_key),
-            other => Err(other),
-        }
-    }
-}
-
-impl From<WindowMenuBarGroupKey> for GroupPath {
-    fn from(group_key: WindowMenuBarGroupKey) -> Self {
-        GroupPath::WindowMenuBar(group_key)
-    }
-}
-
-impl TryFrom<GroupPath> for WindowMenuBarGroupKey {
-    type Error = GroupPath;
-
-    fn try_from(path: GroupPath) -> Result<Self, GroupPath> {
-        match path {
-            GroupPath::WindowMenuBar(group_key) => Ok(group_key),
             other => Err(other),
         }
     }

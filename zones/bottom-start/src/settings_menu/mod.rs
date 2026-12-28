@@ -1,5 +1,7 @@
 pub mod launcher_settings_group;
 pub mod menu_appearance_group;
+pub mod menu_bar_switch_group;
+pub mod menu_behaviour_group;
 pub mod menu_routing;
 pub mod notification_popups_group;
 pub mod notification_sounds_group;
@@ -18,7 +20,10 @@ use std::{
     ops::Index,
 };
 
-use sottomano_panel_nodes::group_indicators::node_tree::{MenuGroup, panel_node::PanelNode};
+use sottomano_panel_nodes::{
+    group_indicators::node_tree::{MenuGroup, panel_node::PanelNode},
+    group_menus::group_menu_presentation::MenuBehaviour,
+};
 use sottomano_surfaces::{
     menu_handles::{group_menu_topic::GroupMenuTopic, menu_group_keys::SettingsGroupKey},
     window_list::workspace_window_rows::WindowList,
@@ -30,6 +35,8 @@ use sottomano_toml_config::Config;
 use self::{
     launcher_settings_group::LauncherSettingsGroup,
     menu_appearance_group::MenuAppearanceGroup,
+    menu_bar_switch_group::{MenuBarSwitchInput, WindowMenuBarSwitch},
+    menu_behaviour_group::MenuBehaviourGroup,
     menu_routing::SettingsMenuMessage,
     notification_popups_group::{NotificationPopupsGroup, ToastArrangement},
     notification_sounds_group::NotificationSoundsGroup,
@@ -54,6 +61,8 @@ pub struct SettingsParentState<'parent> {
     pub workspace_switcher: &'parent WorkspaceSwitcher,
     pub window_list: &'parent WindowList,
     pub toast_arrangement: ToastArrangement,
+    pub menu_behaviour: MenuBehaviour,
+    pub menu_bar: MenuBarSwitchInput<'parent>,
 }
 
 #[derive(Clone, Copy)]
@@ -64,7 +73,7 @@ pub struct SettingsInput<'menu> {
 
 impl Default for SettingsMenu {
     fn default() -> Self {
-        let groups: [(SettingsGroupKey, Box<dyn MenuGroup<SettingsMenu>>); 12] = [
+        let groups: [(SettingsGroupKey, Box<dyn MenuGroup<SettingsMenu>>); 14] = [
             (SettingsGroupKey::Theme, Box::<ThemeGroup>::default()),
             (SettingsGroupKey::Panels, Box::<PanelsGroup>::default()),
             (
@@ -100,6 +109,14 @@ impl Default for SettingsMenu {
             (
                 SettingsGroupKey::Menus,
                 Box::<MenuAppearanceGroup>::default(),
+            ),
+            (
+                SettingsGroupKey::MenuBehaviour,
+                Box::<MenuBehaviourGroup>::default(),
+            ),
+            (
+                SettingsGroupKey::WindowMenuBarSwitch,
+                Box::<WindowMenuBarSwitch>::default(),
             ),
         ];
         Self {

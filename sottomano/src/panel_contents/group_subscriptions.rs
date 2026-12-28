@@ -12,7 +12,9 @@ impl PanelContents {
         window_menu_bar_presence: MenuTopicPresence,
     ) -> Subscription<Message> {
         Subscription::batch([
-            self.window_menu_bar
+            self.panel_menus
+                .shared_state
+                .window_menu_bar
                 .subscription(session_bus, window_menu_bar_presence)
                 .map(Message::WindowMenuBar),
             OutputWindows::session_bus_subscription(session_bus).map(Message::OutputWindows),

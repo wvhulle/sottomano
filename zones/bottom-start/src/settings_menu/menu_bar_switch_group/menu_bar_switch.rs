@@ -28,7 +28,7 @@ use sottomano_surfaces::{
 };
 use sottomano_toml_config::Config;
 
-use super::menu_bar_switch_group::{MenuBarSwitchInput, MenuBarSwitchPress, WindowMenuBarSwitch};
+use super::{MenuBarSwitchInput, MenuBarSwitchPress, WindowMenuBarSwitch};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum WindowMenuBarUse {

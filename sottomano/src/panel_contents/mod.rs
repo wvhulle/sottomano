@@ -4,9 +4,7 @@ pub(crate) mod surface_appearance_settings;
 use iced::Task;
 use sottomano_bottom_start_zone::settings_menu::menu_routing::SettingsMenuMessage;
 use sottomano_compositor_model::compositor_window_state::CompositorWindowState;
-use sottomano_panel_menus::panel_menus::{
-    PanelMenus, menu_routing::PanelMenusMessage, window_menu_bar::WindowMenuBar,
-};
+use sottomano_panel_menus::panel_menus::{PanelMenus, menu_routing::PanelMenusMessage};
 use sottomano_panel_nodes::{
     group_indicators::node_tree::NodeAction, group_menus::group_menu_state::NodeStates,
     panel_layout::GroupCollapsing,
@@ -20,7 +18,6 @@ use crate::shell_message::Message;
 pub struct PanelContents {
     pub panel_menus: PanelMenus,
     pub group_menus: NodeStates,
-    pub window_menu_bar: WindowMenuBar,
     pub output_windows: OutputWindows,
 }
 
@@ -34,7 +31,6 @@ impl PanelContents {
         Self {
             panel_menus: PanelMenus::new(config, secrets, compositor_rules, clock),
             group_menus: NodeStates::default(),
-            window_menu_bar: WindowMenuBar::default(),
             output_windows: OutputWindows::default(),
         }
     }
@@ -43,7 +39,6 @@ impl PanelContents {
         Task::batch([
             NodeStates::load().map(Message::NodeStates),
             OutputWindows::load().map(Message::WindowPreference),
-            WindowMenuBar::load().map(Message::WindowMenuBar),
             PanelMenus::load(config, clock).map(Message::PanelMenus),
         ])
     }

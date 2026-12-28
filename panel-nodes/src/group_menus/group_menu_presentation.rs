@@ -1,5 +1,6 @@
 use corredo::popovers::{
-    NestedMenuLayout, NestedMenuOpenTrigger, OpenGroupLimit, SubmenuConnector,
+    NestedMenuLayout, NestedMenuOpenTrigger, NestedMenuPresentation, OpenGroupLimit,
+    SubmenuConnector,
 };
 use sottomano_surfaces::background_runtime::sqlite_singleton_flag::{
     SingletonFlag, SingletonFlagState,
@@ -73,4 +74,10 @@ impl From<OpenGroupLimit> for SwitchPosition {
             OpenGroupLimit::Several => SwitchPosition::Off,
         }
     }
+}
+
+#[derive(Debug, Clone, Copy, Default)]
+pub struct MenuBehaviour {
+    pub presentation: NestedMenuPresentation,
+    pub empty_group_listing: EmptyGroupListing,
 }

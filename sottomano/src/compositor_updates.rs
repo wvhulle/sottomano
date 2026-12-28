@@ -143,12 +143,14 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                 .group_menus
                 .close_topic_cascade(GroupMenuTopic::WindowMenuBar);
         }
-        self.panel_contents.window_menu_bar.observe_focused_window(
-            self.compositor.focused_window().map_or(
+        self.panel_contents
+            .panel_menus
+            .shared_state
+            .window_menu_bar
+            .observe_focused_window(self.compositor.focused_window().map_or(
                 FocusedWindowIdentity::NoFocusedWindow,
                 FocusedWindowIdentity::from,
-            ),
-        );
+            ));
         if windows_changed {
             tasks.push(
                 self.favicons
@@ -210,6 +212,8 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             )
             .chain(
                 self.panel_contents
+                    .panel_menus
+                    .shared_state
                     .window_menu_bar
                     .icon_requests(&self.config),
             )

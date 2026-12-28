@@ -4,6 +4,7 @@ use corredo::{
     transitions::ExpansionState,
 };
 use iced::Element;
+use sottomano_bottom_start_zone::settings_menu::menu_bar_switch_group::menu_bar_switch::WindowMenuBarLayout;
 use sottomano_panel_nodes::group_menus::menu_node_entries::menu_node_entries;
 use sottomano_surfaces::{
     desktop_panels::panel_screen_edge::panel_edge,
@@ -17,13 +18,13 @@ use sottomano_system_readings::desktop_windows_apps::application_menu_nodes::{
 };
 use sottomano_toml_config::{Config, screen_edges::Position};
 
-use super::{WindowMenuBar, WindowMenuBarInteraction, menu_bar_switch::WindowMenuBarLayout};
+use super::{WindowMenuBar, WindowMenuBarInteraction};
 use crate::group_events::GroupEvent;
 
 impl WindowMenuBar {
     #[must_use]
     pub fn shows_inline_top_menus(&self) -> bool {
-        self.shows_top_menus() && self.switch.menu_bar_layout == WindowMenuBarLayout::InlineTopMenus
+        self.shows_top_menus() && self.menu_bar_layout == WindowMenuBarLayout::InlineTopMenus
     }
 
     pub(super) fn top_menu_children(

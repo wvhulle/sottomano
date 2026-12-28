@@ -47,6 +47,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                 workspace_switcher: &self.workspace_switcher,
                 window_list: &self.panel_contents.output_windows.window_list,
                 toast_arrangement: self.notifications.settings.toast_arrangement,
+                menu_behaviour: self.panel_contents.group_menus.behaviour(),
                 menu_output: self.hover_card.menu_output(),
             },
             &self.config,
@@ -67,6 +68,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                 workspace_switcher: &self.workspace_switcher,
                 window_list: &self.panel_contents.output_windows.window_list,
                 toast_arrangement: self.notifications.settings.toast_arrangement,
+                menu_behaviour: self.panel_contents.group_menus.behaviour(),
                 menu_output: self.hover_card.menu_output(),
             },
             &self.config,
@@ -86,6 +88,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                 workspace_switcher: &self.workspace_switcher,
                 window_list: &self.panel_contents.output_windows.window_list,
                 toast_arrangement: self.notifications.settings.toast_arrangement,
+                menu_behaviour: self.panel_contents.group_menus.behaviour(),
                 menu_output: self.hover_card.menu_output(),
             },
             &self.config,
@@ -161,6 +164,9 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                 self.update_workspace_switcher(switcher_message)
             }
             ShellRequest::WindowPreference(preference) => self.update_window_preference(preference),
+            ShellRequest::SwitchMenuBehaviour(key) => {
+                self.update_group_menus(GroupMenuMessage::SwitchBehaviour(key))
+            }
             ShellRequest::ChooseShellTheme(theme) => self.choose_shell_theme(theme),
             ShellRequest::AdoptStoredTheme(stored_theme) => self.adopt_stored_theme(stored_theme),
             ShellRequest::ScreenOffOverride(screen_off_override) => {

@@ -140,14 +140,6 @@ pub enum SettingsGroupKey {
     UrgencySounds,
     CategorySounds,
     Menus,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
-pub enum MenuSettingsGroupKey {
-    Behaviour,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
-pub enum WindowMenuBarGroupKey {
-    Switch,
+    MenuBehaviour,
+    WindowMenuBarSwitch,
 }

@@ -6,10 +6,7 @@ use sottomano_panel_menus::{
 };
 use sottomano_panel_nodes::{
     group_indicators::node_tree::{CardOffer, CascadeGroup, NodeTarget},
-    group_menus::{
-        group_menu_settings::GroupMenuSettingsPanel, group_menu_state::GroupMenuTopic,
-        group_menu_view::TopicMenuNode,
-    },
+    group_menus::{group_menu_state::GroupMenuTopic, group_menu_view::TopicMenuNode},
 };
 use sottomano_surfaces::{
     hover_cards::menu_key_hints::HintLetters, menu_handles::node_key::NodeKey,
@@ -38,6 +35,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             workspace_switcher: &self.workspace_switcher,
             window_list: &self.panel_contents.output_windows.window_list,
             toast_arrangement: self.notifications.settings.toast_arrangement,
+            menu_behaviour: self.panel_contents.group_menus.behaviour(),
             menu_output: self.hover_card.menu_output(),
         }
     }
@@ -69,7 +67,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
         let contents = &self.panel_contents;
         let config = &self.config;
         let clock = self.clock;
-        let menu_groups = contents
+        contents
             .panel_menus
             .cascade_groups(
                 topic.into(),
@@ -83,44 +81,18 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             .map(|cascade_group| {
                 cascade_group
                     .map(|message| GroupEvent::from(IndicatorGroupInteraction::PanelMenus(message)))
-            });
-        if topic != GroupMenuTopic::Settings {
-            return menu_groups.collect();
-        }
-        let menu_settings = GroupMenuSettingsPanel {
-            node_states: &contents.group_menus,
-        }
-        .cascade_groups(config, clock, layout, open_submenus)
-        .map(|cascade_group| {
-            cascade_group
-                .map(|message| GroupEvent::from(IndicatorGroupInteraction::GroupMenus(message)))
-        });
-        let menu_bar_switch = contents
-            .window_menu_bar
-            .switch_cascade_group(config, clock, layout, open_submenus)
-            .map(|interaction| {
-                GroupEvent::from(IndicatorGroupInteraction::WindowMenuBar(interaction))
-            });
-        menu_groups
-            .chain(menu_settings)
-            .chain([menu_bar_switch])
+            })
             .collect()
     }
 
     pub(crate) fn node_card(&self, card_target: &NodeTarget) -> CardOffer {
         let contents = &self.panel_contents;
-        match contents
-            .group_menus
-            .card(card_target, &self.config, self.clock)
-        {
-            CardOffer::NoCard => contents.panel_menus.card(
-                GroupMenuTopic::from(&GroupPath::from(card_target)).into(),
-                card_target,
-                self.shell_readings(),
-                &self.config,
-                self.clock,
-            ),
-            settings_card @ CardOffer::Card(_) => settings_card,
-        }
+        contents.panel_menus.card(
+            GroupMenuTopic::from(&GroupPath::from(card_target)).into(),
+            card_target,
+            self.shell_readings(),
+            &self.config,
+            self.clock,
+        )
     }
 }

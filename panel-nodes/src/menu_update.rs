@@ -6,6 +6,7 @@ use sottomano_compositor_model::{
 use sottomano_shell_themes::{shell_themes::ShellTheme, theme_store::StoredTheme};
 use sottomano_surfaces::{
     hover_cards::{HoverCardMessage, hover_card_body::shown_hover_card::AlertWatch},
+    indicator_keys::menu_behaviour_indicators::MenuBehaviourIndicatorKey,
     node_paths::IndicatorPath,
     notification_toasts::{ongoing_toast::ToastPanelPin, toast_messages::NotificationMessage},
     window_list::window_preferences::WindowPreferenceMessage,
@@ -48,6 +49,7 @@ pub enum ShellRequest<Message> {
     AppearanceStatus(AppearanceStatus),
     HoverCard(HoverCardMessage),
     InspectRow(IndicatorPath),
+    SwitchMenuBehaviour(MenuBehaviourIndicatorKey),
     PanelPinChanged {
         indicator: IndicatorPath,
         panel_pin: ToastPanelPin,
@@ -95,6 +97,7 @@ impl<Message> ShellRequest<Message> {
             ShellRequest::AppearanceStatus(status) => ShellRequest::AppearanceStatus(status),
             ShellRequest::HoverCard(hover) => ShellRequest::HoverCard(hover),
             ShellRequest::InspectRow(key) => ShellRequest::InspectRow(key),
+            ShellRequest::SwitchMenuBehaviour(key) => ShellRequest::SwitchMenuBehaviour(key),
             ShellRequest::PanelPinChanged {
                 indicator,
                 panel_pin,

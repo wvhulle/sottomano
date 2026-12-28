@@ -7,6 +7,8 @@ use crate::{
     indicator_keys::{
         child_identity::ChildIdentity, launcher_setting_indicators::LauncherIndicatorKey,
         layer_appearance_indicators::LayerIndicatorKey,
+        menu_bar_switch_indicators::MenuBarSwitchKey,
+        menu_behaviour_indicators::MenuBehaviourIndicatorKey,
         notification_popup_indicators::NotificationPopupIndicatorKey,
         panels_indicators::PanelsIndicatorKey, screen_edge_indicators::ScreenEdgeIndicatorKey,
         sidebar_setting_indicators::SidebarIndicatorKey,
@@ -30,6 +32,8 @@ pub enum SettingsIndicatorPath {
     UrgencySounds(SoundVariant),
     CategorySounds(SoundVariant),
     Menus(LayerIndicatorKey),
+    MenuBehaviour(MenuBehaviourIndicatorKey),
+    WindowMenuBarSwitch(MenuBarSwitchKey),
 }
 
 impl From<&SettingsIndicatorPath> for SettingsGroupKey {
@@ -47,6 +51,8 @@ impl From<&SettingsIndicatorPath> for SettingsGroupKey {
             SettingsIndicatorPath::UrgencySounds(_) => SettingsGroupKey::UrgencySounds,
             SettingsIndicatorPath::CategorySounds(_) => SettingsGroupKey::CategorySounds,
             SettingsIndicatorPath::Menus(_) => SettingsGroupKey::Menus,
+            SettingsIndicatorPath::MenuBehaviour(_) => SettingsGroupKey::MenuBehaviour,
+            SettingsIndicatorPath::WindowMenuBarSwitch(_) => SettingsGroupKey::WindowMenuBarSwitch,
         }
     }
 }
@@ -56,6 +62,8 @@ impl<'path> From<&'path SettingsIndicatorPath> for &'path dyn ChildIdentity {
         match path {
             SettingsIndicatorPath::Theme(child) => child,
             SettingsIndicatorPath::Panels(child) => child,
+            SettingsIndicatorPath::MenuBehaviour(child) => child,
+            SettingsIndicatorPath::WindowMenuBarSwitch(child) => child,
             SettingsIndicatorPath::SidebarSettings(child) => child,
             SettingsIndicatorPath::Tooltips(child) | SettingsIndicatorPath::Menus(child) => child,
             SettingsIndicatorPath::NotificationPopups(child) => child,
@@ -101,7 +109,9 @@ impl From<PlacedChild<SettingsGroupKey, LayerIndicatorKey>> for IndicatorPath {
             | SettingsGroupKey::WindowListSettings
             | SettingsGroupKey::LauncherSettings
             | SettingsGroupKey::UrgencySounds
-            | SettingsGroupKey::CategorySounds => {
+            | SettingsGroupKey::CategorySounds
+            | SettingsGroupKey::MenuBehaviour
+            | SettingsGroupKey::WindowMenuBarSwitch => {
                 unreachable!("these indicators belong to another group")
             }
         })
@@ -152,9 +162,23 @@ impl From<PlacedChild<SettingsGroupKey, SoundVariant>> for IndicatorPath {
             | SettingsGroupKey::Windows
             | SettingsGroupKey::WindowListSettings
             | SettingsGroupKey::LauncherSettings
-            | SettingsGroupKey::Menus => {
+            | SettingsGroupKey::Menus
+            | SettingsGroupKey::MenuBehaviour
+            | SettingsGroupKey::WindowMenuBarSwitch => {
                 unreachable!("these indicators belong to another group")
             }
         })
+    }
+}
+
+impl From<PlacedChild<SettingsGroupKey, MenuBehaviourIndicatorKey>> for IndicatorPath {
+    fn from(placed: PlacedChild<SettingsGroupKey, MenuBehaviourIndicatorKey>) -> Self {
+        IndicatorPath::Settings(SettingsIndicatorPath::MenuBehaviour(placed.child))
+    }
+}
+
+impl From<PlacedChild<SettingsGroupKey, MenuBarSwitchKey>> for IndicatorPath {
+    fn from(placed: PlacedChild<SettingsGroupKey, MenuBarSwitchKey>) -> Self {
+        IndicatorPath::Settings(SettingsIndicatorPath::WindowMenuBarSwitch(placed.child))
     }
 }

@@ -13,11 +13,9 @@ use self::{
     agenda_paths::AgendaIndicatorPath, display_paths::DisplayIndicatorPath,
     gaming_paths::GamingIndicatorPath, hardware_paths::HardwareIndicatorPath,
     home_paths::HomeIndicatorPath, media_paths::MediaIndicatorPath,
-    menu_settings_paths::MenuSettingsIndicatorPath, network_paths::NetworkIndicatorPath,
-    services_paths::ServicesIndicatorPath, session_paths::SessionIndicatorPath,
-    settings_paths::SettingsIndicatorPath, storage_paths::StorageIndicatorPath,
-    virtualization_paths::VirtualizationIndicatorPath,
-    window_menu_bar_paths::WindowMenuBarIndicatorPath,
+    network_paths::NetworkIndicatorPath, services_paths::ServicesIndicatorPath,
+    session_paths::SessionIndicatorPath, settings_paths::SettingsIndicatorPath,
+    storage_paths::StorageIndicatorPath, virtualization_paths::VirtualizationIndicatorPath,
 };
 use crate::{indicator_keys::child_identity::ChildIdentity, node_paths::group_paths::GroupPath};
 
@@ -29,14 +27,12 @@ pub mod group_paths;
 pub mod hardware_paths;
 pub mod home_paths;
 pub mod media_paths;
-pub mod menu_settings_paths;
 pub mod network_paths;
 pub mod services_paths;
 pub mod session_paths;
 pub mod settings_paths;
 pub mod storage_paths;
 pub mod virtualization_paths;
-pub mod window_menu_bar_paths;
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct PlacedChild<GroupKey, ChildKey> {
@@ -58,8 +54,6 @@ pub enum IndicatorPath {
     Session(SessionIndicatorPath),
     Agenda(AgendaIndicatorPath),
     Settings(SettingsIndicatorPath),
-    MenuSettings(MenuSettingsIndicatorPath),
-    WindowMenuBar(WindowMenuBarIndicatorPath),
     SessionPower(PlacedChild<ActionFamily, SessionAction>),
     Applications(PlacedChild<AppCategory, String>),
 }
@@ -79,8 +73,6 @@ impl From<&IndicatorPath> for GroupPath {
             IndicatorPath::Session(path) => GroupPath::Session(path.into()),
             IndicatorPath::Agenda(path) => GroupPath::Agenda(path.into()),
             IndicatorPath::Settings(path) => GroupPath::Settings(path.into()),
-            IndicatorPath::MenuSettings(path) => GroupPath::MenuSettings(path.into()),
-            IndicatorPath::WindowMenuBar(path) => GroupPath::WindowMenuBar(path.into()),
             IndicatorPath::SessionPower(path) => GroupPath::SessionPower(path.group),
             IndicatorPath::Applications(path) => GroupPath::Applications(path.group),
         }
@@ -102,8 +94,6 @@ impl<'path> From<&'path IndicatorPath> for &'path dyn ChildIdentity {
             IndicatorPath::Session(path) => path.into(),
             IndicatorPath::Agenda(path) => path.into(),
             IndicatorPath::Settings(path) => path.into(),
-            IndicatorPath::MenuSettings(path) => path.into(),
-            IndicatorPath::WindowMenuBar(path) => path.into(),
             IndicatorPath::SessionPower(path) => &path.child,
             IndicatorPath::Applications(path) => &path.child,
         }

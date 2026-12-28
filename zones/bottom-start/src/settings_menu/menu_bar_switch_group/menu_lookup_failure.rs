@@ -23,9 +23,7 @@ use sottomano_surfaces::{
 };
 use sottomano_toml_config::{Config, severity::Severity};
 
-use super::menu_bar_switch_group::{
-    MenuBarSwitchInput, MenuBarSwitchPress, MenuLookup, WindowMenuBarSwitch,
-};
+use super::{MenuBarSwitchInput, MenuBarSwitchPress, MenuLookup, WindowMenuBarSwitch};
 
 const FAILED_LOOKUP_LOOK: StatusLook = StatusLook {
     severity: Severity::Critical,

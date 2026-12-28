@@ -10,7 +10,7 @@ use sottomano_bottom_end_zone::{
 use sottomano_bottom_start_zone::{
     BottomStartMessage,
     applications_menu::{launch_usage::AppLaunches, menu_routing::ApplicationsMenuMessage},
-    settings_menu::shell_settings::ShellSettings,
+    settings_menu::{menu_routing::SettingsMenuMessage, shell_settings::ShellSettings},
 };
 use sottomano_panel_nodes::group_indicators::node_tree::{
     ChildEvent, KeyedChildEvent, NodeAction, NodeStateMessage,
@@ -47,7 +47,7 @@ use sottomano_top_end_zone::{
     media_menu::{audio_session::AudioSession, menu_routing::MediaMenuMessage},
 };
 
-use super::menu_routing::PanelMenusMessage;
+use super::{menu_routing::PanelMenusMessage, window_menu_bar::WindowMenuBar};
 
 pub struct SharedMenuState {
     pub location: LatestSourceValue<LocationUpdateSource>,
@@ -61,6 +61,7 @@ pub struct SharedMenuState {
     pub audio_session: AudioSession,
     pub camera_holders: LatestSourceValue<CameraHoldersSource>,
     pub app_launches: AppLaunches,
+    pub window_menu_bar: WindowMenuBar,
 }
 
 impl SharedMenuState {
@@ -81,6 +82,7 @@ impl SharedMenuState {
             audio_session: AudioSession::default(),
             camera_holders: LatestSourceValue::default(),
             app_launches: AppLaunches::default(),
+            window_menu_bar: WindowMenuBar::default(),
         }
     }
 
@@ -102,6 +104,9 @@ impl SharedMenuState {
                 .map(PanelMenusMessage::from),
             QuietScheduleControl::load()
                 .map(AgendaMenuMessage::QuietSchedule)
+                .map(PanelMenusMessage::from),
+            WindowMenuBar::load()
+                .map(SettingsMenuMessage::WindowMenuBarSwitch)
                 .map(PanelMenusMessage::from),
             IdleChainState::load()
                 .map(SessionMenuMessage::IdlePause)
@@ -160,6 +165,13 @@ impl SharedMenuState {
                     .map(DisplayMenuMessage::DarkMode)
                     .map(PanelMenusMessage::from)
             }
+            PanelMenusMessage::BottomStart(BottomStartMessage::Settings(
+                SettingsMenuMessage::WindowMenuBarSwitch(message),
+            )) => self
+                .window_menu_bar
+                .switch(message)
+                .map(SettingsMenuMessage::WindowMenuBarSwitch)
+                .map(PanelMenusMessage::from),
             PanelMenusMessage::BottomStart(BottomStartMessage::Settings(message)) => self
                 .shell_settings
                 .update(message.clone())

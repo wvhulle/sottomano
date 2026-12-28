@@ -4,9 +4,25 @@ use std::{
     ops::Index,
 };
 
-use corredo::{
-    popovers::{MenuRowLayout, NestedMenuLayout, NestedMenuPresentation},
-    theming::text_color,
+use corredo::{popovers::NestedMenuLayout, theming::text_color};
+use iced::Subscription;
+use sottomano_panel_nodes::{
+    group_indicators::{
+        indicator_controls::IndicatorPinning,
+        node_tree::{
+            ChildEvent, DrawPlacement, GroupHeadline, GroupNode, GroupState, HeadlineValue,
+            IndicatorNode, KeyedChildEvent, KeyedGroupMessage, Liveness, NodeAction, NodeGestures,
+            NodeStateMessage, Presence, group_state_changed, indicator_state_changed,
+            panel_node::PanelNode,
+        },
+        toggle_control::{SwitchPosition, SwitchPresses},
+    },
+    group_menus::group_menu_presentation::MenuBehaviour,
+    menu_update::ShellRequest,
+    setting_indicators::{
+        SettingMessage,
+        setting_switch::{SettingSwitch, SwitchReading},
+    },
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -16,36 +32,16 @@ use sottomano_surfaces::{
     },
     indicator_group_key::IndicatorGroupFamily,
     indicator_keys::menu_behaviour_indicators::MenuBehaviourIndicatorKey,
-    menu_handles::{menu_group_keys::MenuSettingsGroupKey, node_key::NodeKey},
+    menu_handles::menu_group_keys::SettingsGroupKey,
 };
 use sottomano_toml_config::Config;
 
-use crate::{
-    group_indicators::{
-        indicator_controls::IndicatorPinning,
-        node_tree::{
-            CascadeGroup, GroupHeadline, GroupState, HeadlineValue, IndicatorNode, KeyedChildEvent,
-            NodeGestures, NodeStateMessage, Presence, panel_node::PanelNode,
-        },
-        toggle_control::{SwitchPosition, SwitchPresses},
-    },
-    group_menus::group_menu_presentation::EmptyGroupListing,
-    setting_indicators::{
-        SettingMessage,
-        setting_switch::{SettingSwitch, SwitchReading},
-    },
-};
+use crate::settings_menu::{SettingsInput, SettingsMenu, menu_routing::SettingsMenuMessage};
 
 #[derive(Debug, Clone)]
 pub enum MenuBehaviourMessage {
     Indicator(KeyedChildEvent<MenuBehaviourIndicatorKey, SettingMessage>),
     State(NodeStateMessage),
-}
-
-#[derive(Clone, Copy)]
-pub struct MenuBehaviour {
-    pub presentation: NestedMenuPresentation,
-    pub empty_group_listing: EmptyGroupListing,
 }
 
 pub struct MenuBehaviourGroup {
@@ -198,32 +194,85 @@ impl Display for MenuBehaviourGroup {
     }
 }
 
-impl MenuBehaviourGroup {
-    #[must_use]
-    pub fn cascade_group<'node>(
+impl GroupNode for MenuBehaviourGroup {
+    type Parent = SettingsMenu;
+
+    fn group_state(&self) -> &GroupState {
+        &self.state
+    }
+
+    fn child_input<'node>(&'node self, input: SettingsInput<'node>) -> MenuBehaviour {
+        input.parent_state.menu_behaviour
+    }
+
+    fn headline<'node>(
         &'node self,
+        _input: SettingsInput<'node>,
         config: &'node Config,
-        clock: Clock,
-        layout: MenuRowLayout,
-        behaviour: MenuBehaviour,
-        open_submenus: &[NodeKey],
-    ) -> CascadeGroup<'node, MenuBehaviourMessage> {
-        self.indicator_cascade(
-            GroupHeadline {
-                title: self.to_string(),
-                icon: IconGlyph::from(Phosphor::CursorClick(Weight::Regular))
-                    .view(config.theme.font.icon_size_px, text_color),
-                value: HeadlineValue::Absent,
-                gestures: NodeGestures::default(),
-            },
-            self.child_keys().collect(),
-            behaviour,
-            &MenuSettingsGroupKey::Behaviour,
-            &self.state,
-            config,
-            clock,
-            layout,
-            open_submenus,
-        )
+        _clock: Clock,
+        _placement: DrawPlacement,
+    ) -> GroupHeadline<'node, Self::Message> {
+        GroupHeadline {
+            title: self.to_string(),
+            icon: IconGlyph::from(Phosphor::CursorClick(Weight::Regular))
+                .view(config.theme.font.icon_size_px, text_color),
+            value: HeadlineValue::Absent,
+            gestures: NodeGestures::default(),
+        }
+    }
+
+    fn subscription(
+        &self,
+        _input: SettingsInput<'_>,
+        _config: &Config,
+    ) -> Subscription<MenuBehaviourMessage> {
+        Subscription::none()
+    }
+
+    fn update(
+        &mut self,
+        group_key: &SettingsGroupKey,
+        message: MenuBehaviourMessage,
+        _input: SettingsInput<'_>,
+        _config: &Config,
+        _clock: Clock,
+    ) -> NodeAction<MenuBehaviourMessage> {
+        match message {
+            MenuBehaviourMessage::Indicator(KeyedChildEvent {
+                key,
+                event: ChildEvent::State(message),
+            }) => {
+                indicator_state_changed(&mut self.indicators, key, message, group_key, &self.state)
+            }
+            MenuBehaviourMessage::State(message) => {
+                group_state_changed(&mut self.indicators, message, group_key, &mut self.state)
+            }
+            MenuBehaviourMessage::Indicator(KeyedChildEvent {
+                key,
+                event: ChildEvent::Node(SettingMessage::Pressed),
+            }) => NodeAction::Shell(ShellRequest::SwitchMenuBehaviour(key)),
+            MenuBehaviourMessage::Indicator(_) => NodeAction::None,
+        }
+    }
+
+    fn parent_reading_liveness(&self) -> Liveness {
+        self.state.liveness()
+    }
+}
+
+impl From<KeyedGroupMessage<SettingsGroupKey, MenuBehaviourMessage>> for SettingsMenuMessage {
+    fn from(keyed: KeyedGroupMessage<SettingsGroupKey, MenuBehaviourMessage>) -> Self {
+        SettingsMenuMessage::MenuBehaviour(keyed.message)
+    }
+}
+
+impl TryFrom<SettingsMenuMessage> for MenuBehaviourMessage {
+    type Error = SettingsMenuMessage;
+
+    fn try_from(message: SettingsMenuMessage) -> Result<Self, SettingsMenuMessage> {
+        match message {
+            SettingsMenuMessage::MenuBehaviour(message) => Ok(message),
+            other => Err(other),
+        }
     }
 }

@@ -11,6 +11,8 @@ use super::{
     SettingsInput, SettingsMenu,
     launcher_settings_group::{LauncherSettingsMessage, launcher_options::LauncherOptions},
     menu_appearance_group::MenuAppearanceMessage,
+    menu_bar_switch_group::WindowMenuBarSwitchMessage,
+    menu_behaviour_group::MenuBehaviourMessage,
     notification_popups_group::NotificationPopupsMessage,
     notification_sounds_group::NotificationSoundsMessage,
     panels_group::{PanelsMessage, panel_settings::PanelSettings},
@@ -37,6 +39,8 @@ pub enum SettingsMenuMessage {
     ScreenEdge(ScreenEdgeMessage),
     LauncherSettings(LauncherSettingsMessage),
     Menus(MenuAppearanceMessage),
+    MenuBehaviour(MenuBehaviourMessage),
+    WindowMenuBarSwitch(WindowMenuBarSwitchMessage),
     Shared(NodeStateMessage),
 }
 
@@ -90,6 +94,8 @@ impl MenuNode for SettingsMenu {
             SettingsMenuMessage::ScreenEdge(_) => SettingsGroupKey::ScreenEdge,
             SettingsMenuMessage::LauncherSettings(_) => SettingsGroupKey::LauncherSettings,
             SettingsMenuMessage::Menus(_) => SettingsGroupKey::Menus,
+            SettingsMenuMessage::MenuBehaviour(_) => SettingsGroupKey::MenuBehaviour,
+            SettingsMenuMessage::WindowMenuBarSwitch(_) => SettingsGroupKey::WindowMenuBarSwitch,
             SettingsMenuMessage::Shared(shared) => {
                 return share_state_change(&mut self.groups, shared, input, config, clock);
             }

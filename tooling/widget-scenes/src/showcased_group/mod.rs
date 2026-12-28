@@ -148,13 +148,6 @@ impl ShowcasedGroup {
                 let _window_task = session.output_windows.interact(interaction);
                 Task::none()
             }
-            (
-                ShowcasedGroup::WindowMenuBar(menu_bar),
-                IndicatorGroupInteraction::WindowMenuBar(interaction),
-            ) => {
-                let _menu_bar_action = menu_bar.group.interact(interaction, config, clock);
-                Task::none()
-            }
             _ => Task::none(),
         }
     }

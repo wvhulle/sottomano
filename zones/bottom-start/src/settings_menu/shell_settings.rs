@@ -214,6 +214,8 @@ impl ShellSettings {
             | SettingsMenuMessage::WindowListSettings(_)
             | SettingsMenuMessage::UrgencySounds(_)
             | SettingsMenuMessage::CategorySounds(_)
+            | SettingsMenuMessage::MenuBehaviour(_)
+            | SettingsMenuMessage::WindowMenuBarSwitch(_)
             | SettingsMenuMessage::Shared(_) => NodeAction::None,
         }
     }
