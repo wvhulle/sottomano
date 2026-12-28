@@ -271,3 +271,21 @@ impl TryFrom<ApplicationsMenuMessage> for CategoryGroupMessage {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use sottomano_panel_nodes::group_indicators::node_tree::panel_node::PanelNode;
+    use sottomano_system_readings::desktop_windows_apps::desktop_entry_app_catalog::AppCategory;
+
+    use super::CategoryGroup;
+
+    #[test]
+    fn an_app_that_disappeared_has_no_child() {
+        let category = CategoryGroup::from(AppCategory::Office);
+        assert!(
+            category
+                .present_child(&"uninstalled-app".to_owned())
+                .is_none()
+        );
+    }
+}

@@ -33,6 +33,12 @@ pub trait PanelNode:
 
     fn child_keys(&self) -> impl Iterator<Item = Self::ChildKey>;
 
+    fn present_child(&self, key: &Self::ChildKey) -> Option<&Self::Child> {
+        self.child_keys()
+            .any(|present| present == *key)
+            .then(|| &self[key.clone()])
+    }
+
     fn indicator_rows<'node>(
         &'node self,
         shown_keys: impl IntoIterator<Item = Self::ChildKey>,
@@ -135,10 +141,13 @@ pub trait PanelNode:
         Self::Message:
             From<NodeStateMessage> + From<KeyedChildEvent<Self::ChildKey, Self::ChildMessage>>,
     {
-        match indicator_key.child.typed::<Self::ChildKey>() {
-            Some(child_key) => self[child_key.clone()].hover_card(input, config, clock),
-            None => CardOffer::NoCard,
-        }
+        indicator_key
+            .child
+            .typed()
+            .and_then(|child_key| self.present_child(child_key))
+            .map_or(CardOffer::NoCard, |indicator| {
+                indicator.hover_card(input, config, clock)
+            })
     }
 
     fn indicator_subscriptions(
