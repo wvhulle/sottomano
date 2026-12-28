@@ -1,8 +1,8 @@
 use corredo::popovers::MenuRowLayout;
 use iced::{Element, Subscription};
 use sottomano_panel_nodes::{
-    group_indicators::node_tree::{CardOffer, CascadeGroup, ListedMenu, NodeTarget},
-    group_menus::group_menu_view::MenuHandleLook,
+    group_indicators::node_tree::{CardOffer, CascadeGroup, GroupFilling, ListedMenu, NodeTarget},
+    group_menus::{group_menu_presentation::EmptyGroupListing, group_menu_view::MenuHandleLook},
     panel_zones::ZoneHandles,
 };
 use sottomano_surfaces::{
@@ -74,7 +74,21 @@ impl PanelMenus {
         open_submenus: &[NodeKey],
     ) -> Vec<CascadeGroup<'menus, PanelMenusMessage>> {
         let input = self.bar_input(shell_readings, clock);
-        self[BarKey::from(menu)].cascade_groups(menu, input, config, clock, layout, open_submenus)
+        let groups = self[BarKey::from(menu)].cascade_groups(
+            menu,
+            input,
+            config,
+            clock,
+            layout,
+            open_submenus,
+        );
+        match shell_readings.menu_behaviour.empty_group_listing {
+            EmptyGroupListing::Shown => groups,
+            EmptyGroupListing::Hidden => groups
+                .into_iter()
+                .filter(|group| group.filling == GroupFilling::Filled)
+                .collect(),
+        }
     }
 
     #[must_use]

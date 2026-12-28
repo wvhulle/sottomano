@@ -166,6 +166,7 @@ where
         let group_state = self.group_state();
         self.indicator_cascade(
             headline,
+            self.filling(input, clock),
             self.row_keys(input),
             child_input,
             &key,

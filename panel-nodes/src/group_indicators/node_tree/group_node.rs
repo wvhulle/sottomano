@@ -7,8 +7,9 @@ use sottomano_surfaces::{
 use sottomano_toml_config::Config;
 
 use super::{
-    CardOffer, DrawPlacement, GroupHeadline, GroupState, IndicatorNode, KeyedChildEvent,
-    ListedIndicator, Liveness, NodeAction, NodeStateMessage, Presence, panel_node::PanelNode,
+    CardOffer, DrawPlacement, GroupFilling, GroupHeadline, GroupState, IndicatorNode,
+    KeyedChildEvent, ListedIndicator, Liveness, NodeAction, NodeStateMessage, Presence,
+    panel_node::PanelNode,
 };
 
 #[derive(Debug, Clone)]
@@ -48,6 +49,23 @@ pub trait GroupNode:
 
     fn row_keys(&self, _input: <Self::Parent as PanelNode>::ChildInput<'_>) -> Vec<Self::ChildKey> {
         self.child_keys().collect()
+    }
+
+    fn filling<'node>(
+        &'node self,
+        input: <Self::Parent as PanelNode>::ChildInput<'node>,
+        clock: Clock,
+    ) -> GroupFilling {
+        let child_input = self.child_input(input);
+        if self
+            .row_keys(input)
+            .into_iter()
+            .any(|key| self[key].presence(child_input, clock) == Presence::Listed)
+        {
+            GroupFilling::Filled
+        } else {
+            GroupFilling::Empty
+        }
     }
 
     fn headline<'node>(

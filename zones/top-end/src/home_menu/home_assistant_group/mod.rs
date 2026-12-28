@@ -7,10 +7,10 @@ use std::{
 
 use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardOffer, DrawPlacement, GroupHeadline, GroupNode, GroupState, HeadlineValue, IndicatorNode,
-    KeyedChildEvent, KeyedGroupMessage, Liveness, MenuGroup, NodeAction, NodeGestures,
-    NodeStateMessage, NodeValue, Presence, group_state_changed, panel_node::PanelNode,
-    settle_discovered_groups,
+    CardOffer, DrawPlacement, GroupFilling, GroupHeadline, GroupNode, GroupState, HeadlineValue,
+    IndicatorNode, KeyedChildEvent, KeyedGroupMessage, Liveness, MenuGroup, NodeAction,
+    NodeGestures, NodeStateMessage, NodeValue, Presence, group_state_changed,
+    panel_node::PanelNode, settle_discovered_groups,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -160,6 +160,10 @@ impl GroupNode for HomeServerGroup {
             Some(home) if !home.areas.is_empty() => Presence::Unlisted,
             Some(_) | None => Presence::Listed,
         }
+    }
+
+    fn filling(&self, _input: HomeInput<'_>, _clock: Clock) -> GroupFilling {
+        GroupFilling::Filled
     }
 
     fn child_input<'node>(&'node self, input: HomeInput<'node>) -> HomeInput<'node> {

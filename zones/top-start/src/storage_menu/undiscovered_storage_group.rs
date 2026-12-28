@@ -8,9 +8,9 @@ use std::{
 use corredo::theming::text_color;
 use iced::{Subscription, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardOffer, DrawPlacement, GroupHeadline, GroupNode, GroupState, HeadlineValue, IndicatorNode,
-    KeyedChildEvent, KeyedGroupMessage, NodeAction, NodeGestures, NodeStateMessage, NodeValue,
-    group_state_changed, panel_node::PanelNode,
+    CardOffer, DrawPlacement, GroupFilling, GroupHeadline, GroupNode, GroupState, HeadlineValue,
+    IndicatorNode, KeyedChildEvent, KeyedGroupMessage, NodeAction, NodeGestures, NodeStateMessage,
+    NodeValue, group_state_changed, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -125,6 +125,10 @@ impl GroupNode for UndiscoveredStorageGroup {
 
     fn group_state(&self) -> &GroupState {
         &self.state
+    }
+
+    fn filling(&self, _input: StorageInput<'_>, _clock: Clock) -> GroupFilling {
+        GroupFilling::Filled
     }
 
     fn child_input<'node>(&'node self, input: StorageInput<'node>) -> StorageInput<'node> {

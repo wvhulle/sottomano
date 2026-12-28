@@ -34,6 +34,8 @@ use crate::{
     },
 };
 
+#[cfg(test)]
+mod empty_group_tests;
 pub mod showcased_desktop_session;
 pub mod showcased_toasts;
 

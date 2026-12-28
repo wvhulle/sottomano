@@ -256,7 +256,7 @@ impl ShowcasedMenus {
         }
     }
 
-    fn shell_readings(&self, _menu_behaviour: MenuBehaviour) -> ShellReadings<'_> {
+    fn shell_readings(&self, menu_behaviour: MenuBehaviour) -> ShellReadings<'_> {
         ShellReadings {
             desktop_entries: &self.desktop_entries,
             icon_catalog: &self.icon_catalog,
@@ -266,7 +266,7 @@ impl ShowcasedMenus {
             workspace_switcher: &self.workspace_switcher,
             window_list: &self.window_list,
             toast_arrangement: ToastArrangement::BesideSender,
-            menu_behaviour: MenuBehaviour::default(),
+            menu_behaviour,
             menu_output: SHOWCASE_OUTPUT,
         }
     }

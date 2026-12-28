@@ -33,7 +33,7 @@ pub use sottomano_surfaces::shell_theme::alert_recovery::{AlertRecovery, Recover
 pub use self::{
     bar_node::{BarMessageRoute, BarNode, BarZone},
     bus_link::{BusConnectionChange, BusLink},
-    cascade_entries::CascadeGroup,
+    cascade_entries::{CascadeGroup, GroupFilling},
     child_node_views::{GroupHeadline, HeadlineValue},
     child_state::ChildState,
     group_node::{GroupNode, KeyedGroupMessage},

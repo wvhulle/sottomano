@@ -1,7 +1,7 @@
 use corredo::popovers::{MenuItem, MenuRow, MenuRowContent, MenuRowLayout};
 use iced::Task;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CascadeGroup, MenuFocus, MenuGroup, MenuNode, NodeAction, NodeStateMessage,
+    CascadeGroup, GroupFilling, MenuFocus, MenuGroup, MenuNode, NodeAction, NodeStateMessage,
     panel_node::PanelNode,
 };
 use sottomano_surfaces::{
@@ -169,6 +169,7 @@ impl MenuNode for ApplicationsMenu {
                     GroupPath::Bottom(BottomGroupPath::Start(
                         BottomStartGroupPath::FrequentApplications,
                     )),
+                    GroupFilling::Filled,
                     MenuRow::new(
                         MenuRowContent::new(input.frequent_scope().submenu_title()).icon(
                             glyph_looks(

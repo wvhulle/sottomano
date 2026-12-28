@@ -17,9 +17,9 @@ use sottomano_surfaces::{
 use sottomano_toml_config::Config;
 
 use super::{
-    CardOffer, CascadeGroup, ChildEvent, ChildState, DrawPlacement, GroupHeadline, GroupState,
-    KeyedChildEvent, Liveness, MenuGroup, NodeAction, NodeStateMessage, NodeTarget, PinState,
-    Presence,
+    CardOffer, CascadeGroup, ChildEvent, ChildState, DrawPlacement, GroupFilling, GroupHeadline,
+    GroupState, KeyedChildEvent, Liveness, MenuGroup, NodeAction, NodeStateMessage, NodeTarget,
+    PinState, Presence,
 };
 use crate::group_indicators::node_tree::IndicatorNode;
 
@@ -116,6 +116,7 @@ pub trait PanelNode:
     fn indicator_cascade<'node, GroupKey>(
         &'node self,
         headline: GroupHeadline<'node, Self::Message>,
+        filling: GroupFilling,
         row_keys: Vec<Self::ChildKey>,
         input: Self::ChildInput<'node>,
         group_key: &GroupKey,
@@ -137,6 +138,7 @@ pub trait PanelNode:
         let placement = DrawPlacement::GroupRow(layout);
         CascadeGroup::with_rows_when_open(
             GroupPath::from(group_key.clone()),
+            filling,
             self.group_view(
                 headline,
                 input,
