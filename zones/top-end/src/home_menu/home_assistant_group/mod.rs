@@ -1,311 +1,242 @@
-use sottomano_panel_nodes::group_indicators::node_tree::BusLink;
-use sottomano_surfaces::background_runtime::background_work::source_subscription;
-use sottomano_system_readings::{
-    Source, home_assistant_entities::LabelledHomeSource,
-    system_protocol_clients::dbus_desktop_buses::SystemBus,
-};
-mod area_group;
-mod entity_glyphs;
-mod entity_level_slider;
-mod entity_presses;
-mod entity_row;
-mod home_group_view;
-mod server_setup_card;
-
 use std::{
     collections::BTreeMap,
+    convert::Infallible,
     fmt::{self, Display, Formatter},
     ops::Index,
 };
 
 use iced::Subscription;
-use sottomano_panel_nodes::group_indicators::{
-    node_tree::{
-        CardOffer, ChildEvent, GroupState, KeyedChildEvent, Liveness, NodeAction, NodeStateMessage,
-        RestoredStates, panel_node::PanelNode,
-    },
-    slider_control::ControlMessage,
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    CardOffer, DrawPlacement, GroupHeadline, GroupNode, GroupState, HeadlineValue, IndicatorNode,
+    KeyedChildEvent, KeyedGroupMessage, Liveness, MenuGroup, NodeAction, NodeGestures,
+    NodeStateMessage, NodeValue, Presence, panel_node::PanelNode, settle_discovered_groups,
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::logged_failure_task, clock::Clock},
-    hover_cards::{IndicatorKey, latest_source_value::LatestSourceValue},
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
+    background_runtime::clock::Clock,
+    glyph_icons::{
+        icon_glyph::IconGlyph,
+        phosphor::{Phosphor, Weight},
+    },
+    hover_cards::latest_source_value::LatestSourceValue,
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
+    menu_handles::menu_group_keys::HomeGroupKey,
+    shell_theme::{
+        engaged_looks::status_glyph,
+        status_look::{Activity, StatusLook},
+        themed_text::panel_text,
+    },
 };
-use sottomano_system_commands::home_assistant_services::{EntityServiceCall, call_entity_service};
-use sottomano_system_readings::home_assistant_entities::{
-    AreaPlacement, HomeAssistantLogin, LabelledHome,
-};
-use sottomano_toml_config::{Config, secrets::StoredSecret};
+use sottomano_system_readings::home_assistant_entities::LabelledHomeSource;
+use sottomano_toml_config::Config;
 
-use self::{
+use self::server_setup_card::server_card;
+pub use self::{
     area_group::{AreaGroup, AreaInput, AreaMessage},
-    entity_row::EntityRowMessage,
     server_setup_card::SetupGap,
 };
+use super::{HomeInput, HomeMenu, menu_routing::HomeMenuMessage};
 
-pub struct HomeAssistantGroup {
-    pub access_token: StoredSecret,
-    pub home: LatestSourceValue<LabelledHomeSource>,
-    pub area_groups: BTreeMap<AreaPlacement, AreaGroup>,
-    pub restored: RestoredStates,
+mod area_group;
+mod entity_glyphs;
+mod entity_level_slider;
+mod entity_presses;
+mod entity_row;
+mod server_setup_card;
+
+#[must_use]
+pub fn server_glyph() -> IconGlyph {
+    Phosphor::House(Weight::Regular).into()
+}
+
+#[must_use]
+pub fn server_status_look(home: &LatestSourceValue<LabelledHomeSource>) -> StatusLook {
+    match home.get() {
+        Some(_) => StatusLook::default(),
+        None => StatusLook {
+            activity: Activity::Off,
+            ..StatusLook::default()
+        },
+    }
+}
+
+impl HomeMenu {
+    pub(super) fn reconcile_areas(&mut self) -> Vec<HomeGroupKey> {
+        let Some(home) = self.home.get() else {
+            return Vec::new();
+        };
+        let discovered = home.areas.iter().map(|area| {
+            (
+                HomeGroupKey::Area(area.placement.clone()),
+                move || -> Box<dyn MenuGroup<HomeMenu>> {
+                    Box::new(AreaGroup::from(&area.placement))
+                },
+            )
+        });
+        settle_discovered_groups(
+            &mut self.groups,
+            |key| matches!(key, HomeGroupKey::Area(_)),
+            discovered,
+        )
+    }
+}
+
+pub struct HomeServerGroup {
+    pub indicators: BTreeMap<Infallible, Box<dyn IndicatorNode<HomeServerGroup>>>,
     pub state: GroupState,
-    pub system_bus: BusLink<SystemBus>,
 }
 
 #[derive(Debug, Clone)]
-pub enum HomeAssistantMessage {
-    Home(Result<LabelledHome, <LabelledHomeSource as Source>::SourceError>),
-    Area(AreaPlacement, AreaMessage),
+pub enum HomeServerMessage {
+    Indicator(KeyedChildEvent<Infallible, Infallible>),
     State(NodeStateMessage),
 }
 
-impl From<NodeStateMessage> for HomeAssistantMessage {
-    fn from(message: NodeStateMessage) -> Self {
-        HomeAssistantMessage::State(message)
+impl From<KeyedChildEvent<Infallible, Infallible>> for HomeServerMessage {
+    fn from(event: KeyedChildEvent<Infallible, Infallible>) -> Self {
+        HomeServerMessage::Indicator(event)
     }
 }
 
-impl HomeAssistantGroup {
-    #[must_use]
-    pub fn new(access_token: StoredSecret) -> Self {
+impl From<NodeStateMessage> for HomeServerMessage {
+    fn from(message: NodeStateMessage) -> Self {
+        HomeServerMessage::State(message)
+    }
+}
+
+impl From<KeyedGroupMessage<HomeGroupKey, HomeServerMessage>> for HomeMenuMessage {
+    fn from(keyed: KeyedGroupMessage<HomeGroupKey, HomeServerMessage>) -> Self {
+        HomeMenuMessage::Server(keyed.message)
+    }
+}
+
+impl TryFrom<HomeMenuMessage> for HomeServerMessage {
+    type Error = HomeMenuMessage;
+
+    fn try_from(message: HomeMenuMessage) -> Result<Self, HomeMenuMessage> {
+        match message {
+            HomeMenuMessage::Server(message) => Ok(message),
+            other => Err(other),
+        }
+    }
+}
+
+impl Default for HomeServerGroup {
+    fn default() -> Self {
         Self {
-            home: LatestSourceValue::keyed_by_secret(&access_token),
-            access_token,
-            area_groups: BTreeMap::new(),
-            restored: RestoredStates::default(),
-            system_bus: BusLink::default(),
+            indicators: BTreeMap::new(),
             state: GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::HomeAssistant)),
         }
     }
+}
 
-    pub fn login(&self, config: &Config) -> Result<HomeAssistantLogin, Vec<SetupGap>> {
-        let server_config = &config.panel_menus.home.home_assistant;
-        let server_url = server_config.configured_server_url();
-        let setup_gaps: Vec<SetupGap> = [
-            server_url.is_none().then_some(SetupGap::ServerUrlUnset),
-            (self.access_token == StoredSecret::Absent).then_some(SetupGap::AccessTokenMissing),
-        ]
-        .into_iter()
-        .flatten()
-        .collect();
-        let Some(server_url) = server_url else {
-            return Err(setup_gaps);
-        };
-        let StoredSecret::Present(access_token) = &self.access_token else {
-            return Err(setup_gaps);
-        };
-        Ok(HomeAssistantLogin {
-            server_url: server_url.to_owned(),
-            label: server_config.label.clone(),
-            access_token: access_token.clone(),
-        })
-    }
+impl Index<Infallible> for HomeServerGroup {
+    type Output = dyn IndicatorNode<HomeServerGroup>;
 
-    fn reconcile_areas(
-        &mut self,
-        config: &Config,
-        clock: Clock,
-    ) -> NodeAction<HomeAssistantMessage> {
-        let Some(home) = self.home.get() else {
-            return NodeAction::None;
-        };
-        self.area_groups
-            .retain(|placement, _| home.areas.iter().any(|area| area.placement == *placement));
-        home.areas
-            .iter()
-            .map(|area| {
-                let placement = area.placement.clone();
-                let restored = if self.area_groups.contains_key(&placement) {
-                    NodeAction::None
-                } else {
-                    let mut area_group = AreaGroup::from(&placement);
-                    let restored = match &self.restored {
-                        RestoredStates::Restored(stored) => area_group.update(
-                            AreaMessage::State(NodeStateMessage::Restore(stored.clone())),
-                            AreaInput { home: &self.home },
-                            config,
-                            clock,
-                        ),
-                        RestoredStates::Unrestored => NodeAction::None,
-                    };
-                    self.area_groups.insert(placement.clone(), area_group);
-                    restored
-                };
-                let adopted = match self.area_groups.get_mut(&placement) {
-                    Some(area_group) => area_group.adopt(
-                        &area.entities,
-                        AreaInput { home: &self.home },
-                        config,
-                        clock,
-                    ),
-                    None => NodeAction::None,
-                };
-                NodeAction::Batch(vec![restored, adopted])
-                    .map(move |message| HomeAssistantMessage::Area(placement.clone(), message))
-            })
-            .collect()
-    }
-
-    fn service_call(
-        &self,
-        config: &Config,
-        placement: AreaPlacement,
-        entity_id: String,
-        service_call: EntityServiceCall,
-    ) -> NodeAction<HomeAssistantMessage> {
-        let Ok(login) = self.login(config) else {
-            return NodeAction::None;
-        };
-        let call = call_entity_service(login, entity_id.clone(), service_call);
-        match service_call {
-            EntityServiceCall::SetLevel { value, .. } => NodeAction::Run(
-                ControlMessage::commit("Home Assistant level", value, call).map(
-                    move |control_message| {
-                        HomeAssistantMessage::Area(
-                            placement.clone(),
-                            AreaMessage::Indicator(KeyedChildEvent {
-                                key: entity_id.clone(),
-                                event: ChildEvent::Node(EntityRowMessage::Control(control_message)),
-                            }),
-                        )
-                    },
-                ),
-            ),
-            EntityServiceCall::Toggle | EntityServiceCall::Trigger(_) => {
-                logged_failure_task(format!("Home Assistant call on {entity_id}"), call).into()
-            }
-        }
-    }
-
-    #[must_use]
-    pub fn card(&self, key: &IndicatorKey, config: &Config, clock: Clock) -> CardOffer {
-        if key.group == self.state.key {
-            return CardOffer::Card(self.server_card(config, clock));
-        }
-        match self
-            .area_groups
-            .values()
-            .find(|area_group| area_group.state.key == key.group)
-        {
-            Some(area_group) => area_group.card(
-                &NodeName::Named(key.name.clone()),
-                config,
-                clock,
-                AreaInput { home: &self.home },
-            ),
-            None => CardOffer::NoCard,
-        }
-    }
-
-    fn forward_to_areas(
-        &mut self,
-        message: &NodeStateMessage,
-        config: &Config,
-        clock: Clock,
-    ) -> NodeAction<HomeAssistantMessage> {
-        NodeAction::Batch(
-            self.area_groups
-                .iter_mut()
-                .map(|(placement, area_group)| {
-                    let placement = placement.clone();
-                    area_group
-                        .update(
-                            AreaMessage::State(message.clone()),
-                            AreaInput { home: &self.home },
-                            config,
-                            clock,
-                        )
-                        .map(move |message| HomeAssistantMessage::Area(placement.clone(), message))
-                })
-                .collect(),
-        )
-    }
-
-    fn subscribed_while_shown(&self) -> bool {
-        self.area_groups.is_empty()
-            || self.state.liveness() != Liveness::Closed
-            || self.area_groups.values().any(|area_group| {
-                area_group.state.liveness() != Liveness::Closed
-                    || area_group.indicators.widest_liveness(&area_group.state) != Liveness::Closed
-            })
+    fn index(&self, key: Infallible) -> &Self::Output {
+        match key {}
     }
 }
 
-impl Index<AreaPlacement> for HomeAssistantGroup {
-    type Output = AreaGroup;
-
-    fn index(&self, placement: AreaPlacement) -> &Self::Output {
-        &self.area_groups[&placement]
-    }
-}
-
-impl Display for HomeAssistantGroup {
+impl Display for HomeServerGroup {
     fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
         formatter.write_str(IndicatorGroupFamily::HomeAssistant.title())
     }
 }
 
-impl PanelNode for HomeAssistantGroup {
-    type ChildKey = AreaPlacement;
-    type Child = AreaGroup;
-    type ChildMessage = AreaMessage;
-    type ChildInput<'parent> = AreaInput<'parent>;
-    type Message = HomeAssistantMessage;
+impl PanelNode for HomeServerGroup {
+    type ChildKey = Infallible;
+    type Child = dyn IndicatorNode<HomeServerGroup>;
+    type ChildMessage = Infallible;
+    type ChildInput<'parent> = HomeInput<'parent>;
+    type Message = HomeServerMessage;
 
-    fn child_keys(&self) -> impl Iterator<Item = AreaPlacement> {
-        self.area_groups.keys().cloned()
+    fn child_keys(&self) -> impl Iterator<Item = Infallible> {
+        self.indicators.keys().copied()
     }
 }
 
-impl HomeAssistantGroup {
-    pub fn update(
-        &mut self,
-        message: HomeAssistantMessage,
-        config: &Config,
+impl GroupNode for HomeServerGroup {
+    type Parent = HomeMenu;
+
+    fn group_state(&self) -> &GroupState {
+        &self.state
+    }
+
+    fn presence(&self, input: HomeInput<'_>) -> Presence {
+        match input.home.get() {
+            Some(home) if !home.areas.is_empty() => Presence::Unlisted,
+            Some(_) | None => Presence::Listed,
+        }
+    }
+
+    fn child_input<'node>(&'node self, input: HomeInput<'node>) -> HomeInput<'node> {
+        input
+    }
+
+    fn headline<'node>(
+        &'node self,
+        input: HomeInput<'node>,
+        config: &'node Config,
+        _clock: Clock,
+        _placement: DrawPlacement,
+    ) -> GroupHeadline<'node, Self::Message> {
+        let icon_size = config.theme.font.icon_size_px;
+        let status_look = server_status_look(input.home);
+        let value = match input.login(config) {
+            Err(_) => panel_text(&config.theme.font, "not set up").into(),
+            Ok(_) => NodeValue::from(input.home).view(config, |home| {
+                let area_count = home.areas.len();
+                panel_text(
+                    &config.theme.font,
+                    format!(
+                        "{area_count} {}",
+                        if area_count == 1 { "area" } else { "areas" }
+                    ),
+                )
+                .into()
+            }),
+        };
+        GroupHeadline {
+            title: self.to_string(),
+            icon: status_glyph(server_glyph(), status_look, icon_size),
+            value: HeadlineValue::Shown(value),
+            gestures: NodeGestures::default(),
+        }
+    }
+
+    fn headline_card<'node>(
+        &'node self,
+        input: HomeInput<'node>,
+        config: &'node Config,
         clock: Clock,
-    ) -> NodeAction<HomeAssistantMessage> {
+    ) -> CardOffer {
+        CardOffer::Card(server_card(input, config, clock))
+    }
+
+    fn update(
+        &mut self,
+        message: HomeServerMessage,
+        _input: HomeInput<'_>,
+        _config: &Config,
+        _clock: Clock,
+    ) -> NodeAction<HomeServerMessage> {
         match message {
-            HomeAssistantMessage::Home(delivery) => {
-                self.home.receive(delivery, clock);
-                self.reconcile_areas(config, clock)
-            }
-            HomeAssistantMessage::Area(
-                placement,
-                AreaMessage::Indicator(KeyedChildEvent {
-                    key: entity_id,
-                    event: ChildEvent::Node(EntityRowMessage::Call(service_call)),
-                }),
-            ) => self.service_call(config, placement, entity_id, service_call),
-            HomeAssistantMessage::Area(placement, message) => {
-                let Some(area_group) = self.area_groups.get_mut(&placement) else {
-                    return NodeAction::None;
-                };
-                area_group
-                    .update(message, AreaInput { home: &self.home }, config, clock)
-                    .map(move |message| HomeAssistantMessage::Area(placement.clone(), message))
-            }
-            HomeAssistantMessage::State(message) => {
-                self.system_bus.adopt(&message);
-                self.restored.update(&message);
-                let changed = self.state.update(message.clone());
-                NodeAction::Batch(vec![
-                    changed,
-                    self.forward_to_areas(&message, config, clock),
-                ])
+            HomeServerMessage::Indicator(keyed) => match keyed.key {},
+            HomeServerMessage::State(message) => {
+                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
             }
         }
     }
 
-    pub fn subscription(&self, config: &Config) -> Subscription<HomeAssistantMessage> {
-        match self.login(config) {
-            Ok(login) if self.subscribed_while_shown() => self.system_bus.subscription(|bus| {
-                source_subscription(LabelledHomeSource {
-                    system_bus: bus,
-                    home_assistant_login: login,
-                })
-                .map(HomeAssistantMessage::Home)
-            }),
-            Ok(_) | Err(_) => Subscription::none(),
-        }
+    fn parent_reading_liveness(&self) -> Liveness {
+        self.state.liveness()
+    }
+
+    fn subscription(
+        &self,
+        _input: HomeInput<'_>,
+        _config: &Config,
+    ) -> Subscription<HomeServerMessage> {
+        Subscription::none()
     }
 }

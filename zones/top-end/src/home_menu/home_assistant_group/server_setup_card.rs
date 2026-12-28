@@ -8,7 +8,8 @@ use sottomano_surfaces::{
 };
 use sottomano_toml_config::{Config, secrets::StoredSecret};
 
-use super::{HomeAssistantGroup, HomeAssistantMessage};
+use super::HomeServerMessage;
+use crate::home_menu::HomeInput;
 
 const SETUP_SECTION_TITLE: &str = "Setup";
 const SERVER_SECTION_TITLE: &str = "Home Assistant";
@@ -62,28 +63,23 @@ fn server_body(config: &Config, _config_again: &Config, _clock: Clock) -> Sectio
     ]))
 }
 
-impl HomeAssistantGroup {
-    #[must_use]
-    pub fn server_card(&self, config: &Config, clock: Clock) -> HoverCard {
-        if self.login(config).is_err() {
-            let setup_section = Section::shell(
-                SETUP_SECTION_TITLE,
-                &self.access_token,
-                config,
-                clock,
-                setup_gaps_body,
-            );
-            return NodeGestures::<HomeAssistantMessage>::default().hover_card([setup_section]);
-        }
-        let connection_section = self.home.section(|home| {
-            SectionBody::from(dictionary_table([LabeledValue::new(
-                "Areas",
-                home.areas.len().to_string(),
-            )]))
-        });
-        let server_section =
-            Section::shell(SERVER_SECTION_TITLE, config, config, clock, server_body);
-        NodeGestures::<HomeAssistantMessage>::default()
-            .hover_card([server_section, connection_section])
+pub fn server_card(input: HomeInput<'_>, config: &Config, clock: Clock) -> HoverCard {
+    if input.login(config).is_err() {
+        let setup_section = Section::shell(
+            SETUP_SECTION_TITLE,
+            input.access_token,
+            config,
+            clock,
+            setup_gaps_body,
+        );
+        return NodeGestures::<HomeServerMessage>::default().hover_card([setup_section]);
     }
+    let connection_section = input.home.section(|home| {
+        SectionBody::from(dictionary_table([LabeledValue::new(
+            "Areas",
+            home.areas.len().to_string(),
+        )]))
+    });
+    let server_section = Section::shell(SERVER_SECTION_TITLE, config, config, clock, server_body);
+    NodeGestures::<HomeServerMessage>::default().hover_card([server_section, connection_section])
 }

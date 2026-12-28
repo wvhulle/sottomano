@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use sottomano_system_readings::{
     cpu_memory_compute::pci_gpu_samples::PciBusId,
-    disk_storage::block_filesystem_mounts::KernelDevice,
+    disk_storage::block_filesystem_mounts::KernelDevice, home_assistant_entities::AreaPlacement,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -63,4 +63,10 @@ pub enum VirtualizationGroupKey {
     WaydroidContainer,
     FlatpakSandboxes,
     CgroupMemoryLimits,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum HomeGroupKey {
+    Server,
+    Area(AreaPlacement),
 }

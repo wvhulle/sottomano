@@ -1,39 +1,45 @@
 use std::{
+    collections::BTreeMap,
     fmt::{self, Display, Formatter},
     ops::Index,
 };
 
-use corredo::{
-    popovers::{MenuItem, MenuRowLayout},
-    theming::text_color,
-};
-use iced::Element;
-use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardOffer, ChildNodes, DrawPlacement, GroupHeadline, GroupState, HeadlineValue, IndicatorNode,
-    KeyedChildEvent, NodeAction, NodeGestures, NodeStateMessage, panel_node::PanelNode,
+use corredo::theming::text_color;
+use iced::Subscription;
+use sottomano_panel_nodes::group_indicators::{
+    node_tree::{
+        ChildEvent, DrawPlacement, GroupHeadline, GroupNode, GroupState, HeadlineValue,
+        IndicatorNode, KeyedChildEvent, KeyedGroupMessage, Liveness, NodeAction, NodeGestures,
+        NodeStateMessage, panel_node::PanelNode,
+    },
+    slider_control::ControlMessage,
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
+    background_runtime::{background_work::logged_failure_task, clock::Clock},
     glyph_icons::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
     hover_cards::latest_source_value::LatestSourceValue,
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
+    menu_handles::menu_group_keys::HomeGroupKey,
 };
+use sottomano_system_commands::home_assistant_services::{EntityServiceCall, call_entity_service};
 use sottomano_system_readings::home_assistant_entities::{
     AreaPlacement, HomeEntity, LabelledHomeSource,
 };
 use sottomano_toml_config::Config;
 
 use super::entity_row::{EntityRow, EntityRowMessage};
+use crate::home_menu::{HomeInput, HomeMenu, menu_routing::HomeMenuMessage};
 
 const UNPLACED_AREA_KEY: &str = "unplaced";
 const UNPLACED_AREA_TITLE: &str = "No area";
 
 pub struct AreaGroup {
+    pub placement: AreaPlacement,
     pub title: String,
-    pub indicators: ChildNodes<AreaGroup>,
+    pub indicators: BTreeMap<String, Box<dyn IndicatorNode<AreaGroup>>>,
     pub state: GroupState,
 }
 
@@ -76,7 +82,7 @@ impl Index<String> for AreaGroup {
     type Output = dyn IndicatorNode<AreaGroup>;
 
     fn index(&self, key: String) -> &Self::Output {
-        &self.indicators[key]
+        self.indicators[&key].as_ref()
     }
 }
 
@@ -88,7 +94,7 @@ impl PanelNode for AreaGroup {
     type Message = AreaMessage;
 
     fn child_keys(&self) -> impl Iterator<Item = String> {
-        self.indicators.entries.keys().cloned()
+        self.indicators.keys().cloned()
     }
 }
 
@@ -107,8 +113,9 @@ impl From<&AreaPlacement> for AreaGroup {
             }
         };
         Self {
+            placement: placement.clone(),
             title,
-            indicators: ChildNodes::default(),
+            indicators: BTreeMap::new(),
             state: GroupState::from(IndicatorGroupKey::durable(
                 IndicatorGroupFamily::HomeArea,
                 durable_key,
@@ -117,93 +124,151 @@ impl From<&AreaPlacement> for AreaGroup {
     }
 }
 
-impl AreaGroup {
-    pub fn adopt(
-        &mut self,
-        entities: &[HomeEntity],
-        input: AreaInput<'_>,
-        config: &Config,
-        clock: Clock,
-    ) -> NodeAction<AreaMessage> {
-        self.indicators.entries.retain(|entity_id, _entry| {
-            entities.iter().any(|entity| entity.entity_id == *entity_id)
-        });
-        let fresh_entities: Vec<&HomeEntity> = entities
-            .iter()
-            .filter(|entity| !self.indicators.entries.contains_key(&entity.entity_id))
-            .collect();
-        fresh_entities.into_iter().for_each(|entity| {
-            self.indicators.renew_quiet(
-                &self.state,
-                entity.entity_id.clone(),
-                EntityRow::from(entity.clone()),
-            );
-        });
-        self.indicators
-            .all_readings_changed(input, &self.state, config, clock)
+impl GroupNode for AreaGroup {
+    type Parent = HomeMenu;
+
+    fn group_state(&self) -> &GroupState {
+        &self.state
     }
 
-    #[must_use]
-    pub fn rows_view<'node>(
+    fn child_input<'node>(&'node self, input: HomeInput<'node>) -> AreaInput<'node> {
+        AreaInput { home: input.home }
+    }
+
+    fn headline<'node>(
         &'node self,
+        _input: HomeInput<'node>,
         config: &'node Config,
-        clock: Clock,
-        layout: MenuRowLayout,
-        input: AreaInput<'node>,
-    ) -> Vec<MenuItem<'node, AreaMessage>> {
-        self.indicators
-            .menu_rows(input, &self.state, config, clock, layout)
+        _clock: Clock,
+        _placement: DrawPlacement,
+    ) -> GroupHeadline<'node, Self::Message> {
+        GroupHeadline {
+            title: self.to_string(),
+            icon: IconGlyph::from(Phosphor::House(Weight::Regular))
+                .view(config.theme.font.icon_size_px, text_color),
+            value: HeadlineValue::Absent,
+            gestures: NodeGestures::default(),
+        }
     }
 
-    #[must_use]
-    pub fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        placement: DrawPlacement,
-        input: AreaInput<'node>,
-    ) -> Element<'node, AreaMessage> {
-        let icon = IconGlyph::from(Phosphor::House(Weight::Regular))
-            .view(config.theme.font.icon_size_px, text_color);
-        self.indicators.group_view(
-            GroupHeadline {
-                title: self.to_string(),
-                icon,
-                value: HeadlineValue::Absent,
-                gestures: NodeGestures::default(),
-            },
-            input,
-            &self.state,
-            config,
-            clock,
-            placement,
-        )
-    }
-
-    #[must_use]
-    pub fn card(
-        &self,
-        row: &NodeName,
-        config: &Config,
-        clock: Clock,
-        input: AreaInput<'_>,
-    ) -> CardOffer {
-        self.indicators.named_card(row, input, config, clock)
-    }
-
-    pub fn update(
+    fn update(
         &mut self,
         message: AreaMessage,
-        input: AreaInput<'_>,
+        input: HomeInput<'_>,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<AreaMessage> {
         match message {
-            AreaMessage::Indicator(KeyedChildEvent { key, event }) => {
-                self.indicators
-                    .update(key, event, input, &self.state, config, clock)
+            AreaMessage::Indicator(KeyedChildEvent {
+                key: entity_id,
+                event: ChildEvent::Node(EntityRowMessage::Call(service_call)),
+            }) => {
+                let Ok(login) = input.login(config) else {
+                    return NodeAction::None;
+                };
+                let call = call_entity_service(login, entity_id.clone(), service_call);
+                match service_call {
+                    EntityServiceCall::SetLevel { value, .. } => NodeAction::Run(
+                        ControlMessage::commit("Home Assistant level", value, call).map(
+                            move |control_message| {
+                                AreaMessage::Indicator(KeyedChildEvent {
+                                    key: entity_id.clone(),
+                                    event: ChildEvent::Node(EntityRowMessage::Control(
+                                        control_message,
+                                    )),
+                                })
+                            },
+                        ),
+                    ),
+                    EntityServiceCall::Toggle | EntityServiceCall::Trigger(_) => {
+                        logged_failure_task(format!("Home Assistant call on {entity_id}"), call)
+                            .into()
+                    }
+                }
             }
-            AreaMessage::State(message) => self.indicators.state_changed(message, &mut self.state),
+            AreaMessage::Indicator(keyed) => Self::update_indicator(
+                &mut self.indicators,
+                keyed,
+                AreaInput { home: input.home },
+                &self.state,
+                config,
+                clock,
+            ),
+            AreaMessage::State(message) => {
+                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
+            }
+        }
+    }
+
+    fn parent_reading_changed(
+        &mut self,
+        input: HomeInput<'_>,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<AreaMessage> {
+        let Some(area) = input.home.get().and_then(|home| {
+            home.areas
+                .iter()
+                .find(|area| area.placement == self.placement)
+        }) else {
+            return NodeAction::None;
+        };
+        self.indicators.retain(|entity_id, _node| {
+            area.entities
+                .iter()
+                .any(|entity| entity.entity_id == *entity_id)
+        });
+        let fresh_entities: Vec<&HomeEntity> = area
+            .entities
+            .iter()
+            .filter(|entity| !self.indicators.contains_key(&entity.entity_id))
+            .collect();
+        fresh_entities.into_iter().for_each(|entity| {
+            Self::renew_indicator(
+                &mut self.indicators,
+                (
+                    entity.entity_id.clone(),
+                    Box::new(EntityRow::from(entity.clone())),
+                ),
+                &self.state,
+            );
+        });
+        Self::readings_changed(
+            &mut self.indicators,
+            |_entity_id| true,
+            AreaInput { home: input.home },
+            &self.state,
+            config,
+            clock,
+        )
+    }
+
+    fn parent_reading_liveness(&self) -> Liveness {
+        self.liveness_among(self.child_keys(), &self.state)
+            .min(self.state.liveness())
+    }
+
+    fn subscription(&self, _input: HomeInput<'_>, _config: &Config) -> Subscription<AreaMessage> {
+        Subscription::none()
+    }
+}
+
+impl From<KeyedGroupMessage<HomeGroupKey, AreaMessage>> for HomeMenuMessage {
+    fn from(keyed: KeyedGroupMessage<HomeGroupKey, AreaMessage>) -> Self {
+        let HomeGroupKey::Area(placement) = keyed.key else {
+            unreachable!("only an area sends area messages")
+        };
+        HomeMenuMessage::Area(placement, keyed.message)
+    }
+}
+
+impl TryFrom<HomeMenuMessage> for AreaMessage {
+    type Error = HomeMenuMessage;
+
+    fn try_from(message: HomeMenuMessage) -> Result<Self, HomeMenuMessage> {
+        match message {
+            HomeMenuMessage::Area(_placement, message) => Ok(message),
+            other => Err(other),
         }
     }
 }

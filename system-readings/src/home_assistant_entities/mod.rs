@@ -33,7 +33,7 @@ pub struct HomeAssistantLogin {
     pub access_token: PathBuf,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum AreaPlacement {
     Named { area_name: String, area_id: String },
     Unplaced,
