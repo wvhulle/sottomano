@@ -3,7 +3,7 @@ use std::time::Duration;
 use sottomano_surfaces::hover_cards::HoverTarget;
 use sottomano_widget_scenes::{scenes::desktop_session_scenes, script_steps::Step};
 
-use crate::demo_script::Demo;
+use crate::demo_script::{Demo, StillMoment};
 
 pub(super) const BOTTOM_FIREFOX_WINDOWS: Demo = Demo {
     name: "bottom_firefox_windows",
@@ -18,6 +18,7 @@ pub(super) const BOTTOM_FIREFOX_WINDOWS: Demo = Demo {
         )),
         Step::RestFor(Duration::from_millis(2500)),
     ],
+    still_moment: StillMoment::EndState,
 };
 
 pub(super) const TOAST_ARRIVAL: Demo = Demo {
@@ -27,4 +28,5 @@ pub(super) const TOAST_ARRIVAL: Demo = Demo {
         Step::HoverText(desktop_session_scenes::ARRIVAL_SUMMARY),
         Step::RestFor(Duration::from_millis(3500)),
     ],
+    still_moment: StillMoment::BeforeFinalStep,
 };

@@ -12,7 +12,7 @@ use sottomano_surfaces::{
 };
 use sottomano_widget_scenes::{scenes::indicator_group_scenes, script_steps::Step};
 
-use crate::demo_script::Demo;
+use crate::demo_script::{Demo, StillMoment};
 
 pub(super) const APPEARANCE_LOOKS: Demo = Demo {
     name: "appearance_looks",
@@ -27,4 +27,5 @@ pub(super) const APPEARANCE_LOOKS: Demo = Demo {
         Step::HoverRow(|| IndicatorPath::from(SettingsIndicatorPath::Theme(ShellTheme::Clear))),
         Step::RestFor(Duration::from_millis(600)),
     ],
+    still_moment: StillMoment::EndState,
 };

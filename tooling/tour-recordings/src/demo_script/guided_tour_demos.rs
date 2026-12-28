@@ -12,7 +12,7 @@ use sottomano_surfaces::{
 };
 use sottomano_widget_scenes::{scenes::menu_tour_scenes, script_steps::Step};
 
-use crate::demo_script::Demo;
+use crate::demo_script::{Demo, StillMoment};
 
 pub(super) const TOUR_HARDWARE: Demo = Demo {
     name: "tour_hardware",
@@ -37,4 +37,5 @@ pub(super) const TOUR_HARDWARE: Demo = Demo {
             ))
         }),
     ],
+    still_moment: StillMoment::EndState,
 };

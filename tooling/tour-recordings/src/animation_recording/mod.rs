@@ -15,7 +15,7 @@ use crate::{
     animation_recording::frame_content_crop::{
         CapturedFrame, ContentCrop, FrameContent, FrameSize, PanelBand, encode_animation,
     },
-    demo_script::Demo,
+    demo_script::{Demo, StillMoment},
     recording_still::{encode_still, still_path},
 };
 
@@ -29,6 +29,15 @@ struct FrameRecorder {
     panel_band: PanelBand,
     frames: Vec<CapturedFrame>,
     last_observed_at: Instant,
+}
+
+impl FrameRecorder {
+    fn newest_frame_position(&self) -> usize {
+        self.frames
+            .len()
+            .checked_sub(1)
+            .expect("the opening rest captures at least one frame")
+    }
 }
 
 impl FrameWatcher for FrameRecorder {
@@ -113,14 +122,24 @@ pub fn record(demo: &'static Demo, start: Clock, scheme: RecordedScheme, output_
         last_observed_at: start.instant,
     });
     session.rest();
-    demo.script.iter().for_each(|step| session.perform(step));
-    session.hold_end_state();
-    let end_state_position = session
-        .watcher
-        .frames
-        .len()
-        .checked_sub(1)
-        .expect("the opening rest captures at least one frame");
+    let still_position = match demo.still_moment {
+        StillMoment::EndState => {
+            demo.script.iter().for_each(|step| session.perform(step));
+            session.hold_end_state();
+            session.watcher.newest_frame_position()
+        }
+        StillMoment::BeforeFinalStep => {
+            let (final_step, earlier_steps) = demo
+                .script
+                .split_last()
+                .expect("a demo script holds at least one step");
+            earlier_steps.iter().for_each(|step| session.perform(step));
+            let still_position = session.watcher.newest_frame_position();
+            session.perform(final_step);
+            session.hold_end_state();
+            still_position
+        }
+    };
     session.press_away();
     let FrameRecorder {
         frames,
@@ -137,7 +156,7 @@ pub fn record(demo: &'static Demo, start: Clock, scheme: RecordedScheme, output_
     .expect("recordings directory is creatable");
     encode_animation(&frames, last_observed_at, &crop, &animation);
     encode_still(
-        &crop.crop(&frames[end_state_position]),
+        &crop.crop(&frames[still_position]),
         u32::from(crop.size.width),
         u32::from(crop.size.height),
         &still_path(output_root, demo.name, scheme),
