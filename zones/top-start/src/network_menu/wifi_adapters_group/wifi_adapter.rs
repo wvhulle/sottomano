@@ -1,16 +1,15 @@
 use std::{
+    collections::BTreeMap,
     fmt::{self, Display, Formatter},
     ops::Index,
 };
 
-use corredo::{
-    popovers::{MenuItem, MenuRowLayout},
-    theming::text_color,
-};
-use iced::{Element, Subscription};
+use corredo::theming::text_color;
+use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    BusLink, CardOffer, ChildNodes, DrawPlacement, GroupHeadline, GroupState, IndicatorNode,
-    KeyedChildEvent, Liveness, NodeAction, NodeGestures, NodeStateMessage, panel_node::PanelNode,
+    BusLink, CardOffer, DrawPlacement, GroupHeadline, GroupNode, GroupState, IndicatorNode,
+    KeyedChildEvent, KeyedGroupMessage, Liveness, NodeAction, NodeGestures, NodeStateMessage,
+    panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -24,6 +23,7 @@ use sottomano_surfaces::{
     },
     indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
     indicator_keys::wifi_adapter_indicators::WifiAdapterIndicatorKey,
+    menu_handles::menu_group_keys::NetworkGroupKey,
 };
 use sottomano_system_readings::{
     Source,
@@ -38,10 +38,14 @@ use sottomano_system_readings::{
 use sottomano_toml_config::Config;
 
 use super::{
-    adapter_address::AdapterAddress, adapter_connection::AdapterConnection,
+    ADAPTER_TITLES, adapter_address::AdapterAddress, adapter_connection::AdapterConnection,
     adapter_dns::AdapterDns, adapter_signal::AdapterSignal, all_radios::AllWifiRadios,
 };
-use crate::network_menu::interface_address_sections::{AddressFamily, GatewayReadings};
+use crate::network_menu::{
+    NetworkInput, NetworkMenu,
+    interface_address_sections::{AddressFamily, GatewayReadings},
+    menu_routing::NetworkMenuMessage,
+};
 
 #[derive(Clone, Copy)]
 pub struct WifiAdapterInput<'parent> {
@@ -93,7 +97,7 @@ pub struct WifiAdapterGroup {
     pub adapter: WifiAdapter,
     pub radio_power: RadioPower,
     pub details: LatestSourceValue<WifiDetailsSource>,
-    pub indicators: ChildNodes<WifiAdapterGroup>,
+    pub indicators: BTreeMap<WifiAdapterIndicatorKey, Box<dyn IndicatorNode<WifiAdapterGroup>>>,
     pub state: GroupState,
     pub system_bus: BusLink<SystemBus>,
 }
@@ -121,7 +125,7 @@ impl Index<WifiAdapterIndicatorKey> for WifiAdapterGroup {
     type Output = dyn IndicatorNode<WifiAdapterGroup>;
 
     fn index(&self, key: WifiAdapterIndicatorKey) -> &Self::Output {
-        &self.indicators[key]
+        self.indicators[&key].as_ref()
     }
 }
 
@@ -133,7 +137,7 @@ impl PanelNode for WifiAdapterGroup {
     type Message = WifiAdapterMessage;
 
     fn child_keys(&self) -> impl Iterator<Item = WifiAdapterIndicatorKey> {
-        self.indicators.entries.keys().cloned()
+        self.indicators.keys().cloned()
     }
 }
 
@@ -160,42 +164,93 @@ impl WifiAdapterGroup {
             adapter,
             radio_power,
             details: LatestSourceValue::default(),
-            indicators: ChildNodes::default()
-                .quiet(
-                    &state,
-                    WifiAdapterIndicatorKey::Signal,
-                    AdapterSignal::default(),
-                )
-                .quiet(
-                    &state,
-                    WifiAdapterIndicatorKey::Connection,
-                    AdapterConnection::default(),
-                )
-                .quiet(
-                    &state,
-                    WifiAdapterIndicatorKey::Ipv4Address,
-                    AdapterAddress::from(AddressFamily::Ipv4),
-                )
-                .quiet(
-                    &state,
-                    WifiAdapterIndicatorKey::Ipv6Address,
-                    AdapterAddress::from(AddressFamily::Ipv6),
-                )
-                .quiet(&state, WifiAdapterIndicatorKey::Dns, AdapterDns::default())
-                .quiet(
-                    &state,
-                    WifiAdapterIndicatorKey::AllRadios,
-                    AllWifiRadios::default(),
-                ),
+            indicators: {
+                let indicators: [(
+                    WifiAdapterIndicatorKey,
+                    Box<dyn IndicatorNode<WifiAdapterGroup>>,
+                ); 6] = [
+                    (
+                        WifiAdapterIndicatorKey::Signal,
+                        Box::new(AdapterSignal::default()),
+                    ),
+                    (
+                        WifiAdapterIndicatorKey::Connection,
+                        Box::new(AdapterConnection::default()),
+                    ),
+                    (
+                        WifiAdapterIndicatorKey::Ipv4Address,
+                        Box::new(AdapterAddress::from(AddressFamily::Ipv4)),
+                    ),
+                    (
+                        WifiAdapterIndicatorKey::Ipv6Address,
+                        Box::new(AdapterAddress::from(AddressFamily::Ipv6)),
+                    ),
+                    (
+                        WifiAdapterIndicatorKey::Dns,
+                        Box::new(AdapterDns::default()),
+                    ),
+                    (
+                        WifiAdapterIndicatorKey::AllRadios,
+                        Box::new(AllWifiRadios::default()),
+                    ),
+                ];
+                BTreeMap::from(indicators)
+            },
             state,
             system_bus: system_bus.clone(),
         }
     }
 
-    fn input<'parent>(
-        &'parent self,
-        readings: WifiAdapterReadings<'parent>,
-    ) -> WifiAdapterInput<'parent> {
+    #[must_use]
+    pub fn details_liveness(&self) -> Liveness {
+        self.indicators
+            .iter()
+            .filter(|(key, _entry)| **key != WifiAdapterIndicatorKey::AllRadios)
+            .map(|(key, _entry)| self.liveness_among([key.clone()], &self.state))
+            .find(|liveness| *liveness == Liveness::Open)
+            .unwrap_or(Liveness::Closed)
+    }
+}
+
+impl GroupNode for WifiAdapterGroup {
+    type Parent = NetworkMenu;
+
+    fn group_state(&self) -> &GroupState {
+        &self.state
+    }
+
+    fn parent_reading_changed(
+        &mut self,
+        input: NetworkInput<'_>,
+        _config: &Config,
+        _clock: Clock,
+    ) -> NodeAction<WifiAdapterMessage> {
+        if let Some(wifi) = input.readings.wifi.get() {
+            let names =
+                ADAPTER_TITLES.group_titles(wifi.adapters.iter().map(|adapter| adapter.attachment));
+            if let Some((adapter, name)) = wifi
+                .adapters
+                .iter()
+                .zip(names)
+                .find(|(adapter, _name)| adapter.device == self.adapter.device)
+            {
+                self.name = name;
+                self.adapter = adapter.clone();
+                self.radio_power = wifi.radio_power;
+            }
+        }
+        NodeAction::None
+    }
+
+    fn parent_reading_liveness(&self) -> Liveness {
+        self.details_liveness()
+    }
+
+    fn child_input<'node>(&'node self, input: NetworkInput<'node>) -> WifiAdapterInput<'node> {
+        let readings = WifiAdapterReadings {
+            discovery: &input.readings.wifi,
+            gateways: input.readings.gateways(),
+        };
         WifiAdapterInput {
             adapter: &self.adapter,
             radio_power: self.radio_power,
@@ -206,61 +261,59 @@ impl WifiAdapterGroup {
         }
     }
 
-    #[must_use]
-    pub fn rows_view<'node>(
+    fn headline<'node>(
         &'node self,
-        readings: WifiAdapterReadings<'node>,
-        config: &'node Config,
-        clock: Clock,
-        layout: MenuRowLayout,
-    ) -> Vec<MenuItem<'node, WifiAdapterMessage>> {
-        self.indicators
-            .menu_rows(self.input(readings), &self.state, config, clock, layout)
-    }
-
-    #[must_use]
-    pub fn view<'node>(
-        &'node self,
+        input: NetworkInput<'node>,
         config: &'node Config,
         clock: Clock,
         placement: DrawPlacement,
-        readings: WifiAdapterReadings<'node>,
-    ) -> Element<'node, WifiAdapterMessage> {
-        let input = self.input(readings);
+    ) -> GroupHeadline<'node, Self::Message> {
+        let input = self.child_input(input);
         let icon = match placement {
-            DrawPlacement::PanelItem => {
-                self.indicators
-                    .icon(WifiAdapterIndicatorKey::Signal, input, config, clock)
-            }
+            DrawPlacement::PanelItem => self[WifiAdapterIndicatorKey::Signal].headline_icon(
+                WifiAdapterIndicatorKey::Signal,
+                input,
+                config,
+                clock,
+            ),
             DrawPlacement::GroupRow(_)
             | DrawPlacement::IndicatorRow(_)
             | DrawPlacement::Handle(_) => IconGlyph::from(Phosphor::Broadcast(Weight::Regular))
                 .view(config.theme.font.icon_size_px, text_color),
         };
-        self.indicators.group_view(
-            GroupHeadline {
-                title: self.to_string(),
-                icon,
-                value: self
-                    .indicators
-                    .value(WifiAdapterIndicatorKey::Signal, input, config, clock),
-                gestures: NodeGestures::default(),
-            },
-            input,
-            &self.state,
-            config,
-            clock,
-            placement,
-        )
+        GroupHeadline {
+            title: self.to_string(),
+            icon,
+            value: self[WifiAdapterIndicatorKey::Signal].headline_value(
+                WifiAdapterIndicatorKey::Signal,
+                input,
+                config,
+                clock,
+            ),
+            gestures: NodeGestures::default(),
+        }
     }
 
-    pub fn update(
+    fn headline_card<'node>(
+        &'node self,
+        input: NetworkInput<'node>,
+        config: &'node Config,
+        clock: Clock,
+    ) -> CardOffer {
+        self[WifiAdapterIndicatorKey::Signal].hover_card(self.child_input(input), config, clock)
+    }
+
+    fn update(
         &mut self,
         message: WifiAdapterMessage,
-        readings: WifiAdapterReadings<'_>,
+        input: NetworkInput<'_>,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<WifiAdapterMessage> {
+        let readings = WifiAdapterReadings {
+            discovery: &input.readings.wifi,
+            gateways: input.readings.gateways(),
+        };
         match message {
             WifiAdapterMessage::Details(delivery) => {
                 self.details.receive(*delivery, clock);
@@ -275,28 +328,27 @@ impl WifiAdapterGroup {
                     gateways: readings.gateways,
                     system_bus: &self.system_bus,
                 };
-                self.indicators
-                    .update(key, event, input, &self.state, config, clock)
+                Self::update_indicator(
+                    &mut self.indicators,
+                    KeyedChildEvent { key, event },
+                    input,
+                    &self.state,
+                    config,
+                    clock,
+                )
             }
             WifiAdapterMessage::State(message) => {
                 self.system_bus.adopt(&message);
-                self.indicators.state_changed(message, &mut self.state)
+                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
             }
         }
     }
 
-    #[must_use]
-    pub fn details_liveness(&self) -> Liveness {
-        self.indicators
-            .entries
-            .iter()
-            .filter(|(key, _entry)| **key != WifiAdapterIndicatorKey::AllRadios)
-            .map(|(key, _entry)| self.indicators.liveness(key.clone(), &self.state))
-            .find(|liveness| *liveness == Liveness::Open)
-            .unwrap_or(Liveness::Closed)
-    }
-
-    pub fn subscription(&self) -> Subscription<WifiAdapterMessage> {
+    fn subscription(
+        &self,
+        _input: NetworkInput<'_>,
+        _config: &Config,
+    ) -> Subscription<WifiAdapterMessage> {
         match self.details_liveness() {
             Liveness::Open => self
                 .system_bus
@@ -305,21 +357,24 @@ impl WifiAdapterGroup {
             Liveness::Shown | Liveness::Closed => Subscription::none(),
         }
     }
+}
 
-    #[must_use]
-    pub fn card(
-        &self,
-        readings: WifiAdapterReadings<'_>,
-        row: &NodeName,
-        config: &Config,
-        clock: Clock,
-    ) -> CardOffer {
-        let headline = NodeName::Named(WifiAdapterIndicatorKey::Signal.to_string().into());
-        self.indicators.named_card(
-            self.state.headline_row(row, &headline),
-            self.input(readings),
-            config,
-            clock,
-        )
+impl From<KeyedGroupMessage<NetworkGroupKey, WifiAdapterMessage>> for NetworkMenuMessage {
+    fn from(keyed: KeyedGroupMessage<NetworkGroupKey, WifiAdapterMessage>) -> Self {
+        let NetworkGroupKey::WifiAdapter(device) = keyed.key else {
+            unreachable!("only a Wi-Fi adapter sends Wi-Fi adapter messages")
+        };
+        NetworkMenuMessage::WifiAdapter(device, keyed.message)
+    }
+}
+
+impl TryFrom<NetworkMenuMessage> for WifiAdapterMessage {
+    type Error = NetworkMenuMessage;
+
+    fn try_from(message: NetworkMenuMessage) -> Result<Self, NetworkMenuMessage> {
+        match message {
+            NetworkMenuMessage::WifiAdapter(_device, message) => Ok(message),
+            other => Err(other),
+        }
     }
 }

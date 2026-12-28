@@ -1,17 +1,15 @@
 use std::{
+    collections::BTreeMap,
     fmt::{self, Display, Formatter},
     ops::Index,
 };
 
-use corredo::{
-    popovers::{MenuItem, MenuRowLayout},
-    theming::text_color,
-};
-use iced::{Element, Subscription};
+use corredo::theming::text_color;
+use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    BusLink, CardOffer, ChildNodes, DrawPlacement, GroupHeadline, GroupState, HeadlineValue,
-    IndicatorNode, KeyedChildEvent, Liveness, NodeAction, NodeGestures, NodeStateMessage,
-    panel_node::PanelNode,
+    BusLink, CardOffer, DrawPlacement, GroupHeadline, GroupNode, GroupState, HeadlineValue,
+    IndicatorNode, KeyedChildEvent, KeyedGroupMessage, Liveness, NodeAction, NodeGestures,
+    NodeStateMessage, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -25,6 +23,7 @@ use sottomano_surfaces::{
     },
     indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
     indicator_keys::ethernet_port_indicators::EthernetPortIndicatorKey,
+    menu_handles::menu_group_keys::NetworkGroupKey,
 };
 use sottomano_system_readings::{
     Source,
@@ -36,12 +35,17 @@ use sottomano_system_readings::{
 use sottomano_toml_config::Config;
 
 use super::{
+    PORT_TITLES,
     port_address::PortAddress,
     port_connection::PortConnection,
     port_dns::PortDns,
-    port_link::{PortLink, PortMarking},
+    port_link::{PortLink, PortMarking, port_marking},
 };
-use crate::network_menu::interface_address_sections::{AddressFamily, GatewayReadings};
+use crate::network_menu::{
+    NetworkInput, NetworkMenu,
+    interface_address_sections::{AddressFamily, GatewayReadings},
+    menu_routing::NetworkMenuMessage,
+};
 
 #[derive(Clone, Copy)]
 pub struct EthernetPortInput<'parent> {
@@ -87,7 +91,7 @@ pub struct EthernetPortGroup {
     pub port: PortState,
     pub marking: PortMarking,
     pub details: LatestSourceValue<EthernetDetailsSource>,
-    pub indicators: ChildNodes<EthernetPortGroup>,
+    pub indicators: BTreeMap<EthernetPortIndicatorKey, Box<dyn IndicatorNode<EthernetPortGroup>>>,
     pub state: GroupState,
     pub system_bus: BusLink<SystemBus>,
 }
@@ -117,7 +121,7 @@ impl Index<EthernetPortIndicatorKey> for EthernetPortGroup {
     type Output = dyn IndicatorNode<EthernetPortGroup>;
 
     fn index(&self, key: EthernetPortIndicatorKey) -> &Self::Output {
-        &self.indicators[key]
+        self.indicators[&key].as_ref()
     }
 }
 
@@ -129,7 +133,7 @@ impl PanelNode for EthernetPortGroup {
     type Message = EthernetPortMessage;
 
     fn child_keys(&self) -> impl Iterator<Item = EthernetPortIndicatorKey> {
-        self.indicators.entries.keys().cloned()
+        self.indicators.keys().cloned()
     }
 }
 
@@ -156,33 +160,84 @@ impl EthernetPortGroup {
             port,
             marking,
             details: LatestSourceValue::default(),
-            indicators: ChildNodes::default()
-                .quiet(&state, EthernetPortIndicatorKey::Link, PortLink::default())
-                .quiet(
-                    &state,
-                    EthernetPortIndicatorKey::Connection,
-                    PortConnection::default(),
-                )
-                .quiet(
-                    &state,
-                    EthernetPortIndicatorKey::Ipv4Address,
-                    PortAddress::from(AddressFamily::Ipv4),
-                )
-                .quiet(
-                    &state,
-                    EthernetPortIndicatorKey::Ipv6Address,
-                    PortAddress::from(AddressFamily::Ipv6),
-                )
-                .quiet(&state, EthernetPortIndicatorKey::Dns, PortDns::default()),
+            indicators: {
+                let indicators: [(
+                    EthernetPortIndicatorKey,
+                    Box<dyn IndicatorNode<EthernetPortGroup>>,
+                ); 5] = [
+                    (
+                        EthernetPortIndicatorKey::Link,
+                        Box::new(PortLink::default()),
+                    ),
+                    (
+                        EthernetPortIndicatorKey::Connection,
+                        Box::new(PortConnection::default()),
+                    ),
+                    (
+                        EthernetPortIndicatorKey::Ipv4Address,
+                        Box::new(PortAddress::from(AddressFamily::Ipv4)),
+                    ),
+                    (
+                        EthernetPortIndicatorKey::Ipv6Address,
+                        Box::new(PortAddress::from(AddressFamily::Ipv6)),
+                    ),
+                    (EthernetPortIndicatorKey::Dns, Box::new(PortDns::default())),
+                ];
+                BTreeMap::from(indicators)
+            },
             state,
             system_bus: system_bus.clone(),
         }
     }
 
-    fn input<'parent>(
-        &'parent self,
-        readings: EthernetPortReadings<'parent>,
-    ) -> EthernetPortInput<'parent> {
+    #[must_use]
+    pub fn details_liveness(&self) -> Liveness {
+        self.indicators
+            .keys()
+            .map(|key| self.liveness_among([key.clone()], &self.state))
+            .find(|liveness| *liveness == Liveness::Open)
+            .unwrap_or(Liveness::Closed)
+    }
+}
+
+impl GroupNode for EthernetPortGroup {
+    type Parent = NetworkMenu;
+
+    fn group_state(&self) -> &GroupState {
+        &self.state
+    }
+
+    fn parent_reading_changed(
+        &mut self,
+        input: NetworkInput<'_>,
+        _config: &Config,
+        _clock: Clock,
+    ) -> NodeAction<EthernetPortMessage> {
+        if let Some(ethernet) = input.readings.ethernet.get() {
+            let names = PORT_TITLES.group_titles(ethernet.ports.iter().map(|port| port.attachment));
+            if let Some((port, name)) = ethernet
+                .ports
+                .iter()
+                .zip(names)
+                .find(|(port, _name)| port.name == self.port.name)
+            {
+                self.name = name;
+                self.port = port.clone();
+                self.marking = port_marking(&ethernet.ports, port);
+            }
+        }
+        NodeAction::None
+    }
+
+    fn parent_reading_liveness(&self) -> Liveness {
+        self.details_liveness()
+    }
+
+    fn child_input<'node>(&'node self, input: NetworkInput<'node>) -> EthernetPortInput<'node> {
+        let readings = EthernetPortReadings {
+            discovery: &input.readings.ethernet,
+            gateways: input.readings.gateways(),
+        };
         EthernetPortInput {
             port: &self.port,
             marking: self.marking,
@@ -193,59 +248,54 @@ impl EthernetPortGroup {
         }
     }
 
-    #[must_use]
-    pub fn rows_view<'node>(
+    fn headline<'node>(
         &'node self,
-        readings: EthernetPortReadings<'node>,
-        config: &'node Config,
-        clock: Clock,
-        layout: MenuRowLayout,
-    ) -> Vec<MenuItem<'node, EthernetPortMessage>> {
-        self.indicators
-            .menu_rows(self.input(readings), &self.state, config, clock, layout)
-    }
-
-    #[must_use]
-    pub fn view<'node>(
-        &'node self,
+        input: NetworkInput<'node>,
         config: &'node Config,
         clock: Clock,
         placement: DrawPlacement,
-        readings: EthernetPortReadings<'node>,
-    ) -> Element<'node, EthernetPortMessage> {
-        let input = self.input(readings);
+    ) -> GroupHeadline<'node, Self::Message> {
+        let input = self.child_input(input);
         let icon = match placement {
-            DrawPlacement::PanelItem => {
-                self.indicators
-                    .icon(EthernetPortIndicatorKey::Link, input, config, clock)
-            }
+            DrawPlacement::PanelItem => self[EthernetPortIndicatorKey::Link].headline_icon(
+                EthernetPortIndicatorKey::Link,
+                input,
+                config,
+                clock,
+            ),
             DrawPlacement::GroupRow(_)
             | DrawPlacement::IndicatorRow(_)
             | DrawPlacement::Handle(_) => IconGlyph::from(Phosphor::ShareNetwork(Weight::Regular))
                 .view(config.theme.font.icon_size_px, text_color),
         };
-        self.indicators.group_view(
-            GroupHeadline {
-                title: self.to_string(),
-                icon,
-                value: HeadlineValue::Absent,
-                gestures: NodeGestures::default(),
-            },
-            input,
-            &self.state,
-            config,
-            clock,
-            placement,
-        )
+        GroupHeadline {
+            title: self.to_string(),
+            icon,
+            value: HeadlineValue::Absent,
+            gestures: NodeGestures::default(),
+        }
     }
 
-    pub fn update(
+    fn headline_card<'node>(
+        &'node self,
+        input: NetworkInput<'node>,
+        config: &'node Config,
+        clock: Clock,
+    ) -> CardOffer {
+        self[EthernetPortIndicatorKey::Link].hover_card(self.child_input(input), config, clock)
+    }
+
+    fn update(
         &mut self,
         message: EthernetPortMessage,
-        readings: EthernetPortReadings<'_>,
+        input: NetworkInput<'_>,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<EthernetPortMessage> {
+        let readings = EthernetPortReadings {
+            discovery: &input.readings.ethernet,
+            gateways: input.readings.gateways(),
+        };
         match message {
             EthernetPortMessage::Details(delivery) => {
                 self.details.receive(delivery, clock);
@@ -260,27 +310,27 @@ impl EthernetPortGroup {
                     gateways: readings.gateways,
                     system_bus: &self.system_bus,
                 };
-                self.indicators
-                    .update(key, event, input, &self.state, config, clock)
+                Self::update_indicator(
+                    &mut self.indicators,
+                    KeyedChildEvent { key, event },
+                    input,
+                    &self.state,
+                    config,
+                    clock,
+                )
             }
             EthernetPortMessage::State(message) => {
                 self.system_bus.adopt(&message);
-                self.indicators.state_changed(message, &mut self.state)
+                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
             }
         }
     }
 
-    #[must_use]
-    pub fn details_liveness(&self) -> Liveness {
-        self.indicators
-            .entries
-            .keys()
-            .map(|key| self.indicators.liveness(key.clone(), &self.state))
-            .find(|liveness| *liveness == Liveness::Open)
-            .unwrap_or(Liveness::Closed)
-    }
-
-    pub fn subscription(&self) -> Subscription<EthernetPortMessage> {
+    fn subscription(
+        &self,
+        _input: NetworkInput<'_>,
+        _config: &Config,
+    ) -> Subscription<EthernetPortMessage> {
         match self.details_liveness() {
             Liveness::Open => self
                 .system_bus
@@ -291,21 +341,24 @@ impl EthernetPortGroup {
             Liveness::Shown | Liveness::Closed => Subscription::none(),
         }
     }
+}
 
-    #[must_use]
-    pub fn card(
-        &self,
-        readings: EthernetPortReadings<'_>,
-        row: &NodeName,
-        config: &Config,
-        clock: Clock,
-    ) -> CardOffer {
-        let headline = NodeName::Named(EthernetPortIndicatorKey::Link.to_string().into());
-        self.indicators.named_card(
-            self.state.headline_row(row, &headline),
-            self.input(readings),
-            config,
-            clock,
-        )
+impl From<KeyedGroupMessage<NetworkGroupKey, EthernetPortMessage>> for NetworkMenuMessage {
+    fn from(keyed: KeyedGroupMessage<NetworkGroupKey, EthernetPortMessage>) -> Self {
+        let NetworkGroupKey::EthernetPort(port_name) = keyed.key else {
+            unreachable!("only an Ethernet port sends Ethernet port messages")
+        };
+        NetworkMenuMessage::EthernetPort(port_name, keyed.message)
+    }
+}
+
+impl TryFrom<NetworkMenuMessage> for EthernetPortMessage {
+    type Error = NetworkMenuMessage;
+
+    fn try_from(message: NetworkMenuMessage) -> Result<Self, NetworkMenuMessage> {
+        match message {
+            NetworkMenuMessage::EthernetPort(_port_name, message) => Ok(message),
+            other => Err(other),
+        }
     }
 }

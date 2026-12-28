@@ -8,8 +8,8 @@ use std::{
 use corredo::theming::text_color;
 use iced::{Subscription, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardOffer, GroupHeadline, GroupNode, GroupState, HeadlineValue, IndicatorNode, KeyedChildEvent,
-    KeyedGroupMessage, NodeAction, NodeGestures, NodeStateMessage, NodeValue,
+    CardOffer, DrawPlacement, GroupHeadline, GroupNode, GroupState, HeadlineValue, IndicatorNode,
+    KeyedChildEvent, KeyedGroupMessage, NodeAction, NodeGestures, NodeStateMessage, NodeValue,
     panel_node::PanelNode,
 };
 use sottomano_surfaces::{
@@ -136,6 +136,7 @@ impl GroupNode for UndiscoveredStorageGroup {
         input: StorageInput<'node>,
         config: &'node Config,
         _clock: Clock,
+        _placement: DrawPlacement,
     ) -> GroupHeadline<'node, Self::Message> {
         let glyph = match self.storage {
             UndiscoveredStorage::Filesystems => Phosphor::Archive(Weight::Regular),

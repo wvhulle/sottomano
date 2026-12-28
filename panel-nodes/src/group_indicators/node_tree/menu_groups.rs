@@ -1,4 +1,8 @@
-use std::{fmt::Display, hash::Hash};
+use std::{
+    collections::{BTreeMap, btree_map::Entry},
+    fmt::Display,
+    hash::Hash,
+};
 
 use corredo::popovers::MenuRowLayout;
 use iced::{Element, Subscription};
@@ -9,7 +13,7 @@ use sottomano_toml_config::Config;
 
 use super::{
     CardOffer, CascadeGroup, DrawPlacement, GroupNode, KeyedGroupMessage, Liveness, NodeAction,
-    NodeStateMessage, Presence, panel_node::PanelNode,
+    NodeStateMessage, Presence, RestoredStates, panel_node::PanelNode,
 };
 
 pub trait MenuGroup<Menu: PanelNode>: Display {
@@ -109,7 +113,7 @@ where
         clock: Clock,
         placement: DrawPlacement,
     ) -> Element<'node, Menu::Message> {
-        let headline = self.headline(input, config, clock);
+        let headline = self.headline(input, config, clock, placement);
         let child_input = self.child_input(input);
         self.group_view(
             headline,
@@ -131,7 +135,7 @@ where
         layout: MenuRowLayout,
         open_submenus: &[NodeKey],
     ) -> CascadeGroup<'node, Menu::Message> {
-        let headline = self.headline(input, config, clock);
+        let headline = self.headline(input, config, clock, DrawPlacement::GroupRow(layout));
         let child_input = self.child_input(input);
         let group_state = self.group_state();
         self.indicator_cascade(
@@ -219,4 +223,55 @@ where
             .with(key)
             .map(|(key, message)| Menu::Message::from(KeyedGroupMessage { key, message }))
     }
+}
+
+pub fn settle_discovered_groups<Menu, Creator>(
+    groups: &mut BTreeMap<Menu::ChildKey, Box<dyn MenuGroup<Menu>>>,
+    in_family: impl Fn(&Menu::ChildKey) -> bool,
+    discovered: impl IntoIterator<Item = (Menu::ChildKey, Creator)>,
+) -> Vec<Menu::ChildKey>
+where
+    Menu: PanelNode,
+    Creator: FnOnce() -> Box<dyn MenuGroup<Menu>>,
+{
+    let discovered: BTreeMap<Menu::ChildKey, Creator> = discovered.into_iter().collect();
+    groups.retain(|key, _group| !in_family(key) || discovered.contains_key(key));
+    discovered
+        .into_iter()
+        .filter_map(|(key, create)| match groups.entry(key.clone()) {
+            Entry::Occupied(_) => None,
+            Entry::Vacant(vacant) => {
+                vacant.insert(create());
+                Some(key)
+            }
+        })
+        .collect()
+}
+
+pub fn renew_groups<Menu: PanelNode>(
+    groups: &mut BTreeMap<Menu::ChildKey, Box<dyn MenuGroup<Menu>>>,
+    fresh_keys: &[Menu::ChildKey],
+    stored: &RestoredStates,
+    input: Menu::ChildInput<'_>,
+    config: &Config,
+    clock: Clock,
+) -> NodeAction<Menu::Message> {
+    groups
+        .iter_mut()
+        .map(|(key, group)| {
+            let renewed = group.menu_reading_changed(key.clone(), input, config, clock);
+            let restored = match stored {
+                RestoredStates::Restored(stored) if fresh_keys.contains(key) => group
+                    .state_changed(
+                        key.clone(),
+                        NodeStateMessage::Restore(stored.clone()),
+                        input,
+                        config,
+                        clock,
+                    ),
+                RestoredStates::Restored(_) | RestoredStates::Unrestored => NodeAction::None,
+            };
+            NodeAction::Batch(vec![renewed, restored])
+        })
+        .collect()
 }

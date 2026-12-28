@@ -1,17 +1,15 @@
 use std::{
+    collections::BTreeMap,
     fmt::{self, Display, Formatter},
     ops::Index,
     path::PathBuf,
 };
 
-use corredo::{
-    popovers::{MenuItem, MenuRowLayout},
-    theming::text_color,
-};
-use iced::{Element, Subscription, Task};
+use corredo::theming::text_color;
+use iced::{Subscription, Task};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    BusLink, CardOffer, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
-    HeadlineValue, IndicatorNode, KeyedChildEvent, Liveness, NodeAction, NodeGestures,
+    BusLink, ChildEvent, DrawPlacement, GroupHeadline, GroupNode, GroupState, HeadlineValue,
+    IndicatorNode, KeyedChildEvent, KeyedGroupMessage, Liveness, NodeAction, NodeGestures,
     NodeStateMessage, NodeValue, Presence, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
@@ -21,8 +19,9 @@ use sottomano_surfaces::{
     },
     glyph_icons::{icon_glyph::IconGlyph, simple_icons::SimpleIcon},
     hover_cards::latest_source_value::LatestSourceValue,
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
     indicator_keys::tailnet_indicators::TailnetIndicatorKey,
+    menu_handles::menu_group_keys::NetworkGroupKey,
 };
 use sottomano_system_readings::{
     Source,
@@ -47,6 +46,7 @@ use self::{
     tailnet_membership::TailscaleMembership,
     tailnet_presses::{TailnetPress, pressed_then_refreshed},
 };
+use crate::network_menu::{NetworkInput, NetworkMenu, menu_routing::NetworkMenuMessage};
 
 mod exit_lan_access;
 mod exit_node_choice;
@@ -62,7 +62,7 @@ pub mod tailnet_presses;
 pub struct TailnetGroup {
     pub tailscale: LatestSourceValue<TailscaleSource>,
     pub exit_nodes: LatestSourceValue<TailscaleExitNodesSource>,
-    pub indicators: ChildNodes<TailnetGroup>,
+    pub indicators: BTreeMap<TailnetIndicatorKey, Box<dyn IndicatorNode<TailnetGroup>>>,
     pub state: GroupState,
     pub system_bus: BusLink<SystemBus>,
 }
@@ -107,7 +107,7 @@ impl Index<TailnetIndicatorKey> for TailnetGroup {
     type Output = dyn IndicatorNode<TailnetGroup>;
 
     fn index(&self, key: TailnetIndicatorKey) -> &Self::Output {
-        &self.indicators[key]
+        self.indicators[&key].as_ref()
     }
 }
 
@@ -119,7 +119,7 @@ impl PanelNode for TailnetGroup {
     type Message = TailnetMessage;
 
     fn child_keys(&self) -> impl Iterator<Item = TailnetIndicatorKey> {
-        self.indicators.entries.keys().cloned()
+        self.indicators.keys().cloned()
     }
 }
 
@@ -155,29 +155,32 @@ impl TailnetGroup {
         Self {
             tailscale: LatestSourceValue::default(),
             exit_nodes: LatestSourceValue::default(),
-            indicators: ChildNodes::default()
-                .quiet(
-                    &state,
-                    TailnetIndicatorKey::Membership,
-                    TailscaleMembership::default(),
-                )
-                .quiet(&state, TailnetIndicatorKey::OwnNode, OwnNode::default())
-                .quiet(
-                    &state,
-                    TailnetIndicatorKey::InboundAccess,
-                    InboundAccess::default(),
-                )
-                .quiet(&state, TailnetIndicatorKey::ExitOffer, ExitOffer::default())
-                .quiet(
-                    &state,
-                    TailnetIndicatorKey::ExitLanAccess,
-                    ExitLanAccess::default(),
-                )
-                .quiet(
-                    &state,
-                    TailnetIndicatorKey::ExitNodesProblem,
-                    ExitNodesProblem::default(),
-                ),
+            indicators: {
+                let indicators: [(TailnetIndicatorKey, Box<dyn IndicatorNode<TailnetGroup>>); 6] = [
+                    (
+                        TailnetIndicatorKey::Membership,
+                        Box::new(TailscaleMembership::default()),
+                    ),
+                    (TailnetIndicatorKey::OwnNode, Box::new(OwnNode::default())),
+                    (
+                        TailnetIndicatorKey::InboundAccess,
+                        Box::new(InboundAccess::default()),
+                    ),
+                    (
+                        TailnetIndicatorKey::ExitOffer,
+                        Box::new(ExitOffer::default()),
+                    ),
+                    (
+                        TailnetIndicatorKey::ExitLanAccess,
+                        Box::new(ExitLanAccess::default()),
+                    ),
+                    (
+                        TailnetIndicatorKey::ExitNodesProblem,
+                        Box::new(ExitNodesProblem::default()),
+                    ),
+                ];
+                BTreeMap::from(indicators)
+            },
             state,
             system_bus: BusLink::Connecting,
         }
@@ -186,61 +189,11 @@ impl TailnetGroup {
     #[must_use]
     pub fn with_policy_file(token_path: PathBuf) -> Self {
         let mut group = Self::without_policy_file();
-        group.indicators.renew_quiet(
-            &group.state,
+        group.indicators.insert(
             TailnetIndicatorKey::PolicyFile,
-            PolicyFile::new(token_path),
+            Box::new(PolicyFile::new(token_path)),
         );
         group
-    }
-
-    fn input(&self) -> TailnetInput<'_> {
-        TailnetInput {
-            tailscale: &self.tailscale,
-            exit_nodes: &self.exit_nodes,
-            system_bus: &self.system_bus,
-        }
-    }
-
-    #[must_use]
-    pub fn rows_view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        layout: MenuRowLayout,
-    ) -> Vec<MenuItem<'node, TailnetMessage>> {
-        self.indicators
-            .menu_rows(self.input(), &self.state, config, clock, layout)
-    }
-
-    #[must_use]
-    pub fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        placement: DrawPlacement,
-    ) -> Element<'node, TailnetMessage> {
-        let input = self.input();
-        let icon =
-            IconGlyph::from(SimpleIcon::Tailscale).view(config.theme.font.icon_size_px, text_color);
-        self.indicators.group_view(
-            GroupHeadline {
-                title: self.to_string(),
-                icon,
-                value: HeadlineValue::Absent,
-                gestures: NodeGestures::default(),
-            },
-            input,
-            &self.state,
-            config,
-            clock,
-            placement,
-        )
-    }
-
-    #[must_use]
-    pub fn card(&self, row: &NodeName, config: &Config, clock: Clock) -> CardOffer {
-        self.indicators.named_card(row, self.input(), config, clock)
     }
 
     fn reconcile_exit_nodes(&mut self) {
@@ -248,26 +201,64 @@ impl TailnetGroup {
             .map_or(&[][..], |exit_node_choices| {
                 exit_node_choices.options.as_slice()
             });
-        self.indicators.entries.retain(|key, _entry| match key {
+        self.indicators.retain(|key, _entry| match key {
             TailnetIndicatorKey::ExitNode { name } => {
                 options.iter().any(|option| option.name == *name)
             }
             _ => true,
         });
         options.iter().for_each(|option| {
-            self.indicators.renew_quiet(
+            Self::renew_indicator(
+                &mut self.indicators,
+                (
+                    TailnetIndicatorKey::ExitNode {
+                        name: option.name.clone(),
+                    },
+                    Box::new(ExitNodeChoice::from(option.clone())),
+                ),
                 &self.state,
-                TailnetIndicatorKey::ExitNode {
-                    name: option.name.clone(),
-                },
-                ExitNodeChoice::from(option.clone()),
             );
         });
     }
+}
 
-    pub fn update(
+impl GroupNode for TailnetGroup {
+    type Parent = NetworkMenu;
+
+    fn group_state(&self) -> &GroupState {
+        &self.state
+    }
+
+    fn child_input<'node>(&'node self, _input: NetworkInput<'node>) -> TailnetInput<'node> {
+        TailnetInput {
+            tailscale: &self.tailscale,
+            exit_nodes: &self.exit_nodes,
+            system_bus: &self.system_bus,
+        }
+    }
+
+    fn headline<'node>(
+        &'node self,
+        input: NetworkInput<'node>,
+        config: &'node Config,
+        _clock: Clock,
+        _placement: DrawPlacement,
+    ) -> GroupHeadline<'node, Self::Message> {
+        let _input = self.child_input(input);
+        let icon =
+            IconGlyph::from(SimpleIcon::Tailscale).view(config.theme.font.icon_size_px, text_color);
+        GroupHeadline {
+            title: self.to_string(),
+            icon,
+            value: HeadlineValue::Absent,
+            gestures: NodeGestures::default(),
+        }
+    }
+
+    fn update(
         &mut self,
         message: TailnetMessage,
+        _input: NetworkInput<'_>,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<TailnetMessage> {
@@ -291,19 +282,29 @@ impl TailnetGroup {
                     exit_nodes: &self.exit_nodes,
                     system_bus: &self.system_bus,
                 };
-                self.indicators
-                    .update(key, event, input, &self.state, config, clock)
+                Self::update_indicator(
+                    &mut self.indicators,
+                    KeyedChildEvent { key, event },
+                    input,
+                    &self.state,
+                    config,
+                    clock,
+                )
             }
             TailnetMessage::State(message) => {
                 self.system_bus.adopt(&message);
-                self.indicators.state_changed(message, &mut self.state)
+                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
             }
         }
     }
 
-    pub fn subscription(&self, config: &Config) -> Subscription<TailnetMessage> {
-        let every_key = self.indicators.entries.keys().cloned();
-        let shared_readings = match self.indicators.liveness_among(every_key, &self.state) {
+    fn subscription(
+        &self,
+        input: NetworkInput<'_>,
+        config: &Config,
+    ) -> Subscription<TailnetMessage> {
+        let every_key = self.indicators.keys().cloned();
+        let shared_readings = match self.liveness_among(every_key, &self.state) {
             Liveness::Open | Liveness::Shown => Subscription::batch([
                 source_subscription(TailscaleSource).map(TailnetMessage::Tailscale),
                 source_subscription(TailscaleExitNodesSource).map(TailnetMessage::ExitNodes),
@@ -312,8 +313,24 @@ impl TailnetGroup {
         };
         Subscription::batch([
             shared_readings,
-            self.indicators
-                .subscription(self.input(), &self.state, config),
+            self.indicator_subscriptions(self.child_input(input), &self.state, config),
         ])
+    }
+}
+
+impl From<KeyedGroupMessage<NetworkGroupKey, TailnetMessage>> for NetworkMenuMessage {
+    fn from(keyed: KeyedGroupMessage<NetworkGroupKey, TailnetMessage>) -> Self {
+        NetworkMenuMessage::Tailnet(keyed.message)
+    }
+}
+
+impl TryFrom<NetworkMenuMessage> for TailnetMessage {
+    type Error = NetworkMenuMessage;
+
+    fn try_from(message: NetworkMenuMessage) -> Result<Self, NetworkMenuMessage> {
+        match message {
+            NetworkMenuMessage::Tailnet(message) => Ok(message),
+            other => Err(other),
+        }
     }
 }

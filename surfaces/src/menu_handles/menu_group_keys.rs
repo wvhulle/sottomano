@@ -21,3 +21,14 @@ pub enum StorageGroupKey {
     Drive(KernelDevice),
     PortableDevice(String),
 }
+
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum NetworkGroupKey {
+    WifiAdapter(String),
+    MobileModem(String),
+    EthernetPort(String),
+    BluetoothAdapter(String),
+    Reachability,
+    Tailnet,
+    VpnTunnels,
+}

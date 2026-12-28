@@ -7,8 +7,8 @@ use std::{
 use corredo::theming::text_color;
 use iced::{Subscription, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    GroupHeadline, GroupNode, GroupState, HeadlineValue, IndicatorNode, KeyedChildEvent,
-    NodeAction, NodeGestures, NodeStateMessage, panel_node::PanelNode,
+    DrawPlacement, GroupHeadline, GroupNode, GroupState, HeadlineValue, IndicatorNode,
+    KeyedChildEvent, NodeAction, NodeGestures, NodeStateMessage, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -166,6 +166,7 @@ impl GroupNode for PortableDeviceCard {
         _input: StorageInput<'node>,
         config: &'node Config,
         _clock: Clock,
+        _placement: DrawPlacement,
     ) -> GroupHeadline<'node, Self::Message> {
         GroupHeadline {
             title: self.to_string(),

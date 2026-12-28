@@ -1,16 +1,15 @@
 use std::{
+    collections::BTreeMap,
     fmt::{self, Display, Formatter},
     ops::Index,
 };
 
-use corredo::{
-    popovers::{MenuItem, MenuRowLayout},
-    theming::text_color,
-};
-use iced::Element;
+use corredo::theming::text_color;
+use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    BusLink, CardOffer, ChildNodes, DrawPlacement, GroupHeadline, GroupState, IndicatorNode,
-    KeyedChildEvent, NodeAction, NodeGestures, NodeStateMessage, panel_node::PanelNode,
+    BusLink, CardOffer, DrawPlacement, GroupHeadline, GroupNode, GroupState, IndicatorNode,
+    KeyedChildEvent, KeyedGroupMessage, NodeAction, NodeGestures, NodeStateMessage,
+    panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -21,6 +20,7 @@ use sottomano_surfaces::{
     hover_cards::latest_source_value::LatestSourceValue,
     indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
     indicator_keys::mobile_modem_indicators::MobileModemIndicatorKey,
+    menu_handles::menu_group_keys::NetworkGroupKey,
 };
 use sottomano_system_readings::{
     network_connectivity::{
@@ -32,10 +32,13 @@ use sottomano_system_readings::{
 use sottomano_toml_config::Config;
 
 use super::{
-    all_radios::AllMobileRadios, modem_address::ModemAddress, modem_connection::ModemConnection,
-    modem_data::ModemData, modem_signal::ModemSignal,
+    all_radios::AllMobileRadios, any_radio_power, modem_address::ModemAddress,
+    modem_connection::ModemConnection, modem_data::ModemData, modem_signal::ModemSignal,
 };
-use crate::network_menu::interface_address_sections::AddressFamily;
+use crate::network_menu::{
+    NetworkInput, NetworkMenu, interface_address_sections::AddressFamily,
+    menu_routing::NetworkMenuMessage,
+};
 
 #[derive(Clone, Copy)]
 pub struct MobileModemInput<'parent> {
@@ -55,7 +58,7 @@ pub struct MobileModemGroup {
     pub name: NodeName,
     pub modem: Mobile,
     pub any_radio_power: RadioPower,
-    pub indicators: ChildNodes<MobileModemGroup>,
+    pub indicators: BTreeMap<MobileModemIndicatorKey, Box<dyn IndicatorNode<MobileModemGroup>>>,
     pub state: GroupState,
     pub system_bus: BusLink<SystemBus>,
 }
@@ -82,7 +85,7 @@ impl Index<MobileModemIndicatorKey> for MobileModemGroup {
     type Output = dyn IndicatorNode<MobileModemGroup>;
 
     fn index(&self, key: MobileModemIndicatorKey) -> &Self::Output {
-        &self.indicators[key]
+        self.indicators[&key].as_ref()
     }
 }
 
@@ -94,7 +97,7 @@ impl PanelNode for MobileModemGroup {
     type Message = MobileModemMessage;
 
     fn child_keys(&self) -> impl Iterator<Item = MobileModemIndicatorKey> {
-        self.indicators.entries.keys().cloned()
+        self.indicators.keys().cloned()
     }
 }
 
@@ -120,46 +123,75 @@ impl MobileModemGroup {
             name,
             modem,
             any_radio_power,
-            indicators: ChildNodes::default()
-                .quiet(
-                    &state,
-                    MobileModemIndicatorKey::Signal,
-                    ModemSignal::default(),
-                )
-                .quiet(
-                    &state,
-                    MobileModemIndicatorKey::Connection,
-                    ModemConnection::default(),
-                )
-                .quiet(
-                    &state,
-                    MobileModemIndicatorKey::Ipv4Address,
-                    ModemAddress::from(AddressFamily::Ipv4),
-                )
-                .quiet(
-                    &state,
-                    MobileModemIndicatorKey::Ipv6Address,
-                    ModemAddress::from(AddressFamily::Ipv6),
-                )
-                .quiet(
-                    &state,
-                    MobileModemIndicatorKey::MobileData,
-                    ModemData::default(),
-                )
-                .quiet(
-                    &state,
-                    MobileModemIndicatorKey::AllRadios,
-                    AllMobileRadios::default(),
-                ),
+            indicators: {
+                let indicators: [(
+                    MobileModemIndicatorKey,
+                    Box<dyn IndicatorNode<MobileModemGroup>>,
+                ); 6] = [
+                    (
+                        MobileModemIndicatorKey::Signal,
+                        Box::new(ModemSignal::default()),
+                    ),
+                    (
+                        MobileModemIndicatorKey::Connection,
+                        Box::new(ModemConnection::default()),
+                    ),
+                    (
+                        MobileModemIndicatorKey::Ipv4Address,
+                        Box::new(ModemAddress::from(AddressFamily::Ipv4)),
+                    ),
+                    (
+                        MobileModemIndicatorKey::Ipv6Address,
+                        Box::new(ModemAddress::from(AddressFamily::Ipv6)),
+                    ),
+                    (
+                        MobileModemIndicatorKey::MobileData,
+                        Box::new(ModemData::default()),
+                    ),
+                    (
+                        MobileModemIndicatorKey::AllRadios,
+                        Box::new(AllMobileRadios::default()),
+                    ),
+                ];
+                BTreeMap::from(indicators)
+            },
             state,
             system_bus: system_bus.clone(),
         }
     }
+}
 
-    fn input<'parent>(
-        &'parent self,
-        readings: &'parent LatestSourceValue<MobileModemsSource>,
-    ) -> MobileModemInput<'parent> {
+impl GroupNode for MobileModemGroup {
+    type Parent = NetworkMenu;
+
+    fn group_state(&self) -> &GroupState {
+        &self.state
+    }
+
+    fn parent_reading_changed(
+        &mut self,
+        input: NetworkInput<'_>,
+        _config: &Config,
+        _clock: Clock,
+    ) -> NodeAction<MobileModemMessage> {
+        if let Some(mobile_modems) = input.readings.mobile_modems.get()
+            && let Some(preceding_modems) = mobile_modems
+                .modems
+                .iter()
+                .position(|modem| modem.modem_path == self.modem.modem_path)
+        {
+            self.name = NodeName::numbered_from_second(
+                IndicatorGroupFamily::MobileModems.title(),
+                preceding_modems,
+            );
+            self.modem = mobile_modems.modems[preceding_modems].clone();
+            self.any_radio_power = any_radio_power(mobile_modems);
+        }
+        NodeAction::None
+    }
+
+    fn child_input<'node>(&'node self, input: NetworkInput<'node>) -> MobileModemInput<'node> {
+        let readings = &input.readings.mobile_modems;
         MobileModemInput {
             modem: &self.modem,
             any_radio_power: self.any_radio_power,
@@ -168,61 +200,56 @@ impl MobileModemGroup {
         }
     }
 
-    #[must_use]
-    pub fn rows_view<'node>(
+    fn headline<'node>(
         &'node self,
-        readings: &'node LatestSourceValue<MobileModemsSource>,
-        config: &'node Config,
-        clock: Clock,
-        layout: MenuRowLayout,
-    ) -> Vec<MenuItem<'node, MobileModemMessage>> {
-        self.indicators
-            .menu_rows(self.input(readings), &self.state, config, clock, layout)
-    }
-
-    #[must_use]
-    pub fn view<'node>(
-        &'node self,
+        input: NetworkInput<'node>,
         config: &'node Config,
         clock: Clock,
         placement: DrawPlacement,
-        readings: &'node LatestSourceValue<MobileModemsSource>,
-    ) -> Element<'node, MobileModemMessage> {
-        let input = self.input(readings);
+    ) -> GroupHeadline<'node, Self::Message> {
+        let input = self.child_input(input);
         let icon = match placement {
-            DrawPlacement::PanelItem => {
-                self.indicators
-                    .icon(MobileModemIndicatorKey::Signal, input, config, clock)
-            }
+            DrawPlacement::PanelItem => self[MobileModemIndicatorKey::Signal].headline_icon(
+                MobileModemIndicatorKey::Signal,
+                input,
+                config,
+                clock,
+            ),
             DrawPlacement::GroupRow(_)
             | DrawPlacement::IndicatorRow(_)
             | DrawPlacement::Handle(_) => IconGlyph::from(Phosphor::SimCard(Weight::Regular))
                 .view(config.theme.font.icon_size_px, text_color),
         };
-        self.indicators.group_view(
-            GroupHeadline {
-                title: self.to_string(),
-                icon,
-                value: self
-                    .indicators
-                    .value(MobileModemIndicatorKey::Signal, input, config, clock),
-                gestures: NodeGestures::default(),
-            },
-            input,
-            &self.state,
-            config,
-            clock,
-            placement,
-        )
+        GroupHeadline {
+            title: self.to_string(),
+            icon,
+            value: self[MobileModemIndicatorKey::Signal].headline_value(
+                MobileModemIndicatorKey::Signal,
+                input,
+                config,
+                clock,
+            ),
+            gestures: NodeGestures::default(),
+        }
     }
 
-    pub fn update(
+    fn headline_card<'node>(
+        &'node self,
+        input: NetworkInput<'node>,
+        config: &'node Config,
+        clock: Clock,
+    ) -> CardOffer {
+        self[MobileModemIndicatorKey::Signal].hover_card(self.child_input(input), config, clock)
+    }
+
+    fn update(
         &mut self,
         message: MobileModemMessage,
-        readings: &'_ LatestSourceValue<MobileModemsSource>,
+        input: NetworkInput<'_>,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<MobileModemMessage> {
+        let readings = &input.readings.mobile_modems;
         match message {
             MobileModemMessage::Indicator(KeyedChildEvent { key, event }) => {
                 let input = MobileModemInput {
@@ -231,30 +258,47 @@ impl MobileModemGroup {
                     discovery: readings,
                     system_bus: &self.system_bus,
                 };
-                self.indicators
-                    .update(key, event, input, &self.state, config, clock)
+                Self::update_indicator(
+                    &mut self.indicators,
+                    KeyedChildEvent { key, event },
+                    input,
+                    &self.state,
+                    config,
+                    clock,
+                )
             }
             MobileModemMessage::State(message) => {
                 self.system_bus.adopt(&message);
-                self.indicators.state_changed(message, &mut self.state)
+                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
             }
         }
     }
 
-    #[must_use]
-    pub fn card(
+    fn subscription(
         &self,
-        readings: &'_ LatestSourceValue<MobileModemsSource>,
-        row: &NodeName,
-        config: &Config,
-        clock: Clock,
-    ) -> CardOffer {
-        let headline = NodeName::Named(MobileModemIndicatorKey::Signal.to_string().into());
-        self.indicators.named_card(
-            self.state.headline_row(row, &headline),
-            self.input(readings),
-            config,
-            clock,
-        )
+        _input: NetworkInput<'_>,
+        _config: &Config,
+    ) -> Subscription<MobileModemMessage> {
+        Subscription::none()
+    }
+}
+
+impl From<KeyedGroupMessage<NetworkGroupKey, MobileModemMessage>> for NetworkMenuMessage {
+    fn from(keyed: KeyedGroupMessage<NetworkGroupKey, MobileModemMessage>) -> Self {
+        let NetworkGroupKey::MobileModem(modem_path) = keyed.key else {
+            unreachable!("only a modem sends modem messages")
+        };
+        NetworkMenuMessage::MobileModem(modem_path, keyed.message)
+    }
+}
+
+impl TryFrom<NetworkMenuMessage> for MobileModemMessage {
+    type Error = NetworkMenuMessage;
+
+    fn try_from(message: NetworkMenuMessage) -> Result<Self, NetworkMenuMessage> {
+        match message {
+            NetworkMenuMessage::MobileModem(_modem_path, message) => Ok(message),
+            other => Err(other),
+        }
     }
 }

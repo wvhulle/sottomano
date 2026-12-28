@@ -1,16 +1,15 @@
 use std::{
+    collections::BTreeMap,
     fmt::{self, Display, Formatter},
     ops::Index,
 };
 
-use corredo::{
-    popovers::{MenuItem, MenuRowLayout},
-    theming::text_color,
-};
-use iced::{Element, Subscription, Task};
+use corredo::theming::text_color;
+use iced::{Subscription, Task};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    BusLink, CardOffer, ChildNodes, DrawPlacement, GroupHeadline, GroupState, IndicatorNode,
-    KeyedChildEvent, NodeAction, NodeGestures, NodeStateMessage, panel_node::PanelNode,
+    BusLink, CardOffer, DrawPlacement, GroupHeadline, GroupNode, GroupState, IndicatorNode,
+    KeyedChildEvent, KeyedGroupMessage, NodeAction, NodeGestures, NodeStateMessage,
+    panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -19,8 +18,9 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::latest_source_value::LatestSourceValue,
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
     indicator_keys::reachability_indicators::ReachabilityIndicatorKey,
+    menu_handles::menu_group_keys::NetworkGroupKey,
 };
 use sottomano_system_readings::{
     Source,
@@ -43,6 +43,7 @@ use self::{
     network_throughput::DirectionThroughput,
     sqlite_daily_metered_traffic::MeteredVolumeTotals,
 };
+use crate::network_menu::{NetworkInput, NetworkMenu, menu_routing::NetworkMenuMessage};
 
 mod connectivity_state;
 mod internet_latency;
@@ -54,7 +55,7 @@ pub struct ReachabilityGroup {
     pub throughput: LatestSourceValue<InterfaceThroughputSource>,
     pub uplink: LatestSourceValue<ThroughputUplinkSource>,
     pub metered_volume: MeteredVolumeTally,
-    pub indicators: ChildNodes<ReachabilityGroup>,
+    pub indicators: BTreeMap<ReachabilityIndicatorKey, Box<dyn IndicatorNode<ReachabilityGroup>>>,
     pub state: GroupState,
     pub system_bus: BusLink<SystemBus>,
 }
@@ -101,7 +102,7 @@ impl Index<ReachabilityIndicatorKey> for ReachabilityGroup {
     type Output = dyn IndicatorNode<ReachabilityGroup>;
 
     fn index(&self, key: ReachabilityIndicatorKey) -> &Self::Output {
-        &self.indicators[key]
+        self.indicators[&key].as_ref()
     }
 }
 
@@ -113,7 +114,7 @@ impl PanelNode for ReachabilityGroup {
     type Message = ReachabilityMessage;
 
     fn child_keys(&self) -> impl Iterator<Item = ReachabilityIndicatorKey> {
-        self.indicators.entries.keys().cloned()
+        self.indicators.keys().cloned()
     }
 }
 
@@ -131,107 +132,36 @@ impl Default for ReachabilityGroup {
             throughput: LatestSourceValue::default(),
             uplink: LatestSourceValue::default(),
             metered_volume: MeteredVolumeTally::default(),
-            indicators: ChildNodes::default()
-                .quiet(
-                    &state,
-                    ReachabilityIndicatorKey::UplinkConnectivity,
-                    UplinkState::default(),
-                )
-                .quiet(
-                    &state,
-                    ReachabilityIndicatorKey::Download,
-                    DirectionThroughput::from(NetworkTrafficDirection::Download),
-                )
-                .quiet(
-                    &state,
-                    ReachabilityIndicatorKey::Upload,
-                    DirectionThroughput::from(NetworkTrafficDirection::Upload),
-                )
-                .quiet(
-                    &state,
-                    ReachabilityIndicatorKey::InternetLatency,
-                    InternetRoundTrip::default(),
-                ),
+            indicators: {
+                let indicators: [(
+                    ReachabilityIndicatorKey,
+                    Box<dyn IndicatorNode<ReachabilityGroup>>,
+                ); 4] = [
+                    (
+                        ReachabilityIndicatorKey::UplinkConnectivity,
+                        Box::new(UplinkState::default()),
+                    ),
+                    (
+                        ReachabilityIndicatorKey::Download,
+                        Box::new(DirectionThroughput::from(NetworkTrafficDirection::Download)),
+                    ),
+                    (
+                        ReachabilityIndicatorKey::Upload,
+                        Box::new(DirectionThroughput::from(NetworkTrafficDirection::Upload)),
+                    ),
+                    (
+                        ReachabilityIndicatorKey::InternetLatency,
+                        Box::new(InternetRoundTrip::default()),
+                    ),
+                ];
+                BTreeMap::from(indicators)
+            },
             state,
         }
     }
 }
 
 impl ReachabilityGroup {
-    fn input(&self) -> ReachabilityInput<'_> {
-        ReachabilityInput {
-            throughput: &self.throughput,
-            metered_volume: &self.metered_volume,
-            system_bus: &self.system_bus,
-        }
-    }
-
-    #[must_use]
-    pub fn rows_view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        layout: MenuRowLayout,
-    ) -> Vec<MenuItem<'node, ReachabilityMessage>> {
-        self.indicators
-            .menu_rows(self.input(), &self.state, config, clock, layout)
-    }
-
-    #[must_use]
-    pub fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        placement: DrawPlacement,
-    ) -> Element<'node, ReachabilityMessage> {
-        let input = self.input();
-        let icon = match placement {
-            DrawPlacement::PanelItem => self.indicators.icon(
-                ReachabilityIndicatorKey::UplinkConnectivity,
-                input,
-                config,
-                clock,
-            ),
-            DrawPlacement::GroupRow(_)
-            | DrawPlacement::IndicatorRow(_)
-            | DrawPlacement::Handle(_) => IconGlyph::from(Phosphor::GlobeSimple(Weight::Regular))
-                .view(config.theme.font.icon_size_px, text_color),
-        };
-        self.indicators.group_view(
-            GroupHeadline {
-                title: self.to_string(),
-                icon,
-                value: self.indicators.value(
-                    ReachabilityIndicatorKey::UplinkConnectivity,
-                    input,
-                    config,
-                    clock,
-                ),
-                gestures: NodeGestures::default(),
-            },
-            input,
-            &self.state,
-            config,
-            clock,
-            placement,
-        )
-    }
-
-    #[must_use]
-    pub fn card(&self, row: &NodeName, config: &Config, clock: Clock) -> CardOffer {
-        let headline = NodeName::Named(
-            ReachabilityIndicatorKey::UplinkConnectivity
-                .to_string()
-                .into(),
-        );
-        self.indicators.named_card(
-            self.state.headline_row(row, &headline),
-            self.input(),
-            config,
-            clock,
-        )
-    }
-
     fn tally_metered_volume(&mut self, config: &Config, clock: Clock) -> Task<ReachabilityMessage> {
         let Some(throughput) = self.throughput.get() else {
             return Task::none();
@@ -250,10 +180,74 @@ impl ReachabilityGroup {
             .map(ReachabilityMessage::MeteredTotalsLoaded),
         }
     }
+}
 
-    pub fn update(
+impl GroupNode for ReachabilityGroup {
+    type Parent = NetworkMenu;
+
+    fn group_state(&self) -> &GroupState {
+        &self.state
+    }
+
+    fn child_input<'node>(&'node self, _input: NetworkInput<'node>) -> ReachabilityInput<'node> {
+        ReachabilityInput {
+            throughput: &self.throughput,
+            metered_volume: &self.metered_volume,
+            system_bus: &self.system_bus,
+        }
+    }
+
+    fn headline<'node>(
+        &'node self,
+        input: NetworkInput<'node>,
+        config: &'node Config,
+        clock: Clock,
+        placement: DrawPlacement,
+    ) -> GroupHeadline<'node, Self::Message> {
+        let input = self.child_input(input);
+        let icon = match placement {
+            DrawPlacement::PanelItem => self[ReachabilityIndicatorKey::UplinkConnectivity]
+                .headline_icon(
+                    ReachabilityIndicatorKey::UplinkConnectivity,
+                    input,
+                    config,
+                    clock,
+                ),
+            DrawPlacement::GroupRow(_)
+            | DrawPlacement::IndicatorRow(_)
+            | DrawPlacement::Handle(_) => IconGlyph::from(Phosphor::GlobeSimple(Weight::Regular))
+                .view(config.theme.font.icon_size_px, text_color),
+        };
+        GroupHeadline {
+            title: self.to_string(),
+            icon,
+            value: self[ReachabilityIndicatorKey::UplinkConnectivity].headline_value(
+                ReachabilityIndicatorKey::UplinkConnectivity,
+                input,
+                config,
+                clock,
+            ),
+            gestures: NodeGestures::default(),
+        }
+    }
+
+    fn headline_card<'node>(
+        &'node self,
+        input: NetworkInput<'node>,
+        config: &'node Config,
+        clock: Clock,
+    ) -> CardOffer {
+        self[ReachabilityIndicatorKey::UplinkConnectivity].hover_card(
+            self.child_input(input),
+            config,
+            clock,
+        )
+    }
+
+    fn update(
         &mut self,
         message: ReachabilityMessage,
+        _input: NetworkInput<'_>,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<ReachabilityMessage> {
@@ -280,17 +274,27 @@ impl ReachabilityGroup {
                     metered_volume: &self.metered_volume,
                     system_bus: &self.system_bus,
                 };
-                self.indicators
-                    .update(key, event, input, &self.state, config, clock)
+                Self::update_indicator(
+                    &mut self.indicators,
+                    KeyedChildEvent { key, event },
+                    input,
+                    &self.state,
+                    config,
+                    clock,
+                )
             }
             ReachabilityMessage::State(message) => {
                 self.system_bus.adopt(&message);
-                self.indicators.state_changed(message, &mut self.state)
+                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
             }
         }
     }
 
-    pub fn subscription(&self, config: &Config) -> Subscription<ReachabilityMessage> {
+    fn subscription(
+        &self,
+        input: NetworkInput<'_>,
+        config: &Config,
+    ) -> Subscription<ReachabilityMessage> {
         Subscription::batch([
             self.system_bus
                 .subscription(|system_bus| {
@@ -305,8 +309,24 @@ impl ReachabilityGroup {
                     })
                 })
                 .map(ReachabilityMessage::Throughput),
-            self.indicators
-                .subscription(self.input(), &self.state, config),
+            self.indicator_subscriptions(self.child_input(input), &self.state, config),
         ])
+    }
+}
+
+impl From<KeyedGroupMessage<NetworkGroupKey, ReachabilityMessage>> for NetworkMenuMessage {
+    fn from(keyed: KeyedGroupMessage<NetworkGroupKey, ReachabilityMessage>) -> Self {
+        NetworkMenuMessage::Reachability(keyed.message)
+    }
+}
+
+impl TryFrom<NetworkMenuMessage> for ReachabilityMessage {
+    type Error = NetworkMenuMessage;
+
+    fn try_from(message: NetworkMenuMessage) -> Result<Self, NetworkMenuMessage> {
+        match message {
+            NetworkMenuMessage::Reachability(message) => Ok(message),
+            other => Err(other),
+        }
     }
 }

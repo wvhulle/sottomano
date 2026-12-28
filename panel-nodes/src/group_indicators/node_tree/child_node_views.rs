@@ -163,6 +163,21 @@ where
             })
     }
 
+    pub fn headline_icon<'node>(
+        &'node self,
+        key: Group::ChildKey,
+        input: Group::ChildInput<'node>,
+        config: &'node Config,
+        clock: Clock,
+    ) -> Element<'node, Group::Message> {
+        self.icon(input, config, clock).map(move |message| {
+            Group::Message::from(KeyedChildEvent {
+                key: key.clone(),
+                event: ChildEvent::Node(message),
+            })
+        })
+    }
+
     pub fn headline_value<'node>(
         &'node self,
         key: Group::ChildKey,

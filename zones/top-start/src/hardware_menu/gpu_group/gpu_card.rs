@@ -7,8 +7,8 @@ use std::{
 use corredo::theming::text_color;
 use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardOffer, GroupHeadline, GroupNode, GroupState, IndicatorNode, KeyedChildEvent, Liveness,
-    NodeAction, NodeGestures, NodeStateMessage, Presence, panel_node::PanelNode,
+    CardOffer, DrawPlacement, GroupHeadline, GroupNode, GroupState, IndicatorNode, KeyedChildEvent,
+    Liveness, NodeAction, NodeGestures, NodeStateMessage, Presence, panel_node::PanelNode,
     toasting_indicator,
 };
 use sottomano_surfaces::{
@@ -170,6 +170,7 @@ impl GroupNode for GpuCard {
         input: HardwareInput<'node>,
         config: &'node Config,
         clock: Clock,
+        _placement: DrawPlacement,
     ) -> GroupHeadline<'node, Self::Message> {
         GroupHeadline {
             title: self.to_string(),

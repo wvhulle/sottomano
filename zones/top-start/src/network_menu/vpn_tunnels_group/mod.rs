@@ -1,17 +1,15 @@
 use std::{
+    collections::BTreeMap,
     fmt::{self, Display, Formatter},
     ops::Index,
 };
 
-use corredo::{
-    popovers::{MenuItem, MenuRowLayout},
-    theming::text_color,
-};
-use iced::{Element, Subscription};
+use corredo::theming::text_color;
+use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{
-        BusLink, CardOffer, ChildNodes, DrawPlacement, GroupHeadline, GroupState, HeadlineValue,
-        IndicatorNode, KeyedChildEvent, NodeAction, NodeGestures, NodeStateMessage,
+        BusLink, DrawPlacement, GroupHeadline, GroupNode, GroupState, HeadlineValue, IndicatorNode,
+        KeyedChildEvent, KeyedGroupMessage, NodeAction, NodeGestures, NodeStateMessage,
         panel_node::PanelNode,
     },
     toggle_control::SwitchPosition,
@@ -23,8 +21,9 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::latest_source_value::LatestSourceValue,
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
     indicator_keys::vpn_tunnel_indicators::VpnTunnelIndicatorKey,
+    menu_handles::menu_group_keys::NetworkGroupKey,
 };
 use sottomano_system_readings::{
     Source,
@@ -39,6 +38,7 @@ use sottomano_system_readings::{
 use sottomano_toml_config::Config;
 
 use self::{vpn_connection::VpnConnectionRow, wireguard_tunnel::WireguardTunnel};
+use crate::network_menu::{NetworkInput, NetworkMenu, menu_routing::NetworkMenuMessage};
 
 mod tunnel_cards;
 mod vpn_connection;
@@ -47,7 +47,7 @@ mod wireguard_tunnel;
 pub struct VpnTunnelsGroup {
     pub wireguard: LatestSourceValue<WireguardSource>,
     pub network_manager_vpns: LatestSourceValue<NetworkManagerVpnsSource>,
-    pub indicators: ChildNodes<VpnTunnelsGroup>,
+    pub indicators: BTreeMap<VpnTunnelIndicatorKey, Box<dyn IndicatorNode<VpnTunnelsGroup>>>,
     pub state: GroupState,
     pub system_bus: BusLink<SystemBus>,
 }
@@ -91,7 +91,7 @@ impl Index<VpnTunnelIndicatorKey> for VpnTunnelsGroup {
     type Output = dyn IndicatorNode<VpnTunnelsGroup>;
 
     fn index(&self, key: VpnTunnelIndicatorKey) -> &Self::Output {
-        &self.indicators[key]
+        self.indicators[&key].as_ref()
     }
 }
 
@@ -103,7 +103,7 @@ impl PanelNode for VpnTunnelsGroup {
     type Message = VpnTunnelsMessage;
 
     fn child_keys(&self) -> impl Iterator<Item = VpnTunnelIndicatorKey> {
-        self.indicators.entries.keys().cloned()
+        self.indicators.keys().cloned()
     }
 }
 
@@ -119,62 +119,13 @@ impl Default for VpnTunnelsGroup {
             system_bus: BusLink::Connecting,
             wireguard: LatestSourceValue::default(),
             network_manager_vpns: LatestSourceValue::default(),
-            indicators: ChildNodes::default(),
+            indicators: BTreeMap::new(),
             state: GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::VpnTunnels)),
         }
     }
 }
 
 impl VpnTunnelsGroup {
-    fn input(&self) -> VpnTunnelsInput<'_> {
-        VpnTunnelsInput {
-            wireguard: &self.wireguard,
-            network_manager_vpns: &self.network_manager_vpns,
-            system_bus: &self.system_bus,
-        }
-    }
-
-    #[must_use]
-    pub fn rows_view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        layout: MenuRowLayout,
-    ) -> Vec<MenuItem<'node, VpnTunnelsMessage>> {
-        self.indicators
-            .menu_rows(self.input(), &self.state, config, clock, layout)
-    }
-
-    #[must_use]
-    pub fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        placement: DrawPlacement,
-    ) -> Element<'node, VpnTunnelsMessage> {
-        let input = self.input();
-        let icon = IconGlyph::from(Phosphor::ShieldCheck(Weight::Regular))
-            .view(config.theme.font.icon_size_px, text_color);
-        self.indicators.group_view(
-            GroupHeadline {
-                title: self.to_string(),
-                icon,
-                value: HeadlineValue::Absent,
-                gestures: NodeGestures::default(),
-            },
-            input,
-            &self.state,
-            config,
-            clock,
-            placement,
-        )
-    }
-
-    #[must_use]
-    pub fn card(&self, row: &NodeName, config: &Config, clock: Clock) -> CardOffer {
-        self.indicators.named_card(row, self.input(), config, clock)
-    }
-
     fn reconcile_tunnels(
         &mut self,
         config: &Config,
@@ -184,7 +135,7 @@ impl VpnTunnelsGroup {
             .wireguard
             .get()
             .map_or(&[][..], |wireguard| wireguard.tunnels.as_slice());
-        self.indicators.entries.retain(|key, _entry| match key {
+        self.indicators.retain(|key, _entry| match key {
             VpnTunnelIndicatorKey::WireguardTunnel { name } => {
                 tunnels.iter().any(|tunnel| tunnel.name == *name)
             }
@@ -195,11 +146,11 @@ impl VpnTunnelsGroup {
         };
         tunnels.iter().for_each(|tunnel| {
             let key = keyed_tunnel(tunnel);
-            if !self.indicators.entries.contains_key(&key) {
-                self.indicators.renew_quiet(
+            if !self.indicators.contains_key(&key) {
+                Self::renew_indicator(
+                    &mut self.indicators,
+                    (key, Box::new(WireguardTunnel::from(tunnel.clone()))),
                     &self.state,
-                    key,
-                    WireguardTunnel::from(tunnel.clone()),
                 );
             }
         });
@@ -208,8 +159,14 @@ impl VpnTunnelsGroup {
             network_manager_vpns: &self.network_manager_vpns,
             system_bus: &self.system_bus,
         };
-        self.indicators
-            .all_readings_changed(input, &self.state, config, clock)
+        Self::readings_changed(
+            &mut self.indicators,
+            |_key| true,
+            input,
+            &self.state,
+            config,
+            clock,
+        )
     }
 
     fn reconcile_connections(&mut self) {
@@ -217,26 +174,64 @@ impl VpnTunnelsGroup {
             .network_manager_vpns
             .get()
             .map_or(&[][..], |vpns| vpns.connections.as_slice());
-        self.indicators.entries.retain(|key, _entry| match key {
+        self.indicators.retain(|key, _entry| match key {
             VpnTunnelIndicatorKey::VpnConnection { name } => connections
                 .iter()
                 .any(|connection| connection.name == *name),
             VpnTunnelIndicatorKey::WireguardTunnel { .. } => true,
         });
         connections.iter().for_each(|connection| {
-            self.indicators.renew_quiet(
+            Self::renew_indicator(
+                &mut self.indicators,
+                (
+                    VpnTunnelIndicatorKey::VpnConnection {
+                        name: connection.name.clone(),
+                    },
+                    Box::new(VpnConnectionRow::from(connection.clone())),
+                ),
                 &self.state,
-                VpnTunnelIndicatorKey::VpnConnection {
-                    name: connection.name.clone(),
-                },
-                VpnConnectionRow::from(connection.clone()),
             );
         });
     }
+}
 
-    pub fn update(
+impl GroupNode for VpnTunnelsGroup {
+    type Parent = NetworkMenu;
+
+    fn group_state(&self) -> &GroupState {
+        &self.state
+    }
+
+    fn child_input<'node>(&'node self, _input: NetworkInput<'node>) -> VpnTunnelsInput<'node> {
+        VpnTunnelsInput {
+            wireguard: &self.wireguard,
+            network_manager_vpns: &self.network_manager_vpns,
+            system_bus: &self.system_bus,
+        }
+    }
+
+    fn headline<'node>(
+        &'node self,
+        input: NetworkInput<'node>,
+        config: &'node Config,
+        _clock: Clock,
+        _placement: DrawPlacement,
+    ) -> GroupHeadline<'node, Self::Message> {
+        let _input = self.child_input(input);
+        let icon = IconGlyph::from(Phosphor::ShieldCheck(Weight::Regular))
+            .view(config.theme.font.icon_size_px, text_color);
+        GroupHeadline {
+            title: self.to_string(),
+            icon,
+            value: HeadlineValue::Absent,
+            gestures: NodeGestures::default(),
+        }
+    }
+
+    fn update(
         &mut self,
         message: VpnTunnelsMessage,
+        _input: NetworkInput<'_>,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<VpnTunnelsMessage> {
@@ -256,17 +251,27 @@ impl VpnTunnelsGroup {
                     network_manager_vpns: &self.network_manager_vpns,
                     system_bus: &self.system_bus,
                 };
-                self.indicators
-                    .update(key, event, input, &self.state, config, clock)
+                Self::update_indicator(
+                    &mut self.indicators,
+                    KeyedChildEvent { key, event },
+                    input,
+                    &self.state,
+                    config,
+                    clock,
+                )
             }
             VpnTunnelsMessage::State(message) => {
                 self.system_bus.adopt(&message);
-                self.indicators.state_changed(message, &mut self.state)
+                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
             }
         }
     }
 
-    pub fn subscription(&self, config: &Config) -> Subscription<VpnTunnelsMessage> {
+    fn subscription(
+        &self,
+        input: NetworkInput<'_>,
+        config: &Config,
+    ) -> Subscription<VpnTunnelsMessage> {
         Subscription::batch([
             self.system_bus
                 .subscription(|system_bus| source_subscription(WireguardSource { system_bus }))
@@ -276,8 +281,24 @@ impl VpnTunnelsGroup {
                     source_subscription(NetworkManagerVpnsSource { system_bus })
                 })
                 .map(VpnTunnelsMessage::NetworkManagerVpns),
-            self.indicators
-                .subscription(self.input(), &self.state, config),
+            self.indicator_subscriptions(self.child_input(input), &self.state, config),
         ])
+    }
+}
+
+impl From<KeyedGroupMessage<NetworkGroupKey, VpnTunnelsMessage>> for NetworkMenuMessage {
+    fn from(keyed: KeyedGroupMessage<NetworkGroupKey, VpnTunnelsMessage>) -> Self {
+        NetworkMenuMessage::VpnTunnels(keyed.message)
+    }
+}
+
+impl TryFrom<NetworkMenuMessage> for VpnTunnelsMessage {
+    type Error = NetworkMenuMessage;
+
+    fn try_from(message: NetworkMenuMessage) -> Result<Self, NetworkMenuMessage> {
+        match message {
+            NetworkMenuMessage::VpnTunnels(message) => Ok(message),
+            other => Err(other),
+        }
     }
 }

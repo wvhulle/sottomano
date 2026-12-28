@@ -7,7 +7,7 @@ use std::{
 use corredo::theming::text_color;
 use iced::{Element, Subscription, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    ChildEvent, GroupHeadline, GroupNode, GroupState, HeadlineValue, IndicatorNode,
+    ChildEvent, DrawPlacement, GroupHeadline, GroupNode, GroupState, HeadlineValue, IndicatorNode,
     KeyedChildEvent, Liveness, NodeAction, NodeGestures, NodeOpening, NodeStateMessage,
     panel_node::PanelNode, toasting_indicator,
 };
@@ -201,6 +201,7 @@ impl GroupNode for PowerGroup {
         _input: HardwareInput<'node>,
         config: &'node Config,
         clock: Clock,
+        _placement: DrawPlacement,
     ) -> GroupHeadline<'node, Self::Message> {
         GroupHeadline {
             title: self.to_string(),

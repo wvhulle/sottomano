@@ -1,5 +1,3 @@
-use std::iter;
-
 use corredo::popovers::MenuRowLayout;
 use iced::{
     Element, Subscription,
@@ -7,45 +5,77 @@ use iced::{
 };
 use sottomano_panel_nodes::group_indicators::node_tree::{
     CascadeGroup, DrawPlacement, Liveness, NodeAction, NodeStateMessage, PanelNode,
+    panel_node::PanelNode as IndexedNode, renew_groups,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
     hover_cards::latest_source_value::LatestSourceValue,
-    menu_handles::node_key::NodeKey,
+    menu_handles::{menu_group_keys::NetworkGroupKey, node_key::NodeKey},
 };
 use sottomano_system_readings::{
     Source,
     gamepad_steer_properties::ConnectedControllersSource,
-    network_connectivity::icmp_gateway_latency::{
-        GatewayLatencies, GatewayLatenciesSource, RoutedGateways, RoutedGatewaysSource,
+    network_connectivity::{
+        bluez_bluetooth::{Bluetooth, BluetoothSource},
+        ethernet_connection::{Ethernet, EthernetSource},
+        icmp_gateway_latency::{
+            GatewayLatencies, GatewayLatenciesSource, RoutedGateways, RoutedGatewaysSource,
+        },
+        modem_manager_mobile::{MobileModems, MobileModemsSource},
+        wifi_connection::{Wifi, WifiSource},
+    },
+    systemd_units_journal::journal_device_kernel_errors::{
+        DeviceKernelErrors, DeviceKernelErrorsSource,
     },
 };
 use sottomano_toml_config::Config;
 
 use super::{
-    NetworkMenu,
-    bluetooth_adapters_group::BluetoothAdaptersMessage,
-    ethernet_ports_group::{EthernetPortsMessage, ethernet_port::EthernetPortGroup},
-    interface_address_sections::GatewayReadings,
-    mobile_modems_group::MobileModemsMessage,
-    reachability_group::ReachabilityMessage,
-    tailnet_group::TailnetMessage,
-    vpn_tunnels_group::VpnTunnelsMessage,
-    wifi_adapters_group::{WifiAdaptersMessage, wifi_adapter::WifiAdapterGroup},
+    NetworkInput, NetworkMenu, bluetooth_adapters_group::BluetoothAdapterMessage,
+    ethernet_ports_group::EthernetPortMessage, mobile_modems_group::MobileModemMessage,
+    reachability_group::ReachabilityMessage, tailnet_group::TailnetMessage,
+    vpn_tunnels_group::VpnTunnelsMessage, wifi_adapters_group::WifiAdapterMessage,
 };
 
 #[derive(Debug, Clone)]
 pub enum NetworkMenuMessage {
     RoutedGateways(Result<RoutedGateways, <RoutedGatewaysSource as Source>::SourceError>),
     GatewayLatencies(Result<GatewayLatencies, <GatewayLatenciesSource as Source>::SourceError>),
-    WifiAdapters(WifiAdaptersMessage),
-    MobileModems(MobileModemsMessage),
-    EthernetPorts(EthernetPortsMessage),
-    BluetoothAdapters(BluetoothAdaptersMessage),
+    Wifi(Result<Wifi, <WifiSource as Source>::SourceError>),
+    WifiAdapter(String, WifiAdapterMessage),
+    MobileModems(Result<MobileModems, <MobileModemsSource as Source>::SourceError>),
+    MobileModem(String, MobileModemMessage),
+    Ethernet(Result<Ethernet, <EthernetSource as Source>::SourceError>),
+    EthernetPort(String, EthernetPortMessage),
+    Bluetooth(Box<Result<Bluetooth, <BluetoothSource as Source>::SourceError>>),
+    KernelErrors(Result<DeviceKernelErrors, <DeviceKernelErrorsSource as Source>::SourceError>),
+    BluetoothAdapter(String, BluetoothAdapterMessage),
     Reachability(ReachabilityMessage),
     Tailnet(TailnetMessage),
     VpnTunnels(VpnTunnelsMessage),
     Shared(NodeStateMessage),
+}
+
+impl NetworkMenu {
+    fn renewed_groups(
+        &mut self,
+        fresh_keys: &[NetworkGroupKey],
+        connected_controllers: &LatestSourceValue<ConnectedControllersSource>,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<NetworkMenuMessage> {
+        renew_groups(
+            &mut self.groups,
+            fresh_keys,
+            &self.stored,
+            NetworkInput {
+                readings: &self.readings,
+                connected_controllers,
+            },
+            config,
+            clock,
+        )
+    }
 }
 
 impl PanelNode for NetworkMenu {
@@ -58,7 +88,7 @@ impl PanelNode for NetworkMenu {
         config: &'node Config,
         clock: Clock,
         placement: DrawPlacement,
-        _from_parent: Self::FromParent<'node>,
+        (): (),
         connected_controllers: Self::ParentState<'node>,
     ) -> Element<'node, NetworkMenuMessage> {
         let group_place = match placement {
@@ -67,35 +97,18 @@ impl PanelNode for NetworkMenu {
                 placement
             }
         };
-        let group_views = [
-            self.wifi_adapters
-                .view(config, clock, placement, self.gateway_readings())
-                .map(NetworkMenuMessage::WifiAdapters),
-            self.mobile_modems
-                .view(config, clock, placement)
-                .map(NetworkMenuMessage::MobileModems),
-            self.ethernet_ports
-                .view(config, clock, placement, self.gateway_readings())
-                .map(NetworkMenuMessage::EthernetPorts),
-            self.bluetooth_adapters
-                .view(config, clock, placement, connected_controllers)
-                .map(NetworkMenuMessage::BluetoothAdapters),
-            self.reachability
-                .view(config, clock, group_place)
-                .map(NetworkMenuMessage::Reachability),
-            self.tailnet
-                .view(config, clock, group_place)
-                .map(NetworkMenuMessage::Tailnet),
-            self.vpn_tunnels
-                .view(config, clock, group_place)
-                .map(NetworkMenuMessage::VpnTunnels),
-        ];
+        let groups = self.group_views(
+            self.input(connected_controllers),
+            config,
+            clock,
+            group_place,
+        );
         match placement {
             DrawPlacement::PanelItem | DrawPlacement::Handle(_) => {
-                Row::with_children(group_views).into()
+                Row::with_children(groups).into()
             }
             DrawPlacement::IndicatorRow(_) | DrawPlacement::GroupRow(_) => {
-                Column::with_children(group_views).into()
+                Column::with_children(groups).into()
             }
         }
     }
@@ -107,136 +120,110 @@ impl PanelNode for NetworkMenu {
         clock: Clock,
         connected_controllers: Self::ParentState<'_>,
     ) -> NodeAction<NetworkMenuMessage> {
-        match message {
-            NetworkMenuMessage::WifiAdapters(message) => self
-                .wifi_adapters
-                .update(
-                    message,
-                    GatewayReadings {
-                        routed_gateways: &self.routed_gateways,
-                        gateway_latencies: &self.gateway_latencies,
-                    },
-                    config,
-                    clock,
-                )
-                .map(NetworkMenuMessage::WifiAdapters),
-            NetworkMenuMessage::MobileModems(message) => self
-                .mobile_modems
-                .update(message, config, clock)
-                .map(NetworkMenuMessage::MobileModems),
-            NetworkMenuMessage::EthernetPorts(message) => self
-                .ethernet_ports
-                .update(
-                    message,
-                    GatewayReadings {
-                        routed_gateways: &self.routed_gateways,
-                        gateway_latencies: &self.gateway_latencies,
-                    },
-                    config,
-                    clock,
-                )
-                .map(NetworkMenuMessage::EthernetPorts),
-            NetworkMenuMessage::BluetoothAdapters(message) => self
-                .bluetooth_adapters
-                .update(message, connected_controllers, config, clock)
-                .map(NetworkMenuMessage::BluetoothAdapters),
-            NetworkMenuMessage::Reachability(message) => self
-                .reachability
-                .update(message, config, clock)
-                .map(NetworkMenuMessage::Reachability),
-            NetworkMenuMessage::Tailnet(message) => self
-                .tailnet
-                .update(message, config, clock)
-                .map(NetworkMenuMessage::Tailnet),
-            NetworkMenuMessage::VpnTunnels(message) => self
-                .vpn_tunnels
-                .update(message, config, clock)
-                .map(NetworkMenuMessage::VpnTunnels),
+        let group_key = match &message {
+            NetworkMenuMessage::WifiAdapter(device, _message) => {
+                NetworkGroupKey::WifiAdapter(device.clone())
+            }
+            NetworkMenuMessage::MobileModem(modem_path, _message) => {
+                NetworkGroupKey::MobileModem(modem_path.clone())
+            }
+            NetworkMenuMessage::EthernetPort(port_name, _message) => {
+                NetworkGroupKey::EthernetPort(port_name.clone())
+            }
+            NetworkMenuMessage::BluetoothAdapter(controller_name, _message) => {
+                NetworkGroupKey::BluetoothAdapter(controller_name.clone())
+            }
+            NetworkMenuMessage::Reachability(_) => NetworkGroupKey::Reachability,
+            NetworkMenuMessage::Tailnet(_) => NetworkGroupKey::Tailnet,
+            NetworkMenuMessage::VpnTunnels(_) => NetworkGroupKey::VpnTunnels,
+            NetworkMenuMessage::Wifi(delivery) => {
+                self.readings.wifi.receive(delivery.clone(), clock);
+                let fresh_keys = self.reconcile_wifi_adapters();
+                return self.renewed_groups(&fresh_keys, connected_controllers, config, clock);
+            }
+            NetworkMenuMessage::MobileModems(delivery) => {
+                self.readings.mobile_modems.receive(delivery.clone(), clock);
+                let fresh_keys = self.reconcile_mobile_modems();
+                return self.renewed_groups(&fresh_keys, connected_controllers, config, clock);
+            }
+            NetworkMenuMessage::Ethernet(delivery) => {
+                self.readings.ethernet.receive(delivery.clone(), clock);
+                let fresh_keys = self.reconcile_ethernet_ports();
+                return self.renewed_groups(&fresh_keys, connected_controllers, config, clock);
+            }
+            NetworkMenuMessage::Bluetooth(delivery) => {
+                let notices = self.receive_bluetooth(delivery.as_ref().clone(), config, clock);
+                let fresh_keys = self.reconcile_bluetooth_adapters();
+                let renewed =
+                    self.renewed_groups(&fresh_keys, connected_controllers, config, clock);
+                return notices
+                    .into_iter()
+                    .map(NodeAction::Notify)
+                    .chain([renewed])
+                    .collect();
+            }
+            NetworkMenuMessage::KernelErrors(outcome) => {
+                self.readings.kernel_errors.receive(outcome.clone(), clock);
+                return self.renewed_groups(&[], connected_controllers, config, clock);
+            }
             NetworkMenuMessage::RoutedGateways(delivery) => {
-                self.routed_gateways.receive(delivery, clock);
-                match self.routed_gateways.get() {
-                    Some(_) => self.gateway_latencies.inputs_found(),
-                    None => self.gateway_latencies.inputs_missing(),
+                self.readings
+                    .routed_gateways
+                    .receive(delivery.clone(), clock);
+                match self.readings.routed_gateways.get() {
+                    Some(_) => self.readings.gateway_latencies.inputs_found(),
+                    None => self.readings.gateway_latencies.inputs_missing(),
                 }
-                NodeAction::None
+                return NodeAction::None;
             }
             NetworkMenuMessage::GatewayLatencies(delivery) => {
-                self.gateway_latencies.receive(delivery, clock);
-                NodeAction::None
+                self.readings
+                    .gateway_latencies
+                    .receive(delivery.clone(), clock);
+                return NodeAction::None;
             }
             NetworkMenuMessage::Shared(shared) => {
-                self.system_bus.adopt(&shared);
-                let gateways = GatewayReadings {
-                    routed_gateways: &self.routed_gateways,
-                    gateway_latencies: &self.gateway_latencies,
+                self.system_bus.adopt(shared);
+                self.stored.update(shared);
+                let input = NetworkInput {
+                    readings: &self.readings,
+                    connected_controllers,
                 };
-                NodeAction::Batch(vec![
-                    self.wifi_adapters
-                        .update(
-                            WifiAdaptersMessage::Shared(shared.clone()),
-                            gateways,
-                            config,
-                            clock,
-                        )
-                        .map(NetworkMenuMessage::WifiAdapters),
-                    self.mobile_modems
-                        .update(MobileModemsMessage::Shared(shared.clone()), config, clock)
-                        .map(NetworkMenuMessage::MobileModems),
-                    self.ethernet_ports
-                        .update(
-                            EthernetPortsMessage::Shared(shared.clone()),
-                            gateways,
-                            config,
-                            clock,
-                        )
-                        .map(NetworkMenuMessage::EthernetPorts),
-                    self.bluetooth_adapters
-                        .update(
-                            BluetoothAdaptersMessage::Shared(shared.clone()),
-                            connected_controllers,
-                            config,
-                            clock,
-                        )
-                        .map(NetworkMenuMessage::BluetoothAdapters),
-                    self.reachability
-                        .update(ReachabilityMessage::State(shared.clone()), config, clock)
-                        .map(NetworkMenuMessage::Reachability),
-                    self.tailnet
-                        .update(TailnetMessage::State(shared.clone()), config, clock)
-                        .map(NetworkMenuMessage::Tailnet),
-                    self.vpn_tunnels
-                        .update(VpnTunnelsMessage::State(shared), config, clock)
-                        .map(NetworkMenuMessage::VpnTunnels),
-                ])
+                return Self::change_groups(
+                    &mut self.groups,
+                    |_key| true,
+                    |key, group| group.state_changed(key, shared.clone(), input, config, clock),
+                );
             }
+        };
+        let input = NetworkInput {
+            readings: &self.readings,
+            connected_controllers,
+        };
+        match self.groups.get_mut(&group_key) {
+            Some(group) => group.update(group_key, message, input, config, clock),
+            None => NodeAction::None,
         }
     }
 
     fn subscription(
         &self,
         config: &Config,
-        _connected_controllers: Self::ParentState<'_>,
+        connected_controllers: Self::ParentState<'_>,
     ) -> Subscription<NetworkMenuMessage> {
-        let adapter_card_open = self
-            .wifi_adapters
-            .adapters
+        let gateways = if self
+            .groups
             .values()
-            .map(WifiAdapterGroup::details_liveness)
-            .chain(
-                self.ethernet_ports
-                    .ports
-                    .values()
-                    .map(EthernetPortGroup::details_liveness),
-            )
-            .any(|liveness| liveness == Liveness::Open);
-        let gateways = if adapter_card_open {
+            .any(|group| group.menu_reading_liveness() == Liveness::Open)
+        {
             Subscription::batch([
                 self.system_bus
                     .subscription(|system_bus| {
                         source_subscription(RoutedGatewaysSource { system_bus })
                     })
                     .map(NetworkMenuMessage::RoutedGateways),
-                self.routed_gateways
+                self.readings
+                    .routed_gateways
                     .get()
                     .map_or_else(Subscription::none, |routed_gateways| {
                         source_subscription(GatewayLatenciesSource {
@@ -250,32 +237,26 @@ impl PanelNode for NetworkMenu {
         };
         Subscription::batch([
             gateways,
-            self.wifi_adapters
-                .subscription()
-                .map(NetworkMenuMessage::WifiAdapters),
-            self.mobile_modems
-                .subscription()
+            self.system_bus
+                .subscription(|system_bus| source_subscription(WifiSource { system_bus }))
+                .map(NetworkMenuMessage::Wifi),
+            self.system_bus
+                .subscription(|system_bus| source_subscription(MobileModemsSource { system_bus }))
                 .map(NetworkMenuMessage::MobileModems),
-            self.ethernet_ports
-                .subscription()
-                .map(NetworkMenuMessage::EthernetPorts),
-            self.bluetooth_adapters
-                .subscription()
-                .map(NetworkMenuMessage::BluetoothAdapters),
-            self.reachability
-                .subscription(config)
-                .map(NetworkMenuMessage::Reachability),
-            self.tailnet
-                .subscription(config)
-                .map(NetworkMenuMessage::Tailnet),
-            self.vpn_tunnels
-                .subscription(config)
-                .map(NetworkMenuMessage::VpnTunnels),
+            self.system_bus
+                .subscription(|system_bus| source_subscription(EthernetSource { system_bus }))
+                .map(NetworkMenuMessage::Ethernet),
+            self.system_bus
+                .subscription(|system_bus| source_subscription(BluetoothSource { system_bus }))
+                .map(|delivery| NetworkMenuMessage::Bluetooth(Box::new(delivery))),
+            source_subscription(DeviceKernelErrorsSource).map(NetworkMenuMessage::KernelErrors),
+            self.group_subscriptions(self.input(connected_controllers), config),
         ])
     }
 }
 
 impl NetworkMenu {
+    #[must_use]
     pub fn cascade_groups<'node>(
         &'node self,
         config: &'node Config,
@@ -284,70 +265,12 @@ impl NetworkMenu {
         connected_controllers: &'node LatestSourceValue<ConnectedControllersSource>,
         open_submenus: &[NodeKey],
     ) -> Vec<CascadeGroup<'node, NetworkMenuMessage>> {
-        self.wifi_adapters
-            .cascade_groups(
-                self.gateway_readings(),
-                config,
-                clock,
-                layout,
-                open_submenus,
-            )
-            .into_iter()
-            .map(|group| group.map(NetworkMenuMessage::WifiAdapters))
-            .chain(
-                self.mobile_modems
-                    .cascade_groups(config, clock, layout, open_submenus)
-                    .into_iter()
-                    .map(|group| group.map(NetworkMenuMessage::MobileModems)),
-            )
-            .chain(
-                self.ethernet_ports
-                    .cascade_groups(
-                        self.gateway_readings(),
-                        config,
-                        clock,
-                        layout,
-                        open_submenus,
-                    )
-                    .into_iter()
-                    .map(|group| group.map(NetworkMenuMessage::EthernetPorts)),
-            )
-            .chain(
-                self.bluetooth_adapters
-                    .cascade_groups(config, clock, layout, connected_controllers, open_submenus)
-                    .into_iter()
-                    .map(|group| group.map(NetworkMenuMessage::BluetoothAdapters)),
-            )
-            .chain(iter::once(
-                CascadeGroup::with_rows_when_open(
-                    self.reachability.state.key.clone(),
-                    self.reachability
-                        .view(config, clock, DrawPlacement::GroupRow(layout)),
-                    open_submenus,
-                    || self.reachability.rows_view(config, clock, layout),
-                )
-                .map(NetworkMenuMessage::Reachability),
-            ))
-            .chain(iter::once(
-                CascadeGroup::with_rows_when_open(
-                    self.tailnet.state.key.clone(),
-                    self.tailnet
-                        .view(config, clock, DrawPlacement::GroupRow(layout)),
-                    open_submenus,
-                    || self.tailnet.rows_view(config, clock, layout),
-                )
-                .map(NetworkMenuMessage::Tailnet),
-            ))
-            .chain(iter::once(
-                CascadeGroup::with_rows_when_open(
-                    self.vpn_tunnels.state.key.clone(),
-                    self.vpn_tunnels
-                        .view(config, clock, DrawPlacement::GroupRow(layout)),
-                    open_submenus,
-                    || self.vpn_tunnels.rows_view(config, clock, layout),
-                )
-                .map(NetworkMenuMessage::VpnTunnels),
-            ))
-            .collect()
+        self.group_cascades(
+            self.input(connected_controllers),
+            config,
+            clock,
+            layout,
+            open_submenus,
+        )
     }
 }

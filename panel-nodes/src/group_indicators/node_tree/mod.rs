@@ -35,7 +35,7 @@ pub use self::{
     group_node::{GroupNode, KeyedGroupMessage},
     hovered_card_key::hovered_card_key,
     indicator_node::{CardOffer, ChildEvent, IndicatorNode, KeyedChildEvent, toasting_indicator},
-    menu_groups::MenuGroup,
+    menu_groups::{MenuGroup, renew_groups, settle_discovered_groups},
     node_action::{NodeAction, NodeAlerts, RaisedAlert},
     node_gesture::{GestureResponse, NodeGesture, NodeGestures, PowerGlyph},
     node_state::{

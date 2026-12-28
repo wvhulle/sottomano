@@ -5,8 +5,8 @@ use sottomano_surfaces::background_runtime::clock::Clock;
 use sottomano_toml_config::Config;
 
 use super::{
-    CardOffer, GroupHeadline, GroupState, IndicatorNode, KeyedChildEvent, Liveness, NodeAction,
-    NodeStateMessage, Presence, panel_node::PanelNode,
+    CardOffer, DrawPlacement, GroupHeadline, GroupState, IndicatorNode, KeyedChildEvent, Liveness,
+    NodeAction, NodeStateMessage, Presence, panel_node::PanelNode,
 };
 
 #[derive(Debug, Clone)]
@@ -44,6 +44,7 @@ pub trait GroupNode:
         input: <Self::Parent as PanelNode>::ChildInput<'node>,
         config: &'node Config,
         clock: Clock,
+        placement: DrawPlacement,
     ) -> GroupHeadline<'node, Self::Message>;
 
     fn headline_card<'node>(
