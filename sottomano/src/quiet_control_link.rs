@@ -28,8 +28,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
         let current_status = self
             .panel_contents
             .panel_menus
-            .top_center
-            .agenda
+            .shared_state
             .quiet_schedule
             .published_status;
         self.publish_quiet_status(current_status)

@@ -1,13 +1,15 @@
 use iced::Subscription;
 use sottomano_panel_nodes::{
     group_indicators::node_tree::{
-        BusLink, ChildEvent, KeyedChildEvent, NodeAction, NodeStateMessage,
+        BusLink, ChildEvent, KeyedChildEvent, NodeAction, NodeOpening, NodeStateMessage,
     },
     setting_indicators::SettingMessage,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
     indicator_keys::idle_pause_indicators::IdlePauseIndicatorKey,
+    menu_handles::menu_group_keys::SessionGroupKey,
+    node_paths::group_paths::GroupPath,
 };
 use sottomano_system_ids::ProcessId;
 use sottomano_system_readings::{
@@ -32,9 +34,18 @@ pub struct IdleChainControl {
 }
 
 impl IdleChainControl {
-    pub fn adopt_buses(&mut self, message: &NodeStateMessage) {
+    pub fn shared_change(&mut self, message: &NodeStateMessage) {
         self.system_bus.adopt(message);
         self.session_bus.adopt(message);
+        if let NodeStateMessage::Focus(focus) = message
+            && focus
+                .on_group(&GroupPath::Session(SessionGroupKey::IdlePause))
+                .group
+                .opening()
+                == NodeOpening::Closed
+        {
+            self.chain_state.close_all_timers();
+        }
     }
 
     fn change_setting(
@@ -86,7 +97,6 @@ impl IdleChainControl {
                 let rearmed = self.chain_state.receive_standby_choice(saved_choice);
                 rearmed.into()
             }
-            IdlePauseMessage::ScreenPowerChangedByIdleAction(_) => NodeAction::None,
             IdlePauseMessage::CompositorWindowPids(window_pids) => {
                 self.compositor_window_pids = window_pids;
                 NodeAction::None
@@ -127,9 +137,8 @@ impl IdleChainControl {
                 event: ChildEvent::State(_),
                 ..
             })
-            | IdlePauseMessage::State(_) => {
-                unreachable!("pin and bell changes go to the idle pause group")
-            }
+            | IdlePauseMessage::ScreenPowerChangedByIdleAction(_)
+            | IdlePauseMessage::State(_) => NodeAction::None,
         }
     }
 

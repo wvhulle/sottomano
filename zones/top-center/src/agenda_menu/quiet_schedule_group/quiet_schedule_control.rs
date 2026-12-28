@@ -1,10 +1,14 @@
 use iced::{Subscription, Task};
 use sottomano_panel_nodes::{
-    group_indicators::node_tree::{ChildEvent, KeyedChildEvent, NodeAction},
+    group_indicators::node_tree::{
+        ChildEvent, KeyedChildEvent, NodeAction, NodeOpening, NodeStateMessage,
+    },
     menu_update::{ScreenOffOverride, ShellRequest},
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::logged_failure_task, clock::Clock},
+    menu_handles::menu_group_keys::AgendaGroupKey,
+    node_paths::group_paths::GroupPath,
     notification_toasts::toast_messages::NotificationMessage,
 };
 use sottomano_system_readings::{
@@ -67,7 +71,7 @@ impl QuietScheduleControl {
         )
     }
 
-    pub fn close_sliders(&mut self) {
+    fn close_sliders(&mut self) {
         self.sliders.quiet_from.close();
         self.sliders.quiet_until.close();
         self.sliders.screen_off.close();
@@ -161,5 +165,22 @@ impl QuietScheduleControl {
             NodeAction::Shell(ShellRequest::QuietStatus(status))
         };
         NodeAction::Batch(vec![handled, rearmed.into(), announced, status_report])
+    }
+
+    pub fn shared_change(
+        &mut self,
+        message: &NodeStateMessage,
+        clock: Clock,
+    ) -> NodeAction<QuietScheduleMessage> {
+        if let NodeStateMessage::Focus(focus) = message
+            && focus
+                .on_group(&GroupPath::Agenda(AgendaGroupKey::QuietSchedule))
+                .group
+                .opening()
+                == NodeOpening::Closed
+        {
+            self.close_sliders();
+        }
+        self.update(QuietScheduleMessage::State(message.clone()), clock)
     }
 }

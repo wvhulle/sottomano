@@ -210,8 +210,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             .chain(
                 self.panel_contents
                     .panel_menus
-                    .bottom_end
-                    .session
+                    .shared_state
                     .tray
                     .icon_requests(&self.config),
             )

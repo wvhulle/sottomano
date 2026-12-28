@@ -64,14 +64,10 @@ pub struct ShellReadings<'shell> {
 
 impl<'shell> ShellReadings<'shell> {
     #[must_use]
-    pub fn top_end_state(
-        self,
-        bottom_end: &BottomEndZone,
-        shared_state: &'shell SharedMenuState,
-    ) -> TopEndParentState<'shell> {
+    pub fn top_end_state(self, shared_state: &'shell SharedMenuState) -> TopEndParentState<'shell> {
         TopEndParentState {
             dark_mode: &shared_state.dark_mode.readings,
-            idle_chain: bottom_end.session.idle_control.chain_state.idle_chain(),
+            idle_chain: shared_state.idle_control.chain_state.idle_chain(),
             desktop_entries: self.desktop_entries,
             outputs: self.outputs,
             icon_catalog: self.icon_catalog,
@@ -85,6 +81,8 @@ impl<'shell> ShellReadings<'shell> {
         clock: Clock,
     ) -> AgendaParentState<'shell> {
         AgendaParentState {
+            quiet_schedule: &shared_state.quiet_schedule,
+            session_focus: &shared_state.session_focus,
             location: &shared_state.location,
             notification_status: self.notification_status,
             clock,
@@ -116,8 +114,13 @@ impl<'shell> ShellReadings<'shell> {
     }
 
     #[must_use]
-    pub const fn session_state(self) -> SessionParentState<'shell> {
+    pub const fn session_state(
+        self,
+        shared_state: &'shell SharedMenuState,
+    ) -> SessionParentState<'shell> {
         SessionParentState {
+            chain_state: &shared_state.idle_control.chain_state,
+            tray: &shared_state.tray,
             icon_catalog: self.icon_catalog,
             window_placement: self.window_placement,
         }
@@ -141,10 +144,10 @@ impl PanelMenus {
         compositor_rules: CompositorRulesFile,
         clock: Clock,
     ) -> Self {
-        let agenda = AgendaMenu::new(config, &secrets, clock);
+        let agenda = AgendaMenu::new(config, &secrets);
         let display = DisplayMenu::new(config, &secrets);
         Self {
-            shared_state: SharedMenuState::new(compositor_rules, clock),
+            shared_state: SharedMenuState::new(config, compositor_rules, clock),
             top_start: TopStartZone {
                 hardware: HardwareMenu::default(),
                 storage: StorageMenu::default(),

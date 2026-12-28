@@ -60,7 +60,7 @@ impl PanelContents {
         compositor: &CompositorWindowState,
         clock: Clock,
     ) -> NodeAction<PanelMenusMessage> {
-        let session_focus = &self.panel_menus.top_center.agenda.session_focus;
+        let session_focus = &self.panel_menus.shared_state.session_focus;
         self.panel_menus
             .shared_state
             .shell_settings

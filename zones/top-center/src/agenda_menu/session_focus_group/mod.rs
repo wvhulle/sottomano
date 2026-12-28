@@ -220,15 +220,15 @@ impl GroupNode for SessionFocusGroup {
         &mut self,
         group_key: &AgendaGroupKey,
         message: SessionFocusMessage,
-        _input: AgendaInput<'_>,
-        _config: &Config,
-        _clock: Clock,
+        input: AgendaInput<'_>,
+        config: &Config,
+        clock: Clock,
     ) -> NodeAction<SessionFocusMessage> {
         match message {
             SessionFocusMessage::Indicator(KeyedChildEvent { key, event }) => match event {
                 ChildEvent::Node(FocusIndicatorMessage::BreakStarted(action)) => action.into(),
                 ChildEvent::Node(FocusIndicatorMessage::WarningSnoozed) => {
-                    unreachable!("the menu's focus state handles a snooze")
+                    self.parent_reading_changed(group_key, input, config, clock)
                 }
                 ChildEvent::State(message) => indicator_state_changed(
                     &mut self.indicators,
@@ -242,7 +242,7 @@ impl GroupNode for SessionFocusGroup {
                 group_state_changed(&mut self.indicators, message, group_key, &mut self.state)
             }
             SessionFocusMessage::Tracker(_) => {
-                unreachable!("the menu's focus state handles tracker messages")
+                self.parent_reading_changed(group_key, input, config, clock)
             }
         }
     }

@@ -1,8 +1,18 @@
 use iced::{Subscription, Task};
+use sottomano_bottom_end_zone::{
+    BottomEndMessage,
+    session_menu::{
+        idle_pause_groups::{IdleChainState, idle_chain_control::IdleChainControl},
+        menu_routing::SessionMenuMessage,
+        tray_group::tray_items::TrayItems,
+    },
+};
 use sottomano_bottom_start_zone::{
     BottomStartMessage, settings_menu::shell_settings::ShellSettings,
 };
-use sottomano_panel_nodes::group_indicators::node_tree::{NodeAction, NodeStateMessage};
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    ChildEvent, KeyedChildEvent, NodeAction, NodeStateMessage,
+};
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
     hover_cards::latest_source_value::LatestSourceValue,
@@ -11,6 +21,18 @@ use sottomano_system_commands::compositor_rule_files::CompositorRulesFile;
 use sottomano_system_readings::{
     system_protocol_clients::dbus_desktop_buses::SystemBus,
     weather::situo_location_fix::LocationUpdateSource,
+};
+use sottomano_toml_config::Config;
+use sottomano_top_center_zone::{
+    TopCenterMessage,
+    agenda_menu::{
+        menu_routing::AgendaMenuMessage,
+        notification_group::{NotificationGroupMessage, NotificationIndicatorMessage},
+        quiet_schedule_group::{
+            QuietScheduleMessage, quiet_schedule_control::QuietScheduleControl,
+        },
+        session_focus_group::{FocusIndicatorMessage, SessionFocusMessage, SessionFocusState},
+    },
 };
 use sottomano_top_end_zone::{
     TopEndMessage,
@@ -26,28 +48,63 @@ pub struct SharedMenuState {
     pub location: LatestSourceValue<LocationUpdateSource>,
     pub shell_settings: ShellSettings,
     pub dark_mode: DarkModeControl,
-}
-
-fn dark_mode_message(message: DarkModeMessage) -> PanelMenusMessage {
-    PanelMenusMessage::from(DisplayMenuMessage::DarkMode(message))
+    pub quiet_schedule: QuietScheduleControl,
+    pub session_focus: SessionFocusState,
+    pub idle_control: IdleChainControl,
+    pub tray: TrayItems,
 }
 
 impl SharedMenuState {
     #[must_use]
-    pub fn new(compositor_rules: CompositorRulesFile, clock: Clock) -> Self {
+    pub fn new(config: &Config, compositor_rules: CompositorRulesFile, clock: Clock) -> Self {
         Self {
             location: LatestSourceValue::default(),
             shell_settings: ShellSettings::from(compositor_rules),
             dark_mode: DarkModeControl::from(clock),
+            quiet_schedule: QuietScheduleControl::default(),
+            session_focus: SessionFocusState::started_at(
+                &config.panel_menus.agenda.focus_session,
+                clock,
+            ),
+            idle_control: IdleChainControl::default(),
+            tray: TrayItems::default(),
         }
     }
 
-    pub fn load() -> Task<PanelMenusMessage> {
-        DarkModeControl::load().map(dark_mode_message)
+    pub fn load(config: &Config, clock: Clock) -> Task<PanelMenusMessage> {
+        Task::batch([
+            DarkModeControl::load()
+                .map(DisplayMenuMessage::DarkMode)
+                .map(PanelMenusMessage::from),
+            SessionFocusState::load(config, clock)
+                .map(AgendaMenuMessage::SessionFocus)
+                .map(PanelMenusMessage::from),
+            QuietScheduleControl::load()
+                .map(AgendaMenuMessage::QuietSchedule)
+                .map(PanelMenusMessage::from),
+            IdleChainState::load()
+                .map(SessionMenuMessage::IdlePause)
+                .map(PanelMenusMessage::from),
+        ])
     }
 
-    pub fn subscription() -> Subscription<PanelMenusMessage> {
-        DarkModeControl::subscription().map(dark_mode_message)
+    pub fn subscription(&self, config: &Config) -> Subscription<PanelMenusMessage> {
+        Subscription::batch([
+            DarkModeControl::subscription()
+                .map(DisplayMenuMessage::DarkMode)
+                .map(PanelMenusMessage::from),
+            SessionFocusState::idle_subscription(config)
+                .map(AgendaMenuMessage::SessionFocus)
+                .map(PanelMenusMessage::from),
+            self.idle_control
+                .subscription(config)
+                .map(SessionMenuMessage::IdlePause)
+                .map(PanelMenusMessage::from),
+            self.tray
+                .subscription()
+                .map(SessionMenuMessage::Tray)
+                .map(PanelMenusMessage::from),
+        ])
     }
 
     pub fn system_bus_subscription(system_bus: &SystemBus) -> Subscription<PanelMenusMessage> {
@@ -56,13 +113,22 @@ impl SharedMenuState {
                 system_bus: system_bus.clone(),
             })
             .map(PanelMenusMessage::Location),
-            DarkModeControl::resume_subscription(system_bus).map(dark_mode_message),
+            DarkModeControl::resume_subscription(system_bus)
+                .map(DisplayMenuMessage::DarkMode)
+                .map(PanelMenusMessage::from),
+            QuietScheduleControl::resume_subscription(system_bus)
+                .map(AgendaMenuMessage::QuietSchedule)
+                .map(PanelMenusMessage::from),
+            SessionFocusState::sleep_subscription(system_bus)
+                .map(AgendaMenuMessage::SessionFocus)
+                .map(PanelMenusMessage::from),
         ])
     }
 
     pub fn update(
         &mut self,
         message: &PanelMenusMessage,
+        config: &Config,
         clock: Clock,
     ) -> NodeAction<PanelMenusMessage> {
         match message {
@@ -70,7 +136,8 @@ impl SharedMenuState {
                 self.location.receive(delivery.clone(), clock);
                 self.dark_mode
                     .update(DarkModeMessage::LocationFix(delivery.clone()), clock)
-                    .map(dark_mode_message)
+                    .map(DisplayMenuMessage::DarkMode)
+                    .map(PanelMenusMessage::from)
             }
             PanelMenusMessage::BottomStart(BottomStartMessage::Settings(message)) => self
                 .shell_settings
@@ -81,16 +148,90 @@ impl SharedMenuState {
             ))) => self
                 .dark_mode
                 .update(message.clone(), clock)
-                .map(dark_mode_message),
-            PanelMenusMessage::Shared(shared) => {
-                if let NodeStateMessage::Focus(focus) = shared {
-                    self.shell_settings.close_hidden_sliders(focus);
-                }
-                self.dark_mode
-                    .shared_change(shared, clock)
-                    .map(dark_mode_message)
+                .map(DisplayMenuMessage::DarkMode)
+                .map(PanelMenusMessage::from),
+            PanelMenusMessage::TopCenter(TopCenterMessage::Agenda(message)) => {
+                self.agenda_changed(message, config, clock)
+            }
+            PanelMenusMessage::BottomEnd(BottomEndMessage::Session(
+                SessionMenuMessage::IdlePause(message),
+            )) => self
+                .idle_control
+                .update(message.clone(), clock)
+                .map(SessionMenuMessage::IdlePause)
+                .map(PanelMenusMessage::from),
+            PanelMenusMessage::BottomEnd(BottomEndMessage::Session(SessionMenuMessage::Tray(
+                message,
+            ))) => self
+                .tray
+                .update(message, clock)
+                .map(SessionMenuMessage::Tray)
+                .map(PanelMenusMessage::from),
+            PanelMenusMessage::Shared(shared) => self.shared_change(shared, clock),
+            _ => NodeAction::None,
+        }
+    }
+
+    fn agenda_changed(
+        &mut self,
+        message: &AgendaMenuMessage,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<PanelMenusMessage> {
+        let focus_config = &config.panel_menus.agenda.focus_session;
+        match message {
+            AgendaMenuMessage::QuietSchedule(message) => self
+                .quiet_schedule
+                .update(message.clone(), clock)
+                .map(AgendaMenuMessage::QuietSchedule)
+                .map(PanelMenusMessage::from),
+            AgendaMenuMessage::Notification(NotificationGroupMessage::Indicator(
+                KeyedChildEvent {
+                    event: ChildEvent::Node(NotificationIndicatorMessage::DoNotDisturbPressed),
+                    ..
+                },
+            )) => self
+                .quiet_schedule
+                .update(QuietScheduleMessage::ToggleQuietNow, clock)
+                .map(AgendaMenuMessage::QuietSchedule)
+                .map(PanelMenusMessage::from),
+            AgendaMenuMessage::SessionFocus(SessionFocusMessage::Tracker(message)) => self
+                .session_focus
+                .track(message.clone(), focus_config, clock)
+                .map(AgendaMenuMessage::SessionFocus)
+                .map(PanelMenusMessage::from)
+                .into(),
+            AgendaMenuMessage::SessionFocus(SessionFocusMessage::Indicator(KeyedChildEvent {
+                event: ChildEvent::Node(FocusIndicatorMessage::WarningSnoozed),
+                ..
+            })) => {
+                self.session_focus.snooze_warning(focus_config, clock);
+                NodeAction::None
             }
             _ => NodeAction::None,
         }
+    }
+
+    fn shared_change(
+        &mut self,
+        shared: &NodeStateMessage,
+        clock: Clock,
+    ) -> NodeAction<PanelMenusMessage> {
+        if let NodeStateMessage::Focus(focus) = shared {
+            self.shell_settings.close_hidden_sliders(focus);
+        }
+        self.idle_control.shared_change(shared);
+        self.tray.session_bus.adopt(shared);
+        let dark_mode_change = self
+            .dark_mode
+            .shared_change(shared, clock)
+            .map(DisplayMenuMessage::DarkMode)
+            .map(PanelMenusMessage::from);
+        let quiet_change = self
+            .quiet_schedule
+            .shared_change(shared, clock)
+            .map(AgendaMenuMessage::QuietSchedule)
+            .map(PanelMenusMessage::from);
+        NodeAction::Batch(vec![dark_mode_change, quiet_change])
     }
 }

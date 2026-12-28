@@ -35,7 +35,7 @@ pub struct TrayItems {
 }
 
 impl TrayItems {
-    pub fn menu_item_clicked(
+    fn menu_item_clicked(
         &self,
         address: String,
         menu_path: String,
@@ -66,7 +66,25 @@ impl TrayItems {
         }
     }
 
-    pub fn receive(&mut self, update: TrayUpdate, clock: Clock) {
+    pub fn update(&mut self, message: &TrayMessage, clock: Clock) -> NodeAction<TrayMessage> {
+        match message {
+            TrayMessage::Update(update) => {
+                self.receive(update.clone(), clock);
+                NodeAction::None
+            }
+            TrayMessage::Send { command, token } => {
+                self.command(command.clone(), token.clone()).into()
+            }
+            TrayMessage::MenuItemClicked {
+                address,
+                menu_path,
+                id,
+            } => self.menu_item_clicked(address.clone(), menu_path.clone(), *id),
+            TrayMessage::Indicator(_) | TrayMessage::State(_) => NodeAction::None,
+        }
+    }
+
+    fn receive(&mut self, update: TrayUpdate, clock: Clock) {
         match update {
             TrayUpdate::Connected(host) => self.host = TrayHostConnection::Connected(host),
             TrayUpdate::Items(items) => {

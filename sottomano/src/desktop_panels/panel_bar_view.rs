@@ -136,7 +136,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             (Position::Top, PanelZone::End) => handles
                 .zone_view(
                     &menus.top_end,
-                    shell_readings.top_end_state(&menus.bottom_end, &menus.shared_state),
+                    shell_readings.top_end_state(&menus.shared_state),
                     config,
                     clock,
                 )
@@ -152,7 +152,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             (Position::Bottom, PanelZone::End) => handles
                 .zone_view(
                     &menus.bottom_end,
-                    shell_readings.session_state(),
+                    shell_readings.session_state(&menus.shared_state),
                     config,
                     clock,
                 )

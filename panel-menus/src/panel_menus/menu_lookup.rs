@@ -48,7 +48,7 @@ impl PanelMenus {
                 .map(PanelMenusMessage::TopCenter),
             PanelMenuKey::TopEnd(menu_key) => self.top_end[menu_key]
                 .view(
-                    shell_readings.top_end_state(&self.bottom_end, &self.shared_state),
+                    shell_readings.top_end_state(&self.shared_state),
                     config,
                     clock,
                 )
@@ -61,7 +61,11 @@ impl PanelMenus {
                 )
                 .map(PanelMenusMessage::BottomStart),
             PanelMenuKey::BottomEnd(menu_key) => self.bottom_end[menu_key]
-                .view(shell_readings.session_state(), config, clock)
+                .view(
+                    shell_readings.session_state(&self.shared_state),
+                    config,
+                    clock,
+                )
                 .map(PanelMenusMessage::BottomEnd),
             PanelMenuKey::WindowMenuBar => Row::new().into(),
         }
@@ -100,7 +104,7 @@ impl PanelMenus {
             ),
             PanelMenuKey::TopEnd(menu_key) => lifted_cascades(
                 self.top_end[menu_key].cascade_groups(
-                    shell_readings.top_end_state(&self.bottom_end, &self.shared_state),
+                    shell_readings.top_end_state(&self.shared_state),
                     config,
                     clock,
                     layout,
@@ -120,7 +124,7 @@ impl PanelMenus {
             ),
             PanelMenuKey::BottomEnd(menu_key) => lifted_cascades(
                 self.bottom_end[menu_key].cascade_groups(
-                    shell_readings.session_state(),
+                    shell_readings.session_state(&self.shared_state),
                     config,
                     clock,
                     layout,
@@ -156,7 +160,7 @@ impl PanelMenus {
             ),
             PanelMenuKey::TopEnd(menu_key) => self.top_end[menu_key].card(
                 card_target,
-                shell_readings.top_end_state(&self.bottom_end, &self.shared_state),
+                shell_readings.top_end_state(&self.shared_state),
                 config,
                 clock,
             ),
@@ -168,7 +172,7 @@ impl PanelMenus {
             ),
             PanelMenuKey::BottomEnd(menu_key) => self.bottom_end[menu_key].card(
                 card_target,
-                shell_readings.session_state(),
+                shell_readings.session_state(&self.shared_state),
                 config,
                 clock,
             ),
@@ -188,13 +192,13 @@ impl PanelMenus {
                 .handle_look(&self.top_end.gaming.readings.gamepad_state.controllers),
             PanelMenuKey::TopCenter(menu_key) => self.top_center[menu_key]
                 .handle_look(shell_readings.agenda_state(&self.shared_state, clock)),
-            PanelMenuKey::TopEnd(menu_key) => self.top_end[menu_key]
-                .handle_look(shell_readings.top_end_state(&self.bottom_end, &self.shared_state)),
+            PanelMenuKey::TopEnd(menu_key) => {
+                self.top_end[menu_key].handle_look(shell_readings.top_end_state(&self.shared_state))
+            }
             PanelMenuKey::BottomStart(menu_key) => self.bottom_start[menu_key]
                 .handle_look(shell_readings.bottom_start_state(&self.shared_state)),
-            PanelMenuKey::BottomEnd(menu_key) => {
-                self.bottom_end[menu_key].handle_look(shell_readings.session_state())
-            }
+            PanelMenuKey::BottomEnd(menu_key) => self.bottom_end[menu_key]
+                .handle_look(shell_readings.session_state(&self.shared_state)),
             PanelMenuKey::WindowMenuBar => MenuHandleLook::default(),
         }
     }

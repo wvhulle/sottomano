@@ -10,11 +10,11 @@ use sottomano_surfaces::{
     menu_handles::{group_menu_topic::GroupMenuTopic, menu_group_keys::SessionGroupKey},
 };
 use sottomano_system_readings::desktop_windows_apps::window_edge_placement::Placement;
-use sottomano_toml_config::{Config, panel_menus::session_menu::tray::TrayConfig};
+use sottomano_toml_config::panel_menus::session_menu::tray::TrayConfig;
 
 use self::{
     clipboard_group::ClipboardGroup,
-    idle_pause_groups::{IdleChainState, IdlePauseGroups, idle_chain_control::IdleChainControl},
+    idle_pause_groups::{IdleChainState, IdlePauseGroups},
     login_session_group::LoginSessionGroup,
     menu_routing::SessionMenuMessage,
     tray_group::{TrayGroup, tray_items::TrayItems},
@@ -27,13 +27,13 @@ pub mod menu_routing;
 pub mod tray_group;
 
 pub struct SessionMenu {
-    pub idle_control: IdleChainControl,
-    pub tray: TrayItems,
     pub groups: BTreeMap<SessionGroupKey, Box<dyn MenuGroup<SessionMenu>>>,
 }
 
 #[derive(Clone, Copy)]
 pub struct SessionParentState<'parent> {
+    pub chain_state: &'parent IdleChainState,
+    pub tray: &'parent TrayItems,
     pub icon_catalog: &'parent IconCatalog,
     pub window_placement: &'parent Placement,
 }
@@ -62,26 +62,7 @@ impl Default for SessionMenu {
             (SessionGroupKey::Tray, Box::<TrayGroup>::default()),
         ];
         Self {
-            idle_control: IdleChainControl::default(),
-            tray: TrayItems::default(),
             groups: BTreeMap::from(groups),
-        }
-    }
-}
-
-impl SessionMenu {
-    #[must_use]
-    pub fn input<'menu>(
-        &'menu self,
-        parent_state: SessionParentState<'menu>,
-        config: &'menu Config,
-    ) -> SessionInput<'menu> {
-        SessionInput {
-            chain_state: &self.idle_control.chain_state,
-            tray: &self.tray,
-            tray_config: &config.panel_menus.session.tray,
-            icon_catalog: parent_state.icon_catalog,
-            window_placement: parent_state.window_placement,
         }
     }
 }

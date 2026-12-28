@@ -1,9 +1,7 @@
 use iced::Subscription;
 use sottomano_panel_nodes::group_menus::group_menu_state::MenuTopicPresence;
 use sottomano_surfaces::window_list::OutputWindows;
-use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::{
-    SessionBus, SystemBus,
-};
+use sottomano_system_readings::system_protocol_clients::dbus_desktop_buses::SessionBus;
 
 use crate::{panel_contents::PanelContents, shell_message::Message};
 
@@ -19,11 +17,5 @@ impl PanelContents {
                 .map(Message::WindowMenuBar),
             OutputWindows::session_bus_subscription(session_bus).map(Message::OutputWindows),
         ])
-    }
-
-    pub fn system_bus_subscription(&self, system_bus: &SystemBus) -> Subscription<Message> {
-        self.panel_menus
-            .system_bus_subscription(system_bus)
-            .map(Message::PanelMenus)
     }
 }

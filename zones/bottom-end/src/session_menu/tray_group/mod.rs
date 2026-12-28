@@ -188,9 +188,9 @@ impl GroupNode for TrayGroup {
         &mut self,
         group_key: &SessionGroupKey,
         message: TrayMessage,
-        _input: SessionInput<'_>,
-        _config: &Config,
-        _clock: Clock,
+        input: SessionInput<'_>,
+        config: &Config,
+        clock: Clock,
     ) -> NodeAction<TrayMessage> {
         match message {
             TrayMessage::Indicator(KeyedChildEvent { key, event }) => match event {
@@ -206,11 +206,12 @@ impl GroupNode for TrayGroup {
             TrayMessage::State(message) => {
                 group_state_changed(&mut self.indicators, message, group_key, &mut self.state)
             }
+            TrayMessage::Update(TrayUpdate::Items(_)) => {
+                self.parent_reading_changed(group_key, input, config, clock)
+            }
             TrayMessage::Update(_)
             | TrayMessage::Send { .. }
-            | TrayMessage::MenuItemClicked { .. } => {
-                unreachable!("the menu handles messages of the tray host")
-            }
+            | TrayMessage::MenuItemClicked { .. } => NodeAction::None,
         }
     }
 

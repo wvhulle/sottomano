@@ -132,7 +132,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             HoverTarget::Node(NodeKey::Row(IndicatorPath::Session(
                 SessionIndicatorPath::Tray(item_key),
             ))) => {
-                let tray_group = &contents.panel_menus.bottom_end.session.tray;
+                let tray_group = &contents.panel_menus.shared_state.tray;
                 self.cascading_menu(
                     tray_group
                         .item_menu_entries(item_key, config, icon_catalog)

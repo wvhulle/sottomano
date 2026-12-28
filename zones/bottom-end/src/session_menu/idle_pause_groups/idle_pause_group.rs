@@ -209,9 +209,9 @@ impl GroupNode for IdlePauseGroups {
         &mut self,
         group_key: &SessionGroupKey,
         message: IdlePauseMessage,
-        _input: SessionInput<'_>,
-        _config: &Config,
-        _clock: Clock,
+        input: SessionInput<'_>,
+        config: &Config,
+        clock: Clock,
     ) -> NodeAction<IdlePauseMessage> {
         match message {
             IdlePauseMessage::Indicator(KeyedChildEvent {
@@ -223,7 +223,10 @@ impl GroupNode for IdlePauseGroups {
             IdlePauseMessage::State(message) => {
                 group_state_changed(&mut self.indicators, message, group_key, &mut self.state)
             }
-            _ => unreachable!("the menu's idle chain control handles every other message"),
+            IdlePauseMessage::SleepObstacles(_) => {
+                self.parent_reading_changed(group_key, input, config, clock)
+            }
+            _ => NodeAction::None,
         }
     }
 

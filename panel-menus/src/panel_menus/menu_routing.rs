@@ -5,9 +5,7 @@ use situo_location_proxy::LocationUpdate;
 use sottomano_bottom_end_zone::{
     BottomEndMessage,
     services_menu::menu_routing::ServicesMenuMessage,
-    session_menu::{
-        SessionMenu, idle_pause_groups::IdlePauseMessage, menu_routing::SessionMenuMessage,
-    },
+    session_menu::{idle_pause_groups::IdlePauseMessage, menu_routing::SessionMenuMessage},
     virtualization_menu::menu_routing::VirtualizationMenuMessage,
 };
 use sottomano_bottom_start_zone::{
@@ -20,15 +18,11 @@ use sottomano_panel_nodes::{
     group_menus::group_menu_state::StoredNodeStates,
 };
 use sottomano_surfaces::background_runtime::clock::Clock;
-use sottomano_system_readings::{
-    Source, system_protocol_clients::dbus_desktop_buses::SystemBus,
-    weather::situo_location_fix::LocationUpdateSource,
-};
+use sottomano_system_readings::{Source, weather::situo_location_fix::LocationUpdateSource};
 use sottomano_toml_config::Config;
 use sottomano_top_center_zone::{
     TopCenterMessage,
     agenda_menu::{
-        AgendaMenu,
         menu_routing::AgendaMenuMessage,
         session_focus_group::{FocusSignal, SessionFocusMessage, TrackerMessage},
     },
@@ -149,7 +143,7 @@ impl PanelMenus {
         config: &Config,
         clock: Clock,
     ) -> NodeAction<PanelMenusMessage> {
-        let shared_change = self.shared_state.update(&message, clock);
+        let shared_change = self.shared_state.update(&message, config, clock);
         let routed = match message {
             PanelMenusMessage::Location(_) => self.update(
                 PanelMenusMessage::from(AgendaMenuMessage::LocationRenewed),
@@ -193,7 +187,7 @@ impl PanelMenus {
                 .top_end
                 .update(
                     message,
-                    shell_readings.top_end_state(&self.bottom_end, &self.shared_state),
+                    shell_readings.top_end_state(&self.shared_state),
                     config,
                     clock,
                 )
@@ -209,7 +203,12 @@ impl PanelMenus {
                 .map(PanelMenusMessage::BottomStart),
             PanelMenusMessage::BottomEnd(message) => self
                 .bottom_end
-                .update(message, shell_readings.session_state(), config, clock)
+                .update(
+                    message,
+                    shell_readings.session_state(&self.shared_state),
+                    config,
+                    clock,
+                )
                 .map(PanelMenusMessage::BottomEnd),
             PanelMenusMessage::Shared(shared) => NodeAction::Batch(vec![
                 self.top_start
@@ -231,7 +230,7 @@ impl PanelMenus {
                 self.top_end
                     .update(
                         TopEndMessage::Shared(shared.clone()),
-                        shell_readings.top_end_state(&self.bottom_end, &self.shared_state),
+                        shell_readings.top_end_state(&self.shared_state),
                         config,
                         clock,
                     )
@@ -247,7 +246,7 @@ impl PanelMenus {
                 self.bottom_end
                     .update(
                         BottomEndMessage::Shared(shared.clone()),
-                        shell_readings.session_state(),
+                        shell_readings.session_state(&self.shared_state),
                         config,
                         clock,
                     )
@@ -264,7 +263,7 @@ impl PanelMenus {
         clock: Clock,
     ) -> Subscription<PanelMenusMessage> {
         Subscription::batch([
-            SharedMenuState::subscription(),
+            self.shared_state.subscription(config),
             zone_subscriptions(
                 &self.top_start,
                 &self.top_end.gaming.readings.gamepad_state.controllers,
@@ -279,7 +278,7 @@ impl PanelMenus {
             .map(PanelMenusMessage::TopCenter),
             zone_subscriptions(
                 &self.top_end,
-                shell_readings.top_end_state(&self.bottom_end, &self.shared_state),
+                shell_readings.top_end_state(&self.shared_state),
                 config,
             )
             .map(PanelMenusMessage::TopEnd),
@@ -289,18 +288,12 @@ impl PanelMenus {
                 config,
             )
             .map(PanelMenusMessage::BottomStart),
-            zone_subscriptions(&self.bottom_end, shell_readings.session_state(), config)
-                .map(PanelMenusMessage::BottomEnd),
-        ])
-    }
-
-    pub fn system_bus_subscription(
-        &self,
-        system_bus: &SystemBus,
-    ) -> Subscription<PanelMenusMessage> {
-        Subscription::batch([
-            SharedMenuState::system_bus_subscription(system_bus),
-            AgendaMenu::bus_subscription(system_bus).map(PanelMenusMessage::from),
+            zone_subscriptions(
+                &self.bottom_end,
+                shell_readings.session_state(&self.shared_state),
+                config,
+            )
+            .map(PanelMenusMessage::BottomEnd),
         ])
     }
 
@@ -309,10 +302,8 @@ impl PanelMenus {
             Task::perform(StoredNodeStates::load(), |stored| {
                 PanelMenusMessage::Shared(NodeStateMessage::Restore(Arc::new(stored)))
             }),
-            SharedMenuState::load(),
+            SharedMenuState::load(config, clock),
             SettingsMenu::load().map(PanelMenusMessage::from),
-            AgendaMenu::load(config, clock).map(PanelMenusMessage::from),
-            SessionMenu::load().map(PanelMenusMessage::from),
         ])
     }
 }

@@ -206,7 +206,7 @@ impl GroupNode for QuietScheduleGroup {
             QuietScheduleMessage::State(message) => {
                 group_state_changed(&mut self.indicators, message, group_key, &mut self.state)
             }
-            _ => unreachable!("the menu's quiet schedule handles every other message"),
+            _ => NodeAction::None,
         }
     }
 

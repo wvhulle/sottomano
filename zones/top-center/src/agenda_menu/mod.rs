@@ -34,13 +34,13 @@ pub mod session_focus_group;
 pub mod weather_group;
 
 pub struct AgendaMenu {
-    pub quiet_schedule: QuietScheduleControl,
-    pub session_focus: SessionFocusState,
     pub groups: BTreeMap<AgendaGroupKey, Box<dyn MenuGroup<AgendaMenu>>>,
 }
 
 #[derive(Clone, Copy)]
 pub struct AgendaParentState<'parent> {
+    pub quiet_schedule: &'parent QuietScheduleControl,
+    pub session_focus: &'parent SessionFocusState,
     pub location: &'parent LatestSourceValue<LocationUpdateSource>,
     pub notification_status: NotificationStatus,
     pub clock: Clock,
@@ -56,27 +56,9 @@ pub struct AgendaInput<'menu> {
     pub clock: Clock,
 }
 
-impl<'parent> AgendaParentState<'parent> {
-    const fn menu_input(
-        self,
-        quiet_schedule: &'parent QuietScheduleControl,
-        session_focus: &'parent SessionFocusState,
-        config: &'parent Config,
-    ) -> AgendaInput<'parent> {
-        AgendaInput {
-            location: self.location,
-            notification_status: self.notification_status,
-            quiet_schedule,
-            session_focus,
-            config,
-            clock: self.clock,
-        }
-    }
-}
-
 impl AgendaMenu {
     #[must_use]
-    pub fn new(config: &Config, secrets: &SecretPaths, clock: Clock) -> Self {
+    pub fn new(config: &Config, secrets: &SecretPaths) -> Self {
         let groups: [(AgendaGroupKey, Box<dyn MenuGroup<AgendaMenu>>); 7] = [
             (
                 AgendaGroupKey::Clock,
@@ -99,11 +81,6 @@ impl AgendaMenu {
             ),
         ];
         Self {
-            quiet_schedule: QuietScheduleControl::default(),
-            session_focus: SessionFocusState::started_at(
-                &config.panel_menus.agenda.focus_session,
-                clock,
-            ),
             groups: BTreeMap::from(groups),
         }
     }

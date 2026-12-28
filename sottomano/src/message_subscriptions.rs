@@ -8,6 +8,7 @@ use iced::{
 };
 use iced_wayland_subscriber::output::{self, OutputEvent};
 use sottomano_compositor_model::compositor_backend::CompositorBackend;
+use sottomano_panel_menus::panel_menus::shared_menu_state::SharedMenuState;
 use sottomano_panel_nodes::group_indicators::node_tree::BusLink;
 use sottomano_surfaces::{
     hover_cards::{
@@ -136,9 +137,9 @@ fn bus_subscriptions<Backend: CompositorBackend>(
                 .map(Message::IconThemeChanged),
             ])
         }),
-        state
-            .system_bus
-            .subscription(|system_bus| state.panel_contents.system_bus_subscription(&system_bus)),
+        state.system_bus.subscription(|system_bus| {
+            SharedMenuState::system_bus_subscription(&system_bus).map(Message::PanelMenus)
+        }),
     ])
 }
 

@@ -94,8 +94,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
     pub(crate) fn refocus_session(&mut self) -> Task<Message> {
         self.panel_contents
             .panel_menus
-            .top_center
-            .agenda
+            .shared_state
             .session_focus
             .refocus(&self.compositor, &self.window_processes)
             .map(AgendaMenuMessage::SessionFocus)
