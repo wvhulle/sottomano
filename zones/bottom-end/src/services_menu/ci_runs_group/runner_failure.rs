@@ -51,6 +51,26 @@ pub struct CiRunnerFailure {
 }
 
 impl CiRunnerFailure {
+    pub(crate) fn listed_sections() -> BTreeMap<CiRunnerFailureSection, SectionNode<CiRunnerFailure>>
+    {
+        BTreeMap::from([(
+            CiRunnerFailureSection::Error,
+            SectionNode::<CiRunnerFailure>::listed("Error", |node, input, _config, _clock| {
+                input.runner_section(
+                    node.runner_kind,
+                    &node.runner_label,
+                    "Error",
+                    SectionBody {
+                        caption: Caption::Uncaptioned,
+                        content: SectionContent::Paragraph(node.error_text.clone()),
+                    },
+                )
+            }),
+        )])
+    }
+}
+
+impl CiRunnerFailure {
     #[must_use]
     pub fn reported(watched: &WatchedCiRunner<'_>) -> Option<Self> {
         let status_text = match &watched.runner.access {
@@ -75,20 +95,7 @@ impl CiRunnerFailure {
             runner_label: watched.runner_label.to_owned(),
             status_text,
             error_text,
-            sections: BTreeMap::from([(
-                CiRunnerFailureSection::Error,
-                SectionNode::<CiRunnerFailure>::listed("Error", |node, input, _config, _clock| {
-                    input.runner_section(
-                        node.runner_kind,
-                        &node.runner_label,
-                        "Error",
-                        SectionBody {
-                            caption: Caption::Uncaptioned,
-                            content: SectionContent::Paragraph(node.error_text.clone()),
-                        },
-                    )
-                }),
-            )]),
+            sections: Self::listed_sections(),
         })
     }
 }

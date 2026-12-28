@@ -114,6 +114,31 @@ pub struct BcachefsMember {
     pub sections: BTreeMap<BcachefsMemberSection, SectionNode<BcachefsMember>>,
 }
 
+impl BcachefsMember {
+    pub(crate) fn listed_sections() -> BTreeMap<BcachefsMemberSection, SectionNode<BcachefsMember>>
+    {
+        BTreeMap::from([(
+            BcachefsMemberSection::Member,
+            SectionNode::<BcachefsMember>::listed(
+                DiskSpaceOccupancySource::NAME,
+                |node, input, _config, _clock| {
+                    input
+                        .space
+                        .section(|occupancy| match node.device(occupancy) {
+                            Some(device) => SectionBody::from(&BcachefsMemberIndicator { device }),
+                            None => SectionBody {
+                                caption: Caption::Uncaptioned,
+                                content: SectionContent::Paragraph(
+                                    "the member is no longer listed".into(),
+                                ),
+                            },
+                        })
+                },
+            ),
+        )])
+    }
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum BcachefsMemberSection {
     Member,
@@ -125,27 +150,7 @@ impl BcachefsMember {
         Self {
             state: ChildState::default(),
             partition,
-            sections: BTreeMap::from([(
-                BcachefsMemberSection::Member,
-                SectionNode::<BcachefsMember>::listed(
-                    DiskSpaceOccupancySource::NAME,
-                    |node, input, _config, _clock| {
-                        input
-                            .space
-                            .section(|occupancy| match node.device(occupancy) {
-                                Some(device) => {
-                                    SectionBody::from(&BcachefsMemberIndicator { device })
-                                }
-                                None => SectionBody {
-                                    caption: Caption::Uncaptioned,
-                                    content: SectionContent::Paragraph(
-                                        "the member is no longer listed".into(),
-                                    ),
-                                },
-                            })
-                    },
-                ),
-            )]),
+            sections: Self::listed_sections(),
         }
     }
 }

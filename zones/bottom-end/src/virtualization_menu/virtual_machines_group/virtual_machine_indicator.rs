@@ -91,47 +91,62 @@ pub struct VirtualMachineIndicator {
     pub window_presses: PressStates<VirtualMachineIndicator, ()>,
 }
 
+impl VirtualMachineIndicator {
+    pub(crate) fn listed_sections()
+    -> BTreeMap<VirtualMachineSection, SectionNode<VirtualMachineIndicator>> {
+        BTreeMap::from([(
+            VirtualMachineSection::Machine,
+            SectionNode::<VirtualMachineIndicator>::listed(
+                "Machine",
+                |node, input, _config, clock| {
+                    input.titled_section("Machine", |_readout| {
+                        SectionBody::from(dictionary_table(node.record.entries(clock)))
+                    })
+                },
+            ),
+        )])
+    }
+
+    pub(crate) fn listed_window_presses() -> PressStates<VirtualMachineIndicator, ()> {
+        PressStates {
+            current: |node: &VirtualMachineIndicator, _input| match &node.record {
+                MachineRecord::Running(machine)
+                    if matches!(machine.launch.display, GuestDisplay::Windowed) =>
+                {
+                    PressOffer::Offered(())
+                }
+                MachineRecord::Running(_) | MachineRecord::Inactive(_) => PressOffer::Unoffered,
+            },
+            presses: BTreeMap::from([(
+                (),
+                vec![PressNode {
+                    gesture: MouseGesture::RightClick,
+                    does: "Focus its window",
+                    respond: |_node, (), _input, _config| {
+                        GestureResponse::Sends(VirtualMachineMessage::FocusWindow)
+                    },
+                }],
+            )]),
+        }
+    }
+
+    pub(crate) fn listed_presses() -> PressStates<VirtualMachineIndicator, PowerPress> {
+        power_press_states(
+            MACHINE_POWER_PRESSES,
+            |node: &VirtualMachineIndicator, _input| node.record.power().press_offer(),
+            |_node, press, _input, _config| press.response(VirtualMachineMessage::Pressed),
+        )
+    }
+}
+
 impl From<MachineRecord> for VirtualMachineIndicator {
     fn from(record: MachineRecord) -> Self {
         Self {
             state: ChildState::default(),
             record,
-            sections: BTreeMap::from([(
-                VirtualMachineSection::Machine,
-                SectionNode::<VirtualMachineIndicator>::listed(
-                    "Machine",
-                    |node, input, _config, clock| {
-                        input.titled_section("Machine", |_readout| {
-                            SectionBody::from(dictionary_table(node.record.entries(clock)))
-                        })
-                    },
-                ),
-            )]),
-            press_states: power_press_states(
-                MACHINE_POWER_PRESSES,
-                |node: &VirtualMachineIndicator, _input| node.record.power().press_offer(),
-                |_node, press, _input, _config| press.response(VirtualMachineMessage::Pressed),
-            ),
-            window_presses: PressStates {
-                current: |node: &VirtualMachineIndicator, _input| match &node.record {
-                    MachineRecord::Running(machine)
-                        if matches!(machine.launch.display, GuestDisplay::Windowed) =>
-                    {
-                        PressOffer::Offered(())
-                    }
-                    MachineRecord::Running(_) | MachineRecord::Inactive(_) => PressOffer::Unoffered,
-                },
-                presses: BTreeMap::from([(
-                    (),
-                    vec![PressNode {
-                        gesture: MouseGesture::RightClick,
-                        does: "Focus its window",
-                        respond: |_node, (), _input, _config| {
-                            GestureResponse::Sends(VirtualMachineMessage::FocusWindow)
-                        },
-                    }],
-                )]),
-            },
+            sections: Self::listed_sections(),
+            press_states: Self::listed_presses(),
+            window_presses: Self::listed_window_presses(),
         }
     }
 }

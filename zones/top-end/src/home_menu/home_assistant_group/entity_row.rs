@@ -51,6 +51,27 @@ pub struct EntityRow {
     pub press_states: PressStates<EntityRow, EntityPress>,
 }
 
+impl EntityRow {
+    pub(crate) fn listed_sections() -> BTreeMap<EntitySection, SectionNode<EntityRow>> {
+        BTreeMap::from([(
+            EntitySection::Entity,
+            SectionNode::<EntityRow>::listed(
+                ENTITY_SECTION_TITLE,
+                |node, input, _config, _clock| {
+                    input.home.section(|_labelled_home| node.entity_body())
+                },
+            ),
+        )])
+    }
+
+    pub(crate) fn listed_presses() -> PressStates<EntityRow, EntityPress> {
+        PressStates {
+            current: offered_press,
+            presses: entity_presses(),
+        }
+    }
+}
+
 #[derive(Debug, Clone)]
 pub enum EntityRowMessage {
     Pressed,
@@ -75,19 +96,8 @@ impl From<HomeEntity> for EntityRow {
                 &entity.control,
             ),
             entity,
-            sections: BTreeMap::from([(
-                EntitySection::Entity,
-                SectionNode::<EntityRow>::listed(
-                    ENTITY_SECTION_TITLE,
-                    |node, input, _config, _clock| {
-                        input.home.section(|_labelled_home| node.entity_body())
-                    },
-                ),
-            )]),
-            press_states: PressStates {
-                current: offered_press,
-                presses: entity_presses(),
-            },
+            sections: Self::listed_sections(),
+            press_states: Self::listed_presses(),
         }
     }
 }

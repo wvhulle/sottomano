@@ -109,6 +109,61 @@ pub struct CapturingApp {
     pub press_states: PressStates<CapturingApp, MicrophoneCapture>,
 }
 
+impl CapturingApp {
+    pub(crate) fn listed_sections() -> BTreeMap<CapturingAppSection, SectionNode<CapturingApp>> {
+        BTreeMap::from([(
+            CapturingAppSection::Captures,
+            SectionNode::<CapturingApp>::listed(
+                AudioGraphSource::NAME,
+                |node, readings, config, clock| {
+                    readings.graph.section(|_graph| {
+                        SectionBody::from(dictionary_table(
+                            readings
+                                .process_captures(node.app.process)
+                                .captures
+                                .iter()
+                                .map(|app_capture| capture_cell(app_capture, clock, config)),
+                        ))
+                    })
+                },
+            ),
+        )])
+    }
+
+    pub(crate) fn listed_presses() -> PressStates<CapturingApp, MicrophoneCapture> {
+        PressStates {
+            current: |node, readings| {
+                let records_microphone = readings
+                    .process_captures(node.app.process)
+                    .captures
+                    .iter()
+                    .any(|app_capture| app_capture.medium == CapturedMedium::Microphone);
+                PressOffer::Offered(if records_microphone {
+                    MicrophoneCapture::Recording
+                } else {
+                    MicrophoneCapture::NotRecording
+                })
+            },
+            presses: BTreeMap::from([
+                (
+                    MicrophoneCapture::Recording,
+                    vec![
+                        focus_press(),
+                        PressNode {
+                            gesture: MouseGesture::RightClick,
+                            does: "mute or unmute its recording",
+                            respond: |_node, _microphone, _readings, _config| {
+                                GestureResponse::Sends(CapturingAppMessage::ToggleRecordingMute)
+                            },
+                        },
+                    ],
+                ),
+                (MicrophoneCapture::NotRecording, vec![focus_press()]),
+            ]),
+        }
+    }
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum CapturingAppSection {
     Captures,
@@ -129,53 +184,8 @@ impl From<CapturingAppKey> for CapturingApp {
         Self {
             state: ChildState::default(),
             app,
-            sections: BTreeMap::from([(
-                CapturingAppSection::Captures,
-                SectionNode::<CapturingApp>::listed(
-                    AudioGraphSource::NAME,
-                    |node, readings, config, clock| {
-                        readings.graph.section(|_graph| {
-                            SectionBody::from(dictionary_table(
-                                readings
-                                    .process_captures(node.app.process)
-                                    .captures
-                                    .iter()
-                                    .map(|app_capture| capture_cell(app_capture, clock, config)),
-                            ))
-                        })
-                    },
-                ),
-            )]),
-            press_states: PressStates {
-                current: |node, readings| {
-                    let records_microphone = readings
-                        .process_captures(node.app.process)
-                        .captures
-                        .iter()
-                        .any(|app_capture| app_capture.medium == CapturedMedium::Microphone);
-                    PressOffer::Offered(if records_microphone {
-                        MicrophoneCapture::Recording
-                    } else {
-                        MicrophoneCapture::NotRecording
-                    })
-                },
-                presses: BTreeMap::from([
-                    (
-                        MicrophoneCapture::Recording,
-                        vec![
-                            focus_press(),
-                            PressNode {
-                                gesture: MouseGesture::RightClick,
-                                does: "mute or unmute its recording",
-                                respond: |_node, _microphone, _readings, _config| {
-                                    GestureResponse::Sends(CapturingAppMessage::ToggleRecordingMute)
-                                },
-                            },
-                        ],
-                    ),
-                    (MicrophoneCapture::NotRecording, vec![focus_press()]),
-                ]),
-            },
+            sections: Self::listed_sections(),
+            press_states: Self::listed_presses(),
         }
     }
 }

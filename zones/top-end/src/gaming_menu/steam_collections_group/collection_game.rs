@@ -45,6 +45,38 @@ pub struct CollectionGame {
     pub press_states: PressStates<CollectionGame, ()>,
 }
 
+impl CollectionGame {
+    pub(crate) fn listed_sections() -> BTreeMap<CollectionGameSection, SectionNode<CollectionGame>>
+    {
+        BTreeMap::from([(
+            CollectionGameSection::Installed,
+            SectionNode::<CollectionGame>::listed("Installed", |node, input, config, _clock| {
+                input
+                    .library
+                    .titled_section("Installed", |_| node.installed_body(input, config))
+            }),
+        )])
+    }
+
+    pub(crate) fn listed_presses() -> PressStates<CollectionGame, ()> {
+        PressStates {
+            current: |_node, _input| PressOffer::Offered(()),
+            presses: BTreeMap::from([(
+                (),
+                vec![PressNode {
+                    gesture: MouseGesture::LeftClick,
+                    does: "open this game's page in Steam",
+                    respond: |node: &CollectionGame, (), _input, _config| {
+                        GestureResponse::Sends(OpenGamePage {
+                            app_id: node.app.app_id,
+                        })
+                    },
+                }],
+            )]),
+        }
+    }
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum CollectionGameSection {
     Installed,
@@ -55,32 +87,8 @@ impl From<SteamAppKey> for CollectionGame {
         Self {
             state: ChildState::default(),
             app,
-            sections: BTreeMap::from([(
-                CollectionGameSection::Installed,
-                SectionNode::<CollectionGame>::listed(
-                    "Installed",
-                    |node, input, config, _clock| {
-                        input
-                            .library
-                            .titled_section("Installed", |_| node.installed_body(input, config))
-                    },
-                ),
-            )]),
-            press_states: PressStates {
-                current: |_node, _input| PressOffer::Offered(()),
-                presses: BTreeMap::from([(
-                    (),
-                    vec![PressNode {
-                        gesture: MouseGesture::LeftClick,
-                        does: "open this game's page in Steam",
-                        respond: |node: &CollectionGame, (), _input, _config| {
-                            GestureResponse::Sends(OpenGamePage {
-                                app_id: node.app.app_id,
-                            })
-                        },
-                    }],
-                )]),
-            },
+            sections: Self::listed_sections(),
+            press_states: Self::listed_presses(),
         }
     }
 }

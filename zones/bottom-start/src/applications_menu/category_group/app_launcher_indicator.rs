@@ -106,6 +106,66 @@ pub struct AppLauncher {
     pub press_states: PressStates<AppLauncher, AppWindowPresence>,
 }
 
+impl AppLauncher {
+    pub(crate) fn listed_sections() -> BTreeMap<AppLauncherSection, SectionNode<AppLauncher>> {
+        BTreeMap::from([
+            (
+                AppLauncherSection::DesktopEntry,
+                SectionNode::<AppLauncher>::listed(
+                    "Desktop entry",
+                    |node, input, config, clock| {
+                        Section::shell(
+                            "Desktop entry",
+                            &ShownDesktopEntry {
+                                app: &node.app,
+                                open_windows: node.open_windows(input),
+                            },
+                            config,
+                            clock,
+                            desktop_entry_body,
+                        )
+                    },
+                ),
+            ),
+            (
+                AppLauncherSection::InstalledPackage,
+                SectionNode::<AppLauncher> {
+                    title: InstalledAppPackageSource::NAME,
+                    presence: AppLauncher::package_presence,
+                    draw: |_node, input, _config, _clock| {
+                        input.installed_package.section(installed_package_section)
+                    },
+                },
+            ),
+            (
+                AppLauncherSection::PackageFacts,
+                SectionNode::<AppLauncher> {
+                    title: NixPackageFactsSource::NAME,
+                    presence: AppLauncher::package_presence,
+                    draw: |_node, input, _config, _clock| {
+                        input.package_facts.section(installed_nix_facts_section)
+                    },
+                },
+            ),
+        ])
+    }
+
+    pub(crate) fn listed_presses() -> PressStates<AppLauncher, AppWindowPresence> {
+        PressStates {
+            current: |node, input| {
+                PressOffer::Offered(match node.open_windows(input) {
+                    AppWindowsShown::Open(_) => AppWindowPresence::Open,
+                    AppWindowsShown::NoneOpen => AppWindowPresence::NoneOpen,
+                })
+            },
+            presses: BTreeMap::from([
+                (AppWindowPresence::NoneOpen, vec![launch_press()]),
+                (AppWindowPresence::Open, vec![launch_press(), focus_press()]),
+            ]),
+        }
+    }
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum AppLauncherSection {
     DesktopEntry,
@@ -143,58 +203,8 @@ impl From<LaunchableApp> for AppLauncher {
         Self {
             state: ChildState::default(),
             app,
-            sections: BTreeMap::from([
-                (
-                    AppLauncherSection::DesktopEntry,
-                    SectionNode::<AppLauncher>::listed(
-                        "Desktop entry",
-                        |node, input, config, clock| {
-                            Section::shell(
-                                "Desktop entry",
-                                &ShownDesktopEntry {
-                                    app: &node.app,
-                                    open_windows: node.open_windows(input),
-                                },
-                                config,
-                                clock,
-                                desktop_entry_body,
-                            )
-                        },
-                    ),
-                ),
-                (
-                    AppLauncherSection::InstalledPackage,
-                    SectionNode::<AppLauncher> {
-                        title: InstalledAppPackageSource::NAME,
-                        presence: AppLauncher::package_presence,
-                        draw: |_node, input, _config, _clock| {
-                            input.installed_package.section(installed_package_section)
-                        },
-                    },
-                ),
-                (
-                    AppLauncherSection::PackageFacts,
-                    SectionNode::<AppLauncher> {
-                        title: NixPackageFactsSource::NAME,
-                        presence: AppLauncher::package_presence,
-                        draw: |_node, input, _config, _clock| {
-                            input.package_facts.section(installed_nix_facts_section)
-                        },
-                    },
-                ),
-            ]),
-            press_states: PressStates {
-                current: |node, input| {
-                    PressOffer::Offered(match node.open_windows(input) {
-                        AppWindowsShown::Open(_) => AppWindowPresence::Open,
-                        AppWindowsShown::NoneOpen => AppWindowPresence::NoneOpen,
-                    })
-                },
-                presses: BTreeMap::from([
-                    (AppWindowPresence::NoneOpen, vec![launch_press()]),
-                    (AppWindowPresence::Open, vec![launch_press(), focus_press()]),
-                ]),
-            },
+            sections: Self::listed_sections(),
+            press_states: Self::listed_presses(),
         }
     }
 }

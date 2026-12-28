@@ -70,29 +70,38 @@ pub struct NspawnContainerIndicator {
     pub press_states: PressStates<NspawnContainerIndicator, UnitActivity>,
 }
 
+impl NspawnContainerIndicator {
+    pub(crate) fn listed_sections()
+    -> BTreeMap<NspawnContainerSection, SectionNode<NspawnContainerIndicator>> {
+        BTreeMap::from([(
+            NspawnContainerSection::Container,
+            SectionNode::<NspawnContainerIndicator>::listed(
+                "Container",
+                |node, input, _config, clock| {
+                    input.readout.titled_section("Container", |_readout| {
+                        SectionBody::from(dictionary_table(node.entries(input, clock)))
+                    })
+                },
+            ),
+        )])
+    }
+
+    pub(crate) fn listed_presses() -> PressStates<NspawnContainerIndicator, UnitActivity> {
+        PressStates::<NspawnContainerIndicator, UnitActivity>::unit_switched(
+            |node, input| input.switches.press_offer(&node.container.machine_name),
+            CONTAINER_SWITCH_FACE.presses,
+            |_node, activity, _input, _config| unit_switch_response(activity, NspawnSwitchPressed),
+        )
+    }
+}
+
 impl From<NspawnContainer> for NspawnContainerIndicator {
     fn from(container: NspawnContainer) -> Self {
         Self {
             state: ChildState::default(),
             container,
-            sections: BTreeMap::from([(
-                NspawnContainerSection::Container,
-                SectionNode::<NspawnContainerIndicator>::listed(
-                    "Container",
-                    |node, input, _config, clock| {
-                        input.readout.titled_section("Container", |_readout| {
-                            SectionBody::from(dictionary_table(node.entries(input, clock)))
-                        })
-                    },
-                ),
-            )]),
-            press_states: PressStates::<NspawnContainerIndicator, UnitActivity>::unit_switched(
-                |node, input| input.switches.press_offer(&node.container.machine_name),
-                CONTAINER_SWITCH_FACE.presses,
-                |_node, activity, _input, _config| {
-                    unit_switch_response(activity, NspawnSwitchPressed)
-                },
-            ),
+            sections: Self::listed_sections(),
+            press_states: Self::listed_presses(),
         }
     }
 }

@@ -45,6 +45,97 @@ pub struct ConnectedPeripheral {
     pub press_states: PressStates<ConnectedPeripheral, ()>,
 }
 
+impl ConnectedPeripheral {
+    pub(crate) fn listed_sections()
+    -> BTreeMap<ConnectedPeripheralSection, SectionNode<ConnectedPeripheral>> {
+        BTreeMap::from([
+            (
+                ConnectedPeripheralSection::Device,
+                SectionNode::<ConnectedPeripheral> {
+                    title: "Device",
+                    presence: |node, _input| {
+                        if node.device.name.is_empty() {
+                            Presence::Unlisted
+                        } else {
+                            Presence::Listed
+                        }
+                    },
+                    draw: |node, input, _config, _clock| {
+                        input.discovery.section(|_| SectionBody {
+                            caption: Caption::Uncaptioned,
+                            content: SectionContent::Paragraph(node.device.name.clone()),
+                        })
+                    },
+                },
+            ),
+            (
+                ConnectedPeripheralSection::InputReports,
+                SectionNode::<ConnectedPeripheral> {
+                    title: "Input reports, last 2 s",
+                    presence: |node, input| match node.input_reports(input.connected_controllers) {
+                        InputReports::Streamed(_) => Presence::Listed,
+                        InputReports::NotStreamed => Presence::Unlisted,
+                    },
+                    draw: |node, input, _config, _clock| {
+                        input
+                            .connected_controllers
+                            .section(|_| node.input_reports_section(input))
+                    },
+                },
+            ),
+            (
+                ConnectedPeripheralSection::Link,
+                SectionNode::<ConnectedPeripheral>::listed(
+                    "Link",
+                    |node, input, _config, clock| {
+                        input.discovery.section(|_| node.link_section(input, clock))
+                    },
+                ),
+            ),
+            (
+                ConnectedPeripheralSection::KernelMessages,
+                SectionNode::<ConnectedPeripheral>::listed(
+                    "Kernel messages",
+                    |node, input, _config, clock| {
+                        input
+                            .kernel_errors
+                            .section(|_| kernel_message_section(&node.kernel_errors(input, clock)))
+                    },
+                ),
+            ),
+            (
+                ConnectedPeripheralSection::Battery,
+                SectionNode::<ConnectedPeripheral> {
+                    title: "Battery",
+                    presence: |node, _input| match node.device.battery {
+                        DeviceBattery::Reported { .. } => Presence::Listed,
+                        DeviceBattery::Unreported => Presence::Unlisted,
+                    },
+                    draw: |node, input, _config, _clock| {
+                        input.discovery.section(|_| node.battery_section())
+                    },
+                },
+            ),
+        ])
+    }
+
+    pub(crate) fn listed_presses() -> PressStates<ConnectedPeripheral, ()> {
+        PressStates {
+            current: |_node, _input| PressOffer::Offered(()),
+            presses: BTreeMap::from([(
+                (),
+                vec![PressNode {
+                    gesture: MouseGesture::LeftClick,
+                    does: "disconnect this device",
+                    respond: |_node, (), _input, _config| {
+                        GestureResponse::Sends(BluetoothIndicatorMessage::DisconnectPressed)
+                    },
+                }],
+            )]),
+        }
+    }
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum ConnectedPeripheralSection {
     Device,
@@ -59,90 +150,8 @@ impl From<ConnectedDevice> for ConnectedPeripheral {
         Self {
             state: ChildState::default(),
             device,
-            sections: BTreeMap::from([
-                (
-                    ConnectedPeripheralSection::Device,
-                    SectionNode::<ConnectedPeripheral> {
-                        title: "Device",
-                        presence: |node, _input| {
-                            if node.device.name.is_empty() {
-                                Presence::Unlisted
-                            } else {
-                                Presence::Listed
-                            }
-                        },
-                        draw: |node, input, _config, _clock| {
-                            input.discovery.section(|_| SectionBody {
-                                caption: Caption::Uncaptioned,
-                                content: SectionContent::Paragraph(node.device.name.clone()),
-                            })
-                        },
-                    },
-                ),
-                (
-                    ConnectedPeripheralSection::InputReports,
-                    SectionNode::<ConnectedPeripheral> {
-                        title: "Input reports, last 2 s",
-                        presence: |node, input| match node
-                            .input_reports(input.connected_controllers)
-                        {
-                            InputReports::Streamed(_) => Presence::Listed,
-                            InputReports::NotStreamed => Presence::Unlisted,
-                        },
-                        draw: |node, input, _config, _clock| {
-                            input
-                                .connected_controllers
-                                .section(|_| node.input_reports_section(input))
-                        },
-                    },
-                ),
-                (
-                    ConnectedPeripheralSection::Link,
-                    SectionNode::<ConnectedPeripheral>::listed(
-                        "Link",
-                        |node, input, _config, clock| {
-                            input.discovery.section(|_| node.link_section(input, clock))
-                        },
-                    ),
-                ),
-                (
-                    ConnectedPeripheralSection::KernelMessages,
-                    SectionNode::<ConnectedPeripheral>::listed(
-                        "Kernel messages",
-                        |node, input, _config, clock| {
-                            input.kernel_errors.section(|_| {
-                                kernel_message_section(&node.kernel_errors(input, clock))
-                            })
-                        },
-                    ),
-                ),
-                (
-                    ConnectedPeripheralSection::Battery,
-                    SectionNode::<ConnectedPeripheral> {
-                        title: "Battery",
-                        presence: |node, _input| match node.device.battery {
-                            DeviceBattery::Reported { .. } => Presence::Listed,
-                            DeviceBattery::Unreported => Presence::Unlisted,
-                        },
-                        draw: |node, input, _config, _clock| {
-                            input.discovery.section(|_| node.battery_section())
-                        },
-                    },
-                ),
-            ]),
-            press_states: PressStates {
-                current: |_node, _input| PressOffer::Offered(()),
-                presses: BTreeMap::from([(
-                    (),
-                    vec![PressNode {
-                        gesture: MouseGesture::LeftClick,
-                        does: "disconnect this device",
-                        respond: |_node, (), _input, _config| {
-                            GestureResponse::Sends(BluetoothIndicatorMessage::DisconnectPressed)
-                        },
-                    }],
-                )]),
-            },
+            sections: Self::listed_sections(),
+            press_states: Self::listed_presses(),
         }
     }
 }

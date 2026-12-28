@@ -45,6 +45,31 @@ pub struct FilteredCollection {
     pub press_states: PressStates<FilteredCollection, ()>,
 }
 
+impl FilteredCollection {
+    pub(crate) fn listed_sections()
+    -> BTreeMap<FilteredCollectionSection, SectionNode<FilteredCollection>> {
+        BTreeMap::new()
+    }
+
+    pub(crate) fn listed_presses() -> PressStates<FilteredCollection, ()> {
+        PressStates {
+            current: |_node, ()| PressOffer::Offered(()),
+            presses: BTreeMap::from([(
+                (),
+                vec![PressNode {
+                    gesture: MouseGesture::LeftClick,
+                    does: "open this collection in Steam",
+                    respond: |node: &FilteredCollection, (), (), _config| {
+                        GestureResponse::Sends(OpenCollection {
+                            collection_id: node.collection.collection_id.clone(),
+                        })
+                    },
+                }],
+            )]),
+        }
+    }
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum FilteredCollectionSection {}
 
@@ -53,22 +78,8 @@ impl From<SteamCollectionKey> for FilteredCollection {
         Self {
             state: ChildState::default(),
             collection,
-            sections: BTreeMap::new(),
-            press_states: PressStates {
-                current: |_node, ()| PressOffer::Offered(()),
-                presses: BTreeMap::from([(
-                    (),
-                    vec![PressNode {
-                        gesture: MouseGesture::LeftClick,
-                        does: "open this collection in Steam",
-                        respond: |node: &FilteredCollection, (), (), _config| {
-                            GestureResponse::Sends(OpenCollection {
-                                collection_id: node.collection.collection_id.clone(),
-                            })
-                        },
-                    }],
-                )]),
-            },
+            sections: Self::listed_sections(),
+            press_states: Self::listed_presses(),
         }
     }
 }

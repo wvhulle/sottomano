@@ -68,6 +68,59 @@ pub struct AudioDevice {
     pub press_states: PressStates<AudioDevice, ()>,
 }
 
+impl AudioDevice {
+    pub(crate) fn listed_sections() -> BTreeMap<AudioDeviceSection, SectionNode<AudioDevice>> {
+        BTreeMap::from([(
+            AudioDeviceSection::Device,
+            SectionNode::<AudioDevice>::listed(
+                AudioGraphSource::NAME,
+                |node, input, _config, _clock| {
+                    input.graph.section(|_graph| {
+                        let standing_cell = node
+                            .standing(input.graph)
+                            .map(|standing| LabeledValue::new("State", standing_label(standing)));
+                        SectionBody::from(dictionary_table(
+                            [
+                                LabeledValue::new("Direction", flow_label(node.flow)),
+                                LabeledValue::new("Node", node.device.node_name.to_string()),
+                            ]
+                            .into_iter()
+                            .chain(standing_cell),
+                        ))
+                    })
+                },
+            ),
+        )])
+    }
+
+    pub(crate) fn listed_presses(flow: DeviceFlow) -> PressStates<AudioDevice, ()> {
+        PressStates {
+            current: |node, input| match node.standing(input.graph) {
+                Some(DefaultStanding::Selectable) => PressOffer::Offered(()),
+                Some(DefaultStanding::Default | DefaultStanding::Unplugged) | None => {
+                    PressOffer::Unoffered
+                }
+            },
+            presses: BTreeMap::from([(
+                (),
+                vec![PressNode {
+                    gesture: MouseGesture::LeftClick,
+                    does: match flow {
+                        DeviceFlow::Output => "make it the default output",
+                        DeviceFlow::Input => "make it the default input",
+                    },
+                    respond: |node: &AudioDevice, (), _input, _config| {
+                        GestureResponse::Sends(AudioIndicatorMessage::MakeDefault {
+                            flow: node.flow,
+                            node_name: node.device.node_name.clone(),
+                        })
+                    },
+                }],
+            )]),
+        }
+    }
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum AudioDeviceSection {
     Device,
@@ -80,51 +133,8 @@ impl AudioDevice {
             state: ChildState::default(),
             device,
             flow,
-            sections: BTreeMap::from([(
-                AudioDeviceSection::Device,
-                SectionNode::<AudioDevice>::listed(
-                    AudioGraphSource::NAME,
-                    |node, input, _config, _clock| {
-                        input.graph.section(|_graph| {
-                            let standing_cell = node.standing(input.graph).map(|standing| {
-                                LabeledValue::new("State", standing_label(standing))
-                            });
-                            SectionBody::from(dictionary_table(
-                                [
-                                    LabeledValue::new("Direction", flow_label(node.flow)),
-                                    LabeledValue::new("Node", node.device.node_name.to_string()),
-                                ]
-                                .into_iter()
-                                .chain(standing_cell),
-                            ))
-                        })
-                    },
-                ),
-            )]),
-            press_states: PressStates {
-                current: |node, input| match node.standing(input.graph) {
-                    Some(DefaultStanding::Selectable) => PressOffer::Offered(()),
-                    Some(DefaultStanding::Default | DefaultStanding::Unplugged) | None => {
-                        PressOffer::Unoffered
-                    }
-                },
-                presses: BTreeMap::from([(
-                    (),
-                    vec![PressNode {
-                        gesture: MouseGesture::LeftClick,
-                        does: match flow {
-                            DeviceFlow::Output => "make it the default output",
-                            DeviceFlow::Input => "make it the default input",
-                        },
-                        respond: |node: &AudioDevice, (), _input, _config| {
-                            GestureResponse::Sends(AudioIndicatorMessage::MakeDefault {
-                                flow: node.flow,
-                                node_name: node.device.node_name.clone(),
-                            })
-                        },
-                    }],
-                )]),
-            },
+            sections: Self::listed_sections(),
+            press_states: Self::listed_presses(flow),
         }
     }
 

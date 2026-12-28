@@ -122,87 +122,93 @@ pub struct LoadedModel {
     pub sections: BTreeMap<LoadedModelSection, SectionNode<LoadedModel>>,
 }
 
+impl LoadedModel {
+    pub(crate) fn listed_sections() -> BTreeMap<LoadedModelSection, SectionNode<LoadedModel>> {
+        BTreeMap::from([
+            (
+                LoadedModelSection::Server,
+                SectionNode::<LoadedModel>::listed(
+                    LlamaServerSource::NAME,
+                    |node, input, _config, _clock| {
+                        let endpoint = &input.servers[&node.unit].discovered.endpoint;
+                        input.servers[&node.unit].server.section(|server| {
+                            SectionBody::from(dictionary_table(
+                                server
+                                    .resident_model()
+                                    .map(|model| {
+                                        LabeledValue::new(
+                                            "Status",
+                                            llama_model_status_cell(model.status),
+                                        )
+                                    })
+                                    .into_iter()
+                                    .chain([LabeledValue::new(
+                                        "Web UI",
+                                        ValueCell::Link {
+                                            label: endpoint.clone(),
+                                            url: endpoint.clone(),
+                                        },
+                                    )]),
+                            ))
+                        })
+                    },
+                ),
+            ),
+            (
+                LoadedModelSection::AvailableModels,
+                SectionNode::<LoadedModel>::listed(
+                    "Available models",
+                    |node, input, _config, _clock| {
+                        input.servers[&node.unit]
+                            .server
+                            .section(available_models_section)
+                    },
+                ),
+            ),
+            (
+                LoadedModelSection::ModelProps,
+                SectionNode::<LoadedModel>::listed(
+                    LlamaModelPropsSource::NAME,
+                    |_node, input, _config, _clock| {
+                        input
+                            .model_cards
+                            .model_props
+                            .section(llama_model_props_section)
+                    },
+                ),
+            ),
+            (
+                LoadedModelSection::GgufCard,
+                SectionNode::<LoadedModel>::listed(
+                    GgufModelCardSource::NAME,
+                    |_node, input, _config, _clock| {
+                        input.model_cards.gguf_card.section(gguf_model_card_section)
+                    },
+                ),
+            ),
+            (
+                LoadedModelSection::BaseModelCard,
+                SectionNode::<LoadedModel>::listed(
+                    HuggingFaceModelCardSource::NAME,
+                    |_node, input, _config, _clock| {
+                        input
+                            .model_cards
+                            .base_model_card
+                            .section(hugging_face_model_card_section)
+                    },
+                ),
+            ),
+        ])
+    }
+}
+
 impl From<&LlamaServerKey> for LoadedModel {
     fn from(key: &LlamaServerKey) -> Self {
         Self {
             state: ChildState::default(),
             title: key.to_string(),
             unit: key.unit.clone(),
-            sections: BTreeMap::from([
-                (
-                    LoadedModelSection::Server,
-                    SectionNode::<LoadedModel>::listed(
-                        LlamaServerSource::NAME,
-                        |node, input, _config, _clock| {
-                            let endpoint = &input.servers[&node.unit].discovered.endpoint;
-                            input.servers[&node.unit].server.section(|server| {
-                                SectionBody::from(dictionary_table(
-                                    server
-                                        .resident_model()
-                                        .map(|model| {
-                                            LabeledValue::new(
-                                                "Status",
-                                                llama_model_status_cell(model.status),
-                                            )
-                                        })
-                                        .into_iter()
-                                        .chain([LabeledValue::new(
-                                            "Web UI",
-                                            ValueCell::Link {
-                                                label: endpoint.clone(),
-                                                url: endpoint.clone(),
-                                            },
-                                        )]),
-                                ))
-                            })
-                        },
-                    ),
-                ),
-                (
-                    LoadedModelSection::AvailableModels,
-                    SectionNode::<LoadedModel>::listed(
-                        "Available models",
-                        |node, input, _config, _clock| {
-                            input.servers[&node.unit]
-                                .server
-                                .section(available_models_section)
-                        },
-                    ),
-                ),
-                (
-                    LoadedModelSection::ModelProps,
-                    SectionNode::<LoadedModel>::listed(
-                        LlamaModelPropsSource::NAME,
-                        |_node, input, _config, _clock| {
-                            input
-                                .model_cards
-                                .model_props
-                                .section(llama_model_props_section)
-                        },
-                    ),
-                ),
-                (
-                    LoadedModelSection::GgufCard,
-                    SectionNode::<LoadedModel>::listed(
-                        GgufModelCardSource::NAME,
-                        |_node, input, _config, _clock| {
-                            input.model_cards.gguf_card.section(gguf_model_card_section)
-                        },
-                    ),
-                ),
-                (
-                    LoadedModelSection::BaseModelCard,
-                    SectionNode::<LoadedModel>::listed(
-                        HuggingFaceModelCardSource::NAME,
-                        |_node, input, _config, _clock| {
-                            input
-                                .model_cards
-                                .base_model_card
-                                .section(hugging_face_model_card_section)
-                        },
-                    ),
-                ),
-            ]),
+            sections: Self::listed_sections(),
         }
     }
 }

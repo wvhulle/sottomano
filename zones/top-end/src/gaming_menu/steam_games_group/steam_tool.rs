@@ -55,6 +55,24 @@ pub struct SteamTool {
     pub sections: BTreeMap<SteamToolSection, SectionNode<SteamTool>>,
 }
 
+impl SteamTool {
+    pub(crate) fn listed_sections() -> BTreeMap<SteamToolSection, SectionNode<SteamTool>> {
+        BTreeMap::from([(
+            SteamToolSection::Installed,
+            SectionNode::<SteamTool>::listed("Installed", |node, library, config, _clock| {
+                library.titled_section("Installed", |_| {
+                    match installed_entry(library, node.app.app_id) {
+                        Some(entry) => {
+                            tool_section(entry.installed_app, entry.folder_usage, config)
+                        }
+                        None => SectionBody::from(dictionary_table([])),
+                    }
+                })
+            }),
+        )])
+    }
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum SteamToolSection {
     Installed,
@@ -65,19 +83,7 @@ impl From<SteamAppKey> for SteamTool {
         Self {
             state: ChildState::default(),
             app,
-            sections: BTreeMap::from([(
-                SteamToolSection::Installed,
-                SectionNode::<SteamTool>::listed("Installed", |node, library, config, _clock| {
-                    library.titled_section("Installed", |_| {
-                        match installed_entry(library, node.app.app_id) {
-                            Some(entry) => {
-                                tool_section(entry.installed_app, entry.folder_usage, config)
-                            }
-                            None => SectionBody::from(dictionary_table([])),
-                        }
-                    })
-                }),
-            )]),
+            sections: Self::listed_sections(),
         }
     }
 }

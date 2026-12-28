@@ -43,6 +43,19 @@ pub struct ModuleTemperature {
 }
 
 impl ModuleTemperature {
+    pub(crate) fn listed_sections()
+    -> BTreeMap<ModuleTemperatureSection, SectionNode<ModuleTemperature>> {
+        BTreeMap::from([(
+            ModuleTemperatureSection::Temperature,
+            SectionNode::<ModuleTemperature>::listed(
+                MemoryModuleTemperaturesSource::NAME,
+                ModuleTemperature::temperature_section,
+            ),
+        )])
+    }
+}
+
+impl ModuleTemperature {
     fn reading<'node>(
         &self,
         temperatures: &'node MemoryModuleTemperatures,
@@ -85,13 +98,7 @@ impl ModuleTemperature {
         Self {
             state: ChildState::default(),
             bus_address,
-            sections: BTreeMap::from([(
-                ModuleTemperatureSection::Temperature,
-                SectionNode::<ModuleTemperature>::listed(
-                    MemoryModuleTemperaturesSource::NAME,
-                    ModuleTemperature::temperature_section,
-                ),
-            )]),
+            sections: Self::listed_sections(),
         }
     }
 }

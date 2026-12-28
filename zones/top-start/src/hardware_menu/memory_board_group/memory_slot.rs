@@ -185,6 +185,46 @@ pub struct MemorySlot {
     pub sections: BTreeMap<MemorySlotSection, SectionNode<MemorySlot>>,
 }
 
+impl MemorySlot {
+    pub(crate) fn listed_sections() -> BTreeMap<MemorySlotSection, SectionNode<MemorySlot>> {
+        BTreeMap::from([
+            (
+                MemorySlotSection::Module,
+                SectionNode::<MemorySlot>::listed(
+                    HostHardwareSource::NAME,
+                    |node, input, _config, _clock| {
+                        input.hardware.section(|_| SectionBody::from(&node.bank))
+                    },
+                ),
+            ),
+            (
+                MemorySlotSection::Slots,
+                SectionNode::<MemorySlot>::listed("Slots", |node, input, _config, _clock| {
+                    input.hardware.section(|_| slots_section(&node.bank))
+                }),
+            ),
+            (
+                MemorySlotSection::Board,
+                SectionNode::<MemorySlot> {
+                    title: "Board",
+                    presence: |node, _input| {
+                        if node.board.entries().is_empty() {
+                            Presence::Unlisted
+                        } else {
+                            Presence::Listed
+                        }
+                    },
+                    draw: |node, input, _config, _clock| {
+                        input
+                            .hardware
+                            .section(|_| SectionBody::from(dictionary_table(node.board.entries())))
+                    },
+                },
+            ),
+        ])
+    }
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum MemorySlotSection {
     Module,
@@ -200,41 +240,7 @@ impl MemorySlot {
             name,
             bank,
             board,
-            sections: BTreeMap::from([
-                (
-                    MemorySlotSection::Module,
-                    SectionNode::<MemorySlot>::listed(
-                        HostHardwareSource::NAME,
-                        |node, input, _config, _clock| {
-                            input.hardware.section(|_| SectionBody::from(&node.bank))
-                        },
-                    ),
-                ),
-                (
-                    MemorySlotSection::Slots,
-                    SectionNode::<MemorySlot>::listed("Slots", |node, input, _config, _clock| {
-                        input.hardware.section(|_| slots_section(&node.bank))
-                    }),
-                ),
-                (
-                    MemorySlotSection::Board,
-                    SectionNode::<MemorySlot> {
-                        title: "Board",
-                        presence: |node, _input| {
-                            if node.board.entries().is_empty() {
-                                Presence::Unlisted
-                            } else {
-                                Presence::Listed
-                            }
-                        },
-                        draw: |node, input, _config, _clock| {
-                            input.hardware.section(|_| {
-                                SectionBody::from(dictionary_table(node.board.entries()))
-                            })
-                        },
-                    },
-                ),
-            ]),
+            sections: Self::listed_sections(),
         }
     }
 }

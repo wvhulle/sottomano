@@ -63,36 +63,47 @@ pub struct LimitedCgroupIndicator {
 }
 
 impl LimitedCgroupIndicator {
+    pub(crate) fn listed_sections()
+    -> BTreeMap<LimitedCgroupSection, SectionNode<LimitedCgroupIndicator>> {
+        BTreeMap::from([(
+            LimitedCgroupSection::Memory,
+            SectionNode::<LimitedCgroupIndicator>::listed(
+                "Memory",
+                |node, input, _config, _clock| {
+                    input.titled_section("Memory", |_readout| {
+                        SectionBody::from(dictionary_table(node.detail_entries()))
+                    })
+                },
+            ),
+        )])
+    }
+
+    pub(crate) fn listed_presses() -> PressStates<LimitedCgroupIndicator, ()> {
+        PressStates {
+            current: |_node, _input| PressOffer::Offered(()),
+            presses: BTreeMap::from([(
+                (),
+                vec![PressNode {
+                    gesture: MouseGesture::LeftClick,
+                    does: "watch it in systemd-cgtop",
+                    respond: |_node, (), _input, _config| {
+                        GestureResponse::Sends(WatchCgroupPressed)
+                    },
+                }],
+            )]),
+        }
+    }
+}
+
+impl LimitedCgroupIndicator {
     #[must_use]
     pub fn limited(cgroup: LimitedCgroup, first_seen_oom_kills: u64) -> Self {
         Self {
             state: ChildState::default(),
             cgroup,
             first_seen_oom_kills,
-            sections: BTreeMap::from([(
-                LimitedCgroupSection::Memory,
-                SectionNode::<LimitedCgroupIndicator>::listed(
-                    "Memory",
-                    |node, input, _config, _clock| {
-                        input.titled_section("Memory", |_readout| {
-                            SectionBody::from(dictionary_table(node.detail_entries()))
-                        })
-                    },
-                ),
-            )]),
-            press_states: PressStates {
-                current: |_node, _input| PressOffer::Offered(()),
-                presses: BTreeMap::from([(
-                    (),
-                    vec![PressNode {
-                        gesture: MouseGesture::LeftClick,
-                        does: "watch it in systemd-cgtop",
-                        respond: |_node, (), _input, _config| {
-                            GestureResponse::Sends(WatchCgroupPressed)
-                        },
-                    }],
-                )]),
-            },
+            sections: Self::listed_sections(),
+            press_states: Self::listed_presses(),
         }
     }
 

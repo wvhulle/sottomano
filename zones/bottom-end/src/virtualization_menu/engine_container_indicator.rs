@@ -55,94 +55,105 @@ pub struct EngineContainerIndicator {
     pub press_states: PressStates<EngineContainerIndicator, PowerPress>,
 }
 
+impl EngineContainerIndicator {
+    pub(crate) fn listed_sections()
+    -> BTreeMap<EngineContainerSection, SectionNode<EngineContainerIndicator>> {
+        BTreeMap::from([
+            (
+                EngineContainerSection::Container,
+                SectionNode {
+                    title: "Container",
+                    presence: |node: &EngineContainerIndicator, ()| match &node.record {
+                        EngineGuestRecord::Container {
+                            container: EngineContainer::Running(_) | EngineContainer::Stopped(_),
+                            ..
+                        } => Presence::Listed,
+                        EngineGuestRecord::Container { .. }
+                        | EngineGuestRecord::Unreadable { .. } => Presence::Unlisted,
+                    },
+                    draw: |node, (), _config, clock| {
+                        node.record.source().titled_section("Container", || {
+                            SectionBody::from(dictionary_table(node.record.entries(clock)))
+                        })
+                    },
+                },
+            ),
+            (
+                EngineContainerSection::Status,
+                SectionNode {
+                    title: "Status",
+                    presence: |node: &EngineContainerIndicator, ()| match &node.record {
+                        EngineGuestRecord::Container {
+                            container: EngineContainer::Listed(_),
+                            ..
+                        } => Presence::Listed,
+                        EngineGuestRecord::Container { .. }
+                        | EngineGuestRecord::Unreadable { .. } => Presence::Unlisted,
+                    },
+                    draw: |node, (), _config, clock| {
+                        node.record.source().titled_section("Status", || {
+                            SectionBody::from(dictionary_table(node.record.entries(clock)))
+                        })
+                    },
+                },
+            ),
+            (
+                EngineContainerSection::Error,
+                SectionNode {
+                    title: "Error",
+                    presence: |node: &EngineContainerIndicator, ()| match &node.record {
+                        EngineGuestRecord::Unreadable { .. } => Presence::Listed,
+                        EngineGuestRecord::Container { .. } => Presence::Unlisted,
+                    },
+                    draw: |node, (), _config, _clock| match &node.record {
+                        EngineGuestRecord::Unreadable {
+                            source,
+                            failure_text,
+                            ..
+                        } => source.titled_section("Error", || SectionBody {
+                            caption: Caption::Uncaptioned,
+                            content: SectionContent::Paragraph(failure_text.clone()),
+                        }),
+                        EngineGuestRecord::Container { .. } => {
+                            Section::note("Error", "the engine answers")
+                        }
+                    },
+                },
+            ),
+            (
+                EngineContainerSection::Engine,
+                SectionNode {
+                    title: "Engine",
+                    presence: |node: &EngineContainerIndicator, ()| match &node.record {
+                        EngineGuestRecord::Unreadable { .. } => Presence::Listed,
+                        EngineGuestRecord::Container { .. } => Presence::Unlisted,
+                    },
+                    draw: |node, (), _config, clock| {
+                        node.record.source().titled_section("Engine", || {
+                            SectionBody::from(dictionary_table(node.record.entries(clock)))
+                        })
+                    },
+                },
+            ),
+        ])
+    }
+
+    pub(crate) fn listed_presses() -> PressStates<EngineContainerIndicator, PowerPress> {
+        power_press_states(
+            ENGINE_POWER_PRESSES,
+            |node: &EngineContainerIndicator, ()| node.record.power().press_offer(),
+            |_node, press, (), _config| press.response(GuestPowerMessage::Pressed),
+        )
+    }
+}
+
 impl From<EngineGuestRecord> for EngineContainerIndicator {
     fn from(record: EngineGuestRecord) -> Self {
         Self {
             state: ChildState::default(),
             record,
-            sections: BTreeMap::from([
-                (
-                    EngineContainerSection::Container,
-                    SectionNode {
-                        title: "Container",
-                        presence: |node: &EngineContainerIndicator, ()| match &node.record {
-                            EngineGuestRecord::Container {
-                                container: EngineContainer::Running(_) | EngineContainer::Stopped(_),
-                                ..
-                            } => Presence::Listed,
-                            EngineGuestRecord::Container { .. }
-                            | EngineGuestRecord::Unreadable { .. } => Presence::Unlisted,
-                        },
-                        draw: |node, (), _config, clock| {
-                            node.record.source().titled_section("Container", || {
-                                SectionBody::from(dictionary_table(node.record.entries(clock)))
-                            })
-                        },
-                    },
-                ),
-                (
-                    EngineContainerSection::Status,
-                    SectionNode {
-                        title: "Status",
-                        presence: |node: &EngineContainerIndicator, ()| match &node.record {
-                            EngineGuestRecord::Container {
-                                container: EngineContainer::Listed(_),
-                                ..
-                            } => Presence::Listed,
-                            EngineGuestRecord::Container { .. }
-                            | EngineGuestRecord::Unreadable { .. } => Presence::Unlisted,
-                        },
-                        draw: |node, (), _config, clock| {
-                            node.record.source().titled_section("Status", || {
-                                SectionBody::from(dictionary_table(node.record.entries(clock)))
-                            })
-                        },
-                    },
-                ),
-                (
-                    EngineContainerSection::Error,
-                    SectionNode {
-                        title: "Error",
-                        presence: |node: &EngineContainerIndicator, ()| match &node.record {
-                            EngineGuestRecord::Unreadable { .. } => Presence::Listed,
-                            EngineGuestRecord::Container { .. } => Presence::Unlisted,
-                        },
-                        draw: |node, (), _config, _clock| match &node.record {
-                            EngineGuestRecord::Unreadable {
-                                source,
-                                failure_text,
-                                ..
-                            } => source.titled_section("Error", || SectionBody {
-                                caption: Caption::Uncaptioned,
-                                content: SectionContent::Paragraph(failure_text.clone()),
-                            }),
-                            EngineGuestRecord::Container { .. } => {
-                                Section::note("Error", "the engine answers")
-                            }
-                        },
-                    },
-                ),
-                (
-                    EngineContainerSection::Engine,
-                    SectionNode {
-                        title: "Engine",
-                        presence: |node: &EngineContainerIndicator, ()| match &node.record {
-                            EngineGuestRecord::Unreadable { .. } => Presence::Listed,
-                            EngineGuestRecord::Container { .. } => Presence::Unlisted,
-                        },
-                        draw: |node, (), _config, clock| {
-                            node.record.source().titled_section("Engine", || {
-                                SectionBody::from(dictionary_table(node.record.entries(clock)))
-                            })
-                        },
-                    },
-                ),
-            ]),
-            press_states: power_press_states(
-                ENGINE_POWER_PRESSES,
-                |node: &EngineContainerIndicator, ()| node.record.power().press_offer(),
-                |_node, press, (), _config| press.response(GuestPowerMessage::Pressed),
-            ),
+            sections: Self::listed_sections(),
+            press_states: Self::listed_presses(),
         }
     }
 }

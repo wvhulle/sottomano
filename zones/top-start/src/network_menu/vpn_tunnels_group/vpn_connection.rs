@@ -125,6 +125,37 @@ pub struct VpnConnectionRow {
     pub press_states: PressStates<VpnConnectionRow, SwitchPosition>,
 }
 
+impl VpnConnectionRow {
+    pub(crate) fn listed_sections()
+    -> BTreeMap<VpnConnectionRowSection, SectionNode<VpnConnectionRow>> {
+        BTreeMap::from([(
+            VpnConnectionRowSection::Connection,
+            SectionNode::<VpnConnectionRow>::listed(
+                NetworkManagerVpnsSource::NAME,
+                |node, input, _config, _clock| {
+                    input
+                        .network_manager_vpns
+                        .section(|_| vpn_connection_section(&node.connection))
+                },
+            ),
+        )])
+    }
+
+    pub(crate) fn listed_presses() -> PressStates<VpnConnectionRow, SwitchPosition> {
+        PressStates::<VpnConnectionRow, SwitchPosition>::switched(
+            |node, _input| PressOffer::Offered(SwitchPosition::from(&node.connection.switch())),
+            SwitchPressTexts {
+                turns_on: "connect the VPN",
+                turns_off: "disconnect the VPN",
+            },
+            |_node, position, _input, _config| GestureResponse::Switches {
+                position,
+                message: VpnIndicatorMessage::SwitchPressed { position },
+            },
+        )
+    }
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum VpnConnectionRowSection {
     Connection,
@@ -135,28 +166,8 @@ impl From<VpnConnection> for VpnConnectionRow {
         Self {
             state: ChildState::default(),
             connection,
-            sections: BTreeMap::from([(
-                VpnConnectionRowSection::Connection,
-                SectionNode::<VpnConnectionRow>::listed(
-                    NetworkManagerVpnsSource::NAME,
-                    |node, input, _config, _clock| {
-                        input
-                            .network_manager_vpns
-                            .section(|_| vpn_connection_section(&node.connection))
-                    },
-                ),
-            )]),
-            press_states: PressStates::<VpnConnectionRow, SwitchPosition>::switched(
-                |node, _input| PressOffer::Offered(SwitchPosition::from(&node.connection.switch())),
-                SwitchPressTexts {
-                    turns_on: "connect the VPN",
-                    turns_off: "disconnect the VPN",
-                },
-                |_node, position, _input, _config| GestureResponse::Switches {
-                    position,
-                    message: VpnIndicatorMessage::SwitchPressed { position },
-                },
-            ),
+            sections: Self::listed_sections(),
+            press_states: Self::listed_presses(),
         }
     }
 }

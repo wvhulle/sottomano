@@ -64,29 +64,29 @@ pub struct SlotOccupancy {
     pub sections: BTreeMap<SlotOccupancySection, SectionNode<SlotOccupancy>>,
 }
 
+impl SlotOccupancy {
+    pub(crate) fn listed_sections() -> BTreeMap<SlotOccupancySection, SectionNode<SlotOccupancy>> {
+        BTreeMap::from([(
+            SlotOccupancySection::Occupancy,
+            SectionNode::<SlotOccupancy>::listed("Occupancy", |node, input, _config, _clock| {
+                input.servers[&node.unit].server.section(|server| {
+                    SectionBody::from(dictionary_table([
+                        LabeledValue::new("Processing", Quantity::count(busy_slots(server))),
+                        LabeledValue::new("Slots", Quantity::count(server.slots.len())),
+                    ]))
+                })
+            }),
+        )])
+    }
+}
+
 impl From<&LlamaServerKey> for SlotOccupancy {
     fn from(key: &LlamaServerKey) -> Self {
         Self {
             state: ChildState::default(),
             title: key.to_string(),
             unit: key.unit.clone(),
-            sections: BTreeMap::from([(
-                SlotOccupancySection::Occupancy,
-                SectionNode::<SlotOccupancy>::listed(
-                    "Occupancy",
-                    |node, input, _config, _clock| {
-                        input.servers[&node.unit].server.section(|server| {
-                            SectionBody::from(dictionary_table([
-                                LabeledValue::new(
-                                    "Processing",
-                                    Quantity::count(busy_slots(server)),
-                                ),
-                                LabeledValue::new("Slots", Quantity::count(server.slots.len())),
-                            ]))
-                        })
-                    },
-                ),
-            )]),
+            sections: Self::listed_sections(),
         }
     }
 }

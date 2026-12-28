@@ -44,28 +44,32 @@ pub struct GenerationRate {
     pub sections: BTreeMap<GenerationRateSection, SectionNode<GenerationRate>>,
 }
 
+impl GenerationRate {
+    pub(crate) fn listed_sections() -> BTreeMap<GenerationRateSection, SectionNode<GenerationRate>>
+    {
+        BTreeMap::from([(
+            GenerationRateSection::Throughput,
+            SectionNode::<GenerationRate>::listed("Throughput", |node, input, _config, _clock| {
+                input.servers[&node.unit].server.section(|server| {
+                    SectionBody::from(dictionary_table(match server.generation_rate {
+                        DecodeRate::Measured(rate) => {
+                            Some(LabeledValue::new("Decoding", Quantity::token_rate(rate)))
+                        }
+                        DecodeRate::Unmeasured => None,
+                    }))
+                })
+            }),
+        )])
+    }
+}
+
 impl From<&LlamaServerKey> for GenerationRate {
     fn from(key: &LlamaServerKey) -> Self {
         Self {
             state: ChildState::default(),
             title: key.to_string(),
             unit: key.unit.clone(),
-            sections: BTreeMap::from([(
-                GenerationRateSection::Throughput,
-                SectionNode::<GenerationRate>::listed(
-                    "Throughput",
-                    |node, input, _config, _clock| {
-                        input.servers[&node.unit].server.section(|server| {
-                            SectionBody::from(dictionary_table(match server.generation_rate {
-                                DecodeRate::Measured(rate) => {
-                                    Some(LabeledValue::new("Decoding", Quantity::token_rate(rate)))
-                                }
-                                DecodeRate::Unmeasured => None,
-                            }))
-                        })
-                    },
-                ),
-            )]),
+            sections: Self::listed_sections(),
         }
     }
 }

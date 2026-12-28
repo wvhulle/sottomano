@@ -46,32 +46,40 @@ pub struct ServerSwitch {
     pub press_states: PressStates<ServerSwitch, UnitActivity>,
 }
 
+impl ServerSwitch {
+    pub(crate) fn listed_sections() -> BTreeMap<ServerSwitchSection, SectionNode<ServerSwitch>> {
+        BTreeMap::from([(
+            ServerSwitchSection::Service,
+            SectionNode::<ServerSwitch>::listed(
+                UnitActiveStateSource::NAME,
+                |node, input, _config, _clock| {
+                    let reading = &input.servers[&node.unit];
+                    reading.switch.section(reading.readiness())
+                },
+            ),
+        )])
+    }
+
+    pub(crate) fn listed_presses() -> PressStates<ServerSwitch, UnitActivity> {
+        PressStates::<ServerSwitch, UnitActivity>::unit_switched(
+            |node, input| match input.servers[&node.unit].switch.activity() {
+                Some(activity) => PressOffer::Offered(activity),
+                None => PressOffer::Unoffered,
+            },
+            SERVER_SWITCH.presses,
+            |_node, activity, _input, _config| unit_switch_response(activity, ServerSwitchPressed),
+        )
+    }
+}
+
 impl From<&LlamaServerKey> for ServerSwitch {
     fn from(key: &LlamaServerKey) -> Self {
         Self {
             state: ChildState::default(),
             title: key.to_string(),
             unit: key.unit.clone(),
-            sections: BTreeMap::from([(
-                ServerSwitchSection::Service,
-                SectionNode::<ServerSwitch>::listed(
-                    UnitActiveStateSource::NAME,
-                    |node, input, _config, _clock| {
-                        let reading = &input.servers[&node.unit];
-                        reading.switch.section(reading.readiness())
-                    },
-                ),
-            )]),
-            press_states: PressStates::<ServerSwitch, UnitActivity>::unit_switched(
-                |node, input| match input.servers[&node.unit].switch.activity() {
-                    Some(activity) => PressOffer::Offered(activity),
-                    None => PressOffer::Unoffered,
-                },
-                SERVER_SWITCH.presses,
-                |_node, activity, _input, _config| {
-                    unit_switch_response(activity, ServerSwitchPressed)
-                },
-            ),
+            sections: Self::listed_sections(),
+            press_states: Self::listed_presses(),
         }
     }
 }

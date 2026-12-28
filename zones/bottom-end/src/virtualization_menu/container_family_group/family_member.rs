@@ -60,55 +60,66 @@ pub struct FamilyMember<Family: ContainerFamily> {
 }
 
 impl<Family: ContainerFamily> FamilyMember<Family> {
-    pub fn shown(member: Family::Member) -> Self {
-        Self {
-            state: ChildState::default(),
-            member,
-            sections: BTreeMap::from([
-                (
-                    FamilyMemberSection::Status,
-                    SectionNode {
-                        title: "Status",
-                        presence: |node: &Self, _input| match Family::member_reading(&node.member) {
-                            MemberReading::Listed => Presence::Listed,
-                            MemberReading::Detailed => Presence::Unlisted,
-                        },
-                        draw: |node, input, _config, clock| {
-                            input.listings.titled_section("Status", |_listings| {
+    pub(crate) fn listed_sections()
+    -> BTreeMap<FamilyMemberSection, SectionNode<FamilyMember<Family>>> {
+        BTreeMap::from([
+            (
+                FamilyMemberSection::Status,
+                SectionNode {
+                    title: "Status",
+                    presence: |node: &Self, _input| match Family::member_reading(&node.member) {
+                        MemberReading::Listed => Presence::Listed,
+                        MemberReading::Detailed => Presence::Unlisted,
+                    },
+                    draw: |node, input, _config, clock| {
+                        input.listings.titled_section("Status", |_listings| {
+                            SectionBody::from(dictionary_table(Family::member_entries(
+                                &node.member,
+                                clock,
+                            )))
+                        })
+                    },
+                },
+            ),
+            (
+                FamilyMemberSection::Detail,
+                SectionNode {
+                    title: Family::DETAIL_TITLE,
+                    presence: |node: &Self, _input| match Family::member_reading(&node.member) {
+                        MemberReading::Detailed => Presence::Listed,
+                        MemberReading::Listed => Presence::Unlisted,
+                    },
+                    draw: |node, input, _config, clock| {
+                        input
+                            .detail
+                            .titled_section(Family::DETAIL_TITLE, |_detail| {
                                 SectionBody::from(dictionary_table(Family::member_entries(
                                     &node.member,
                                     clock,
                                 )))
                             })
-                        },
                     },
-                ),
-                (
-                    FamilyMemberSection::Detail,
-                    SectionNode {
-                        title: Family::DETAIL_TITLE,
-                        presence: |node: &Self, _input| match Family::member_reading(&node.member) {
-                            MemberReading::Detailed => Presence::Listed,
-                            MemberReading::Listed => Presence::Unlisted,
-                        },
-                        draw: |node, input, _config, clock| {
-                            input
-                                .detail
-                                .titled_section(Family::DETAIL_TITLE, |_detail| {
-                                    SectionBody::from(dictionary_table(Family::member_entries(
-                                        &node.member,
-                                        clock,
-                                    )))
-                                })
-                        },
-                    },
-                ),
-            ]),
-            press_states: power_press_states(
-                Family::POWER_PRESSES,
-                |node: &Self, _input| Family::member_power(&node.member).press_offer(),
-                |_node, press, _input, _config| press.response(GuestPowerMessage::Pressed),
+                },
             ),
+        ])
+    }
+
+    pub(crate) fn listed_presses() -> PressStates<FamilyMember<Family>, PowerPress> {
+        power_press_states(
+            Family::POWER_PRESSES,
+            |node: &Self, _input| Family::member_power(&node.member).press_offer(),
+            |_node, press, _input, _config| press.response(GuestPowerMessage::Pressed),
+        )
+    }
+}
+
+impl<Family: ContainerFamily> FamilyMember<Family> {
+    pub fn shown(member: Family::Member) -> Self {
+        Self {
+            state: ChildState::default(),
+            member,
+            sections: Self::listed_sections(),
+            press_states: Self::listed_presses(),
         }
     }
 }

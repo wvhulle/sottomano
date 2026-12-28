@@ -49,44 +49,55 @@ pub struct IncusInstanceIndicator {
     pub press_states: PressStates<IncusInstanceIndicator, PowerPress>,
 }
 
+impl IncusInstanceIndicator {
+    pub(crate) fn listed_sections()
+    -> BTreeMap<IncusInstanceSection, SectionNode<IncusInstanceIndicator>> {
+        BTreeMap::from([
+            (
+                IncusInstanceSection::Instance,
+                SectionNode {
+                    title: "Instance",
+                    presence: |node: &IncusInstanceIndicator, ()| match &node.record {
+                        IncusRecord::Detailed { .. } | IncusRecord::Listed { .. } => {
+                            Presence::Listed
+                        }
+                        IncusRecord::Unreadable { .. } => Presence::Unlisted,
+                    },
+                    draw: |node, (), _config, _clock| node.record.titled_section("Instance"),
+                },
+            ),
+            (
+                IncusInstanceSection::Error,
+                SectionNode {
+                    title: "Error",
+                    presence: |node: &IncusInstanceIndicator, ()| match &node.record {
+                        IncusRecord::Unreadable { .. } => Presence::Listed,
+                        IncusRecord::Detailed { .. } | IncusRecord::Listed { .. } => {
+                            Presence::Unlisted
+                        }
+                    },
+                    draw: |node, (), _config, _clock| node.record.titled_section("Error"),
+                },
+            ),
+        ])
+    }
+
+    pub(crate) fn listed_presses() -> PressStates<IncusInstanceIndicator, PowerPress> {
+        power_press_states(
+            INSTANCE_POWER_PRESSES,
+            |node: &IncusInstanceIndicator, ()| node.record.power().press_offer(),
+            |_node, press, (), _config| press.response(GuestPowerMessage::Pressed),
+        )
+    }
+}
+
 impl From<IncusRecord> for IncusInstanceIndicator {
     fn from(record: IncusRecord) -> Self {
         Self {
             state: ChildState::default(),
             record,
-            sections: BTreeMap::from([
-                (
-                    IncusInstanceSection::Instance,
-                    SectionNode {
-                        title: "Instance",
-                        presence: |node: &IncusInstanceIndicator, ()| match &node.record {
-                            IncusRecord::Detailed { .. } | IncusRecord::Listed { .. } => {
-                                Presence::Listed
-                            }
-                            IncusRecord::Unreadable { .. } => Presence::Unlisted,
-                        },
-                        draw: |node, (), _config, _clock| node.record.titled_section("Instance"),
-                    },
-                ),
-                (
-                    IncusInstanceSection::Error,
-                    SectionNode {
-                        title: "Error",
-                        presence: |node: &IncusInstanceIndicator, ()| match &node.record {
-                            IncusRecord::Unreadable { .. } => Presence::Listed,
-                            IncusRecord::Detailed { .. } | IncusRecord::Listed { .. } => {
-                                Presence::Unlisted
-                            }
-                        },
-                        draw: |node, (), _config, _clock| node.record.titled_section("Error"),
-                    },
-                ),
-            ]),
-            press_states: power_press_states(
-                INSTANCE_POWER_PRESSES,
-                |node: &IncusInstanceIndicator, ()| node.record.power().press_offer(),
-                |_node, press, (), _config| press.response(GuestPowerMessage::Pressed),
-            ),
+            sections: Self::listed_sections(),
+            press_states: Self::listed_presses(),
         }
     }
 }

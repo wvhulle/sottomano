@@ -142,6 +142,17 @@ pub struct SubvolumeSpace {
 }
 
 impl SubvolumeSpace {
+    pub(crate) fn listed_sections() -> BTreeMap<SubvolumeSpaceSection, SectionNode<SubvolumeSpace>>
+    {
+        BTreeMap::from([(
+            SubvolumeSpaceSection::Usage,
+            SectionNode::<SubvolumeSpace>::listed(
+                BcachefsSubvolumeUsageSource::NAME,
+                SubvolumeSpace::usage_section,
+            ),
+        )])
+    }
+
     fn subvolume<'usage>(
         &self,
         subvolume_usage: &'usage BcachefsSubvolumeUsage,
@@ -191,13 +202,7 @@ impl SubvolumeSpace {
         Self {
             state: ChildState::default(),
             path,
-            sections: BTreeMap::from([(
-                SubvolumeSpaceSection::Usage,
-                SectionNode::<SubvolumeSpace>::listed(
-                    BcachefsSubvolumeUsageSource::NAME,
-                    SubvolumeSpace::usage_section,
-                ),
-            )]),
+            sections: Self::listed_sections(),
         }
     }
 }

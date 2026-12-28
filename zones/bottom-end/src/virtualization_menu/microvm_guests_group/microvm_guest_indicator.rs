@@ -80,97 +80,112 @@ pub struct MicrovmGuestIndicator {
     pub button_presses: PressStates<MicrovmGuestIndicator, ()>,
 }
 
+impl MicrovmGuestIndicator {
+    pub(crate) fn listed_sections()
+    -> BTreeMap<MicrovmGuestSection, SectionNode<MicrovmGuestIndicator>> {
+        BTreeMap::from([
+            (
+                MicrovmGuestSection::Machine,
+                SectionNode {
+                    title: "Machine",
+                    presence: |node: &MicrovmGuestIndicator, _input| match node
+                        .record
+                        .running_guest()
+                    {
+                        Some(_) => Presence::Listed,
+                        None => Presence::Unlisted,
+                    },
+                    draw: |node, input, _config, clock| {
+                        let entries = node
+                            .record
+                            .running_guest()
+                            .map(|machine| guest_entries(machine, clock))
+                            .unwrap_or_default();
+                        input.detail.titled_section("Machine", |_detail| {
+                            SectionBody::from(dictionary_table(entries))
+                        })
+                    },
+                },
+            ),
+            (
+                MicrovmGuestSection::Status,
+                SectionNode {
+                    title: "Status",
+                    presence: |node: &MicrovmGuestIndicator, _input| match node
+                        .record
+                        .running_guest()
+                    {
+                        Some(_) => Presence::Unlisted,
+                        None => Presence::Listed,
+                    },
+                    draw: |node, input, _config, _clock| match &node.record {
+                        MicrovmRecord::Unit { unit, .. } => {
+                            input.units.titled_section("Status", |_units| {
+                                SectionBody::from(dictionary_table([
+                                    LabeledValue::new(
+                                        "State",
+                                        activity_text(node.unit_activity(input)),
+                                    ),
+                                    LabeledValue::new("Unit", unit.unit_name.clone()),
+                                ]))
+                            })
+                        }
+                        MicrovmRecord::Guest(_) | MicrovmRecord::Listed(_) => {
+                            input.listings.titled_section("Status", |_listings| {
+                                SectionBody::from(dictionary_table([LabeledValue::new(
+                                    "State",
+                                    ContainerRunState::Running.label(),
+                                )]))
+                            })
+                        }
+                    },
+                },
+            ),
+        ])
+    }
+
+    pub(crate) fn listed_unit_presses() -> PressStates<MicrovmGuestIndicator, UnitActivity> {
+        PressStates::<MicrovmGuestIndicator, UnitActivity>::unit_switched(
+            |node, input| input.switches.press_offer(&node.record.name()),
+            MICROVM_SWITCH_FACE.presses,
+            |_node, activity, _input, _config| {
+                unit_switch_response(activity, MicrovmGuestMessage::SwitchPressed)
+            },
+        )
+    }
+
+    pub(crate) fn listed_button_presses() -> PressStates<MicrovmGuestIndicator, ()> {
+        PressStates {
+            current: |node: &MicrovmGuestIndicator, _input| match &node.record {
+                MicrovmRecord::Guest(machine) if power_button_socket(machine).is_some() => {
+                    PressOffer::Offered(())
+                }
+                MicrovmRecord::Unit { .. } | MicrovmRecord::Guest(_) | MicrovmRecord::Listed(_) => {
+                    PressOffer::Unoffered
+                }
+            },
+            presses: BTreeMap::from([(
+                (),
+                vec![PressNode {
+                    gesture: MouseGesture::LeftClick,
+                    does: "press the guest's power button",
+                    respond: |_node, (), _input, _config| {
+                        GestureResponse::Stops(MicrovmGuestMessage::PowerButtonPressed)
+                    },
+                }],
+            )]),
+        }
+    }
+}
+
 impl From<MicrovmRecord> for MicrovmGuestIndicator {
     fn from(record: MicrovmRecord) -> Self {
         Self {
             state: ChildState::default(),
             record,
-            sections: BTreeMap::from([
-                (
-                    MicrovmGuestSection::Machine,
-                    SectionNode {
-                        title: "Machine",
-                        presence: |node: &MicrovmGuestIndicator, _input| match node
-                            .record
-                            .running_guest()
-                        {
-                            Some(_) => Presence::Listed,
-                            None => Presence::Unlisted,
-                        },
-                        draw: |node, input, _config, clock| {
-                            let entries = node
-                                .record
-                                .running_guest()
-                                .map(|machine| guest_entries(machine, clock))
-                                .unwrap_or_default();
-                            input.detail.titled_section("Machine", |_detail| {
-                                SectionBody::from(dictionary_table(entries))
-                            })
-                        },
-                    },
-                ),
-                (
-                    MicrovmGuestSection::Status,
-                    SectionNode {
-                        title: "Status",
-                        presence: |node: &MicrovmGuestIndicator, _input| match node
-                            .record
-                            .running_guest()
-                        {
-                            Some(_) => Presence::Unlisted,
-                            None => Presence::Listed,
-                        },
-                        draw: |node, input, _config, _clock| match &node.record {
-                            MicrovmRecord::Unit { unit, .. } => {
-                                input.units.titled_section("Status", |_units| {
-                                    SectionBody::from(dictionary_table([
-                                        LabeledValue::new(
-                                            "State",
-                                            activity_text(node.unit_activity(input)),
-                                        ),
-                                        LabeledValue::new("Unit", unit.unit_name.clone()),
-                                    ]))
-                                })
-                            }
-                            MicrovmRecord::Guest(_) | MicrovmRecord::Listed(_) => {
-                                input.listings.titled_section("Status", |_listings| {
-                                    SectionBody::from(dictionary_table([LabeledValue::new(
-                                        "State",
-                                        ContainerRunState::Running.label(),
-                                    )]))
-                                })
-                            }
-                        },
-                    },
-                ),
-            ]),
-            unit_presses: PressStates::<MicrovmGuestIndicator, UnitActivity>::unit_switched(
-                |node, input| input.switches.press_offer(&node.record.name()),
-                MICROVM_SWITCH_FACE.presses,
-                |_node, activity, _input, _config| {
-                    unit_switch_response(activity, MicrovmGuestMessage::SwitchPressed)
-                },
-            ),
-            button_presses: PressStates {
-                current: |node: &MicrovmGuestIndicator, _input| match &node.record {
-                    MicrovmRecord::Guest(machine) if power_button_socket(machine).is_some() => {
-                        PressOffer::Offered(())
-                    }
-                    MicrovmRecord::Unit { .. }
-                    | MicrovmRecord::Guest(_)
-                    | MicrovmRecord::Listed(_) => PressOffer::Unoffered,
-                },
-                presses: BTreeMap::from([(
-                    (),
-                    vec![PressNode {
-                        gesture: MouseGesture::LeftClick,
-                        does: "press the guest's power button",
-                        respond: |_node, (), _input, _config| {
-                            GestureResponse::Stops(MicrovmGuestMessage::PowerButtonPressed)
-                        },
-                    }],
-                )]),
-            },
+            sections: Self::listed_sections(),
+            unit_presses: Self::listed_unit_presses(),
+            button_presses: Self::listed_button_presses(),
         }
     }
 }

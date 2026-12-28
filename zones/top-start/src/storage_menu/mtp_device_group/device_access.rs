@@ -18,20 +18,18 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::{
-        hover_card_body::{Caption, Section, SectionBody, SectionContent, dictionary_table},
+        hover_card_body::{Section, SectionBody, dictionary_table},
         value_cells::LabeledValue,
     },
     localized_text::localized_quantities::Quantity,
     shell_theme::status_look::{Activity, StatusLook},
 };
-use sottomano_system_readings::portable_media_devices::{
-    DeviceStorage, DeviceStorageAccess, MtpReadPath, PortableMediaDevice,
-};
+use sottomano_system_readings::portable_media_devices::{DeviceStorage, MtpReadPath};
 use sottomano_toml_config::{Config, severity::Severity};
 
 use super::portable_device_card::{PortableDeviceCard, PortableDeviceInput};
 
-fn storage_section(storage: &DeviceStorage) -> SectionBody {
+pub fn storage_section(storage: &DeviceStorage) -> SectionBody {
     SectionBody::from(dictionary_table([
         LabeledValue::new("Description", storage.description.as_str()),
         LabeledValue::new("Used", Quantity::share(percent_fill(storage.used_pct()))),
@@ -40,7 +38,7 @@ fn storage_section(storage: &DeviceStorage) -> SectionBody {
     ]))
 }
 
-fn device_section(input: PortableDeviceInput<'_>) -> Section {
+pub fn device_section(input: PortableDeviceInput<'_>) -> Section {
     let device = input.device;
     input.devices.section(|_| {
         SectionBody::from(dictionary_table([
@@ -273,127 +271,5 @@ impl IndicatorNode<PortableDeviceCard> for DeviceAccess {
         _clock: Clock,
     ) -> ControlledValue<'node, NodeStateMessage> {
         ControlledValue::Uncontrolled(Space::new().into())
-    }
-}
-
-pub struct StorageSpace {
-    pub state: ChildState,
-    pub description: String,
-    pub sections: BTreeMap<StorageSpaceSection, SectionNode<StorageSpace>>,
-}
-
-impl StorageSpace {
-    fn storage<'device>(
-        &self,
-        device: &'device PortableMediaDevice,
-    ) -> Option<&'device DeviceStorage> {
-        let DeviceStorageAccess::Unlocked(storages) = &device.storage_access else {
-            return None;
-        };
-        storages
-            .iter()
-            .find(|storage| storage.description == self.description)
-    }
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub enum StorageSpaceSection {
-    Storage,
-    Device,
-}
-
-impl StorageSpace {
-    #[must_use]
-    pub fn new(description: String) -> Self {
-        Self {
-            state: ChildState::default(),
-            description,
-            sections: BTreeMap::from([
-                (
-                    StorageSpaceSection::Storage,
-                    SectionNode::<StorageSpace>::listed(
-                        "Storage",
-                        |node, input, _config, _clock| {
-                            input.devices.section(|_| match node.storage(input.device) {
-                                Some(storage) => storage_section(storage),
-                                None => SectionBody {
-                                    caption: Caption::Uncaptioned,
-                                    content: SectionContent::Paragraph(
-                                        "the storage is no longer listed".into(),
-                                    ),
-                                },
-                            })
-                        },
-                    ),
-                ),
-                (
-                    StorageSpaceSection::Device,
-                    SectionNode::<StorageSpace>::listed(
-                        "Device",
-                        |_node, input, _config, _clock| device_section(input),
-                    ),
-                ),
-            ]),
-        }
-    }
-}
-
-impl Display for StorageSpace {
-    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
-        formatter.write_str(&self.description)
-    }
-}
-
-impl Index<StorageSpaceSection> for StorageSpace {
-    type Output = SectionNode<StorageSpace>;
-
-    fn index(&self, section: StorageSpaceSection) -> &Self::Output {
-        &self.sections[&section]
-    }
-}
-
-impl PanelNode for StorageSpace {
-    type ChildKey = StorageSpaceSection;
-    type Child = SectionNode<StorageSpace>;
-    type ChildMessage = Infallible;
-    type ChildInput<'parent> = PortableDeviceInput<'parent>;
-    type Message = NodeStateMessage;
-
-    fn child_keys(&self) -> impl Iterator<Item = StorageSpaceSection> {
-        self.sections.keys().copied()
-    }
-}
-
-impl IndicatorNode<PortableDeviceCard> for StorageSpace {
-    fn state(&self) -> &ChildState {
-        &self.state
-    }
-
-    fn state_mut(&mut self) -> &mut ChildState {
-        &mut self.state
-    }
-
-    fn icon<'node>(
-        &'node self,
-        _input: PortableDeviceInput<'node>,
-        config: &'node Config,
-        _clock: Clock,
-    ) -> Element<'node, NodeStateMessage> {
-        IconGlyph::from(Phosphor::HardDrive(Weight::Regular)).view(
-            config.theme.font.icon_size_px,
-            StatusLook::default().glyph_color(),
-        )
-    }
-
-    fn value<'node>(
-        &'node self,
-        input: PortableDeviceInput<'node>,
-        config: &'node Config,
-        _clock: Clock,
-    ) -> ControlledValue<'node, NodeStateMessage> {
-        ControlledValue::Uncontrolled(match self.storage(input.device) {
-            Some(storage) => used_gauge(config, storage.used_pct()),
-            None => Space::new().into(),
-        })
     }
 }

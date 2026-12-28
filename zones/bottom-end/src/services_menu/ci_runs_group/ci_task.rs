@@ -145,6 +145,41 @@ pub struct CiTaskIndicator {
 }
 
 impl CiTaskIndicator {
+    pub(crate) fn listed_sections() -> BTreeMap<CiTaskSection, SectionNode<CiTaskIndicator>> {
+        BTreeMap::from([(
+            CiTaskSection::Task,
+            SectionNode::<CiTaskIndicator>::listed("Task", |node, input, _config, _clock| {
+                input.runner_section(
+                    node.runner_kind,
+                    &node.runner_label,
+                    "Task",
+                    task_section_body(&node.task),
+                )
+            }),
+        )])
+    }
+
+    pub(crate) fn listed_presses() -> PressStates<CiTaskIndicator, ()> {
+        PressStates {
+            current: |node, _input| match node.task.stop_control {
+                TaskStopControl::StopContainers { .. } => PressOffer::Offered(()),
+                TaskStopControl::NoContainerNow => PressOffer::Unoffered,
+            },
+            presses: BTreeMap::from([(
+                (),
+                vec![PressNode {
+                    gesture: MouseGesture::RightClick,
+                    does: "Cancel run",
+                    respond: |_node, (), _input, _config| {
+                        GestureResponse::Sends(CiRunMessage::CancelRun)
+                    },
+                }],
+            )]),
+        }
+    }
+}
+
+impl CiTaskIndicator {
     #[must_use]
     pub fn running(watched: &WatchedCiRunner<'_>, task: &CiTask) -> Self {
         Self {
@@ -152,33 +187,8 @@ impl CiTaskIndicator {
             runner_kind: watched.kind,
             runner_label: watched.runner_label.to_owned(),
             task: task.clone(),
-            sections: BTreeMap::from([(
-                CiTaskSection::Task,
-                SectionNode::<CiTaskIndicator>::listed("Task", |node, input, _config, _clock| {
-                    input.runner_section(
-                        node.runner_kind,
-                        &node.runner_label,
-                        "Task",
-                        task_section_body(&node.task),
-                    )
-                }),
-            )]),
-            press_states: PressStates {
-                current: |node, _input| match node.task.stop_control {
-                    TaskStopControl::StopContainers { .. } => PressOffer::Offered(()),
-                    TaskStopControl::NoContainerNow => PressOffer::Unoffered,
-                },
-                presses: BTreeMap::from([(
-                    (),
-                    vec![PressNode {
-                        gesture: MouseGesture::RightClick,
-                        does: "Cancel run",
-                        respond: |_node, (), _input, _config| {
-                            GestureResponse::Sends(CiRunMessage::CancelRun)
-                        },
-                    }],
-                )]),
-            },
+            sections: Self::listed_sections(),
+            press_states: Self::listed_presses(),
         }
     }
 }

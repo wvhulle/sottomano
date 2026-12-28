@@ -110,6 +110,27 @@ pub struct DownloadEntry {
     pub press_states: PressStates<DownloadEntry, ()>,
 }
 
+impl DownloadEntry {
+    pub(crate) fn listed_sections() -> BTreeMap<DownloadEntrySection, SectionNode<DownloadEntry>> {
+        BTreeMap::from([(
+            DownloadEntrySection::Progress,
+            SectionNode::<DownloadEntry>::listed(
+                SteamContentActivitySource::NAME,
+                |node, input, config, _clock| {
+                    input.section(|_| match node.content_entry(input) {
+                        Some(entry) => entry_section(entry, config.calendar.locale),
+                        None => SectionBody::from(dictionary_table([])),
+                    })
+                },
+            ),
+        )])
+    }
+
+    pub(crate) fn listed_presses() -> PressStates<DownloadEntry, ()> {
+        opens_downloads()
+    }
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum DownloadEntrySection {
     Progress,
@@ -120,19 +141,8 @@ impl From<SteamAppKey> for DownloadEntry {
         Self {
             state: ChildState::default(),
             app,
-            sections: BTreeMap::from([(
-                DownloadEntrySection::Progress,
-                SectionNode::<DownloadEntry>::listed(
-                    SteamContentActivitySource::NAME,
-                    |node, input, config, _clock| {
-                        input.section(|_| match node.content_entry(input) {
-                            Some(entry) => entry_section(entry, config.calendar.locale),
-                            None => SectionBody::from(dictionary_table([])),
-                        })
-                    },
-                ),
-            )]),
-            press_states: opens_downloads(),
+            sections: Self::listed_sections(),
+            press_states: Self::listed_presses(),
         }
     }
 }

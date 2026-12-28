@@ -20,6 +20,7 @@ use super::{StorageMenu, menu_routing::StorageMenuMessage};
 
 mod device_access;
 mod portable_device_card;
+mod storage_space;
 
 fn device_group_identity(device: &PortableMediaDevice) -> IndicatorGroupKey {
     IndicatorGroupKey::durable(

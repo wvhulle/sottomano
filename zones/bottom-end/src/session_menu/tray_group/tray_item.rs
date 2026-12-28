@@ -175,20 +175,26 @@ pub struct TrayItemIndicator {
     pub sections: BTreeMap<TrayItemSection, SectionNode<TrayItemIndicator>>,
 }
 
+impl TrayItemIndicator {
+    pub(crate) fn listed_sections() -> BTreeMap<TrayItemSection, SectionNode<TrayItemIndicator>> {
+        BTreeMap::from([(
+            TrayItemSection::Tooltip,
+            SectionNode::<TrayItemIndicator>::listed(
+                TrayItemsSource::NAME,
+                |node, input, _config, _clock| {
+                    input.items.section(|_items| tray_item_section(&node.item))
+                },
+            ),
+        )])
+    }
+}
+
 impl From<TrayItem> for TrayItemIndicator {
     fn from(item: TrayItem) -> Self {
         Self {
             state: ChildState::default(),
             item,
-            sections: BTreeMap::from([(
-                TrayItemSection::Tooltip,
-                SectionNode::<TrayItemIndicator>::listed(
-                    TrayItemsSource::NAME,
-                    |node, input, _config, _clock| {
-                        input.items.section(|_items| tray_item_section(&node.item))
-                    },
-                ),
-            )]),
+            sections: Self::listed_sections(),
         }
     }
 }

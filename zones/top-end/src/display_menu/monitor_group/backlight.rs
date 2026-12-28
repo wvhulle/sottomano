@@ -93,6 +93,59 @@ pub struct BacklightSlider {
     pub press_states: PressStates<BacklightSlider, ()>,
 }
 
+impl BacklightSlider {
+    pub(crate) fn listed_sections() -> BTreeMap<BacklightSection, SectionNode<BacklightSlider>> {
+        BTreeMap::from([
+            (
+                BacklightSection::Reading,
+                SectionNode::<BacklightSlider>::listed(
+                    BacklightsSource::NAME,
+                    |node, input, _config, _clock| known_backlight_section(&node.serial, input),
+                ),
+            ),
+            (
+                BacklightSection::Hardware,
+                SectionNode::<BacklightSlider> {
+                    title: "Hardware",
+                    presence: |node, input| {
+                        if node.output_identity(input).identity_rows.is_empty() {
+                            Presence::Unlisted
+                        } else {
+                            Presence::Listed
+                        }
+                    },
+                    draw: |node, input, _config, _clock| {
+                        input.readings.backlights.section(|_backlights| {
+                            SectionBody::from(dictionary_table(
+                                node.output_identity(input).identity_rows,
+                            ))
+                        })
+                    },
+                },
+            ),
+        ])
+    }
+
+    pub(crate) fn listed_presses() -> PressStates<BacklightSlider, ()> {
+        PressStates {
+            current: |_node, _input| PressOffer::Offered(()),
+            presses: BTreeMap::from([(
+                (),
+                vec![PressNode {
+                    gesture: MouseGesture::Scroll,
+                    does: "change the value",
+                    respond: |node: &BacklightSlider, (), _input, _config| {
+                        let changed = node.changed();
+                        GestureResponse::Scrolls(Rc::new(move |delta| {
+                            changed(ControlMessage::Scroll(delta))
+                        }))
+                    },
+                }],
+            )]),
+        }
+    }
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum BacklightSection {
     Reading,
@@ -105,51 +158,8 @@ impl BacklightSlider {
         Self {
             state: ChildState::default(),
             serial,
-            sections: BTreeMap::from([
-                (
-                    BacklightSection::Reading,
-                    SectionNode::<BacklightSlider>::listed(
-                        BacklightsSource::NAME,
-                        |node, input, _config, _clock| known_backlight_section(&node.serial, input),
-                    ),
-                ),
-                (
-                    BacklightSection::Hardware,
-                    SectionNode::<BacklightSlider> {
-                        title: "Hardware",
-                        presence: |node, input| {
-                            if node.output_identity(input).identity_rows.is_empty() {
-                                Presence::Unlisted
-                            } else {
-                                Presence::Listed
-                            }
-                        },
-                        draw: |node, input, _config, _clock| {
-                            input.readings.backlights.section(|_backlights| {
-                                SectionBody::from(dictionary_table(
-                                    node.output_identity(input).identity_rows,
-                                ))
-                            })
-                        },
-                    },
-                ),
-            ]),
-            press_states: PressStates {
-                current: |_node, _input| PressOffer::Offered(()),
-                presses: BTreeMap::from([(
-                    (),
-                    vec![PressNode {
-                        gesture: MouseGesture::Scroll,
-                        does: "change the value",
-                        respond: |node: &BacklightSlider, (), _input, _config| {
-                            let changed = node.changed();
-                            GestureResponse::Scrolls(Rc::new(move |delta| {
-                                changed(ControlMessage::Scroll(delta))
-                            }))
-                        },
-                    }],
-                )]),
-            },
+            sections: Self::listed_sections(),
+            press_states: Self::listed_presses(),
         }
     }
 

@@ -142,6 +142,20 @@ pub struct ZoneClock {
     pub sections: BTreeMap<ZoneClockSection, SectionNode<ZoneClock>>,
 }
 
+impl ZoneClock {
+    pub(crate) fn listed_sections() -> BTreeMap<ZoneClockSection, SectionNode<ZoneClock>> {
+        BTreeMap::from([(
+            ZoneClockSection::Reading,
+            SectionNode::<ZoneClock>::listed(
+                ZoneTimeSource::NAME,
+                |node, _input, _config, _clock| {
+                    node.time.section(|reading| SectionBody::from(reading))
+                },
+            ),
+        )])
+    }
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum ZoneClockSection {
     Reading,
@@ -153,15 +167,7 @@ impl From<Tz> for ZoneClock {
             state: ChildState::default(),
             zone,
             time: LatestSourceValue::default(),
-            sections: BTreeMap::from([(
-                ZoneClockSection::Reading,
-                SectionNode::<ZoneClock>::listed(
-                    ZoneTimeSource::NAME,
-                    |node, _input, _config, _clock| {
-                        node.time.section(|reading| SectionBody::from(reading))
-                    },
-                ),
-            )]),
+            sections: Self::listed_sections(),
         }
     }
 }

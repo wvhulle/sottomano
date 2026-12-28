@@ -86,27 +86,33 @@ pub struct ContextFill {
     pub sections: BTreeMap<ContextFillSection, SectionNode<ContextFill>>,
 }
 
+impl ContextFill {
+    pub(crate) fn listed_sections() -> BTreeMap<ContextFillSection, SectionNode<ContextFill>> {
+        BTreeMap::from([(
+            ContextFillSection::Slots,
+            SectionNode::<ContextFill>::listed("Slots", |node, input, _config, _clock| {
+                input.servers[&node.unit].server.section(|server| {
+                    SectionBody::from(headed_table(
+                        [
+                            ColumnHeading::titled("State").align_x(Horizontal::Left),
+                            ColumnHeading::titled("Tokens"),
+                            ColumnHeading::titled("Fill"),
+                        ],
+                        server.slots.iter().map(slot_record),
+                    ))
+                })
+            }),
+        )])
+    }
+}
+
 impl From<&LlamaServerKey> for ContextFill {
     fn from(key: &LlamaServerKey) -> Self {
         Self {
             state: ChildState::default(),
             title: key.to_string(),
             unit: key.unit.clone(),
-            sections: BTreeMap::from([(
-                ContextFillSection::Slots,
-                SectionNode::<ContextFill>::listed("Slots", |node, input, _config, _clock| {
-                    input.servers[&node.unit].server.section(|server| {
-                        SectionBody::from(headed_table(
-                            [
-                                ColumnHeading::titled("State").align_x(Horizontal::Left),
-                                ColumnHeading::titled("Tokens"),
-                                ColumnHeading::titled("Fill"),
-                            ],
-                            server.slots.iter().map(slot_record),
-                        ))
-                    })
-                }),
-            )]),
+            sections: Self::listed_sections(),
         }
     }
 }

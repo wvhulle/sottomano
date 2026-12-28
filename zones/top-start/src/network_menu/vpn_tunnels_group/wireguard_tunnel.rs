@@ -48,6 +48,58 @@ pub struct WireguardTunnel {
     pub press_states: PressStates<WireguardTunnel, SwitchPosition>,
 }
 
+impl WireguardTunnel {
+    pub(crate) fn listed_sections() -> BTreeMap<WireguardTunnelSection, SectionNode<WireguardTunnel>>
+    {
+        BTreeMap::from([
+            (
+                WireguardTunnelSection::Tunnel,
+                SectionNode::<WireguardTunnel>::listed(
+                    WireguardSource::NAME,
+                    |node, input, _config, _clock| {
+                        input.wireguard.section(|_| tunnel_section(&node.tunnel))
+                    },
+                ),
+            ),
+            (
+                WireguardTunnelSection::Address,
+                SectionNode::<WireguardTunnel>::listed(
+                    TunnelAddressSource::NAME,
+                    |node, _input, _config, _clock| {
+                        node.tunnel_address.section(tunnel_address_section)
+                    },
+                ),
+            ),
+            (
+                WireguardTunnelSection::Clients,
+                SectionNode::<WireguardTunnel> {
+                    title: "Clients",
+                    presence: |node, _input| server_clients_presence(&node.tunnel),
+                    draw: |node, input, _config, _clock| {
+                        input
+                            .wireguard
+                            .section(|_| server_clients_section(&node.tunnel))
+                    },
+                },
+            ),
+        ])
+    }
+
+    pub(crate) fn listed_presses() -> PressStates<WireguardTunnel, SwitchPosition> {
+        PressStates::<WireguardTunnel, SwitchPosition>::switched(
+            |node, _input| switch_position(&node.tunnel),
+            SwitchPressTexts {
+                turns_on: "connect the tunnel",
+                turns_off: "disconnect the tunnel",
+            },
+            |_node, position, _input, _config| GestureResponse::Switches {
+                position,
+                message: VpnIndicatorMessage::SwitchPressed { position },
+            },
+        )
+    }
+}
+
 fn switch_position(tunnel: &Tunnel) -> PressOffer<SwitchPosition> {
     match tunnel.switch() {
         Some(tunnel_switch) => PressOffer::Offered(SwitchPosition::from(&tunnel_switch)),
@@ -68,49 +120,8 @@ impl From<Tunnel> for WireguardTunnel {
             state: ChildState::default(),
             tunnel,
             tunnel_address: LatestSourceValue::default(),
-            sections: BTreeMap::from([
-                (
-                    WireguardTunnelSection::Tunnel,
-                    SectionNode::<WireguardTunnel>::listed(
-                        WireguardSource::NAME,
-                        |node, input, _config, _clock| {
-                            input.wireguard.section(|_| tunnel_section(&node.tunnel))
-                        },
-                    ),
-                ),
-                (
-                    WireguardTunnelSection::Address,
-                    SectionNode::<WireguardTunnel>::listed(
-                        TunnelAddressSource::NAME,
-                        |node, _input, _config, _clock| {
-                            node.tunnel_address.section(tunnel_address_section)
-                        },
-                    ),
-                ),
-                (
-                    WireguardTunnelSection::Clients,
-                    SectionNode::<WireguardTunnel> {
-                        title: "Clients",
-                        presence: |node, _input| server_clients_presence(&node.tunnel),
-                        draw: |node, input, _config, _clock| {
-                            input
-                                .wireguard
-                                .section(|_| server_clients_section(&node.tunnel))
-                        },
-                    },
-                ),
-            ]),
-            press_states: PressStates::<WireguardTunnel, SwitchPosition>::switched(
-                |node, _input| switch_position(&node.tunnel),
-                SwitchPressTexts {
-                    turns_on: "connect the tunnel",
-                    turns_off: "disconnect the tunnel",
-                },
-                |_node, position, _input, _config| GestureResponse::Switches {
-                    position,
-                    message: VpnIndicatorMessage::SwitchPressed { position },
-                },
-            ),
+            sections: Self::listed_sections(),
+            press_states: Self::listed_presses(),
         }
     }
 }

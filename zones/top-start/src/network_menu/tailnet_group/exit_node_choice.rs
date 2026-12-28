@@ -54,6 +54,46 @@ pub struct ExitNodeChoice {
 }
 
 impl ExitNodeChoice {
+    pub(crate) fn listed_sections() -> BTreeMap<ExitNodeChoiceSection, SectionNode<ExitNodeChoice>>
+    {
+        BTreeMap::from([(
+            ExitNodeChoiceSection::Status,
+            SectionNode::<ExitNodeChoice>::listed(
+                TailscaleExitNodesSource::NAME,
+                |node, input, _config, _clock| {
+                    input
+                        .exit_nodes
+                        .section(|exit_nodes| node.status_section(exit_nodes))
+                },
+            ),
+        )])
+    }
+
+    pub(crate) fn listed_presses() -> PressStates<ExitNodeChoice, SwitchPosition> {
+        PressStates::<ExitNodeChoice, SwitchPosition>::switched(
+            ExitNodeChoice::use_position,
+            SwitchPressTexts {
+                turns_on: "use the exit node",
+                turns_off: "stop using the exit node",
+            },
+            |node, position, _input, _config| GestureResponse::Switches {
+                position,
+                message: TailnetIndicatorMessage::Press(match position {
+                    SwitchPosition::On => {
+                        TailnetPress::SwitchExitRouting(ExitRoutingSwitch::StopUsingExitNode)
+                    }
+                    SwitchPosition::Off => {
+                        TailnetPress::SwitchExitRouting(ExitRoutingSwitch::UseExitNode {
+                            ip: node.option.ip.clone(),
+                        })
+                    }
+                }),
+            },
+        )
+    }
+}
+
+impl ExitNodeChoice {
     fn status_section(&self, exit_nodes: &TailscaleExitNodes) -> SectionBody {
         let TailscaleExitNodes::Running(exit_node_choices) = exit_nodes else {
             return SectionBody {
@@ -116,37 +156,8 @@ impl From<ExitNodeOption> for ExitNodeChoice {
         Self {
             state: ChildState::default(),
             option,
-            sections: BTreeMap::from([(
-                ExitNodeChoiceSection::Status,
-                SectionNode::<ExitNodeChoice>::listed(
-                    TailscaleExitNodesSource::NAME,
-                    |node, input, _config, _clock| {
-                        input
-                            .exit_nodes
-                            .section(|exit_nodes| node.status_section(exit_nodes))
-                    },
-                ),
-            )]),
-            press_states: PressStates::<ExitNodeChoice, SwitchPosition>::switched(
-                ExitNodeChoice::use_position,
-                SwitchPressTexts {
-                    turns_on: "use the exit node",
-                    turns_off: "stop using the exit node",
-                },
-                |node, position, _input, _config| GestureResponse::Switches {
-                    position,
-                    message: TailnetIndicatorMessage::Press(match position {
-                        SwitchPosition::On => {
-                            TailnetPress::SwitchExitRouting(ExitRoutingSwitch::StopUsingExitNode)
-                        }
-                        SwitchPosition::Off => {
-                            TailnetPress::SwitchExitRouting(ExitRoutingSwitch::UseExitNode {
-                                ip: node.option.ip.clone(),
-                            })
-                        }
-                    }),
-                },
-            ),
+            sections: Self::listed_sections(),
+            press_states: Self::listed_presses(),
         }
     }
 }

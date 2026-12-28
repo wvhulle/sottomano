@@ -25,8 +25,9 @@ use sottomano_system_readings::portable_media_devices::{
 };
 use sottomano_toml_config::Config;
 
-use super::device_access::{
-    DeviceAccess, DeviceLock, StorageSpace, used_gauge, whole_device_used_percent,
+use super::{
+    device_access::{DeviceAccess, DeviceLock, used_gauge, whole_device_used_percent},
+    storage_space::StorageSpace,
 };
 use crate::storage_menu::{StorageInput, StorageMenu};
 
