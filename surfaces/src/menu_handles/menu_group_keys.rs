@@ -1,4 +1,9 @@
-use sottomano_system_readings::cpu_memory_compute::pci_gpu_samples::PciBusId;
+use std::path::PathBuf;
+
+use sottomano_system_readings::{
+    cpu_memory_compute::pci_gpu_samples::PciBusId,
+    disk_storage::block_filesystem_mounts::KernelDevice,
+};
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum HardwareGroupKey {
@@ -6,4 +11,13 @@ pub enum HardwareGroupKey {
     Compute,
     MemoryBoard,
     Gpu(PciBusId),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum StorageGroupKey {
+    FilesystemDiscovery,
+    Filesystem(PathBuf),
+    DriveDiscovery,
+    Drive(KernelDevice),
+    PortableDevice(String),
 }

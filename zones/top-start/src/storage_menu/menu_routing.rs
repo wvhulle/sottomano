@@ -1,3 +1,5 @@
+use std::path::PathBuf;
+
 use corredo::popovers::MenuRowLayout;
 use iced::{
     Element, Subscription,
@@ -5,24 +7,26 @@ use iced::{
 };
 use sottomano_panel_nodes::group_indicators::node_tree::{
     CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, PanelNode,
+    panel_node::PanelNode as IndexedNode,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
-    menu_handles::node_key::NodeKey,
+    menu_handles::{menu_group_keys::StorageGroupKey, node_key::NodeKey},
+    notification_toasts::membership_changes::MemberBaseline,
 };
 use sottomano_system_readings::{
     Source,
     disk_storage::block_filesystem_mounts::{
-        BlockFilesystemDiscovery, BlockFilesystemDiscoverySource,
+        BlockFilesystemDiscovery, BlockFilesystemDiscoverySource, KernelDevice,
     },
+    portable_media_devices::{PortableMediaDevices, PortableMediaDevicesSource},
 };
 use sottomano_toml_config::Config;
 
 use super::{
-    StorageMenu,
-    mtp_device_group::MtpDeviceMessage,
-    physical_drive_group::{DiscoveryHistory, PhysicalDriveMessage},
-    storage_space_group::StorageSpaceMessage,
+    StorageInput, StorageMenu, mtp_device_group::PortableDeviceMessage,
+    physical_drive_group::DiskDriveMessage, storage_space_group::FilesystemMessage,
+    undiscovered_storage_group::UndiscoveredStorageMessage,
 };
 
 #[derive(Debug, Clone)]
@@ -30,9 +34,13 @@ pub enum StorageMenuMessage {
     BlockDiscovery(
         Result<BlockFilesystemDiscovery, <BlockFilesystemDiscoverySource as Source>::SourceError>,
     ),
-    StorageSpace(StorageSpaceMessage),
-    PhysicalDrive(PhysicalDriveMessage),
-    MtpDevice(MtpDeviceMessage),
+    PortableDevices(
+        Result<PortableMediaDevices, <PortableMediaDevicesSource as Source>::SourceError>,
+    ),
+    Filesystem(PathBuf, FilesystemMessage),
+    Drive(KernelDevice, DiskDriveMessage),
+    PortableDevice(String, PortableDeviceMessage),
+    Undiscovered(StorageGroupKey, UndiscoveredStorageMessage),
     Shared(NodeStateMessage),
 }
 
@@ -46,120 +54,105 @@ impl PanelNode for StorageMenu {
         config: &'node Config,
         clock: Clock,
         placement: DrawPlacement,
-        _from_parent: Self::FromParent<'node>,
-        _parent_state: Self::ParentState<'node>,
+        (): (),
+        (): (),
     ) -> Element<'node, StorageMenuMessage> {
-        let child_place = match placement {
-            DrawPlacement::IndicatorRow(layout) | DrawPlacement::GroupRow(layout) => {
-                DrawPlacement::GroupRow(layout)
+        let groups = self.group_views(self.input(), config, clock, placement);
+        match placement {
+            DrawPlacement::PanelItem => Row::with_children(groups).into(),
+            DrawPlacement::IndicatorRow(_) | DrawPlacement::GroupRow(_) => {
+                Column::with_children(groups).into()
             }
-            DrawPlacement::PanelItem => DrawPlacement::PanelItem,
-            DrawPlacement::Handle(_) => return Space::new().into(),
-        };
-        let children = [
-            self.storage_space_group
-                .view(config, clock, child_place, &self.block_discovery)
-                .map(StorageMenuMessage::StorageSpace),
-            self.physical_drive_group
-                .view(config, clock, child_place, &self.block_discovery)
-                .map(StorageMenuMessage::PhysicalDrive),
-            self.mtp_device_group
-                .view(config, clock, child_place)
-                .map(StorageMenuMessage::MtpDevice),
-        ];
-        match child_place {
-            DrawPlacement::PanelItem => Row::with_children(children).into(),
-            DrawPlacement::IndicatorRow(_)
-            | DrawPlacement::GroupRow(_)
-            | DrawPlacement::Handle(_) => Column::with_children(children).into(),
+            DrawPlacement::Handle(_) => Space::new().into(),
         }
     }
+
     fn update(
         &mut self,
         message: StorageMenuMessage,
         config: &Config,
         clock: Clock,
-        _parent_state: Self::ParentState<'_>,
+        (): (),
     ) -> NodeAction<StorageMenuMessage> {
-        match message {
-            StorageMenuMessage::BlockDiscovery(delivery) => {
-                let history = match self.block_discovery.get() {
-                    Some(_) => DiscoveryHistory::LaterDelivery,
-                    None => DiscoveryHistory::FirstDelivery,
-                };
-                self.block_discovery.receive(delivery, clock);
-                NodeAction::Batch(vec![
-                    self.storage_space_group
-                        .update(
-                            StorageSpaceMessage::DiscoveryRenewed,
-                            config,
-                            clock,
-                            &self.block_discovery,
-                        )
-                        .map(StorageMenuMessage::StorageSpace),
-                    self.physical_drive_group
-                        .update(
-                            PhysicalDriveMessage::DiscoveryRenewed(history),
-                            config,
-                            clock,
-                            &self.block_discovery,
-                        )
-                        .map(StorageMenuMessage::PhysicalDrive),
-                ])
+        let group_key = match &message {
+            StorageMenuMessage::Filesystem(mount_point, _message) => {
+                StorageGroupKey::Filesystem(mount_point.clone())
             }
-            StorageMenuMessage::StorageSpace(message) => self
-                .storage_space_group
-                .update(message, config, clock, &self.block_discovery)
-                .map(StorageMenuMessage::StorageSpace),
-            StorageMenuMessage::PhysicalDrive(message) => self
-                .physical_drive_group
-                .update(message, config, clock, &self.block_discovery)
-                .map(StorageMenuMessage::PhysicalDrive),
-            StorageMenuMessage::MtpDevice(message) => self
-                .mtp_device_group
-                .update(message, config, clock)
-                .map(StorageMenuMessage::MtpDevice),
-            StorageMenuMessage::Shared(shared) => NodeAction::Batch(vec![
-                self.storage_space_group
-                    .update(
-                        StorageSpaceMessage::Shared(shared.clone()),
-                        config,
-                        clock,
-                        &self.block_discovery,
-                    )
-                    .map(StorageMenuMessage::StorageSpace),
-                self.physical_drive_group
-                    .update(
-                        PhysicalDriveMessage::Shared(shared.clone()),
-                        config,
-                        clock,
-                        &self.block_discovery,
-                    )
-                    .map(StorageMenuMessage::PhysicalDrive),
-                self.mtp_device_group
-                    .update(MtpDeviceMessage::Shared(shared), config, clock)
-                    .map(StorageMenuMessage::MtpDevice),
-            ]),
+            StorageMenuMessage::Drive(disk, _message) => StorageGroupKey::Drive(disk.clone()),
+            StorageMenuMessage::PortableDevice(instance_key, _message) => {
+                StorageGroupKey::PortableDevice(instance_key.clone())
+            }
+            StorageMenuMessage::Undiscovered(key, _message) => key.clone(),
+            StorageMenuMessage::BlockDiscovery(delivery) => {
+                let baseline = match self.block_discovery.get() {
+                    Some(_) => MemberBaseline::Delivered(self.drive_devices()),
+                    None => MemberBaseline::Awaiting,
+                };
+                self.block_discovery.receive(delivery.clone(), clock);
+                let fresh_keys: Vec<StorageGroupKey> = self
+                    .reconcile_filesystem_cards()
+                    .into_iter()
+                    .chain(self.reconcile_drive_cards())
+                    .collect();
+                let renewed = self.renew_groups(&fresh_keys, config, clock);
+                return self
+                    .drive_membership_notices(&baseline, config)
+                    .into_iter()
+                    .map(NodeAction::Notify)
+                    .chain([renewed])
+                    .collect();
+            }
+            StorageMenuMessage::PortableDevices(delivery) => {
+                let baseline = match self.portable_devices.get() {
+                    Some(portable_devices) => {
+                        MemberBaseline::Delivered(portable_devices.devices.clone())
+                    }
+                    None => MemberBaseline::Awaiting,
+                };
+                self.portable_devices.receive(delivery.clone(), clock);
+                let fresh_keys = self.reconcile_portable_cards();
+                let renewed = self.renew_groups(&fresh_keys, config, clock);
+                return self
+                    .portable_membership_notices(&baseline, config)
+                    .into_iter()
+                    .map(NodeAction::Notify)
+                    .chain([renewed])
+                    .collect();
+            }
+            StorageMenuMessage::Shared(shared) => {
+                self.session_bus.adopt(shared);
+                self.stored.update(shared);
+                let input = StorageInput {
+                    block_discovery: &self.block_discovery,
+                    portable_devices: &self.portable_devices,
+                };
+                return Self::change_groups(
+                    &mut self.groups,
+                    |_key| true,
+                    |key, group| group.state_changed(key, shared.clone(), input, config, clock),
+                );
+            }
+        };
+        let input = StorageInput {
+            block_discovery: &self.block_discovery,
+            portable_devices: &self.portable_devices,
+        };
+        match self.groups.get_mut(&group_key) {
+            Some(group) => group.update(group_key, message, input, config, clock),
+            None => NodeAction::None,
         }
     }
 
-    fn subscription(
-        &self,
-        config: &Config,
-        _parent_state: Self::ParentState<'_>,
-    ) -> Subscription<StorageMenuMessage> {
+    fn subscription(&self, config: &Config, (): ()) -> Subscription<StorageMenuMessage> {
         Subscription::batch([
             source_subscription(BlockFilesystemDiscoverySource)
                 .map(StorageMenuMessage::BlockDiscovery),
-            self.storage_space_group
-                .subscription()
-                .map(StorageMenuMessage::StorageSpace),
-            self.physical_drive_group
-                .subscription(config)
-                .map(StorageMenuMessage::PhysicalDrive),
-            self.mtp_device_group
-                .subscription()
-                .map(StorageMenuMessage::MtpDevice),
+            self.session_bus
+                .subscription(|session_bus| {
+                    source_subscription(PortableMediaDevicesSource { session_bus })
+                })
+                .map(StorageMenuMessage::PortableDevices),
+            self.group_subscriptions(self.input(), config),
         ])
     }
 }
@@ -173,22 +166,6 @@ impl StorageMenu {
         layout: MenuRowLayout,
         open_submenus: &[NodeKey],
     ) -> Vec<CascadeGroup<'node, StorageMenuMessage>> {
-        self.storage_space_group
-            .cascade_groups(&self.block_discovery, config, clock, layout, open_submenus)
-            .into_iter()
-            .map(|group| group.map(StorageMenuMessage::StorageSpace))
-            .chain(
-                self.physical_drive_group
-                    .cascade_groups(&self.block_discovery, config, clock, layout, open_submenus)
-                    .into_iter()
-                    .map(|group| group.map(StorageMenuMessage::PhysicalDrive)),
-            )
-            .chain(
-                self.mtp_device_group
-                    .cascade_groups(config, clock, layout, open_submenus)
-                    .into_iter()
-                    .map(|group| group.map(StorageMenuMessage::MtpDevice)),
-            )
-            .collect()
+        self.group_cascades(self.input(), config, clock, layout, open_submenus)
     }
 }

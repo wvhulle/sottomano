@@ -3,29 +3,26 @@ use sottomano_panel_nodes::{
     group_indicators::group_notices::ShellNotice, group_menus::group_menu_state::GroupMenuMessage,
 };
 use sottomano_surfaces::{
-    hover_cards::latest_source_value::LatestSourceValue,
     indicator_group_key::IndicatorGroupFamily,
     notification_toasts::membership_changes::{MemberBaseline, membership_changes},
 };
-use sottomano_system_readings::disk_storage::block_filesystem_mounts::{
-    BlockFilesystemDiscoverySource, KernelDevice,
-};
+use sottomano_system_readings::disk_storage::block_filesystem_mounts::KernelDevice;
 use sottomano_toml_config::{Config, notification_categories::NotificationCategory};
 
-use super::{HARD_DRIVES_GLYPH, PhysicalDriveGroup, disk_group_identity};
+use super::{HARD_DRIVES_GLYPH, disk_group_identity};
+use crate::storage_menu::StorageMenu;
 
-impl PhysicalDriveGroup {
-    pub(super) fn membership_notices(
+impl StorageMenu {
+    pub(in crate::storage_menu) fn drive_membership_notices(
         &self,
-        discovery: &LatestSourceValue<BlockFilesystemDiscoverySource>,
         baseline: &MemberBaseline<KernelDevice>,
         config: &Config,
     ) -> Vec<ShellNotice> {
-        let Some(discovery) = discovery.get() else {
+        let Some(discovery) = self.block_discovery.get() else {
             return Vec::new();
         };
         let sounds = &config.panel_menus.storage.drive.sounds;
-        let current_disks: Vec<KernelDevice> = self.cards.keys().cloned().collect();
+        let current_disks = self.drive_devices();
         let changes = membership_changes(baseline, &current_disks, |disk| disk.name.clone());
         let disk_notice = |disk: &KernelDevice, summary_text, category| {
             let drive_name = discovery

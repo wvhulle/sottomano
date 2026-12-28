@@ -1,17 +1,15 @@
 use std::{
+    collections::BTreeMap,
     fmt::{self, Display, Formatter},
     ops::Index,
     path::Path,
 };
 
-use corredo::{
-    popovers::{MenuItem, MenuRowLayout},
-    theming::text_color,
-};
-use iced::{Element, Subscription};
+use corredo::theming::text_color;
+use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardOffer, ChildNodes, DrawPlacement, GroupHeadline, GroupState, IndicatorNode,
-    KeyedChildEvent, Liveness, NodeAction, NodeGestures, NodeStateMessage, panel_node::PanelNode,
+    CardOffer, GroupHeadline, GroupNode, GroupState, IndicatorNode, KeyedChildEvent, Liveness,
+    NodeAction, NodeGestures, NodeStateMessage, panel_node::PanelNode, toasting_indicator,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -22,7 +20,7 @@ use sottomano_surfaces::{
     hover_cards::{
         hover_card_body::shown_hover_card::AlertWatch, latest_source_value::LatestSourceValue,
     },
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
     indicator_keys::filesystem_indicators::FilesystemIndicatorKey,
 };
 use sottomano_system_readings::{
@@ -42,6 +40,7 @@ use super::{
     snapshot_deletion::SnapshotDeletionState,
     subvolume_usage::{SubvolumeSpace, SubvolumeUsageFailure},
 };
+use crate::storage_menu::{StorageInput, StorageMenu};
 
 pub fn mount_group_identity(primary_mount_point: &Path) -> IndicatorGroupKey {
     IndicatorGroupKey::durable(
@@ -54,7 +53,7 @@ pub struct FilesystemCard {
     pub mount: FilesystemMount,
     pub usage: LatestSourceValue<FilesystemUsageSource>,
     pub subvolume_usage: LatestSourceValue<BcachefsSubvolumeUsageSource>,
-    pub indicators: ChildNodes<FilesystemCard>,
+    pub indicators: BTreeMap<FilesystemIndicatorKey, Box<dyn IndicatorNode<FilesystemCard>>>,
     pub state: GroupState,
 }
 
@@ -91,7 +90,7 @@ impl Index<FilesystemIndicatorKey> for FilesystemCard {
     type Output = dyn IndicatorNode<FilesystemCard>;
 
     fn index(&self, key: FilesystemIndicatorKey) -> &Self::Output {
-        &self.indicators[key]
+        self.indicators[&key].as_ref()
     }
 }
 
@@ -103,7 +102,7 @@ impl PanelNode for FilesystemCard {
     type Message = FilesystemMessage;
 
     fn child_keys(&self) -> impl Iterator<Item = FilesystemIndicatorKey> {
-        self.indicators.entries.keys().cloned()
+        self.indicators.keys().cloned()
     }
 }
 
@@ -117,130 +116,74 @@ impl Display for FilesystemCard {
     }
 }
 
-pub fn filesystem_indicators(state: &GroupState) -> ChildNodes<FilesystemCard> {
-    ChildNodes::default()
-        .toasting(
-            state,
-            FilesystemIndicatorKey::FilesystemSpace,
-            AlertWatch::Watched,
-            FilesystemSpace::default(),
-        )
-        .quiet(
-            state,
-            FilesystemIndicatorKey::MountAccess,
-            MountedProperty::from(FilesystemProperty::Mount),
-        )
-        .quiet(
-            state,
-            FilesystemIndicatorKey::VolumeIdentity,
-            MountedProperty::from(FilesystemProperty::Volume),
-        )
-        .toasting(
-            state,
-            FilesystemIndicatorKey::InodeUsage,
-            AlertWatch::Watched,
-            MountedProperty::from(FilesystemProperty::Inodes),
-        )
-        .toasting(
-            state,
-            FilesystemIndicatorKey::MetadataRoom,
-            AlertWatch::Watched,
-            MountedProperty::from(FilesystemProperty::MetadataRoom),
-        )
-        .quiet(
-            state,
-            FilesystemIndicatorKey::CompressionSetting,
-            MountedProperty::from(FilesystemProperty::Compression),
-        )
-        .quiet(
-            state,
-            FilesystemIndicatorKey::Ext4Errors,
-            MountedProperty::from(FilesystemProperty::Ext4Errors),
-        )
-        .quiet(
-            state,
-            FilesystemIndicatorKey::Ext4Writes,
-            MountedProperty::from(FilesystemProperty::Ext4Writes),
-        )
-        .quiet(
-            state,
-            FilesystemIndicatorKey::SubvolumeFailure,
-            SubvolumeUsageFailure::default(),
-        )
-        .quiet(
-            state,
-            FilesystemIndicatorKey::SnapshotDeletion,
-            SnapshotDeletionState::default(),
-        )
+pub fn filesystem_indicators()
+-> BTreeMap<FilesystemIndicatorKey, Box<dyn IndicatorNode<FilesystemCard>>> {
+    {
+        let indicators: [(
+            FilesystemIndicatorKey,
+            Box<dyn IndicatorNode<FilesystemCard>>,
+        ); 10] = [
+            (
+                FilesystemIndicatorKey::FilesystemSpace,
+                toasting_indicator(AlertWatch::Watched, FilesystemSpace::default()),
+            ),
+            (
+                FilesystemIndicatorKey::MountAccess,
+                Box::new(MountedProperty::from(FilesystemProperty::Mount)),
+            ),
+            (
+                FilesystemIndicatorKey::VolumeIdentity,
+                Box::new(MountedProperty::from(FilesystemProperty::Volume)),
+            ),
+            (
+                FilesystemIndicatorKey::InodeUsage,
+                toasting_indicator(
+                    AlertWatch::Watched,
+                    MountedProperty::from(FilesystemProperty::Inodes),
+                ),
+            ),
+            (
+                FilesystemIndicatorKey::MetadataRoom,
+                toasting_indicator(
+                    AlertWatch::Watched,
+                    MountedProperty::from(FilesystemProperty::MetadataRoom),
+                ),
+            ),
+            (
+                FilesystemIndicatorKey::CompressionSetting,
+                Box::new(MountedProperty::from(FilesystemProperty::Compression)),
+            ),
+            (
+                FilesystemIndicatorKey::Ext4Errors,
+                Box::new(MountedProperty::from(FilesystemProperty::Ext4Errors)),
+            ),
+            (
+                FilesystemIndicatorKey::Ext4Writes,
+                Box::new(MountedProperty::from(FilesystemProperty::Ext4Writes)),
+            ),
+            (
+                FilesystemIndicatorKey::SubvolumeFailure,
+                Box::new(SubvolumeUsageFailure::default()),
+            ),
+            (
+                FilesystemIndicatorKey::SnapshotDeletion,
+                Box::new(SnapshotDeletionState::default()),
+            ),
+        ];
+        BTreeMap::from(indicators)
+    }
 }
 
 impl FilesystemCard {
     #[must_use]
     pub fn new(mount: FilesystemMount) -> Self {
-        let state = GroupState::from(mount_group_identity(mount.primary_mount_point()));
         Self {
             usage: LatestSourceValue::default(),
             subvolume_usage: LatestSourceValue::default(),
-            indicators: filesystem_indicators(&state),
+            indicators: filesystem_indicators(),
+            state: GroupState::from(mount_group_identity(mount.primary_mount_point())),
             mount,
-            state,
         }
-    }
-
-    fn input(&self) -> FilesystemInput<'_> {
-        FilesystemInput {
-            usage: &self.usage,
-            subvolume_usage: &self.subvolume_usage,
-            group_state: &self.state,
-        }
-    }
-
-    pub fn rows_view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        layout: MenuRowLayout,
-    ) -> Vec<MenuItem<'node, FilesystemMessage>> {
-        self.indicators
-            .menu_rows(self.input(), &self.state, config, clock, layout)
-    }
-
-    pub fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        placement: DrawPlacement,
-    ) -> Element<'node, FilesystemMessage> {
-        let input = self.input();
-        self.indicators.group_view(
-            GroupHeadline {
-                title: self.to_string(),
-                icon: IconGlyph::from(Phosphor::Archive(Weight::Regular))
-                    .view(config.theme.font.icon_size_px, text_color),
-                value: self.indicators.value(
-                    FilesystemIndicatorKey::FilesystemSpace,
-                    input,
-                    config,
-                    clock,
-                ),
-                gestures: NodeGestures::default(),
-            },
-            input,
-            &self.state,
-            config,
-            clock,
-            placement,
-        )
-    }
-
-    pub fn card(&self, row: &NodeName, config: &Config, clock: Clock) -> CardOffer {
-        let headline = NodeName::Named(FilesystemIndicatorKey::FilesystemSpace.to_string().into());
-        self.indicators.named_card(
-            self.state.headline_row(row, &headline),
-            self.input(),
-            config,
-            clock,
-        )
     }
 
     fn reconcile_subvolumes(&mut self) {
@@ -248,29 +191,115 @@ impl FilesystemCard {
             return;
         };
         let subvolumes = &subvolume_usage.subvolumes;
-        self.indicators.entries.retain(|key, _entry| match key {
+        self.indicators.retain(|key, _entry| match key {
             FilesystemIndicatorKey::SubvolumeSpace { path } => {
                 subvolumes.iter().any(|subvolume| subvolume.path == *path)
             }
             _ => true,
         });
         subvolumes.iter().for_each(|subvolume| {
-            self.indicators.renew_quiet(
+            Self::renew_indicator(
+                &mut self.indicators,
+                (
+                    FilesystemIndicatorKey::SubvolumeSpace {
+                        path: subvolume.path.clone(),
+                    },
+                    Box::new(SubvolumeSpace::new(subvolume.path.clone())),
+                ),
                 &self.state,
-                FilesystemIndicatorKey::SubvolumeSpace {
-                    path: subvolume.path.clone(),
-                },
-                SubvolumeSpace::new(subvolume.path.clone()),
             );
         });
     }
 
-    pub fn update(
+    fn usage_liveness(&self) -> Liveness {
+        let usage_readers = self.indicators.keys().filter(|key| {
+            !matches!(
+                key,
+                FilesystemIndicatorKey::SubvolumeSpace { .. }
+                    | FilesystemIndicatorKey::SubvolumeFailure
+            )
+        });
+        match self.state.liveness() {
+            Liveness::Closed => self.liveness_among(usage_readers.cloned(), &self.state),
+            group_liveness => group_liveness,
+        }
+    }
+
+    fn subvolume_liveness(&self) -> Liveness {
+        let subvolume_readers = self.indicators.keys().filter(|key| {
+            matches!(
+                key,
+                FilesystemIndicatorKey::SubvolumeSpace { .. }
+                    | FilesystemIndicatorKey::SubvolumeFailure
+            )
+        });
+        match self.state.liveness() {
+            Liveness::Closed => self.liveness_among(subvolume_readers.cloned(), &self.state),
+            group_liveness => group_liveness,
+        }
+    }
+}
+
+impl GroupNode for FilesystemCard {
+    type Parent = StorageMenu;
+
+    fn group_state(&self) -> &GroupState {
+        &self.state
+    }
+
+    fn child_input<'node>(&'node self, _input: StorageInput<'node>) -> FilesystemInput<'node> {
+        FilesystemInput {
+            usage: &self.usage,
+            subvolume_usage: &self.subvolume_usage,
+            group_state: &self.state,
+        }
+    }
+
+    fn headline<'node>(
+        &'node self,
+        input: StorageInput<'node>,
+        config: &'node Config,
+        clock: Clock,
+    ) -> GroupHeadline<'node, Self::Message> {
+        GroupHeadline {
+            title: self.to_string(),
+            icon: IconGlyph::from(Phosphor::Archive(Weight::Regular))
+                .view(config.theme.font.icon_size_px, text_color),
+            value: self[FilesystemIndicatorKey::FilesystemSpace].headline_value(
+                FilesystemIndicatorKey::FilesystemSpace,
+                self.child_input(input),
+                config,
+                clock,
+            ),
+            gestures: NodeGestures::default(),
+        }
+    }
+
+    fn headline_card<'node>(
+        &'node self,
+        input: StorageInput<'node>,
+        config: &'node Config,
+        clock: Clock,
+    ) -> CardOffer {
+        self[FilesystemIndicatorKey::FilesystemSpace].hover_card(
+            self.child_input(input),
+            config,
+            clock,
+        )
+    }
+
+    fn update(
         &mut self,
         message: FilesystemMessage,
+        _input: StorageInput<'_>,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<FilesystemMessage> {
+        let input = FilesystemInput {
+            usage: &self.usage,
+            subvolume_usage: &self.subvolume_usage,
+            group_state: &self.state,
+        };
         match message {
             FilesystemMessage::Usage(delivery) => {
                 self.usage.receive(*delivery, clock);
@@ -279,62 +308,56 @@ impl FilesystemCard {
                     subvolume_usage: &self.subvolume_usage,
                     group_state: &self.state,
                 };
-                self.indicators
-                    .all_readings_changed(input, &self.state, config, clock)
+                Self::readings_changed(
+                    &mut self.indicators,
+                    |_key| true,
+                    input,
+                    &self.state,
+                    config,
+                    clock,
+                )
             }
             FilesystemMessage::SubvolumeUsage(delivery) => {
                 self.subvolume_usage.receive(*delivery, clock);
                 self.reconcile_subvolumes();
                 NodeAction::None
             }
-            FilesystemMessage::Indicator(KeyedChildEvent { key, event }) => {
-                let input = FilesystemInput {
-                    usage: &self.usage,
-                    subvolume_usage: &self.subvolume_usage,
-                    group_state: &self.state,
-                };
-                self.indicators
-                    .update(key, event, input, &self.state, config, clock)
-            }
+            FilesystemMessage::Indicator(keyed) => Self::update_indicator(
+                &mut self.indicators,
+                keyed,
+                input,
+                &self.state,
+                config,
+                clock,
+            ),
             FilesystemMessage::State(message) => {
-                self.indicators.state_changed(message, &mut self.state)
+                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
             }
         }
     }
 
-    fn usage_liveness(&self) -> Liveness {
-        let usage_readers = self.indicators.entries.keys().filter(|key| {
-            !matches!(
-                key,
-                FilesystemIndicatorKey::SubvolumeSpace { .. }
-                    | FilesystemIndicatorKey::SubvolumeFailure
-            )
-        });
-        match self.state.liveness() {
-            Liveness::Closed => self
-                .indicators
-                .liveness_among(usage_readers.cloned(), &self.state),
-            group_liveness => group_liveness,
+    fn parent_reading_changed(
+        &mut self,
+        input: StorageInput<'_>,
+        _config: &Config,
+        _clock: Clock,
+    ) -> NodeAction<FilesystemMessage> {
+        if let Some(discovery) = input.block_discovery.get()
+            && let Some(mount) = discovery
+                .filesystems
+                .iter()
+                .find(|mount| mount.primary_mount_point() == self.mount.primary_mount_point())
+        {
+            self.mount = mount.clone();
         }
+        NodeAction::None
     }
 
-    fn subvolume_liveness(&self) -> Liveness {
-        let subvolume_readers = self.indicators.entries.keys().filter(|key| {
-            matches!(
-                key,
-                FilesystemIndicatorKey::SubvolumeSpace { .. }
-                    | FilesystemIndicatorKey::SubvolumeFailure
-            )
-        });
-        match self.state.liveness() {
-            Liveness::Closed => self
-                .indicators
-                .liveness_among(subvolume_readers.cloned(), &self.state),
-            group_liveness => group_liveness,
-        }
-    }
-
-    pub fn subscription(&self) -> Subscription<FilesystemMessage> {
+    fn subscription(
+        &self,
+        _input: StorageInput<'_>,
+        _config: &Config,
+    ) -> Subscription<FilesystemMessage> {
         let usage = match self.usage_liveness() {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Shown => source_subscription(FilesystemUsageSource {
