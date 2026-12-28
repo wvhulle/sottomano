@@ -1,9 +1,20 @@
 use clap::{Args, ValueEnum};
+use jiff::SignedDuration;
 use sottomano_panel_proxy::window_notifications::{
     BodyFormat, FocusedWindowPolicy, NotificationActionChoice, NotificationSeverity, NotifyRequest,
-    TitledWindow, ToastCategory, ToastProgress, ToastReply, ToastSound, ToastTag,
+    TitledWindow, ToastCategory, ToastExpiry, ToastProgress, ToastReply, ToastSound, ToastTag,
     ToastWindowTarget, WindowNotification,
 };
+
+fn expiry_millis(written_length: &str) -> Result<u32, String> {
+    let requested: SignedDuration = written_length
+        .parse()
+        .map_err(|unreadable: jiff::Error| unreadable.to_string())?;
+    match u32::try_from(requested.as_millis()) {
+        Ok(0) | Err(_) => Err("must be between 1ms and about 49 days".to_owned()),
+        Ok(millis) => Ok(millis),
+    }
+}
 
 #[derive(Debug, Args)]
 #[group(id = "notify_flags", multiple = true)]
@@ -100,6 +111,14 @@ pub struct NotifyFlags {
     sound_file: Option<String>,
     #[arg(long, help = "Show the toast without a sound.")]
     silent: bool,
+    #[arg(
+        long,
+        value_name = "DURATION",
+        value_parser = expiry_millis,
+        help = "Close the toast after this long, such as 5s, instead of after the bar's timeout \
+                for its severity."
+    )]
+    expire_after: Option<u32>,
 }
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
@@ -191,6 +210,28 @@ impl From<NotifyFlags> for NotifyRequest {
                 .category
                 .map_or(ToastCategory::Unspecified, ToastCategory::Named),
             sound,
+            expiry: flags
+                .expire_after
+                .map_or(ToastExpiry::SeverityDefault, ToastExpiry::AfterMillis),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::expiry_millis;
+
+    #[test]
+    fn a_friendly_duration_reads_as_milliseconds() {
+        assert_eq!(expiry_millis("5s"), Ok(5000));
+        assert_eq!(expiry_millis("1m 30s"), Ok(90_000));
+    }
+
+    #[test]
+    fn zero_negative_and_oversized_durations_are_refused() {
+        assert!(expiry_millis("0s").is_err());
+        assert!(expiry_millis("-5s").is_err());
+        assert!(expiry_millis("60d").is_err());
+        assert!(expiry_millis("soon").is_err());
     }
 }

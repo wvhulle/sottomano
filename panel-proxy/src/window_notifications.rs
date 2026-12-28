@@ -19,6 +19,7 @@ pub mod toast_hint_names {
     pub const SUPPRESS_SOUND: &str = "suppress-sound";
     pub const URGENCY: &str = "urgency";
     pub const FOCUSED_WINDOW: &str = "x-sottomano-focused-window";
+    pub const EXPIRE_AFTER_MILLIS: &str = "x-sottomano-expire-after-ms";
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -149,6 +150,14 @@ pub enum ToastSound {
     Suppressed,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum ToastExpiry {
+    #[default]
+    SeverityDefault,
+    AfterMillis(u32),
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum SenderBinding {
     #[default]
@@ -174,6 +183,8 @@ pub struct NotifyRequest {
     pub category: ToastCategory,
     #[serde(default)]
     pub sound: ToastSound,
+    #[serde(default)]
+    pub expiry: ToastExpiry,
 }
 
 impl NotifyRequest {
@@ -251,6 +262,12 @@ impl NotifyRequest {
             ToastSound::Suppressed => Some((toast_hint_names::SUPPRESS_SOUND, Variant::from(true))),
             ToastSound::ThemeDefault => None,
         };
+        let expiry_hint = match self.expiry {
+            ToastExpiry::AfterMillis(millis) => {
+                Some((toast_hint_names::EXPIRE_AFTER_MILLIS, Variant::from(millis)))
+            }
+            ToastExpiry::SeverityDefault => None,
+        };
         window_hints
             .into_iter()
             .chain([urgency_hint, focused_window_hint])
@@ -260,6 +277,7 @@ impl NotifyRequest {
             .chain(binding_hint)
             .chain(category_hint)
             .chain(sound_hint)
+            .chain(expiry_hint)
             .collect()
     }
 }
@@ -293,8 +311,8 @@ pub trait WindowNotifications1 {
 #[cfg(test)]
 mod tests {
     use super::{
-        BodyFormat, FocusedWindowPolicy, NotificationSeverity, NotifyRequest, TitledWindow,
-        ToastWindowTarget,
+        BodyFormat, FocusedWindowPolicy, NotificationSeverity, NotifyRequest, SenderBinding,
+        TitledWindow, ToastExpiry, ToastWindowTarget, toast_hint_names,
     };
 
     #[test]
@@ -338,6 +356,34 @@ mod tests {
         assert_eq!(
             request.notification.focused_window,
             FocusedWindowPolicy::Skip
+        );
+    }
+
+    #[test]
+    fn a_requested_expiry_travels_as_a_millisecond_hint() {
+        let request: NotifyRequest = serde_json::from_str(
+            r#"{"summary": "Bash failed", "program": "claude", "expiry": {"after-millis": 5000}}"#,
+        )
+        .unwrap();
+        assert_eq!(request.expiry, ToastExpiry::AfterMillis(5000));
+        let hints = request.bus_hints(SenderBinding::Independent);
+        assert_eq!(
+            hints
+                .get(toast_hint_names::EXPIRE_AFTER_MILLIS)
+                .and_then(|millis| u32::try_from(millis).ok()),
+            Some(5000)
+        );
+    }
+
+    #[test]
+    fn a_request_without_expiry_sends_no_expiry_hint() {
+        let request: NotifyRequest =
+            serde_json::from_str(r#"{"summary": "Turn complete", "program": "maki"}"#).unwrap();
+        assert_eq!(request.expiry, ToastExpiry::SeverityDefault);
+        assert!(
+            !request
+                .bus_hints(SenderBinding::Independent)
+                .contains_key(toast_hint_names::EXPIRE_AFTER_MILLIS)
         );
     }
 

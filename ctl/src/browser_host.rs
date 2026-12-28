@@ -13,8 +13,8 @@ use sottomano_panel_proxy::{
     bus_contract::ControlCallRefusal,
     window_notifications::{
         BodyFormat, FocusedWindowPolicy, NotificationSeverity, NotifyRequest, SenderBinding,
-        ToastCategory, ToastProgress, ToastReply, ToastSound, ToastTag, ToastWindowTarget,
-        WindowNotification, WindowNotifications1Proxy,
+        ToastCategory, ToastExpiry, ToastProgress, ToastReply, ToastSound, ToastTag,
+        ToastWindowTarget, WindowNotification, WindowNotifications1Proxy,
     },
 };
 use sottomano_system_ids::ProcessId;
@@ -116,6 +116,7 @@ fn download_toast(
             DownloadStage::Started => ToastSound::Suppressed,
             DownloadStage::Finished | DownloadStage::Failed { .. } => ToastSound::ThemeDefault,
         },
+        expiry: ToastExpiry::SeverityDefault,
     }
 }
 

@@ -1,4 +1,4 @@
-use std::{collections::HashMap, sync::Arc};
+use std::{collections::HashMap, sync::Arc, time::Duration};
 
 use sottomano_app_integration::program_icons::theme_icon_name;
 use sottomano_panel_proxy::{
@@ -16,8 +16,8 @@ use crate::{
             sender_process,
         },
         notification_data::{
-            IssuedNotificationIds, NotifAction, NotificationBody, NotificationData, NotificationId,
-            NotificationProgress, NotifyingAppName, ReplyPrompt, SenderBusBinding,
+            ExpireTimeout, IssuedNotificationIds, NotifAction, NotificationBody, NotificationData,
+            NotificationId, NotificationProgress, NotifyingAppName, ReplyPrompt, SenderBusBinding,
             SenderWindowHint, ServerEvent, action_key_tone,
         },
         spec_hints::{
@@ -59,6 +59,7 @@ struct ToastDetails {
     sender_binding: SenderBusBinding,
     sound_request: SoundRequest,
     category: NotificationCategory,
+    expire_timeout: ExpireTimeout,
 }
 
 fn hinted_window(hints: &HashMap<String, OwnedVariant>) -> SenderWindowHint {
@@ -80,6 +81,13 @@ fn hinted_focused_window(hints: &HashMap<String, OwnedVariant>) -> FocusedWindow
             FocusedWindowPolicy::Show
         }
     }
+}
+
+fn hinted_expire_timeout(hints: &HashMap<String, OwnedVariant>) -> ExpireTimeout {
+    prop::<u32>(hints, toast_hint_names::EXPIRE_AFTER_MILLIS)
+        .map_or(ExpireTimeout::ServerDefault, |millis| {
+            ExpireTimeout::After(Duration::from_millis(u64::from(millis)))
+        })
 }
 
 fn hinted_sender_binding(
@@ -116,6 +124,7 @@ fn hinted_toast_details(
         sender_binding: hinted_sender_binding(hints, header),
         sound_request: sound_request(hints),
         category: notification_category(hints),
+        expire_timeout: hinted_expire_timeout(hints),
     }
 }
 
@@ -160,6 +169,7 @@ impl WindowNotifications {
             sound_request: details.sound_request,
             category: details.category,
             focused_window: details.focused_window,
+            expire_timeout: details.expire_timeout,
             sender_ancestry: match sender {
                 OwnerProcess::Identified(pid) => process_ancestry(pid),
                 OwnerProcess::Unidentified => Vec::new(),
@@ -210,8 +220,33 @@ impl WindowNotifications {
 
 #[cfg(test)]
 mod tests {
-    use super::notification_body;
-    use crate::desktop_notifications::notification_data::NotificationBody;
+    use std::{collections::HashMap, time::Duration};
+
+    use sottomano_panel_proxy::window_notifications::toast_hint_names;
+    use zbus::OwnedVariant;
+
+    use super::{hinted_expire_timeout, notification_body};
+    use crate::desktop_notifications::notification_data::{ExpireTimeout, NotificationBody};
+
+    #[test]
+    fn an_expiry_hint_sets_the_toast_lifetime() {
+        let hints = HashMap::from([(
+            toast_hint_names::EXPIRE_AFTER_MILLIS.to_owned(),
+            OwnedVariant::from(5000_u32),
+        )]);
+        assert_eq!(
+            hinted_expire_timeout(&hints),
+            ExpireTimeout::After(Duration::from_secs(5))
+        );
+    }
+
+    #[test]
+    fn a_toast_without_expiry_hint_follows_the_severity_timeout() {
+        assert_eq!(
+            hinted_expire_timeout(&HashMap::new()),
+            ExpireTimeout::ServerDefault
+        );
+    }
 
     #[test]
     fn an_empty_body_makes_a_bodiless_toast() {
