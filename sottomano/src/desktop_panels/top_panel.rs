@@ -1,22 +1,14 @@
-use sottomano_panel_nodes::group_menus::group_menu_state::GroupMenuTopic;
+use sottomano_surfaces::menu_handles::menu_paths::{TopZoneKey, ZonePath};
 use sottomano_toml_config::screen_edges::Position;
 
-use crate::desktop_panels::{PanelBarComposition, PanelZoneEntry::Menu};
+use crate::desktop_panels::{
+    PanelBarComposition,
+    PanelZoneEntry::{TopMenuHandles, ZoneMenus},
+};
 
 pub(crate) const TOP_PANEL: PanelBarComposition = PanelBarComposition {
     position: Position::Top,
-    start: &[
-        Menu(GroupMenuTopic::Hardware),
-        Menu(GroupMenuTopic::Storage),
-        Menu(GroupMenuTopic::Network),
-        Menu(GroupMenuTopic::WindowMenuBar),
-    ],
-    center: &[Menu(GroupMenuTopic::Agenda)],
-    end: &[
-        Menu(GroupMenuTopic::Display),
-        Menu(GroupMenuTopic::Media),
-        Menu(GroupMenuTopic::Gaming),
-        Menu(GroupMenuTopic::Home),
-        Menu(GroupMenuTopic::SessionPower),
-    ],
+    start: &[ZoneMenus(ZonePath::Top(TopZoneKey::Start)), TopMenuHandles],
+    center: &[ZoneMenus(ZonePath::Top(TopZoneKey::Center))],
+    end: &[ZoneMenus(ZonePath::Top(TopZoneKey::End))],
 };

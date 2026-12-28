@@ -8,6 +8,7 @@ use sottomano_bottom_end_zone::{
 };
 use sottomano_panel_menus::{
     indicator_group_interaction::IndicatorGroupInteraction,
+    panel_bars::{bottom_bar::BottomBarMessage, top_bar::TopBarMessage},
     panel_menus::menu_routing::PanelMenusMessage,
 };
 use sottomano_panel_nodes::group_indicators::node_tree::{ChildEvent, KeyedChildEvent};
@@ -104,26 +105,26 @@ pub fn press_replies(
         return Vec::new();
     };
     let replies = match pressed {
-        PanelMenusMessage::TopStart(TopStartMessage::Network(NetworkMenuMessage::Tailnet(
-            TailnetMessage::Indicator(KeyedChildEvent {
+        PanelMenusMessage::Top(TopBarMessage::Start(TopStartMessage::Network(
+            NetworkMenuMessage::Tailnet(TailnetMessage::Indicator(KeyedChildEvent {
                 event: ChildEvent::Node(TailnetIndicatorMessage::Press(press)),
                 ..
-            }),
+            })),
         ))) => tailnet::on_press(press, clock),
-        PanelMenusMessage::TopStart(TopStartMessage::Network(NetworkMenuMessage::VpnTunnels(
-            VpnTunnelsMessage::Indicator(KeyedChildEvent {
+        PanelMenusMessage::Top(TopBarMessage::Start(TopStartMessage::Network(
+            NetworkMenuMessage::VpnTunnels(VpnTunnelsMessage::Indicator(KeyedChildEvent {
                 event: ChildEvent::Node(VpnIndicatorMessage::SwitchPressed { position }),
                 ..
-            }),
+            })),
         ))) => vpn_tunnels::on_press(*position),
-        PanelMenusMessage::BottomEnd(BottomEndMessage::Virtualization(
+        PanelMenusMessage::Bottom(BottomBarMessage::End(BottomEndMessage::Virtualization(
             VirtualizationMenuMessage::PodmanEngines(PodmanEnginesMessage::Indicator(
                 KeyedChildEvent {
                     key,
                     event: ChildEvent::Node(message),
                 },
             )),
-        )) => podman_engines::on_press(key, message, clock),
+        ))) => podman_engines::on_press(key, message, clock),
         _ => Vec::new(),
     };
     replies

@@ -1,5 +1,6 @@
 use corredo::{engagement::Engagement, popovers::MenuRowLayout};
 
+mod bar_node;
 pub mod bus_link;
 pub mod cascade_entries;
 pub mod child_node_views;
@@ -30,6 +31,7 @@ mod zone_node;
 pub use sottomano_surfaces::shell_theme::alert_recovery::{AlertRecovery, RecoveryHighlight};
 
 pub use self::{
+    bar_node::{BarMessageRoute, BarNode, BarZone},
     bus_link::{BusConnectionChange, BusLink},
     cascade_entries::CascadeGroup,
     child_node_views::{GroupHeadline, HeadlineValue},
@@ -57,7 +59,7 @@ pub use self::{
     section_node::{IndexedSections, SectionNode},
     state_changes::{group_state_changed, indicator_state_changed},
     toasting_state::ToastingState,
-    zone_node::ZoneNode,
+    zone_node::{ZoneMessageRoute, ZoneNode},
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

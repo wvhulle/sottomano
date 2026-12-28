@@ -1,7 +1,9 @@
 use std::iter;
 
 use chrono::{DurationRound, TimeDelta};
-use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
+use sottomano_panel_menus::{
+    panel_bars::top_bar::TopBarMessage, panel_menus::menu_routing::PanelMenusMessage,
+};
 use sottomano_panel_nodes::{
     group_indicators::node_tree::{ChildEvent, KeyedChildEvent},
     group_menus::group_menu_state::GroupMenuTopic,
@@ -68,8 +70,8 @@ pub fn seed(clock: Clock) -> MenuSeed {
         families: vec![IndicatorGroupFamily::Weather],
         messages: iter::once(PanelMenusMessage::Location(Ok(porto_location(clock))))
             .chain(fixture_messages(clock).into_iter().map(|message| {
-                PanelMenusMessage::TopCenter(TopCenterMessage::Agenda(AgendaMenuMessage::Weather(
-                    message,
+                PanelMenusMessage::Top(TopBarMessage::Center(TopCenterMessage::Agenda(
+                    AgendaMenuMessage::Weather(message),
                 )))
             }))
             .collect(),

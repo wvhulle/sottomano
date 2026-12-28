@@ -22,6 +22,7 @@ use sottomano_compositor_model::{
 };
 use sottomano_panel_menus::{
     indicator_group_interaction::IndicatorGroupInteraction,
+    panel_bars::{bottom_bar::BottomBarMessage, top_bar::TopBarMessage},
     panel_menus::menu_routing::PanelMenusMessage,
 };
 use sottomano_panel_nodes::{
@@ -246,13 +247,13 @@ pub(crate) fn followed_compositor_events(compositor: &impl CompositorBackend) ->
 
 pub(crate) fn reported_compositor_version(compositor: &impl CompositorBackend) -> Task<Message> {
     Task::future(compositor.compositor_version()).then(|reported_version| match reported_version {
-        Some(version) => Task::done(Message::PanelMenus(PanelMenusMessage::BottomEnd(
-            BottomEndMessage::Session(SessionMenuMessage::LoginSession(
+        Some(version) => Task::done(Message::PanelMenus(PanelMenusMessage::Bottom(
+            BottomBarMessage::End(BottomEndMessage::Session(SessionMenuMessage::LoginSession(
                 LoginSessionMessage::Indicator(KeyedChildEvent {
                     key: LoginSessionIndicatorKey::Compositor,
                     event: ChildEvent::Node(LoginSessionReading::CompositorVersion(version)),
                 }),
-            )),
+            ))),
         ))),
         None => Task::none(),
     })
@@ -297,34 +298,34 @@ pub(crate) fn switch_heat_effect(message: &Message) -> SwitchHeatEffect {
     match message {
         Message::Compositor(_)
         | Message::PanelMenus(
-            PanelMenusMessage::TopCenter(TopCenterMessage::Agenda(
+            PanelMenusMessage::Top(TopBarMessage::Center(TopCenterMessage::Agenda(
                 AgendaMenuMessage::SessionFocus(_) | AgendaMenuMessage::Clock(_),
-            ))
-            | PanelMenusMessage::BottomStart(BottomStartMessage::Settings(
+            )))
+            | PanelMenusMessage::Bottom(BottomBarMessage::Start(BottomStartMessage::Settings(
                 SettingsMenuMessage::Windows(_) | SettingsMenuMessage::ScreenEdge(_),
-            )),
+            ))),
         )
         | Message::Interaction(
             ShellInteraction::Group(IndicatorGroupInteraction::PanelMenus(
-                PanelMenusMessage::TopCenter(TopCenterMessage::Agenda(
+                PanelMenusMessage::Top(TopBarMessage::Center(TopCenterMessage::Agenda(
                     AgendaMenuMessage::SessionFocus(_) | AgendaMenuMessage::Clock(_),
-                ))
-                | PanelMenusMessage::BottomStart(BottomStartMessage::Settings(
+                )))
+                | PanelMenusMessage::Bottom(BottomBarMessage::Start(BottomStartMessage::Settings(
                     SettingsMenuMessage::Windows(_)
                     | SettingsMenuMessage::ScreenEdge(_)
                     | SettingsMenuMessage::Theme(_),
-                )),
+                ))),
             ))
             | ShellInteraction::PanelMenusOnSurface {
                 message:
-                    PanelMenusMessage::TopCenter(TopCenterMessage::Agenda(
+                    PanelMenusMessage::Top(TopBarMessage::Center(TopCenterMessage::Agenda(
                         AgendaMenuMessage::SessionFocus(_) | AgendaMenuMessage::Clock(_),
-                    ))
-                    | PanelMenusMessage::BottomStart(BottomStartMessage::Settings(
+                    )))
+                    | PanelMenusMessage::Bottom(BottomBarMessage::Start(BottomStartMessage::Settings(
                         SettingsMenuMessage::Windows(_)
                         | SettingsMenuMessage::ScreenEdge(_)
                         | SettingsMenuMessage::Theme(_),
-                    )),
+                    ))),
                 ..
             },
         ) => SwitchHeatEffect::Reheats,
@@ -380,9 +381,9 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                 WindowPid::Unreported => None,
             })
             .collect();
-        self.update_panel_menus(PanelMenusMessage::BottomEnd(BottomEndMessage::Session(
-            SessionMenuMessage::IdlePause(IdlePauseMessage::CompositorWindowPids(
-                window_pids.into_iter().collect(),
+        self.update_panel_menus(PanelMenusMessage::Bottom(BottomBarMessage::End(
+            BottomEndMessage::Session(SessionMenuMessage::IdlePause(
+                IdlePauseMessage::CompositorWindowPids(window_pids.into_iter().collect()),
             )),
         )))
     }

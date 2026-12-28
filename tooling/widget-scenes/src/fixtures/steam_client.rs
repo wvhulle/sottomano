@@ -2,7 +2,9 @@ use std::path::PathBuf;
 
 use bytesize::ByteSize;
 use chrono::{DateTime, Local};
-use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
+use sottomano_panel_menus::{
+    panel_bars::top_bar::TopBarMessage, panel_menus::menu_routing::PanelMenusMessage,
+};
 use sottomano_panel_nodes::{
     group_indicators::node_tree::{ChildEvent, KeyedChildEvent},
     group_menus::group_menu_state::GroupMenuTopic,
@@ -108,14 +110,14 @@ pub fn seed(clock: Clock) -> MenuSeed {
             IndicatorGroupFamily::SteamTools,
         ],
         messages: vec![
-            PanelMenusMessage::TopEnd(TopEndMessage::Gaming(GamingMenuMessage::ContentActivity(
-                Ok(SteamContentActivity {
+            PanelMenusMessage::Top(TopBarMessage::End(TopEndMessage::Gaming(
+                GamingMenuMessage::ContentActivity(Ok(SteamContentActivity {
                     download_rate: InformationRate::new::<megabit_per_second>(184.0),
                     entries: vec![SteamContentEntry::Downloading(downloading_game())],
-                }),
+                })),
             ))),
-            PanelMenusMessage::TopEnd(TopEndMessage::Gaming(GamingMenuMessage::LibraryUsage(Ok(
-                SteamLibraryUsage {
+            PanelMenusMessage::Top(TopBarMessage::End(TopEndMessage::Gaming(
+                GamingMenuMessage::LibraryUsage(Ok(SteamLibraryUsage {
                     folders: vec![SteamLibraryFolderUsage {
                         library_folder: SteamLibraryFolder {
                             folder_path: PathBuf::from(LIBRARY_FOLDER),
@@ -124,10 +126,10 @@ pub fn seed(clock: Clock) -> MenuSeed {
                         free_bytes: ByteSize::gib(212).as_u64(),
                     }],
                     app_kinds: SteamAppKinds::default(),
-                },
-            )))),
-            PanelMenusMessage::TopEnd(TopEndMessage::Gaming(GamingMenuMessage::RunningGames(Ok(
-                RunningSteamGames {
+                })),
+            ))),
+            PanelMenusMessage::Top(TopBarMessage::End(TopEndMessage::Gaming(
+                GamingMenuMessage::RunningGames(Ok(RunningSteamGames {
                     games: vec![RunningSteamGame {
                         app_id: running_game().app_id,
                         launched_at: DateTime::<Local>::from(clock.wall).naive_local(),
@@ -137,10 +139,10 @@ pub fn seed(clock: Clock) -> MenuSeed {
                         }],
                         installed_app: running_game(),
                     }],
-                },
-            )))),
-            PanelMenusMessage::TopEnd(TopEndMessage::Gaming(GamingMenuMessage::Collections(Ok(
-                SteamCollections {
+                })),
+            ))),
+            PanelMenusMessage::Top(TopBarMessage::End(TopEndMessage::Gaming(
+                GamingMenuMessage::Collections(Ok(SteamCollections {
                     collections: vec![
                         SteamCollection {
                             collection_id: SteamCollectionId::from("favorite".to_owned()),
@@ -155,8 +157,8 @@ pub fn seed(clock: Clock) -> MenuSeed {
                             membership: CollectionMembership::Filtered,
                         },
                     ],
-                },
-            )))),
+                })),
+            ))),
         ],
     }
 }
@@ -166,8 +168,8 @@ pub fn group(config: &Config, clock: Clock) -> ShowcasedGroup {
 }
 
 pub fn on_hover(app_id: SteamAppId) -> Vec<PanelMenusMessage> {
-    vec![PanelMenusMessage::TopEnd(TopEndMessage::Gaming(
-        GamingMenuMessage::SteamGame(
+    vec![PanelMenusMessage::Top(TopBarMessage::End(
+        TopEndMessage::Gaming(GamingMenuMessage::SteamGame(
             app_id,
             SteamGameMessage::Indicator(KeyedChildEvent {
                 key: SteamGameIndicatorKey::ProtonDb,
@@ -182,6 +184,6 @@ pub fn on_hover(app_id: SteamAppId) -> Vec<PanelMenusMessage> {
                     }),
                 ))),
             }),
-        ),
+        )),
     ))]
 }

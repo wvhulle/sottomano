@@ -100,23 +100,23 @@ mod menu_key_tests {
 
     use sottomano_surfaces::menu_handles::{
         group_menu_topic::{GroupMenuTopic, UnhintedLetter},
-        zone_menu_keys::PanelMenuKey,
+        menu_paths::MenuPath,
     };
 
     use super::unfed_menus;
 
     #[test]
     fn every_menu_key_opens_a_menu_of_its_zone() {
-        let hinted_keys: BTreeSet<PanelMenuKey> = ('A'..='Z')
+        let hinted_keys: BTreeSet<MenuPath> = ('A'..='Z')
             .filter_map(|letter| match GroupMenuTopic::try_from(letter) {
-                Ok(topic) => Some(PanelMenuKey::from(topic)),
+                Ok(topic) => Some(MenuPath::from(topic)),
                 Err(UnhintedLetter { .. }) => None,
             })
             .collect();
-        let listed_keys: BTreeSet<PanelMenuKey> = unfed_menus()
+        let listed_keys: BTreeSet<MenuPath> = unfed_menus()
             .unwrap()
             .into_iter()
-            .map(|menu| menu.key)
+            .map(|menu| menu.path)
             .collect();
         assert_eq!(listed_keys, hinted_keys);
     }

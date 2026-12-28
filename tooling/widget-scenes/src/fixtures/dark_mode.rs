@@ -1,4 +1,6 @@
-use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
+use sottomano_panel_menus::{
+    panel_bars::top_bar::TopBarMessage, panel_menus::menu_routing::PanelMenusMessage,
+};
 use sottomano_panel_nodes::{
     group_indicators::toggle_control::ToggleMessage, group_menus::group_menu_state::GroupMenuTopic,
 };
@@ -28,7 +30,9 @@ pub fn seed(_clock: Clock) -> MenuSeed {
 
 #[must_use]
 pub fn color_mode_sample(color_mode: ColorMode) -> PanelMenusMessage {
-    PanelMenusMessage::TopEnd(TopEndMessage::Display(DisplayMenuMessage::DarkMode(
-        DarkModeMessage::ColorMode(ToggleMessage::Sample(Ok(DarkMode { color_mode }))),
+    PanelMenusMessage::Top(TopBarMessage::End(TopEndMessage::Display(
+        DisplayMenuMessage::DarkMode(DarkModeMessage::ColorMode(ToggleMessage::Sample(Ok(
+            DarkMode { color_mode },
+        )))),
     )))
 }

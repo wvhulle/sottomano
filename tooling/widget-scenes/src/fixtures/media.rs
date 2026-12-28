@@ -1,7 +1,9 @@
 use std::{iter, time::Duration};
 
 use reqwest::Url;
-use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
+use sottomano_panel_menus::{
+    panel_bars::top_bar::TopBarMessage, panel_menus::menu_routing::PanelMenusMessage,
+};
 use sottomano_panel_nodes::group_menus::group_menu_state::GroupMenuTopic;
 use sottomano_surfaces::{
     background_runtime::clock::Clock, indicator_group_key::IndicatorGroupFamily,
@@ -29,7 +31,7 @@ use crate::showcased_group::MenuSeed;
 pub const SPOTIFY_BUS: &str = "org.mpris.MediaPlayer2.spotify";
 
 fn media_message(message: MediaMenuMessage) -> PanelMenusMessage {
-    PanelMenusMessage::TopEnd(TopEndMessage::Media(message))
+    PanelMenusMessage::Top(TopBarMessage::End(TopEndMessage::Media(message)))
 }
 
 #[must_use]

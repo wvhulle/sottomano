@@ -7,17 +7,12 @@ use std::{
     ops::Index,
 };
 
-use sottomano_panel_nodes::{
-    group_indicators::node_tree::{
-        NodeAction, NodeStateMessage, ZoneMenu, ZoneNode, panel_node::PanelNode,
-    },
-    menu_update::ShellRequest,
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    NodeStateMessage, ZoneMenu, ZoneMessageRoute, ZoneNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock, hover_cards::HoverCardMessage,
-    menu_handles::zone_menu_keys::BottomStartMenuKey,
+    hover_cards::HoverCardMessage, menu_handles::zone_menu_keys::BottomStartMenuKey,
 };
-use sottomano_toml_config::Config;
 
 use crate::{
     applications_menu::{
@@ -128,30 +123,20 @@ impl Default for BottomStartZone {
 }
 
 impl ZoneNode for BottomStartZone {
-    fn update(
-        &mut self,
-        message: BottomStartMessage,
-        input: BottomStartParentState<'_>,
-        config: &Config,
-        clock: Clock,
-    ) -> NodeAction<BottomStartMessage> {
-        let key = match &message {
-            BottomStartMessage::Applications(_) => BottomStartMenuKey::Applications,
-            BottomStartMessage::Settings(_) => BottomStartMenuKey::Settings,
-            BottomStartMessage::Handle(hover) => {
-                return NodeAction::Shell(ShellRequest::HoverCard(hover.clone()));
+    fn message_route(message: &BottomStartMessage) -> ZoneMessageRoute<BottomStartMenuKey> {
+        match message {
+            BottomStartMessage::Applications(_) => {
+                ZoneMessageRoute::Menu(BottomStartMenuKey::Applications)
             }
-            BottomStartMessage::Shared(_) => {
-                return self
-                    .menus
-                    .values_mut()
-                    .map(|menu| menu.update(message.clone(), input, config, clock))
-                    .collect();
-            }
-        };
-        match self.menus.get_mut(&key) {
-            Some(menu) => menu.update(message, input, config, clock),
-            None => NodeAction::None,
+            BottomStartMessage::Settings(_) => ZoneMessageRoute::Menu(BottomStartMenuKey::Settings),
+            BottomStartMessage::Shared(_) => ZoneMessageRoute::EveryMenu,
+            BottomStartMessage::Handle(hover) => ZoneMessageRoute::HoverCard(hover.clone()),
         }
+    }
+
+    fn menus_mut(
+        &mut self,
+    ) -> &mut BTreeMap<BottomStartMenuKey, Box<dyn ZoneMenu<BottomStartZone>>> {
+        &mut self.menus
     }
 }

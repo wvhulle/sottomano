@@ -35,15 +35,6 @@ pub enum BottomEndMenuKey {
     Session,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub enum PanelMenuKey {
-    TopStart(TopStartMenuKey),
-    TopCenter(TopCenterMenuKey),
-    TopEnd(TopEndMenuKey),
-    BottomStart(BottomStartMenuKey),
-    BottomEnd(BottomEndMenuKey),
-}
-
 impl From<TopStartMenuKey> for GroupMenuTopic {
     fn from(menu_key: TopStartMenuKey) -> Self {
         match menu_key {
@@ -90,32 +81,6 @@ impl From<BottomEndMenuKey> for GroupMenuTopic {
             BottomEndMenuKey::Virtualization => GroupMenuTopic::Virtualization,
             BottomEndMenuKey::Services => GroupMenuTopic::Services,
             BottomEndMenuKey::Session => GroupMenuTopic::Session,
-        }
-    }
-}
-
-impl From<GroupMenuTopic> for PanelMenuKey {
-    fn from(topic: GroupMenuTopic) -> Self {
-        match topic {
-            GroupMenuTopic::Hardware => PanelMenuKey::TopStart(TopStartMenuKey::Hardware),
-            GroupMenuTopic::Storage => PanelMenuKey::TopStart(TopStartMenuKey::Storage),
-            GroupMenuTopic::Network => PanelMenuKey::TopStart(TopStartMenuKey::Network),
-            GroupMenuTopic::Agenda => PanelMenuKey::TopCenter(TopCenterMenuKey::Agenda),
-            GroupMenuTopic::SessionPower => PanelMenuKey::TopEnd(TopEndMenuKey::SessionPower),
-            GroupMenuTopic::Display => PanelMenuKey::TopEnd(TopEndMenuKey::Display),
-            GroupMenuTopic::Media => PanelMenuKey::TopEnd(TopEndMenuKey::Media),
-            GroupMenuTopic::Gaming => PanelMenuKey::TopEnd(TopEndMenuKey::Gaming),
-            GroupMenuTopic::Home => PanelMenuKey::TopEnd(TopEndMenuKey::Home),
-            GroupMenuTopic::Applications => {
-                PanelMenuKey::BottomStart(BottomStartMenuKey::Applications)
-            }
-            GroupMenuTopic::Settings => PanelMenuKey::BottomStart(BottomStartMenuKey::Settings),
-            GroupMenuTopic::Virtualization => {
-                PanelMenuKey::BottomEnd(BottomEndMenuKey::Virtualization)
-            }
-            GroupMenuTopic::Services => PanelMenuKey::BottomEnd(BottomEndMenuKey::Services),
-            GroupMenuTopic::Session => PanelMenuKey::BottomEnd(BottomEndMenuKey::Session),
-            GroupMenuTopic::WindowMenuBar => PanelMenuKey::TopStart(TopStartMenuKey::WindowMenuBar),
         }
     }
 }

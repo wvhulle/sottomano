@@ -9,19 +9,15 @@ use std::{
     ops::Index,
 };
 
-use sottomano_panel_nodes::{
-    group_indicators::node_tree::{
-        NodeAction, NodeStateMessage, ZoneMenu, ZoneNode, panel_node::PanelNode,
-    },
-    menu_update::ShellRequest,
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    NodeStateMessage, ZoneMenu, ZoneMessageRoute, ZoneNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
     hover_cards::{HoverCardMessage, latest_source_value::LatestSourceValue},
     menu_handles::zone_menu_keys::TopStartMenuKey,
 };
 use sottomano_system_readings::gamepad_steer_properties::ConnectedControllersSource;
-use sottomano_toml_config::{Config, SecretPaths};
+use sottomano_toml_config::SecretPaths;
 
 use crate::{
     hardware_menu::{HardwareMenu, menu_routing::HardwareMenuMessage},
@@ -150,31 +146,17 @@ impl From<&SecretPaths> for TopStartZone {
 }
 
 impl ZoneNode for TopStartZone {
-    fn update(
-        &mut self,
-        message: TopStartMessage,
-        input: &LatestSourceValue<ConnectedControllersSource>,
-        config: &Config,
-        clock: Clock,
-    ) -> NodeAction<TopStartMessage> {
-        let key = match &message {
-            TopStartMessage::Hardware(_) => TopStartMenuKey::Hardware,
-            TopStartMessage::Storage(_) => TopStartMenuKey::Storage,
-            TopStartMessage::Network(_) => TopStartMenuKey::Network,
-            TopStartMessage::Handle(hover) => {
-                return NodeAction::Shell(ShellRequest::HoverCard(hover.clone()));
-            }
-            TopStartMessage::Shared(_) => {
-                return self
-                    .menus
-                    .values_mut()
-                    .map(|menu| menu.update(message.clone(), input, config, clock))
-                    .collect();
-            }
-        };
-        match self.menus.get_mut(&key) {
-            Some(menu) => menu.update(message, input, config, clock),
-            None => NodeAction::None,
+    fn message_route(message: &TopStartMessage) -> ZoneMessageRoute<TopStartMenuKey> {
+        match message {
+            TopStartMessage::Hardware(_) => ZoneMessageRoute::Menu(TopStartMenuKey::Hardware),
+            TopStartMessage::Storage(_) => ZoneMessageRoute::Menu(TopStartMenuKey::Storage),
+            TopStartMessage::Network(_) => ZoneMessageRoute::Menu(TopStartMenuKey::Network),
+            TopStartMessage::Shared(_) => ZoneMessageRoute::EveryMenu,
+            TopStartMessage::Handle(hover) => ZoneMessageRoute::HoverCard(hover.clone()),
         }
+    }
+
+    fn menus_mut(&mut self) -> &mut BTreeMap<TopStartMenuKey, Box<dyn ZoneMenu<TopStartZone>>> {
+        &mut self.menus
     }
 }

@@ -6,15 +6,11 @@ use std::{
     ops::Index,
 };
 
-use sottomano_panel_nodes::{
-    group_indicators::node_tree::{
-        NodeAction, NodeStateMessage, ZoneMenu, ZoneNode, panel_node::PanelNode,
-    },
-    menu_update::ShellRequest,
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    NodeStateMessage, ZoneMenu, ZoneMessageRoute, ZoneNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock, hover_cards::HoverCardMessage,
-    menu_handles::zone_menu_keys::TopCenterMenuKey,
+    hover_cards::HoverCardMessage, menu_handles::zone_menu_keys::TopCenterMenuKey,
 };
 use sottomano_toml_config::{Config, SecretPaths};
 
@@ -95,29 +91,15 @@ impl TopCenterZone {
 }
 
 impl ZoneNode for TopCenterZone {
-    fn update(
-        &mut self,
-        message: TopCenterMessage,
-        input: AgendaParentState<'_>,
-        config: &Config,
-        clock: Clock,
-    ) -> NodeAction<TopCenterMessage> {
-        let key = match &message {
-            TopCenterMessage::Agenda(_) => TopCenterMenuKey::Agenda,
-            TopCenterMessage::Handle(hover) => {
-                return NodeAction::Shell(ShellRequest::HoverCard(hover.clone()));
-            }
-            TopCenterMessage::Shared(_) => {
-                return self
-                    .menus
-                    .values_mut()
-                    .map(|menu| menu.update(message.clone(), input, config, clock))
-                    .collect();
-            }
-        };
-        match self.menus.get_mut(&key) {
-            Some(menu) => menu.update(message, input, config, clock),
-            None => NodeAction::None,
+    fn message_route(message: &TopCenterMessage) -> ZoneMessageRoute<TopCenterMenuKey> {
+        match message {
+            TopCenterMessage::Agenda(_) => ZoneMessageRoute::Menu(TopCenterMenuKey::Agenda),
+            TopCenterMessage::Shared(_) => ZoneMessageRoute::EveryMenu,
+            TopCenterMessage::Handle(hover) => ZoneMessageRoute::HoverCard(hover.clone()),
         }
+    }
+
+    fn menus_mut(&mut self) -> &mut BTreeMap<TopCenterMenuKey, Box<dyn ZoneMenu<TopCenterZone>>> {
+        &mut self.menus
     }
 }

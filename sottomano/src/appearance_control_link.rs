@@ -1,6 +1,8 @@
 use iced::Task;
 use sottomano_compositor_model::compositor_backend::CompositorBackend;
-use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
+use sottomano_panel_menus::{
+    panel_bars::top_bar::TopBarMessage, panel_menus::menu_routing::PanelMenusMessage,
+};
 use sottomano_panel_proxy::color_scheme_switch::ColorScheme;
 use sottomano_system_readings::desktop_notifications::appearance_requests::{
     AppearanceRequest, AppearanceStatus, AppearanceStatusPublisher, SchemeReading,
@@ -67,8 +69,10 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
         &mut self,
         request: AppearanceRequest,
     ) -> Task<Message> {
-        self.update_panel_menus(PanelMenusMessage::TopEnd(TopEndMessage::Display(
-            DisplayMenuMessage::DarkMode(DarkModeMessage::Requested(request)),
+        self.update_panel_menus(PanelMenusMessage::Top(TopBarMessage::End(
+            TopEndMessage::Display(DisplayMenuMessage::DarkMode(DarkModeMessage::Requested(
+                request,
+            ))),
         )))
     }
 }

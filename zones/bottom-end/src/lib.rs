@@ -8,17 +8,13 @@ use std::{
     ops::Index,
 };
 
-use sottomano_panel_nodes::{
-    group_indicators::node_tree::{
-        NodeAction, NodeStateMessage, ZoneMenu, ZoneNode, panel_node::PanelNode,
-    },
-    menu_update::ShellRequest,
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    NodeStateMessage, ZoneMenu, ZoneMessageRoute, ZoneNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock, hover_cards::HoverCardMessage,
-    menu_handles::zone_menu_keys::BottomEndMenuKey,
+    hover_cards::HoverCardMessage, menu_handles::zone_menu_keys::BottomEndMenuKey,
 };
-use sottomano_toml_config::{Config, SecretPaths};
+use sottomano_toml_config::SecretPaths;
 
 use crate::{
     services_menu::{ServicesMenu, menu_routing::ServicesMenuMessage},
@@ -145,31 +141,19 @@ impl From<&SecretPaths> for BottomEndZone {
 }
 
 impl ZoneNode for BottomEndZone {
-    fn update(
-        &mut self,
-        message: BottomEndMessage,
-        input: SessionParentState<'_>,
-        config: &Config,
-        clock: Clock,
-    ) -> NodeAction<BottomEndMessage> {
-        let key = match &message {
-            BottomEndMessage::Virtualization(_) => BottomEndMenuKey::Virtualization,
-            BottomEndMessage::Services(_) => BottomEndMenuKey::Services,
-            BottomEndMessage::Session(_) => BottomEndMenuKey::Session,
-            BottomEndMessage::Handle(hover) => {
-                return NodeAction::Shell(ShellRequest::HoverCard(hover.clone()));
+    fn message_route(message: &BottomEndMessage) -> ZoneMessageRoute<BottomEndMenuKey> {
+        match message {
+            BottomEndMessage::Virtualization(_) => {
+                ZoneMessageRoute::Menu(BottomEndMenuKey::Virtualization)
             }
-            BottomEndMessage::Shared(_) => {
-                return self
-                    .menus
-                    .values_mut()
-                    .map(|menu| menu.update(message.clone(), input, config, clock))
-                    .collect();
-            }
-        };
-        match self.menus.get_mut(&key) {
-            Some(menu) => menu.update(message, input, config, clock),
-            None => NodeAction::None,
+            BottomEndMessage::Services(_) => ZoneMessageRoute::Menu(BottomEndMenuKey::Services),
+            BottomEndMessage::Session(_) => ZoneMessageRoute::Menu(BottomEndMenuKey::Session),
+            BottomEndMessage::Shared(_) => ZoneMessageRoute::EveryMenu,
+            BottomEndMessage::Handle(hover) => ZoneMessageRoute::HoverCard(hover.clone()),
         }
+    }
+
+    fn menus_mut(&mut self) -> &mut BTreeMap<BottomEndMenuKey, Box<dyn ZoneMenu<BottomEndZone>>> {
+        &mut self.menus
     }
 }

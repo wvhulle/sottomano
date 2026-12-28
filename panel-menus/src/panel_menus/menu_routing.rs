@@ -14,10 +14,10 @@ use sottomano_bottom_start_zone::{
     settings_menu::{SettingsMenu, menu_routing::SettingsMenuMessage},
 };
 use sottomano_panel_nodes::{
-    group_indicators::node_tree::{NodeAction, NodeStateMessage, ZoneNode},
+    group_indicators::node_tree::{NodeAction, NodeStateMessage},
     group_menus::group_menu_state::StoredNodeStates,
 };
-use sottomano_surfaces::background_runtime::clock::Clock;
+use sottomano_surfaces::{background_runtime::clock::Clock, menu_handles::menu_paths::BarKey};
 use sottomano_system_readings::{Source, weather::situo_location_fix::LocationUpdateSource};
 use sottomano_toml_config::Config;
 use sottomano_top_center_zone::{
@@ -39,103 +39,162 @@ use sottomano_top_start_zone::{
 };
 
 use super::{PanelMenus, ShellReadings, shared_menu_state::SharedMenuState};
+use crate::panel_bars::{BarInput, bottom_bar::BottomBarMessage, top_bar::TopBarMessage};
 
 #[derive(Debug, Clone)]
 pub enum PanelMenusMessage {
     Location(Result<LocationUpdate, <LocationUpdateSource as Source>::SourceError>),
-    TopStart(TopStartMessage),
-    TopCenter(TopCenterMessage),
-    TopEnd(TopEndMessage),
-    BottomStart(BottomStartMessage),
-    BottomEnd(BottomEndMessage),
+    Top(TopBarMessage),
+    Bottom(BottomBarMessage),
     Shared(NodeStateMessage),
+}
+
+impl TryFrom<PanelMenusMessage> for TopBarMessage {
+    type Error = PanelMenusMessage;
+
+    fn try_from(message: PanelMenusMessage) -> Result<Self, PanelMenusMessage> {
+        match message {
+            PanelMenusMessage::Top(message) => Ok(message),
+            PanelMenusMessage::Shared(shared) => Ok(TopBarMessage::Shared(shared)),
+            other => Err(other),
+        }
+    }
+}
+
+impl From<TopBarMessage> for PanelMenusMessage {
+    fn from(message: TopBarMessage) -> Self {
+        PanelMenusMessage::Top(message)
+    }
+}
+
+impl TryFrom<PanelMenusMessage> for BottomBarMessage {
+    type Error = PanelMenusMessage;
+
+    fn try_from(message: PanelMenusMessage) -> Result<Self, PanelMenusMessage> {
+        match message {
+            PanelMenusMessage::Bottom(message) => Ok(message),
+            PanelMenusMessage::Shared(shared) => Ok(BottomBarMessage::Shared(shared)),
+            other => Err(other),
+        }
+    }
+}
+
+impl From<BottomBarMessage> for PanelMenusMessage {
+    fn from(message: BottomBarMessage) -> Self {
+        PanelMenusMessage::Bottom(message)
+    }
 }
 
 impl From<HardwareMenuMessage> for PanelMenusMessage {
     fn from(message: HardwareMenuMessage) -> Self {
-        PanelMenusMessage::TopStart(TopStartMessage::Hardware(message))
+        PanelMenusMessage::Top(TopBarMessage::Start(TopStartMessage::Hardware(message)))
     }
 }
 
 impl From<StorageMenuMessage> for PanelMenusMessage {
     fn from(message: StorageMenuMessage) -> Self {
-        PanelMenusMessage::TopStart(TopStartMessage::Storage(message))
+        PanelMenusMessage::Top(TopBarMessage::Start(TopStartMessage::Storage(message)))
     }
 }
 
 impl From<NetworkMenuMessage> for PanelMenusMessage {
     fn from(message: NetworkMenuMessage) -> Self {
-        PanelMenusMessage::TopStart(TopStartMessage::Network(message))
+        PanelMenusMessage::Top(TopBarMessage::Start(TopStartMessage::Network(message)))
     }
 }
 
 impl From<AgendaMenuMessage> for PanelMenusMessage {
     fn from(message: AgendaMenuMessage) -> Self {
-        PanelMenusMessage::TopCenter(TopCenterMessage::Agenda(message))
+        PanelMenusMessage::Top(TopBarMessage::Center(TopCenterMessage::Agenda(message)))
     }
 }
 
 impl From<DisplayMenuMessage> for PanelMenusMessage {
     fn from(message: DisplayMenuMessage) -> Self {
-        PanelMenusMessage::TopEnd(TopEndMessage::Display(message))
+        PanelMenusMessage::Top(TopBarMessage::End(TopEndMessage::Display(message)))
     }
 }
 
 impl From<MediaMenuMessage> for PanelMenusMessage {
     fn from(message: MediaMenuMessage) -> Self {
-        PanelMenusMessage::TopEnd(TopEndMessage::Media(message))
+        PanelMenusMessage::Top(TopBarMessage::End(TopEndMessage::Media(message)))
     }
 }
 
 impl From<GamingMenuMessage> for PanelMenusMessage {
     fn from(message: GamingMenuMessage) -> Self {
-        PanelMenusMessage::TopEnd(TopEndMessage::Gaming(message))
+        PanelMenusMessage::Top(TopBarMessage::End(TopEndMessage::Gaming(message)))
     }
 }
 
 impl From<HomeMenuMessage> for PanelMenusMessage {
     fn from(message: HomeMenuMessage) -> Self {
-        PanelMenusMessage::TopEnd(TopEndMessage::Home(message))
+        PanelMenusMessage::Top(TopBarMessage::End(TopEndMessage::Home(message)))
     }
 }
 
 impl From<SessionPowerMenuMessage> for PanelMenusMessage {
     fn from(message: SessionPowerMenuMessage) -> Self {
-        PanelMenusMessage::TopEnd(TopEndMessage::SessionPower(message))
+        PanelMenusMessage::Top(TopBarMessage::End(TopEndMessage::SessionPower(message)))
     }
 }
 
 impl From<ApplicationsMenuMessage> for PanelMenusMessage {
     fn from(message: ApplicationsMenuMessage) -> Self {
-        PanelMenusMessage::BottomStart(BottomStartMessage::Applications(message))
+        PanelMenusMessage::Bottom(BottomBarMessage::Start(BottomStartMessage::Applications(
+            message,
+        )))
     }
 }
 
 impl From<SettingsMenuMessage> for PanelMenusMessage {
     fn from(message: SettingsMenuMessage) -> Self {
-        PanelMenusMessage::BottomStart(BottomStartMessage::Settings(message))
+        PanelMenusMessage::Bottom(BottomBarMessage::Start(BottomStartMessage::Settings(
+            message,
+        )))
     }
 }
 
 impl From<VirtualizationMenuMessage> for PanelMenusMessage {
     fn from(message: VirtualizationMenuMessage) -> Self {
-        PanelMenusMessage::BottomEnd(BottomEndMessage::Virtualization(message))
+        PanelMenusMessage::Bottom(BottomBarMessage::End(BottomEndMessage::Virtualization(
+            message,
+        )))
     }
 }
 
 impl From<ServicesMenuMessage> for PanelMenusMessage {
     fn from(message: ServicesMenuMessage) -> Self {
-        PanelMenusMessage::BottomEnd(BottomEndMessage::Services(message))
+        PanelMenusMessage::Bottom(BottomBarMessage::End(BottomEndMessage::Services(message)))
     }
 }
 
 impl From<SessionMenuMessage> for PanelMenusMessage {
     fn from(message: SessionMenuMessage) -> Self {
-        PanelMenusMessage::BottomEnd(BottomEndMessage::Session(message))
+        PanelMenusMessage::Bottom(BottomBarMessage::End(BottomEndMessage::Session(message)))
     }
 }
 
 impl PanelMenus {
+    fn update_bar(
+        &mut self,
+        bar_key: BarKey,
+        message: PanelMenusMessage,
+        shell_readings: ShellReadings<'_>,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<PanelMenusMessage> {
+        let input = BarInput {
+            shared_state: &self.shared_state,
+            shell_readings,
+            clock,
+        };
+        match self.bars.get_mut(&bar_key) {
+            Some(bar) => bar.update(message, input, config, clock),
+            None => NodeAction::None,
+        }
+    }
+
     pub fn update(
         &mut self,
         message: PanelMenusMessage,
@@ -151,11 +210,11 @@ impl PanelMenus {
                 config,
                 clock,
             ),
-            PanelMenusMessage::BottomEnd(BottomEndMessage::Session(
+            PanelMenusMessage::Bottom(BottomBarMessage::End(BottomEndMessage::Session(
                 SessionMenuMessage::IdlePause(IdlePauseMessage::ScreenPowerChangedByIdleAction(
                     edge,
                 )),
-            )) => self.update(
+            ))) => self.update(
                 PanelMenusMessage::from(AgendaMenuMessage::SessionFocus(
                     SessionFocusMessage::Tracker(TrackerMessage::Signal(FocusSignal::ScreenPower(
                         edge,
@@ -165,93 +224,23 @@ impl PanelMenus {
                 config,
                 clock,
             ),
-            PanelMenusMessage::TopStart(message) => self
-                .top_start
-                .update(
-                    message,
-                    &self.shared_state.gaming_readings.gamepad_state.controllers,
-                    config,
+            PanelMenusMessage::Top(_) => {
+                self.update_bar(BarKey::Top, message, shell_readings, config, clock)
+            }
+            PanelMenusMessage::Bottom(_) => {
+                self.update_bar(BarKey::Bottom, message, shell_readings, config, clock)
+            }
+            PanelMenusMessage::Shared(_) => {
+                let input = BarInput {
+                    shared_state: &self.shared_state,
+                    shell_readings,
                     clock,
-                )
-                .map(PanelMenusMessage::TopStart),
-            PanelMenusMessage::TopCenter(message) => self
-                .top_center
-                .update(
-                    message,
-                    shell_readings.agenda_state(&self.shared_state, clock),
-                    config,
-                    clock,
-                )
-                .map(PanelMenusMessage::TopCenter),
-            PanelMenusMessage::TopEnd(message) => self
-                .top_end
-                .update(
-                    message,
-                    shell_readings.top_end_state(&self.shared_state),
-                    config,
-                    clock,
-                )
-                .map(PanelMenusMessage::TopEnd),
-            PanelMenusMessage::BottomStart(message) => self
-                .bottom_start
-                .update(
-                    message,
-                    shell_readings.bottom_start_state(&self.shared_state),
-                    config,
-                    clock,
-                )
-                .map(PanelMenusMessage::BottomStart),
-            PanelMenusMessage::BottomEnd(message) => self
-                .bottom_end
-                .update(
-                    message,
-                    shell_readings.session_state(&self.shared_state),
-                    config,
-                    clock,
-                )
-                .map(PanelMenusMessage::BottomEnd),
-            PanelMenusMessage::Shared(shared) => NodeAction::Batch(vec![
-                self.top_start
-                    .update(
-                        TopStartMessage::Shared(shared.clone()),
-                        &self.shared_state.gaming_readings.gamepad_state.controllers,
-                        config,
-                        clock,
-                    )
-                    .map(PanelMenusMessage::TopStart),
-                self.top_center
-                    .update(
-                        TopCenterMessage::Shared(shared.clone()),
-                        shell_readings.agenda_state(&self.shared_state, clock),
-                        config,
-                        clock,
-                    )
-                    .map(PanelMenusMessage::TopCenter),
-                self.top_end
-                    .update(
-                        TopEndMessage::Shared(shared.clone()),
-                        shell_readings.top_end_state(&self.shared_state),
-                        config,
-                        clock,
-                    )
-                    .map(PanelMenusMessage::TopEnd),
-                self.bottom_start
-                    .update(
-                        BottomStartMessage::Shared(shared.clone()),
-                        shell_readings.bottom_start_state(&self.shared_state),
-                        config,
-                        clock,
-                    )
-                    .map(PanelMenusMessage::BottomStart),
-                self.bottom_end
-                    .update(
-                        BottomEndMessage::Shared(shared.clone()),
-                        shell_readings.session_state(&self.shared_state),
-                        config,
-                        clock,
-                    )
-                    .map(PanelMenusMessage::BottomEnd),
-            ]),
+                };
+                self.bars
+                    .values_mut()
+                    .map(|bar| bar.update(message.clone(), input, config, clock))
+                    .collect()
+            }
         };
         NodeAction::Batch(vec![shared_change, routed])
     }
@@ -262,33 +251,11 @@ impl PanelMenus {
         config: &'menus Config,
         clock: Clock,
     ) -> Subscription<PanelMenusMessage> {
-        Subscription::batch([
-            self.shared_state.subscription(config),
-            self.top_start
-                .subscription(
-                    &self.shared_state.gaming_readings.gamepad_state.controllers,
-                    config,
-                )
-                .map(PanelMenusMessage::TopStart),
-            self.top_center
-                .subscription(
-                    shell_readings.agenda_state(&self.shared_state, clock),
-                    config,
-                )
-                .map(PanelMenusMessage::TopCenter),
-            self.top_end
-                .subscription(shell_readings.top_end_state(&self.shared_state), config)
-                .map(PanelMenusMessage::TopEnd),
-            self.bottom_start
-                .subscription(
-                    shell_readings.bottom_start_state(&self.shared_state),
-                    config,
-                )
-                .map(PanelMenusMessage::BottomStart),
-            self.bottom_end
-                .subscription(shell_readings.session_state(&self.shared_state), config)
-                .map(PanelMenusMessage::BottomEnd),
-        ])
+        Subscription::batch(
+            [self.shared_state.subscription(config)]
+                .into_iter()
+                .chain(self.bar_subscriptions(shell_readings, config, clock)),
+        )
     }
 
     pub fn load(config: &Config, clock: Clock) -> Task<PanelMenusMessage> {

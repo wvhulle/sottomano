@@ -8,7 +8,9 @@ use sottomano_bottom_end_zone::{
         menu_routing::ServicesMenuMessage,
     },
 };
-use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
+use sottomano_panel_menus::{
+    panel_bars::bottom_bar::BottomBarMessage, panel_menus::menu_routing::PanelMenusMessage,
+};
 use sottomano_panel_nodes::{
     group_indicators::node_tree::{ChildEvent, KeyedChildEvent},
     group_menus::group_menu_state::GroupMenuTopic,
@@ -43,9 +45,9 @@ use crate::{
 };
 
 fn services_message(message: ClaudeUsageMessage) -> PanelMenusMessage {
-    PanelMenusMessage::BottomEnd(BottomEndMessage::Services(
+    PanelMenusMessage::Bottom(BottomBarMessage::End(BottomEndMessage::Services(
         ServicesMenuMessage::ClaudeUsage(message),
-    ))
+    )))
 }
 
 #[must_use]

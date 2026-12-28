@@ -12,7 +12,6 @@ use iced::{
 use sottomano_compositor_model::compositor_backend::CompositorBackend;
 use sottomano_panel_menus::{
     group_events::GroupEvent, indicator_group_interaction::IndicatorGroupInteraction,
-    panel_menus::menu_routing::PanelMenusMessage,
 };
 use sottomano_panel_nodes::{
     group_menus::{group_menu_state::GroupMenuTopic, group_menu_view::TopicMenuNode},
@@ -29,26 +28,17 @@ use sottomano_surfaces::{
         region_reporter::{PointerInput, RegionRoles, region_reporter},
     },
     hover_cards::HoverTarget,
-    menu_handles::node_key::NodeKey,
+    menu_handles::{menu_paths::ZonePath, node_key::NodeKey},
     shell_theme::configured_scroll::configured_scroll,
     workspace_switcher::{inline_strip, switcher_state::WorkspacesPlacement},
 };
 use sottomano_toml_config::screen_edges::Position;
 
 use crate::{
-    desktop_panels::{PanelBarComposition, PanelZone, PanelZoneEntry},
+    desktop_panels::{PanelBarComposition, PanelZoneEntry},
     desktop_shell::DesktopShell,
     shell_message::ShellInteraction,
 };
-
-fn zone_owns(entry: PanelZoneEntry) -> bool {
-    match entry {
-        PanelZoneEntry::Menu(GroupMenuTopic::WindowMenuBar)
-        | PanelZoneEntry::InlineWorkspaces
-        | PanelZoneEntry::OutputWindows => false,
-        PanelZoneEntry::Menu(_) => true,
-    }
-}
 
 impl<Backend: CompositorBackend> DesktopShell<Backend> {
     pub(crate) fn panel_bar_view<'view>(
@@ -57,31 +47,20 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
         output: &'view str,
     ) -> Element<'view, ShellInteraction> {
         let position = composition.position;
-        let zone_indicator = |zone| {
-            let entries = composition.entries_in(zone);
-            let first_zone_menu = entries.iter().position(|entry| zone_owns(*entry));
+        let zone_row = |entries: &[PanelZoneEntry]| {
             self.panel_zone_row(
                 position,
                 entries
                     .iter()
-                    .enumerate()
-                    .map(|(entry_position, entry)| {
-                        if !zone_owns(*entry) {
-                            self.panel_entry_groups(*entry, position, output)
-                        } else if first_zone_menu == Some(entry_position) {
-                            self.zone_menus(position, zone, output)
-                        } else {
-                            PanelGroupViews::from(Vec::new())
-                        }
-                    })
+                    .map(|entry| self.panel_entry_groups(*entry, position, output))
                     .collect(),
             )
         };
         let panel_zone_rows = container(
             center_pinned_row(
-                zone_indicator(PanelZone::Start),
-                zone_indicator(PanelZone::Center),
-                zone_indicator(PanelZone::End),
+                zone_row(composition.start),
+                zone_row(composition.center),
+                zone_row(composition.end),
             )
             .spacing(self.config.theme.spacing.group_gap),
         )
@@ -108,59 +87,16 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
     fn zone_menus<'view>(
         &'view self,
         position: Position,
-        zone: PanelZone,
+        zone: ZonePath,
         output: &'view str,
     ) -> PanelGroupViews<'view, ShellInteraction> {
-        let menus = &self.panel_contents.panel_menus;
-        let config = &self.config;
-        let clock = self.clock;
-        let handles = self.zone_handles(position, output);
-        let shell_readings = self.shell_readings();
-        let zone_strip: Element<'view, PanelMenusMessage> = match (position, zone) {
-            (Position::Top, PanelZone::Start) => handles
-                .zone_view(
-                    &menus.top_start,
-                    &menus.shared_state.gaming_readings.gamepad_state.controllers,
-                    config,
-                    clock,
-                )
-                .map(PanelMenusMessage::TopStart),
-            (Position::Top, PanelZone::Center) => handles
-                .zone_view(
-                    &menus.top_center,
-                    shell_readings.agenda_state(&menus.shared_state, clock),
-                    config,
-                    clock,
-                )
-                .map(PanelMenusMessage::TopCenter),
-            (Position::Top, PanelZone::End) => handles
-                .zone_view(
-                    &menus.top_end,
-                    shell_readings.top_end_state(&menus.shared_state),
-                    config,
-                    clock,
-                )
-                .map(PanelMenusMessage::TopEnd),
-            (Position::Bottom, PanelZone::Start) => handles
-                .zone_view(
-                    &menus.bottom_start,
-                    shell_readings.bottom_start_state(&menus.shared_state),
-                    config,
-                    clock,
-                )
-                .map(PanelMenusMessage::BottomStart),
-            (Position::Bottom, PanelZone::End) => handles
-                .zone_view(
-                    &menus.bottom_end,
-                    shell_readings.session_state(&menus.shared_state),
-                    config,
-                    clock,
-                )
-                .map(PanelMenusMessage::BottomEnd),
-            (Position::Bottom, PanelZone::Center) | (Position::Left, _) => {
-                return PanelGroupViews::from(Vec::new());
-            }
-        };
+        let zone_strip = self.panel_contents.panel_menus.zone_view(
+            zone,
+            self.zone_handles(position, output),
+            self.shell_readings(),
+            &self.config,
+            self.clock,
+        );
         PanelGroupViews {
             groups: vec![PanelZoneItem::FramedZone(zone_strip.map(|message| {
                 ShellInteraction::from(IndicatorGroupInteraction::PanelMenus(message))
@@ -176,6 +112,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
         output: &'view str,
     ) -> PanelGroupViews<'view, ShellInteraction> {
         match (entry, self.panel_group_frames(position)) {
+            (PanelZoneEntry::ZoneMenus(zone), _) => self.zone_menus(position, zone, output),
             (PanelZoneEntry::OutputWindows, PanelGroupFrames::SeparatePills(_)) => {
                 self.output_window_pills(position, output)
             }
@@ -193,7 +130,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
     ) -> Vec<Element<'view, ShellInteraction>> {
         let config = &self.config;
         match entry {
-            PanelZoneEntry::Menu(GroupMenuTopic::WindowMenuBar)
+            PanelZoneEntry::TopMenuHandles
                 if !self
                     .panel_contents
                     .panel_menus
@@ -203,7 +140,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             {
                 Vec::new()
             }
-            PanelZoneEntry::Menu(GroupMenuTopic::WindowMenuBar)
+            PanelZoneEntry::TopMenuHandles
                 if self
                     .panel_contents
                     .panel_menus
@@ -225,7 +162,9 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                     .map(|element| element.map(ShellInteraction::from))
                     .collect()
             }
-            PanelZoneEntry::Menu(topic) => {
+            PanelZoneEntry::ZoneMenus(_) => Vec::new(),
+            PanelZoneEntry::TopMenuHandles => {
+                let topic = GroupMenuTopic::WindowMenuBar;
                 let topic_menu = TopicMenuNode {
                     handle_expansion: self
                         .hover_card

@@ -7,7 +7,9 @@ use sottomano_bottom_end_zone::{
         menu_routing::SessionMenuMessage,
     },
 };
-use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
+use sottomano_panel_menus::{
+    panel_bars::bottom_bar::BottomBarMessage, panel_menus::menu_routing::PanelMenusMessage,
+};
 use sottomano_panel_nodes::{
     group_indicators::node_tree::{ChildEvent, KeyedChildEvent},
     group_menus::group_menu_state::GroupMenuTopic,
@@ -37,8 +39,8 @@ const fn indicator_reading(
 }
 
 fn session_message(message: LoginSessionMessage) -> PanelMenusMessage {
-    PanelMenusMessage::BottomEnd(BottomEndMessage::Session(SessionMenuMessage::LoginSession(
-        message,
+    PanelMenusMessage::Bottom(BottomBarMessage::End(BottomEndMessage::Session(
+        SessionMenuMessage::LoginSession(message),
     )))
 }
 

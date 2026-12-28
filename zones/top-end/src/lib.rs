@@ -13,13 +13,11 @@ use std::{
 use sottomano_compositor_model::compositor_output_facts::OutputInfo;
 use sottomano_panel_nodes::{
     group_indicators::node_tree::{
-        NodeAction, NodeStateMessage, ZoneMenu, ZoneNode, panel_node::PanelNode,
+        NodeStateMessage, ZoneMenu, ZoneMessageRoute, ZoneNode, panel_node::PanelNode,
     },
     idle_chain::relative_idle_chain::ResolvedIdleChain,
-    menu_update::ShellRequest,
 };
 use sottomano_surfaces::{
-    background_runtime::clock::Clock,
     hover_cards::{HoverCardMessage, latest_source_value::LatestSourceValue},
     icon_catalog::drawable_icon_catalog::IconCatalog,
     menu_handles::zone_menu_keys::TopEndMenuKey,
@@ -214,33 +212,19 @@ impl TopEndZone {
 }
 
 impl ZoneNode for TopEndZone {
-    fn update(
-        &mut self,
-        message: TopEndMessage,
-        input: TopEndParentState<'_>,
-        config: &Config,
-        clock: Clock,
-    ) -> NodeAction<TopEndMessage> {
-        let key = match &message {
-            TopEndMessage::SessionPower(_) => TopEndMenuKey::SessionPower,
-            TopEndMessage::Display(_) => TopEndMenuKey::Display,
-            TopEndMessage::Media(_) => TopEndMenuKey::Media,
-            TopEndMessage::Gaming(_) => TopEndMenuKey::Gaming,
-            TopEndMessage::Home(_) => TopEndMenuKey::Home,
-            TopEndMessage::Handle(hover) => {
-                return NodeAction::Shell(ShellRequest::HoverCard(hover.clone()));
-            }
-            TopEndMessage::Shared(_) => {
-                return self
-                    .menus
-                    .values_mut()
-                    .map(|menu| menu.update(message.clone(), input, config, clock))
-                    .collect();
-            }
-        };
-        match self.menus.get_mut(&key) {
-            Some(menu) => menu.update(message, input, config, clock),
-            None => NodeAction::None,
+    fn message_route(message: &TopEndMessage) -> ZoneMessageRoute<TopEndMenuKey> {
+        match message {
+            TopEndMessage::SessionPower(_) => ZoneMessageRoute::Menu(TopEndMenuKey::SessionPower),
+            TopEndMessage::Display(_) => ZoneMessageRoute::Menu(TopEndMenuKey::Display),
+            TopEndMessage::Media(_) => ZoneMessageRoute::Menu(TopEndMenuKey::Media),
+            TopEndMessage::Gaming(_) => ZoneMessageRoute::Menu(TopEndMenuKey::Gaming),
+            TopEndMessage::Home(_) => ZoneMessageRoute::Menu(TopEndMenuKey::Home),
+            TopEndMessage::Shared(_) => ZoneMessageRoute::EveryMenu,
+            TopEndMessage::Handle(hover) => ZoneMessageRoute::HoverCard(hover.clone()),
         }
+    }
+
+    fn menus_mut(&mut self) -> &mut BTreeMap<TopEndMenuKey, Box<dyn ZoneMenu<TopEndZone>>> {
+        &mut self.menus
     }
 }

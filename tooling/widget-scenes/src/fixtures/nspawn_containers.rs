@@ -13,7 +13,9 @@ use sottomano_bottom_end_zone::{
         nspawn_containers_group::NspawnContainersMessage,
     },
 };
-use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
+use sottomano_panel_menus::{
+    panel_bars::bottom_bar::BottomBarMessage, panel_menus::menu_routing::PanelMenusMessage,
+};
 use sottomano_panel_nodes::{
     group_indicators::unit_switch::UnitSwitchMessage, group_menus::group_menu_state::GroupMenuTopic,
 };
@@ -104,9 +106,9 @@ pub fn seed(clock: Clock) -> MenuSeed {
         )))
         .chain(switch_messages)
         .map(|message| {
-            PanelMenusMessage::BottomEnd(BottomEndMessage::Virtualization(
+            PanelMenusMessage::Bottom(BottomBarMessage::End(BottomEndMessage::Virtualization(
                 VirtualizationMenuMessage::NspawnContainers(message),
-            ))
+            )))
         })
         .collect(),
     }

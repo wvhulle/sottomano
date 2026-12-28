@@ -10,7 +10,7 @@ use sottomano_bottom_end_zone::{
 use sottomano_compositor_model::compositor_backend::CompositorBackend;
 use sottomano_panel_menus::{
     group_events::GroupEvent, indicator_group_interaction::IndicatorGroupInteraction,
-    panel_menus::menu_routing::PanelMenusMessage,
+    panel_bars::bottom_bar::BottomBarMessage, panel_menus::menu_routing::PanelMenusMessage,
 };
 use sottomano_panel_nodes::{
     group_indicators::node_tree::{CardOffer, MenuFocus, NodeTarget},
@@ -43,7 +43,9 @@ fn menu_action(menu: GroupMenuTopic) -> impl Fn(NestedMenuAction<NodeKey>) -> Gr
 
 fn tray_event(message: TrayMessage) -> GroupEvent {
     GroupEvent::from(IndicatorGroupInteraction::PanelMenus(
-        PanelMenusMessage::BottomEnd(BottomEndMessage::Session(SessionMenuMessage::Tray(message))),
+        PanelMenusMessage::Bottom(BottomBarMessage::End(BottomEndMessage::Session(
+            SessionMenuMessage::Tray(message),
+        ))),
     ))
 }
 

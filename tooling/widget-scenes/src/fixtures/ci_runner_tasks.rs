@@ -5,7 +5,9 @@ use sottomano_bottom_end_zone::{
     BottomEndMessage,
     services_menu::{ci_runs_group::CiRunsMessage, menu_routing::ServicesMenuMessage},
 };
-use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
+use sottomano_panel_menus::{
+    panel_bars::bottom_bar::BottomBarMessage, panel_menus::menu_routing::PanelMenusMessage,
+};
 use sottomano_panel_nodes::group_menus::group_menu_state::GroupMenuTopic;
 use sottomano_surfaces::{
     background_runtime::clock::Clock, indicator_group_key::IndicatorGroupFamily,
@@ -173,8 +175,8 @@ pub fn seed(clock: Clock) -> MenuSeed {
         ]
         .into_iter()
         .map(|message| {
-            PanelMenusMessage::BottomEnd(BottomEndMessage::Services(ServicesMenuMessage::CiRuns(
-                message,
+            PanelMenusMessage::Bottom(BottomBarMessage::End(BottomEndMessage::Services(
+                ServicesMenuMessage::CiRuns(message),
             )))
         })
         .collect(),

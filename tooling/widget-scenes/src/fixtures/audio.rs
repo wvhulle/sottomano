@@ -1,4 +1,6 @@
-use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
+use sottomano_panel_menus::{
+    panel_bars::top_bar::TopBarMessage, panel_menus::menu_routing::PanelMenusMessage,
+};
 use sottomano_panel_nodes::group_menus::group_menu_state::GroupMenuTopic;
 use sottomano_pipewire_session::{
     GlobalId, GraphChange, ObjectSerial, OutputKind,
@@ -24,8 +26,8 @@ const INPUT_PEAKS: &[f32] = &[0.2, 0.05, 0.3, 0.1];
 pub(crate) const MICROPHONE_NODE: GlobalId = GlobalId::known(58);
 
 pub(crate) fn session_message(graph_change: GraphChange) -> PanelMenusMessage {
-    PanelMenusMessage::TopEnd(TopEndMessage::Media(MediaMenuMessage::AudioSession(
-        AudioSessionMessage::Changed(graph_change),
+    PanelMenusMessage::Top(TopBarMessage::End(TopEndMessage::Media(
+        MediaMenuMessage::AudioSession(AudioSessionMessage::Changed(graph_change)),
     )))
 }
 

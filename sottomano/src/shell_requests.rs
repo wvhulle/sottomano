@@ -10,7 +10,10 @@ use sottomano_compositor_model::{
     compositor_backend::CompositorBackend, compositor_requests::CompositorRequest,
     program_launches::ProgramLaunch,
 };
-use sottomano_panel_menus::panel_menus::{ShellReadings, menu_routing::PanelMenusMessage};
+use sottomano_panel_menus::{
+    panel_bars::bottom_bar::BottomBarMessage,
+    panel_menus::{ShellReadings, menu_routing::PanelMenusMessage},
+};
 use sottomano_panel_nodes::{
     group_indicators::{app_window_focus::AppWindowFocus, node_tree::NodeAction},
     group_menus::group_menu_state::GroupMenuMessage,
@@ -170,9 +173,9 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             ShellRequest::ChooseShellTheme(theme) => self.choose_shell_theme(theme),
             ShellRequest::AdoptStoredTheme(stored_theme) => self.adopt_stored_theme(stored_theme),
             ShellRequest::ScreenOffOverride(screen_off_override) => {
-                self.update_panel_menus(PanelMenusMessage::BottomEnd(BottomEndMessage::Session(
-                    SessionMenuMessage::IdlePause(IdlePauseMessage::ScreenOffOverridden(
-                        screen_off_override,
+                self.update_panel_menus(PanelMenusMessage::Bottom(BottomBarMessage::End(
+                    BottomEndMessage::Session(SessionMenuMessage::IdlePause(
+                        IdlePauseMessage::ScreenOffOverridden(screen_off_override),
                     )),
                 )))
             }
@@ -245,7 +248,10 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
 }
 
 fn tray_send_message(command: TrayCommand, token: ActivationTokenOutcome) -> Message {
-    Message::PanelMenus(PanelMenusMessage::BottomEnd(BottomEndMessage::Session(
-        SessionMenuMessage::Tray(TrayMessage::Send { command, token }),
+    Message::PanelMenus(PanelMenusMessage::Bottom(BottomBarMessage::End(
+        BottomEndMessage::Session(SessionMenuMessage::Tray(TrayMessage::Send {
+            command,
+            token,
+        })),
     )))
 }

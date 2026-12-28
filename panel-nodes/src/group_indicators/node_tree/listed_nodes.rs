@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use corredo::press_actions::PressAction;
 use sottomano_surfaces::{
     indicator_group_key::IndicatorGroupFamily,
-    menu_handles::{group_menu_topic::GroupMenuTopic, zone_menu_keys::PanelMenuKey},
+    menu_handles::{group_menu_topic::GroupMenuTopic, menu_paths::MenuPath},
 };
 
 use super::{IndicatorNode, PressStates, SectionNode, panel_node::PanelNode};
@@ -83,7 +83,7 @@ impl ListedGroup {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ListedMenu {
-    pub key: PanelMenuKey,
+    pub path: MenuPath,
     pub topic: GroupMenuTopic,
     pub groups: Vec<ListedGroup>,
 }

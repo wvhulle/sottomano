@@ -1,22 +1,17 @@
-use sottomano_panel_nodes::group_menus::group_menu_state::GroupMenuTopic;
+use sottomano_surfaces::menu_handles::menu_paths::{BottomZoneKey, ZonePath};
 use sottomano_toml_config::screen_edges::Position;
 
 use crate::desktop_panels::{
     PanelBarComposition,
-    PanelZoneEntry::{InlineWorkspaces, Menu, OutputWindows},
+    PanelZoneEntry::{InlineWorkspaces, OutputWindows, ZoneMenus},
 };
 
 pub(crate) const BOTTOM_PANEL: PanelBarComposition = PanelBarComposition {
     position: Position::Bottom,
     start: &[
-        Menu(GroupMenuTopic::Applications),
-        Menu(GroupMenuTopic::Settings),
+        ZoneMenus(ZonePath::Bottom(BottomZoneKey::Start)),
         InlineWorkspaces,
     ],
     center: &[OutputWindows],
-    end: &[
-        Menu(GroupMenuTopic::Virtualization),
-        Menu(GroupMenuTopic::Services),
-        Menu(GroupMenuTopic::Session),
-    ],
+    end: &[ZoneMenus(ZonePath::Bottom(BottomZoneKey::End))],
 };

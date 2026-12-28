@@ -2,7 +2,9 @@ use std::collections::BTreeMap;
 
 use bytesize::ByteSize;
 use chrono::TimeDelta;
-use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
+use sottomano_panel_menus::{
+    panel_bars::top_bar::TopBarMessage, panel_menus::menu_routing::PanelMenusMessage,
+};
 use sottomano_panel_nodes::{
     group_indicators::node_tree::{ChildEvent, KeyedChildEvent},
     group_menus::group_menu_state::GroupMenuTopic,
@@ -39,8 +41,8 @@ const OFFLINE_EXIT_NODE_DAYS: i64 = 14;
 pub const HOME_EXIT_NODE_IP: &str = "100.88.40.2";
 
 pub fn network_message(message: TailnetMessage) -> PanelMenusMessage {
-    PanelMenusMessage::TopStart(TopStartMessage::Network(NetworkMenuMessage::Tailnet(
-        message,
+    PanelMenusMessage::Top(TopBarMessage::Start(TopStartMessage::Network(
+        NetworkMenuMessage::Tailnet(message),
     )))
 }
 

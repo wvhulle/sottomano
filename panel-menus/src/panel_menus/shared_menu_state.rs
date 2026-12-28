@@ -48,6 +48,7 @@ use sottomano_top_end_zone::{
 };
 
 use super::{menu_routing::PanelMenusMessage, window_menu_bar::WindowMenuBar};
+use crate::panel_bars::{bottom_bar::BottomBarMessage, top_bar::TopBarMessage};
 
 pub struct SharedMenuState {
     pub location: LatestSourceValue<LocationUpdateSource>,
@@ -165,60 +166,64 @@ impl SharedMenuState {
                     .map(DisplayMenuMessage::DarkMode)
                     .map(PanelMenusMessage::from)
             }
-            PanelMenusMessage::BottomStart(BottomStartMessage::Settings(
+            PanelMenusMessage::Bottom(BottomBarMessage::Start(BottomStartMessage::Settings(
                 SettingsMenuMessage::WindowMenuBarSwitch(message),
-            )) => self
+            ))) => self
                 .window_menu_bar
                 .switch(message)
                 .map(SettingsMenuMessage::WindowMenuBarSwitch)
                 .map(PanelMenusMessage::from),
-            PanelMenusMessage::BottomStart(BottomStartMessage::Settings(message)) => self
+            PanelMenusMessage::Bottom(BottomBarMessage::Start(BottomStartMessage::Settings(
+                message,
+            ))) => self
                 .shell_settings
                 .update(message.clone())
                 .map(PanelMenusMessage::from),
-            PanelMenusMessage::TopEnd(TopEndMessage::Display(DisplayMenuMessage::DarkMode(
-                message,
+            PanelMenusMessage::Top(TopBarMessage::End(TopEndMessage::Display(
+                DisplayMenuMessage::DarkMode(message),
             ))) => self
                 .dark_mode
                 .update(message.clone(), clock)
                 .map(DisplayMenuMessage::DarkMode)
                 .map(PanelMenusMessage::from),
-            PanelMenusMessage::TopEnd(TopEndMessage::Gaming(message)) => {
+            PanelMenusMessage::Top(TopBarMessage::End(TopEndMessage::Gaming(message))) => {
                 self.gaming_readings.receive(message, clock);
                 NodeAction::None
             }
-            PanelMenusMessage::TopEnd(TopEndMessage::Media(MediaMenuMessage::AudioSession(
-                message,
+            PanelMenusMessage::Top(TopBarMessage::End(TopEndMessage::Media(
+                MediaMenuMessage::AudioSession(message),
             ))) => {
                 self.audio_session.update(message.clone(), config, clock);
                 NodeAction::None
             }
-            PanelMenusMessage::TopEnd(TopEndMessage::Media(MediaMenuMessage::CameraHolders(
-                delivery,
+            PanelMenusMessage::Top(TopBarMessage::End(TopEndMessage::Media(
+                MediaMenuMessage::CameraHolders(delivery),
             ))) => {
                 self.camera_holders.receive(delivery.clone(), clock);
                 NodeAction::None
             }
-            PanelMenusMessage::BottomStart(BottomStartMessage::Applications(
-                ApplicationsMenuMessage::CatalogRead(launchable_apps),
+            PanelMenusMessage::Bottom(BottomBarMessage::Start(
+                BottomStartMessage::Applications(ApplicationsMenuMessage::CatalogRead(
+                    launchable_apps,
+                )),
             )) => {
                 self.app_launches
                     .launchable_apps
                     .clone_from(launchable_apps);
                 NodeAction::None
             }
-            PanelMenusMessage::TopCenter(TopCenterMessage::Agenda(message)) => {
+            PanelMenusMessage::Top(TopBarMessage::Center(TopCenterMessage::Agenda(message))) => {
                 self.agenda_changed(message, config, clock)
             }
-            PanelMenusMessage::BottomEnd(BottomEndMessage::Session(
+            PanelMenusMessage::Bottom(BottomBarMessage::End(BottomEndMessage::Session(
                 SessionMenuMessage::IdlePause(message),
-            )) => self
+            ))) => self
                 .idle_control
                 .update(message.clone(), clock)
                 .map(SessionMenuMessage::IdlePause)
                 .map(PanelMenusMessage::from),
-            PanelMenusMessage::BottomEnd(BottomEndMessage::Session(SessionMenuMessage::Tray(
-                message,
+            PanelMenusMessage::Bottom(BottomBarMessage::End(BottomEndMessage::Session(
+                SessionMenuMessage::Tray(message),
             ))) => self
                 .tray
                 .update(message, clock)

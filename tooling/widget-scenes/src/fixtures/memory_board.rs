@@ -1,7 +1,9 @@
 use std::time::Duration;
 
 use bytesize::ByteSize;
-use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
+use sottomano_panel_menus::{
+    panel_bars::top_bar::TopBarMessage, panel_menus::menu_routing::PanelMenusMessage,
+};
 use sottomano_panel_nodes::{
     group_indicators::node_tree::{ChildEvent, KeyedChildEvent},
     group_menus::group_menu_state::GroupMenuTopic,
@@ -53,8 +55,8 @@ const GROWING_TICK: u32 = 2;
 const RUNAWAY_FROM_TICK: u32 = 2;
 
 fn hardware_message(message: MemoryBoardMessage) -> PanelMenusMessage {
-    PanelMenusMessage::TopStart(TopStartMessage::Hardware(HardwareMenuMessage::MemoryBoard(
-        message,
+    PanelMenusMessage::Top(TopBarMessage::Start(TopStartMessage::Hardware(
+        HardwareMenuMessage::MemoryBoard(message),
     )))
 }
 
@@ -77,8 +79,10 @@ pub fn seed(_clock: Clock) -> MenuSeed {
         messages: memory_indicators(0, memory_growth(0))
             .into_iter()
             .map(hardware_message)
-            .chain([PanelMenusMessage::TopStart(TopStartMessage::Hardware(
-                HardwareMenuMessage::HostHardware(Box::new(Ok(host_hardware::ryzen_workstation()))),
+            .chain([PanelMenusMessage::Top(TopBarMessage::Start(
+                TopStartMessage::Hardware(HardwareMenuMessage::HostHardware(Box::new(Ok(
+                    host_hardware::ryzen_workstation(),
+                )))),
             ))])
             .collect(),
     }

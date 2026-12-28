@@ -6,7 +6,9 @@ use notulist_dictation_proxy::{
     LanguageStageReport, OutputProblem, PipelineActivity, PipelineStage, ReconcileStageReport,
     ShortcutAction, ShortcutBinding, ShortcutHint,
 };
-use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
+use sottomano_panel_menus::{
+    panel_bars::top_bar::TopBarMessage, panel_menus::menu_routing::PanelMenusMessage,
+};
 use sottomano_panel_nodes::{
     group_indicators::{
         node_tree::{ChildEvent, KeyedChildEvent},
@@ -50,8 +52,8 @@ fn indicator_message(
 }
 
 fn media_message(message: VoiceDictationMessage) -> PanelMenusMessage {
-    PanelMenusMessage::TopEnd(TopEndMessage::Media(MediaMenuMessage::VoiceDictation(
-        message,
+    PanelMenusMessage::Top(TopBarMessage::End(TopEndMessage::Media(
+        MediaMenuMessage::VoiceDictation(message),
     )))
 }
 

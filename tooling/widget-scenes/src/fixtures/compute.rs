@@ -1,6 +1,8 @@
 use std::time::Duration;
 
-use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
+use sottomano_panel_menus::{
+    panel_bars::top_bar::TopBarMessage, panel_menus::menu_routing::PanelMenusMessage,
+};
 use sottomano_panel_nodes::{
     group_indicators::{
         node_tree::{ChildEvent, KeyedChildEvent},
@@ -75,8 +77,8 @@ const CHIPLET_HIT_PERCENT: [f64; 2] = [71.0, 46.0];
 const TEMPERATURE_LIMIT_CELSIUS: f64 = 95.0;
 
 fn hardware_message(message: ComputeMessage) -> PanelMenusMessage {
-    PanelMenusMessage::TopStart(TopStartMessage::Hardware(HardwareMenuMessage::Compute(
-        message,
+    PanelMenusMessage::Top(TopBarMessage::Start(TopStartMessage::Hardware(
+        HardwareMenuMessage::Compute(message),
     )))
 }
 
@@ -89,9 +91,10 @@ fn indicator_message(key: ComputeIndicatorKey, message: ComputeIndicatorMessage)
 
 #[must_use]
 pub fn seed(_clock: Clock) -> MenuSeed {
-    let hardware_identity = PanelMenusMessage::TopStart(TopStartMessage::Hardware(
-        HardwareMenuMessage::HostHardware(Box::new(Ok(host_hardware::ryzen_workstation()))),
-    ));
+    let hardware_identity =
+        PanelMenusMessage::Top(TopBarMessage::Start(TopStartMessage::Hardware(
+            HardwareMenuMessage::HostHardware(Box::new(Ok(host_hardware::ryzen_workstation()))),
+        )));
     let cache_preference = indicator_message(
         ComputeIndicatorKey::X3dCacheMode,
         ComputeIndicatorMessage::CachePreference(ToggleMessage::Sample(Ok(

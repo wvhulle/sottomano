@@ -1,7 +1,9 @@
 use std::time::Duration;
 
 use bytesize::ByteSize;
-use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
+use sottomano_panel_menus::{
+    panel_bars::top_bar::TopBarMessage, panel_menus::menu_routing::PanelMenusMessage,
+};
 use sottomano_panel_nodes::{
     group_indicators::{
         node_tree::{ChildEvent, KeyedChildEvent},
@@ -33,8 +35,8 @@ pub const HOME_SERVER_TUNNEL_NAME: &str = "wg-home";
 const LAB_TUNNEL_NAME: &str = "wg-lab";
 
 fn network_message(message: VpnTunnelsMessage) -> PanelMenusMessage {
-    PanelMenusMessage::TopStart(TopStartMessage::Network(NetworkMenuMessage::VpnTunnels(
-        message,
+    PanelMenusMessage::Top(TopBarMessage::Start(TopStartMessage::Network(
+        NetworkMenuMessage::VpnTunnels(message),
     )))
 }
 

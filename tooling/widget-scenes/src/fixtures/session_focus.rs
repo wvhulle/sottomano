@@ -1,7 +1,9 @@
 use std::time::Duration;
 
 use sottomano_compositor_model::compositor_ids::WindowId;
-use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
+use sottomano_panel_menus::{
+    panel_bars::top_bar::TopBarMessage, panel_menus::menu_routing::PanelMenusMessage,
+};
 use sottomano_panel_nodes::group_menus::group_menu_state::GroupMenuTopic;
 use sottomano_surfaces::{
     background_runtime::clock::Clock, indicator_group_key::IndicatorGroupFamily,
@@ -70,11 +72,11 @@ pub fn group(config: &Config, clock: Clock) -> ShowcasedGroup {
     .into_iter()
     .for_each(|(signal, minutes_ago)| {
         let _fixture_task = menus.update(
-            PanelMenusMessage::TopCenter(TopCenterMessage::Agenda(
+            PanelMenusMessage::Top(TopBarMessage::Center(TopCenterMessage::Agenda(
                 AgendaMenuMessage::SessionFocus(SessionFocusMessage::Tracker(
                     TrackerMessage::Signal(signal),
                 )),
-            )),
+            ))),
             config,
             minutes_before(clock, minutes_ago),
         );

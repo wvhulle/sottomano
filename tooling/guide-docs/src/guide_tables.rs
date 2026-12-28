@@ -4,7 +4,7 @@ use corredo::press_actions::{MouseGesture, PressAction};
 use sottomano_panel_nodes::group_indicators::node_tree::{
     ListedGroup, ListedIndicator, ListedMenu,
 };
-use sottomano_surfaces::menu_handles::zone_menu_keys::PanelMenuKey;
+use sottomano_surfaces::menu_handles::menu_paths::{BottomMenuPath, MenuPath, TopMenuPath};
 
 fn unique_texts<'text>(texts: impl IntoIterator<Item = &'text str>) -> Vec<&'text str> {
     texts.into_iter().fold(Vec::new(), |mut unique, text| {
@@ -77,30 +77,16 @@ struct PanelPlace {
     zone: &'static str,
 }
 
-impl From<PanelMenuKey> for PanelPlace {
-    fn from(menu_key: PanelMenuKey) -> Self {
-        match menu_key {
-            PanelMenuKey::TopStart(_) => PanelPlace {
-                panel: "top",
-                zone: "left",
-            },
-            PanelMenuKey::TopCenter(_) => PanelPlace {
-                panel: "top",
-                zone: "middle",
-            },
-            PanelMenuKey::TopEnd(_) => PanelPlace {
-                panel: "top",
-                zone: "right",
-            },
-            PanelMenuKey::BottomStart(_) => PanelPlace {
-                panel: "bottom",
-                zone: "left",
-            },
-            PanelMenuKey::BottomEnd(_) => PanelPlace {
-                panel: "bottom",
-                zone: "right",
-            },
-        }
+impl From<MenuPath> for PanelPlace {
+    fn from(menu: MenuPath) -> Self {
+        let (panel, zone) = match menu {
+            MenuPath::Top(TopMenuPath::Start(_)) => ("top", "left"),
+            MenuPath::Top(TopMenuPath::Center(_)) => ("top", "middle"),
+            MenuPath::Top(TopMenuPath::End(_)) => ("top", "right"),
+            MenuPath::Bottom(BottomMenuPath::Start(_)) => ("bottom", "left"),
+            MenuPath::Bottom(BottomMenuPath::End(_)) => ("bottom", "right"),
+        };
+        PanelPlace { panel, zone }
     }
 }
 
@@ -109,7 +95,7 @@ pub fn menu_page_name(menu: &ListedMenu) -> String {
 }
 
 fn menu_row(menu: &ListedMenu) -> String {
-    let place = PanelPlace::from(menu.key);
+    let place = PanelPlace::from(menu.path);
     let group_titles: Vec<&str> = menu
         .groups
         .iter()

@@ -17,7 +17,9 @@ use gamepad_steer_proxy::{
     },
     usb_device_ids::UsbProductId,
 };
-use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
+use sottomano_panel_menus::{
+    panel_bars::top_bar::TopBarMessage, panel_menus::menu_routing::PanelMenusMessage,
+};
 use sottomano_panel_nodes::group_menus::group_menu_state::GroupMenuTopic;
 use sottomano_surfaces::{
     background_runtime::clock::Clock, indicator_group_key::IndicatorGroupFamily,
@@ -184,7 +186,9 @@ pub fn seed(_clock: Clock) -> MenuSeed {
         families: vec![IndicatorGroupFamily::Gamepad],
         messages: messages
             .into_iter()
-            .map(|message| PanelMenusMessage::TopEnd(TopEndMessage::Gaming(message)))
+            .map(|message| {
+                PanelMenusMessage::Top(TopBarMessage::End(TopEndMessage::Gaming(message)))
+            })
             .collect(),
     }
 }

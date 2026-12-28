@@ -8,7 +8,9 @@ use sottomano_bottom_end_zone::{
         virtualbox_machines_group::VirtualBoxMachinesMessage,
     },
 };
-use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
+use sottomano_panel_menus::{
+    panel_bars::bottom_bar::BottomBarMessage, panel_menus::menu_routing::PanelMenusMessage,
+};
 use sottomano_panel_nodes::group_menus::group_menu_state::GroupMenuTopic;
 use sottomano_surfaces::{
     background_runtime::clock::Clock, indicator_group_key::IndicatorGroupFamily,
@@ -51,9 +53,9 @@ pub fn seed(clock: Clock) -> MenuSeed {
         ]))]
         .into_iter()
         .map(|message| {
-            PanelMenusMessage::BottomEnd(BottomEndMessage::Virtualization(
+            PanelMenusMessage::Bottom(BottomBarMessage::End(BottomEndMessage::Virtualization(
                 VirtualizationMenuMessage::VirtualBoxMachines(message),
-            ))
+            )))
         })
         .collect(),
     }

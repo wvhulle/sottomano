@@ -1,6 +1,8 @@
 use iced::Task;
 use sottomano_compositor_model::compositor_backend::CompositorBackend;
-use sottomano_panel_menus::panel_menus::menu_routing::PanelMenusMessage;
+use sottomano_panel_menus::{
+    panel_bars::top_bar::TopBarMessage, panel_menus::menu_routing::PanelMenusMessage,
+};
 use sottomano_surfaces::notification_toasts::toast_messages::{
     NotificationMessage, ToastLifecycleMessage,
 };
@@ -48,8 +50,10 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
     }
 
     pub(crate) fn follow_quiet_request(&mut self, request: QuietRequest) -> Task<Message> {
-        self.update_panel_menus(PanelMenusMessage::TopCenter(TopCenterMessage::Agenda(
-            AgendaMenuMessage::QuietSchedule(QuietScheduleMessage::Requested(request)),
+        self.update_panel_menus(PanelMenusMessage::Top(TopBarMessage::Center(
+            TopCenterMessage::Agenda(AgendaMenuMessage::QuietSchedule(
+                QuietScheduleMessage::Requested(request),
+            )),
         )))
     }
 

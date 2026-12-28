@@ -1,201 +1,114 @@
 use corredo::popovers::MenuRowLayout;
-use iced::Element;
+use iced::{Element, Subscription};
 use sottomano_panel_nodes::{
-    group_indicators::node_tree::{CardOffer, CascadeGroup, NodeTarget},
+    group_indicators::node_tree::{CardOffer, CascadeGroup, ListedMenu, NodeTarget},
     group_menus::group_menu_view::MenuHandleLook,
+    panel_zones::ZoneHandles,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    menu_handles::{node_key::NodeKey, zone_menu_keys::PanelMenuKey},
+    menu_handles::{
+        menu_paths::{BarKey, MenuPath, ZonePath},
+        node_key::NodeKey,
+    },
 };
 use sottomano_toml_config::Config;
 
 use super::{PanelMenus, ShellReadings, menu_routing::PanelMenusMessage};
-
-fn lifted_cascades<ZoneMessage: Clone + 'static>(
-    cascade_groups: Vec<CascadeGroup<'_, ZoneMessage>>,
-    lift: fn(ZoneMessage) -> PanelMenusMessage,
-) -> Vec<CascadeGroup<'_, PanelMenusMessage>> {
-    cascade_groups
-        .into_iter()
-        .map(|cascade_group| cascade_group.map(lift))
-        .collect()
-}
+use crate::panel_bars::BarInput;
 
 impl PanelMenus {
-    #[must_use]
-    pub fn menu_view<'menus>(
+    const fn bar_input<'menus>(
         &'menus self,
-        menu_key: PanelMenuKey,
+        shell_readings: ShellReadings<'menus>,
+        clock: Clock,
+    ) -> BarInput<'menus> {
+        BarInput {
+            shared_state: &self.shared_state,
+            shell_readings,
+            clock,
+        }
+    }
+
+    #[must_use]
+    pub fn listed_menus(&self) -> Vec<ListedMenu> {
+        self.bars
+            .values()
+            .flat_map(|bar| bar.listed_menus())
+            .collect()
+    }
+
+    #[must_use]
+    pub fn zone_view<'menus>(
+        &'menus self,
+        zone: ZonePath,
+        handles: ZoneHandles<'menus>,
         shell_readings: ShellReadings<'menus>,
         config: &'menus Config,
         clock: Clock,
     ) -> Element<'menus, PanelMenusMessage> {
-        match menu_key {
-            PanelMenuKey::TopStart(menu_key) => self.top_start[menu_key]
-                .view(
-                    &self.shared_state.gaming_readings.gamepad_state.controllers,
-                    config,
-                    clock,
-                )
-                .map(PanelMenusMessage::TopStart),
-            PanelMenuKey::TopCenter(menu_key) => self.top_center[menu_key]
-                .view(
-                    shell_readings.agenda_state(&self.shared_state, clock),
-                    config,
-                    clock,
-                )
-                .map(PanelMenusMessage::TopCenter),
-            PanelMenuKey::TopEnd(menu_key) => self.top_end[menu_key]
-                .view(
-                    shell_readings.top_end_state(&self.shared_state),
-                    config,
-                    clock,
-                )
-                .map(PanelMenusMessage::TopEnd),
-            PanelMenuKey::BottomStart(menu_key) => self.bottom_start[menu_key]
-                .view(
-                    shell_readings.bottom_start_state(&self.shared_state),
-                    config,
-                    clock,
-                )
-                .map(PanelMenusMessage::BottomStart),
-            PanelMenuKey::BottomEnd(menu_key) => self.bottom_end[menu_key]
-                .view(
-                    shell_readings.session_state(&self.shared_state),
-                    config,
-                    clock,
-                )
-                .map(PanelMenusMessage::BottomEnd),
-        }
+        let input = self.bar_input(shell_readings, clock);
+        self[BarKey::from(zone)].zone_view(zone, handles, input, config, clock)
+    }
+
+    #[must_use]
+    pub fn menu_view<'menus>(
+        &'menus self,
+        menu: MenuPath,
+        shell_readings: ShellReadings<'menus>,
+        config: &'menus Config,
+        clock: Clock,
+    ) -> Element<'menus, PanelMenusMessage> {
+        let input = self.bar_input(shell_readings, clock);
+        self[BarKey::from(menu)].menu_view(menu, input, config, clock)
     }
 
     #[must_use]
     pub fn cascade_groups<'menus>(
         &'menus self,
-        menu_key: PanelMenuKey,
+        menu: MenuPath,
         shell_readings: ShellReadings<'menus>,
         config: &'menus Config,
         clock: Clock,
         layout: MenuRowLayout,
         open_submenus: &[NodeKey],
     ) -> Vec<CascadeGroup<'menus, PanelMenusMessage>> {
-        match menu_key {
-            PanelMenuKey::TopStart(menu_key) => lifted_cascades(
-                self.top_start[menu_key].cascade_groups(
-                    &self.shared_state.gaming_readings.gamepad_state.controllers,
-                    config,
-                    clock,
-                    layout,
-                    open_submenus,
-                ),
-                PanelMenusMessage::TopStart,
-            ),
-            PanelMenuKey::TopCenter(menu_key) => lifted_cascades(
-                self.top_center[menu_key].cascade_groups(
-                    shell_readings.agenda_state(&self.shared_state, clock),
-                    config,
-                    clock,
-                    layout,
-                    open_submenus,
-                ),
-                PanelMenusMessage::TopCenter,
-            ),
-            PanelMenuKey::TopEnd(menu_key) => lifted_cascades(
-                self.top_end[menu_key].cascade_groups(
-                    shell_readings.top_end_state(&self.shared_state),
-                    config,
-                    clock,
-                    layout,
-                    open_submenus,
-                ),
-                PanelMenusMessage::TopEnd,
-            ),
-            PanelMenuKey::BottomStart(menu_key) => lifted_cascades(
-                self.bottom_start[menu_key].cascade_groups(
-                    shell_readings.bottom_start_state(&self.shared_state),
-                    config,
-                    clock,
-                    layout,
-                    open_submenus,
-                ),
-                PanelMenusMessage::BottomStart,
-            ),
-            PanelMenuKey::BottomEnd(menu_key) => lifted_cascades(
-                self.bottom_end[menu_key].cascade_groups(
-                    shell_readings.session_state(&self.shared_state),
-                    config,
-                    clock,
-                    layout,
-                    open_submenus,
-                ),
-                PanelMenusMessage::BottomEnd,
-            ),
-        }
+        let input = self.bar_input(shell_readings, clock);
+        self[BarKey::from(menu)].cascade_groups(menu, input, config, clock, layout, open_submenus)
     }
 
     #[must_use]
     pub fn card<'menus>(
         &'menus self,
-        menu_key: PanelMenuKey,
+        menu: MenuPath,
         card_target: &NodeTarget,
         shell_readings: ShellReadings<'menus>,
         config: &'menus Config,
         clock: Clock,
     ) -> CardOffer {
-        match menu_key {
-            PanelMenuKey::TopStart(menu_key) => self.top_start[menu_key].card(
-                card_target,
-                &self.shared_state.gaming_readings.gamepad_state.controllers,
-                config,
-                clock,
-            ),
-            PanelMenuKey::TopCenter(menu_key) => self.top_center[menu_key].card(
-                card_target,
-                shell_readings.agenda_state(&self.shared_state, clock),
-                config,
-                clock,
-            ),
-            PanelMenuKey::TopEnd(menu_key) => self.top_end[menu_key].card(
-                card_target,
-                shell_readings.top_end_state(&self.shared_state),
-                config,
-                clock,
-            ),
-            PanelMenuKey::BottomStart(menu_key) => self.bottom_start[menu_key].card(
-                card_target,
-                shell_readings.bottom_start_state(&self.shared_state),
-                config,
-                clock,
-            ),
-            PanelMenuKey::BottomEnd(menu_key) => self.bottom_end[menu_key].card(
-                card_target,
-                shell_readings.session_state(&self.shared_state),
-                config,
-                clock,
-            ),
-        }
+        let input = self.bar_input(shell_readings, clock);
+        self[BarKey::from(menu)].card(menu, card_target, input, config, clock)
     }
 
     #[must_use]
     pub fn handle_look<'menus>(
         &'menus self,
-        menu_key: PanelMenuKey,
+        menu: MenuPath,
         shell_readings: ShellReadings<'menus>,
         clock: Clock,
     ) -> MenuHandleLook {
-        match menu_key {
-            PanelMenuKey::TopStart(menu_key) => self.top_start[menu_key]
-                .handle_look(&self.shared_state.gaming_readings.gamepad_state.controllers),
-            PanelMenuKey::TopCenter(menu_key) => self.top_center[menu_key]
-                .handle_look(shell_readings.agenda_state(&self.shared_state, clock)),
-            PanelMenuKey::TopEnd(menu_key) => {
-                self.top_end[menu_key].handle_look(shell_readings.top_end_state(&self.shared_state))
-            }
-            PanelMenuKey::BottomStart(menu_key) => self.bottom_start[menu_key]
-                .handle_look(shell_readings.bottom_start_state(&self.shared_state)),
-            PanelMenuKey::BottomEnd(menu_key) => self.bottom_end[menu_key]
-                .handle_look(shell_readings.session_state(&self.shared_state)),
-        }
+        self[BarKey::from(menu)].handle_look(menu, self.bar_input(shell_readings, clock))
+    }
+
+    pub(super) fn bar_subscriptions<'menus>(
+        &'menus self,
+        shell_readings: ShellReadings<'menus>,
+        config: &'menus Config,
+        clock: Clock,
+    ) -> impl Iterator<Item = Subscription<PanelMenusMessage>> {
+        let input = self.bar_input(shell_readings, clock);
+        self.bars
+            .values()
+            .map(move |bar| bar.subscription(input, config))
     }
 }
