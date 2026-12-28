@@ -94,6 +94,38 @@ impl Display for SteamGame {
 }
 
 impl SteamGame {
+    pub(crate) fn listed_indicators(
+        app_id: SteamAppId,
+    ) -> BTreeMap<SteamGameIndicatorKey, Box<dyn IndicatorNode<SteamGame>>> {
+        let indicators: [(SteamGameIndicatorKey, Box<dyn IndicatorNode<SteamGame>>); 6] = [
+            (
+                SteamGameIndicatorKey::RunningGame,
+                Box::new(RunningGame::default()),
+            ),
+            (
+                SteamGameIndicatorKey::Processes,
+                Box::new(GameProcesses::default()),
+            ),
+            (
+                SteamGameIndicatorKey::InstallSize,
+                Box::new(InstallSize::default()),
+            ),
+            (
+                SteamGameIndicatorKey::ProtonDb,
+                Box::new(ProtonDbRating::from(app_id)),
+            ),
+            (
+                SteamGameIndicatorKey::ControllerConfig,
+                Box::new(SteamPageLink::controller_config(app_id)),
+            ),
+            (
+                SteamGameIndicatorKey::StorePage,
+                Box::new(SteamPageLink::store_page(app_id)),
+            ),
+        ];
+        BTreeMap::from(indicators)
+    }
+
     #[must_use]
     pub fn new(app_id: SteamAppId, name: NodeName) -> Self {
         let state = GroupState::from(IndicatorGroupKey::durable(
@@ -103,35 +135,7 @@ impl SteamGame {
         Self {
             app_id,
             name,
-            indicators: {
-                let indicators: [(SteamGameIndicatorKey, Box<dyn IndicatorNode<SteamGame>>); 6] = [
-                    (
-                        SteamGameIndicatorKey::RunningGame,
-                        Box::new(RunningGame::default()),
-                    ),
-                    (
-                        SteamGameIndicatorKey::Processes,
-                        Box::new(GameProcesses::default()),
-                    ),
-                    (
-                        SteamGameIndicatorKey::InstallSize,
-                        Box::new(InstallSize::default()),
-                    ),
-                    (
-                        SteamGameIndicatorKey::ProtonDb,
-                        Box::new(ProtonDbRating::from(app_id)),
-                    ),
-                    (
-                        SteamGameIndicatorKey::ControllerConfig,
-                        Box::new(SteamPageLink::controller_config(app_id)),
-                    ),
-                    (
-                        SteamGameIndicatorKey::StorePage,
-                        Box::new(SteamPageLink::store_page(app_id)),
-                    ),
-                ];
-                BTreeMap::from(indicators)
-            },
+            indicators: Self::listed_indicators(app_id),
             state,
         }
     }

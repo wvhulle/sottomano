@@ -1,4 +1,6 @@
-use sottomano_panel_nodes::group_indicators::node_tree::{GroupNode, KeyedGroupMessage};
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    GroupNode, KeyedGroupMessage, ListedIndicator,
+};
 use sottomano_surfaces::menu_handles::menu_group_keys::GamingGroupKey;
 
 use crate::gaming_menu::{GamingInput, GamingMenu, menu_routing::GamingMenuMessage};
@@ -190,6 +192,13 @@ where
 
 impl GroupNode for SteamDownloadsGroup {
     type Parent = GamingMenu;
+
+    fn discovered_indicators() -> Vec<ListedIndicator> {
+        vec![
+            ListedIndicator::discovered("Each waiting download", DownloadEntry::listed_sections())
+                .pressed(&DownloadEntry::listed_presses()),
+        ]
+    }
 
     fn group_state(&self) -> &GroupState {
         &self.state

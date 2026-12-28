@@ -7,6 +7,7 @@ pub mod child_state;
 pub mod group_node;
 pub mod hovered_card_target;
 pub mod indicator_node;
+pub mod listed_nodes;
 pub mod menu_groups;
 pub mod menu_node;
 pub mod node_action;
@@ -34,6 +35,7 @@ pub use self::{
         CardOffer, ChildEvent, IndicatorNode, KeyedChildEvent, replace_indicators,
         toasting_indicator,
     },
+    listed_nodes::{ListedGroup, ListedIndicator, ListedMenu},
     menu_groups::{MenuGroup, change_groups, renew_groups, settle_discovered_groups},
     menu_node::{MenuNode, ZoneMenu, zone_subscriptions},
     node_action::{NodeAction, NodeAlerts, RaisedAlert},

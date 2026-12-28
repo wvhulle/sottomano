@@ -1,8 +1,11 @@
+use std::collections::BTreeMap;
+
+use gamepad_steer_xbox::Xbox;
 use iced::Subscription;
 use sottomano_panel_nodes::{
     group_indicators::node_tree::{
-        ChildEvent, KeyedChildEvent, MenuNode, NodeAction, NodeStateMessage, change_groups,
-        panel_node::PanelNode, renew_groups,
+        ChildEvent, GroupNode, KeyedChildEvent, ListedGroup, MenuNode, NodeAction,
+        NodeStateMessage, change_groups, panel_node::PanelNode, renew_groups,
     },
     group_menus::group_menu_view::MenuHandleLook,
 };
@@ -12,6 +15,7 @@ use sottomano_surfaces::{
         clock::Clock,
     },
     icon_catalog::drawable_icon_catalog::IconCatalog,
+    indicator_group_key::IndicatorGroupFamily,
     menu_handles::menu_group_keys::GamingGroupKey,
 };
 use sottomano_system_readings::steam_client_files::{
@@ -35,7 +39,14 @@ use super::{
     steam_game_icon_request,
     steam_games_group::{SteamGameMessage, SteamToolsMessage},
 };
-use crate::{TopEndParentState, TopEndZone};
+use crate::{
+    TopEndParentState, TopEndZone,
+    gaming_menu::{
+        gamepad_group::controller_group::ControllerGroup,
+        steam_collections_group::hand_picked_collection::HandPickedCollection,
+        steam_games_group::library_groups::SteamGame,
+    },
+};
 
 #[derive(Debug, Clone)]
 pub enum GamingMenuMessage {
@@ -119,8 +130,30 @@ impl GamingMenu {
     }
 }
 
+const STEAM_CLIENT_APP: SteamAppId = SteamAppId { number: 7 };
+
 impl MenuNode for GamingMenu {
     type Zone = TopEndZone;
+
+    fn discovered_groups() -> Vec<ListedGroup> {
+        vec![
+            ListedGroup::unfed::<ControllerGroup>(
+                IndicatorGroupFamily::Gamepad,
+                &ControllerGroup::listed_indicators(Xbox),
+            )
+            .with_discovered(ControllerGroup::discovered_indicators()),
+            ListedGroup::unfed::<SteamGame>(
+                IndicatorGroupFamily::SteamGame,
+                &SteamGame::listed_indicators(STEAM_CLIENT_APP),
+            )
+            .with_discovered(SteamGame::discovered_indicators()),
+            ListedGroup::unfed::<HandPickedCollection>(
+                IndicatorGroupFamily::SteamCollection,
+                &BTreeMap::new(),
+            )
+            .with_discovered(HandPickedCollection::discovered_indicators()),
+        ]
+    }
 
     fn handle_look(&self, parent_state: TopEndParentState<'_>) -> MenuHandleLook {
         let icon_catalog = parent_state.icon_catalog;

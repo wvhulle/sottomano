@@ -1,5 +1,6 @@
 [alias]
 xtask = "run --package xtask --"
+guide-docs = "run --package sottomano-guide-docs --"
 
 [unstable]
 feature-unification = true

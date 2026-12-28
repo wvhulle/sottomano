@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    GroupNode, KeyedGroupMessage, replace_indicators,
+    GroupNode, KeyedGroupMessage, ListedIndicator, replace_indicators,
 };
 use sottomano_surfaces::menu_handles::menu_group_keys::VirtualizationGroupKey;
 
@@ -140,6 +140,17 @@ impl VirtualMachinesGroup {
 
 impl GroupNode for VirtualMachinesGroup {
     type Parent = VirtualizationMenu;
+
+    fn discovered_indicators() -> Vec<ListedIndicator> {
+        vec![
+            ListedIndicator::discovered(
+                "Each virtual machine",
+                VirtualMachineIndicator::listed_sections(),
+            )
+            .pressed(&VirtualMachineIndicator::listed_presses())
+            .pressed(&VirtualMachineIndicator::listed_window_presses()),
+        ]
+    }
 
     fn group_state(&self) -> &GroupState {
         &self.state

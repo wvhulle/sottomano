@@ -9,7 +9,7 @@ use corredo::theming::text_color;
 use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::node_tree::{
     CardOffer, DrawPlacement, GroupHeadline, GroupNode, GroupState, IndicatorNode, KeyedChildEvent,
-    Liveness, NodeAction, NodeGestures, NodeStateMessage, panel_node::PanelNode,
+    ListedIndicator, Liveness, NodeAction, NodeGestures, NodeStateMessage, panel_node::PanelNode,
     toasting_indicator,
 };
 use sottomano_surfaces::{
@@ -243,6 +243,13 @@ impl FilesystemCard {
 
 impl GroupNode for FilesystemCard {
     type Parent = StorageMenu;
+
+    fn discovered_indicators() -> Vec<ListedIndicator> {
+        vec![ListedIndicator::discovered(
+            "Each subvolume",
+            SubvolumeSpace::listed_sections(),
+        )]
+    }
 
     fn group_state(&self) -> &GroupState {
         &self.state

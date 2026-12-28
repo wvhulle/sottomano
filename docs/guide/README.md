@@ -68,23 +68,27 @@ Pins are remembered across restarts. The Menus group in the [Settings](settings.
 
 ## Menus
 
+<!-- menus:start -->
+
 | Menu | Panel | Zone | Groups |
 |---|---|---|---|
-| [Hardware](hardware.md) | top | left | power, compute, memory, GPUs |
-| [Storage](storage.md) | top | left | filesystems, drives, portable devices |
-| [Network](network.md) | top | left | Wi-Fi, mobile modems, ethernet, Bluetooth, reachability, Tailscale, VPN |
-| [Menu bar](menu-bar.md) | top | left | the focused window's menus |
-| [Agenda](agenda.md) | top | middle | clock, calendar, weather, location, quiet schedule, notifications, focus session |
-| [Display](display.md) | top | right | monitors, dark mode, colour temperature, wallpaper |
-| [Media](media.md) | top | right | players, audio, voice dictation |
-| [Gaming](gaming.md) | top | right | game controllers, Steam downloads, running Steam games, Steam collections, Steam tools |
-| [Home](home.md) | top | right | Home Assistant entities by area |
-| [Power](power.md) | top | right | lock, sleep, shutdown and session actions |
-| [Applications](applications.md) | bottom | left | installed applications |
-| [Settings](settings.md) | bottom | left | looks, panels, sidebar, overlays, windows, menus, menu bar, launcher |
-| [Windows and workspaces](windows-and-workspaces.md) | bottom | left, middle | workspaces, window list |
-| [Virtualization](virtualization.md) | bottom | right | virtual machines, containers, sandboxes, memory limits |
-| [Services](services.md) | bottom | right | local models, CI runs, AI usage, systemd, journal, upgrades, message buses |
-| [Session](session.md) | bottom | right | idle, login session, tray |
+| [Hardware](hardware.md) | top | left | Power, Compute, Memory, GPU |
+| [Storage](storage.md) | top | left | Filesystem, Drive, Portable device |
+| [Network](network.md) | top | left | Reachability, Tailscale, VPN, Wi-Fi, Mobile modem, Ethernet, Bluetooth |
+| [Agenda](agenda.md) | top | middle | Clock, Calendar, Weather, Location, Quiet schedule, Notifications, Focus session |
+| [Power](power.md) | top | right | Lock, Sleep, Shut down, Leave session |
+| [Display](display.md) | top | right | Monitor, Dark mode, Color temperature, Unsplash wallpaper |
+| [Media](media.md) | top | right | Audio, Capture, Voice dictation, Media |
+| [Gaming](gaming.md) | top | right | Controller discovery, Steam downloads, Steam tools, Steam filtered collections, Gamepads, Steam game, Steam collection |
+| [Home](home.md) | top | right | Home area |
+| [Applications](applications.md) | bottom | left | App launchers |
+| [Settings](settings.md) | bottom | left | Theme, Panels, Sidebar, Tooltips, Notification popups, Screen edge, Windows, Window list, App launcher, Urgency sounds, Category sounds, Menus, Menu behaviour, App menu bar |
+| [Virtualization](virtualization.md) | bottom | right | QEMU machines, VirtualBox machines, VMware machines, microvm.nix guests, Incus instances, nspawn containers, LXC containers, Podman containers, Docker containers, Apptainer containers, Waydroid, Flatpak apps, Memory limits |
+| [Services](services.md) | bottom | right | Llama server, CI runs, Claude usage, Copilot usage, OpenRouter credit, Systemd, System journal, User journal, Malware protection, Pending upgrades, Message buses |
+| [Session](session.md) | bottom | right | Clipboard, Idle, Login session, Tray |
+
+<!-- menus:end -->
+
+The panels also hold the focused window's [menu bar](menu-bar.md), at the top left, and the [workspaces and window list](windows-and-workspaces.md), at the bottom left and middle.
 
 [Notification toasts](toasts.md) appear outside the panels.

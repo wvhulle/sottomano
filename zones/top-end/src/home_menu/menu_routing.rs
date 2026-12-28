@@ -1,10 +1,13 @@
+use std::collections::BTreeMap;
+
 use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    Liveness, MenuNode, NodeAction, NodeStateMessage, change_groups, panel_node::PanelNode,
-    renew_groups,
+    GroupNode, ListedGroup, Liveness, MenuNode, NodeAction, NodeStateMessage, change_groups,
+    panel_node::PanelNode, renew_groups,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
+    indicator_group_key::IndicatorGroupFamily,
     menu_handles::menu_group_keys::HomeGroupKey,
 };
 use sottomano_system_readings::{
@@ -17,7 +20,9 @@ use super::{
     HomeMenu,
     home_assistant_group::{AreaMessage, HomeServerMessage},
 };
-use crate::{TopEndParentState, TopEndZone};
+use crate::{
+    TopEndParentState, TopEndZone, home_menu::home_assistant_group::area_group::AreaGroup,
+};
 
 #[derive(Debug, Clone)]
 pub enum HomeMenuMessage {
@@ -29,6 +34,13 @@ pub enum HomeMenuMessage {
 
 impl MenuNode for HomeMenu {
     type Zone = TopEndZone;
+
+    fn discovered_groups() -> Vec<ListedGroup> {
+        vec![
+            ListedGroup::unfed::<AreaGroup>(IndicatorGroupFamily::HomeArea, &BTreeMap::new())
+                .with_discovered(AreaGroup::discovered_indicators()),
+        ]
+    }
 
     fn child_input<'node>(
         &'node self,

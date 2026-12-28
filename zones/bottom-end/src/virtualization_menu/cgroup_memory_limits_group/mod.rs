@@ -1,5 +1,5 @@
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    GroupNode, KeyedGroupMessage, replace_indicators,
+    GroupNode, KeyedGroupMessage, ListedIndicator, replace_indicators,
 };
 use sottomano_surfaces::menu_handles::menu_group_keys::VirtualizationGroupKey;
 
@@ -137,6 +137,16 @@ impl CgroupMemoryLimitsGroup {
 
 impl GroupNode for CgroupMemoryLimitsGroup {
     type Parent = VirtualizationMenu;
+
+    fn discovered_indicators() -> Vec<ListedIndicator> {
+        vec![
+            ListedIndicator::discovered(
+                "Each limited cgroup",
+                LimitedCgroupIndicator::listed_sections(),
+            )
+            .pressed(&LimitedCgroupIndicator::listed_presses()),
+        ]
+    }
 
     fn group_state(&self) -> &GroupState {
         &self.state

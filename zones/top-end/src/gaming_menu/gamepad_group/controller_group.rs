@@ -97,6 +97,45 @@ impl Display for ControllerGroup {
 }
 
 impl ControllerGroup {
+    pub(crate) fn listed_indicators(
+        family: impl ControllerFamily,
+    ) -> BTreeMap<ControllerIndicatorKey, Box<dyn IndicatorNode<ControllerGroup>>> {
+        let indicators: [(
+            ControllerIndicatorKey,
+            Box<dyn IndicatorNode<ControllerGroup>>,
+        ); 7] = [
+            (
+                ControllerIndicatorKey::Connected,
+                Box::new(ConnectedControllerIndicator::from(family)),
+            ),
+            (
+                ControllerIndicatorKey::CompositorDriving,
+                Box::new(CompositorDriving::default()),
+            ),
+            (
+                ControllerIndicatorKey::Link,
+                Box::new(ControllerLag::default()),
+            ),
+            (
+                ControllerIndicatorKey::Radio,
+                Box::new(SteamRadioSignal::default()),
+            ),
+            (
+                ControllerIndicatorKey::Battery,
+                Box::new(ControllerBatteryCharge::default()),
+            ),
+            (
+                ControllerIndicatorKey::Firmware,
+                Box::new(SteamFirmwareUpdate::default()),
+            ),
+            (
+                ControllerIndicatorKey::UsbCable,
+                Box::new(UsbCableConnection::default()),
+            ),
+        ];
+        BTreeMap::from(indicators)
+    }
+
     #[must_use]
     pub fn new(custody_key: String, name: NodeName, family: impl ControllerFamily) -> Self {
         let state = GroupState::from(IndicatorGroupKey::durable(
@@ -106,42 +145,7 @@ impl ControllerGroup {
         Self {
             custody_key,
             name,
-            indicators: {
-                let indicators: [(
-                    ControllerIndicatorKey,
-                    Box<dyn IndicatorNode<ControllerGroup>>,
-                ); 7] = [
-                    (
-                        ControllerIndicatorKey::Connected,
-                        Box::new(ConnectedControllerIndicator::from(family)),
-                    ),
-                    (
-                        ControllerIndicatorKey::CompositorDriving,
-                        Box::new(CompositorDriving::default()),
-                    ),
-                    (
-                        ControllerIndicatorKey::Link,
-                        Box::new(ControllerLag::default()),
-                    ),
-                    (
-                        ControllerIndicatorKey::Radio,
-                        Box::new(SteamRadioSignal::default()),
-                    ),
-                    (
-                        ControllerIndicatorKey::Battery,
-                        Box::new(ControllerBatteryCharge::default()),
-                    ),
-                    (
-                        ControllerIndicatorKey::Firmware,
-                        Box::new(SteamFirmwareUpdate::default()),
-                    ),
-                    (
-                        ControllerIndicatorKey::UsbCable,
-                        Box::new(UsbCableConnection::default()),
-                    ),
-                ];
-                BTreeMap::from(indicators)
-            },
+            indicators: Self::listed_indicators(family),
             state,
         }
     }

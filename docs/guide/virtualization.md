@@ -8,23 +8,140 @@ Bottom panel, right. One row per machine or container; groups for kinds this com
 | Stop square | the shell can stop it but not start it |
 | Muted switch | it runs, but the shell cannot control it |
 
-## Groups
+## QEMU machines
 
-| Group | Press | Popup |
+Machines of libvirt have a switch; machines with only a QMP socket have a stop square.
+
+<!-- indicators:QEMU machines:start -->
+
+| Indicator | Press | Popup |
 |---|---|---|
-| QEMU machines | libvirt: switch; QMP socket: stop square; right press: focus its window | cores, memory, disks, ports |
-| VirtualBox machines | switch | memory, cores, settings file |
-| VMware machines | stop square | memory, guest system, configuration file |
-| microvm.nix guests | `microvm@` service: switch; Cloud Hypervisor or Firecracker API socket: stop square | hypervisor, memory, service |
-| Incus instances | switch | kind, status, project, addresses, image |
-| nspawn containers | switch | service, addresses, root directory |
-| LXC containers | switch | state, addresses, config file |
-| Podman containers | switch | image, CPU, memory, engine |
-| Docker containers | switch | image, CPU, memory, engine |
-| Apptainer containers | stop square | image, command, runtime |
-| Waydroid | switch on the container and on the session | container unit, session state |
-| Flatpak apps | stop square | app, runtime, sandbox |
-| Memory limits | open `systemd-cgtop` for that cgroup | throttle mark, cap, swap, kills |
+| Each virtual machine | Power off / Power on; right-click: Focus its window | Machine |
+
+<!-- indicators:QEMU machines:end -->
+
+## VirtualBox machines
+
+<!-- indicators:VirtualBox machines:start -->
+
+| Indicator | Press | Popup |
+|---|---|---|
+| Each guest | press the guest's power button / start the machine | Status, Machine |
+
+<!-- indicators:VirtualBox machines:end -->
+
+## VMware machines
+
+<!-- indicators:VMware machines:start -->
+
+| Indicator | Press | Popup |
+|---|---|---|
+| Each guest | shut the machine down | Status, Machine |
+
+<!-- indicators:VMware machines:end -->
+
+## microvm.nix guests
+
+Guests of a `microvm@` service have a switch; guests with only a Cloud Hypervisor or Firecracker API socket have a stop square.
+
+<!-- indicators:microvm.nix guests:start -->
+
+| Indicator | Press | Popup |
+|---|---|---|
+| Each guest | stop the microVM / start the microVM / press the guest's power button | Machine, Status |
+
+<!-- indicators:microvm.nix guests:end -->
+
+## Incus instances
+
+<!-- indicators:Incus instances:start -->
+
+| Indicator | Press | Popup |
+|---|---|---|
+| Each instance | stop the instance / start the instance | Instance, Error |
+
+<!-- indicators:Incus instances:end -->
+
+## nspawn containers
+
+<!-- indicators:nspawn containers:start -->
+
+| Indicator | Press | Popup |
+|---|---|---|
+| Each container | stop the container / start the container | Container |
+
+<!-- indicators:nspawn containers:end -->
+
+## LXC containers
+
+<!-- indicators:LXC containers:start -->
+
+| Indicator | Press | Popup |
+|---|---|---|
+| Each guest | stop the container / start the container | Status, Container |
+
+<!-- indicators:LXC containers:end -->
+
+## Podman containers
+
+<!-- indicators:Podman containers:start -->
+
+| Indicator | Press | Popup |
+|---|---|---|
+| Each container | stop the container / start the container | Container, Status, Error, Engine |
+
+<!-- indicators:Podman containers:end -->
+
+## Docker containers
+
+<!-- indicators:Docker containers:start -->
+
+| Indicator | Press | Popup |
+|---|---|---|
+| Each container | stop the container / start the container | Container, Status, Error, Engine |
+
+<!-- indicators:Docker containers:end -->
+
+## Apptainer containers
+
+<!-- indicators:Apptainer containers:start -->
+
+| Indicator | Press | Popup |
+|---|---|---|
+| Each guest | stop the container | Status, Instance |
+
+<!-- indicators:Apptainer containers:end -->
+
+## Waydroid
+
+<!-- indicators:Waydroid:start -->
+
+| Indicator | Press | Popup |
+|---|---|---|
+| Container | stop the Android container / start the Android container | Status |
+| Session | stop the Android session / start the Android session | Status |
+
+<!-- indicators:Waydroid:end -->
+
+## Flatpak apps
+
+<!-- indicators:Flatpak apps:start -->
+
+| Indicator | Press | Popup |
+|---|---|---|
+| Each guest | quit the app | Status, Sandbox |
+
+<!-- indicators:Flatpak apps:end -->
+
+## Memory limits
+
+<!-- indicators:Memory limits:start -->
+
+| Indicator | Press | Popup |
+|---|---|---|
+| Each limited cgroup | watch it in systemd-cgtop | Memory |
+
+<!-- indicators:Memory limits:end -->
 
 ## Permissions
 

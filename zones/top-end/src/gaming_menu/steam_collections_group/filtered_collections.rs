@@ -8,8 +8,8 @@ use iced::Subscription;
 use sottomano_compositor_model::program_launches::ProgramLaunch;
 use sottomano_panel_nodes::group_indicators::node_tree::{
     ChildEvent, DrawPlacement, GroupHeadline, GroupNode, GroupState, HeadlineValue, IndicatorNode,
-    KeyedChildEvent, KeyedGroupMessage, NodeAction, NodeGestures, NodeStateMessage, Presence,
-    panel_node::PanelNode, replace_indicators,
+    KeyedChildEvent, KeyedGroupMessage, ListedIndicator, NodeAction, NodeGestures,
+    NodeStateMessage, Presence, panel_node::PanelNode, replace_indicators,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -88,6 +88,16 @@ impl Default for FilteredCollections {
 
 impl GroupNode for FilteredCollections {
     type Parent = GamingMenu;
+
+    fn discovered_indicators() -> Vec<ListedIndicator> {
+        vec![
+            ListedIndicator::discovered(
+                "Each filtered collection",
+                FilteredCollection::listed_sections(),
+            )
+            .pressed(&FilteredCollection::listed_presses()),
+        ]
+    }
 
     fn group_state(&self) -> &GroupState {
         &self.state

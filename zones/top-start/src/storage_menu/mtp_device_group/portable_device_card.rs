@@ -8,7 +8,8 @@ use corredo::theming::text_color;
 use iced::{Subscription, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
     DrawPlacement, GroupHeadline, GroupNode, GroupState, HeadlineValue, IndicatorNode,
-    KeyedChildEvent, NodeAction, NodeGestures, NodeStateMessage, panel_node::PanelNode,
+    KeyedChildEvent, ListedIndicator, NodeAction, NodeGestures, NodeStateMessage,
+    panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -150,6 +151,16 @@ impl PortableDeviceCard {
 
 impl GroupNode for PortableDeviceCard {
     type Parent = StorageMenu;
+
+    fn discovered_indicators() -> Vec<ListedIndicator> {
+        vec![
+            ListedIndicator::from(&DeviceLock::default() as &dyn IndicatorNode<PortableDeviceCard>),
+            ListedIndicator::from(
+                &DeviceAccess::default() as &dyn IndicatorNode<PortableDeviceCard>
+            ),
+            ListedIndicator::discovered("Each storage", StorageSpace::listed_sections()),
+        ]
+    }
 
     fn group_state(&self) -> &GroupState {
         &self.state

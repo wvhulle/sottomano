@@ -9,8 +9,8 @@ use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{
         BusLink, DrawPlacement, GroupHeadline, GroupNode, GroupState, HeadlineValue, IndicatorNode,
-        KeyedChildEvent, KeyedGroupMessage, NodeAction, NodeGestures, NodeStateMessage,
-        panel_node::PanelNode,
+        KeyedChildEvent, KeyedGroupMessage, ListedIndicator, NodeAction, NodeGestures,
+        NodeStateMessage, panel_node::PanelNode,
     },
     toggle_control::SwitchPosition,
 };
@@ -197,6 +197,18 @@ impl VpnTunnelsGroup {
 
 impl GroupNode for VpnTunnelsGroup {
     type Parent = NetworkMenu;
+
+    fn discovered_indicators() -> Vec<ListedIndicator> {
+        vec![
+            ListedIndicator::discovered(
+                "Each WireGuard tunnel",
+                WireguardTunnel::listed_sections(),
+            )
+            .pressed(&WireguardTunnel::listed_presses()),
+            ListedIndicator::discovered("Each VPN connection", VpnConnectionRow::listed_sections())
+                .pressed(&VpnConnectionRow::listed_presses()),
+        ]
+    }
 
     fn group_state(&self) -> &GroupState {
         &self.state

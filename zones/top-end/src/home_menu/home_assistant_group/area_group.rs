@@ -9,8 +9,8 @@ use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{
         ChildEvent, DrawPlacement, GroupHeadline, GroupNode, GroupState, HeadlineValue,
-        IndicatorNode, KeyedChildEvent, KeyedGroupMessage, Liveness, NodeAction, NodeGestures,
-        NodeStateMessage, panel_node::PanelNode,
+        IndicatorNode, KeyedChildEvent, KeyedGroupMessage, ListedIndicator, Liveness, NodeAction,
+        NodeGestures, NodeStateMessage, panel_node::PanelNode,
     },
     slider_control::ControlMessage,
 };
@@ -126,6 +126,13 @@ impl From<&AreaPlacement> for AreaGroup {
 
 impl GroupNode for AreaGroup {
     type Parent = HomeMenu;
+
+    fn discovered_indicators() -> Vec<ListedIndicator> {
+        vec![
+            ListedIndicator::discovered("Each entity", EntityRow::listed_sections())
+                .pressed(&EntityRow::listed_presses()),
+        ]
+    }
 
     fn group_state(&self) -> &GroupState {
         &self.state

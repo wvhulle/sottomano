@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    GroupNode, KeyedGroupMessage, replace_indicators,
+    GroupNode, KeyedGroupMessage, ListedIndicator, replace_indicators,
 };
 use sottomano_surfaces::menu_handles::menu_group_keys::VirtualizationGroupKey;
 
@@ -206,6 +206,14 @@ impl MicrovmGuestsGroup {
 
 impl GroupNode for MicrovmGuestsGroup {
     type Parent = VirtualizationMenu;
+
+    fn discovered_indicators() -> Vec<ListedIndicator> {
+        vec![
+            ListedIndicator::discovered("Each guest", MicrovmGuestIndicator::listed_sections())
+                .pressed(&MicrovmGuestIndicator::listed_unit_presses())
+                .pressed(&MicrovmGuestIndicator::listed_button_presses()),
+        ]
+    }
 
     fn group_state(&self) -> &GroupState {
         &self.state

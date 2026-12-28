@@ -14,7 +14,8 @@ use sottomano_top_center_zone::agenda_menu::{
     AgendaParentState, notification_group::pending_notifications::NotificationStatus,
 };
 use sottomano_top_end_zone::TopEndParentState;
-pub mod menu_lookup;
+pub mod listed_menus;
+mod menu_lookup;
 pub mod menu_routing;
 pub mod panel_alerts;
 pub mod theme_adoption;

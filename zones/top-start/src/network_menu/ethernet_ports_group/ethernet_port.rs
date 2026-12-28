@@ -144,6 +144,33 @@ impl Display for EthernetPortGroup {
 }
 
 impl EthernetPortGroup {
+    pub(crate) fn listed_indicators()
+    -> BTreeMap<EthernetPortIndicatorKey, Box<dyn IndicatorNode<EthernetPortGroup>>> {
+        let indicators: [(
+            EthernetPortIndicatorKey,
+            Box<dyn IndicatorNode<EthernetPortGroup>>,
+        ); 5] = [
+            (
+                EthernetPortIndicatorKey::Link,
+                Box::new(PortLink::default()),
+            ),
+            (
+                EthernetPortIndicatorKey::Connection,
+                Box::new(PortConnection::default()),
+            ),
+            (
+                EthernetPortIndicatorKey::Ipv4Address,
+                Box::new(PortAddress::from(AddressFamily::Ipv4)),
+            ),
+            (
+                EthernetPortIndicatorKey::Ipv6Address,
+                Box::new(PortAddress::from(AddressFamily::Ipv6)),
+            ),
+            (EthernetPortIndicatorKey::Dns, Box::new(PortDns::default())),
+        ];
+        BTreeMap::from(indicators)
+    }
+
     #[must_use]
     pub fn new(
         name: NodeName,
@@ -160,31 +187,7 @@ impl EthernetPortGroup {
             port,
             marking,
             details: LatestSourceValue::default(),
-            indicators: {
-                let indicators: [(
-                    EthernetPortIndicatorKey,
-                    Box<dyn IndicatorNode<EthernetPortGroup>>,
-                ); 5] = [
-                    (
-                        EthernetPortIndicatorKey::Link,
-                        Box::new(PortLink::default()),
-                    ),
-                    (
-                        EthernetPortIndicatorKey::Connection,
-                        Box::new(PortConnection::default()),
-                    ),
-                    (
-                        EthernetPortIndicatorKey::Ipv4Address,
-                        Box::new(PortAddress::from(AddressFamily::Ipv4)),
-                    ),
-                    (
-                        EthernetPortIndicatorKey::Ipv6Address,
-                        Box::new(PortAddress::from(AddressFamily::Ipv6)),
-                    ),
-                    (EthernetPortIndicatorKey::Dns, Box::new(PortDns::default())),
-                ];
-                BTreeMap::from(indicators)
-            },
+            indicators: Self::listed_indicators(),
             state,
             system_bus: system_bus.clone(),
         }

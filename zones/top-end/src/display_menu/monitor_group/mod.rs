@@ -12,8 +12,8 @@ use sottomano_panel_nodes::group_indicators::{
     indicator_drawing::readout_view,
     node_tree::{
         CardOffer, ChildEvent, DrawPlacement, GestureResponse, GroupHeadline, GroupNode,
-        GroupState, HeadlineValue, IndicatorNode, KeyedChildEvent, KeyedGroupMessage, NodeAction,
-        NodeOpening, NodeStateMessage, PressStates,
+        GroupState, HeadlineValue, IndicatorNode, KeyedChildEvent, KeyedGroupMessage,
+        ListedIndicator, NodeAction, NodeOpening, NodeStateMessage, PressStates,
         panel_node::PanelNode,
         press_states::{PressNode, PressOffer},
         toasting_indicator,
@@ -228,6 +228,16 @@ impl MonitorGroup {
 
 impl GroupNode for MonitorGroup {
     type Parent = DisplayMenu;
+
+    fn discovered_indicators() -> Vec<ListedIndicator> {
+        vec![
+            ListedIndicator::discovered(
+                "Backlight of each monitor",
+                BacklightSlider::listed_sections(),
+            )
+            .pressed(&BacklightSlider::listed_presses()),
+        ]
+    }
 
     fn group_state(&self) -> &GroupState {
         &self.state

@@ -4,13 +4,18 @@ use sottomano_surfaces::{background_runtime::clock::Clock, menu_handles::node_ke
 use sottomano_toml_config::Config;
 
 use super::{
-    CardOffer, CascadeGroup, DrawPlacement, MenuGroup, NodeAction, NodeTarget, Presence,
-    panel_node::PanelNode,
+    CardOffer, CascadeGroup, DrawPlacement, ListedGroup, MenuGroup, NodeAction, NodeTarget,
+    Presence, panel_node::PanelNode,
 };
 use crate::group_menus::group_menu_view::MenuHandleLook;
 
 pub trait MenuNode: PanelNode<Child: MenuGroup<Self>> + Sized + 'static {
     type Zone: PanelNode;
+
+    #[must_use]
+    fn discovered_groups() -> Vec<ListedGroup> {
+        Vec::new()
+    }
 
     fn presence(&self) -> Presence {
         Presence::Listed
@@ -61,6 +66,8 @@ pub trait MenuNode: PanelNode<Child: MenuGroup<Self>> + Sized + 'static {
 }
 
 pub trait ZoneMenu<Zone: PanelNode> {
+    fn listed_groups(&self) -> Vec<ListedGroup>;
+
     fn presence(&self) -> Presence;
 
     fn handle_look(&self, input: Zone::ChildInput<'_>) -> MenuHandleLook;
@@ -102,6 +109,13 @@ where
     Zone::Message: From<Menu::Message>,
     Menu: MenuNode<Zone = Zone>,
 {
+    fn listed_groups(&self) -> Vec<ListedGroup> {
+        self.child_keys()
+            .map(|key| self[key].listed())
+            .chain(Menu::discovered_groups())
+            .collect()
+    }
+
     fn presence(&self) -> Presence {
         MenuNode::presence(self)
     }

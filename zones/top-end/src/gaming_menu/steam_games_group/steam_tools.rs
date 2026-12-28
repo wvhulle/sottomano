@@ -9,8 +9,8 @@ use corredo::theming::text_color;
 use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::node_tree::{
     ChildEvent, DrawPlacement, GroupHeadline, GroupNode, GroupState, HeadlineValue, IndicatorNode,
-    KeyedChildEvent, KeyedGroupMessage, NodeAction, NodeGestures, NodeStateMessage, Presence,
-    panel_node::PanelNode, replace_indicators,
+    KeyedChildEvent, KeyedGroupMessage, ListedIndicator, NodeAction, NodeGestures,
+    NodeStateMessage, Presence, panel_node::PanelNode, replace_indicators,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -113,6 +113,13 @@ impl SteamTools {
 
 impl GroupNode for SteamTools {
     type Parent = GamingMenu;
+
+    fn discovered_indicators() -> Vec<ListedIndicator> {
+        vec![ListedIndicator::discovered(
+            "Each Steam tool",
+            SteamTool::listed_sections(),
+        )]
+    }
 
     fn group_state(&self) -> &GroupState {
         &self.state

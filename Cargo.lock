@@ -6321,6 +6321,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "sottomano-guide-docs"
+version = "0.2.2"
+dependencies = [
+ "clap",
+ "corredo",
+ "sottomano-compositor-model",
+ "sottomano-compositors",
+ "sottomano-panel-menus",
+ "sottomano-panel-nodes",
+ "sottomano-surfaces",
+ "sottomano-system-commands",
+ "sottomano-toml-config",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "sottomano-hyprland"
 version = "0.2.2"
 dependencies = [

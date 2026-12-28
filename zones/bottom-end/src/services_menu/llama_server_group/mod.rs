@@ -8,8 +8,8 @@ use corredo::theming::text_color;
 use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::node_tree::{
     BusLink, ChildEvent, DrawPlacement, GroupHeadline, GroupNode, GroupState, HeadlineValue,
-    IndicatorNode, KeyedChildEvent, KeyedGroupMessage, Liveness, NodeAction, NodeGestures,
-    NodeStateMessage, panel_node::PanelNode,
+    IndicatorNode, KeyedChildEvent, KeyedGroupMessage, ListedIndicator, Liveness, NodeAction,
+    NodeGestures, NodeStateMessage, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -170,6 +170,17 @@ impl LlamaServerGroup {
 
 impl GroupNode for LlamaServerGroup {
     type Parent = ServicesMenu;
+
+    fn discovered_indicators() -> Vec<ListedIndicator> {
+        vec![
+            ListedIndicator::discovered("Each server", ServerSwitch::listed_sections())
+                .pressed(&ServerSwitch::listed_presses()),
+            ListedIndicator::discovered("Loaded model", LoadedModel::listed_sections()),
+            ListedIndicator::discovered("Generation rate", GenerationRate::listed_sections()),
+            ListedIndicator::discovered("Busy slots", SlotOccupancy::listed_sections()),
+            ListedIndicator::discovered("Context fill", ContextFill::listed_sections()),
+        ]
+    }
 
     fn group_state(&self) -> &GroupState {
         &self.state

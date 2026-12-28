@@ -59,6 +59,7 @@
           ../zones/clippy.toml
           ../.clippy.toml
           ../deny.toml
+          ../docs/guide
         ];
       };
 
@@ -145,21 +146,24 @@
                 lib.fileset.unions [
                   ../sottomano
                   ../tooling/xtask
+                  ../tooling/guide-docs
                   ../tooling/widget-scenes/tests
                 ]
               ))
               ../sottomano/Cargo.toml
               ../tooling/xtask/Cargo.toml
+              ../tooling/guide-docs/Cargo.toml
             ];
           };
         in
         pkgs.runCommand "sottomano-showcase-source" { } ''
           cp -r ${showcaseCrateSources} $out
           chmod -R u+w $out
-          mkdir -p $out/sottomano/src $out/tooling/xtask/src
+          mkdir -p $out/sottomano/src $out/tooling/xtask/src $out/tooling/guide-docs/src
           touch $out/sottomano/src/main.rs \
             $out/sottomano/src/secret_memory_holders_main.rs \
-            $out/tooling/xtask/src/main.rs
+            $out/tooling/xtask/src/main.rs \
+            $out/tooling/guide-docs/src/main.rs
         '';
 
       showcaseArgs = commonArgs // {

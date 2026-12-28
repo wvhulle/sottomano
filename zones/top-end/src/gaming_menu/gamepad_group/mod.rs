@@ -21,7 +21,7 @@ mod connected_controller;
 mod controller_battery;
 mod controller_discovery_failure;
 mod controller_discovery_group;
-mod controller_group;
+pub(crate) mod controller_group;
 mod controller_link;
 mod controller_marking_labels;
 mod gamepad_steer_feeds;

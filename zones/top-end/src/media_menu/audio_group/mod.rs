@@ -1,13 +1,13 @@
 use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    GroupNode, KeyedGroupMessage, toasting_indicator,
+    GroupNode, ListedIndicator, toasting_indicator,
 };
-use sottomano_surfaces::menu_handles::menu_group_keys::MediaGroupKey;
 
-use crate::media_menu::{MediaInput, MediaMenu, menu_routing::MediaMenuMessage};
+use crate::media_menu::{MediaInput, MediaMenu, audio_group::audio_device::AudioDevice};
 mod audio_connection;
 mod audio_device;
 mod audio_device_listing;
+mod audio_messages;
 mod channel_level_control;
 mod channel_volume;
 mod pipewire_volume_writes;
@@ -26,7 +26,7 @@ use sottomano_panel_nodes::group_indicators::{
     node_tree::{
         CardOffer, ChildEvent, DrawPlacement, GestureResponse, GroupHeadline, GroupState,
         HeadlineValue, IndicatorNode, KeyedChildEvent, MissingCause, NodeAction, NodeGestures,
-        NodeOpening, NodeStateMessage, NodeValue, Presence, PressStates,
+        NodeOpening, NodeValue, Presence, PressStates,
         panel_node::PanelNode,
         press_states::{PressNode, PressOffer},
     },
@@ -47,11 +47,12 @@ use sottomano_surfaces::{
     shell_theme::engaged_looks::status_glyph,
 };
 use sottomano_system_readings::media_playback_audio::pipewire_audio::{
-    AppliedChange, AudioGraphSource, AudioNodeName, ChannelLevels, DefaultChannel, DeviceFlow,
-    Peaks, UnchosenDefaults,
+    AppliedChange, AudioGraphSource, ChannelLevels, DefaultChannel, DeviceFlow, Peaks,
+    UnchosenDefaults,
 };
 use sottomano_toml_config::Config;
 
+pub use self::audio_messages::{AudioIndicatorMessage, AudioMessage};
 use self::{
     audio_connection::{AudioConnection, unchosen_defaults},
     channel_level_control::ChannelSliders,
@@ -74,28 +75,6 @@ pub struct AudioInput<'parent> {
     pub group_state: &'parent GroupState,
 }
 
-#[derive(Debug, Clone)]
-pub enum AudioIndicatorMessage {
-    VolumeControlled {
-        kind: ControlKind,
-        control: ControlMessage,
-    },
-    MakeDefault {
-        flow: DeviceFlow,
-        node_name: AudioNodeName,
-    },
-}
-
-#[derive(Debug, Clone)]
-pub enum AudioMessage {
-    VolumeControlled {
-        kind: ControlKind,
-        control: ControlMessage,
-    },
-    Indicator(KeyedChildEvent<AudioIndicatorKey, AudioIndicatorMessage>),
-    State(NodeStateMessage),
-}
-
 fn resolved_levels(channel: &DefaultChannel) -> Option<&ChannelLevels> {
     match channel {
         DefaultChannel::Resolved(levels) => Some(levels),
@@ -114,18 +93,6 @@ fn volume_presence(kind: ControlKind, audio: &AudioReading) -> Presence {
     match resolved_levels(&channel) {
         Some(_) => Presence::Listed,
         None => Presence::Unlisted,
-    }
-}
-
-impl From<KeyedChildEvent<AudioIndicatorKey, AudioIndicatorMessage>> for AudioMessage {
-    fn from(event: KeyedChildEvent<AudioIndicatorKey, AudioIndicatorMessage>) -> Self {
-        AudioMessage::Indicator(event)
-    }
-}
-
-impl From<NodeStateMessage> for AudioMessage {
-    fn from(message: NodeStateMessage) -> Self {
-        AudioMessage::State(message)
     }
 }
 
@@ -246,6 +213,15 @@ impl AudioGroup {
 
 impl GroupNode for AudioGroup {
     type Parent = MediaMenu;
+
+    fn discovered_indicators() -> Vec<ListedIndicator> {
+        vec![
+            ListedIndicator::discovered("Each output device", AudioDevice::listed_sections())
+                .pressed(&AudioDevice::listed_presses(DeviceFlow::Output)),
+            ListedIndicator::discovered("Each input device", AudioDevice::listed_sections())
+                .pressed(&AudioDevice::listed_presses(DeviceFlow::Input)),
+        ]
+    }
 
     fn group_state(&self) -> &GroupState {
         &self.state
@@ -377,22 +353,5 @@ impl GroupNode for AudioGroup {
 
     fn subscription(&self, _input: MediaInput<'_>, _config: &Config) -> Subscription<AudioMessage> {
         Subscription::none()
-    }
-}
-
-impl From<KeyedGroupMessage<MediaGroupKey, AudioMessage>> for MediaMenuMessage {
-    fn from(keyed: KeyedGroupMessage<MediaGroupKey, AudioMessage>) -> Self {
-        MediaMenuMessage::Audio(keyed.message)
-    }
-}
-
-impl TryFrom<MediaMenuMessage> for AudioMessage {
-    type Error = MediaMenuMessage;
-
-    fn try_from(message: MediaMenuMessage) -> Result<Self, MediaMenuMessage> {
-        match message {
-            MediaMenuMessage::Audio(message) => Ok(message),
-            other => Err(other),
-        }
     }
 }

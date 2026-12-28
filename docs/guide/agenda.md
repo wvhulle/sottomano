@@ -4,69 +4,105 @@ Top panel, middle.
 
 ## Clock
 
-The local time is pinned on the panel by default (`panel_menus.agenda.clock.local_time.pin`).
+The local time is pinned on the panel by default (`panel_menus.agenda.clock.local_time.pin`). `calendar.other_time_zones` adds zones.
+
+<!-- indicators:Clock:start -->
 
 | Indicator | Press | Popup |
 |---|---|---|
-| Local time | | offset from UTC |
-| Local date | | calendar |
-| One row per zone in `calendar.other_time_zones` | | time zone |
+| Local time |  | Local time |
+| Local date |  | Local date |
+| Each other time zone |  | Zone time |
+
+<!-- indicators:Clock:end -->
 
 ## Calendar
 
 Events and tasks over CalDAV, configured under `[panel_menus.agenda.caldav]`.
 
+<!-- indicators:Calendar:start -->
+
 | Indicator | Press | Popup |
 |---|---|---|
-| Upcoming events | | agenda and links |
-| Open tasks | | deadlines and other tasks |
+| Upcoming events |  | Upcoming events, Calendar app |
+| Open tasks |  | Open tasks, Tasks app |
+
+<!-- indicators:Calendar:end -->
 
 ## Weather
 
 At the position the Location group reports.
 
+<!-- indicators:Weather:start -->
+
 | Indicator | Press | Popup |
 |---|---|---|
-| Temperature forecast | | today's forecast by hour |
-| Rain | | rain timeline for the coming hours |
-| Wind | | speed, gusts and direction |
-| Pollen, one row per allergen | | level and thresholds |
+| Location |  | Location |
+| Temperature forecast |  | Temperature forecast, Hourly temperature |
+| Rain |  | Precipitation model, Rain, Timeline |
+| Wind |  | Wind |
+| Alder |  | Pollen |
+| Birch |  | Pollen |
+| Grass |  | Pollen |
+| Mugwort |  | Pollen |
+| Olive |  | Pollen |
+| Ragweed |  | Pollen |
+| Pollen |  | Pollen |
+
+<!-- indicators:Weather:end -->
 
 ## Location
 
 Where [situo](https://codeberg.org/wvhulle/situo) places you.
 
+<!-- indicators:Location:start -->
+
 | Indicator | Press | Popup |
 |---|---|---|
-| Place | | position, how it was found, map links |
-| Estimate | | which source decided the fix |
-| Radio | | Wi-Fi scan, held-back access points, serving cells |
-| Updates | | status and schedule |
+| Location |  | Location |
+| Place |  | Location |
+| Estimate |  | Location, Source lookups |
+| Radio |  | Radio observations, Held-back access points, Serving cells |
+| Updates |  | Location |
+
+<!-- indicators:Location:end -->
 
 ## Quiet schedule
 
+<!-- indicators:Quiet schedule:start -->
+
 | Indicator | Press | Popup |
 |---|---|---|
-| Follow schedule | switch: start and end do not disturb on the daily schedule | next change |
-| Quiet from, Quiet until | slider | |
-| Screen off while quiet | slider | |
+| Follow schedule | stop following the daily quiet schedule / start and end do not disturb on the daily schedule |  |
+| Quiet from | scroll: change the value | Value |
+| Quiet until | scroll: change the value | Value |
+| Screen off while quiet | scroll: change the value | Value |
+
+<!-- indicators:Quiet schedule:end -->
 
 ## Notifications
 
+<!-- indicators:Notifications:start -->
+
 | Indicator | Press | Popup |
 |---|---|---|
-| Pending notifications | | counts |
-| Do not disturb | switch: start or end do not disturb now | |
-| Notification sound | switch: play a sound with each notification | |
+| Pending notifications |  | Counts |
+| Do not disturb | end do not disturb now / start do not disturb now | Next change |
+| Notification sound | show notifications silently / play a sound with each notification |  |
+
+<!-- indicators:Notifications:end -->
 
 ## Focus session
 
 Thresholds are under `[panel_menus.agenda.focus_session]`.
 
+<!-- indicators:Focus session:start -->
+
 | Indicator | Press | Popup |
 |---|---|---|
-| Current focus | | session, alerts, window and projects |
-| Timeline | | last 24 hours and settings |
-| Context switches | | window switches and alerts |
-| Daily focus budget | | screen, applications and projects |
+| Current focus |  | Current session, Session alerts |
+| Timeline |  | Last 24 hours, Settings |
+| Daily focus budget |  | Screen, Applications, Projects |
+| Context switches |  | Window switches |
 
+<!-- indicators:Focus session:end -->

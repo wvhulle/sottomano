@@ -24,7 +24,7 @@ use super::{MediaInput, MediaMenu, menu_routing::MediaMenuMessage};
 
 mod lyrics;
 mod player_commands;
-mod player_group;
+pub(crate) mod player_group;
 mod player_node;
 mod player_readings;
 mod player_updates;

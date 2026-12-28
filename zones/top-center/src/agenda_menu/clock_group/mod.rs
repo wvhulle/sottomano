@@ -10,7 +10,8 @@ use corredo::theming::text_color;
 use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::node_tree::{
     CardOffer, DrawPlacement, GroupHeadline, GroupNode, GroupState, IndicatorNode, KeyedChildEvent,
-    KeyedGroupMessage, NodeAction, NodeGestures, NodeStateMessage, panel_node::PanelNode,
+    KeyedGroupMessage, ListedIndicator, NodeAction, NodeGestures, NodeStateMessage,
+    panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -146,6 +147,13 @@ impl ClockGroup {
 
 impl GroupNode for ClockGroup {
     type Parent = AgendaMenu;
+
+    fn discovered_indicators() -> Vec<ListedIndicator> {
+        vec![ListedIndicator::discovered(
+            "Each other time zone",
+            ZoneClock::listed_sections(),
+        )]
+    }
 
     fn group_state(&self) -> &GroupState {
         &self.state

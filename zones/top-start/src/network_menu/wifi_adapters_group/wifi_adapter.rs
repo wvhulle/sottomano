@@ -148,6 +148,40 @@ impl Display for WifiAdapterGroup {
 }
 
 impl WifiAdapterGroup {
+    pub(crate) fn listed_indicators()
+    -> BTreeMap<WifiAdapterIndicatorKey, Box<dyn IndicatorNode<WifiAdapterGroup>>> {
+        let indicators: [(
+            WifiAdapterIndicatorKey,
+            Box<dyn IndicatorNode<WifiAdapterGroup>>,
+        ); 6] = [
+            (
+                WifiAdapterIndicatorKey::Signal,
+                Box::new(AdapterSignal::default()),
+            ),
+            (
+                WifiAdapterIndicatorKey::Connection,
+                Box::new(AdapterConnection::default()),
+            ),
+            (
+                WifiAdapterIndicatorKey::Ipv4Address,
+                Box::new(AdapterAddress::from(AddressFamily::Ipv4)),
+            ),
+            (
+                WifiAdapterIndicatorKey::Ipv6Address,
+                Box::new(AdapterAddress::from(AddressFamily::Ipv6)),
+            ),
+            (
+                WifiAdapterIndicatorKey::Dns,
+                Box::new(AdapterDns::default()),
+            ),
+            (
+                WifiAdapterIndicatorKey::AllRadios,
+                Box::new(AllWifiRadios::default()),
+            ),
+        ];
+        BTreeMap::from(indicators)
+    }
+
     #[must_use]
     pub fn new(
         name: NodeName,
@@ -164,38 +198,7 @@ impl WifiAdapterGroup {
             adapter,
             radio_power,
             details: LatestSourceValue::default(),
-            indicators: {
-                let indicators: [(
-                    WifiAdapterIndicatorKey,
-                    Box<dyn IndicatorNode<WifiAdapterGroup>>,
-                ); 6] = [
-                    (
-                        WifiAdapterIndicatorKey::Signal,
-                        Box::new(AdapterSignal::default()),
-                    ),
-                    (
-                        WifiAdapterIndicatorKey::Connection,
-                        Box::new(AdapterConnection::default()),
-                    ),
-                    (
-                        WifiAdapterIndicatorKey::Ipv4Address,
-                        Box::new(AdapterAddress::from(AddressFamily::Ipv4)),
-                    ),
-                    (
-                        WifiAdapterIndicatorKey::Ipv6Address,
-                        Box::new(AdapterAddress::from(AddressFamily::Ipv6)),
-                    ),
-                    (
-                        WifiAdapterIndicatorKey::Dns,
-                        Box::new(AdapterDns::default()),
-                    ),
-                    (
-                        WifiAdapterIndicatorKey::AllRadios,
-                        Box::new(AllWifiRadios::default()),
-                    ),
-                ];
-                BTreeMap::from(indicators)
-            },
+            indicators: Self::listed_indicators(),
             state,
             system_bus: system_bus.clone(),
         }

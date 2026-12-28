@@ -36,7 +36,7 @@ pub use self::{
 };
 use super::{HomeInput, HomeMenu, menu_routing::HomeMenuMessage};
 
-mod area_group;
+pub(crate) mod area_group;
 mod entity_glyphs;
 mod entity_level_slider;
 mod entity_presses;

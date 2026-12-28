@@ -5,8 +5,8 @@ use sottomano_surfaces::background_runtime::clock::Clock;
 use sottomano_toml_config::Config;
 
 use super::{
-    CardOffer, DrawPlacement, GroupHeadline, GroupState, IndicatorNode, KeyedChildEvent, Liveness,
-    NodeAction, NodeStateMessage, Presence, panel_node::PanelNode,
+    CardOffer, DrawPlacement, GroupHeadline, GroupState, IndicatorNode, KeyedChildEvent,
+    ListedIndicator, Liveness, NodeAction, NodeStateMessage, Presence, panel_node::PanelNode,
 };
 
 #[derive(Debug, Clone)]
@@ -29,6 +29,11 @@ pub trait GroupNode:
     type Parent: PanelNode;
 
     fn group_state(&self) -> &GroupState;
+
+    #[must_use]
+    fn discovered_indicators() -> Vec<ListedIndicator> {
+        Vec::new()
+    }
 
     fn presence(&self, _input: <Self::Parent as PanelNode>::ChildInput<'_>) -> Presence {
         Presence::Listed

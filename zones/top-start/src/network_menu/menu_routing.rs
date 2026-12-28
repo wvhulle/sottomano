@@ -1,11 +1,12 @@
 use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    Liveness, MenuNode, NodeAction, NodeStateMessage, change_groups, panel_node::PanelNode,
-    renew_groups,
+    GroupNode, ListedGroup, Liveness, MenuNode, NodeAction, NodeStateMessage, change_groups,
+    panel_node::PanelNode, renew_groups,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
     hover_cards::latest_source_value::LatestSourceValue,
+    indicator_group_key::IndicatorGroupFamily,
     menu_handles::menu_group_keys::NetworkGroupKey,
 };
 use sottomano_system_readings::{
@@ -32,7 +33,15 @@ use super::{
     reachability_group::ReachabilityMessage, tailnet_group::TailnetMessage,
     vpn_tunnels_group::VpnTunnelsMessage, wifi_adapters_group::WifiAdapterMessage,
 };
-use crate::TopStartZone;
+use crate::{
+    TopStartZone,
+    network_menu::{
+        bluetooth_adapters_group::bluetooth_adapter::BluetoothAdapterGroup,
+        ethernet_ports_group::ethernet_port::EthernetPortGroup,
+        mobile_modems_group::mobile_modem::MobileModemGroup,
+        wifi_adapters_group::wifi_adapter::WifiAdapterGroup,
+    },
+};
 
 #[derive(Debug, Clone)]
 pub enum NetworkMenuMessage {
@@ -78,6 +87,31 @@ impl NetworkMenu {
 
 impl MenuNode for NetworkMenu {
     type Zone = TopStartZone;
+
+    fn discovered_groups() -> Vec<ListedGroup> {
+        vec![
+            ListedGroup::unfed::<WifiAdapterGroup>(
+                IndicatorGroupFamily::WifiAdapters,
+                &WifiAdapterGroup::listed_indicators(),
+            )
+            .with_discovered(WifiAdapterGroup::discovered_indicators()),
+            ListedGroup::unfed::<MobileModemGroup>(
+                IndicatorGroupFamily::MobileModems,
+                &MobileModemGroup::listed_indicators(),
+            )
+            .with_discovered(MobileModemGroup::discovered_indicators()),
+            ListedGroup::unfed::<EthernetPortGroup>(
+                IndicatorGroupFamily::EthernetPorts,
+                &EthernetPortGroup::listed_indicators(),
+            )
+            .with_discovered(EthernetPortGroup::discovered_indicators()),
+            ListedGroup::unfed::<BluetoothAdapterGroup>(
+                IndicatorGroupFamily::BluetoothAdapters,
+                &BluetoothAdapterGroup::listed_indicators(),
+            )
+            .with_discovered(BluetoothAdapterGroup::discovered_indicators()),
+        ]
+    }
 
     fn child_input<'node>(
         &'node self,

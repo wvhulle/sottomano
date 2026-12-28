@@ -6,66 +6,107 @@ Top panel, left.
 
 One group per adapter.
 
+<!-- indicators:Wi-Fi:start -->
+
 | Indicator | Press | Popup |
 |---|---|---|
-| All Wi-Fi radios | switch: turn every Wi-Fi radio on or off | radio power |
-| Connection | switch: connect or disconnect | adapter |
-| Signal | | link and addresses |
-| IPv4, IPv6, DNS | | |
+| Signal |  | Link, Wi-Fi details, Hardware |
+| Connection | disconnect this Wi-Fi adapter / connect this Wi-Fi adapter | Adapter, Wi-Fi details |
+| IPv4 |  | Wi-Fi details, Router latency |
+| IPv6 |  | Wi-Fi details, Router latency |
+| DNS |  | Wi-Fi details |
+| All Wi-Fi radios | turn all Wi-Fi radios off / turn all Wi-Fi radios on | Radio power |
+
+<!-- indicators:Wi-Fi:end -->
 
 ## Mobile modem
 
 One group per modem.
 
+<!-- indicators:Mobile modem:start -->
+
 | Indicator | Press | Popup |
 |---|---|---|
-| All mobile radios | switch: turn every modem radio on or off | |
-| Connection | switch: connect or disconnect | status |
-| Signal | | network |
-| Mobile data | | transfer totals |
+| Signal |  | Network, Hardware |
+| Connection | disconnect this modem / connect this modem | Status |
+| IPv4 |  | Address |
+| IPv6 |  | Address |
+| Mobile data |  | Transferred |
+| All mobile radios | turn all mobile radios off / turn all mobile radios on | Status |
+
+<!-- indicators:Mobile modem:end -->
 
 ## Ethernet
 
 One group per port.
 
+<!-- indicators:Ethernet:start -->
+
 | Indicator | Press | Popup |
 |---|---|---|
-| Connection | switch: connect or disconnect | port and profile |
-| Link | | port and address |
-| IPv4, IPv6, DNS | | |
+| Link |  | Port, Ethernet details, Hardware |
+| Connection | disconnect this Ethernet port / connect this Ethernet port | Port, Ethernet details |
+| IPv4 |  | Ethernet details, Router latency |
+| IPv6 |  | Ethernet details, Router latency |
+| DNS |  | Ethernet details |
+
+<!-- indicators:Ethernet:end -->
 
 ## Bluetooth
 
 One group per adapter.
 
+<!-- indicators:Bluetooth:start -->
+
 | Indicator | Press | Popup |
 |---|---|---|
-| Bluetooth power | switch: turn the adapter on or off | status |
-| One row per connected device | disconnect the device | device, link and battery |
+| Bluetooth adapter |  | Adapter, Kernel messages |
+| Bluetooth power | turn this Bluetooth adapter off / turn this Bluetooth adapter on | Status |
+| Each connected device | disconnect this device | Device, Input reports, last 2 s, Link, Kernel messages, Battery |
+
+<!-- indicators:Bluetooth:end -->
 
 ## Reachability
 
+<!-- indicators:Reachability:start -->
+
 | Indicator | Press | Popup |
 |---|---|---|
-| Connectivity | | status |
-| Internet latency | | ping and router latency |
-| Network throughput | | rates and metered use |
+| Connectivity |  | Connectivity |
+| Download |  | Network throughput, Metered connection |
+| Upload |  | Network throughput, Metered connection |
+| Internet latency |  | Internet latency |
+
+<!-- indicators:Reachability:end -->
 
 ## Tailscale
 
+The policy file is listed once `secrets.tailscale_api_token` is set.
+
+<!-- indicators:Tailscale:start -->
+
 | Indicator | Press | Popup |
 |---|---|---|
-| Tailnet connection | switch: turn Tailscale on or off | status and peers |
-| This machine | | identity and capabilities |
-| Reachable from | | machines allowed to reach or route through this one |
-| Exit via a node | switch: route through that exit node | status |
-| LAN while exiting | switch: keep the LAN reachable | |
-| Offer as exit node | switch: offer this machine as an exit node | |
-| Policy file | | SSH and administration rules |
+| Tailnet connection | turn Tailscale off / turn Tailscale on; right-click: open the Tailscale admin console | Tailnet connection, Online peers |
+| This machine |  | Tailnet connection, Capabilities |
+| Reachable from |  | This machine, Services hosted here, Subnet routes, Exit node used by |
+| Offer as exit node | stop offering this machine as an exit node / offer this machine as an exit node | Tailnet connection |
+| LAN while exiting | cut local network access through exit nodes / keep local network access through exit nodes | Tailscale exit nodes |
+| Tailscale exit nodes |  | Tailscale exit nodes |
+| Each exit node | stop using the exit node / use the exit node | Tailscale exit nodes |
+| Policy file |  | Tailscale policy file, Grants, ACLs, SSH rules |
+
+<!-- indicators:Tailscale:end -->
 
 ## VPN
 
+WireGuard tunnels and the connections of NetworkManager's VPN plugins, such as OpenVPN and OpenConnect.
+
+<!-- indicators:VPN:start -->
+
 | Indicator | Press | Popup |
 |---|---|---|
-| One row per WireGuard tunnel | switch: connect or disconnect | peers, handshakes and traffic |
-| One row per NetworkManager VPN plugin connection (OpenVPN, OpenConnect, …) | switch: connect or disconnect | connection and banner |
+| Each WireGuard tunnel | disconnect the tunnel / connect the tunnel | WireGuard tunnel list, Tunnel address, Clients |
+| Each VPN connection | disconnect the VPN / connect the VPN | NetworkManager VPNs |
+
+<!-- indicators:VPN:end -->

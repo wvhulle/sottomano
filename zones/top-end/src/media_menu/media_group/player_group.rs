@@ -128,14 +128,8 @@ fn unpinnable<Node: IndicatorNode<PlayerGroup> + 'static>(
 }
 
 impl PlayerGroup {
-    #[must_use]
-    pub fn new(
-        bus: String,
-        group_key: IndicatorGroupKey,
-        session_bus: BusLink<SessionBus>,
-        system_bus: BusLink<SystemBus>,
-    ) -> Self {
-        let state = GroupState::from(group_key);
+    pub(crate) fn listed_indicators()
+    -> BTreeMap<PlayerIndicatorKey, Box<dyn IndicatorNode<PlayerGroup>>> {
         let transports = [
             TransportKind::Shuffle,
             TransportKind::Previous,
@@ -167,7 +161,17 @@ impl PlayerGroup {
             (PlayerIndicatorKey::Stop, Box::new(StopButton::default())),
             (PlayerIndicatorKey::Quit, unpinnable(QuitButton::default())),
         ];
-        let indicators = transports.into_iter().chain(session_indicators).collect();
+        transports.into_iter().chain(session_indicators).collect()
+    }
+
+    #[must_use]
+    pub fn new(
+        bus: String,
+        group_key: IndicatorGroupKey,
+        session_bus: BusLink<SessionBus>,
+        system_bus: BusLink<SystemBus>,
+    ) -> Self {
+        let state = GroupState::from(group_key);
         Self {
             session_bus,
             system_bus,
@@ -178,7 +182,7 @@ impl PlayerGroup {
                 seek_bar: SeekBar::default(),
                 quit_button: ConfirmButton::new(ConfirmPolicy::ConfirmFirst),
             },
-            indicators,
+            indicators: Self::listed_indicators(),
             press_states: PressStates {
                 current: |_group, input| match seek_offer(input.media) {
                     CommandOffer::Offered => PressOffer::Offered(()),

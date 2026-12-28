@@ -10,7 +10,7 @@ use sottomano_panel_nodes::group_indicators::{
     indicator_drawing::superscripted,
     node_tree::{
         CardOffer, DrawPlacement, GroupHeadline, GroupNode, GroupState, IndicatorNode,
-        KeyedChildEvent, Liveness, NodeAction, NodeGestures, NodeStateMessage,
+        KeyedChildEvent, ListedIndicator, Liveness, NodeAction, NodeGestures, NodeStateMessage,
         panel_node::PanelNode, toasting_indicator,
     },
 };
@@ -209,6 +209,13 @@ impl DiskDriveCard {
 
 impl GroupNode for DiskDriveCard {
     type Parent = StorageMenu;
+
+    fn discovered_indicators() -> Vec<ListedIndicator> {
+        vec![ListedIndicator::discovered(
+            "Each bcachefs member",
+            BcachefsMember::listed_sections(),
+        )]
+    }
 
     fn group_state(&self) -> &GroupState {
         &self.state

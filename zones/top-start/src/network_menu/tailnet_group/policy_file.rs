@@ -139,47 +139,48 @@ pub enum PolicyFileSection {
 }
 
 impl PolicyFile {
+    pub(crate) fn listed_sections() -> BTreeMap<PolicyFileSection, SectionNode<PolicyFile>> {
+        BTreeMap::from([
+            (
+                PolicyFileSection::Administration,
+                SectionNode::<PolicyFile>::listed(
+                    TailscalePolicyFileSource::NAME,
+                    |node, _input, _config, _clock| {
+                        node.policy.section(tailscale_policy_file_section)
+                    },
+                ),
+            ),
+            (
+                PolicyFileSection::Grants,
+                SectionNode::<PolicyFile>::listed("Grants", |node, _input, _config, _clock| {
+                    node.policy
+                        .section(|policy| policy_rule_section(&policy.grant_rules))
+                }),
+            ),
+            (
+                PolicyFileSection::Acls,
+                SectionNode::<PolicyFile>::listed("ACLs", |node, _input, _config, _clock| {
+                    node.policy
+                        .section(|policy| policy_rule_section(&policy.acl_rules))
+                }),
+            ),
+            (
+                PolicyFileSection::SshRules,
+                SectionNode::<PolicyFile>::listed("SSH rules", |node, _input, _config, _clock| {
+                    node.policy
+                        .section(|policy| policy_ssh_section(&policy.ssh_rules))
+                }),
+            ),
+        ])
+    }
+
     #[must_use]
     pub fn new(token_path: PathBuf) -> Self {
         Self {
             state: ChildState::default(),
             token_path,
             policy: LatestSourceValue::default(),
-            sections: BTreeMap::from([
-                (
-                    PolicyFileSection::Administration,
-                    SectionNode::<PolicyFile>::listed(
-                        TailscalePolicyFileSource::NAME,
-                        |node, _input, _config, _clock| {
-                            node.policy.section(tailscale_policy_file_section)
-                        },
-                    ),
-                ),
-                (
-                    PolicyFileSection::Grants,
-                    SectionNode::<PolicyFile>::listed("Grants", |node, _input, _config, _clock| {
-                        node.policy
-                            .section(|policy| policy_rule_section(&policy.grant_rules))
-                    }),
-                ),
-                (
-                    PolicyFileSection::Acls,
-                    SectionNode::<PolicyFile>::listed("ACLs", |node, _input, _config, _clock| {
-                        node.policy
-                            .section(|policy| policy_rule_section(&policy.acl_rules))
-                    }),
-                ),
-                (
-                    PolicyFileSection::SshRules,
-                    SectionNode::<PolicyFile>::listed(
-                        "SSH rules",
-                        |node, _input, _config, _clock| {
-                            node.policy
-                                .section(|policy| policy_ssh_section(&policy.ssh_rules))
-                        },
-                    ),
-                ),
-            ]),
+            sections: Self::listed_sections(),
         }
     }
 }

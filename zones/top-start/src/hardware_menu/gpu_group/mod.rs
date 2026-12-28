@@ -19,7 +19,7 @@ pub use self::gpu_card::{GpuCard, GpuCardMessage};
 use self::gpu_device_access::{GpuDevice, GpuDeviceAccess};
 use super::{HardwareInput, HardwareMenu, menu_routing::HardwareMenuMessage};
 
-mod gpu_card;
+pub(crate) mod gpu_card;
 mod gpu_clock_speed;
 mod gpu_device_access;
 mod gpu_load;

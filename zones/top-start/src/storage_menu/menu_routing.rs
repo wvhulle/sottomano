@@ -1,12 +1,14 @@
-use std::path::PathBuf;
+use std::{collections::BTreeMap, path::PathBuf};
 
 use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    MenuNode, NodeAction, NodeStateMessage, change_groups, panel_node::PanelNode, renew_groups,
+    GroupNode, ListedGroup, MenuNode, NodeAction, NodeStateMessage, change_groups,
+    panel_node::PanelNode, renew_groups,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
     hover_cards::latest_source_value::LatestSourceValue,
+    indicator_group_key::IndicatorGroupFamily,
     menu_handles::menu_group_keys::StorageGroupKey,
     notification_toasts::membership_changes::MemberBaseline,
 };
@@ -25,7 +27,14 @@ use super::{
     physical_drive_group::DiskDriveMessage, storage_space_group::FilesystemMessage,
     undiscovered_storage_group::UndiscoveredStorageMessage,
 };
-use crate::TopStartZone;
+use crate::{
+    TopStartZone,
+    storage_menu::{
+        mtp_device_group::portable_device_card::PortableDeviceCard,
+        physical_drive_group::disk_drive_card::{DiskDriveCard, drive_indicators},
+        storage_space_group::mounted_filesystem_group::{FilesystemCard, filesystem_indicators},
+    },
+};
 
 #[derive(Debug, Clone)]
 pub enum StorageMenuMessage {
@@ -44,6 +53,26 @@ pub enum StorageMenuMessage {
 
 impl MenuNode for StorageMenu {
     type Zone = TopStartZone;
+
+    fn discovered_groups() -> Vec<ListedGroup> {
+        vec![
+            ListedGroup::unfed::<FilesystemCard>(
+                IndicatorGroupFamily::StorageSpace,
+                &filesystem_indicators(),
+            )
+            .with_discovered(FilesystemCard::discovered_indicators()),
+            ListedGroup::unfed::<DiskDriveCard>(
+                IndicatorGroupFamily::PhysicalDrive,
+                &drive_indicators(),
+            )
+            .with_discovered(DiskDriveCard::discovered_indicators()),
+            ListedGroup::unfed::<PortableDeviceCard>(
+                IndicatorGroupFamily::PortableDevice,
+                &BTreeMap::new(),
+            )
+            .with_discovered(PortableDeviceCard::discovered_indicators()),
+        ]
+    }
 
     fn child_input<'node>(
         &'node self,

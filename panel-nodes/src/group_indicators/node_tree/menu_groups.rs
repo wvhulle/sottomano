@@ -6,15 +6,21 @@ use std::{
 
 use corredo::popovers::MenuRowLayout;
 use iced::{Element, Subscription};
-use sottomano_surfaces::{background_runtime::clock::Clock, menu_handles::node_key::NodeKey};
+use sottomano_surfaces::{
+    background_runtime::clock::Clock, indicator_group_key::IndicatorGroupInstance,
+    menu_handles::node_key::NodeKey,
+};
 use sottomano_toml_config::Config;
 
 use super::{
-    CardOffer, CascadeGroup, DrawPlacement, GroupNode, KeyedGroupMessage, Liveness, NodeAction,
-    NodeStateMessage, NodeTarget, Presence, RestoredStates, panel_node::PanelNode,
+    CardOffer, CascadeGroup, DrawPlacement, GroupNode, KeyedGroupMessage, ListedGroup,
+    ListedIndicator, Liveness, NodeAction, NodeStateMessage, NodeTarget, Presence, RestoredStates,
+    panel_node::PanelNode,
 };
 
 pub trait MenuGroup<Menu: PanelNode>: Display {
+    fn listed(&self) -> ListedGroup;
+
     fn presence(&self, input: Menu::ChildInput<'_>) -> Presence;
 
     fn view<'node>(
@@ -99,6 +105,24 @@ where
     Group: GroupNode<Parent = Menu>,
     Group::Message: TryFrom<Menu::Message>,
 {
+    fn listed(&self) -> ListedGroup {
+        let group_key = &self.group_state().key;
+        ListedGroup {
+            family: group_key.family,
+            title: match group_key.instance {
+                IndicatorGroupInstance::Sole => group_key.family.title().to_owned(),
+                IndicatorGroupInstance::Durable(_) | IndicatorGroupInstance::Session { .. } => {
+                    self.to_string()
+                }
+            },
+            indicators: self
+                .child_keys()
+                .map(|key| ListedIndicator::from(&self[key]))
+                .chain(Group::discovered_indicators())
+                .collect(),
+        }
+    }
+
     fn presence(&self, input: Menu::ChildInput<'_>) -> Presence {
         GroupNode::presence(self, input)
     }

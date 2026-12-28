@@ -31,6 +31,7 @@ members = [
   "tooling/widget-scenes",
   "tooling/tour-recordings",
   "tooling/xtask",
+  "tooling/guide-docs",
 ]
 resolver = "3"
 

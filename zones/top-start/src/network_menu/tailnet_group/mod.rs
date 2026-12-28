@@ -9,8 +9,8 @@ use corredo::theming::text_color;
 use iced::{Subscription, Task};
 use sottomano_panel_nodes::group_indicators::node_tree::{
     BusLink, ChildEvent, DrawPlacement, GroupHeadline, GroupNode, GroupState, HeadlineValue,
-    IndicatorNode, KeyedChildEvent, KeyedGroupMessage, Liveness, NodeAction, NodeGestures,
-    NodeStateMessage, NodeValue, Presence, panel_node::PanelNode,
+    IndicatorNode, KeyedChildEvent, KeyedGroupMessage, ListedIndicator, Liveness, NodeAction,
+    NodeGestures, NodeStateMessage, NodeValue, Presence, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{
@@ -224,6 +224,14 @@ impl TailnetGroup {
 
 impl GroupNode for TailnetGroup {
     type Parent = NetworkMenu;
+
+    fn discovered_indicators() -> Vec<ListedIndicator> {
+        vec![
+            ListedIndicator::discovered("Each exit node", ExitNodeChoice::listed_sections())
+                .pressed(&ExitNodeChoice::listed_presses()),
+            ListedIndicator::discovered("Policy file", PolicyFile::listed_sections()),
+        ]
+    }
 
     fn group_state(&self) -> &GroupState {
         &self.state

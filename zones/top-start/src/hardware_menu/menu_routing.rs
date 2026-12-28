@@ -1,11 +1,12 @@
 use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    KeyedGroupMessage, Liveness, MenuNode, NodeAction, NodeStateMessage, change_groups,
-    panel_node::PanelNode,
+    GroupNode, KeyedGroupMessage, ListedGroup, Liveness, MenuNode, NodeAction, NodeStateMessage,
+    change_groups, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
     hover_cards::latest_source_value::LatestSourceValue,
+    indicator_group_key::IndicatorGroupFamily,
     menu_handles::menu_group_keys::HardwareGroupKey,
 };
 use sottomano_system_readings::{
@@ -20,7 +21,10 @@ use super::{
     HardwareInput, HardwareMenu, compute_group::ComputeMessage, gpu_group::GpuMessage,
     memory_board_group::MemoryBoardMessage, power_group::PowerMessage,
 };
-use crate::TopStartZone;
+use crate::{
+    TopStartZone,
+    hardware_menu::gpu_group::gpu_card::{GpuCard, gpu_indicators},
+};
 
 #[derive(Debug, Clone)]
 pub enum HardwareMenuMessage {
@@ -85,6 +89,13 @@ impl TryFrom<HardwareMenuMessage> for PowerMessage {
 
 impl MenuNode for HardwareMenu {
     type Zone = TopStartZone;
+
+    fn discovered_groups() -> Vec<ListedGroup> {
+        vec![
+            ListedGroup::unfed::<GpuCard>(IndicatorGroupFamily::Gpu, &gpu_indicators())
+                .with_discovered(GpuCard::discovered_indicators()),
+        ]
+    }
 
     fn child_input<'node>(
         &'node self,

@@ -13,7 +13,7 @@ use super::{
 
 mod filesystem_properties;
 mod filesystem_usage;
-mod mounted_filesystem_group;
+pub(crate) mod mounted_filesystem_group;
 mod snapshot_deletion;
 mod subvolume_usage;
 

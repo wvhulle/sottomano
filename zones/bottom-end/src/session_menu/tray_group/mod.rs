@@ -12,8 +12,8 @@ use sottomano_panel_nodes::{
         indicator_controls::IndicatorPinning,
         node_tree::{
             ChildEvent, DrawPlacement, GroupHeadline, GroupNode, GroupState, HeadlineValue,
-            IndicatorNode, KeyedChildEvent, KeyedGroupMessage, NodeAction, NodeGestures,
-            NodeStateMessage, panel_node::PanelNode, replace_indicators,
+            IndicatorNode, KeyedChildEvent, KeyedGroupMessage, ListedIndicator, NodeAction,
+            NodeGestures, NodeStateMessage, panel_node::PanelNode, replace_indicators,
         },
     },
     menu_update::ShellRequest,
@@ -143,6 +143,13 @@ impl TrayGroup {
 
 impl GroupNode for TrayGroup {
     type Parent = SessionMenu;
+
+    fn discovered_indicators() -> Vec<ListedIndicator> {
+        vec![ListedIndicator::discovered(
+            "Each tray item",
+            TrayItemIndicator::listed_sections(),
+        )]
+    }
 
     fn group_state(&self) -> &GroupState {
         &self.state

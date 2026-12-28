@@ -1,5 +1,5 @@
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    GroupNode, KeyedGroupMessage, replace_indicators,
+    GroupNode, KeyedGroupMessage, ListedIndicator, replace_indicators,
 };
 use sottomano_surfaces::menu_handles::menu_group_keys::VirtualizationGroupKey;
 
@@ -208,6 +208,13 @@ impl IncusInstancesGroup {
 
 impl GroupNode for IncusInstancesGroup {
     type Parent = VirtualizationMenu;
+
+    fn discovered_indicators() -> Vec<ListedIndicator> {
+        vec![
+            ListedIndicator::discovered("Each instance", IncusInstanceIndicator::listed_sections())
+                .pressed(&IncusInstanceIndicator::listed_presses()),
+        ]
+    }
 
     fn group_state(&self) -> &GroupState {
         &self.state

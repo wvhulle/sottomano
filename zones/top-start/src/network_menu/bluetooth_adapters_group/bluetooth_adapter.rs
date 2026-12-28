@@ -8,8 +8,8 @@ use corredo::theming::text_color;
 use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::node_tree::{
     BusLink, CardOffer, DrawPlacement, GroupHeadline, GroupNode, GroupState, IndicatorNode,
-    KeyedChildEvent, KeyedGroupMessage, NodeAction, NodeGestures, NodeStateMessage,
-    panel_node::PanelNode,
+    KeyedChildEvent, KeyedGroupMessage, ListedIndicator, NodeAction, NodeGestures,
+    NodeStateMessage, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -131,6 +131,24 @@ impl Display for BluetoothAdapterGroup {
 }
 
 impl BluetoothAdapterGroup {
+    pub(crate) fn listed_indicators()
+    -> BTreeMap<BluetoothAdapterIndicatorKey, Box<dyn IndicatorNode<BluetoothAdapterGroup>>> {
+        let indicators: [(
+            BluetoothAdapterIndicatorKey,
+            Box<dyn IndicatorNode<BluetoothAdapterGroup>>,
+        ); 2] = [
+            (
+                BluetoothAdapterIndicatorKey::AdapterRadio,
+                Box::new(AdapterRadio::default()),
+            ),
+            (
+                BluetoothAdapterIndicatorKey::AdapterPower,
+                Box::new(AdapterPowerControl::default()),
+            ),
+        ];
+        BTreeMap::from(indicators)
+    }
+
     #[must_use]
     pub fn new(
         adapter: BluetoothAdapter,
@@ -144,22 +162,7 @@ impl BluetoothAdapterGroup {
         Self {
             adapter,
             naming,
-            indicators: {
-                let indicators: [(
-                    BluetoothAdapterIndicatorKey,
-                    Box<dyn IndicatorNode<BluetoothAdapterGroup>>,
-                ); 2] = [
-                    (
-                        BluetoothAdapterIndicatorKey::AdapterRadio,
-                        Box::new(AdapterRadio::default()),
-                    ),
-                    (
-                        BluetoothAdapterIndicatorKey::AdapterPower,
-                        Box::new(AdapterPowerControl::default()),
-                    ),
-                ];
-                BTreeMap::from(indicators)
-            },
+            indicators: Self::listed_indicators(),
             state,
             system_bus: system_bus.clone(),
         }
@@ -194,6 +197,16 @@ impl BluetoothAdapterGroup {
 
 impl GroupNode for BluetoothAdapterGroup {
     type Parent = NetworkMenu;
+
+    fn discovered_indicators() -> Vec<ListedIndicator> {
+        vec![
+            ListedIndicator::discovered(
+                "Each connected device",
+                ConnectedPeripheral::listed_sections(),
+            )
+            .pressed(&ConnectedPeripheral::listed_presses()),
+        ]
+    }
 
     fn group_state(&self) -> &GroupState {
         &self.state

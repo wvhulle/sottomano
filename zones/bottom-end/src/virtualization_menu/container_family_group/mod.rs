@@ -1,6 +1,8 @@
 use std::collections::BTreeMap;
 
-use sottomano_panel_nodes::group_indicators::node_tree::{GroupNode, replace_indicators};
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    GroupNode, ListedIndicator, replace_indicators,
+};
 
 use crate::virtualization_menu::VirtualizationMenu;
 mod family_member;
@@ -221,6 +223,13 @@ impl<Family: ContainerFamily> ContainerFamilyGroup<Family> {
 
 impl<Family: ContainerFamily> GroupNode for ContainerFamilyGroup<Family> {
     type Parent = VirtualizationMenu;
+
+    fn discovered_indicators() -> Vec<ListedIndicator> {
+        vec![
+            ListedIndicator::discovered("Each guest", FamilyMember::<Family>::listed_sections())
+                .pressed(&FamilyMember::<Family>::listed_presses()),
+        ]
+    }
 
     fn group_state(&self) -> &GroupState {
         &self.state

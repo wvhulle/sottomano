@@ -1,3 +1,4 @@
+use sottomano_panel_nodes::group_indicators::node_tree::ListedIndicator;
 pub mod app_launcher_indicator;
 
 use std::{
@@ -166,6 +167,13 @@ fn dismissed_menu_for(request: CompositorRequest) -> NodeAction<CategoryGroupMes
 
 impl GroupNode for CategoryGroup {
     type Parent = ApplicationsMenu;
+
+    fn discovered_indicators() -> Vec<ListedIndicator> {
+        vec![
+            ListedIndicator::discovered("Each app", AppLauncher::listed_sections())
+                .pressed(&AppLauncher::listed_presses()),
+        ]
+    }
 
     fn group_state(&self) -> &GroupState {
         &self.state

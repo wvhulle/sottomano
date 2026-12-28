@@ -1,5 +1,7 @@
 use iced::Subscription;
-use sottomano_panel_nodes::group_indicators::node_tree::{GroupNode, KeyedGroupMessage};
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    GroupNode, KeyedGroupMessage, ListedIndicator,
+};
 use sottomano_surfaces::menu_handles::menu_group_keys::MediaGroupKey;
 
 use crate::media_menu::{MediaInput, MediaMenu, menu_routing::MediaMenuMessage};
@@ -164,6 +166,13 @@ impl CaptureGroup {
 
 impl GroupNode for CaptureGroup {
     type Parent = MediaMenu;
+
+    fn discovered_indicators() -> Vec<ListedIndicator> {
+        vec![
+            ListedIndicator::discovered("Each recording app", CapturingApp::listed_sections())
+                .pressed(&CapturingApp::listed_presses()),
+        ]
+    }
 
     fn group_state(&self) -> &GroupState {
         &self.state

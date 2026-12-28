@@ -108,6 +108,40 @@ impl Display for MobileModemGroup {
 }
 
 impl MobileModemGroup {
+    pub(crate) fn listed_indicators()
+    -> BTreeMap<MobileModemIndicatorKey, Box<dyn IndicatorNode<MobileModemGroup>>> {
+        let indicators: [(
+            MobileModemIndicatorKey,
+            Box<dyn IndicatorNode<MobileModemGroup>>,
+        ); 6] = [
+            (
+                MobileModemIndicatorKey::Signal,
+                Box::new(ModemSignal::default()),
+            ),
+            (
+                MobileModemIndicatorKey::Connection,
+                Box::new(ModemConnection::default()),
+            ),
+            (
+                MobileModemIndicatorKey::Ipv4Address,
+                Box::new(ModemAddress::from(AddressFamily::Ipv4)),
+            ),
+            (
+                MobileModemIndicatorKey::Ipv6Address,
+                Box::new(ModemAddress::from(AddressFamily::Ipv6)),
+            ),
+            (
+                MobileModemIndicatorKey::MobileData,
+                Box::new(ModemData::default()),
+            ),
+            (
+                MobileModemIndicatorKey::AllRadios,
+                Box::new(AllMobileRadios::default()),
+            ),
+        ];
+        BTreeMap::from(indicators)
+    }
+
     #[must_use]
     pub fn new(
         name: NodeName,
@@ -123,38 +157,7 @@ impl MobileModemGroup {
             name,
             modem,
             any_radio_power,
-            indicators: {
-                let indicators: [(
-                    MobileModemIndicatorKey,
-                    Box<dyn IndicatorNode<MobileModemGroup>>,
-                ); 6] = [
-                    (
-                        MobileModemIndicatorKey::Signal,
-                        Box::new(ModemSignal::default()),
-                    ),
-                    (
-                        MobileModemIndicatorKey::Connection,
-                        Box::new(ModemConnection::default()),
-                    ),
-                    (
-                        MobileModemIndicatorKey::Ipv4Address,
-                        Box::new(ModemAddress::from(AddressFamily::Ipv4)),
-                    ),
-                    (
-                        MobileModemIndicatorKey::Ipv6Address,
-                        Box::new(ModemAddress::from(AddressFamily::Ipv6)),
-                    ),
-                    (
-                        MobileModemIndicatorKey::MobileData,
-                        Box::new(ModemData::default()),
-                    ),
-                    (
-                        MobileModemIndicatorKey::AllRadios,
-                        Box::new(AllMobileRadios::default()),
-                    ),
-                ];
-                BTreeMap::from(indicators)
-            },
+            indicators: Self::listed_indicators(),
             state,
             system_bus: system_bus.clone(),
         }

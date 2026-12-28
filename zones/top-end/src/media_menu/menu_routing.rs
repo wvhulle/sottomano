@@ -1,6 +1,7 @@
 use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    MenuNode, NodeAction, NodeStateMessage, change_groups, panel_node::PanelNode,
+    GroupNode, ListedGroup, MenuNode, NodeAction, NodeStateMessage, change_groups,
+    panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{
@@ -8,6 +9,7 @@ use sottomano_surfaces::{
         clock::Clock,
     },
     hover_cards::latest_source_value::CommandOutcome,
+    indicator_group_key::IndicatorGroupFamily,
     menu_handles::menu_group_keys::MediaGroupKey,
 };
 use sottomano_system_readings::{
@@ -29,7 +31,7 @@ use super::{
     media_group::PlayerMessage,
     voice_dictation_group::VoiceDictationMessage,
 };
-use crate::{TopEndParentState, TopEndZone};
+use crate::{TopEndParentState, TopEndZone, media_menu::media_group::player_group::PlayerGroup};
 
 #[derive(Debug, Clone)]
 pub enum MediaMenuMessage {
@@ -90,6 +92,16 @@ impl MediaMenu {
 
 impl MenuNode for MediaMenu {
     type Zone = TopEndZone;
+
+    fn discovered_groups() -> Vec<ListedGroup> {
+        vec![
+            ListedGroup::unfed::<PlayerGroup>(
+                IndicatorGroupFamily::Media,
+                &PlayerGroup::listed_indicators(),
+            )
+            .with_discovered(PlayerGroup::discovered_indicators()),
+        ]
+    }
 
     fn child_input<'node>(
         &'node self,

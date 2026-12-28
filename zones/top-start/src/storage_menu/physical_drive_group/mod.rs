@@ -17,7 +17,7 @@ use super::{
 };
 
 mod bcachefs_member;
-mod disk_drive_card;
+pub(crate) mod disk_drive_card;
 mod disk_space;
 mod disk_transfer;
 mod drive_health;

@@ -9,7 +9,7 @@ use corredo::theming::text_color;
 use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::node_tree::{
     CardOffer, DrawPlacement, GroupHeadline, GroupNode, GroupState, IndicatorNode, KeyedChildEvent,
-    Liveness, NodeAction, NodeGestures, panel_node::PanelNode, toasting_indicator,
+    ListedIndicator, Liveness, NodeAction, NodeGestures, panel_node::PanelNode, toasting_indicator,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -34,7 +34,10 @@ use self::{
     memory_growth::MemoryGrowthTrend, memory_usage::MemoryUsage, stall_pressure::StallPressure,
     swap_activity::SwapPaging,
 };
-use crate::hardware_menu::{HardwareInput, HardwareMenu};
+use crate::hardware_menu::{
+    HardwareInput, HardwareMenu,
+    memory_board_group::{memory_slot::MemorySlot, module_temperature::ModuleTemperature},
+};
 
 mod discovered_memory_modules;
 mod memory_growth;
@@ -118,6 +121,16 @@ impl Display for MemoryBoardGroup {
 
 impl GroupNode for MemoryBoardGroup {
     type Parent = HardwareMenu;
+
+    fn discovered_indicators() -> Vec<ListedIndicator> {
+        vec![
+            ListedIndicator::discovered("Each memory slot", MemorySlot::listed_sections()),
+            ListedIndicator::discovered(
+                "Each module temperature sensor",
+                ModuleTemperature::listed_sections(),
+            ),
+        ]
+    }
 
     fn group_state(&self) -> &GroupState {
         &self.state
