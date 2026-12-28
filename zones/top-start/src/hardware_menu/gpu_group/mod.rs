@@ -1,7 +1,5 @@
-use std::collections::BTreeMap;
-
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    KeyedGroupMessage, MenuGroup, NodeAction, NodeStateMessage, RestoredStates,
+    KeyedGroupMessage, MenuGroup, NodeAction, renew_groups, settle_discovered_groups,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -65,69 +63,53 @@ impl HardwareMenu {
         config: &Config,
         clock: Clock,
     ) -> NodeAction<HardwareMenuMessage> {
-        let Some(discovery) = self.gpu_discovery.get() else {
-            return NodeAction::None;
-        };
-        self.groups.retain(|key, _group| match key {
-            HardwareGroupKey::Gpu(bus) => discovery.gpus.iter().any(|gpu| gpu.bus == *bus),
-            HardwareGroupKey::Power | HardwareGroupKey::Compute | HardwareGroupKey::MemoryBoard => {
-                true
-            }
-        });
-        let fresh_cards: BTreeMap<HardwareGroupKey, Box<dyn MenuGroup<HardwareMenu>>> = discovery
-            .gpus
-            .iter()
-            .map(|gpu| (HardwareGroupKey::Gpu(gpu.bus.clone()), gpu))
-            .filter(|(key, _gpu)| !self.groups.contains_key(key))
-            .map(|(key, gpu)| {
-                let card: Box<dyn MenuGroup<HardwareMenu>> = Box::new(GpuCard::new(
-                    IndicatorGroupKey::durable(
-                        IndicatorGroupFamily::Gpu,
-                        gpu.bus.bus_address.clone(),
-                    ),
-                    GpuDevice {
-                        bus: gpu.bus.clone(),
-                        model: gpu.model.clone(),
-                        access: match &gpu.handle {
-                            Ok(handle) => GpuDeviceAccess::Readable {
-                                handle: handle.clone(),
-                                snapshot: LatestSourceValue::default(),
+        let discovered = self
+            .gpu_discovery
+            .get()
+            .into_iter()
+            .flat_map(|discovery| &discovery.gpus)
+            .map(|gpu| {
+                (
+                    HardwareGroupKey::Gpu(gpu.bus.clone()),
+                    move || -> Box<dyn MenuGroup<HardwareMenu>> {
+                        Box::new(GpuCard::new(
+                            IndicatorGroupKey::durable(
+                                IndicatorGroupFamily::Gpu,
+                                gpu.bus.bus_address.clone(),
+                            ),
+                            GpuDevice {
+                                bus: gpu.bus.clone(),
+                                model: gpu.model.clone(),
+                                access: match &gpu.handle {
+                                    Ok(handle) => GpuDeviceAccess::Readable {
+                                        handle: handle.clone(),
+                                        snapshot: LatestSourceValue::default(),
+                                    },
+                                    Err(failure) => GpuDeviceAccess::Unreadable {
+                                        handle_failure: failure.clone(),
+                                    },
+                                },
+                                runtime_power: GpuRuntimePower::Unreported,
                             },
-                            Err(failure) => GpuDeviceAccess::Unreadable {
-                                handle_failure: failure.clone(),
-                            },
-                        },
-                        runtime_power: GpuRuntimePower::Unreported,
+                        ))
                     },
-                ));
-                (key, card)
-            })
-            .collect();
-        let fresh_keys: Vec<HardwareGroupKey> = fresh_cards.keys().cloned().collect();
-        self.groups.extend(fresh_cards);
-        let input = HardwareInput {
-            host_hardware: &self.host_hardware,
-            gpu_discovery: &self.gpu_discovery,
-        };
-        let stored = &self.stored;
-        self.groups
-            .iter_mut()
-            .filter(|(key, _group)| matches!(key, HardwareGroupKey::Gpu(_)))
-            .map(|(key, group)| {
-                let renamed = group.menu_reading_changed(key.clone(), input, config, clock);
-                let restored = match stored {
-                    RestoredStates::Restored(stored) if fresh_keys.contains(key) => group
-                        .state_changed(
-                            key.clone(),
-                            NodeStateMessage::Restore(stored.clone()),
-                            input,
-                            config,
-                            clock,
-                        ),
-                    RestoredStates::Restored(_) | RestoredStates::Unrestored => NodeAction::None,
-                };
-                NodeAction::Batch(vec![renamed, restored])
-            })
-            .collect()
+                )
+            });
+        let fresh_keys = settle_discovered_groups(
+            &mut self.groups,
+            |key| matches!(key, HardwareGroupKey::Gpu(_)),
+            discovered,
+        );
+        renew_groups(
+            &mut self.groups,
+            &fresh_keys,
+            &self.stored,
+            HardwareInput {
+                host_hardware: &self.host_hardware,
+                gpu_discovery: &self.gpu_discovery,
+            },
+            config,
+            clock,
+        )
     }
 }

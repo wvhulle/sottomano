@@ -1,10 +1,8 @@
-use std::collections::BTreeMap;
-
 use maud::html;
 use sottomano_panel_nodes::{
     group_indicators::{
         group_notices::ShellNotice,
-        node_tree::{KeyedGroupMessage, MenuGroup},
+        node_tree::{KeyedGroupMessage, MenuGroup, settle_discovered_groups},
     },
     group_menus::group_menu_state::GroupMenuMessage,
 };
@@ -70,38 +68,22 @@ impl StorageMenu {
         let Some(portable_devices) = self.portable_devices.get() else {
             return Vec::new();
         };
-        self.groups.retain(|key, _group| match key {
-            StorageGroupKey::PortableDevice(instance_key) => portable_devices
-                .devices
-                .iter()
-                .any(|device| device.instance_key == *instance_key),
-            StorageGroupKey::FilesystemDiscovery
-            | StorageGroupKey::Filesystem(_)
-            | StorageGroupKey::DriveDiscovery
-            | StorageGroupKey::Drive(_) => true,
-        });
-        let fresh_cards: BTreeMap<StorageGroupKey, Box<dyn MenuGroup<StorageMenu>>> =
-            portable_devices
-                .devices
-                .iter()
-                .map(|device| {
-                    (
-                        StorageGroupKey::PortableDevice(device.instance_key.clone()),
-                        device,
-                    )
-                })
-                .filter(|(key, _device)| !self.groups.contains_key(key))
-                .map(|(key, device)| {
-                    let card: Box<dyn MenuGroup<StorageMenu>> = Box::new(PortableDeviceCard::new(
+        let discovered = portable_devices.devices.iter().map(|device| {
+            (
+                StorageGroupKey::PortableDevice(device.instance_key.clone()),
+                move || -> Box<dyn MenuGroup<StorageMenu>> {
+                    Box::new(PortableDeviceCard::new(
                         device.clone(),
                         device_group_identity(device),
-                    ));
-                    (key, card)
-                })
-                .collect();
-        let fresh_keys = fresh_cards.keys().cloned().collect();
-        self.groups.extend(fresh_cards);
-        fresh_keys
+                    ))
+                },
+            )
+        });
+        settle_discovered_groups(
+            &mut self.groups,
+            |key| matches!(key, StorageGroupKey::PortableDevice(_)),
+            discovered,
+        )
     }
 
     pub(super) fn portable_membership_notices(

@@ -1,6 +1,6 @@
-use std::collections::BTreeMap;
-
-use sottomano_panel_nodes::group_indicators::node_tree::{KeyedGroupMessage, MenuGroup};
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    KeyedGroupMessage, MenuGroup, settle_discovered_groups,
+};
 use sottomano_surfaces::{
     glyph_icons::phosphor::{Phosphor, Weight},
     indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
@@ -92,29 +92,24 @@ impl StorageMenu {
             return Vec::new();
         };
         let whole_disks = discovery.whole_disks();
-        self.groups.retain(|key, _group| match key {
-            StorageGroupKey::Drive(disk) => whole_disks.contains(disk),
-            StorageGroupKey::FilesystemDiscovery
-            | StorageGroupKey::Filesystem(_)
-            | StorageGroupKey::DriveDiscovery
-            | StorageGroupKey::PortableDevice(_) => true,
+        let discovered = whole_disks.iter().map(|disk| {
+            (
+                StorageGroupKey::Drive(disk.clone()),
+                move || -> Box<dyn MenuGroup<StorageMenu>> {
+                    Box::new(DiskDriveCard::new(
+                        disk.clone(),
+                        disk_group_identity(disk),
+                        disk_group_title(discovery, disk),
+                        occupancy_source(discovery, disk),
+                    ))
+                },
+            )
         });
-        let fresh_cards: BTreeMap<StorageGroupKey, Box<dyn MenuGroup<StorageMenu>>> = whole_disks
-            .iter()
-            .map(|disk| (StorageGroupKey::Drive(disk.clone()), disk))
-            .filter(|(key, _disk)| !self.groups.contains_key(key))
-            .map(|(key, disk)| {
-                let card: Box<dyn MenuGroup<StorageMenu>> = Box::new(DiskDriveCard::new(
-                    disk.clone(),
-                    disk_group_identity(disk),
-                    disk_group_title(discovery, disk),
-                    occupancy_source(discovery, disk),
-                ));
-                (key, card)
-            })
-            .collect();
-        let fresh_keys: Vec<StorageGroupKey> = fresh_cards.keys().cloned().collect();
-        self.groups.extend(fresh_cards);
+        let fresh_keys = settle_discovered_groups(
+            &mut self.groups,
+            |key| matches!(key, StorageGroupKey::Drive(_)),
+            discovered,
+        );
         Self::settle_undiscovered(
             &mut self.groups,
             StorageGroupKey::DriveDiscovery,

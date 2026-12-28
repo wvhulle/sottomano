@@ -5,8 +5,7 @@ use std::{
 };
 
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    BusLink, CardOffer, MenuGroup, NodeAction, NodeStateMessage, RestoredStates,
-    panel_node::PanelNode,
+    BusLink, CardOffer, MenuGroup, RestoredStates, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -133,37 +132,5 @@ impl StorageMenu {
                 vec![key]
             }
         }
-    }
-
-    fn renew_groups(
-        &mut self,
-        fresh_keys: &[StorageGroupKey],
-        config: &Config,
-        clock: Clock,
-    ) -> NodeAction<StorageMenuMessage> {
-        let input = StorageInput {
-            block_discovery: &self.block_discovery,
-            portable_devices: &self.portable_devices,
-        };
-        let stored = &self.stored;
-        Self::change_groups(
-            &mut self.groups,
-            |_key| true,
-            |key, group| {
-                let renewed = group.menu_reading_changed(key.clone(), input, config, clock);
-                let restored = match stored {
-                    RestoredStates::Restored(stored) if fresh_keys.contains(&key) => group
-                        .state_changed(
-                            key,
-                            NodeStateMessage::Restore(stored.clone()),
-                            input,
-                            config,
-                            clock,
-                        ),
-                    RestoredStates::Restored(_) | RestoredStates::Unrestored => NodeAction::None,
-                };
-                NodeAction::Batch(vec![renewed, restored])
-            },
-        )
     }
 }

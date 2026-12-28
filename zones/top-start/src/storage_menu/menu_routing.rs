@@ -7,7 +7,7 @@ use iced::{
 };
 use sottomano_panel_nodes::group_indicators::node_tree::{
     CascadeGroup, DrawPlacement, NodeAction, NodeStateMessage, PanelNode,
-    panel_node::PanelNode as IndexedNode,
+    panel_node::PanelNode as IndexedNode, renew_groups,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -94,7 +94,17 @@ impl PanelNode for StorageMenu {
                     .into_iter()
                     .chain(self.reconcile_drive_cards())
                     .collect();
-                let renewed = self.renew_groups(&fresh_keys, config, clock);
+                let renewed = renew_groups(
+                    &mut self.groups,
+                    &fresh_keys,
+                    &self.stored,
+                    StorageInput {
+                        block_discovery: &self.block_discovery,
+                        portable_devices: &self.portable_devices,
+                    },
+                    config,
+                    clock,
+                );
                 return self
                     .drive_membership_notices(&baseline, config)
                     .into_iter()
@@ -111,7 +121,17 @@ impl PanelNode for StorageMenu {
                 };
                 self.portable_devices.receive(delivery.clone(), clock);
                 let fresh_keys = self.reconcile_portable_cards();
-                let renewed = self.renew_groups(&fresh_keys, config, clock);
+                let renewed = renew_groups(
+                    &mut self.groups,
+                    &fresh_keys,
+                    &self.stored,
+                    StorageInput {
+                        block_discovery: &self.block_discovery,
+                        portable_devices: &self.portable_devices,
+                    },
+                    config,
+                    clock,
+                );
                 return self
                     .portable_membership_notices(&baseline, config)
                     .into_iter()
