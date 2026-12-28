@@ -6,11 +6,8 @@ use sottomano_compositor_model::{
 use sottomano_compositors::compositor_connection::{
     CompositorBackendConsumer, consumed_compiled_in_compositor,
 };
-use sottomano_panel_menus::panel_menus::{PanelMenus, window_menu_bar::WindowMenuBar};
-use sottomano_panel_nodes::{
-    group_indicators::node_tree::{ListedGroup, ListedMenu},
-    group_menus::group_menu_state::NodeStates,
-};
+use sottomano_panel_menus::panel_menus::PanelMenus;
+use sottomano_panel_nodes::group_indicators::node_tree::{ListedGroup, ListedMenu};
 use sottomano_surfaces::{
     background_runtime::clock::Clock, indicator_group_key::IndicatorGroupFamily,
 };
@@ -69,25 +66,58 @@ fn filled_groups(groups: Vec<ListedGroup>) -> Result<Vec<ListedGroup>, MenuListi
     }
 }
 
-pub fn shell_menus() -> Result<Vec<ListedMenu>, MenuListingError> {
+fn unfed_menus() -> Result<Vec<ListedMenu>, MenuListingError> {
     let mut config = Config::default();
     config.calendar.other_time_zones.clear();
     let styling_facts =
         consumed_compiled_in_compositor(DOCUMENTED_COMPOSITOR, StylingFactsOfBackend)
             .ok_or(MenuListingError::CompositorMissing)?;
-    PanelMenus::new(
+    Ok(PanelMenus::new(
         &config,
         &SecretPaths::default(),
         CompositorRulesFile::new(Path::new(UNREAD_CONFIG_HOME), styling_facts),
         Clock::real(),
     )
-    .listed_menus()
-    .into_iter()
-    .map(|menu| {
-        Ok(ListedMenu {
-            groups: filled_groups(menu.groups)?,
-            ..menu
+    .listed_menus())
+}
+
+pub fn shell_menus() -> Result<Vec<ListedMenu>, MenuListingError> {
+    unfed_menus()?
+        .into_iter()
+        .filter(|menu| !menu.groups.is_empty())
+        .map(|menu| {
+            Ok(ListedMenu {
+                groups: filled_groups(menu.groups)?,
+                ..menu
+            })
         })
-    })
-    .collect()
+        .collect()
+}
+
+#[cfg(test)]
+mod menu_key_tests {
+    use std::collections::BTreeSet;
+
+    use sottomano_surfaces::menu_handles::{
+        group_menu_topic::{GroupMenuTopic, UnhintedLetter},
+        zone_menu_keys::PanelMenuKey,
+    };
+
+    use super::unfed_menus;
+
+    #[test]
+    fn every_menu_key_opens_a_menu_of_its_zone() {
+        let hinted_keys: BTreeSet<PanelMenuKey> = ('A'..='Z')
+            .filter_map(|letter| match GroupMenuTopic::try_from(letter) {
+                Ok(topic) => Some(PanelMenuKey::from(topic)),
+                Err(UnhintedLetter { .. }) => None,
+            })
+            .collect();
+        let listed_keys: BTreeSet<PanelMenuKey> = unfed_menus()
+            .unwrap()
+            .into_iter()
+            .map(|menu| menu.key)
+            .collect();
+        assert_eq!(listed_keys, hinted_keys);
+    }
 }

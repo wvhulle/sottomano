@@ -1,6 +1,7 @@
 pub mod hardware_menu;
 pub mod network_menu;
 pub mod storage_menu;
+pub mod window_menu_bar;
 
 use std::{
     collections::BTreeMap,
@@ -26,6 +27,7 @@ use crate::{
     hardware_menu::{HardwareMenu, menu_routing::HardwareMenuMessage},
     network_menu::{NetworkMenu, menu_routing::NetworkMenuMessage},
     storage_menu::{StorageMenu, menu_routing::StorageMenuMessage},
+    window_menu_bar::WindowMenuBarHandle,
 };
 
 pub struct TopStartZone {
@@ -129,12 +131,16 @@ impl PanelNode for TopStartZone {
 
 impl From<&SecretPaths> for TopStartZone {
     fn from(secrets: &SecretPaths) -> Self {
-        let menus: [(TopStartMenuKey, Box<dyn ZoneMenu<TopStartZone>>); 3] = [
+        let menus: [(TopStartMenuKey, Box<dyn ZoneMenu<TopStartZone>>); 4] = [
             (TopStartMenuKey::Hardware, Box::<HardwareMenu>::default()),
             (TopStartMenuKey::Storage, Box::<StorageMenu>::default()),
             (
                 TopStartMenuKey::Network,
                 Box::new(NetworkMenu::new(secrets.tailscale_api_token.clone())),
+            ),
+            (
+                TopStartMenuKey::WindowMenuBar,
+                Box::new(WindowMenuBarHandle),
             ),
         ];
         Self {

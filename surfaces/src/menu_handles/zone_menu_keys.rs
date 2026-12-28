@@ -5,6 +5,7 @@ pub enum TopStartMenuKey {
     Hardware,
     Storage,
     Network,
+    WindowMenuBar,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -41,7 +42,6 @@ pub enum PanelMenuKey {
     TopEnd(TopEndMenuKey),
     BottomStart(BottomStartMenuKey),
     BottomEnd(BottomEndMenuKey),
-    WindowMenuBar,
 }
 
 impl From<TopStartMenuKey> for GroupMenuTopic {
@@ -50,6 +50,7 @@ impl From<TopStartMenuKey> for GroupMenuTopic {
             TopStartMenuKey::Hardware => GroupMenuTopic::Hardware,
             TopStartMenuKey::Storage => GroupMenuTopic::Storage,
             TopStartMenuKey::Network => GroupMenuTopic::Network,
+            TopStartMenuKey::WindowMenuBar => GroupMenuTopic::WindowMenuBar,
         }
     }
 }
@@ -114,7 +115,7 @@ impl From<GroupMenuTopic> for PanelMenuKey {
             }
             GroupMenuTopic::Services => PanelMenuKey::BottomEnd(BottomEndMenuKey::Services),
             GroupMenuTopic::Session => PanelMenuKey::BottomEnd(BottomEndMenuKey::Session),
-            GroupMenuTopic::WindowMenuBar => PanelMenuKey::WindowMenuBar,
+            GroupMenuTopic::WindowMenuBar => PanelMenuKey::TopStart(TopStartMenuKey::WindowMenuBar),
         }
     }
 }

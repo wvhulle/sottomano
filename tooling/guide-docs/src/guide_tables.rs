@@ -80,7 +80,7 @@ struct PanelPlace {
 impl From<PanelMenuKey> for PanelPlace {
     fn from(menu_key: PanelMenuKey) -> Self {
         match menu_key {
-            PanelMenuKey::TopStart(_) | PanelMenuKey::WindowMenuBar => PanelPlace {
+            PanelMenuKey::TopStart(_) => PanelPlace {
                 panel: "top",
                 zone: "left",
             },

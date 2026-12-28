@@ -116,9 +116,26 @@ fn main() -> Result<ExitCode, GuideDocsFailure> {
 
 #[cfg(test)]
 mod guide_freshness_tests {
-    use std::path::Path;
+    use std::{collections::BTreeSet, fs, path::Path};
 
-    use super::{GUIDE_DIRECTORY, stale_pages};
+    use super::{GUIDE_DIRECTORY, menu_page_name, shell_menus, stale_pages};
+
+    #[test]
+    fn every_page_with_indicator_tables_belongs_to_a_menu() {
+        let tabled_pages: BTreeSet<String> = fs::read_dir(GUIDE_DIRECTORY)
+            .unwrap()
+            .map(Result::unwrap)
+            .filter(|page| {
+                fs::read_to_string(page.path())
+                    .unwrap()
+                    .contains("<!-- indicators:")
+            })
+            .map(|page| page.file_name().into_string().unwrap())
+            .collect();
+        let menu_pages: BTreeSet<String> =
+            shell_menus().unwrap().iter().map(menu_page_name).collect();
+        assert_eq!(tabled_pages, menu_pages);
+    }
 
     #[test]
     fn guide_tables_match_the_menus() {

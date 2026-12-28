@@ -1,5 +1,5 @@
 use corredo::popovers::MenuRowLayout;
-use iced::{Element, widget::Row};
+use iced::Element;
 use sottomano_panel_nodes::{
     group_indicators::node_tree::{CardOffer, CascadeGroup, NodeTarget},
     group_menus::group_menu_view::MenuHandleLook,
@@ -67,7 +67,6 @@ impl PanelMenus {
                     clock,
                 )
                 .map(PanelMenusMessage::BottomEnd),
-            PanelMenuKey::WindowMenuBar => Row::new().into(),
         }
     }
 
@@ -132,7 +131,6 @@ impl PanelMenus {
                 ),
                 PanelMenusMessage::BottomEnd,
             ),
-            PanelMenuKey::WindowMenuBar => Vec::new(),
         }
     }
 
@@ -176,7 +174,6 @@ impl PanelMenus {
                 config,
                 clock,
             ),
-            PanelMenuKey::WindowMenuBar => CardOffer::NoCard,
         }
     }
 
@@ -199,7 +196,6 @@ impl PanelMenus {
                 .handle_look(shell_readings.bottom_start_state(&self.shared_state)),
             PanelMenuKey::BottomEnd(menu_key) => self.bottom_end[menu_key]
                 .handle_look(shell_readings.session_state(&self.shared_state)),
-            PanelMenuKey::WindowMenuBar => MenuHandleLook::default(),
         }
     }
 }
