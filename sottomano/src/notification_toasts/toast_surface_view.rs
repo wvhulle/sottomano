@@ -29,16 +29,14 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                             notification_appearance: self
                                 .panel_contents
                                 .panel_menus
-                                .bottom_start
-                                .settings
+                                .shared_state
                                 .shell_settings
                                 .notification_popups
                                 .appearance(),
                             panel_appearance: self
                                 .panel_contents
                                 .panel_menus
-                                .bottom_start
-                                .settings
+                                .shared_state
                                 .shell_settings
                                 .panels
                                 .layer

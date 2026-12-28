@@ -55,10 +55,7 @@ impl PanelMenus {
                 .map(PanelMenusMessage::TopEnd),
             PanelMenuKey::BottomStart(menu_key) => self.bottom_start[menu_key]
                 .view(
-                    shell_readings.bottom_start_state(
-                        &self.top_end,
-                        self.bottom_start.settings.shell_settings.launcher,
-                    ),
+                    shell_readings.bottom_start_state(&self.top_end, &self.shared_state),
                     config,
                     clock,
                 )
@@ -113,10 +110,7 @@ impl PanelMenus {
             ),
             PanelMenuKey::BottomStart(menu_key) => lifted_cascades(
                 self.bottom_start[menu_key].cascade_groups(
-                    shell_readings.bottom_start_state(
-                        &self.top_end,
-                        self.bottom_start.settings.shell_settings.launcher,
-                    ),
+                    shell_readings.bottom_start_state(&self.top_end, &self.shared_state),
                     config,
                     clock,
                     layout,
@@ -168,10 +162,7 @@ impl PanelMenus {
             ),
             PanelMenuKey::BottomStart(menu_key) => self.bottom_start[menu_key].card(
                 card_target,
-                shell_readings.bottom_start_state(
-                    &self.top_end,
-                    self.bottom_start.settings.shell_settings.launcher,
-                ),
+                shell_readings.bottom_start_state(&self.top_end, &self.shared_state),
                 config,
                 clock,
             ),
@@ -200,12 +191,8 @@ impl PanelMenus {
             PanelMenuKey::TopEnd(menu_key) => {
                 self.top_end[menu_key].handle_look(shell_readings.top_end_state(&self.bottom_end))
             }
-            PanelMenuKey::BottomStart(menu_key) => {
-                self.bottom_start[menu_key].handle_look(shell_readings.bottom_start_state(
-                    &self.top_end,
-                    self.bottom_start.settings.shell_settings.launcher,
-                ))
-            }
+            PanelMenuKey::BottomStart(menu_key) => self.bottom_start[menu_key]
+                .handle_look(shell_readings.bottom_start_state(&self.top_end, &self.shared_state)),
             PanelMenuKey::BottomEnd(menu_key) => {
                 self.bottom_end[menu_key].handle_look(shell_readings.session_state())
             }

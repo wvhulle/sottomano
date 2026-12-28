@@ -240,7 +240,7 @@ impl GroupNode for WindowsGroup {
         &'node self,
         input: SettingsInput<'node>,
     ) -> &'node WindowStylingControls {
-        &input.shell_settings.windows
+        &input.parent_state.shell_settings.windows
     }
 
     fn headline<'node>(
@@ -252,7 +252,7 @@ impl GroupNode for WindowsGroup {
     ) -> GroupHeadline<'node, Self::Message> {
         GroupHeadline {
             title: self.to_string(),
-            icon: compositor_glyph(input.shell_settings.windows.rules_file.facts)
+            icon: compositor_glyph(input.parent_state.shell_settings.windows.rules_file.facts)
                 .view(config.theme.font.icon_size_px, text_color),
             value: HeadlineValue::Absent,
             gestures: NodeGestures::default(),

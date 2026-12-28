@@ -25,8 +25,7 @@ pub struct ThemeAdoption {
 impl PanelMenus {
     #[must_use]
     pub fn theme_appearance(&self) -> ShellAppearance {
-        self.bottom_start
-            .settings
+        self.shared_state
             .shell_settings
             .theme
             .appearance(self.top_end.display.dark_mode.scheme())
@@ -34,18 +33,18 @@ impl PanelMenus {
 
     #[must_use]
     pub fn shell_appearance(&self, menu_appearance: LayerAppearance) -> ShellAppearance {
-        let settings = &self.bottom_start.settings;
+        let settings = &self.shared_state.shell_settings;
         ShellAppearance {
             panels: PanelsAppearance {
-                look: settings.shell_settings.panels.layer.appearance(),
-                framing: settings.shell_settings.panels.framing(),
-                contrast: settings.shell_settings.panels.theme_contrast,
+                look: settings.panels.layer.appearance(),
+                framing: settings.panels.framing(),
+                contrast: settings.panels.theme_contrast,
             },
-            sidebar: settings.shell_settings.sidebar.appearance(),
-            notifications: settings.shell_settings.notification_popups.appearance(),
-            tooltips: settings.shell_settings.tooltips.appearance(),
+            sidebar: settings.sidebar.appearance(),
+            notifications: settings.notification_popups.appearance(),
+            tooltips: settings.tooltips.appearance(),
             menus: menu_appearance,
-            screen_edge_shadow: settings.shell_settings.screen_edge.screen_edge_shadow(),
+            screen_edge_shadow: settings.screen_edge.screen_edge_shadow(),
         }
     }
 
@@ -55,7 +54,7 @@ impl PanelMenus {
         config: &Config,
         clock: Clock,
     ) -> ThemeAdoption {
-        let theme = self.bottom_start.settings.shell_settings.theme;
+        let theme = self.shared_state.shell_settings.theme;
         let theme_appearance = self.theme_appearance();
         let layer_look = |theme_look| AppearanceMessage::ThemeLookChanged { theme, theme_look };
         let panel_menus_action = [

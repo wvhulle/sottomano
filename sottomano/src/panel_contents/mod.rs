@@ -62,22 +62,19 @@ impl PanelContents {
     ) -> NodeAction<PanelMenusMessage> {
         let session_focus = &self.panel_menus.top_center.agenda.session_focus;
         self.panel_menus
-            .bottom_start
-            .settings
+            .shared_state
             .shell_settings
             .windows
             .reheat(
                 config,
                 self.panel_menus
-                    .bottom_start
-                    .settings
+                    .shared_state
                     .shell_settings
                     .screen_edge
                     .edge_shadow_look(
                         &config.theme.palette,
                         self.panel_menus
-                            .bottom_start
-                            .settings
+                            .shared_state
                             .shell_settings
                             .panels
                             .theme_contrast,
@@ -93,8 +90,7 @@ impl PanelContents {
     pub fn collapse_when_auto_collapsing(&mut self) {
         if self
             .panel_menus
-            .bottom_start
-            .settings
+            .shared_state
             .shell_settings
             .panels
             .framing_controls

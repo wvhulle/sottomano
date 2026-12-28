@@ -153,7 +153,8 @@ impl PanelMenus {
         config: &Config,
         clock: Clock,
     ) -> NodeAction<PanelMenusMessage> {
-        match message {
+        let shared_change = self.shared_state.update(&message);
+        let routed = match message {
             PanelMenusMessage::Location(delivery) => {
                 let dark_mode_fix = self
                     .top_end
@@ -227,10 +228,7 @@ impl PanelMenus {
                 .bottom_start
                 .update(
                     message,
-                    shell_readings.bottom_start_state(
-                        &self.top_end,
-                        self.bottom_start.settings.shell_settings.launcher,
-                    ),
+                    shell_readings.bottom_start_state(&self.top_end, &self.shared_state),
                     config,
                     clock,
                 )
@@ -267,10 +265,7 @@ impl PanelMenus {
                 self.bottom_start
                     .update(
                         BottomStartMessage::Shared(shared.clone()),
-                        shell_readings.bottom_start_state(
-                            &self.top_end,
-                            self.bottom_start.settings.shell_settings.launcher,
-                        ),
+                        shell_readings.bottom_start_state(&self.top_end, &self.shared_state),
                         config,
                         clock,
                     )
@@ -284,7 +279,8 @@ impl PanelMenus {
                     )
                     .map(PanelMenusMessage::BottomEnd),
             ]),
-        }
+        };
+        NodeAction::Batch(vec![shared_change, routed])
     }
 
     pub fn subscription<'menus>(
@@ -314,10 +310,7 @@ impl PanelMenus {
             .map(PanelMenusMessage::TopEnd),
             zone_subscriptions(
                 &self.bottom_start,
-                shell_readings.bottom_start_state(
-                    &self.top_end,
-                    self.bottom_start.settings.shell_settings.launcher,
-                ),
+                shell_readings.bottom_start_state(&self.top_end, &self.shared_state),
                 config,
             )
             .map(PanelMenusMessage::BottomStart),

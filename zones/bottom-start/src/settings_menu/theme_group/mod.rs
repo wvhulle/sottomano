@@ -128,9 +128,10 @@ impl GroupNode for ThemeGroup {
 
     fn child_input<'node>(&'node self, input: SettingsInput<'node>) -> ShellThemeInput {
         ShellThemeInput {
-            selected: input.shell_settings.theme,
+            selected: input.parent_state.shell_settings.theme,
             scheme: input.parent_state.scheme,
             overrides: input
+                .parent_state
                 .shell_settings
                 .overrides(input.parent_state.menu_overrides),
         }

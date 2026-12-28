@@ -1,5 +1,7 @@
 use sottomano_panel_nodes::{
-    group_indicators::node_tree::{ChildEvent, KeyedChildEvent, NodeAction},
+    group_indicators::node_tree::{
+        ChildEvent, KeyedChildEvent, MenuFocus, NodeAction, NodeOpening,
+    },
     layer_appearance_controls::LayerAppearanceControls,
 };
 use sottomano_shell_themes::{
@@ -13,6 +15,7 @@ use sottomano_surfaces::{
         sidebar_setting_indicators::SidebarIndicatorKey,
     },
     menu_handles::menu_group_keys::SettingsGroupKey,
+    node_paths::group_paths::GroupPath,
 };
 use sottomano_system_commands::compositor_rule_files::CompositorRulesFile;
 
@@ -65,19 +68,25 @@ impl ShellSettings {
         }
     }
 
-    pub fn close_sliders(&mut self, group: SettingsGroupKey) {
-        match group {
-            SettingsGroupKey::Panels => self.panels.close_sliders(),
-            SettingsGroupKey::SidebarSettings => self.sidebar.close(),
-            SettingsGroupKey::Tooltips => self.tooltips.close(),
-            SettingsGroupKey::NotificationPopups => self.notification_popups.close(),
-            SettingsGroupKey::ScreenEdge => self.screen_edge.close_sliders(),
-            SettingsGroupKey::Windows => self.windows.close_sliders(),
-            SettingsGroupKey::Theme
-            | SettingsGroupKey::WindowListSettings
-            | SettingsGroupKey::LauncherSettings
-            | SettingsGroupKey::UrgencySounds
-            | SettingsGroupKey::CategorySounds => {}
+    pub fn close_hidden_sliders(&mut self, focus: &MenuFocus) {
+        let opening = |key| focus.on_group(&GroupPath::Settings(key)).group.opening();
+        if opening(SettingsGroupKey::Panels) == NodeOpening::Closed {
+            self.panels.close_sliders();
+        }
+        if opening(SettingsGroupKey::SidebarSettings) == NodeOpening::Closed {
+            self.sidebar.close();
+        }
+        if opening(SettingsGroupKey::Tooltips) == NodeOpening::Closed {
+            self.tooltips.close();
+        }
+        if opening(SettingsGroupKey::NotificationPopups) == NodeOpening::Closed {
+            self.notification_popups.close();
+        }
+        if opening(SettingsGroupKey::ScreenEdge) == NodeOpening::Closed {
+            self.screen_edge.close_sliders();
+        }
+        if opening(SettingsGroupKey::Windows) == NodeOpening::Closed {
+            self.windows.close_sliders();
         }
     }
 

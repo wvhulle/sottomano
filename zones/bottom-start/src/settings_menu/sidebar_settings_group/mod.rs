@@ -164,7 +164,7 @@ impl GroupNode for SidebarSettingsGroup {
 
     fn child_input<'node>(&'node self, input: SettingsInput<'node>) -> SidebarSettingsInput<'node> {
         SidebarSettingsInput {
-            layer: &input.shell_settings.sidebar,
+            layer: &input.parent_state.shell_settings.sidebar,
             workspace_switcher: input.parent_state.workspace_switcher,
         }
     }

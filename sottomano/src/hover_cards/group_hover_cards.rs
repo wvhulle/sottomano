@@ -87,8 +87,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                     &self.icon_catalog,
                     self.panel_contents
                         .panel_menus
-                        .bottom_start
-                        .settings
+                        .shared_state
                         .shell_settings
                         .windows
                         .app_window_layout(),

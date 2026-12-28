@@ -1,8 +1,5 @@
 use sottomano_bottom_end_zone::session_menu::SessionParentState;
-use sottomano_bottom_start_zone::{
-    applications_menu::ApplicationsFromParent,
-    settings_menu::launcher_settings_group::launcher_options::LauncherOptions,
-};
+use sottomano_bottom_start_zone::applications_menu::ApplicationsFromParent;
 use sottomano_shell_themes::theme_overrides::LayerOverrides;
 use sottomano_surfaces::{
     notification_toasts::toast_preferences::ToastArrangement,
@@ -18,6 +15,7 @@ pub mod listed_menus;
 mod menu_lookup;
 pub mod menu_routing;
 pub mod panel_alerts;
+pub mod shared_menu_state;
 pub mod theme_adoption;
 pub mod window_menu_bar;
 
@@ -51,6 +49,8 @@ use sottomano_top_end_zone::{
 use sottomano_top_start_zone::{
     TopStartZone, hardware_menu::HardwareMenu, network_menu::NetworkMenu, storage_menu::StorageMenu,
 };
+
+use self::shared_menu_state::SharedMenuState;
 
 #[derive(Clone, Copy)]
 pub struct ShellReadings<'shell> {
@@ -94,8 +94,9 @@ impl<'shell> ShellReadings<'shell> {
     pub fn bottom_start_state(
         self,
         top_end: &TopEndZone,
-        launcher_options: LauncherOptions,
+        shared_state: &'shell SharedMenuState,
     ) -> BottomStartParentState<'shell> {
+        let launcher_options = shared_state.shell_settings.launcher;
         BottomStartParentState {
             applications: ApplicationsFromParent {
                 open_app_listing: launcher_options.open_app_listing,
@@ -104,6 +105,7 @@ impl<'shell> ShellReadings<'shell> {
                 output: self.menu_output,
             },
             settings: SettingsParentState {
+                shell_settings: &shared_state.shell_settings,
                 scheme: top_end.display.dark_mode.scheme(),
                 menu_overrides: self.menu_overrides,
                 workspace_switcher: self.workspace_switcher,
@@ -124,6 +126,7 @@ impl<'shell> ShellReadings<'shell> {
 
 pub struct PanelMenus {
     pub location: LatestSourceValue<LocationUpdateSource>,
+    pub shared_state: SharedMenuState,
     pub top_start: TopStartZone,
     pub top_center: TopCenterZone,
     pub top_end: TopEndZone,
@@ -143,6 +146,7 @@ impl PanelMenus {
         let display = DisplayMenu::new(config, &secrets, clock);
         Self {
             location: LatestSourceValue::default(),
+            shared_state: SharedMenuState::from(compositor_rules),
             top_start: TopStartZone {
                 hardware: HardwareMenu::default(),
                 storage: StorageMenu::default(),
@@ -158,7 +162,7 @@ impl PanelMenus {
             },
             bottom_start: BottomStartZone {
                 applications: ApplicationsMenu::default(),
-                settings: SettingsMenu::from(compositor_rules),
+                settings: SettingsMenu::default(),
             },
             bottom_end: BottomEndZone {
                 virtualization: VirtualizationMenu::default(),

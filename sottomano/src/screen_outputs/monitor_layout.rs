@@ -106,8 +106,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
         let float = self
             .panel_contents
             .panel_menus
-            .bottom_start
-            .settings
+            .shared_state
             .shell_settings
             .panels
             .float_offset_px();

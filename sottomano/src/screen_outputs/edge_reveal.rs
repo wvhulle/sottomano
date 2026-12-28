@@ -74,8 +74,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
     pub(crate) fn edge_layer_behaviours(&self) -> EdgeLayerBehaviours {
         self.panel_contents
             .panel_menus
-            .bottom_start
-            .settings
+            .shared_state
             .shell_settings
             .screen_edge
             .edge_layers

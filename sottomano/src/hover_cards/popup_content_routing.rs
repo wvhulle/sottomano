@@ -180,8 +180,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             side_cards: self
                 .panel_contents
                 .panel_menus
-                .bottom_start
-                .settings
+                .shared_state
                 .shell_settings
                 .tooltips
                 .appearance(),

@@ -1,6 +1,6 @@
 use iced::Task;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    Liveness, MenuNode, NodeAction, NodeStateMessage, panel_node::PanelNode, share_state_change,
+    MenuNode, NodeAction, NodeStateMessage, share_state_change,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock, menu_handles::menu_group_keys::SettingsGroupKey,
@@ -8,7 +8,7 @@ use sottomano_surfaces::{
 use sottomano_toml_config::Config;
 
 use super::{
-    SettingsInput, SettingsMenu, SettingsParentState,
+    SettingsInput, SettingsMenu,
     launcher_settings_group::{LauncherSettingsMessage, launcher_options::LauncherOptions},
     notification_popups_group::NotificationPopupsMessage,
     notification_sounds_group::NotificationSoundsMessage,
@@ -48,24 +48,6 @@ impl SettingsMenu {
             LauncherOptions::load().map(SettingsMenuMessage::LauncherSettings),
         ])
     }
-
-    const fn input<'menu>(
-        &'menu self,
-        parent_state: SettingsParentState<'menu>,
-        config: &'menu Config,
-    ) -> SettingsInput<'menu> {
-        SettingsInput {
-            shell_settings: &self.shell_settings,
-            parent_state,
-            config,
-        }
-    }
-
-    fn close_hidden_sliders(&mut self, group: SettingsGroupKey) {
-        if self[group].menu_reading_liveness() != Liveness::Open {
-            self.shell_settings.close_sliders(group);
-        }
-    }
 }
 
 impl MenuNode for SettingsMenu {
@@ -76,7 +58,10 @@ impl MenuNode for SettingsMenu {
         parent_state: BottomStartParentState<'node>,
         config: &'node Config,
     ) -> Self::ChildInput<'node> {
-        self.input(parent_state.settings, config)
+        SettingsInput {
+            parent_state: parent_state.settings,
+            config,
+        }
     }
 
     fn update(
@@ -86,11 +71,8 @@ impl MenuNode for SettingsMenu {
         config: &Config,
         clock: Clock,
     ) -> NodeAction<SettingsMenuMessage> {
-        let parent_state = parent_state.settings;
-
         let input = SettingsInput {
-            shell_settings: &self.shell_settings,
-            parent_state,
+            parent_state: parent_state.settings,
             config,
         };
         let key = match &message {
@@ -106,27 +88,12 @@ impl MenuNode for SettingsMenu {
             SettingsMenuMessage::ScreenEdge(_) => SettingsGroupKey::ScreenEdge,
             SettingsMenuMessage::LauncherSettings(_) => SettingsGroupKey::LauncherSettings,
             SettingsMenuMessage::Shared(shared) => {
-                let changed = share_state_change(&mut self.groups, shared, input, config, clock);
-                let group_keys: Vec<_> = self.child_keys().collect();
-                group_keys
-                    .into_iter()
-                    .for_each(|group| self.close_hidden_sliders(group));
-                return changed;
+                return share_state_change(&mut self.groups, shared, input, config, clock);
             }
         };
-        let grouped = match self.groups.get_mut(&key) {
-            Some(group) => group.update(key, message.clone(), input, config, clock),
+        match self.groups.get_mut(&key) {
+            Some(group) => group.update(key, message, input, config, clock),
             None => NodeAction::None,
-        };
-        if let SettingsMenuMessage::Panels(PanelsMessage::State(_))
-        | SettingsMenuMessage::SidebarSettings(SidebarSettingsMessage::State(_))
-        | SettingsMenuMessage::NotificationPopups(NotificationPopupsMessage::State(_))
-        | SettingsMenuMessage::Tooltips(TooltipsMessage::State(_))
-        | SettingsMenuMessage::Windows(WindowsMessage::State(_))
-        | SettingsMenuMessage::ScreenEdge(ScreenEdgeMessage::State(_)) = &message
-        {
-            self.close_hidden_sliders(key);
         }
-        NodeAction::Batch(vec![grouped, self.shell_settings.update(message)])
     }
 }

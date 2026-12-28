@@ -36,22 +36,22 @@ pub type ShellDrag = PointerDrag<SlotClick>;
 impl<Backend: CompositorBackend> DesktopShell<Backend> {
     #[must_use]
     pub fn drag_view(&self) -> DragView {
-        let settings = &self.panel_contents.panel_menus.bottom_start.settings;
+        let settings = &self.panel_contents.panel_menus.shared_state.shell_settings;
         let ghost_layer = match self.pointer_drag {
             PointerDrag::Dragging(ActiveDrag {
                 item: DraggedPanelSlot::Window { .. },
                 ..
-            }) => settings.shell_settings.notification_popups.appearance(),
+            }) => settings.notification_popups.appearance(),
             PointerDrag::Dragging(ActiveDrag {
                 item: DraggedPanelSlot::Workspace(_),
                 ..
             }) if self.workspace_switcher.placement == WorkspacesPlacement::Sidebar => {
-                settings.shell_settings.sidebar.appearance()
+                settings.sidebar.appearance()
             }
             PointerDrag::Idle
             | PointerDrag::Pressed(_)
             | PointerDrag::Held { .. }
-            | PointerDrag::Dragging(_) => settings.shell_settings.panels.layer.appearance(),
+            | PointerDrag::Dragging(_) => settings.panels.layer.appearance(),
         };
         DragView::new(&self.pointer_drag, ghost_layer.frame)
     }
@@ -61,8 +61,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
         let panel_appearance = self
             .panel_contents
             .panel_menus
-            .bottom_start
-            .settings
+            .shared_state
             .shell_settings
             .panels
             .layer
@@ -76,16 +75,14 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             panel_float_offset_px: self
                 .panel_contents
                 .panel_menus
-                .bottom_start
-                .settings
+                .shared_state
                 .shell_settings
                 .panels
                 .float_offset_px(),
             compositor_window_gaps_px: self
                 .panel_contents
                 .panel_menus
-                .bottom_start
-                .settings
+                .shared_state
                 .shell_settings
                 .windows
                 .app_window_layout()

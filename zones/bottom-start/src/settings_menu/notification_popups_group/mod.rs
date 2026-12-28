@@ -145,7 +145,7 @@ impl GroupNode for NotificationPopupsGroup {
         input: SettingsInput<'node>,
     ) -> NotificationPopupsInput<'node> {
         NotificationPopupsInput {
-            layer: &input.shell_settings.notification_popups,
+            layer: &input.parent_state.shell_settings.notification_popups,
             toast_arrangement: input.parent_state.toast_arrangement,
         }
     }

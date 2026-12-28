@@ -135,7 +135,7 @@ impl GroupNode for LauncherSettingsGroup {
     }
 
     fn child_input<'node>(&'node self, input: SettingsInput<'node>) -> LauncherOptions {
-        input.shell_settings.launcher
+        input.parent_state.shell_settings.launcher
     }
 
     fn headline<'node>(

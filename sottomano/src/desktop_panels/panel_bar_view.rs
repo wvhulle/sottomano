@@ -144,10 +144,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             (Position::Bottom, PanelZone::Start) => handles
                 .zone_view(
                     &menus.bottom_start,
-                    shell_readings.bottom_start_state(
-                        &menus.top_end,
-                        menus.bottom_start.settings.shell_settings.launcher,
-                    ),
+                    shell_readings.bottom_start_state(&menus.top_end, &menus.shared_state),
                     config,
                     clock,
                 )
@@ -249,8 +246,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
         let content: Element<'view, ShellInteraction> = match self
             .panel_contents
             .panel_menus
-            .bottom_start
-            .settings
+            .shared_state
             .shell_settings
             .panels
             .theme_contrast
@@ -266,8 +262,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
         let panels = self
             .panel_contents
             .panel_menus
-            .bottom_start
-            .settings
+            .shared_state
             .shell_settings
             .panels
             .layer
@@ -282,8 +277,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
         let group_framing = self
             .panel_contents
             .panel_menus
-            .bottom_start
-            .settings
+            .shared_state
             .shell_settings
             .panels
             .group_framing();
@@ -302,8 +296,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
         .all_when_floating(
             self.panel_contents
                 .panel_menus
-                .bottom_start
-                .settings
+                .shared_state
                 .shell_settings
                 .panels
                 .float_offset_px(),
@@ -326,8 +319,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
         let panel_settings = &self
             .panel_contents
             .panel_menus
-            .bottom_start
-            .settings
+            .shared_state
             .shell_settings
             .panels;
         match panel_settings.group_framing() {

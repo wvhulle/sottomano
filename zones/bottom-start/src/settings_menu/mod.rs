@@ -24,7 +24,6 @@ use sottomano_surfaces::{
     window_list::workspace_window_rows::WindowList,
     workspace_switcher::switcher_state::WorkspaceSwitcher,
 };
-use sottomano_system_commands::compositor_rule_files::CompositorRulesFile;
 use sottomano_system_readings::screen_brightness_color::solar_switch_schedule::ColorMode;
 use sottomano_toml_config::Config;
 
@@ -44,12 +43,12 @@ use self::{
 };
 
 pub struct SettingsMenu {
-    pub shell_settings: ShellSettings,
     pub groups: BTreeMap<SettingsGroupKey, Box<dyn MenuGroup<SettingsMenu>>>,
 }
 
 #[derive(Clone, Copy)]
 pub struct SettingsParentState<'parent> {
+    pub shell_settings: &'parent ShellSettings,
     pub scheme: ColorMode,
     pub menu_overrides: LayerOverrides,
     pub workspace_switcher: &'parent WorkspaceSwitcher,
@@ -59,13 +58,12 @@ pub struct SettingsParentState<'parent> {
 
 #[derive(Clone, Copy)]
 pub struct SettingsInput<'menu> {
-    pub shell_settings: &'menu ShellSettings,
     pub parent_state: SettingsParentState<'menu>,
     pub config: &'menu Config,
 }
 
-impl From<CompositorRulesFile> for SettingsMenu {
-    fn from(compositor_rules: CompositorRulesFile) -> Self {
+impl Default for SettingsMenu {
+    fn default() -> Self {
         let groups: [(SettingsGroupKey, Box<dyn MenuGroup<SettingsMenu>>); 11] = [
             (SettingsGroupKey::Theme, Box::<ThemeGroup>::default()),
             (SettingsGroupKey::Panels, Box::<PanelsGroup>::default()),
@@ -101,7 +99,6 @@ impl From<CompositorRulesFile> for SettingsMenu {
             ),
         ];
         Self {
-            shell_settings: ShellSettings::from(compositor_rules),
             groups: BTreeMap::from(groups),
         }
     }

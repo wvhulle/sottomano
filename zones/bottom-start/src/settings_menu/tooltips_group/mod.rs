@@ -102,7 +102,7 @@ impl GroupNode for TooltipsGroup {
         &'node self,
         input: SettingsInput<'node>,
     ) -> &'node LayerAppearanceControls {
-        &input.shell_settings.tooltips
+        &input.parent_state.shell_settings.tooltips
     }
 
     fn headline<'node>(

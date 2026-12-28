@@ -200,8 +200,8 @@ impl GroupNode for PanelsGroup {
 
     fn child_input<'node>(&'node self, input: SettingsInput<'node>) -> PanelsInput<'node> {
         PanelsInput {
-            layer: &input.shell_settings.panels.layer,
-            framing_controls: &input.shell_settings.panels.framing_controls,
+            layer: &input.parent_state.shell_settings.panels.layer,
+            framing_controls: &input.parent_state.shell_settings.panels.framing_controls,
         }
     }
 

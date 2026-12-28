@@ -229,8 +229,12 @@ impl GroupNode for ScreenEdgeGroup {
 
     fn child_input<'node>(&'node self, input: SettingsInput<'node>) -> ScreenEdgeInput<'node> {
         ScreenEdgeInput {
-            shadow_controls: &input.shell_settings.screen_edge.shadow_controls,
-            edge_layers: &input.shell_settings.screen_edge.edge_layers,
+            shadow_controls: &input
+                .parent_state
+                .shell_settings
+                .screen_edge
+                .shadow_controls,
+            edge_layers: &input.parent_state.shell_settings.screen_edge.edge_layers,
         }
     }
 
