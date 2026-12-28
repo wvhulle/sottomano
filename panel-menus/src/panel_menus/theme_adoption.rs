@@ -28,7 +28,7 @@ impl PanelMenus {
         self.shared_state
             .shell_settings
             .theme
-            .appearance(self.top_end.display.dark_mode.scheme())
+            .appearance(self.shared_state.dark_mode.scheme())
     }
 
     #[must_use]

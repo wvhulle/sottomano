@@ -32,14 +32,10 @@ use sottomano_bottom_start_zone::{
 };
 use sottomano_compositor_model::compositor_output_facts::OutputInfo;
 use sottomano_surfaces::{
-    background_runtime::clock::Clock, hover_cards::latest_source_value::LatestSourceValue,
-    icon_catalog::drawable_icon_catalog::IconCatalog,
+    background_runtime::clock::Clock, icon_catalog::drawable_icon_catalog::IconCatalog,
 };
 use sottomano_system_commands::compositor_rule_files::CompositorRulesFile;
-use sottomano_system_readings::{
-    desktop_windows_apps::desktop_entries::DesktopEntries,
-    weather::situo_location_fix::LocationUpdateSource,
-};
+use sottomano_system_readings::desktop_windows_apps::desktop_entries::DesktopEntries;
 use sottomano_toml_config::{Config, SecretPaths};
 use sottomano_top_center_zone::{TopCenterZone, agenda_menu::AgendaMenu};
 use sottomano_top_end_zone::{
@@ -68,8 +64,13 @@ pub struct ShellReadings<'shell> {
 
 impl<'shell> ShellReadings<'shell> {
     #[must_use]
-    pub fn top_end_state(self, bottom_end: &BottomEndZone) -> TopEndParentState<'shell> {
+    pub fn top_end_state(
+        self,
+        bottom_end: &BottomEndZone,
+        shared_state: &'shell SharedMenuState,
+    ) -> TopEndParentState<'shell> {
         TopEndParentState {
+            dark_mode: &shared_state.dark_mode.readings,
             idle_chain: bottom_end.session.idle_control.chain_state.idle_chain(),
             desktop_entries: self.desktop_entries,
             outputs: self.outputs,
@@ -80,11 +81,11 @@ impl<'shell> ShellReadings<'shell> {
     #[must_use]
     pub const fn agenda_state(
         self,
-        location: &'shell LatestSourceValue<LocationUpdateSource>,
+        shared_state: &'shell SharedMenuState,
         clock: Clock,
     ) -> AgendaParentState<'shell> {
         AgendaParentState {
-            location,
+            location: &shared_state.location,
             notification_status: self.notification_status,
             clock,
         }
@@ -93,7 +94,6 @@ impl<'shell> ShellReadings<'shell> {
     #[must_use]
     pub fn bottom_start_state(
         self,
-        top_end: &TopEndZone,
         shared_state: &'shell SharedMenuState,
     ) -> BottomStartParentState<'shell> {
         let launcher_options = shared_state.shell_settings.launcher;
@@ -106,7 +106,7 @@ impl<'shell> ShellReadings<'shell> {
             },
             settings: SettingsParentState {
                 shell_settings: &shared_state.shell_settings,
-                scheme: top_end.display.dark_mode.scheme(),
+                scheme: shared_state.dark_mode.scheme(),
                 menu_overrides: self.menu_overrides,
                 workspace_switcher: self.workspace_switcher,
                 window_list: self.window_list,
@@ -125,7 +125,6 @@ impl<'shell> ShellReadings<'shell> {
 }
 
 pub struct PanelMenus {
-    pub location: LatestSourceValue<LocationUpdateSource>,
     pub shared_state: SharedMenuState,
     pub top_start: TopStartZone,
     pub top_center: TopCenterZone,
@@ -143,10 +142,9 @@ impl PanelMenus {
         clock: Clock,
     ) -> Self {
         let agenda = AgendaMenu::new(config, &secrets, clock);
-        let display = DisplayMenu::new(config, &secrets, clock);
+        let display = DisplayMenu::new(config, &secrets);
         Self {
-            location: LatestSourceValue::default(),
-            shared_state: SharedMenuState::from(compositor_rules),
+            shared_state: SharedMenuState::new(compositor_rules, clock),
             top_start: TopStartZone {
                 hardware: HardwareMenu::default(),
                 storage: StorageMenu::default(),

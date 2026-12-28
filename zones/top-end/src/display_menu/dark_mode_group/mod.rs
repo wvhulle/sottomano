@@ -199,7 +199,7 @@ impl GroupNode for DarkModeGroup {
             DarkModeMessage::State(message) => {
                 group_state_changed(&mut self.indicators, message, group_key, &mut self.state)
             }
-            _ => unreachable!("the menu's dark mode control handles every other message"),
+            _ => NodeAction::None,
         }
     }
 

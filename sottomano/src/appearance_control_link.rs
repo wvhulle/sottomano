@@ -26,8 +26,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
         let current_status = self
             .panel_contents
             .panel_menus
-            .top_end
-            .display
+            .shared_state
             .dark_mode
             .published_status;
         self.publish_appearance_status(current_status)

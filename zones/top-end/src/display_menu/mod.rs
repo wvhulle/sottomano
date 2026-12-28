@@ -6,15 +6,14 @@ use std::{
 
 use sottomano_compositor_model::compositor_output_facts::OutputInfo;
 use sottomano_panel_nodes::group_indicators::node_tree::{MenuGroup, panel_node::PanelNode};
-use sottomano_surfaces::{
-    background_runtime::clock::Clock,
-    menu_handles::{group_menu_topic::GroupMenuTopic, menu_group_keys::DisplayGroupKey},
+use sottomano_surfaces::menu_handles::{
+    group_menu_topic::GroupMenuTopic, menu_group_keys::DisplayGroupKey,
 };
 use sottomano_toml_config::{Config, SecretPaths};
 
 use self::{
     color_temperature_group::ColorTemperatureGroup,
-    dark_mode_group::{DarkModeGroup, DarkModeReadings, dark_mode_control::DarkModeControl},
+    dark_mode_group::{DarkModeGroup, DarkModeReadings},
     menu_routing::DisplayMenuMessage,
     monitor_group::MonitorGroup,
     unsplash_wallpaper_group::UnsplashWallpaperGroup,
@@ -27,7 +26,6 @@ pub mod monitor_group;
 pub mod unsplash_wallpaper_group;
 
 pub struct DisplayMenu {
-    pub dark_mode: DarkModeControl,
     pub groups: BTreeMap<DisplayGroupKey, Box<dyn MenuGroup<DisplayMenu>>>,
 }
 
@@ -39,7 +37,7 @@ pub struct DisplayInput<'menu> {
 
 impl DisplayMenu {
     #[must_use]
-    pub fn new(config: &Config, secrets: &SecretPaths, clock: Clock) -> Self {
+    pub fn new(config: &Config, secrets: &SecretPaths) -> Self {
         let groups: [(DisplayGroupKey, Box<dyn MenuGroup<DisplayMenu>>); 4] = [
             (DisplayGroupKey::Monitor, Box::<MonitorGroup>::default()),
             (DisplayGroupKey::DarkMode, Box::<DarkModeGroup>::default()),
@@ -53,19 +51,7 @@ impl DisplayMenu {
             ),
         ];
         Self {
-            dark_mode: DarkModeControl::from(clock),
             groups: BTreeMap::from(groups),
-        }
-    }
-
-    #[must_use]
-    pub fn input<'menu>(
-        &'menu self,
-        outputs: &'menu HashMap<String, OutputInfo>,
-    ) -> DisplayInput<'menu> {
-        DisplayInput {
-            dark_mode: &self.dark_mode.readings,
-            outputs,
         }
     }
 }

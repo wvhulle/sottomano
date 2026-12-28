@@ -1,15 +1,19 @@
 use iced::{Subscription, Task};
 use sottomano_panel_nodes::{
     group_indicators::{
-        node_tree::{ChildEvent, KeyedChildEvent, NodeAction},
+        node_tree::{ChildEvent, KeyedChildEvent, NodeAction, NodeOpening, NodeStateMessage},
         slider_control::ControlMessage,
         toggle_control::ToggleMessage,
     },
     menu_update::ShellRequest,
 };
-use sottomano_surfaces::background_runtime::{
-    background_work::{logged_failure_task, source_subscription},
-    clock::Clock,
+use sottomano_surfaces::{
+    background_runtime::{
+        background_work::{logged_failure_task, source_subscription},
+        clock::Clock,
+    },
+    menu_handles::menu_group_keys::DisplayGroupKey,
+    node_paths::group_paths::GroupPath,
 };
 use sottomano_system_readings::{
     desktop_notifications::appearance_requests::AppearanceStatus,
@@ -144,7 +148,24 @@ impl DarkModeControl {
         NodeAction::Batch(vec![handled, self.settled(clock)])
     }
 
-    pub fn settled(&mut self, clock: Clock) -> NodeAction<DarkModeMessage> {
+    pub fn shared_change(
+        &mut self,
+        message: &NodeStateMessage,
+        clock: Clock,
+    ) -> NodeAction<DarkModeMessage> {
+        if let NodeStateMessage::Focus(focus) = message
+            && focus
+                .on_group(&GroupPath::Display(DisplayGroupKey::DarkMode))
+                .group
+                .opening()
+                == NodeOpening::Closed
+        {
+            self.close_sliders();
+        }
+        self.settled(clock)
+    }
+
+    fn settled(&mut self, clock: Clock) -> NodeAction<DarkModeMessage> {
         let status = self.appearance_status(clock);
         let status_report = if status == self.published_status {
             NodeAction::None
@@ -155,7 +176,7 @@ impl DarkModeControl {
         NodeAction::Batch(vec![self.rearm_switch(clock).into(), status_report])
     }
 
-    pub fn close_sliders(&mut self) {
+    fn close_sliders(&mut self) {
         self.readings.offsets.sunrise.close();
         self.readings.offsets.sunset.close();
     }

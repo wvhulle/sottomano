@@ -30,8 +30,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
         let current_scheme = self
             .panel_contents
             .panel_menus
-            .top_end
-            .display
+            .shared_state
             .dark_mode
             .published_status
             .scheme;

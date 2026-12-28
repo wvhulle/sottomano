@@ -19,7 +19,7 @@ use sottomano_panel_nodes::{
     group_indicators::node_tree::{NodeAction, NodeStateMessage, zone_subscriptions},
     group_menus::group_menu_state::StoredNodeStates,
 };
-use sottomano_surfaces::background_runtime::{background_work::source_subscription, clock::Clock};
+use sottomano_surfaces::background_runtime::clock::Clock;
 use sottomano_system_readings::{
     Source, system_protocol_clients::dbus_desktop_buses::SystemBus,
     weather::situo_location_fix::LocationUpdateSource,
@@ -34,12 +34,8 @@ use sottomano_top_center_zone::{
     },
 };
 use sottomano_top_end_zone::{
-    TopEndMessage,
-    display_menu::{
-        DisplayMenu, dark_mode_group::DarkModeMessage, menu_routing::DisplayMenuMessage,
-    },
-    gaming_menu::menu_routing::GamingMenuMessage,
-    home_menu::menu_routing::HomeMenuMessage,
+    TopEndMessage, display_menu::menu_routing::DisplayMenuMessage,
+    gaming_menu::menu_routing::GamingMenuMessage, home_menu::menu_routing::HomeMenuMessage,
     media_menu::menu_routing::MediaMenuMessage,
     session_power_menu::menu_routing::SessionPowerMenuMessage,
 };
@@ -48,7 +44,7 @@ use sottomano_top_start_zone::{
     network_menu::menu_routing::NetworkMenuMessage, storage_menu::menu_routing::StorageMenuMessage,
 };
 
-use super::{PanelMenus, ShellReadings};
+use super::{PanelMenus, ShellReadings, shared_menu_state::SharedMenuState};
 
 #[derive(Debug, Clone)]
 pub enum PanelMenusMessage {
@@ -153,50 +149,28 @@ impl PanelMenus {
         config: &Config,
         clock: Clock,
     ) -> NodeAction<PanelMenusMessage> {
-        let shared_change = self.shared_state.update(&message);
+        let shared_change = self.shared_state.update(&message, clock);
         let routed = match message {
-            PanelMenusMessage::Location(delivery) => {
-                let dark_mode_fix = self
-                    .top_end
-                    .update(
-                        TopEndMessage::Display(DisplayMenuMessage::DarkMode(
-                            DarkModeMessage::LocationFix(delivery.clone()),
-                        )),
-                        shell_readings.top_end_state(&self.bottom_end),
-                        config,
-                        clock,
-                    )
-                    .map(PanelMenusMessage::TopEnd);
-                self.location.receive(delivery, clock);
-                NodeAction::Batch(vec![
-                    dark_mode_fix,
-                    self.top_center
-                        .update(
-                            TopCenterMessage::Agenda(AgendaMenuMessage::LocationRenewed),
-                            shell_readings.agenda_state(&self.location, clock),
-                            config,
-                            clock,
-                        )
-                        .map(PanelMenusMessage::TopCenter),
-                ])
-            }
+            PanelMenusMessage::Location(_) => self.update(
+                PanelMenusMessage::from(AgendaMenuMessage::LocationRenewed),
+                shell_readings,
+                config,
+                clock,
+            ),
             PanelMenusMessage::BottomEnd(BottomEndMessage::Session(
                 SessionMenuMessage::IdlePause(IdlePauseMessage::ScreenPowerChangedByIdleAction(
                     edge,
                 )),
-            )) => self
-                .top_center
-                .update(
-                    TopCenterMessage::Agenda(AgendaMenuMessage::SessionFocus(
-                        SessionFocusMessage::Tracker(TrackerMessage::Signal(
-                            FocusSignal::ScreenPower(edge),
-                        )),
-                    )),
-                    shell_readings.agenda_state(&self.location, clock),
-                    config,
-                    clock,
-                )
-                .map(PanelMenusMessage::TopCenter),
+            )) => self.update(
+                PanelMenusMessage::from(AgendaMenuMessage::SessionFocus(
+                    SessionFocusMessage::Tracker(TrackerMessage::Signal(FocusSignal::ScreenPower(
+                        edge,
+                    ))),
+                )),
+                shell_readings,
+                config,
+                clock,
+            ),
             PanelMenusMessage::TopStart(message) => self
                 .top_start
                 .update(
@@ -210,7 +184,7 @@ impl PanelMenus {
                 .top_center
                 .update(
                     message,
-                    shell_readings.agenda_state(&self.location, clock),
+                    shell_readings.agenda_state(&self.shared_state, clock),
                     config,
                     clock,
                 )
@@ -219,7 +193,7 @@ impl PanelMenus {
                 .top_end
                 .update(
                     message,
-                    shell_readings.top_end_state(&self.bottom_end),
+                    shell_readings.top_end_state(&self.bottom_end, &self.shared_state),
                     config,
                     clock,
                 )
@@ -228,7 +202,7 @@ impl PanelMenus {
                 .bottom_start
                 .update(
                     message,
-                    shell_readings.bottom_start_state(&self.top_end, &self.shared_state),
+                    shell_readings.bottom_start_state(&self.shared_state),
                     config,
                     clock,
                 )
@@ -249,7 +223,7 @@ impl PanelMenus {
                 self.top_center
                     .update(
                         TopCenterMessage::Shared(shared.clone()),
-                        shell_readings.agenda_state(&self.location, clock),
+                        shell_readings.agenda_state(&self.shared_state, clock),
                         config,
                         clock,
                     )
@@ -257,7 +231,7 @@ impl PanelMenus {
                 self.top_end
                     .update(
                         TopEndMessage::Shared(shared.clone()),
-                        shell_readings.top_end_state(&self.bottom_end),
+                        shell_readings.top_end_state(&self.bottom_end, &self.shared_state),
                         config,
                         clock,
                     )
@@ -265,7 +239,7 @@ impl PanelMenus {
                 self.bottom_start
                     .update(
                         BottomStartMessage::Shared(shared.clone()),
-                        shell_readings.bottom_start_state(&self.top_end, &self.shared_state),
+                        shell_readings.bottom_start_state(&self.shared_state),
                         config,
                         clock,
                     )
@@ -290,6 +264,7 @@ impl PanelMenus {
         clock: Clock,
     ) -> Subscription<PanelMenusMessage> {
         Subscription::batch([
+            SharedMenuState::subscription(),
             zone_subscriptions(
                 &self.top_start,
                 &self.top_end.gaming.readings.gamepad_state.controllers,
@@ -298,19 +273,19 @@ impl PanelMenus {
             .map(PanelMenusMessage::TopStart),
             zone_subscriptions(
                 &self.top_center,
-                shell_readings.agenda_state(&self.location, clock),
+                shell_readings.agenda_state(&self.shared_state, clock),
                 config,
             )
             .map(PanelMenusMessage::TopCenter),
             zone_subscriptions(
                 &self.top_end,
-                shell_readings.top_end_state(&self.bottom_end),
+                shell_readings.top_end_state(&self.bottom_end, &self.shared_state),
                 config,
             )
             .map(PanelMenusMessage::TopEnd),
             zone_subscriptions(
                 &self.bottom_start,
-                shell_readings.bottom_start_state(&self.top_end, &self.shared_state),
+                shell_readings.bottom_start_state(&self.shared_state),
                 config,
             )
             .map(PanelMenusMessage::BottomStart),
@@ -324,11 +299,7 @@ impl PanelMenus {
         system_bus: &SystemBus,
     ) -> Subscription<PanelMenusMessage> {
         Subscription::batch([
-            source_subscription(LocationUpdateSource {
-                system_bus: system_bus.clone(),
-            })
-            .map(PanelMenusMessage::Location),
-            DisplayMenu::bus_subscription(system_bus).map(PanelMenusMessage::from),
+            SharedMenuState::system_bus_subscription(system_bus),
             AgendaMenu::bus_subscription(system_bus).map(PanelMenusMessage::from),
         ])
     }
@@ -338,7 +309,7 @@ impl PanelMenus {
             Task::perform(StoredNodeStates::load(), |stored| {
                 PanelMenusMessage::Shared(NodeStateMessage::Restore(Arc::new(stored)))
             }),
-            DisplayMenu::load().map(PanelMenusMessage::from),
+            SharedMenuState::load(),
             SettingsMenu::load().map(PanelMenusMessage::from),
             AgendaMenu::load(config, clock).map(PanelMenusMessage::from),
             SessionMenu::load().map(PanelMenusMessage::from),

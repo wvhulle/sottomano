@@ -235,7 +235,7 @@ impl ShowcasedGroup {
             ShowcasedGroup::Menus(menus)
                 if menus.families.contains(&IndicatorGroupFamily::DarkMode) =>
             {
-                Some(menus.menus.top_end.display.dark_mode.scheme())
+                Some(menus.menus.shared_state.dark_mode.scheme())
             }
             _ => None,
         }

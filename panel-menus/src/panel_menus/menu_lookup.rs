@@ -41,21 +41,21 @@ impl PanelMenus {
                 .map(PanelMenusMessage::TopStart),
             PanelMenuKey::TopCenter(menu_key) => self.top_center[menu_key]
                 .view(
-                    shell_readings.agenda_state(&self.location, clock),
+                    shell_readings.agenda_state(&self.shared_state, clock),
                     config,
                     clock,
                 )
                 .map(PanelMenusMessage::TopCenter),
             PanelMenuKey::TopEnd(menu_key) => self.top_end[menu_key]
                 .view(
-                    shell_readings.top_end_state(&self.bottom_end),
+                    shell_readings.top_end_state(&self.bottom_end, &self.shared_state),
                     config,
                     clock,
                 )
                 .map(PanelMenusMessage::TopEnd),
             PanelMenuKey::BottomStart(menu_key) => self.bottom_start[menu_key]
                 .view(
-                    shell_readings.bottom_start_state(&self.top_end, &self.shared_state),
+                    shell_readings.bottom_start_state(&self.shared_state),
                     config,
                     clock,
                 )
@@ -90,7 +90,7 @@ impl PanelMenus {
             ),
             PanelMenuKey::TopCenter(menu_key) => lifted_cascades(
                 self.top_center[menu_key].cascade_groups(
-                    shell_readings.agenda_state(&self.location, clock),
+                    shell_readings.agenda_state(&self.shared_state, clock),
                     config,
                     clock,
                     layout,
@@ -100,7 +100,7 @@ impl PanelMenus {
             ),
             PanelMenuKey::TopEnd(menu_key) => lifted_cascades(
                 self.top_end[menu_key].cascade_groups(
-                    shell_readings.top_end_state(&self.bottom_end),
+                    shell_readings.top_end_state(&self.bottom_end, &self.shared_state),
                     config,
                     clock,
                     layout,
@@ -110,7 +110,7 @@ impl PanelMenus {
             ),
             PanelMenuKey::BottomStart(menu_key) => lifted_cascades(
                 self.bottom_start[menu_key].cascade_groups(
-                    shell_readings.bottom_start_state(&self.top_end, &self.shared_state),
+                    shell_readings.bottom_start_state(&self.shared_state),
                     config,
                     clock,
                     layout,
@@ -150,19 +150,19 @@ impl PanelMenus {
             ),
             PanelMenuKey::TopCenter(menu_key) => self.top_center[menu_key].card(
                 card_target,
-                shell_readings.agenda_state(&self.location, clock),
+                shell_readings.agenda_state(&self.shared_state, clock),
                 config,
                 clock,
             ),
             PanelMenuKey::TopEnd(menu_key) => self.top_end[menu_key].card(
                 card_target,
-                shell_readings.top_end_state(&self.bottom_end),
+                shell_readings.top_end_state(&self.bottom_end, &self.shared_state),
                 config,
                 clock,
             ),
             PanelMenuKey::BottomStart(menu_key) => self.bottom_start[menu_key].card(
                 card_target,
-                shell_readings.bottom_start_state(&self.top_end, &self.shared_state),
+                shell_readings.bottom_start_state(&self.shared_state),
                 config,
                 clock,
             ),
@@ -187,12 +187,11 @@ impl PanelMenus {
             PanelMenuKey::TopStart(menu_key) => self.top_start[menu_key]
                 .handle_look(&self.top_end.gaming.readings.gamepad_state.controllers),
             PanelMenuKey::TopCenter(menu_key) => self.top_center[menu_key]
-                .handle_look(shell_readings.agenda_state(&self.location, clock)),
-            PanelMenuKey::TopEnd(menu_key) => {
-                self.top_end[menu_key].handle_look(shell_readings.top_end_state(&self.bottom_end))
-            }
+                .handle_look(shell_readings.agenda_state(&self.shared_state, clock)),
+            PanelMenuKey::TopEnd(menu_key) => self.top_end[menu_key]
+                .handle_look(shell_readings.top_end_state(&self.bottom_end, &self.shared_state)),
             PanelMenuKey::BottomStart(menu_key) => self.bottom_start[menu_key]
-                .handle_look(shell_readings.bottom_start_state(&self.top_end, &self.shared_state)),
+                .handle_look(shell_readings.bottom_start_state(&self.shared_state)),
             PanelMenuKey::BottomEnd(menu_key) => {
                 self.bottom_end[menu_key].handle_look(shell_readings.session_state())
             }

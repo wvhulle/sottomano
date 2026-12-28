@@ -26,7 +26,9 @@ use sottomano_system_readings::desktop_windows_apps::desktop_entries::DesktopEnt
 use sottomano_toml_config::Config;
 
 use crate::{
-    display_menu::{DisplayMenu, menu_routing::DisplayMenuMessage},
+    display_menu::{
+        DisplayMenu, dark_mode_group::DarkModeReadings, menu_routing::DisplayMenuMessage,
+    },
     gaming_menu::{GamingMenu, menu_routing::GamingMenuMessage},
     home_menu::{HomeMenu, menu_routing::HomeMenuMessage},
     media_menu::{MediaMenu, menu_routing::MediaMenuMessage},
@@ -54,6 +56,7 @@ pub enum TopEndMessage {
 
 #[derive(Clone, Copy)]
 pub struct TopEndParentState<'parent> {
+    pub dark_mode: &'parent DarkModeReadings,
     pub idle_chain: ResolvedIdleChain,
     pub desktop_entries: &'parent DesktopEntries,
     pub outputs: &'parent HashMap<String, OutputInfo>,
