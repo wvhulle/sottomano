@@ -107,6 +107,7 @@ impl PanelNode for HomeMenu {
                 let fresh_keys = self.reconcile_areas();
                 return renew_groups(
                     &mut self.groups,
+                    |_key| true,
                     &fresh_keys,
                     &self.stored,
                     super::HomeInput {

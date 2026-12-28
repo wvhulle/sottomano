@@ -128,7 +128,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                     clock,
                     DrawPlacement::PanelItem,
                     handles,
-                    &menus.top_end.gaming.gamepad_group.gamepad_state.controllers,
+                    &menus.top_end.gaming.readings.gamepad_state.controllers,
                 )
                 .map(PanelMenusMessage::TopStart),
             (Position::Top, PanelZone::Center) => menus
@@ -161,6 +161,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                             .idle_chain(),
                         desktop_entries: &self.desktop_entries,
                         outputs: &self.outputs,
+                        icon_catalog: &self.icon_catalog,
                     },
                 )
                 .map(PanelMenusMessage::TopEnd),

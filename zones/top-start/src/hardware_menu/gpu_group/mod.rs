@@ -102,6 +102,7 @@ impl HardwareMenu {
         );
         renew_groups(
             &mut self.groups,
+            |_key| true,
             &fresh_keys,
             &self.stored,
             HardwareInput {

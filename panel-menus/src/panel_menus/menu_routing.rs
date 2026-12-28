@@ -170,6 +170,7 @@ impl PanelMenus {
                                 .idle_chain(),
                             desktop_entries: shell_readings.desktop_entries,
                             outputs: shell_readings.outputs,
+                            icon_catalog: shell_readings.icon_catalog,
                         },
                     )
                     .map(PanelMenusMessage::TopEnd);
@@ -221,7 +222,7 @@ impl PanelMenus {
                     message,
                     config,
                     clock,
-                    &self.top_end.gaming.gamepad_group.gamepad_state.controllers,
+                    &self.top_end.gaming.readings.gamepad_state.controllers,
                 )
                 .map(PanelMenusMessage::TopStart),
             PanelMenusMessage::TopCenter(message) => self
@@ -243,6 +244,7 @@ impl PanelMenus {
                             .idle_chain(),
                         desktop_entries: shell_readings.desktop_entries,
                         outputs: shell_readings.outputs,
+                        icon_catalog: shell_readings.icon_catalog,
                     },
                 )
                 .map(PanelMenusMessage::TopEnd),
@@ -260,7 +262,7 @@ impl PanelMenus {
                         TopStartMessage::Shared(shared.clone()),
                         config,
                         clock,
-                        &self.top_end.gaming.gamepad_group.gamepad_state.controllers,
+                        &self.top_end.gaming.readings.gamepad_state.controllers,
                     )
                     .map(PanelMenusMessage::TopStart),
                 self.top_center
@@ -285,6 +287,7 @@ impl PanelMenus {
                                 .idle_chain(),
                             desktop_entries: shell_readings.desktop_entries,
                             outputs: shell_readings.outputs,
+                            icon_catalog: shell_readings.icon_catalog,
                         },
                     )
                     .map(PanelMenusMessage::TopEnd),
@@ -312,7 +315,7 @@ impl PanelMenus {
             self.top_start
                 .subscription(
                     config,
-                    &self.top_end.gaming.gamepad_group.gamepad_state.controllers,
+                    &self.top_end.gaming.readings.gamepad_state.controllers,
                 )
                 .map(PanelMenusMessage::TopStart),
             self.top_center
@@ -330,6 +333,7 @@ impl PanelMenus {
                             .idle_chain(),
                         desktop_entries: shell_readings.desktop_entries,
                         outputs: shell_readings.outputs,
+                        icon_catalog: shell_readings.icon_catalog,
                     },
                 )
                 .map(PanelMenusMessage::TopEnd),

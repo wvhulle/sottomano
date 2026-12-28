@@ -20,7 +20,6 @@ use sottomano_surfaces::{
     menu_handles::node_key::NodeKey,
 };
 use sottomano_top_center_zone::agenda_menu::notification_group::pending_notifications::NotificationStatus;
-use sottomano_top_end_zone::gaming_menu::menu_routing::GamingMenuFromParent;
 
 use crate::desktop_shell::DesktopShell;
 
@@ -130,7 +129,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                     config,
                     clock,
                     layout,
-                    &menus.top_end.gaming.gamepad_group.gamepad_state.controllers,
+                    &menus.top_end.gaming.readings.gamepad_state.controllers,
                     open_submenus,
                 ),
                 PanelMenusMessage::from,
@@ -161,10 +160,8 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                 menus.top_end.gaming.cascade_groups(
                     config,
                     clock,
+                    &self.icon_catalog,
                     layout,
-                    GamingMenuFromParent {
-                        icon_catalog: &self.icon_catalog,
-                    },
                     open_submenus,
                 ),
                 PanelMenusMessage::from,
@@ -284,7 +281,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                 key,
                 config,
                 clock,
-                &menus.top_end.gaming.gamepad_group.gamepad_state.controllers,
+                &menus.top_end.gaming.readings.gamepad_state.controllers,
             ),
             GroupMenuTopic::Agenda => menus.top_center.agenda.card(
                 &menus.location,

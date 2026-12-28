@@ -66,6 +66,7 @@ impl NetworkMenu {
     ) -> NodeAction<NetworkMenuMessage> {
         renew_groups(
             &mut self.groups,
+            |_key| true,
             fresh_keys,
             &self.stored,
             NetworkInput {

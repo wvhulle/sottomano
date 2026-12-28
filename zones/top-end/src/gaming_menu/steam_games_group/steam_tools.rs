@@ -1,18 +1,16 @@
 use std::{
+    collections::BTreeMap,
     convert::Infallible,
     fmt::{self, Display, Formatter},
     ops::Index,
 };
 
-use corredo::{
-    popovers::{MenuItem, MenuRowLayout},
-    theming::text_color,
-};
-use iced::Element;
+use corredo::theming::text_color;
+use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardOffer, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline, GroupState, HeadlineValue,
-    IndicatorNode, KeyedChildEvent, NodeAction, NodeGestures, NodeStateMessage, Presence,
-    panel_node::PanelNode,
+    ChildEvent, DrawPlacement, GroupHeadline, GroupNode, GroupState, HeadlineValue, IndicatorNode,
+    KeyedChildEvent, KeyedGroupMessage, NodeAction, NodeGestures, NodeStateMessage, Presence,
+    panel_node::PanelNode, replace_indicators,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -20,8 +18,9 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
     indicator_keys::steam_library_indicators::SteamAppKey,
+    menu_handles::menu_group_keys::GamingGroupKey,
     shell_theme::themed_text::panel_text,
 };
 use sottomano_system_readings::steam_client_files::{
@@ -34,6 +33,7 @@ use super::{
     install_size::size_text,
     steam_tool::SteamTool,
 };
+use crate::gaming_menu::{GamingInput, GamingMenu, menu_routing::GamingMenuMessage};
 
 pub(super) fn wrench_view<'node, Message: 'node>(config: &Config) -> Element<'node, Message> {
     IconGlyph::from(Phosphor::Wrench(Weight::Regular))
@@ -41,7 +41,7 @@ pub(super) fn wrench_view<'node, Message: 'node>(config: &Config) -> Element<'no
 }
 
 pub struct SteamTools {
-    pub indicators: ChildNodes<SteamTools>,
+    pub indicators: BTreeMap<SteamAppKey, Box<dyn IndicatorNode<SteamTools>>>,
     pub state: GroupState,
 }
 
@@ -67,7 +67,7 @@ impl Index<SteamAppKey> for SteamTools {
     type Output = dyn IndicatorNode<SteamTools>;
 
     fn index(&self, key: SteamAppKey) -> &Self::Output {
-        &self.indicators[key]
+        self.indicators[&key].as_ref()
     }
 }
 
@@ -79,7 +79,7 @@ impl PanelNode for SteamTools {
     type Message = SteamToolsMessage;
 
     fn child_keys(&self) -> impl Iterator<Item = SteamAppKey> {
-        self.indicators.entries.keys().cloned()
+        self.indicators.keys().cloned()
     }
 }
 
@@ -92,7 +92,7 @@ impl Display for SteamTools {
 impl Default for SteamTools {
     fn default() -> Self {
         Self {
-            indicators: ChildNodes::default(),
+            indicators: BTreeMap::new(),
             state: GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::SteamTools)),
         }
     }
@@ -109,36 +109,35 @@ impl SteamTools {
             entries_in_role(library_usage, SteamLibraryRole::Tooling).count()
         )
     }
+}
 
-    #[must_use]
-    pub fn presence(&self) -> Presence {
-        if self.indicators.entries.is_empty() {
+impl GroupNode for SteamTools {
+    type Parent = GamingMenu;
+
+    fn group_state(&self) -> &GroupState {
+        &self.state
+    }
+
+    fn presence(&self, _input: GamingInput<'_>) -> Presence {
+        if self.indicators.is_empty() {
             Presence::Unlisted
         } else {
             Presence::Listed
         }
     }
 
-    #[must_use]
-    pub fn rows_view<'node>(
-        &'node self,
-        library: &'node SteamLibraryReading,
-        config: &'node Config,
-        clock: Clock,
-        layout: MenuRowLayout,
-    ) -> Vec<MenuItem<'node, SteamToolsMessage>> {
-        self.indicators
-            .menu_rows(library, &self.state, config, clock, layout)
+    fn child_input<'node>(&'node self, input: GamingInput<'node>) -> &'node SteamLibraryReading {
+        &input.readings.library_usage
     }
 
-    #[must_use]
-    pub fn view<'node>(
+    fn headline<'node>(
         &'node self,
-        library: &'node SteamLibraryReading,
+        input: GamingInput<'node>,
         config: &'node Config,
-        clock: Clock,
-        placement: DrawPlacement,
-    ) -> Element<'node, SteamToolsMessage> {
+        _clock: Clock,
+        _placement: DrawPlacement,
+    ) -> GroupHeadline<'node, Self::Message> {
+        let library = &input.readings.library_usage;
         let value = match library.get() {
             Some(library_usage) => HeadlineValue::Shown(
                 panel_text(
@@ -149,56 +148,73 @@ impl SteamTools {
             ),
             None => HeadlineValue::Absent,
         };
-        self.indicators.group_view(
-            GroupHeadline {
-                title: self.to_string(),
-                icon: wrench_view(config),
-                value,
-                gestures: NodeGestures::default(),
-            },
-            library,
-            &self.state,
-            config,
-            clock,
-            placement,
-        )
+        GroupHeadline {
+            title: self.to_string(),
+            icon: wrench_view(config),
+            value,
+            gestures: NodeGestures::default(),
+        }
     }
 
-    #[must_use]
-    pub fn card(
-        &self,
-        library: &SteamLibraryReading,
-        row: &NodeName,
-        config: &Config,
-        clock: Clock,
-    ) -> CardOffer {
-        self.indicators.named_card(row, library, config, clock)
-    }
-
-    pub fn reconcile_tools(&mut self, library_usage: &SteamLibraryUsage) {
-        let apps: Vec<SteamAppKey> = entries_in_role(library_usage, SteamLibraryRole::Tooling)
-            .map(|entry| SteamAppKey::from(entry.installed_app))
-            .collect();
-        self.indicators
-            .entries
-            .retain(|app, _entry| apps.contains(app));
-        apps.into_iter().for_each(|app| {
-            self.indicators
-                .renew_quiet(&self.state, app.clone(), SteamTool::from(app));
-        });
-    }
-
-    pub fn update(&mut self, message: SteamToolsMessage) -> NodeAction<SteamToolsMessage> {
+    fn update(
+        &mut self,
+        message: SteamToolsMessage,
+        _input: GamingInput<'_>,
+        _config: &Config,
+        _clock: Clock,
+    ) -> NodeAction<SteamToolsMessage> {
         match message {
             SteamToolsMessage::Indicator(KeyedChildEvent {
                 key,
                 event: ChildEvent::State(message),
-            }) => self
-                .indicators
-                .child_state_changed(key, message, &self.state),
+            }) => Self::indicator_state_changed(&mut self.indicators, key, message, &self.state),
             SteamToolsMessage::State(message) => {
-                self.indicators.state_changed(message, &mut self.state)
+                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
             }
+        }
+    }
+
+    fn subscription(
+        &self,
+        _input: GamingInput<'_>,
+        _config: &Config,
+    ) -> Subscription<SteamToolsMessage> {
+        Subscription::none()
+    }
+
+    fn parent_reading_changed(
+        &mut self,
+        input: GamingInput<'_>,
+        _config: &Config,
+        _clock: Clock,
+    ) -> NodeAction<SteamToolsMessage> {
+        let tools = input
+            .readings
+            .library_usage
+            .get()
+            .into_iter()
+            .flat_map(|library_usage| entries_in_role(library_usage, SteamLibraryRole::Tooling))
+            .map(|entry| SteamAppKey::from(entry.installed_app))
+            .map(|app| (app.clone(), SteamTool::from(app)))
+            .collect();
+        replace_indicators(&mut self.indicators, tools, &self.state);
+        NodeAction::None
+    }
+}
+
+impl From<KeyedGroupMessage<GamingGroupKey, SteamToolsMessage>> for GamingMenuMessage {
+    fn from(keyed: KeyedGroupMessage<GamingGroupKey, SteamToolsMessage>) -> Self {
+        GamingMenuMessage::SteamTools(keyed.message)
+    }
+}
+
+impl TryFrom<GamingMenuMessage> for SteamToolsMessage {
+    type Error = GamingMenuMessage;
+
+    fn try_from(message: GamingMenuMessage) -> Result<Self, GamingMenuMessage> {
+        match message {
+            GamingMenuMessage::SteamTools(message) => Ok(message),
+            other => Err(other),
         }
     }
 }

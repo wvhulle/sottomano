@@ -1,18 +1,16 @@
 use std::{
+    collections::BTreeMap,
     fmt::{self, Display, Formatter},
     ops::Index,
 };
 
-use corredo::{
-    popovers::{MenuItem, MenuRowLayout},
-    theming::text_color,
-};
-use iced::Element;
+use corredo::theming::text_color;
+use iced::Subscription;
 use sottomano_compositor_model::program_launches::ProgramLaunch;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardOffer, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline, GroupState, HeadlineValue,
-    IndicatorNode, KeyedChildEvent, NodeAction, NodeGestures, NodeStateMessage,
-    panel_node::PanelNode,
+    ChildEvent, DrawPlacement, GroupHeadline, GroupNode, GroupState, HeadlineValue, IndicatorNode,
+    KeyedChildEvent, KeyedGroupMessage, NodeAction, NodeGestures, NodeStateMessage,
+    panel_node::PanelNode, replace_indicators,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -24,6 +22,7 @@ use sottomano_surfaces::{
     indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
     indicator_keys::steam_library_indicators::SteamAppKey,
     localized_text::localized_quantities::Quantity,
+    menu_handles::menu_group_keys::GamingGroupKey,
     shell_theme::themed_text::panel_text,
 };
 use sottomano_system_commands::steam_client_pages::SteamClientPage;
@@ -33,14 +32,15 @@ use sottomano_system_readings::steam_client_files::{
 use sottomano_toml_config::Config;
 
 use super::{
-    super::steam_library_entries::{LibraryEntry, SteamLibraryReading},
-    collection_game::CollectionGame,
+    super::steam_library_entries::SteamLibraryReading, collection_game::CollectionGame,
+    installed_collections,
 };
+use crate::gaming_menu::{GamingInput, GamingMenu, menu_routing::GamingMenuMessage};
 
 pub struct HandPickedCollection {
     pub collection_id: SteamCollectionId,
     pub name: NodeName,
-    pub indicators: ChildNodes<HandPickedCollection>,
+    pub indicators: BTreeMap<SteamAppKey, Box<dyn IndicatorNode<HandPickedCollection>>>,
     pub state: GroupState,
 }
 
@@ -77,7 +77,7 @@ impl Index<SteamAppKey> for HandPickedCollection {
     type Output = dyn IndicatorNode<HandPickedCollection>;
 
     fn index(&self, key: SteamAppKey) -> &Self::Output {
-        &self.indicators[key]
+        self.indicators[&key].as_ref()
     }
 }
 
@@ -89,7 +89,7 @@ impl PanelNode for HandPickedCollection {
     type Message = HandPickedCollectionMessage;
 
     fn child_keys(&self) -> impl Iterator<Item = SteamAppKey> {
-        self.indicators.entries.keys().cloned()
+        self.indicators.keys().cloned()
     }
 }
 
@@ -109,82 +109,52 @@ impl HandPickedCollection {
         Self {
             collection_id,
             name,
-            indicators: ChildNodes::default(),
+            indicators: BTreeMap::new(),
             state,
         }
     }
+}
 
-    #[must_use]
-    pub fn rows_view<'node>(
-        &'node self,
-        input: CollectionInput<'node>,
-        config: &'node Config,
-        clock: Clock,
-        layout: MenuRowLayout,
-    ) -> Vec<MenuItem<'node, HandPickedCollectionMessage>> {
-        self.indicators
-            .menu_rows(input, &self.state, config, clock, layout)
+impl GroupNode for HandPickedCollection {
+    type Parent = GamingMenu;
+
+    fn group_state(&self) -> &GroupState {
+        &self.state
     }
 
-    #[must_use]
-    pub fn view<'node>(
+    fn child_input<'node>(&'node self, input: GamingInput<'node>) -> CollectionInput<'node> {
+        CollectionInput {
+            library: &input.readings.library_usage,
+            icon_catalog: input.icon_catalog,
+        }
+    }
+
+    fn headline<'node>(
         &'node self,
-        input: CollectionInput<'node>,
+        _input: GamingInput<'node>,
         config: &'node Config,
-        clock: Clock,
-        placement: DrawPlacement,
-    ) -> Element<'node, HandPickedCollectionMessage> {
+        _clock: Clock,
+        _placement: DrawPlacement,
+    ) -> GroupHeadline<'node, Self::Message> {
         let summary = format!(
             "{} games",
-            Quantity::count(self.indicators.entries.len()).localized_text(config.calendar.locale)
+            Quantity::count(self.indicators.len()).localized_text(config.calendar.locale)
         );
-        self.indicators.group_view(
-            GroupHeadline {
-                title: self.to_string(),
-                icon: IconGlyph::from(Phosphor::Folders(Weight::Regular))
-                    .view(config.theme.font.icon_size_px, text_color),
-                value: HeadlineValue::Shown(panel_text(&config.theme.font, summary).into()),
-                gestures: NodeGestures::default(),
-            },
-            input,
-            &self.state,
-            config,
-            clock,
-            placement,
-        )
+        GroupHeadline {
+            title: self.to_string(),
+            icon: IconGlyph::from(Phosphor::Folders(Weight::Regular))
+                .view(config.theme.font.icon_size_px, text_color),
+            value: HeadlineValue::Shown(panel_text(&config.theme.font, summary).into()),
+            gestures: NodeGestures::default(),
+        }
     }
 
-    #[must_use]
-    pub fn card(
-        &self,
-        input: CollectionInput<'_>,
-        row: &NodeName,
-        config: &Config,
-        clock: Clock,
-    ) -> CardOffer {
-        self.indicators.named_card(row, input, config, clock)
-    }
-
-    pub fn reconcile_games<'library>(
-        &mut self,
-        members: impl IntoIterator<Item = LibraryEntry<'library>>,
-    ) {
-        let apps: Vec<SteamAppKey> = members
-            .into_iter()
-            .map(|member| SteamAppKey::from(member.installed_app))
-            .collect();
-        self.indicators
-            .entries
-            .retain(|app, _entry| apps.contains(app));
-        apps.into_iter().for_each(|app| {
-            self.indicators
-                .renew_quiet(&self.state, app.clone(), CollectionGame::from(app));
-        });
-    }
-
-    pub fn update(
+    fn update(
         &mut self,
         message: HandPickedCollectionMessage,
+        _input: GamingInput<'_>,
+        _config: &Config,
+        _clock: Clock,
     ) -> NodeAction<HandPickedCollectionMessage> {
         match message {
             HandPickedCollectionMessage::Indicator(KeyedChildEvent {
@@ -194,12 +164,60 @@ impl HandPickedCollection {
             HandPickedCollectionMessage::Indicator(KeyedChildEvent {
                 key,
                 event: ChildEvent::State(message),
-            }) => self
-                .indicators
-                .child_state_changed(key, message, &self.state),
+            }) => Self::indicator_state_changed(&mut self.indicators, key, message, &self.state),
             HandPickedCollectionMessage::State(message) => {
-                self.indicators.state_changed(message, &mut self.state)
+                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
             }
+        }
+    }
+
+    fn subscription(
+        &self,
+        _input: GamingInput<'_>,
+        _config: &Config,
+    ) -> Subscription<HandPickedCollectionMessage> {
+        Subscription::none()
+    }
+
+    fn parent_reading_changed(
+        &mut self,
+        input: GamingInput<'_>,
+        _config: &Config,
+        _clock: Clock,
+    ) -> NodeAction<HandPickedCollectionMessage> {
+        installed_collections(input.readings)
+            .into_iter()
+            .filter(|installed| installed.collection.collection_id == self.collection_id)
+            .for_each(|installed| {
+                self.name = NodeName::Named(installed.collection.name.clone().into());
+                let games = installed
+                    .members
+                    .into_iter()
+                    .map(|member| SteamAppKey::from(member.installed_app))
+                    .map(|app| (app.clone(), CollectionGame::from(app)))
+                    .collect();
+                replace_indicators(&mut self.indicators, games, &self.state);
+            });
+        NodeAction::None
+    }
+}
+
+impl From<KeyedGroupMessage<GamingGroupKey, HandPickedCollectionMessage>> for GamingMenuMessage {
+    fn from(keyed: KeyedGroupMessage<GamingGroupKey, HandPickedCollectionMessage>) -> Self {
+        let GamingGroupKey::SteamCollection(collection_id) = keyed.key else {
+            unreachable!("only a collection sends collection messages")
+        };
+        GamingMenuMessage::SteamCollection(collection_id, keyed.message)
+    }
+}
+
+impl TryFrom<GamingMenuMessage> for HandPickedCollectionMessage {
+    type Error = GamingMenuMessage;
+
+    fn try_from(message: GamingMenuMessage) -> Result<Self, GamingMenuMessage> {
+        match message {
+            GamingMenuMessage::SteamCollection(_collection_id, message) => Ok(message),
+            other => Err(other),
         }
     }
 }

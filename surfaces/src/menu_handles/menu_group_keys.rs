@@ -2,7 +2,9 @@ use std::path::PathBuf;
 
 use sottomano_system_readings::{
     cpu_memory_compute::pci_gpu_samples::PciBusId,
-    disk_storage::block_filesystem_mounts::KernelDevice, home_assistant_entities::AreaPlacement,
+    disk_storage::block_filesystem_mounts::KernelDevice,
+    home_assistant_entities::AreaPlacement,
+    steam_client_files::{steam_collections::SteamCollectionId, steam_log_lines::SteamAppId},
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -85,4 +87,15 @@ pub enum DisplayGroupKey {
     DarkMode,
     ColorTemperature,
     Wallpaper,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum GamingGroupKey {
+    Controller(String),
+    ControllerDiscovery,
+    SteamDownloads,
+    SteamGame(SteamAppId),
+    SteamTools,
+    SteamCollection(SteamCollectionId),
+    FilteredCollections,
 }

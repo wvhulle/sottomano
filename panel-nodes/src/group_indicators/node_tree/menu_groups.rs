@@ -251,6 +251,7 @@ where
 
 pub fn renew_groups<Menu: PanelNode>(
     groups: &mut BTreeMap<Menu::ChildKey, Box<dyn MenuGroup<Menu>>>,
+    in_family: impl Fn(&Menu::ChildKey) -> bool,
     fresh_keys: &[Menu::ChildKey],
     stored: &RestoredStates,
     input: Menu::ChildInput<'_>,
@@ -259,6 +260,7 @@ pub fn renew_groups<Menu: PanelNode>(
 ) -> NodeAction<Menu::Message> {
     groups
         .iter_mut()
+        .filter(|(key, _group)| in_family(key))
         .map(|(key, group)| {
             let renewed = group.menu_reading_changed(key.clone(), input, config, clock);
             let restored = match stored {

@@ -52,7 +52,7 @@ use sottomano_top_center_zone::{
         notification_group::pending_notifications::NotificationStatus,
     },
 };
-use sottomano_top_end_zone::{TopEndMessage, gaming_menu::menu_routing::GamingMenuFromParent};
+use sottomano_top_end_zone::TopEndMessage;
 use sottomano_top_start_zone::TopStartMessage;
 
 use crate::{
@@ -285,7 +285,7 @@ impl ShowcasedMenus {
                     clock,
                     place,
                     (),
-                    &menus.top_end.gaming.gamepad_group.gamepad_state.controllers,
+                    &menus.top_end.gaming.readings.gamepad_state.controllers,
                 )
                 .map(|message| {
                     lifted(PanelMenusMessage::TopStart(TopStartMessage::Network(
@@ -318,15 +318,7 @@ impl ShowcasedMenus {
             GroupMenuTopic::Gaming => menus
                 .top_end
                 .gaming
-                .view(
-                    config,
-                    clock,
-                    place,
-                    GamingMenuFromParent {
-                        icon_catalog: &self.icon_catalog,
-                    },
-                    (),
-                )
+                .view(config, clock, place, (), &self.icon_catalog)
                 .map(|message| lifted(PanelMenusMessage::TopEnd(TopEndMessage::Gaming(message)))),
             GroupMenuTopic::Home => menus
                 .top_end
@@ -448,7 +440,7 @@ impl ShowcasedMenus {
                     config,
                     clock,
                     layout,
-                    &menus.top_end.gaming.gamepad_group.gamepad_state.controllers,
+                    &menus.top_end.gaming.readings.gamepad_state.controllers,
                     open_submenus,
                 ),
                 PanelMenusMessage::from,
@@ -479,10 +471,8 @@ impl ShowcasedMenus {
                 menus.top_end.gaming.cascade_groups(
                     config,
                     clock,
+                    &self.icon_catalog,
                     layout,
-                    GamingMenuFromParent {
-                        icon_catalog: &self.icon_catalog,
-                    },
                     open_submenus,
                 ),
                 PanelMenusMessage::from,
@@ -604,7 +594,7 @@ impl ShowcasedMenus {
                 key,
                 config,
                 clock,
-                &menus.top_end.gaming.gamepad_group.gamepad_state.controllers,
+                &menus.top_end.gaming.readings.gamepad_state.controllers,
             ),
             GroupMenuTopic::Agenda => menus.top_center.agenda.card(
                 &menus.location,

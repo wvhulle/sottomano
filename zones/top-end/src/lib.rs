@@ -1,3 +1,4 @@
+use sottomano_surfaces::icon_catalog::drawable_icon_catalog::IconCatalog;
 pub mod display_menu;
 pub mod gaming_menu;
 pub mod home_menu;
@@ -20,10 +21,7 @@ use sottomano_toml_config::Config;
 
 use crate::{
     display_menu::{DisplayMenu, menu_routing::DisplayMenuMessage},
-    gaming_menu::{
-        GamingMenu,
-        menu_routing::{GamingMenuFromParent, GamingMenuMessage},
-    },
+    gaming_menu::{GamingMenu, menu_routing::GamingMenuMessage},
     home_menu::{HomeMenu, menu_routing::HomeMenuMessage},
     media_menu::{MediaMenu, menu_routing::MediaMenuMessage},
     session_power_menu::{
@@ -60,6 +58,7 @@ pub struct TopEndParentState<'parent> {
     pub idle_chain: ResolvedIdleChain,
     pub desktop_entries: &'parent DesktopEntries,
     pub outputs: &'parent HashMap<String, OutputInfo>,
+    pub icon_catalog: &'parent IconCatalog,
 }
 
 impl PanelNode for TopEndZone {
@@ -139,10 +138,8 @@ impl PanelNode for TopEndZone {
                             config,
                             clock,
                             DrawPlacement::PanelItem,
-                            GamingMenuFromParent {
-                                icon_catalog: handles.assets.icon_catalog,
-                            },
                             (),
+                            parent_state.icon_catalog,
                         )
                         .map(TopEndMessage::Gaming),
                 ),
@@ -179,7 +176,7 @@ impl PanelNode for TopEndZone {
                 .map(TopEndMessage::Media),
             TopEndMessage::Gaming(message) => self
                 .gaming
-                .update(message, config, clock, ())
+                .update(message, config, clock, parent_state.icon_catalog)
                 .map(TopEndMessage::Gaming),
             TopEndMessage::Home(message) => self
                 .home
@@ -208,7 +205,12 @@ impl PanelNode for TopEndZone {
                     )
                     .map(TopEndMessage::Media),
                 self.gaming
-                    .update(GamingMenuMessage::Shared(shared.clone()), config, clock, ())
+                    .update(
+                        GamingMenuMessage::Shared(shared.clone()),
+                        config,
+                        clock,
+                        parent_state.icon_catalog,
+                    )
                     .map(TopEndMessage::Gaming),
                 self.home
                     .update(HomeMenuMessage::Shared(shared.clone()), config, clock, ())
@@ -238,7 +240,7 @@ impl PanelNode for TopEndZone {
                 .subscription(config, parent_state.desktop_entries)
                 .map(TopEndMessage::Media),
             self.gaming
-                .subscription(config, ())
+                .subscription(config, parent_state.icon_catalog)
                 .map(TopEndMessage::Gaming),
             self.home.subscription(config, ()).map(TopEndMessage::Home),
         ])

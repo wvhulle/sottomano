@@ -5,30 +5,19 @@ use std::{
     ops::Index,
 };
 
-use corredo::{
-    popovers::{ControlledValue, MenuItem, MenuRowLayout},
-    theming::text_color,
-};
+use corredo::popovers::ControlledValue;
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::{
     indicator_drawing::failure_marker,
-    node_tree::{
-        CardOffer, ChildEvent, ChildNodes, ChildState, DrawPlacement, GroupHeadline, GroupState,
-        HeadlineValue, IndicatorNode, KeyedChildEvent, NodeAction, NodeGestures, NodeStateMessage,
-        Presence, SectionNode, panel_node::PanelNode,
-    },
+    node_tree::{ChildState, IndicatorNode, Presence, SectionNode, panel_node::PanelNode},
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    glyph_icons::{
-        icon_glyph::IconGlyph,
-        phosphor::{Phosphor, Weight},
-    },
+    glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
         hover_card_body::{Caption, Section, SectionBody, SectionContent},
         latest_source_value::LatestSourceValue,
     },
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
     indicator_keys::controller_discovery_indicators::ControllerDiscoveryIndicatorKey,
     shell_theme::{
         engaged_looks::status_glyph,
@@ -38,14 +27,14 @@ use sottomano_surfaces::{
 use sottomano_system_readings::gamepad_steer_properties::DeviceDiscoverySource;
 use sottomano_toml_config::{Config, severity::Severity};
 
-const CONTROLLER_DISCOVERY_GROUP: &str = "controller_discovery";
+use super::controller_discovery_group::DiscoveryGroup;
 
-const FAILED_LOOK: StatusLook = StatusLook {
+pub(super) const FAILED_LOOK: StatusLook = StatusLook {
     activity: Activity::Off,
     severity: Severity::Critical,
 };
 
-type DiscoveryReading = LatestSourceValue<DeviceDiscoverySource>;
+pub(super) type DiscoveryReading = LatestSourceValue<DeviceDiscoverySource>;
 
 pub struct DiscoveryFailure {
     pub state: ChildState,
@@ -159,127 +148,5 @@ impl IndicatorNode<DiscoveryGroup> for DiscoveryFailure {
         _clock: Clock,
     ) -> ControlledValue<'node, Infallible> {
         ControlledValue::Uncontrolled(failure_marker(config, FAILED_LOOK))
-    }
-}
-
-pub struct DiscoveryGroup {
-    pub indicators: ChildNodes<DiscoveryGroup>,
-    pub state: GroupState,
-}
-
-#[derive(Debug, Clone)]
-pub enum DiscoveryMessage {
-    Indicator(KeyedChildEvent<ControllerDiscoveryIndicatorKey, Infallible>),
-    State(NodeStateMessage),
-}
-
-impl From<KeyedChildEvent<ControllerDiscoveryIndicatorKey, Infallible>> for DiscoveryMessage {
-    fn from(event: KeyedChildEvent<ControllerDiscoveryIndicatorKey, Infallible>) -> Self {
-        DiscoveryMessage::Indicator(event)
-    }
-}
-
-impl From<NodeStateMessage> for DiscoveryMessage {
-    fn from(message: NodeStateMessage) -> Self {
-        DiscoveryMessage::State(message)
-    }
-}
-
-impl Index<ControllerDiscoveryIndicatorKey> for DiscoveryGroup {
-    type Output = dyn IndicatorNode<DiscoveryGroup>;
-
-    fn index(&self, key: ControllerDiscoveryIndicatorKey) -> &Self::Output {
-        &self.indicators[key]
-    }
-}
-
-impl PanelNode for DiscoveryGroup {
-    type ChildKey = ControllerDiscoveryIndicatorKey;
-    type Child = dyn IndicatorNode<DiscoveryGroup>;
-    type ChildMessage = Infallible;
-    type ChildInput<'parent> = &'parent DiscoveryReading;
-    type Message = DiscoveryMessage;
-
-    fn child_keys(&self) -> impl Iterator<Item = ControllerDiscoveryIndicatorKey> {
-        self.indicators.entries.keys().copied()
-    }
-}
-
-impl Display for DiscoveryGroup {
-    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
-        ControllerDiscoveryIndicatorKey::Failure.fmt(formatter)
-    }
-}
-
-impl Default for DiscoveryGroup {
-    fn default() -> Self {
-        let state = GroupState::from(IndicatorGroupKey::durable(
-            IndicatorGroupFamily::Gamepad,
-            CONTROLLER_DISCOVERY_GROUP,
-        ));
-        Self {
-            indicators: ChildNodes::default().quiet(
-                &state,
-                ControllerDiscoveryIndicatorKey::Failure,
-                DiscoveryFailure::default(),
-            ),
-            state,
-        }
-    }
-}
-
-impl DiscoveryGroup {
-    #[must_use]
-    pub fn rows_view<'node>(
-        &'node self,
-        discovery: &'node DiscoveryReading,
-        config: &'node Config,
-        clock: Clock,
-        layout: MenuRowLayout,
-    ) -> Vec<MenuItem<'node, DiscoveryMessage>> {
-        self.indicators
-            .menu_rows(discovery, &self.state, config, clock, layout)
-    }
-
-    pub fn view<'node>(
-        &'node self,
-        discovery: &'node DiscoveryReading,
-        config: &'node Config,
-        clock: Clock,
-        placement: DrawPlacement,
-    ) -> Element<'node, DiscoveryMessage> {
-        self.indicators.group_view(
-            GroupHeadline {
-                title: self.to_string(),
-                icon: IconGlyph::from(Phosphor::Joystick(Weight::Regular))
-                    .view(config.theme.font.icon_size_px, text_color),
-                value: HeadlineValue::Shown(failure_marker(config, FAILED_LOOK)),
-                gestures: NodeGestures::default(),
-            },
-            discovery,
-            &self.state,
-            config,
-            clock,
-            placement,
-        )
-    }
-
-    #[must_use]
-    pub fn card(&self, discovery: &DiscoveryReading, config: &Config, clock: Clock) -> CardOffer {
-        self[ControllerDiscoveryIndicatorKey::Failure].hover_card(discovery, config, clock)
-    }
-
-    pub fn update(&mut self, message: DiscoveryMessage) -> NodeAction<DiscoveryMessage> {
-        match message {
-            DiscoveryMessage::Indicator(KeyedChildEvent {
-                key,
-                event: ChildEvent::State(message),
-            }) => self
-                .indicators
-                .child_state_changed(key, message, &self.state),
-            DiscoveryMessage::State(message) => {
-                self.indicators.state_changed(message, &mut self.state)
-            }
-        }
     }
 }

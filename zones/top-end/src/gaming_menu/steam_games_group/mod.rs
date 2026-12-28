@@ -1,29 +1,25 @@
+use sottomano_panel_nodes::group_indicators::node_tree::settle_discovered_groups;
+use sottomano_surfaces::{
+    indicator_group_key::NodeName, menu_handles::menu_group_keys::GamingGroupKey,
+};
+
+use super::{GamingMenu, GamingReadings};
 mod game_processes;
 mod install_size;
 pub mod library_groups;
 pub mod protondb_rating;
 mod running_game;
-mod steam_games_collection;
 mod steam_pages;
 mod steam_tool;
 mod steam_tools;
 
-use std::collections::BTreeMap;
-
-use sottomano_panel_nodes::group_indicators::node_tree::{NodeStateMessage, RestoredStates};
 use sottomano_surfaces::hover_cards::latest_source_value::LatestSourceValue;
-use sottomano_system_readings::{
-    Source,
-    steam_client_files::{
-        running_steam_games::{RunningSteamGame, RunningSteamGames, RunningSteamGamesSource},
-        steam_app_kinds::SteamLibraryRole,
-        steam_app_manifests::InstalledSteamApp,
-        steam_library_usage::{
-            SteamLibraryFolderUsage, SteamLibraryUsage, SteamLibraryUsageSource,
-        },
-        steam_log_lines::SteamAppId,
-    },
-    theme_icons::icon_requests::IconRequest,
+use sottomano_system_readings::steam_client_files::{
+    running_steam_games::{RunningSteamGame, RunningSteamGamesSource},
+    steam_app_kinds::SteamLibraryRole,
+    steam_app_manifests::InstalledSteamApp,
+    steam_library_usage::{SteamLibraryFolderUsage, SteamLibraryUsageSource},
+    steam_log_lines::SteamAppId,
 };
 use uom::si::f64::Ratio;
 
@@ -31,15 +27,7 @@ pub use self::{
     library_groups::{SteamGame, SteamGameIndicatorMessage, SteamGameMessage},
     steam_tools::{SteamTools, SteamToolsMessage},
 };
-use super::steam_library_entries::{entries_in_role, library_share, steam_game_icon_request};
-
-#[derive(Debug, Clone)]
-pub enum SteamGamesMessage {
-    RunningGames(Result<RunningSteamGames, <RunningSteamGamesSource as Source>::SourceError>),
-    Game(SteamAppId, SteamGameMessage),
-    Tools(SteamToolsMessage),
-    Shared(NodeStateMessage),
-}
+use super::steam_library_entries::{entries_in_role, library_share};
 
 #[derive(Clone, Copy)]
 pub struct InstalledGame<'library> {
@@ -56,48 +44,12 @@ pub struct RunningGameActivity<'library> {
     pub running_games: &'library LatestSourceValue<RunningSteamGamesSource>,
 }
 
-pub struct SteamGamesGroup {
-    pub running_games: LatestSourceValue<RunningSteamGamesSource>,
-    pub games: BTreeMap<SteamAppId, SteamGame>,
-    pub tools: SteamTools,
-    pub stored: RestoredStates,
-}
-
-impl Default for SteamGamesGroup {
-    fn default() -> Self {
-        Self {
-            running_games: LatestSourceValue::default(),
-            games: BTreeMap::new(),
-            tools: SteamTools::default(),
-            stored: RestoredStates::Unrestored,
-        }
-    }
-}
-
-impl SteamGamesGroup {
-    #[must_use]
-    pub fn icon_requests(&self) -> Vec<IconRequest> {
-        self.running_games
-            .get()
-            .into_iter()
-            .flat_map(|running| running.games.iter())
-            .map(|running_game| steam_game_icon_request(running_game.app_id))
-            .collect()
-    }
-
-    #[must_use]
-    pub fn running_game_icon_request(&self) -> Option<IconRequest> {
-        let running_game = self.running_games.get()?.games.first()?;
-        Some(steam_game_icon_request(running_game.app_id))
-    }
-}
-
-fn game_activities<'library>(
-    running_games_source: &'library LatestSourceValue<RunningSteamGamesSource>,
-    library: &'library LatestSourceValue<SteamLibraryUsageSource>,
-    library_usage: &'library SteamLibraryUsage,
-) -> Vec<RunningGameActivity<'library>> {
-    running_games_source
+fn game_activities(readings: &GamingReadings) -> Vec<RunningGameActivity<'_>> {
+    let Some(library_usage) = readings.library_usage.get() else {
+        return Vec::new();
+    };
+    readings
+        .running_games
         .get()
         .into_iter()
         .flat_map(|running| running.games.iter())
@@ -109,11 +61,34 @@ fn game_activities<'library>(
                     installed_app: entry.installed_app,
                     folder_usage: entry.folder_usage,
                     library_share: library_share(entry.installed_app, library_usage),
-                    library,
+                    library: &readings.library_usage,
                 },
                 running_game,
-                running_games: running_games_source,
+                running_games: &readings.running_games,
             })
         })
         .collect()
+}
+
+fn running_activity(readings: &GamingReadings, app_id: SteamAppId) -> RunningGameActivity<'_> {
+    game_activities(readings)
+        .into_iter()
+        .find(|activity| activity.installed_game.installed_app.app_id == app_id)
+        .expect("a game group is removed when its game stops")
+}
+
+impl GamingMenu {
+    pub(super) fn settle_running_games(&mut self) -> Vec<GamingGroupKey> {
+        settle_discovered_groups(
+            &mut self.groups,
+            |key| matches!(key, GamingGroupKey::SteamGame(_)),
+            game_activities(&self.readings).into_iter().map(|activity| {
+                let game = activity.installed_game.installed_app;
+                (GamingGroupKey::SteamGame(game.app_id), move || {
+                    let name = NodeName::Named(game.name.clone().into());
+                    Box::new(SteamGame::new(game.app_id, name)) as Box<_>
+                })
+            }),
+        )
+    }
 }

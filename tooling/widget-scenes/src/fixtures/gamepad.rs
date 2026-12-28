@@ -25,10 +25,7 @@ use sottomano_surfaces::{
 use sottomano_toml_config::{Config, screen_edges::Position};
 use sottomano_top_end_zone::{
     TopEndMessage,
-    gaming_menu::{
-        gamepad_group::{GamepadMessage, SteerPropertyReading},
-        menu_routing::GamingMenuMessage,
-    },
+    gaming_menu::{gamepad_group::SteerPropertyReading, menu_routing::GamingMenuMessage},
 };
 use uom::si::{
     f64::{Frequency, Ratio},
@@ -174,10 +171,12 @@ pub fn seed(_clock: Clock) -> MenuSeed {
         ..ConnectedControllers::default()
     };
     let messages = [
-        GamepadMessage::SteerProperty(SteerPropertyReading::Bindings(Box::new(Ok(
+        GamingMenuMessage::SteerProperty(SteerPropertyReading::Bindings(Box::new(Ok(
             GamepadBindingsConfig::default(),
         )))),
-        GamepadMessage::SteerProperty(SteerPropertyReading::Controllers(Box::new(Ok(controllers)))),
+        GamingMenuMessage::SteerProperty(SteerPropertyReading::Controllers(Box::new(Ok(
+            controllers,
+        )))),
     ];
     MenuSeed {
         topic: GroupMenuTopic::Gaming,
@@ -185,11 +184,7 @@ pub fn seed(_clock: Clock) -> MenuSeed {
         families: vec![IndicatorGroupFamily::Gamepad],
         messages: messages
             .into_iter()
-            .map(|message| {
-                PanelMenusMessage::TopEnd(TopEndMessage::Gaming(GamingMenuMessage::Gamepad(
-                    message,
-                )))
-            })
+            .map(|message| PanelMenusMessage::TopEnd(TopEndMessage::Gaming(message)))
             .collect(),
     }
 }

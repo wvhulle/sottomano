@@ -96,6 +96,7 @@ impl PanelNode for StorageMenu {
                     .collect();
                 let renewed = renew_groups(
                     &mut self.groups,
+                    |_key| true,
                     &fresh_keys,
                     &self.stored,
                     StorageInput {
@@ -123,6 +124,7 @@ impl PanelNode for StorageMenu {
                 let fresh_keys = self.reconcile_portable_cards();
                 let renewed = renew_groups(
                     &mut self.groups,
+                    |_key| true,
                     &fresh_keys,
                     &self.stored,
                     StorageInput {

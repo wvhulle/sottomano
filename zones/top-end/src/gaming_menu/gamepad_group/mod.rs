@@ -1,5 +1,3 @@
-use std::collections::BTreeMap;
-
 use gamepad_steer_proxy::{
     compositor_custody::ControllerCustody,
     connected_gamepads::{ConnectedGamepad, PhysicalGamepadLink},
@@ -7,38 +5,33 @@ use gamepad_steer_proxy::{
 };
 use sottomano_panel_nodes::{
     gamepad_steer_properties::{DeviceDiscovery, GamepadBindingsConfig},
-    group_indicators::{
-        node_tree::{BusLink, NodeStateMessage, RestoredStates},
-        toggle_control::SwitchPosition,
-    },
+    group_indicators::toggle_control::SwitchPosition,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::SourceDelivery, clock::Clock},
     hover_cards::latest_source_value::LatestSourceValue,
 };
-use sottomano_system_readings::{
-    gamepad_steer_properties::{
-        CompositorControllersSource, ConnectedControllersSource, DeviceDiscoverySource,
-        GamepadBindingsConfigSource, RadioSurroundingsSource,
-    },
-    system_protocol_clients::dbus_desktop_buses::{SessionBus, SystemBus},
+use sottomano_system_readings::gamepad_steer_properties::{
+    CompositorControllersSource, ConnectedControllersSource, DeviceDiscoverySource,
+    GamepadBindingsConfigSource, RadioSurroundingsSource,
 };
 
 mod compositor_driving;
 mod connected_controller;
 mod controller_battery;
 mod controller_discovery_failure;
+mod controller_discovery_group;
 mod controller_group;
 mod controller_link;
 mod controller_marking_labels;
-mod gamepad_collection;
+mod gamepad_steer_feeds;
 mod steam_firmware;
 mod steam_input_route;
 mod steam_radio;
 mod usb_cable;
 
 pub use self::{
-    controller_discovery_failure::{DiscoveryGroup, DiscoveryMessage},
+    controller_discovery_group::{DiscoveryGroup, DiscoveryMessage},
     controller_group::{ControllerGroup, ControllerIndicatorMessage, ControllerMessage},
 };
 
@@ -57,14 +50,6 @@ pub enum SteerPropertyReading {
 pub enum GroupReconciling {
     Needed,
     Unneeded,
-}
-
-#[derive(Debug, Clone)]
-pub enum GamepadMessage {
-    SteerProperty(SteerPropertyReading),
-    Controller(String, ControllerMessage),
-    Discovery(DiscoveryMessage),
-    Shared(NodeStateMessage),
 }
 
 #[derive(Clone, Copy)]
@@ -148,6 +133,13 @@ impl GamepadState {
             .collect()
     }
 
+    pub(super) fn connected_controller(&self, custody_key: &str) -> ControllerInput<'_> {
+        self.controllers_in_player_order()
+            .into_iter()
+            .find(|controller| controller.link.custody_key() == custody_key)
+            .expect("a controller group is removed together with its controller")
+    }
+
     pub(super) fn controller_custody(&self, link: &PhysicalGamepadLink) -> ControllerCustody {
         self.compositor_controllers
             .get()
@@ -161,27 +153,5 @@ impl GamepadState {
             .get()
             .copied()
             .unwrap_or(DeviceDiscovery::Watching)
-    }
-}
-
-pub struct GamepadGroup {
-    pub gamepad_state: GamepadState,
-    pub controllers: BTreeMap<String, ControllerGroup>,
-    pub discovery: DiscoveryGroup,
-    pub stored: RestoredStates,
-    pub session_bus: BusLink<SessionBus>,
-    pub system_bus: BusLink<SystemBus>,
-}
-
-impl Default for GamepadGroup {
-    fn default() -> Self {
-        Self {
-            session_bus: BusLink::Connecting,
-            system_bus: BusLink::Connecting,
-            gamepad_state: GamepadState::default(),
-            controllers: BTreeMap::new(),
-            discovery: DiscoveryGroup::default(),
-            stored: RestoredStates::Unrestored,
-        }
     }
 }

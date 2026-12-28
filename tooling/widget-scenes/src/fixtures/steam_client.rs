@@ -34,9 +34,7 @@ use sottomano_top_end_zone::{
     TopEndMessage,
     gaming_menu::{
         menu_routing::GamingMenuMessage,
-        steam_collections_group::SteamCollectionsMessage,
-        steam_downloads_group::SteamDownloadsMessage,
-        steam_games_group::{SteamGameIndicatorMessage, SteamGameMessage, SteamGamesMessage},
+        steam_games_group::{SteamGameIndicatorMessage, SteamGameMessage},
     },
 };
 use uom::si::{f64::InformationRate, information_rate::megabit_per_second};
@@ -110,11 +108,11 @@ pub fn seed(clock: Clock) -> MenuSeed {
             IndicatorGroupFamily::SteamTools,
         ],
         messages: vec![
-            PanelMenusMessage::TopEnd(TopEndMessage::Gaming(GamingMenuMessage::SteamDownloads(
-                SteamDownloadsMessage::ContentActivity(Ok(SteamContentActivity {
+            PanelMenusMessage::TopEnd(TopEndMessage::Gaming(GamingMenuMessage::ContentActivity(
+                Ok(SteamContentActivity {
                     download_rate: InformationRate::new::<megabit_per_second>(184.0),
                     entries: vec![SteamContentEntry::Downloading(downloading_game())],
-                })),
+                }),
             ))),
             PanelMenusMessage::TopEnd(TopEndMessage::Gaming(GamingMenuMessage::LibraryUsage(Ok(
                 SteamLibraryUsage {
@@ -128,8 +126,8 @@ pub fn seed(clock: Clock) -> MenuSeed {
                     app_kinds: SteamAppKinds::default(),
                 },
             )))),
-            PanelMenusMessage::TopEnd(TopEndMessage::Gaming(GamingMenuMessage::SteamGames(
-                SteamGamesMessage::RunningGames(Ok(RunningSteamGames {
+            PanelMenusMessage::TopEnd(TopEndMessage::Gaming(GamingMenuMessage::RunningGames(Ok(
+                RunningSteamGames {
                     games: vec![RunningSteamGame {
                         app_id: running_game().app_id,
                         launched_at: DateTime::<Local>::from(clock.wall).naive_local(),
@@ -139,10 +137,10 @@ pub fn seed(clock: Clock) -> MenuSeed {
                         }],
                         installed_app: running_game(),
                     }],
-                })),
-            ))),
-            PanelMenusMessage::TopEnd(TopEndMessage::Gaming(GamingMenuMessage::SteamCollections(
-                SteamCollectionsMessage::Collections(Ok(SteamCollections {
+                },
+            )))),
+            PanelMenusMessage::TopEnd(TopEndMessage::Gaming(GamingMenuMessage::Collections(Ok(
+                SteamCollections {
                     collections: vec![
                         SteamCollection {
                             collection_id: SteamCollectionId::from("favorite".to_owned()),
@@ -157,8 +155,8 @@ pub fn seed(clock: Clock) -> MenuSeed {
                             membership: CollectionMembership::Filtered,
                         },
                     ],
-                })),
-            ))),
+                },
+            )))),
         ],
     }
 }
@@ -169,7 +167,7 @@ pub fn group(config: &Config, clock: Clock) -> ShowcasedGroup {
 
 pub fn on_hover(app_id: SteamAppId) -> Vec<PanelMenusMessage> {
     vec![PanelMenusMessage::TopEnd(TopEndMessage::Gaming(
-        GamingMenuMessage::SteamGames(SteamGamesMessage::Game(
+        GamingMenuMessage::SteamGame(
             app_id,
             SteamGameMessage::Indicator(KeyedChildEvent {
                 key: SteamGameIndicatorKey::ProtonDb,
@@ -184,6 +182,6 @@ pub fn on_hover(app_id: SteamAppId) -> Vec<PanelMenusMessage> {
                     }),
                 ))),
             }),
-        )),
+        ),
     ))]
 }
