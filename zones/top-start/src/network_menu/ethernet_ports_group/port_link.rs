@@ -8,7 +8,7 @@ use std::{
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::{
     indicator_drawing::superscripted,
-    node_tree::{IndicatorNode, IndicatorState, Presence, SectionNode, panel_node::PanelNode},
+    node_tree::{ChildState, IndicatorNode, Presence, SectionNode, panel_node::PanelNode},
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -99,6 +99,7 @@ fn port_hardware_section(input: EthernetPortInput<'_>) -> SectionBody {
 }
 
 pub struct PortLink {
+    pub state: ChildState,
     pub sections: BTreeMap<PortLinkSection, SectionNode<PortLink>>,
 }
 
@@ -112,6 +113,7 @@ pub enum PortLinkSection {
 impl Default for PortLink {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: BTreeMap::from([
                 (
                     PortLinkSection::Port,
@@ -182,10 +184,17 @@ impl PanelNode for PortLink {
 }
 
 impl IndicatorNode<EthernetPortGroup> for PortLink {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn icon<'node>(
         &'node self,
         input: EthernetPortInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, EthernetIndicatorMessage> {

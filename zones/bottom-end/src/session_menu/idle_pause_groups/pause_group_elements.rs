@@ -9,7 +9,7 @@ use corredo::{gauges::DurationTimeline, popovers::ControlledValue, theming::text
 use iced::Element;
 use sottomano_panel_nodes::{
     group_indicators::{
-        node_tree::{IndicatorNode, IndicatorState, SectionNode, panel_node::PanelNode},
+        node_tree::{ChildState, IndicatorNode, SectionNode, panel_node::PanelNode},
         slider_control::SliderActivity,
     },
     idle_chain::idle_notify_ladder::timer::IdleTimer,
@@ -156,12 +156,14 @@ pub enum IdleTimelineSection {
 }
 
 pub struct IdleTimelineIndicator {
+    pub state: ChildState,
     pub sections: BTreeMap<IdleTimelineSection, SectionNode<IdleTimelineIndicator>>,
 }
 
 impl Default for IdleTimelineIndicator {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: BTreeMap::from([(
                 IdleTimelineSection::FromLastInput,
                 SectionNode::<IdleTimelineIndicator>::listed(
@@ -200,10 +202,17 @@ impl PanelNode for IdleTimelineIndicator {
 }
 
 impl IndicatorNode<IdlePauseGroups> for IdleTimelineIndicator {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn icon<'node>(
         &'node self,
         _input: &'node IdleChainState,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, SettingMessage> {
@@ -214,7 +223,6 @@ impl IndicatorNode<IdlePauseGroups> for IdleTimelineIndicator {
     fn value<'node>(
         &'node self,
         input: &'node IdleChainState,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, SettingMessage> {

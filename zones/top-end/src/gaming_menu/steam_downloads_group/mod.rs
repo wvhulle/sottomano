@@ -15,8 +15,8 @@ use corredo::{
 use iced::{Element, Subscription};
 use sottomano_compositor_model::program_launches::ProgramLaunch;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardOffer, ChildEntry, ChildEvent, ChildNodes, DrawPlacement, GestureResponse, GroupHeadline,
-    GroupState, HeadlineValue, KeyedChildEvent, NodeAction, NodeGestures, NodeStateMessage,
+    CardOffer, ChildEvent, ChildNodes, DrawPlacement, GestureResponse, GroupHeadline, GroupState,
+    HeadlineValue, IndicatorNode, KeyedChildEvent, NodeAction, NodeGestures, NodeStateMessage,
     Presence, PressStates,
     panel_node::PanelNode,
     press_states::{PressNode, PressOffer},
@@ -108,7 +108,7 @@ impl From<NodeStateMessage> for SteamDownloadsMessage {
 }
 
 impl Index<SteamDownloadIndicatorKey> for SteamDownloadsGroup {
-    type Output = ChildEntry<SteamDownloadsGroup>;
+    type Output = dyn IndicatorNode<SteamDownloadsGroup>;
 
     fn index(&self, key: SteamDownloadIndicatorKey) -> &Self::Output {
         &self.indicators[key]
@@ -117,7 +117,7 @@ impl Index<SteamDownloadIndicatorKey> for SteamDownloadsGroup {
 
 impl PanelNode for SteamDownloadsGroup {
     type ChildKey = SteamDownloadIndicatorKey;
-    type Child = ChildEntry<SteamDownloadsGroup>;
+    type Child = dyn IndicatorNode<SteamDownloadsGroup>;
     type ChildMessage = OpenDownloads;
     type ChildInput<'parent> = &'parent ContentActivityReading;
     type Message = SteamDownloadsMessage;

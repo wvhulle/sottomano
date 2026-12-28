@@ -11,8 +11,8 @@ use maud::html;
 use sottomano_panel_nodes::group_indicators::{
     indicator_alert::NodeAlert,
     node_tree::{
-        ChildEvent, ChildState, IndicatorNode, IndicatorState, Liveness, NodeAction, NodeValue,
-        Presence, SectionNode, panel_node::PanelNode,
+        ChildEvent, ChildState, IndicatorNode, Liveness, NodeAction, NodeValue, Presence,
+        SectionNode, panel_node::PanelNode,
     },
 };
 use sottomano_surfaces::{
@@ -134,6 +134,7 @@ fn error_entries(errors: &DeviceErrors) -> Vec<LabeledValue> {
 const DRIVE_HEALTH_GLYPH: Phosphor = Phosphor::Thermometer(Weight::Regular);
 
 pub struct DriveHealthState {
+    pub state: ChildState,
     pub health: LatestSourceValue<DriveHealthSource>,
     pub sections: BTreeMap<DriveHealthSection, SectionNode<DriveHealthState>>,
 }
@@ -155,6 +156,7 @@ pub enum DriveHealthSection {
 impl Default for DriveHealthState {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             health: LatestSourceValue::default(),
             sections: BTreeMap::from([
                 (
@@ -220,10 +222,17 @@ impl PanelNode for DriveHealthState {
 }
 
 impl IndicatorNode<DiskDriveCard> for DriveHealthState {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn icon<'node>(
         &'node self,
         _input: DriveInput<'node>,
-        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> Element<'node, DriveIndicatorMessage> {
@@ -234,14 +243,13 @@ impl IndicatorNode<DiskDriveCard> for DriveHealthState {
             },
             None => StatusLook::default(),
         };
-        let look = state.recovery.shown_look(look, clock);
+        let look = self.state.indicator().recovery.shown_look(look, clock);
         IconGlyph::from(DRIVE_HEALTH_GLYPH).view(config.theme.font.icon_size_px, look.glyph_color())
     }
 
     fn value<'node>(
         &'node self,
         _input: DriveInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, DriveIndicatorMessage> {
@@ -259,7 +267,6 @@ impl IndicatorNode<DiskDriveCard> for DriveHealthState {
         &mut self,
         message: DriveIndicatorMessage,
         input: DriveInput<'_>,
-        state: &mut ChildState,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<ChildEvent<DriveIndicatorMessage>> {
@@ -268,8 +275,8 @@ impl IndicatorNode<DiskDriveCard> for DriveHealthState {
         let Some(health) = self.health.get() else {
             return NodeAction::None;
         };
-        state.raised(
-            &drive_health_alert(health),
+        self.state.raised(
+            drive_health_alert(health),
             self.to_string(),
             config,
             clock,

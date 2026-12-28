@@ -9,7 +9,7 @@ use corredo::popovers::ControlledValue;
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::{
     gauge::Gauge,
-    node_tree::{IndicatorNode, IndicatorState, NodeValue, SectionNode, panel_node::PanelNode},
+    node_tree::{ChildState, IndicatorNode, NodeValue, SectionNode, panel_node::PanelNode},
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -70,6 +70,7 @@ fn disk_transfer_section(transfer: &DiskTransfer) -> SectionBody {
 }
 
 pub struct DiskTransferRate {
+    pub state: ChildState,
     pub direction: DiskTransferDirection,
     pub sections: BTreeMap<DiskTransferSection, SectionNode<DiskTransferRate>>,
 }
@@ -82,6 +83,7 @@ pub enum DiskTransferSection {
 impl From<DiskTransferDirection> for DiskTransferRate {
     fn from(direction: DiskTransferDirection) -> Self {
         Self {
+            state: ChildState::default(),
             direction,
             sections: BTreeMap::from([(
                 DiskTransferSection::Transfer,
@@ -148,10 +150,17 @@ impl PanelNode for DiskTransferRate {
 }
 
 impl IndicatorNode<DiskDriveCard> for DiskTransferRate {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn icon<'node>(
         &'node self,
         input: DriveInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, DriveIndicatorMessage> {
@@ -169,7 +178,6 @@ impl IndicatorNode<DiskDriveCard> for DiskTransferRate {
     fn value<'node>(
         &'node self,
         input: DriveInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, DriveIndicatorMessage> {

@@ -20,9 +20,9 @@ fn compute_group() -> GroupState {
     GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::Compute))
 }
 
-fn toasting_row(group: &GroupState, default_watch: AlertWatch) -> ToastingState {
+fn toasting_row(default_watch: AlertWatch) -> ToastingState {
     ToastingState {
-        indicator: IndicatorState::from(group.row_key(&ROW_NAME)),
+        indicator: IndicatorState::default(),
         watch: WatchSetting::Unset,
         default_watch,
     }
@@ -37,7 +37,11 @@ fn raised_alerts(
         severity,
         SeverityToast::new(Severity::Critical, "Row in trouble"),
     );
-    let raised = row.raised(&alert, &ROW_NAME, &Config::default(), Clock::real(), group);
+    let config = Config::default();
+    let clock = Clock::real();
+    let raised = row
+        .raised(alert, &ROW_NAME, &config, clock, group)
+        .addressed(&group.row_key(&ROW_NAME), &config, clock);
     let NodeAction::Batch(actions) = raised else {
         panic!("raising an alert batches its toasts with the recovery expiry");
     };
@@ -56,7 +60,7 @@ fn pinning_leaves_the_bell_off() {
         pin: PinState::Pinned,
         ..compute_group()
     };
-    let mut row = toasting_row(&group, AlertWatch::Unwatched);
+    let mut row = toasting_row(AlertWatch::Unwatched);
     row.indicator.pin = PinState::Pinned;
     assert_eq!(row.effective_watch(&group), AlertWatch::Unwatched);
 }
@@ -64,7 +68,7 @@ fn pinning_leaves_the_bell_off() {
 #[test]
 fn the_row_setting_outranks_the_group_which_outranks_the_default() {
     let mut group = compute_group();
-    let mut row = toasting_row(&group, AlertWatch::Watched);
+    let mut row = toasting_row(AlertWatch::Watched);
     assert_eq!(row.effective_watch(&group), AlertWatch::Watched);
     group.watch = WatchSetting::Set(AlertWatch::Unwatched);
     assert_eq!(row.effective_watch(&group), AlertWatch::Unwatched);
@@ -75,7 +79,7 @@ fn the_row_setting_outranks_the_group_which_outranks_the_default() {
 #[test]
 fn a_switched_off_bell_still_reports_its_toast_as_unwatched() {
     let group = compute_group();
-    let mut row = toasting_row(&group, AlertWatch::Unwatched);
+    let mut row = toasting_row(AlertWatch::Unwatched);
     let alerts = raised_alerts(&mut row, &group, Severity::Critical);
     assert_eq!(alerts.watch, AlertWatch::Unwatched);
     assert_eq!(alerts.toasts.ongoing_toasts.len(), 1);
@@ -84,8 +88,9 @@ fn a_switched_off_bell_still_reports_its_toast_as_unwatched() {
 #[test]
 fn switching_the_bell_tells_the_shell_at_once() {
     let group = compute_group();
-    let mut row = toasting_row(&group, AlertWatch::Unwatched);
+    let mut row = toasting_row(AlertWatch::Unwatched);
     let switched: NodeAction<NodeStateMessage> = row.update(
+        &group.row_key(&ROW_NAME),
         NodeStateMessage::Change(NodeStateChange::SetWatch(AlertWatch::Watched)),
         &group,
     );
@@ -104,7 +109,7 @@ fn switching_the_bell_tells_the_shell_at_once() {
 #[test]
 fn a_switched_on_bell_sends_the_toast() {
     let group = compute_group();
-    let mut row = toasting_row(&group, AlertWatch::Watched);
+    let mut row = toasting_row(AlertWatch::Watched);
     let alerts = raised_alerts(&mut row, &group, Severity::Critical);
     assert_eq!(alerts.watch, AlertWatch::Watched);
     assert_eq!(alerts.toasts.ongoing_toasts.len(), 1);
@@ -112,8 +117,7 @@ fn a_switched_on_bell_sends_the_toast() {
 
 #[test]
 fn a_row_without_a_bell_still_records_its_recovery() {
-    let group = compute_group();
-    let mut row = IndicatorState::from(group.row_key(&ROW_NAME));
+    let mut row = IndicatorState::default();
     let config = Config::default();
     let clock = Clock::real();
     let _troubled: NodeAction<NodeStateMessage> = row.observed(Severity::Warning, &config, clock);

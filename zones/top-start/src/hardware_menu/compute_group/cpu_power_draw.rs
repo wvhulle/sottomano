@@ -8,8 +8,8 @@ use std::{
 use corredo::{popovers::ControlledValue, theming::text_color};
 use iced::{Element, Subscription, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    ChildEvent, ChildState, IndicatorNode, IndicatorState, Liveness, NodeAction, NodeValue,
-    Presence, SectionNode, panel_node::PanelNode,
+    ChildEvent, ChildState, IndicatorNode, Liveness, NodeAction, NodeValue, Presence, SectionNode,
+    panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -47,6 +47,7 @@ fn package_draw(power: &CpuPower) -> Option<Power> {
 }
 
 pub struct CpuPowerDraw {
+    pub state: ChildState,
     pub power: LatestSourceValue<CpuPowerSource>,
     pub sections: BTreeMap<CpuPowerDrawSection, SectionNode<CpuPowerDraw>>,
 }
@@ -59,6 +60,7 @@ pub enum CpuPowerDrawSection {
 impl Default for CpuPowerDraw {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             power: LatestSourceValue::default(),
             sections: BTreeMap::from([(
                 CpuPowerDrawSection::PowerZones,
@@ -128,6 +130,14 @@ impl PanelNode for CpuPowerDraw {
 }
 
 impl IndicatorNode<ComputeGroup> for CpuPowerDraw {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, _input: ComputeInput<'_>, _clock: Clock) -> Presence {
         match self.power.get().map(package_draw) {
             Some(Some(_)) => Presence::Listed,
@@ -138,7 +148,6 @@ impl IndicatorNode<ComputeGroup> for CpuPowerDraw {
     fn icon<'node>(
         &'node self,
         _input: ComputeInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, ComputeIndicatorMessage> {
@@ -149,7 +158,6 @@ impl IndicatorNode<ComputeGroup> for CpuPowerDraw {
     fn value<'node>(
         &'node self,
         _input: ComputeInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, ComputeIndicatorMessage> {
@@ -169,7 +177,6 @@ impl IndicatorNode<ComputeGroup> for CpuPowerDraw {
         &mut self,
         message: ComputeIndicatorMessage,
         _input: ComputeInput<'_>,
-        _state: &mut ChildState,
         _config: &Config,
         clock: Clock,
     ) -> NodeAction<ChildEvent<ComputeIndicatorMessage>> {

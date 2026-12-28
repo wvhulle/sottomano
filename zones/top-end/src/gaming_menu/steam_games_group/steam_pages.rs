@@ -11,7 +11,7 @@ use corredo::{
 };
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    GestureResponse, IndicatorNode, IndicatorState, NodeGestures, PressStates, SectionNode,
+    ChildState, GestureResponse, IndicatorNode, NodeGestures, PressStates, SectionNode,
     panel_node::PanelNode,
     press_states::{PressNode, PressOffer},
 };
@@ -35,6 +35,7 @@ use super::{RunningGameActivity, SteamGame, SteamGameIndicatorMessage};
 const PCGAMINGWIKI_APPID_REDIRECT: &str = "https://www.pcgamingwiki.com/api/appid.php";
 
 pub struct SteamPageLink {
+    pub state: ChildState,
     pub title: &'static str,
     pub glyph: Phosphor,
     pub page: SteamClientPage,
@@ -67,6 +68,7 @@ fn opens_page(does: &'static str) -> PressStates<SteamPageLink, ()> {
 impl SteamPageLink {
     pub(super) fn controller_config(app_id: SteamAppId) -> Self {
         Self {
+            state: ChildState::default(),
             title: "Controller config",
             glyph: Phosphor::GameController(Weight::Regular),
             page: SteamClientPage::ControllerConfiguration(app_id),
@@ -78,6 +80,7 @@ impl SteamPageLink {
 
     pub(super) fn store_page(app_id: SteamAppId) -> Self {
         Self {
+            state: ChildState::default(),
             title: "Steam page",
             glyph: Phosphor::ArrowSquareOut(Weight::Regular),
             page: SteamClientPage::GameDetails(app_id),
@@ -137,10 +140,17 @@ impl PanelNode for SteamPageLink {
 }
 
 impl IndicatorNode<SteamGame> for SteamPageLink {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn icon<'node>(
         &'node self,
         _input: RunningGameActivity<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, SteamGameIndicatorMessage> {

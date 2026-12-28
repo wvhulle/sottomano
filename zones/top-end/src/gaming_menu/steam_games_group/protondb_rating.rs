@@ -8,8 +8,7 @@ use std::{
 use corredo::theming::text_color;
 use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    ChildEvent, ChildState, IndicatorNode, IndicatorState, Liveness, NodeAction, SectionNode,
-    panel_node::PanelNode,
+    ChildEvent, ChildState, IndicatorNode, Liveness, NodeAction, SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -95,6 +94,7 @@ fn compatibility_section(app_id: SteamAppId, compatibility: &ProtonDbCompatibili
 }
 
 pub struct ProtonDbRating {
+    pub state: ChildState,
     pub app_id: SteamAppId,
     pub compatibility: LatestSourceValue<ProtonDbCompatibilitySource>,
     pub sections: BTreeMap<ProtonDbSection, SectionNode<ProtonDbRating>>,
@@ -108,6 +108,7 @@ pub enum ProtonDbSection {
 impl From<SteamAppId> for ProtonDbRating {
     fn from(app_id: SteamAppId) -> Self {
         Self {
+            state: ChildState::default(),
             app_id,
             compatibility: LatestSourceValue::default(),
             sections: BTreeMap::from([(
@@ -152,10 +153,17 @@ impl PanelNode for ProtonDbRating {
 }
 
 impl IndicatorNode<SteamGame> for ProtonDbRating {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn icon<'node>(
         &'node self,
         _input: RunningGameActivity<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, SteamGameIndicatorMessage> {
@@ -167,7 +175,6 @@ impl IndicatorNode<SteamGame> for ProtonDbRating {
         &mut self,
         message: SteamGameIndicatorMessage,
         _activity: RunningGameActivity<'_>,
-        _state: &mut ChildState,
         _config: &Config,
         clock: Clock,
     ) -> NodeAction<ChildEvent<SteamGameIndicatorMessage>> {

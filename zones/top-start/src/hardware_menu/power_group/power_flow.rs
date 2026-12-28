@@ -9,8 +9,8 @@ use chrono::Locale;
 use corredo::popovers::ControlledValue;
 use iced::{Element, Subscription, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    ChildEvent, ChildState, IndicatorNode, IndicatorState, Liveness, NodeAction, NodeValue,
-    Presence, SectionNode, panel_node::PanelNode,
+    ChildEvent, ChildState, IndicatorNode, Liveness, NodeAction, NodeValue, Presence, SectionNode,
+    panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -159,6 +159,7 @@ pub fn power_draw(
 }
 
 pub struct PowerFlow {
+    pub state: ChildState,
     pub charger: LatestSourceValue<ChargerSupplySource>,
     pub sections: BTreeMap<PowerFlowSection, SectionNode<PowerFlow>>,
 }
@@ -172,6 +173,7 @@ pub enum PowerFlowSection {
 impl Default for PowerFlow {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             charger: LatestSourceValue::default(),
             sections: BTreeMap::from([
                 (
@@ -242,6 +244,14 @@ impl PanelNode for PowerFlow {
 }
 
 impl IndicatorNode<PowerGroup> for PowerFlow {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, input: PowerInput<'_>, _clock: Clock) -> Presence {
         match input.readings.battery.get() {
             Some(_) => Presence::Listed,
@@ -252,11 +262,14 @@ impl IndicatorNode<PowerGroup> for PowerFlow {
     fn icon<'node>(
         &'node self,
         input: PowerInput<'node>,
-        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> Element<'node, PowerIndicatorMessage> {
-        let look = state.recovery.shown_look(flow_look(input, config), clock);
+        let look = self
+            .state
+            .indicator()
+            .recovery
+            .shown_look(flow_look(input, config), clock);
         IconGlyph::from(
             match power_draw(&input.readings.battery, &input.readings.profile) {
                 Some(draw) if draw.connection().feeds_from_charger() => {
@@ -271,7 +284,6 @@ impl IndicatorNode<PowerGroup> for PowerFlow {
     fn value<'node>(
         &'node self,
         input: PowerInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, PowerIndicatorMessage> {
@@ -295,7 +307,6 @@ impl IndicatorNode<PowerGroup> for PowerFlow {
         &mut self,
         message: PowerIndicatorMessage,
         _input: PowerInput<'_>,
-        _state: &mut ChildState,
         _config: &Config,
         clock: Clock,
     ) -> NodeAction<ChildEvent<PowerIndicatorMessage>> {
@@ -308,11 +319,10 @@ impl IndicatorNode<PowerGroup> for PowerFlow {
     fn reading_changed(
         &mut self,
         input: PowerInput<'_>,
-        state: &mut ChildState,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<ChildEvent<PowerIndicatorMessage>> {
-        state
+        self.state
             .indicator_mut()
             .observed(flow_look(input, config).severity, config, clock)
     }

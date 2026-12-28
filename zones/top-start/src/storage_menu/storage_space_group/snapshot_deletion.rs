@@ -8,7 +8,7 @@ use std::{
 use corredo::{popovers::ControlledValue, theming::text_color};
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    IndicatorNode, IndicatorState, NodeStateMessage, Presence, SectionNode, panel_node::PanelNode,
+    ChildState, IndicatorNode, NodeStateMessage, Presence, SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -41,6 +41,7 @@ fn snapshot_deletion_section() -> SectionBody {
 }
 
 pub struct SnapshotDeletionState {
+    pub state: ChildState,
     pub sections: BTreeMap<SnapshotDeletionSection, SectionNode<SnapshotDeletionState>>,
 }
 
@@ -52,6 +53,7 @@ pub enum SnapshotDeletionSection {
 impl Default for SnapshotDeletionState {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: BTreeMap::from([(
                 SnapshotDeletionSection::Progress,
                 SectionNode::<SnapshotDeletionState>::listed(
@@ -92,6 +94,14 @@ impl PanelNode for SnapshotDeletionState {
 }
 
 impl IndicatorNode<FilesystemCard> for SnapshotDeletionState {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, input: FilesystemInput<'_>, _clock: Clock) -> Presence {
         match input.usage.get().map(|usage| &usage.filesystem) {
             Some(Filesystem::Bcachefs(space))
@@ -106,7 +116,6 @@ impl IndicatorNode<FilesystemCard> for SnapshotDeletionState {
     fn icon<'node>(
         &'node self,
         _input: FilesystemInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, NodeStateMessage> {
@@ -117,7 +126,6 @@ impl IndicatorNode<FilesystemCard> for SnapshotDeletionState {
     fn value<'node>(
         &'node self,
         _input: FilesystemInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, NodeStateMessage> {

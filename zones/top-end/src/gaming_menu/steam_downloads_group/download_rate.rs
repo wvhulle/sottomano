@@ -8,7 +8,7 @@ use std::{
 use corredo::{popovers::ControlledValue, press_actions::PressAction, theming::text_color};
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    IndicatorNode, IndicatorState, NodeGestures, Presence, PressStates, SectionNode,
+    ChildState, IndicatorNode, NodeGestures, Presence, PressStates, SectionNode,
     panel_node::PanelNode,
 };
 use sottomano_surfaces::{
@@ -37,6 +37,7 @@ const DOWNLOADING_LOOK: StatusLook = StatusLook {
 };
 
 pub struct DownloadRate {
+    pub state: ChildState,
     pub sections: BTreeMap<DownloadRateSection, SectionNode<DownloadRate>>,
     pub press_states: PressStates<DownloadRate, ()>,
 }
@@ -47,6 +48,7 @@ pub enum DownloadRateSection {}
 impl Default for DownloadRate {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: BTreeMap::new(),
             press_states: opens_downloads(),
         }
@@ -80,6 +82,14 @@ impl PanelNode for DownloadRate {
 }
 
 impl IndicatorNode<SteamDownloadsGroup> for DownloadRate {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, input: &ContentActivityReading, _clock: Clock) -> Presence {
         match input.get().map(SteamDownloadActivity::from) {
             Some(SteamDownloadActivity::Downloading) => Presence::Listed,
@@ -89,7 +99,6 @@ impl IndicatorNode<SteamDownloadsGroup> for DownloadRate {
     fn icon<'node>(
         &'node self,
         _input: &'node ContentActivityReading,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, OpenDownloads> {
@@ -102,7 +111,6 @@ impl IndicatorNode<SteamDownloadsGroup> for DownloadRate {
     fn value<'node>(
         &'node self,
         input: &'node ContentActivityReading,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, OpenDownloads> {
@@ -134,6 +142,7 @@ impl IndicatorNode<SteamDownloadsGroup> for DownloadRate {
 }
 
 pub struct HiddenDownloads {
+    pub state: ChildState,
     pub sections: BTreeMap<HiddenDownloadsSection, SectionNode<HiddenDownloads>>,
     pub press_states: PressStates<HiddenDownloads, ()>,
 }
@@ -144,6 +153,7 @@ pub enum HiddenDownloadsSection {}
 impl Default for HiddenDownloads {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: BTreeMap::new(),
             press_states: opens_downloads(),
         }
@@ -186,6 +196,14 @@ fn hidden_count(input: &ContentActivityReading) -> usize {
 }
 
 impl IndicatorNode<SteamDownloadsGroup> for HiddenDownloads {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, input: &ContentActivityReading, _clock: Clock) -> Presence {
         if hidden_count(input) == 0 {
             Presence::Unlisted
@@ -196,7 +214,6 @@ impl IndicatorNode<SteamDownloadsGroup> for HiddenDownloads {
     fn icon<'node>(
         &'node self,
         _input: &'node ContentActivityReading,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, OpenDownloads> {
@@ -206,7 +223,6 @@ impl IndicatorNode<SteamDownloadsGroup> for HiddenDownloads {
     fn value<'node>(
         &'node self,
         input: &'node ContentActivityReading,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, OpenDownloads> {

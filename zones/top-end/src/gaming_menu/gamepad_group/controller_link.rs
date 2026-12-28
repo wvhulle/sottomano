@@ -15,7 +15,7 @@ use gamepad_steer_proxy::{
 };
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    IndicatorNode, IndicatorState, Presence, SectionNode, panel_node::PanelNode,
+    ChildState, IndicatorNode, Presence, SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -152,6 +152,7 @@ impl<'parent> ControllerInput<'parent> {
 }
 
 pub struct ControllerLag {
+    pub state: ChildState,
     pub sections: BTreeMap<ControllerLagSection, SectionNode<ControllerLag>>,
 }
 
@@ -167,6 +168,7 @@ pub enum ControllerLagSection {
 impl Default for ControllerLag {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: BTreeMap::from([
                 (
                     ControllerLagSection::Reports,
@@ -289,6 +291,14 @@ impl PanelNode for ControllerLag {
 }
 
 impl IndicatorNode<ControllerGroup> for ControllerLag {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, input: ControllerInput<'_>, _clock: Clock) -> Presence {
         if !matches!(input.link.transport, GamepadTransport::Bluetooth { .. })
             && input.link.input_route == InputRoute::Kernel
@@ -301,7 +311,6 @@ impl IndicatorNode<ControllerGroup> for ControllerLag {
     fn icon<'node>(
         &'node self,
         input: ControllerInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, ControllerIndicatorMessage> {
@@ -315,7 +324,6 @@ impl IndicatorNode<ControllerGroup> for ControllerLag {
     fn value<'node>(
         &'node self,
         input: ControllerInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, ControllerIndicatorMessage> {

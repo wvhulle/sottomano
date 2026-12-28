@@ -10,8 +10,8 @@ use corredo::{
 use iced::Element;
 use sottomano_compositor_model::program_launches::ProgramLaunch;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardOffer, ChildEntry, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
-    HeadlineValue, KeyedChildEvent, NodeAction, NodeGestures, NodeStateMessage,
+    CardOffer, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline, GroupState, HeadlineValue,
+    IndicatorNode, KeyedChildEvent, NodeAction, NodeGestures, NodeStateMessage,
     panel_node::PanelNode,
 };
 use sottomano_surfaces::{
@@ -74,7 +74,7 @@ impl From<NodeStateMessage> for HandPickedCollectionMessage {
 }
 
 impl Index<SteamAppKey> for HandPickedCollection {
-    type Output = ChildEntry<HandPickedCollection>;
+    type Output = dyn IndicatorNode<HandPickedCollection>;
 
     fn index(&self, key: SteamAppKey) -> &Self::Output {
         &self.indicators[key]
@@ -83,7 +83,7 @@ impl Index<SteamAppKey> for HandPickedCollection {
 
 impl PanelNode for HandPickedCollection {
     type ChildKey = SteamAppKey;
-    type Child = ChildEntry<HandPickedCollection>;
+    type Child = dyn IndicatorNode<HandPickedCollection>;
     type ChildMessage = OpenGamePage;
     type ChildInput<'parent> = CollectionInput<'parent>;
     type Message = HandPickedCollectionMessage;

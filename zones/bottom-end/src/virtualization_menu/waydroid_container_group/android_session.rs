@@ -9,8 +9,8 @@ use corredo::{popovers::ControlledValue, press_actions::PressAction};
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{
-        ChildEvent, ChildState, GestureResponse, IndicatorNode, IndicatorState, NodeAction,
-        NodeGestures, Presence, PressStates, SectionNode,
+        ChildEvent, ChildState, GestureResponse, IndicatorNode, NodeAction, NodeGestures, Presence,
+        PressStates, SectionNode,
         panel_node::PanelNode,
         press_states::{PressOffer, SwitchPressTexts},
     },
@@ -56,6 +56,7 @@ pub enum AndroidSessionSection {
 }
 
 pub struct AndroidSession {
+    pub state: ChildState,
     pub sections: BTreeMap<AndroidSessionSection, SectionNode<AndroidSession>>,
     pub press_states: PressStates<AndroidSession, SwitchPosition>,
 }
@@ -63,6 +64,7 @@ pub struct AndroidSession {
 impl Default for AndroidSession {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: BTreeMap::from([(
                 AndroidSessionSection::Status,
                 SectionNode::<AndroidSession>::listed("Status", |_node, input, _config, _clock| {
@@ -152,6 +154,14 @@ impl PanelNode for AndroidSession {
 }
 
 impl IndicatorNode<WaydroidContainerGroup> for AndroidSession {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, input: &WaydroidReadings, _clock: Clock) -> Presence {
         match input.shown_state() {
             Some(state) if state.container_run_state() == ContainerRunState::Running => {
@@ -164,7 +174,6 @@ impl IndicatorNode<WaydroidContainerGroup> for AndroidSession {
     fn icon<'node>(
         &'node self,
         input: &'node WaydroidReadings,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, WaydroidIndicatorMessage> {
@@ -185,7 +194,6 @@ impl IndicatorNode<WaydroidContainerGroup> for AndroidSession {
     fn value<'node>(
         &'node self,
         input: &'node WaydroidReadings,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, WaydroidIndicatorMessage> {
@@ -218,7 +226,6 @@ impl IndicatorNode<WaydroidContainerGroup> for AndroidSession {
         &mut self,
         message: WaydroidIndicatorMessage,
         _input: &WaydroidReadings,
-        _state: &mut ChildState,
         _config: &Config,
         _clock: Clock,
     ) -> NodeAction<ChildEvent<WaydroidIndicatorMessage>> {

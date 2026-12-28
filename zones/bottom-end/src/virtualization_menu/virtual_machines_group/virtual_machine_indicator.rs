@@ -14,8 +14,8 @@ use sottomano_panel_nodes::{
     group_indicators::{
         app_window_focus::AppWindowFocus,
         node_tree::{
-            ChildEvent, ChildState, GestureResponse, IndicatorNode, IndicatorState, NodeAction,
-            NodeGestures, PressStates, SectionNode,
+            ChildEvent, ChildState, GestureResponse, IndicatorNode, NodeAction, NodeGestures,
+            PressStates, SectionNode,
             panel_node::PanelNode,
             press_states::{PressNode, PressOffer},
         },
@@ -84,6 +84,7 @@ pub enum VirtualMachineSection {
 }
 
 pub struct VirtualMachineIndicator {
+    pub state: ChildState,
     pub record: MachineRecord,
     pub sections: BTreeMap<VirtualMachineSection, SectionNode<VirtualMachineIndicator>>,
     pub press_states: PressStates<VirtualMachineIndicator, PowerPress>,
@@ -93,6 +94,7 @@ pub struct VirtualMachineIndicator {
 impl From<MachineRecord> for VirtualMachineIndicator {
     fn from(record: MachineRecord) -> Self {
         Self {
+            state: ChildState::default(),
             record,
             sections: BTreeMap::from([(
                 VirtualMachineSection::Machine,
@@ -161,10 +163,17 @@ impl PanelNode for VirtualMachineIndicator {
 }
 
 impl IndicatorNode<VirtualMachinesGroup> for VirtualMachineIndicator {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn icon<'node>(
         &'node self,
         _input: &'node LatestSourceValue<VirtualMachinesReadoutSource>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, VirtualMachineMessage> {
@@ -178,7 +187,6 @@ impl IndicatorNode<VirtualMachinesGroup> for VirtualMachineIndicator {
     fn value<'node>(
         &'node self,
         input: &'node LatestSourceValue<VirtualMachinesReadoutSource>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, VirtualMachineMessage> {
@@ -221,7 +229,6 @@ impl IndicatorNode<VirtualMachinesGroup> for VirtualMachineIndicator {
         &mut self,
         message: VirtualMachineMessage,
         _input: &LatestSourceValue<VirtualMachinesReadoutSource>,
-        _state: &mut ChildState,
         _config: &Config,
         _clock: Clock,
     ) -> NodeAction<ChildEvent<VirtualMachineMessage>> {

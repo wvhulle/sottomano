@@ -102,6 +102,9 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                 self.panel_alerts.record(alerts);
                 Task::none()
             }
+            NodeAction::Raised(_) => {
+                unreachable!("a group addresses the alerts its indicators raise")
+            }
             NodeAction::Notify(notice) => Task::done(Message::ShellNotices(vec![notice])),
             NodeAction::NotifyWithActions(actionable) => self.show_actionable_notice(actionable),
             NodeAction::Shell(request) => self.run_shell_request(request),

@@ -8,8 +8,8 @@ use std::{
 use corredo::popovers::ControlledValue;
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    ChildEvent, ChildState, IndicatorNode, IndicatorState, NodeAction, NodeValue, Presence,
-    SectionNode, panel_node::PanelNode,
+    ChildEvent, ChildState, IndicatorNode, NodeAction, NodeValue, Presence, SectionNode,
+    panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -54,6 +54,7 @@ fn wind_severity(wind: &Wind) -> Severity {
 }
 
 pub struct WindForce {
+    pub state: ChildState,
     pub wind: LatestSourceValue<WindSource>,
     pub sections: BTreeMap<WindForceSection, SectionNode<WindForce>>,
 }
@@ -66,6 +67,7 @@ pub enum WindForceSection {
 impl Default for WindForce {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             wind: LatestSourceValue::default(),
             sections: BTreeMap::from([(
                 WindForceSection::Wind,
@@ -105,6 +107,14 @@ impl PanelNode for WindForce {
 }
 
 impl IndicatorNode<WeatherGroup> for WindForce {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, input: WeatherInput<'_>, _clock: Clock) -> Presence {
         presence_once_located(input, Presence::Listed)
     }
@@ -112,7 +122,6 @@ impl IndicatorNode<WeatherGroup> for WindForce {
     fn icon<'node>(
         &'node self,
         _input: WeatherInput<'node>,
-        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> Element<'node, WeatherIndicatorMessage> {
@@ -125,7 +134,7 @@ impl IndicatorNode<WeatherGroup> for WindForce {
         };
         status_glyph(
             IconGlyph::from(WeatherIcon::StrongWind),
-            state.recovery.shown_look(look, clock),
+            self.state.indicator().recovery.shown_look(look, clock),
             config.theme.font.icon_size_px,
         )
     }
@@ -133,7 +142,6 @@ impl IndicatorNode<WeatherGroup> for WindForce {
     fn value<'node>(
         &'node self,
         _input: WeatherInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, WeatherIndicatorMessage> {
@@ -150,7 +158,6 @@ impl IndicatorNode<WeatherGroup> for WindForce {
         &mut self,
         message: WeatherIndicatorMessage,
         _input: WeatherInput<'_>,
-        state: &mut ChildState,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<ChildEvent<WeatherIndicatorMessage>> {
@@ -159,7 +166,8 @@ impl IndicatorNode<WeatherGroup> for WindForce {
         };
         self.wind.receive(delivery, clock);
         match self.wind.get() {
-            Some(wind) => state
+            Some(wind) => self
+                .state
                 .indicator_mut()
                 .observed(wind_severity(wind), config, clock),
             None => NodeAction::None,

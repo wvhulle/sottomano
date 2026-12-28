@@ -12,7 +12,7 @@ use iced::{Element, Subscription, widget::Row};
 use sottomano_panel_nodes::group_indicators::{
     indicator_drawing::badged,
     node_tree::{
-        CardOffer, ChildEntry, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
+        CardOffer, ChildNodes, DrawPlacement, GroupHeadline, GroupState, IndicatorNode,
         KeyedChildEvent, Liveness, NodeAction, NodeGestures, NodeStateMessage, Presence,
         panel_node::PanelNode,
     },
@@ -115,7 +115,7 @@ impl From<NodeStateMessage> for ClamavProtectionMessage {
 }
 
 impl Index<ProtectionIndicatorKey> for ClamavProtectionGroup {
-    type Output = ChildEntry<ClamavProtectionGroup>;
+    type Output = dyn IndicatorNode<ClamavProtectionGroup>;
 
     fn index(&self, key: ProtectionIndicatorKey) -> &Self::Output {
         &self.indicators[key]
@@ -124,7 +124,7 @@ impl Index<ProtectionIndicatorKey> for ClamavProtectionGroup {
 
 impl PanelNode for ClamavProtectionGroup {
     type ChildKey = ProtectionIndicatorKey;
-    type Child = ChildEntry<ClamavProtectionGroup>;
+    type Child = dyn IndicatorNode<ClamavProtectionGroup>;
     type ChildMessage = Infallible;
     type ChildInput<'parent> = ProtectionInput<'parent>;
     type Message = ClamavProtectionMessage;
@@ -227,8 +227,13 @@ impl ClamavProtectionGroup {
                     readings: &self.readings,
                     group_state: &self.state,
                 };
-                self.indicators
-                    .reading_changed(changed_indicator, input, config, clock)
+                self.indicators.reading_changed(
+                    changed_indicator,
+                    input,
+                    &self.state,
+                    config,
+                    clock,
+                )
             }
             ClamavProtectionMessage::Indicator(KeyedChildEvent { key, event }) => {
                 let input = ProtectionInput {
@@ -254,7 +259,7 @@ impl ClamavProtectionGroup {
                     ProtectionIndicatorKey::ProtectionState
                     | ProtectionIndicatorKey::SignatureFreshness
                     | ProtectionIndicatorKey::ScanProgress => {
-                        [group_liveness, self[*key].state.liveness(&self.state)]
+                        [group_liveness, self.indicators.liveness(*key, &self.state)]
                             .iter()
                             .any(|liveness| *liveness != Liveness::Closed)
                     }

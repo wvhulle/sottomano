@@ -11,9 +11,9 @@ use iced::Element;
 use sottomano_panel_nodes::{
     group_indicators::{
         node_tree::{
-            CardOffer, ChildEntry, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline,
-            GroupState, HeadlineValue, KeyedChildEvent, NodeAction, NodeGestures, NodeStateMessage,
-            panel_node::PanelNode,
+            CardOffer, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
+            HeadlineValue, IndicatorNode, KeyedChildEvent, NodeAction, NodeGestures,
+            NodeStateMessage, panel_node::PanelNode,
         },
         toggle_control::{SwitchPosition, SwitchPresses},
     },
@@ -96,7 +96,7 @@ impl From<NodeStateMessage> for WindowListSettingsMessage {
 }
 
 impl Index<WindowListIndicatorKey> for WindowListSettingsGroup {
-    type Output = ChildEntry<WindowListSettingsGroup>;
+    type Output = dyn IndicatorNode<WindowListSettingsGroup>;
 
     fn index(&self, key: WindowListIndicatorKey) -> &Self::Output {
         &self.indicators[key]
@@ -105,7 +105,7 @@ impl Index<WindowListIndicatorKey> for WindowListSettingsGroup {
 
 impl PanelNode for WindowListSettingsGroup {
     type ChildKey = WindowListIndicatorKey;
-    type Child = ChildEntry<WindowListSettingsGroup>;
+    type Child = dyn IndicatorNode<WindowListSettingsGroup>;
     type ChildMessage = SettingMessage;
     type ChildInput<'parent> = &'parent WindowList;
     type Message = WindowListSettingsMessage;

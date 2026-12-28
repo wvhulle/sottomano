@@ -8,7 +8,7 @@ use std::{
 use corredo::{popovers::ControlledValue, theming::text_color};
 use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    IndicatorNode, IndicatorState, MissingCause, NodeValue, Presence, SectionNode,
+    ChildState, IndicatorNode, MissingCause, NodeValue, Presence, SectionNode,
     panel_node::PanelNode,
 };
 use sottomano_surfaces::{
@@ -47,6 +47,7 @@ fn exit_node_count_section(exit_nodes: &TailscaleExitNodes) -> SectionBody {
 }
 
 pub struct ExitNodesProblem {
+    pub state: ChildState,
     pub sections: BTreeMap<ExitNodesProblemSection, SectionNode<ExitNodesProblem>>,
 }
 
@@ -58,6 +59,7 @@ pub enum ExitNodesProblemSection {
 impl Default for ExitNodesProblem {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: BTreeMap::from([(
                 ExitNodesProblemSection::ExitNodes,
                 SectionNode::<ExitNodesProblem>::listed(
@@ -98,6 +100,14 @@ impl PanelNode for ExitNodesProblem {
 }
 
 impl IndicatorNode<TailnetGroup> for ExitNodesProblem {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, input: TailnetInput<'_>, _clock: Clock) -> Presence {
         match input.exit_nodes.failure() {
             Some(_read_failure) => Presence::Listed,
@@ -108,7 +118,6 @@ impl IndicatorNode<TailnetGroup> for ExitNodesProblem {
     fn icon<'node>(
         &'node self,
         _input: TailnetInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, TailnetIndicatorMessage> {
@@ -119,7 +128,6 @@ impl IndicatorNode<TailnetGroup> for ExitNodesProblem {
     fn value<'node>(
         &'node self,
         input: TailnetInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, TailnetIndicatorMessage> {

@@ -9,7 +9,7 @@ use corredo::{
 };
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    BusLink, CardOffer, ChildEntry, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
+    BusLink, CardOffer, ChildNodes, DrawPlacement, GroupHeadline, GroupState, IndicatorNode,
     KeyedChildEvent, NodeAction, NodeGestures, NodeStateMessage, Presence, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
@@ -106,7 +106,7 @@ impl From<NodeStateMessage> for WeatherMessage {
 }
 
 impl Index<WeatherIndicatorKey> for WeatherGroup {
-    type Output = ChildEntry<WeatherGroup>;
+    type Output = dyn IndicatorNode<WeatherGroup>;
 
     fn index(&self, key: WeatherIndicatorKey) -> &Self::Output {
         &self.indicators[key]
@@ -115,7 +115,7 @@ impl Index<WeatherIndicatorKey> for WeatherGroup {
 
 impl PanelNode for WeatherGroup {
     type ChildKey = WeatherIndicatorKey;
-    type Child = ChildEntry<WeatherGroup>;
+    type Child = dyn IndicatorNode<WeatherGroup>;
     type ChildMessage = WeatherIndicatorMessage;
     type ChildInput<'parent> = WeatherInput<'parent>;
     type Message = WeatherMessage;
@@ -301,7 +301,8 @@ impl WeatherGroup {
                     group_state: &self.state,
                     clock,
                 };
-                self.indicators.all_readings_changed(input, config, clock)
+                self.indicators
+                    .all_readings_changed(input, &self.state, config, clock)
             }
             WeatherMessage::Indicator(KeyedChildEvent { key, event }) => {
                 let input = WeatherInput {

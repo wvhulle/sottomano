@@ -12,7 +12,7 @@ use iced::Element;
 use sottomano_panel_nodes::group_indicators::{
     gauge::Gauge,
     node_tree::{
-        IndicatorNode, IndicatorState, NodeGestures, Presence, PressStates, SectionNode,
+        ChildState, IndicatorNode, NodeGestures, Presence, PressStates, SectionNode,
         panel_node::PanelNode,
     },
 };
@@ -104,6 +104,7 @@ pub(super) fn entry_section(entry: &SteamContentEntry, locale: Locale) -> Sectio
 }
 
 pub struct DownloadEntry {
+    pub state: ChildState,
     pub app: SteamAppKey,
     pub sections: BTreeMap<DownloadEntrySection, SectionNode<DownloadEntry>>,
     pub press_states: PressStates<DownloadEntry, ()>,
@@ -117,6 +118,7 @@ pub enum DownloadEntrySection {
 impl From<SteamAppKey> for DownloadEntry {
     fn from(app: SteamAppKey) -> Self {
         Self {
+            state: ChildState::default(),
             app,
             sections: BTreeMap::from([(
                 DownloadEntrySection::Progress,
@@ -175,6 +177,14 @@ impl PanelNode for DownloadEntry {
 }
 
 impl IndicatorNode<SteamDownloadsGroup> for DownloadEntry {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, input: &ContentActivityReading, _clock: Clock) -> Presence {
         match self.content_entry(input) {
             Some(SteamContentEntry::Downloading(_)) => Presence::Listed,
@@ -197,7 +207,6 @@ impl IndicatorNode<SteamDownloadsGroup> for DownloadEntry {
     fn icon<'node>(
         &'node self,
         input: &'node ContentActivityReading,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, OpenDownloads> {
@@ -219,7 +228,6 @@ impl IndicatorNode<SteamDownloadsGroup> for DownloadEntry {
     fn value<'node>(
         &'node self,
         input: &'node ContentActivityReading,
-        _state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> ControlledValue<'node, OpenDownloads> {

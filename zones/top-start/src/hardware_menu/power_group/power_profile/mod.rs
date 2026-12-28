@@ -15,9 +15,9 @@ use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::{
     indicator_alert::{NodeAlert, ToastSource},
     node_tree::{
-        ChildEvent, ChildState, GestureResponse, IndicatorNode, IndicatorState, Liveness,
-        NodeAction, NodeGestures, NodeValue, Presence, PressNode, PressOffer, PressStates,
-        SectionNode, panel_node::PanelNode,
+        ChildEvent, ChildState, GestureResponse, IndicatorNode, Liveness, NodeAction, NodeGestures,
+        NodeValue, Presence, PressNode, PressOffer, PressStates, SectionNode,
+        panel_node::PanelNode,
     },
     slider_control::{ControlMessage, SliderControl, SliderShownIndicator},
 };
@@ -41,6 +41,7 @@ pub(super) mod power_profile_control;
 mod profile_status_sections;
 
 pub struct PowerProfile {
+    pub state: ChildState,
     pub cpu_tuning: LatestSourceValue<CpuTuningSource>,
     pub sections: BTreeMap<PowerProfileSection, SectionNode<PowerProfile>>,
     pub press_states: PressStates<PowerProfile, ()>,
@@ -56,6 +57,7 @@ pub enum PowerProfileSection {
 impl Default for PowerProfile {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             cpu_tuning: LatestSourceValue::default(),
             sections: BTreeMap::from([
                 (
@@ -151,10 +153,17 @@ impl PanelNode for PowerProfile {
 }
 
 impl IndicatorNode<PowerGroup> for PowerProfile {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn icon<'node>(
         &'node self,
         input: PowerInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, PowerIndicatorMessage> {
@@ -169,7 +178,6 @@ impl IndicatorNode<PowerGroup> for PowerProfile {
     fn value<'node>(
         &'node self,
         input: PowerInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, PowerIndicatorMessage> {
@@ -185,7 +193,6 @@ impl IndicatorNode<PowerGroup> for PowerProfile {
     fn pinned_view<'node>(
         &'node self,
         input: PowerInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, PowerIndicatorMessage> {
@@ -208,7 +215,6 @@ impl IndicatorNode<PowerGroup> for PowerProfile {
         &mut self,
         message: PowerIndicatorMessage,
         _input: PowerInput<'_>,
-        _state: &mut ChildState,
         _config: &Config,
         clock: Clock,
     ) -> NodeAction<ChildEvent<PowerIndicatorMessage>> {
@@ -221,12 +227,11 @@ impl IndicatorNode<PowerGroup> for PowerProfile {
     fn reading_changed(
         &mut self,
         input: PowerInput<'_>,
-        state: &mut ChildState,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<ChildEvent<PowerIndicatorMessage>> {
-        state.raised(
-            &profile_alert(&input.readings.profile.control, config),
+        self.state.raised(
+            profile_alert(&input.readings.profile.control, config),
             self.to_string(),
             config,
             clock,

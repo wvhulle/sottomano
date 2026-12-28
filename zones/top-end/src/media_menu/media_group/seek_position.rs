@@ -15,7 +15,7 @@ use corredo::{
 };
 use iced::{Element, Task, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    BusLink, IndicatorNode, IndicatorState, NodeValue, Presence, SectionNode, panel_node::PanelNode,
+    BusLink, ChildState, IndicatorNode, NodeValue, Presence, SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -147,6 +147,7 @@ pub(super) fn seek_by(
 
 #[derive(Default)]
 pub struct SeekPosition {
+    pub state: ChildState,
     pub sections: BTreeMap<SeekPositionSection, SectionNode<SeekPosition>>,
 }
 
@@ -180,6 +181,14 @@ impl PanelNode for SeekPosition {
 }
 
 impl IndicatorNode<PlayerGroup> for SeekPosition {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, input: PlayerInput<'_>, _clock: Clock) -> Presence {
         match seek_offer(&input.readings.media) {
             CommandOffer::Offered => Presence::Listed,
@@ -189,7 +198,6 @@ impl IndicatorNode<PlayerGroup> for SeekPosition {
     fn icon<'node>(
         &'node self,
         _input: PlayerInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, PlayerIndicatorMessage> {
@@ -199,7 +207,6 @@ impl IndicatorNode<PlayerGroup> for SeekPosition {
     fn value<'node>(
         &'node self,
         input: PlayerInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> ControlledValue<'node, PlayerIndicatorMessage> {

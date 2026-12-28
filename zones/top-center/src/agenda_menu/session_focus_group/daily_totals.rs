@@ -14,7 +14,7 @@ use sottomano_panel_nodes::group_indicators::{
     gauge::Gauge,
     indicator_alert::NodeAlert,
     node_tree::{
-        ChildEvent, ChildState, IndicatorNode, IndicatorState, NodeAction, Presence, SectionNode,
+        ChildEvent, ChildState, IndicatorNode, NodeAction, Presence, SectionNode,
         panel_node::PanelNode,
     },
 };
@@ -215,6 +215,7 @@ impl DailyTotalsGauge {
 }
 
 pub struct DailyTotals {
+    pub state: ChildState,
     pub sections: BTreeMap<DailyTotalsSection, SectionNode<DailyTotals>>,
 }
 
@@ -228,6 +229,7 @@ pub enum DailyTotalsSection {
 impl Default for DailyTotals {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: BTreeMap::from([
                 (
                     DailyTotalsSection::Screen,
@@ -324,16 +326,24 @@ impl PanelNode for DailyTotals {
 }
 
 impl IndicatorNode<SessionFocusGroup> for DailyTotals {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn icon<'node>(
         &'node self,
         input: SessionFocusInput<'node>,
-        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> Element<'node, FocusIndicatorMessage> {
+        let recovery = &self.state.indicator().recovery;
         status_glyph(
             Phosphor::HourglassMedium(Weight::Regular).into(),
-            state.recovery.shown_look(input.daily_totals.look(), clock),
+            recovery.shown_look(input.daily_totals.look(), clock),
             config.theme.font.icon_size_px,
         )
     }
@@ -341,15 +351,15 @@ impl IndicatorNode<SessionFocusGroup> for DailyTotals {
     fn value<'node>(
         &'node self,
         input: SessionFocusInput<'node>,
-        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> ControlledValue<'node, FocusIndicatorMessage> {
         let totals = input.daily_totals;
+        let recovery = &self.state.indicator().recovery;
         let shown_value = if let Some(quota) = totals.worst() {
             Gauge::new(
                 quota.used,
-                state.recovery.shown_look(totals.look(), clock),
+                recovery.shown_look(totals.look(), clock),
                 config.theme.font.icon_size_px,
                 config.theme.line_widths.fill_gauges,
             )
@@ -374,12 +384,11 @@ impl IndicatorNode<SessionFocusGroup> for DailyTotals {
     fn reading_changed(
         &mut self,
         input: SessionFocusInput<'_>,
-        state: &mut ChildState,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<ChildEvent<FocusIndicatorMessage>> {
-        state.raised(
-            &input.daily_totals.alert(),
+        self.state.raised(
+            input.daily_totals.alert(),
             self.to_string(),
             config,
             clock,

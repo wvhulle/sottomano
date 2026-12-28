@@ -21,8 +21,8 @@ use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::{
     indicator_drawing::readout_view,
     node_tree::{
-        CardOffer, ChildEntry, ChildEvent, ChildNodes, DrawPlacement, GestureResponse,
-        GroupHeadline, GroupState, HeadlineValue, KeyedChildEvent, MissingCause, NodeAction,
+        CardOffer, ChildEvent, ChildNodes, DrawPlacement, GestureResponse, GroupHeadline,
+        GroupState, HeadlineValue, IndicatorNode, KeyedChildEvent, MissingCause, NodeAction,
         NodeGestures, NodeOpening, NodeStateMessage, NodeValue, Presence, PressStates,
         panel_node::PanelNode,
         press_states::{PressNode, PressOffer},
@@ -128,7 +128,7 @@ impl From<NodeStateMessage> for AudioMessage {
 }
 
 impl Index<AudioIndicatorKey> for AudioGroup {
-    type Output = ChildEntry<AudioGroup>;
+    type Output = dyn IndicatorNode<AudioGroup>;
 
     fn index(&self, key: AudioIndicatorKey) -> &Self::Output {
         &self.indicators[key]
@@ -137,7 +137,7 @@ impl Index<AudioIndicatorKey> for AudioGroup {
 
 impl PanelNode for AudioGroup {
     type ChildKey = AudioIndicatorKey;
-    type Child = ChildEntry<AudioGroup>;
+    type Child = dyn IndicatorNode<AudioGroup>;
     type ChildMessage = AudioIndicatorMessage;
     type ChildInput<'parent> = AudioInput<'parent>;
     type Message = AudioMessage;
@@ -235,6 +235,7 @@ impl AudioGroup {
                         sliders: &self.sliders,
                         group_state: &self.state,
                     },
+                    &self.state,
                     config,
                     clock,
                 )

@@ -9,7 +9,7 @@ use corredo::popovers::ControlledValue;
 use iced::Element;
 use sottomano_panel_nodes::{
     group_indicators::node_tree::{
-        IndicatorNode, IndicatorState, Presence, SectionNode, panel_node::PanelNode,
+        ChildState, IndicatorNode, Presence, SectionNode, panel_node::PanelNode,
     },
     huggingface_hub_sections::hugging_face_model_card_section,
 };
@@ -116,6 +116,7 @@ pub enum LoadedModelSection {
 }
 
 pub struct LoadedModel {
+    pub state: ChildState,
     pub title: String,
     pub unit: ScopedSystemdUnit,
     pub sections: BTreeMap<LoadedModelSection, SectionNode<LoadedModel>>,
@@ -124,6 +125,7 @@ pub struct LoadedModel {
 impl From<&LlamaServerKey> for LoadedModel {
     fn from(key: &LlamaServerKey) -> Self {
         Self {
+            state: ChildState::default(),
             title: key.to_string(),
             unit: key.unit.clone(),
             sections: BTreeMap::from([
@@ -232,6 +234,14 @@ impl PanelNode for LoadedModel {
 }
 
 impl IndicatorNode<LlamaServerGroup> for LoadedModel {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, input: &LlamaServerReadings, _clock: Clock) -> Presence {
         match input.servers[&self.unit].running_server() {
             Some(_) => Presence::Listed,
@@ -242,7 +252,6 @@ impl IndicatorNode<LlamaServerGroup> for LoadedModel {
     fn icon<'node>(
         &'node self,
         input: &'node LlamaServerReadings,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, ServerSwitchPressed> {
@@ -267,7 +276,6 @@ impl IndicatorNode<LlamaServerGroup> for LoadedModel {
     fn value<'node>(
         &'node self,
         input: &'node LlamaServerReadings,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, ServerSwitchPressed> {

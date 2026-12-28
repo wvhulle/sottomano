@@ -13,8 +13,7 @@ use corredo::{
 use iced::Element;
 use sottomano_compositor_model::compositor_ids::WindowId;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    GestureResponse, IndicatorNode, IndicatorState, NodeGestures, Presence, PressStates,
-    SectionNode,
+    ChildState, GestureResponse, IndicatorNode, NodeGestures, Presence, PressStates, SectionNode,
     panel_node::PanelNode,
     press_states::{PressNode, PressOffer},
 };
@@ -101,6 +100,7 @@ fn desktop_entry_body(
 }
 
 pub struct AppLauncher {
+    pub state: ChildState,
     pub app: LaunchableApp,
     pub sections: BTreeMap<AppLauncherSection, SectionNode<AppLauncher>>,
     pub press_states: PressStates<AppLauncher, AppWindowPresence>,
@@ -141,6 +141,7 @@ fn focus_press() -> PressNode<AppLauncher, AppWindowPresence> {
 impl From<LaunchableApp> for AppLauncher {
     fn from(app: LaunchableApp) -> Self {
         Self {
+            state: ChildState::default(),
             app,
             sections: BTreeMap::from([
                 (
@@ -245,10 +246,17 @@ impl PanelNode for AppLauncher {
 }
 
 impl IndicatorNode<CategoryGroup> for AppLauncher {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn icon<'node>(
         &'node self,
         input: CategoryInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, LauncherAppMessage> {
@@ -261,7 +269,6 @@ impl IndicatorNode<CategoryGroup> for AppLauncher {
     fn value<'node>(
         &'node self,
         input: CategoryInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, LauncherAppMessage> {
@@ -279,11 +286,10 @@ impl IndicatorNode<CategoryGroup> for AppLauncher {
     fn pinned_view<'node>(
         &'node self,
         input: CategoryInput<'node>,
-        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> Element<'node, LauncherAppMessage> {
-        self.icon(input, state, config, clock)
+        self.icon(input, config, clock)
     }
 
     fn gestures<'node>(

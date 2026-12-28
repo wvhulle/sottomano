@@ -9,7 +9,7 @@ use corredo::popovers::ControlledValue;
 use iced::Element;
 use sottomano_panel_nodes::{
     group_indicators::node_tree::{
-        ChildEvent, ChildState, IndicatorNode, IndicatorState, NodeAction, Presence, SectionNode,
+        ChildEvent, ChildState, IndicatorNode, NodeAction, Presence, SectionNode,
         panel_node::PanelNode,
     },
     setting_indicators::SettingMessage,
@@ -64,6 +64,7 @@ fn scheduled_title(shutdown: &ScheduledShutdown) -> &'static str {
 }
 
 pub struct ScheduledShutdownIndicator {
+    pub state: ChildState,
     pub title: &'static str,
     pub sections: BTreeMap<StageSection, SectionNode<ScheduledShutdownIndicator>>,
 }
@@ -71,6 +72,7 @@ pub struct ScheduledShutdownIndicator {
 impl Default for ScheduledShutdownIndicator {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             title: IdlePauseIndicatorKey::ScheduledShutdown.title(),
             sections: stage_sections(IdleAction::PowerOff),
         }
@@ -110,6 +112,14 @@ impl PanelNode for ScheduledShutdownIndicator {
 }
 
 impl IndicatorNode<IdlePauseGroups> for ScheduledShutdownIndicator {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, input: &IdleChainState, _clock: Clock) -> Presence {
         match input.scheduled_shutdown() {
             Some(_) => Presence::Listed,
@@ -120,7 +130,6 @@ impl IndicatorNode<IdlePauseGroups> for ScheduledShutdownIndicator {
     fn icon<'node>(
         &'node self,
         _input: &'node IdleChainState,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, SettingMessage> {
@@ -134,7 +143,6 @@ impl IndicatorNode<IdlePauseGroups> for ScheduledShutdownIndicator {
     fn value<'node>(
         &'node self,
         input: &'node IdleChainState,
-        _state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> ControlledValue<'node, SettingMessage> {
@@ -154,7 +162,6 @@ impl IndicatorNode<IdlePauseGroups> for ScheduledShutdownIndicator {
     fn reading_changed(
         &mut self,
         input: &IdleChainState,
-        _state: &mut ChildState,
         _config: &Config,
         _clock: Clock,
     ) -> NodeAction<ChildEvent<SettingMessage>> {

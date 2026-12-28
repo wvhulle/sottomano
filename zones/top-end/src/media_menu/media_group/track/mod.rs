@@ -16,8 +16,7 @@ use iced::{
     widget::{rich_text, span, text::Span},
 };
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    GestureResponse, IndicatorNode, IndicatorState, NodeGestures, NodeValue, PressStates,
-    SectionNode,
+    ChildState, GestureResponse, IndicatorNode, NodeGestures, NodeValue, PressStates, SectionNode,
     panel_node::PanelNode,
     press_states::{PressNode, PressOffer},
 };
@@ -106,6 +105,7 @@ pub(super) fn cover_art_load(
 }
 
 pub struct PlayingTrack {
+    pub state: ChildState,
     pub sections: BTreeMap<PlayingTrackSection, SectionNode<PlayingTrack>>,
     pub press_states: PressStates<PlayingTrack, ()>,
 }
@@ -119,6 +119,7 @@ pub enum PlayingTrackSection {
 impl Default for PlayingTrack {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: BTreeMap::from([
                 (
                     PlayingTrackSection::Track,
@@ -195,10 +196,17 @@ impl PanelNode for PlayingTrack {
 }
 
 impl IndicatorNode<PlayerGroup> for PlayingTrack {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn icon<'node>(
         &'node self,
         input: PlayerInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, PlayerIndicatorMessage> {
@@ -219,7 +227,6 @@ impl IndicatorNode<PlayerGroup> for PlayingTrack {
     fn value<'node>(
         &'node self,
         input: PlayerInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, PlayerIndicatorMessage> {

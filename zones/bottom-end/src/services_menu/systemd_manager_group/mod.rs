@@ -7,8 +7,8 @@ use std::{
 use corredo::popovers::{MenuItem, MenuRowLayout};
 use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    BusLink, CardOffer, ChildEntry, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
-    HeadlineValue, KeyedChildEvent, Liveness, NodeAction, NodeGestures, NodeStateMessage,
+    BusLink, CardOffer, ChildNodes, DrawPlacement, GroupHeadline, GroupState, HeadlineValue,
+    IndicatorNode, KeyedChildEvent, Liveness, NodeAction, NodeGestures, NodeStateMessage,
     panel_node::PanelNode,
 };
 use sottomano_surfaces::{
@@ -191,7 +191,7 @@ impl From<NodeStateMessage> for SystemdManagerMessage {
 }
 
 impl Index<SystemdIndicatorKey> for SystemdManagerGroup {
-    type Output = ChildEntry<SystemdManagerGroup>;
+    type Output = dyn IndicatorNode<SystemdManagerGroup>;
 
     fn index(&self, key: SystemdIndicatorKey) -> &Self::Output {
         &self.indicators[key]
@@ -200,7 +200,7 @@ impl Index<SystemdIndicatorKey> for SystemdManagerGroup {
 
 impl PanelNode for SystemdManagerGroup {
     type ChildKey = SystemdIndicatorKey;
-    type Child = ChildEntry<SystemdManagerGroup>;
+    type Child = dyn IndicatorNode<SystemdManagerGroup>;
     type ChildMessage = SystemdIndicatorMessage;
     type ChildInput<'parent> = SystemdInput<'parent>;
     type Message = SystemdManagerMessage;
@@ -289,6 +289,7 @@ impl SystemdManagerGroup {
                     self.indicators.reading_changed(
                         key,
                         self.readings.input(&self.state),
+                        &self.state,
                         config,
                         clock,
                     )

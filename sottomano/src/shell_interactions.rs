@@ -194,6 +194,7 @@ fn group_menu_task(action: NodeAction<GroupMenuMessage>) -> Task<Message> {
         NodeAction::Batch(actions) => Task::batch(actions.into_iter().map(group_menu_task)),
         NodeAction::None
         | NodeAction::Alerts(_)
+        | NodeAction::Raised(_)
         | NodeAction::Notify(_)
         | NodeAction::NotifyWithActions(_)
         | NodeAction::Shell(_) => Task::none(),

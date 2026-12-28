@@ -10,8 +10,8 @@ use corredo::{
 };
 use iced::{Element, Subscription, Task};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    BusLink, CardOffer, ChildEntry, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline,
-    GroupState, HeadlineValue, KeyedChildEvent, Liveness, NodeAction, NodeGestures,
+    BusLink, CardOffer, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
+    HeadlineValue, IndicatorNode, KeyedChildEvent, Liveness, NodeAction, NodeGestures,
     NodeStateMessage, NodeValue, Presence, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
@@ -104,7 +104,7 @@ impl From<NodeStateMessage> for TailnetMessage {
 }
 
 impl Index<TailnetIndicatorKey> for TailnetGroup {
-    type Output = ChildEntry<TailnetGroup>;
+    type Output = dyn IndicatorNode<TailnetGroup>;
 
     fn index(&self, key: TailnetIndicatorKey) -> &Self::Output {
         &self.indicators[key]
@@ -113,7 +113,7 @@ impl Index<TailnetIndicatorKey> for TailnetGroup {
 
 impl PanelNode for TailnetGroup {
     type ChildKey = TailnetIndicatorKey;
-    type Child = ChildEntry<TailnetGroup>;
+    type Child = dyn IndicatorNode<TailnetGroup>;
     type ChildMessage = TailnetIndicatorMessage;
     type ChildInput<'parent> = TailnetInput<'parent>;
     type Message = TailnetMessage;

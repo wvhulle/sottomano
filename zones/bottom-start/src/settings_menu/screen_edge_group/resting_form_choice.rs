@@ -13,7 +13,7 @@ use corredo::{
 use iced::Element;
 use sottomano_panel_nodes::{
     group_indicators::node_tree::{
-        GestureResponse, IndicatorNode, IndicatorState, NodeGestures, PressNode, PressOffer,
+        ChildState, GestureResponse, IndicatorNode, NodeGestures, PressNode, PressOffer,
         PressStates, SectionNode, panel_node::PanelNode,
     },
     setting_indicators::SettingMessage,
@@ -50,6 +50,7 @@ const fn resting_form_picking(resting_form: EdgeRestingForm) -> &'static str {
 }
 
 pub struct RestingFormChoice {
+    pub state: ChildState,
     pub title: &'static str,
     pub edge: Position,
     pub resting_form: EdgeRestingForm,
@@ -61,6 +62,7 @@ impl RestingFormChoice {
     #[must_use]
     pub fn new(title: &'static str, edge: Position, resting_form: EdgeRestingForm) -> Self {
         Self {
+            state: ChildState::default(),
             title,
             edge,
             resting_form,
@@ -132,10 +134,17 @@ impl PanelNode for RestingFormChoice {
 }
 
 impl IndicatorNode<ScreenEdgeGroup> for RestingFormChoice {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn icon<'node>(
         &'node self,
         _input: ScreenEdgeInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, SettingMessage> {
@@ -145,7 +154,6 @@ impl IndicatorNode<ScreenEdgeGroup> for RestingFormChoice {
     fn value<'node>(
         &'node self,
         input: ScreenEdgeInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, SettingMessage> {
@@ -162,7 +170,6 @@ impl IndicatorNode<ScreenEdgeGroup> for RestingFormChoice {
     fn pinned_view<'node>(
         &'node self,
         input: ScreenEdgeInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, SettingMessage> {

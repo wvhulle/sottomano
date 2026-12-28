@@ -9,8 +9,8 @@ use corredo::{popovers::ControlledValue, press_actions::PressAction};
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{
-        BusLink, ChildEvent, ChildState, GestureResponse, IndicatorNode, IndicatorState,
-        NodeAction, NodeGestures, PowerGlyph, Presence, PressStates, SectionNode,
+        BusLink, ChildEvent, ChildState, GestureResponse, IndicatorNode, NodeAction, NodeGestures,
+        PowerGlyph, Presence, PressStates, SectionNode,
         panel_node::PanelNode,
         press_states::{PressOffer, SwitchPressTexts},
     },
@@ -56,6 +56,7 @@ fn adapter_radio_stats_section(details: &WifiAdapterDetails) -> SectionBody {
 }
 
 pub struct AdapterConnection {
+    pub state: ChildState,
     pub sections: BTreeMap<AdapterConnectionSection, SectionNode<AdapterConnection>>,
     pub press_states: PressStates<AdapterConnection, SwitchPosition>,
 }
@@ -69,6 +70,7 @@ pub enum AdapterConnectionSection {
 impl Default for AdapterConnection {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: BTreeMap::from([
                 (
                     AdapterConnectionSection::Adapter,
@@ -142,6 +144,14 @@ impl PanelNode for AdapterConnection {
 }
 
 impl IndicatorNode<WifiAdapterGroup> for AdapterConnection {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, input: WifiAdapterInput<'_>, _clock: Clock) -> Presence {
         match input.radio_power {
             RadioPower::On => Presence::Listed,
@@ -152,7 +162,6 @@ impl IndicatorNode<WifiAdapterGroup> for AdapterConnection {
     fn icon<'node>(
         &'node self,
         input: WifiAdapterInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, WifiIndicatorMessage> {
@@ -171,7 +180,6 @@ impl IndicatorNode<WifiAdapterGroup> for AdapterConnection {
     fn value<'node>(
         &'node self,
         input: WifiAdapterInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, WifiIndicatorMessage> {
@@ -188,7 +196,6 @@ impl IndicatorNode<WifiAdapterGroup> for AdapterConnection {
         &mut self,
         message: WifiIndicatorMessage,
         input: WifiAdapterInput<'_>,
-        _state: &mut ChildState,
         _config: &Config,
         _clock: Clock,
     ) -> NodeAction<ChildEvent<WifiIndicatorMessage>> {

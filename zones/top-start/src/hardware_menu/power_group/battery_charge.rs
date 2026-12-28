@@ -10,8 +10,8 @@ use iced::Element;
 use sottomano_panel_nodes::group_indicators::{
     gauge::Gauge,
     node_tree::{
-        ChildEvent, ChildState, IndicatorNode, IndicatorState, NodeAction, NodeValue, Presence,
-        SectionNode, panel_node::PanelNode,
+        ChildEvent, ChildState, IndicatorNode, NodeAction, NodeValue, Presence, SectionNode,
+        panel_node::PanelNode,
     },
 };
 use sottomano_surfaces::{
@@ -69,6 +69,7 @@ pub(super) fn battery_look(battery: &Battery, charge: SeverityLimits<Percentage>
 }
 
 pub struct BatteryCharge {
+    pub state: ChildState,
     pub sections: BTreeMap<BatteryChargeSection, SectionNode<BatteryCharge>>,
 }
 
@@ -81,6 +82,7 @@ pub enum BatteryChargeSection {
 impl Default for BatteryCharge {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: BTreeMap::from([
                 (
                     BatteryChargeSection::Level,
@@ -155,10 +157,17 @@ impl PanelNode for BatteryCharge {
 }
 
 impl IndicatorNode<PowerGroup> for BatteryCharge {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn icon<'node>(
         &'node self,
         input: PowerInput<'node>,
-        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> Element<'node, PowerIndicatorMessage> {
@@ -169,14 +178,13 @@ impl IndicatorNode<PowerGroup> for BatteryCharge {
             ),
             None => (IconGlyph::from(BATTERY_CHARGE_GLYPH), StatusLook::default()),
         };
-        let look = state.recovery.shown_look(look, clock);
+        let look = self.state.indicator().recovery.shown_look(look, clock);
         glyph.view(config.theme.font.icon_size_px, look.glyph_color())
     }
 
     fn value<'node>(
         &'node self,
         input: PowerInput<'node>,
-        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> ControlledValue<'node, PowerIndicatorMessage> {
@@ -185,7 +193,7 @@ impl IndicatorNode<PowerGroup> for BatteryCharge {
             |battery| {
                 Gauge::new(
                     battery.capacity,
-                    state.recovery.shown_look(
+                    self.state.indicator().recovery.shown_look(
                         battery_look(battery, config.panel_menus.hardware.power.charge),
                         clock,
                     ),
@@ -200,14 +208,15 @@ impl IndicatorNode<PowerGroup> for BatteryCharge {
     fn reading_changed(
         &mut self,
         input: PowerInput<'_>,
-        state: &mut ChildState,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<ChildEvent<PowerIndicatorMessage>> {
         match input.readings.battery.get() {
             Some(battery) => {
                 let look = battery_look(battery, config.panel_menus.hardware.power.charge);
-                state.indicator_mut().observed(look.severity, config, clock)
+                self.state
+                    .indicator_mut()
+                    .observed(look.severity, config, clock)
             }
             None => NodeAction::None,
         }

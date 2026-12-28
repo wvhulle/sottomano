@@ -12,8 +12,8 @@ use corredo::{
 use iced::Element;
 use sottomano_compositor_model::program_launches::ProgramLaunch;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    ChildEvent, ChildState, GestureResponse, IndicatorNode, IndicatorState, NodeAction,
-    NodeGestures, PressStates, SectionNode,
+    ChildEvent, ChildState, GestureResponse, IndicatorNode, NodeAction, NodeGestures, PressStates,
+    SectionNode,
     panel_node::PanelNode,
     press_states::{PressNode, PressOffer},
 };
@@ -55,6 +55,7 @@ pub enum LimitedCgroupSection {
 }
 
 pub struct LimitedCgroupIndicator {
+    pub state: ChildState,
     pub cgroup: LimitedCgroup,
     pub first_seen_oom_kills: u64,
     pub sections: BTreeMap<LimitedCgroupSection, SectionNode<LimitedCgroupIndicator>>,
@@ -65,6 +66,7 @@ impl LimitedCgroupIndicator {
     #[must_use]
     pub fn limited(cgroup: LimitedCgroup, first_seen_oom_kills: u64) -> Self {
         Self {
+            state: ChildState::default(),
             cgroup,
             first_seen_oom_kills,
             sections: BTreeMap::from([(
@@ -194,10 +196,17 @@ impl PanelNode for LimitedCgroupIndicator {
 }
 
 impl IndicatorNode<CgroupMemoryLimitsGroup> for LimitedCgroupIndicator {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn icon<'node>(
         &'node self,
         _input: &'node LatestSourceValue<LimitedCgroupsSource>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, WatchCgroupPressed> {
@@ -211,7 +220,6 @@ impl IndicatorNode<CgroupMemoryLimitsGroup> for LimitedCgroupIndicator {
     fn value<'node>(
         &'node self,
         _input: &'node LatestSourceValue<LimitedCgroupsSource>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, WatchCgroupPressed> {
@@ -234,7 +242,6 @@ impl IndicatorNode<CgroupMemoryLimitsGroup> for LimitedCgroupIndicator {
         &mut self,
         _message: WatchCgroupPressed,
         _input: &LatestSourceValue<LimitedCgroupsSource>,
-        _state: &mut ChildState,
         config: &Config,
         _clock: Clock,
     ) -> NodeAction<ChildEvent<WatchCgroupPressed>> {

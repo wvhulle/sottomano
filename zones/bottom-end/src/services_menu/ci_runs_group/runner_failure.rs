@@ -8,7 +8,7 @@ use std::{
 use corredo::popovers::ControlledValue;
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    IndicatorNode, IndicatorState, SectionNode, panel_node::PanelNode,
+    ChildState, IndicatorNode, SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -42,6 +42,7 @@ pub enum CiRunnerFailureSection {
 }
 
 pub struct CiRunnerFailure {
+    pub state: ChildState,
     pub runner_kind: CiRunnerKind,
     pub runner_label: String,
     pub status_text: &'static str,
@@ -69,6 +70,7 @@ impl CiRunnerFailure {
             RunnerAccess::AgentUnreachable(failure) => failure.to_string(),
         };
         Some(Self {
+            state: ChildState::default(),
             runner_kind: watched.kind,
             runner_label: watched.runner_label.to_owned(),
             status_text,
@@ -118,10 +120,17 @@ impl PanelNode for CiRunnerFailure {
 }
 
 impl IndicatorNode<CiRunsGroup> for CiRunnerFailure {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn icon<'node>(
         &'node self,
         _input: &'node CiRunnerReadings,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, CiRunMessage> {
@@ -135,7 +144,6 @@ impl IndicatorNode<CiRunsGroup> for CiRunnerFailure {
     fn value<'node>(
         &'node self,
         _input: &'node CiRunnerReadings,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, CiRunMessage> {

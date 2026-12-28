@@ -11,8 +11,8 @@ use iced::{Element, Subscription, Task};
 use sottomano_panel_nodes::{
     group_indicators::{
         node_tree::{
-            CardOffer, ChildEntry, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline,
-            GroupState, HeadlineValue, KeyedChildEvent, NodeAction, NodeGestures, NodeOpening,
+            CardOffer, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
+            HeadlineValue, IndicatorNode, KeyedChildEvent, NodeAction, NodeGestures, NodeOpening,
             NodeStateMessage, panel_node::PanelNode,
         },
         slider_control::ControlMessage,
@@ -106,7 +106,7 @@ impl From<NodeStateMessage> for QuietScheduleMessage {
 }
 
 impl Index<QuietScheduleIndicatorKey> for QuietScheduleGroup {
-    type Output = ChildEntry<QuietScheduleGroup>;
+    type Output = dyn IndicatorNode<QuietScheduleGroup>;
 
     fn index(&self, key: QuietScheduleIndicatorKey) -> &Self::Output {
         &self.indicators[key]
@@ -115,7 +115,7 @@ impl Index<QuietScheduleIndicatorKey> for QuietScheduleGroup {
 
 impl PanelNode for QuietScheduleGroup {
     type ChildKey = QuietScheduleIndicatorKey;
-    type Child = ChildEntry<QuietScheduleGroup>;
+    type Child = dyn IndicatorNode<QuietScheduleGroup>;
     type ChildMessage = QuietIndicatorMessage;
     type ChildInput<'parent> = QuietScheduleInput<'parent>;
     type Message = QuietScheduleMessage;

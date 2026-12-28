@@ -8,7 +8,7 @@ use std::{
 use corredo::{popovers::ControlledValue, theming::text_color};
 use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    IndicatorNode, IndicatorState, NodeValue, SectionNode, panel_node::PanelNode,
+    ChildState, IndicatorNode, NodeValue, SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -37,6 +37,7 @@ use sottomano_toml_config::Config;
 use super::{MemoryBoardGroup, MemoryIndicatorMessage, MemoryInput};
 
 pub struct ModuleTemperature {
+    pub state: ChildState,
     pub bus_address: String,
     pub sections: BTreeMap<ModuleTemperatureSection, SectionNode<ModuleTemperature>>,
 }
@@ -82,6 +83,7 @@ impl ModuleTemperature {
     #[must_use]
     pub fn new(bus_address: String) -> Self {
         Self {
+            state: ChildState::default(),
             bus_address,
             sections: BTreeMap::from([(
                 ModuleTemperatureSection::Temperature,
@@ -121,10 +123,17 @@ impl PanelNode for ModuleTemperature {
 }
 
 impl IndicatorNode<MemoryBoardGroup> for ModuleTemperature {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn icon<'node>(
         &'node self,
         _input: MemoryInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, MemoryIndicatorMessage> {
@@ -135,7 +144,6 @@ impl IndicatorNode<MemoryBoardGroup> for ModuleTemperature {
     fn value<'node>(
         &'node self,
         input: MemoryInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, MemoryIndicatorMessage> {

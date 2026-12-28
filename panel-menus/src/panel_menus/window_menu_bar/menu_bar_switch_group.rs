@@ -6,8 +6,8 @@ use std::{
 use corredo::popovers::{MenuItem, MenuRowLayout};
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardOffer, ChildEntry, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
-    HeadlineValue, KeyedChildEvent, NodeAction, NodeGestures, NodeStateMessage,
+    CardOffer, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline, GroupState, HeadlineValue,
+    IndicatorNode, KeyedChildEvent, NodeAction, NodeGestures, NodeStateMessage,
     panel_node::PanelNode,
 };
 use sottomano_surfaces::{
@@ -121,7 +121,7 @@ impl From<NodeStateMessage> for WindowMenuBarSwitchMessage {
 }
 
 impl Index<MenuBarSwitchKey> for WindowMenuBarSwitch {
-    type Output = ChildEntry<WindowMenuBarSwitch>;
+    type Output = dyn IndicatorNode<WindowMenuBarSwitch>;
 
     fn index(&self, key: MenuBarSwitchKey) -> &Self::Output {
         &self.indicators[key]
@@ -130,7 +130,7 @@ impl Index<MenuBarSwitchKey> for WindowMenuBarSwitch {
 
 impl PanelNode for WindowMenuBarSwitch {
     type ChildKey = MenuBarSwitchKey;
-    type Child = ChildEntry<WindowMenuBarSwitch>;
+    type Child = dyn IndicatorNode<WindowMenuBarSwitch>;
     type ChildMessage = MenuBarSwitchPress;
     type ChildInput<'parent> = MenuBarSwitchInput<'parent>;
     type Message = WindowMenuBarSwitchMessage;

@@ -9,8 +9,8 @@ use corredo::{popovers::ControlledValue, press_actions::PressAction};
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{
-        BusLink, ChildEvent, ChildState, GestureResponse, IndicatorNode, IndicatorState,
-        NodeAction, NodeGestures, PowerGlyph, PressStates, SectionNode,
+        BusLink, ChildEvent, ChildState, GestureResponse, IndicatorNode, NodeAction, NodeGestures,
+        PowerGlyph, PressStates, SectionNode,
         panel_node::PanelNode,
         press_states::{PressOffer, SwitchPressTexts},
     },
@@ -59,6 +59,7 @@ fn link_detail_section(port: &Port) -> SectionBody {
 }
 
 pub struct PortConnection {
+    pub state: ChildState,
     pub sections: BTreeMap<PortConnectionSection, SectionNode<PortConnection>>,
     pub press_states: PressStates<PortConnection, SwitchPosition>,
 }
@@ -72,6 +73,7 @@ pub enum PortConnectionSection {
 impl Default for PortConnection {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: BTreeMap::from([
                 (
                     PortConnectionSection::Port,
@@ -139,10 +141,17 @@ impl PanelNode for PortConnection {
 }
 
 impl IndicatorNode<EthernetPortGroup> for PortConnection {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn icon<'node>(
         &'node self,
         input: EthernetPortInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, EthernetIndicatorMessage> {
@@ -161,7 +170,6 @@ impl IndicatorNode<EthernetPortGroup> for PortConnection {
     fn value<'node>(
         &'node self,
         input: EthernetPortInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, EthernetIndicatorMessage> {
@@ -178,7 +186,6 @@ impl IndicatorNode<EthernetPortGroup> for PortConnection {
         &mut self,
         message: EthernetIndicatorMessage,
         input: EthernetPortInput<'_>,
-        _state: &mut ChildState,
         _config: &Config,
         _clock: Clock,
     ) -> NodeAction<ChildEvent<EthernetIndicatorMessage>> {

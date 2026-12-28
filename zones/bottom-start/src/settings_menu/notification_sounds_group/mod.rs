@@ -10,8 +10,8 @@ use corredo::{
 use iced::Element;
 use sottomano_panel_nodes::{
     group_indicators::node_tree::{
-        CardOffer, ChildEntry, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
-        HeadlineValue, KeyedChildEvent, NodeAction, NodeGestures, NodeStateMessage,
+        CardOffer, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline, GroupState, HeadlineValue,
+        IndicatorNode, KeyedChildEvent, NodeAction, NodeGestures, NodeStateMessage,
         panel_node::PanelNode,
     },
     menu_update::ShellRequest,
@@ -61,7 +61,7 @@ impl From<NodeStateMessage> for NotificationSoundsMessage {
 }
 
 impl Index<SoundVariant> for NotificationSoundsGroup {
-    type Output = ChildEntry<NotificationSoundsGroup>;
+    type Output = dyn IndicatorNode<NotificationSoundsGroup>;
 
     fn index(&self, key: SoundVariant) -> &Self::Output {
         &self.indicators[key]
@@ -70,7 +70,7 @@ impl Index<SoundVariant> for NotificationSoundsGroup {
 
 impl PanelNode for NotificationSoundsGroup {
     type ChildKey = SoundVariant;
-    type Child = ChildEntry<NotificationSoundsGroup>;
+    type Child = dyn IndicatorNode<NotificationSoundsGroup>;
     type ChildMessage = SoundChoice;
     type ChildInput<'parent> = &'parent ToastSoundPalette;
     type Message = NotificationSoundsMessage;

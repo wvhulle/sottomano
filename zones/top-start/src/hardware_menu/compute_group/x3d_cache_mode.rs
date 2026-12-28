@@ -13,9 +13,9 @@ use corredo::{
 use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{
-        ChildEvent, ChildState, GestureResponse, IndicatorNode, IndicatorState, Liveness,
-        NodeAction, NodeGestures, NodeValue, PowerGlyph, PressNode, PressOffer, PressStates,
-        SectionNode, panel_node::PanelNode,
+        ChildEvent, ChildState, GestureResponse, IndicatorNode, Liveness, NodeAction, NodeGestures,
+        NodeValue, PowerGlyph, PressNode, PressOffer, PressStates, SectionNode,
+        panel_node::PanelNode,
     },
     toggle_control::{ToggleControl, ToggleMessage, ToggleableSource},
 };
@@ -108,6 +108,7 @@ fn chiplet_roles_section(roles: &ChipletRoles) -> SectionBody {
 }
 
 pub struct X3dCacheMode {
+    pub state: ChildState,
     pub preference: ToggleControl<X3dCachePreferenceSource>,
     pub sections: BTreeMap<X3dCacheModeSection, SectionNode<X3dCacheMode>>,
     pub press_states: PressStates<X3dCacheMode, X3dCachePreference>,
@@ -133,6 +134,7 @@ fn preference_press(preference: X3dCachePreference) -> PressNode<X3dCacheMode, X
 impl Default for X3dCacheMode {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             preference: ToggleControl::default(),
             sections: BTreeMap::from([
                 (
@@ -211,10 +213,17 @@ impl PanelNode for X3dCacheMode {
 }
 
 impl IndicatorNode<ComputeGroup> for X3dCacheMode {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn icon<'node>(
         &'node self,
         _input: ComputeInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, ComputeIndicatorMessage> {
@@ -228,7 +237,6 @@ impl IndicatorNode<ComputeGroup> for X3dCacheMode {
     fn value<'node>(
         &'node self,
         _input: ComputeInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, ComputeIndicatorMessage> {
@@ -252,7 +260,6 @@ impl IndicatorNode<ComputeGroup> for X3dCacheMode {
         &mut self,
         message: ComputeIndicatorMessage,
         _input: ComputeInput<'_>,
-        _state: &mut ChildState,
         _config: &Config,
         clock: Clock,
     ) -> NodeAction<ChildEvent<ComputeIndicatorMessage>> {

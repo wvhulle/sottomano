@@ -11,8 +11,8 @@ use chrono::{DateTime, Datelike, Local, Utc};
 use corredo::{popovers::ControlledValue, theming::text_color};
 use iced::{Element, Subscription, futures::Stream};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    ChildEvent, ChildState, IndicatorNode, IndicatorState, Liveness, NodeAction, NodeValue,
-    SectionNode, panel_node::PanelNode,
+    ChildEvent, ChildState, IndicatorNode, Liveness, NodeAction, NodeValue, SectionNode,
+    panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -100,6 +100,7 @@ impl From<&LocalDate> for SectionBody {
 }
 
 pub struct CalendarDate {
+    pub state: ChildState,
     pub date: LatestSourceValue<LocalDateSource>,
     pub sections: BTreeMap<CalendarDateSection, SectionNode<CalendarDate>>,
 }
@@ -112,6 +113,7 @@ pub enum CalendarDateSection {
 impl Default for CalendarDate {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             date: LatestSourceValue::default(),
             sections: BTreeMap::from([(
                 CalendarDateSection::Reading,
@@ -153,10 +155,17 @@ impl PanelNode for CalendarDate {
 }
 
 impl IndicatorNode<ClockGroup> for CalendarDate {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn icon<'node>(
         &'node self,
         _input: (),
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, ClockIndicatorMessage> {
@@ -166,7 +175,6 @@ impl IndicatorNode<ClockGroup> for CalendarDate {
     fn value<'node>(
         &'node self,
         _input: (),
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, ClockIndicatorMessage> {
@@ -183,7 +191,6 @@ impl IndicatorNode<ClockGroup> for CalendarDate {
         &mut self,
         message: ClockIndicatorMessage,
         _input: (),
-        _state: &mut ChildState,
         _config: &Config,
         clock: Clock,
     ) -> NodeAction<ChildEvent<ClockIndicatorMessage>> {

@@ -9,7 +9,7 @@ use corredo::{popovers::ControlledValue, theming::text_color};
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::{
     gauge::{Gauge, percent_fill},
-    node_tree::{IndicatorNode, IndicatorState, NodeValue, SectionNode, panel_node::PanelNode},
+    node_tree::{ChildState, IndicatorNode, NodeValue, SectionNode, panel_node::PanelNode},
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -59,6 +59,7 @@ fn filesystem_shares_section(shares: &FilesystemShares) -> SectionBody {
 }
 
 pub struct DiskSpace {
+    pub state: ChildState,
     pub sections: BTreeMap<DiskSpaceSection, SectionNode<DiskSpace>>,
 }
 
@@ -71,6 +72,7 @@ pub enum DiskSpaceSection {
 impl Default for DiskSpace {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: BTreeMap::from([
                 (
                     DiskSpaceSection::Occupancy,
@@ -122,10 +124,17 @@ impl PanelNode for DiskSpace {
 }
 
 impl IndicatorNode<DiskDriveCard> for DiskSpace {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn icon<'node>(
         &'node self,
         _input: DriveInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, DriveIndicatorMessage> {
@@ -136,7 +145,6 @@ impl IndicatorNode<DiskDriveCard> for DiskSpace {
     fn value<'node>(
         &'node self,
         input: DriveInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, DriveIndicatorMessage> {

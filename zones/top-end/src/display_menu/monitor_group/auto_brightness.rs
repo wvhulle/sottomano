@@ -9,8 +9,8 @@ use corredo::{popovers::ControlledValue, press_actions::PressAction};
 use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{
-        BusLink, ChildEvent, ChildState, GestureResponse, IndicatorNode, IndicatorState, Liveness,
-        NodeAction, NodeGestures, NodeValue, PowerGlyph, PressStates, SectionNode,
+        BusLink, ChildEvent, ChildState, GestureResponse, IndicatorNode, Liveness, NodeAction,
+        NodeGestures, NodeValue, PowerGlyph, PressStates, SectionNode,
         panel_node::PanelNode,
         press_states::{PressOffer, SwitchPressTexts},
     },
@@ -36,6 +36,7 @@ use sottomano_toml_config::Config;
 use super::{MonitorGroup, MonitorIndicatorMessage, MonitorInput};
 
 pub struct AutoBrightnessSwitch {
+    pub state: ChildState,
     pub toggle: ToggleControl<AutoBrightnessSource>,
     pub sections: BTreeMap<AutoBrightnessSection, SectionNode<AutoBrightnessSwitch>>,
     pub press_states: PressStates<AutoBrightnessSwitch, SwitchPosition>,
@@ -51,6 +52,7 @@ impl Default for AutoBrightnessSwitch {
         let press_text =
             |calibration| AutoBrightnessSource::press_action_text(&AutoBrightness { calibration });
         Self {
+            state: ChildState::default(),
             toggle: ToggleControl::default(),
             sections: BTreeMap::from([(
                 AutoBrightnessSection::Switch,
@@ -106,10 +108,17 @@ impl PanelNode for AutoBrightnessSwitch {
 }
 
 impl IndicatorNode<MonitorGroup> for AutoBrightnessSwitch {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn icon<'node>(
         &'node self,
         _input: MonitorInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, MonitorIndicatorMessage> {
@@ -135,7 +144,6 @@ impl IndicatorNode<MonitorGroup> for AutoBrightnessSwitch {
     fn value<'node>(
         &'node self,
         _input: MonitorInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, MonitorIndicatorMessage> {
@@ -163,7 +171,6 @@ impl IndicatorNode<MonitorGroup> for AutoBrightnessSwitch {
         &mut self,
         message: MonitorIndicatorMessage,
         input: MonitorInput<'_>,
-        _state: &mut ChildState,
         _config: &Config,
         clock: Clock,
     ) -> NodeAction<ChildEvent<MonitorIndicatorMessage>> {

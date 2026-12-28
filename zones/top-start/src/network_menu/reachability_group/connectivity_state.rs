@@ -8,8 +8,8 @@ use std::{
 use corredo::popovers::ControlledValue;
 use iced::{Element, Subscription, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    ChildEvent, ChildState, IndicatorNode, IndicatorState, Liveness, NodeAction, NodeValue,
-    SectionNode, panel_node::PanelNode,
+    ChildEvent, ChildState, IndicatorNode, Liveness, NodeAction, NodeValue, SectionNode,
+    panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -44,6 +44,7 @@ fn severity(connectivity: Connectivity) -> Severity {
 }
 
 pub struct UplinkState {
+    pub state: ChildState,
     pub connectivity: LatestSourceValue<UplinkConnectivitySource>,
     pub sections: BTreeMap<UplinkStateSection, SectionNode<UplinkState>>,
 }
@@ -56,6 +57,7 @@ pub enum UplinkStateSection {
 impl Default for UplinkState {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             connectivity: LatestSourceValue::default(),
             sections: BTreeMap::from([(
                 UplinkStateSection::Connectivity,
@@ -108,10 +110,17 @@ impl PanelNode for UplinkState {
 }
 
 impl IndicatorNode<ReachabilityGroup> for UplinkState {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn icon<'node>(
         &'node self,
         _input: ReachabilityInput<'node>,
-        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> Element<'node, ReachabilityIndicatorMessage> {
@@ -130,7 +139,7 @@ impl IndicatorNode<ReachabilityGroup> for UplinkState {
         };
         status_glyph(
             glyph.into(),
-            state.recovery.shown_look(look, clock),
+            self.state.indicator().recovery.shown_look(look, clock),
             config.theme.font.icon_size_px,
         )
     }
@@ -138,7 +147,6 @@ impl IndicatorNode<ReachabilityGroup> for UplinkState {
     fn value<'node>(
         &'node self,
         _input: ReachabilityInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, ReachabilityIndicatorMessage> {
@@ -151,7 +159,6 @@ impl IndicatorNode<ReachabilityGroup> for UplinkState {
         &mut self,
         message: ReachabilityIndicatorMessage,
         _input: ReachabilityInput<'_>,
-        state: &mut ChildState,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<ChildEvent<ReachabilityIndicatorMessage>> {
@@ -161,7 +168,7 @@ impl IndicatorNode<ReachabilityGroup> for UplinkState {
         self.connectivity.receive(delivery, clock);
         match self.connectivity.get() {
             Some(uplink) => {
-                state
+                self.state
                     .indicator_mut()
                     .observed(severity(uplink.connectivity), config, clock)
             }

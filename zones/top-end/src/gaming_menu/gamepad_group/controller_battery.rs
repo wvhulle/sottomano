@@ -12,7 +12,7 @@ use gamepad_steer_proxy::connected_gamepads::{
 };
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    IndicatorNode, IndicatorState, Presence, SectionNode, panel_node::PanelNode,
+    ChildState, IndicatorNode, Presence, SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -118,6 +118,7 @@ impl ControllerBattery {
 }
 
 pub struct ControllerBatteryCharge {
+    pub state: ChildState,
     pub sections: BTreeMap<ControllerBatterySection, SectionNode<ControllerBatteryCharge>>,
 }
 
@@ -129,6 +130,7 @@ pub enum ControllerBatterySection {
 impl Default for ControllerBatteryCharge {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: BTreeMap::from([(
                 ControllerBatterySection::Charge,
                 SectionNode::<ControllerBatteryCharge>::listed(
@@ -177,6 +179,14 @@ impl PanelNode for ControllerBatteryCharge {
 }
 
 impl IndicatorNode<ControllerGroup> for ControllerBatteryCharge {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, input: ControllerInput<'_>, _clock: Clock) -> Presence {
         match ControllerBattery::shown_battery(input.gamepad, input.link) {
             Some(_) => Presence::Listed,
@@ -186,7 +196,6 @@ impl IndicatorNode<ControllerGroup> for ControllerBatteryCharge {
     fn icon<'node>(
         &'node self,
         input: ControllerInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, ControllerIndicatorMessage> {
@@ -203,7 +212,6 @@ impl IndicatorNode<ControllerGroup> for ControllerBatteryCharge {
     fn value<'node>(
         &'node self,
         input: ControllerInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, ControllerIndicatorMessage> {

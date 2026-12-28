@@ -13,8 +13,8 @@ use chrono_tz::Tz;
 use corredo::{popovers::ControlledValue, theming::text_color};
 use iced::{Element, Subscription, futures::Stream};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    ChildEvent, ChildState, IndicatorNode, IndicatorState, Liveness, NodeAction, NodeValue,
-    SectionNode, panel_node::PanelNode,
+    ChildEvent, ChildState, IndicatorNode, Liveness, NodeAction, NodeValue, SectionNode,
+    panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -136,6 +136,7 @@ pub(super) fn city_name(zone: Tz) -> String {
 }
 
 pub struct ZoneClock {
+    pub state: ChildState,
     pub zone: Tz,
     pub time: LatestSourceValue<ZoneTimeSource>,
     pub sections: BTreeMap<ZoneClockSection, SectionNode<ZoneClock>>,
@@ -149,6 +150,7 @@ pub enum ZoneClockSection {
 impl From<Tz> for ZoneClock {
     fn from(zone: Tz) -> Self {
         Self {
+            state: ChildState::default(),
             zone,
             time: LatestSourceValue::default(),
             sections: BTreeMap::from([(
@@ -191,10 +193,17 @@ impl PanelNode for ZoneClock {
 }
 
 impl IndicatorNode<ClockGroup> for ZoneClock {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn icon<'node>(
         &'node self,
         _input: (),
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, ClockIndicatorMessage> {
@@ -204,7 +213,6 @@ impl IndicatorNode<ClockGroup> for ZoneClock {
     fn value<'node>(
         &'node self,
         _input: (),
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, ClockIndicatorMessage> {
@@ -222,7 +230,6 @@ impl IndicatorNode<ClockGroup> for ZoneClock {
         &mut self,
         message: ClockIndicatorMessage,
         _input: (),
-        _state: &mut ChildState,
         _config: &Config,
         clock: Clock,
     ) -> NodeAction<ChildEvent<ClockIndicatorMessage>> {

@@ -11,8 +11,8 @@ use iced::{Element, Subscription, widget::Space};
 use sottomano_panel_nodes::group_indicators::{
     gauge::Gauge,
     node_tree::{
-        ChildEvent, ChildState, IndicatorNode, IndicatorState, Liveness, NodeAction, NodeValue,
-        SectionNode, panel_node::PanelNode,
+        ChildEvent, ChildState, IndicatorNode, Liveness, NodeAction, NodeValue, SectionNode,
+        panel_node::PanelNode,
     },
 };
 use sottomano_surfaces::{
@@ -46,6 +46,7 @@ fn fraction_of_scale(round_trip: Duration) -> f64 {
 }
 
 pub struct InternetRoundTrip {
+    pub state: ChildState,
     pub latency: LatestSourceValue<InternetLatencySource>,
     pub sections: BTreeMap<InternetRoundTripSection, SectionNode<InternetRoundTrip>>,
 }
@@ -58,6 +59,7 @@ pub enum InternetRoundTripSection {
 impl Default for InternetRoundTrip {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             latency: LatestSourceValue::default(),
             sections: BTreeMap::from([(
                 InternetRoundTripSection::EchoProbes,
@@ -109,10 +111,17 @@ impl PanelNode for InternetRoundTrip {
 }
 
 impl IndicatorNode<ReachabilityGroup> for InternetRoundTrip {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn icon<'node>(
         &'node self,
         _input: ReachabilityInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, ReachabilityIndicatorMessage> {
@@ -123,7 +132,6 @@ impl IndicatorNode<ReachabilityGroup> for InternetRoundTrip {
     fn value<'node>(
         &'node self,
         _input: ReachabilityInput<'node>,
-        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> ControlledValue<'node, ReachabilityIndicatorMessage> {
@@ -131,7 +139,7 @@ impl IndicatorNode<ReachabilityGroup> for InternetRoundTrip {
             match latency.window.median_round_trip() {
                 Some(round_trip) => Gauge::new(
                     Ratio::new::<ratio>(fraction_of_scale(round_trip)),
-                    state.recovery.shown_look(
+                    self.state.indicator().recovery.shown_look(
                         StatusLook {
                             severity: probe_window_severity(
                                 &latency.window,
@@ -154,7 +162,6 @@ impl IndicatorNode<ReachabilityGroup> for InternetRoundTrip {
         &mut self,
         message: ReachabilityIndicatorMessage,
         _input: ReachabilityInput<'_>,
-        state: &mut ChildState,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<ChildEvent<ReachabilityIndicatorMessage>> {
@@ -163,7 +170,7 @@ impl IndicatorNode<ReachabilityGroup> for InternetRoundTrip {
         };
         self.latency.receive(delivery, clock);
         match self.latency.get() {
-            Some(latency) => state.indicator_mut().observed(
+            Some(latency) => self.state.indicator_mut().observed(
                 probe_window_severity(
                     &latency.window,
                     config.panel_menus.network.reachability.latency,

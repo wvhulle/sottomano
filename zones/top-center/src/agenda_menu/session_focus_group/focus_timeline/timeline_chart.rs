@@ -10,8 +10,7 @@ use iced::Element;
 use sottomano_panel_nodes::group_indicators::{
     indicator_alert::{NodeAlert, ToastSource},
     node_tree::{
-        ChildEvent, ChildState, IndicatorNode, IndicatorState, NodeAction, SectionNode,
-        panel_node::PanelNode,
+        ChildEvent, ChildState, IndicatorNode, NodeAction, SectionNode, panel_node::PanelNode,
     },
 };
 use sottomano_surfaces::{
@@ -55,6 +54,7 @@ fn timeline_alert(
 }
 
 pub struct FocusTimelineChart {
+    pub state: ChildState,
     pub sections: BTreeMap<FocusTimelineChartSection, SectionNode<FocusTimelineChart>>,
 }
 
@@ -67,6 +67,7 @@ pub enum FocusTimelineChartSection {
 impl Default for FocusTimelineChart {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: BTreeMap::from([
                 (
                     FocusTimelineChartSection::LastDay,
@@ -147,10 +148,17 @@ impl PanelNode for FocusTimelineChart {
 }
 
 impl IndicatorNode<SessionFocusGroup> for FocusTimelineChart {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn icon<'node>(
         &'node self,
         input: SessionFocusInput<'node>,
-        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> Element<'node, FocusIndicatorMessage> {
@@ -160,7 +168,7 @@ impl IndicatorNode<SessionFocusGroup> for FocusTimelineChart {
         };
         status_glyph(
             Phosphor::ChartBar(Weight::Regular).into(),
-            state.recovery.shown_look(look, clock),
+            self.state.indicator().recovery.shown_look(look, clock),
             config.theme.font.icon_size_px,
         )
     }
@@ -168,7 +176,6 @@ impl IndicatorNode<SessionFocusGroup> for FocusTimelineChart {
     fn value<'node>(
         &'node self,
         input: SessionFocusInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, FocusIndicatorMessage> {
@@ -187,12 +194,11 @@ impl IndicatorNode<SessionFocusGroup> for FocusTimelineChart {
     fn reading_changed(
         &mut self,
         input: SessionFocusInput<'_>,
-        state: &mut ChildState,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<ChildEvent<FocusIndicatorMessage>> {
-        state.raised(
-            &timeline_alert(input, config),
+        self.state.raised(
+            timeline_alert(input, config),
             self.to_string(),
             config,
             clock,

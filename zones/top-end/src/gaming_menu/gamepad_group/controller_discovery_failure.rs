@@ -13,9 +13,9 @@ use iced::Element;
 use sottomano_panel_nodes::group_indicators::{
     indicator_drawing::failure_marker,
     node_tree::{
-        CardOffer, ChildEntry, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
-        HeadlineValue, IndicatorNode, IndicatorState, KeyedChildEvent, NodeAction, NodeGestures,
-        NodeStateMessage, Presence, SectionNode, panel_node::PanelNode,
+        CardOffer, ChildEvent, ChildNodes, ChildState, DrawPlacement, GroupHeadline, GroupState,
+        HeadlineValue, IndicatorNode, KeyedChildEvent, NodeAction, NodeGestures, NodeStateMessage,
+        Presence, SectionNode, panel_node::PanelNode,
     },
 };
 use sottomano_surfaces::{
@@ -48,6 +48,7 @@ const FAILED_LOOK: StatusLook = StatusLook {
 type DiscoveryReading = LatestSourceValue<DeviceDiscoverySource>;
 
 pub struct DiscoveryFailure {
+    pub state: ChildState,
     pub sections: BTreeMap<DiscoveryFailureSection, SectionNode<DiscoveryFailure>>,
 }
 
@@ -60,6 +61,7 @@ pub enum DiscoveryFailureSection {
 impl Default for DiscoveryFailure {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: BTreeMap::from([
                 (
                     DiscoveryFailureSection::Error,
@@ -129,10 +131,17 @@ impl PanelNode for DiscoveryFailure {
 }
 
 impl IndicatorNode<DiscoveryGroup> for DiscoveryFailure {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn icon<'node>(
         &'node self,
         _discovery: &'node DiscoveryReading,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, Infallible> {
@@ -146,7 +155,6 @@ impl IndicatorNode<DiscoveryGroup> for DiscoveryFailure {
     fn value<'node>(
         &'node self,
         _discovery: &'node DiscoveryReading,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, Infallible> {
@@ -178,7 +186,7 @@ impl From<NodeStateMessage> for DiscoveryMessage {
 }
 
 impl Index<ControllerDiscoveryIndicatorKey> for DiscoveryGroup {
-    type Output = ChildEntry<DiscoveryGroup>;
+    type Output = dyn IndicatorNode<DiscoveryGroup>;
 
     fn index(&self, key: ControllerDiscoveryIndicatorKey) -> &Self::Output {
         &self.indicators[key]
@@ -187,7 +195,7 @@ impl Index<ControllerDiscoveryIndicatorKey> for DiscoveryGroup {
 
 impl PanelNode for DiscoveryGroup {
     type ChildKey = ControllerDiscoveryIndicatorKey;
-    type Child = ChildEntry<DiscoveryGroup>;
+    type Child = dyn IndicatorNode<DiscoveryGroup>;
     type ChildMessage = Infallible;
     type ChildInput<'parent> = &'parent DiscoveryReading;
     type Message = DiscoveryMessage;

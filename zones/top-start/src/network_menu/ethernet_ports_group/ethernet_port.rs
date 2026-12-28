@@ -9,8 +9,8 @@ use corredo::{
 };
 use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    BusLink, CardOffer, ChildEntry, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
-    HeadlineValue, KeyedChildEvent, Liveness, NodeAction, NodeGestures, NodeStateMessage,
+    BusLink, CardOffer, ChildNodes, DrawPlacement, GroupHeadline, GroupState, HeadlineValue,
+    IndicatorNode, KeyedChildEvent, Liveness, NodeAction, NodeGestures, NodeStateMessage,
     panel_node::PanelNode,
 };
 use sottomano_surfaces::{
@@ -114,7 +114,7 @@ impl From<NodeStateMessage> for EthernetPortMessage {
 }
 
 impl Index<EthernetPortIndicatorKey> for EthernetPortGroup {
-    type Output = ChildEntry<EthernetPortGroup>;
+    type Output = dyn IndicatorNode<EthernetPortGroup>;
 
     fn index(&self, key: EthernetPortIndicatorKey) -> &Self::Output {
         &self.indicators[key]
@@ -123,7 +123,7 @@ impl Index<EthernetPortIndicatorKey> for EthernetPortGroup {
 
 impl PanelNode for EthernetPortGroup {
     type ChildKey = EthernetPortIndicatorKey;
-    type Child = ChildEntry<EthernetPortGroup>;
+    type Child = dyn IndicatorNode<EthernetPortGroup>;
     type ChildMessage = EthernetIndicatorMessage;
     type ChildInput<'parent> = EthernetPortInput<'parent>;
     type Message = EthernetPortMessage;
@@ -274,8 +274,8 @@ impl EthernetPortGroup {
     pub fn details_liveness(&self) -> Liveness {
         self.indicators
             .entries
-            .values()
-            .map(|entry| entry.state.liveness(&self.state))
+            .keys()
+            .map(|key| self.indicators.liveness(key.clone(), &self.state))
             .find(|liveness| *liveness == Liveness::Open)
             .unwrap_or(Liveness::Closed)
     }

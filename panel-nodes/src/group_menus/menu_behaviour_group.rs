@@ -23,8 +23,8 @@ use crate::{
     group_indicators::{
         indicator_controls::IndicatorPinning,
         node_tree::{
-            CardOffer, ChildEntry, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
-            HeadlineValue, KeyedChildEvent, NodeGestures, NodeStateMessage, Presence,
+            CardOffer, ChildNodes, DrawPlacement, GroupHeadline, GroupState, HeadlineValue,
+            IndicatorNode, KeyedChildEvent, NodeGestures, NodeStateMessage, Presence,
             panel_node::PanelNode,
         },
         toggle_control::{SwitchPosition, SwitchPresses},
@@ -140,10 +140,9 @@ impl Default for MenuBehaviourGroup {
                     NestedMenuLayout::Cascading => Presence::Unlisted,
                 }),
             );
-        indicators
-            .entries
-            .values_mut()
-            .for_each(|entry| entry.state.indicator_mut().pinning = IndicatorPinning::Unpinnable);
+        indicators.entries.values_mut().for_each(|entry| {
+            entry.state_mut().indicator_mut().pinning = IndicatorPinning::Unpinnable;
+        });
         Self { indicators, state }
     }
 }
@@ -161,7 +160,7 @@ impl From<NodeStateMessage> for MenuBehaviourMessage {
 }
 
 impl Index<MenuBehaviourIndicatorKey> for MenuBehaviourGroup {
-    type Output = ChildEntry<MenuBehaviourGroup>;
+    type Output = dyn IndicatorNode<MenuBehaviourGroup>;
 
     fn index(&self, key: MenuBehaviourIndicatorKey) -> &Self::Output {
         &self.indicators[key]
@@ -170,7 +169,7 @@ impl Index<MenuBehaviourIndicatorKey> for MenuBehaviourGroup {
 
 impl PanelNode for MenuBehaviourGroup {
     type ChildKey = MenuBehaviourIndicatorKey;
-    type Child = ChildEntry<MenuBehaviourGroup>;
+    type Child = dyn IndicatorNode<MenuBehaviourGroup>;
     type ChildMessage = SettingMessage;
     type ChildInput<'parent> = MenuBehaviour;
     type Message = MenuBehaviourMessage;

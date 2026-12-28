@@ -9,7 +9,7 @@ use corredo::{
 };
 use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    BusLink, CardOffer, ChildEntry, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
+    BusLink, CardOffer, ChildNodes, DrawPlacement, GroupHeadline, GroupState, IndicatorNode,
     KeyedChildEvent, Liveness, NodeAction, NodeGestures, NodeStateMessage, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
@@ -186,7 +186,7 @@ impl From<NodeStateMessage> for ClaudeUsageMessage {
 }
 
 impl Index<ClaudeUsageKey> for ClaudeUsageGroup {
-    type Output = ChildEntry<ClaudeUsageGroup>;
+    type Output = dyn IndicatorNode<ClaudeUsageGroup>;
 
     fn index(&self, key: ClaudeUsageKey) -> &Self::Output {
         &self.indicators[key]
@@ -195,7 +195,7 @@ impl Index<ClaudeUsageKey> for ClaudeUsageGroup {
 
 impl PanelNode for ClaudeUsageGroup {
     type ChildKey = ClaudeUsageKey;
-    type Child = ChildEntry<ClaudeUsageGroup>;
+    type Child = dyn IndicatorNode<ClaudeUsageGroup>;
     type ChildMessage = ClaudeIndicatorMessage;
     type ChildInput<'parent> = ClaudeUsageInput<'parent>;
     type Message = ClaudeUsageMessage;

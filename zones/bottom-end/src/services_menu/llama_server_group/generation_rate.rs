@@ -8,7 +8,7 @@ use std::{
 use corredo::{popovers::ControlledValue, theming::text_color};
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    IndicatorNode, IndicatorState, Presence, SectionNode, panel_node::PanelNode,
+    ChildState, IndicatorNode, Presence, SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -38,6 +38,7 @@ pub enum GenerationRateSection {
 }
 
 pub struct GenerationRate {
+    pub state: ChildState,
     pub title: String,
     pub unit: ScopedSystemdUnit,
     pub sections: BTreeMap<GenerationRateSection, SectionNode<GenerationRate>>,
@@ -46,6 +47,7 @@ pub struct GenerationRate {
 impl From<&LlamaServerKey> for GenerationRate {
     fn from(key: &LlamaServerKey) -> Self {
         Self {
+            state: ChildState::default(),
             title: key.to_string(),
             unit: key.unit.clone(),
             sections: BTreeMap::from([(
@@ -95,6 +97,14 @@ impl PanelNode for GenerationRate {
 }
 
 impl IndicatorNode<LlamaServerGroup> for GenerationRate {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, input: &LlamaServerReadings, _clock: Clock) -> Presence {
         match input.servers[&self.unit].running_server() {
             Some(server)
@@ -110,7 +120,6 @@ impl IndicatorNode<LlamaServerGroup> for GenerationRate {
     fn icon<'node>(
         &'node self,
         _input: &'node LlamaServerReadings,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, ServerSwitchPressed> {
@@ -121,7 +130,6 @@ impl IndicatorNode<LlamaServerGroup> for GenerationRate {
     fn value<'node>(
         &'node self,
         input: &'node LlamaServerReadings,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, ServerSwitchPressed> {

@@ -9,7 +9,7 @@ use corredo::popovers::ControlledValue;
 use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::{
     gauge::{Gauge, percent_fill},
-    node_tree::{IndicatorNode, IndicatorState, Presence, SectionNode, panel_node::PanelNode},
+    node_tree::{ChildState, IndicatorNode, Presence, SectionNode, panel_node::PanelNode},
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -91,6 +91,7 @@ fn network_entries(modem: &Mobile) -> Vec<LabeledValue> {
 }
 
 pub struct ModemSignal {
+    pub state: ChildState,
     pub sections: BTreeMap<ModemSignalSection, SectionNode<ModemSignal>>,
 }
 
@@ -103,6 +104,7 @@ pub enum ModemSignalSection {
 impl Default for ModemSignal {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: BTreeMap::from([
                 (
                     ModemSignalSection::Network,
@@ -174,10 +176,17 @@ impl PanelNode for ModemSignal {
 }
 
 impl IndicatorNode<MobileModemGroup> for ModemSignal {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn icon<'node>(
         &'node self,
         input: MobileModemInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, ModemIndicatorMessage> {
@@ -191,7 +200,6 @@ impl IndicatorNode<MobileModemGroup> for ModemSignal {
     fn value<'node>(
         &'node self,
         input: MobileModemInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, ModemIndicatorMessage> {

@@ -8,8 +8,7 @@ use std::{
 use corredo::press_actions::{MouseGesture, PressAction};
 use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    GestureResponse, IndicatorNode, IndicatorState, NodeGestures, Presence, PressStates,
-    SectionNode,
+    ChildState, GestureResponse, IndicatorNode, NodeGestures, Presence, PressStates, SectionNode,
     panel_node::PanelNode,
     press_states::{PressNode, PressOffer},
 };
@@ -194,6 +193,7 @@ impl TransportPress {
 }
 
 pub struct TransportControl {
+    pub state: ChildState,
     pub kind: TransportKind,
     pub sections: BTreeMap<TransportSection, SectionNode<TransportControl>>,
     pub press_states: PressStates<TransportControl, TransportPress>,
@@ -205,6 +205,7 @@ pub enum TransportSection {}
 impl From<TransportKind> for TransportControl {
     fn from(kind: TransportKind) -> Self {
         Self {
+            state: ChildState::default(),
             kind,
             sections: BTreeMap::new(),
             press_states: PressStates {
@@ -269,6 +270,14 @@ impl PanelNode for TransportControl {
 }
 
 impl IndicatorNode<PlayerGroup> for TransportControl {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, input: PlayerInput<'_>, _clock: Clock) -> Presence {
         match self.offered_press(input) {
             PressOffer::Offered(_) => Presence::Listed,
@@ -278,7 +287,6 @@ impl IndicatorNode<PlayerGroup> for TransportControl {
     fn icon<'node>(
         &'node self,
         input: PlayerInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, PlayerIndicatorMessage> {

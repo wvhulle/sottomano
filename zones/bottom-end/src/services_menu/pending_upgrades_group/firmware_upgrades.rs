@@ -19,8 +19,8 @@ use sottomano_panel_nodes::group_indicators::{
     indicator_alert::{NodeAlert, ToastSource},
     indicator_drawing::badged,
     node_tree::{
-        ChildEvent, ChildState, GestureResponse, IndicatorNode, IndicatorState, NodeAction,
-        NodeGestures, NodeValue, Presence, PressStates, SectionNode,
+        ChildEvent, ChildState, GestureResponse, IndicatorNode, NodeAction, NodeGestures,
+        NodeValue, Presence, PressStates, SectionNode,
         panel_node::PanelNode,
         press_states::{PressNode, PressOffer},
     },
@@ -159,6 +159,7 @@ pub enum FirmwareUpgradesSection {
 }
 
 pub struct FirmwareUpgrades {
+    pub state: ChildState,
     pub sections: BTreeMap<FirmwareUpgradesSection, SectionNode<FirmwareUpgrades>>,
     pub press_states: PressStates<FirmwareUpgrades, ()>,
 }
@@ -166,6 +167,7 @@ pub struct FirmwareUpgrades {
 impl Default for FirmwareUpgrades {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: BTreeMap::from([(
                 FirmwareUpgradesSection::Upgrades,
                 SectionNode::<FirmwareUpgrades>::listed(
@@ -223,6 +225,14 @@ impl PanelNode for FirmwareUpgrades {
 }
 
 impl IndicatorNode<PendingUpgradesGroup> for FirmwareUpgrades {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, input: PendingUpgradesInput<'_>, _clock: Clock) -> Presence {
         NodeValue::from(input.firmware).presence(|upgrades| {
             if upgrades.is_empty() {
@@ -236,13 +246,13 @@ impl IndicatorNode<PendingUpgradesGroup> for FirmwareUpgrades {
     fn icon<'node>(
         &'node self,
         input: PendingUpgradesInput<'node>,
-        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> Element<'node, FirmwareInstallMessage> {
         status_glyph(
             Phosphor::Circuitry(Weight::Regular).into(),
-            state
+            self.state
+                .indicator()
                 .recovery
                 .shown_look(firmware_look(input.firmware), clock),
             config.theme.font.icon_size_px,
@@ -252,7 +262,6 @@ impl IndicatorNode<PendingUpgradesGroup> for FirmwareUpgrades {
     fn value<'node>(
         &'node self,
         input: PendingUpgradesInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, FirmwareInstallMessage> {
@@ -264,22 +273,22 @@ impl IndicatorNode<PendingUpgradesGroup> for FirmwareUpgrades {
     fn pinned_view<'node>(
         &'node self,
         input: PendingUpgradesInput<'node>,
-        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> Element<'node, FirmwareInstallMessage> {
         badged(
             config,
             row![
-                self.icon(input, state, config, clock),
-                self.value(input, state, config, clock)
+                self.icon(input, config, clock),
+                self.value(input, config, clock)
                     .joined(config.theme.spacing.item_gap)
             ]
             .spacing(config.theme.spacing.item_gap)
             .align_y(Alignment::Center)
             .into(),
             input.badge(),
-            state
+            self.state
+                .indicator()
                 .recovery
                 .shown_look(firmware_look(input.firmware), clock),
         )
@@ -301,7 +310,6 @@ impl IndicatorNode<PendingUpgradesGroup> for FirmwareUpgrades {
         &mut self,
         message: FirmwareInstallMessage,
         _input: PendingUpgradesInput<'_>,
-        _state: &mut ChildState,
         _config: &Config,
         _clock: Clock,
     ) -> NodeAction<ChildEvent<FirmwareInstallMessage>> {
@@ -312,13 +320,12 @@ impl IndicatorNode<PendingUpgradesGroup> for FirmwareUpgrades {
     fn reading_changed(
         &mut self,
         input: PendingUpgradesInput<'_>,
-        state: &mut ChildState,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<ChildEvent<FirmwareInstallMessage>> {
         match input.firmware.get() {
-            Some(upgrades) => state.raised(
-                &firmware_upgrades_alert(upgrades, config),
+            Some(upgrades) => self.state.raised(
+                firmware_upgrades_alert(upgrades, config),
                 self.to_string(),
                 config,
                 clock,

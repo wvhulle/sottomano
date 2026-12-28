@@ -20,8 +20,8 @@ use sottomano_panel_nodes::group_indicators::{
     indicator_alert::{NodeAlert, ToastSource},
     indicator_drawing::{ReadoutBadge, badged},
     node_tree::{
-        ChildEvent, ChildState, GestureResponse, IndicatorNode, IndicatorState, Liveness,
-        NodeAction, NodeGestures, NodeValue, Presence, PressStates, SectionNode,
+        ChildEvent, ChildState, GestureResponse, IndicatorNode, Liveness, NodeAction, NodeGestures,
+        NodeValue, Presence, PressStates, SectionNode,
         panel_node::PanelNode,
         press_states::{PressNode, PressOffer},
     },
@@ -160,6 +160,7 @@ pub enum SlowJobsIndicatorSection {
 }
 
 pub struct SlowJobsIndicator {
+    pub state: ChildState,
     pub scope: SystemdUnitScope,
     pub jobs: LatestSourceValue<SlowJobsSource>,
     pub sections: BTreeMap<SlowJobsIndicatorSection, SectionNode<SlowJobsIndicator>>,
@@ -169,6 +170,7 @@ pub struct SlowJobsIndicator {
 impl From<SystemdUnitScope> for SlowJobsIndicator {
     fn from(scope: SystemdUnitScope) -> Self {
         Self {
+            state: ChildState::default(),
             scope,
             jobs: LatestSourceValue::default(),
             sections: BTreeMap::from([(
@@ -249,6 +251,14 @@ impl PanelNode for SlowJobsIndicator {
 }
 
 impl IndicatorNode<SystemdManagerGroup> for SlowJobsIndicator {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, _input: SystemdInput<'_>, _clock: Clock) -> Presence {
         match NodeValue::from(&self.jobs) {
             NodeValue::Fresh(slow_jobs) | NodeValue::Stale(slow_jobs)
@@ -264,13 +274,15 @@ impl IndicatorNode<SystemdManagerGroup> for SlowJobsIndicator {
     fn icon<'node>(
         &'node self,
         _input: SystemdInput<'node>,
-        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> Element<'node, SystemdIndicatorMessage> {
         status_glyph(
             SLOW_JOBS_GLYPH.into(),
-            state.recovery.shown_look(self.status_look(), clock),
+            self.state
+                .indicator()
+                .recovery
+                .shown_look(self.status_look(), clock),
             config.theme.font.icon_size_px,
         )
     }
@@ -278,7 +290,6 @@ impl IndicatorNode<SystemdManagerGroup> for SlowJobsIndicator {
     fn value<'node>(
         &'node self,
         _input: SystemdInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, SystemdIndicatorMessage> {
@@ -290,16 +301,19 @@ impl IndicatorNode<SystemdManagerGroup> for SlowJobsIndicator {
     fn pinned_view<'node>(
         &'node self,
         input: SystemdInput<'node>,
-        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> Element<'node, SystemdIndicatorMessage> {
-        let look = state.recovery.shown_look(self.status_look(), clock);
+        let look = self
+            .state
+            .indicator()
+            .recovery
+            .shown_look(self.status_look(), clock);
         badged(
             config,
             row![
-                self.icon(input, state, config, clock),
-                self.value(input, state, config, clock)
+                self.icon(input, config, clock),
+                self.value(input, config, clock)
                     .joined(config.theme.spacing.item_gap)
             ]
             .spacing(config.theme.spacing.item_gap)
@@ -326,7 +340,6 @@ impl IndicatorNode<SystemdManagerGroup> for SlowJobsIndicator {
         &mut self,
         message: SystemdIndicatorMessage,
         input: SystemdInput<'_>,
-        state: &mut ChildState,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<ChildEvent<SystemdIndicatorMessage>> {
@@ -334,8 +347,8 @@ impl IndicatorNode<SystemdManagerGroup> for SlowJobsIndicator {
             SystemdIndicatorMessage::SlowJobs(delivery) => {
                 self.jobs.receive(delivery, clock);
                 match self.jobs.get() {
-                    Some(slow_jobs) => state.raised(
-                        &slow_jobs_alert(slow_jobs, config, clock),
+                    Some(slow_jobs) => self.state.raised(
+                        slow_jobs_alert(slow_jobs, config, clock),
                         self.to_string(),
                         config,
                         clock,

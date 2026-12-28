@@ -9,8 +9,7 @@ use chrono::{DateTime, Utc};
 use corredo::popovers::ControlledValue;
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    ChildEvent, ChildState, IndicatorNode, IndicatorState, NodeAction, SectionNode,
-    panel_node::PanelNode,
+    ChildEvent, ChildState, IndicatorNode, NodeAction, SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -122,6 +121,7 @@ impl<'view> From<SessionFocusInput<'view>> for ContextSwitchRate<'view> {
 }
 
 pub struct ContextSwitches {
+    pub state: ChildState,
     pub sections: BTreeMap<ContextSwitchesSection, SectionNode<ContextSwitches>>,
 }
 
@@ -133,6 +133,7 @@ pub enum ContextSwitchesSection {
 impl Default for ContextSwitches {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: BTreeMap::from([(
                 ContextSwitchesSection::WindowSwitches,
                 SectionNode::<ContextSwitches>::listed(
@@ -179,10 +180,17 @@ impl PanelNode for ContextSwitches {
 }
 
 impl IndicatorNode<SessionFocusGroup> for ContextSwitches {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn icon<'node>(
         &'node self,
         input: SessionFocusInput<'node>,
-        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> Element<'node, FocusIndicatorMessage> {
@@ -192,7 +200,7 @@ impl IndicatorNode<SessionFocusGroup> for ContextSwitches {
         };
         status_glyph(
             Phosphor::Shuffle(Weight::Regular).into(),
-            state.recovery.shown_look(look, clock),
+            self.state.indicator().recovery.shown_look(look, clock),
             config.theme.font.icon_size_px,
         )
     }
@@ -200,7 +208,6 @@ impl IndicatorNode<SessionFocusGroup> for ContextSwitches {
     fn value<'node>(
         &'node self,
         input: SessionFocusInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, FocusIndicatorMessage> {
@@ -216,11 +223,10 @@ impl IndicatorNode<SessionFocusGroup> for ContextSwitches {
     fn reading_changed(
         &mut self,
         input: SessionFocusInput<'_>,
-        state: &mut ChildState,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<ChildEvent<FocusIndicatorMessage>> {
-        state.indicator_mut().observed(
+        self.state.indicator_mut().observed(
             ContextSwitchRate::from(input).severity(input.now),
             config,
             clock,

@@ -10,8 +10,8 @@ use corredo::{
 };
 use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardOffer, ChildEntry, ChildNodes, DrawPlacement, GroupHeadline, GroupState, KeyedChildEvent,
-    Liveness, NodeAction, NodeGestures, NodeStateMessage, panel_node::PanelNode,
+    CardOffer, ChildNodes, DrawPlacement, GroupHeadline, GroupState, IndicatorNode,
+    KeyedChildEvent, Liveness, NodeAction, NodeGestures, NodeStateMessage, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -88,7 +88,7 @@ impl From<NodeStateMessage> for FilesystemMessage {
 }
 
 impl Index<FilesystemIndicatorKey> for FilesystemCard {
-    type Output = ChildEntry<FilesystemCard>;
+    type Output = dyn IndicatorNode<FilesystemCard>;
 
     fn index(&self, key: FilesystemIndicatorKey) -> &Self::Output {
         &self.indicators[key]
@@ -97,7 +97,7 @@ impl Index<FilesystemIndicatorKey> for FilesystemCard {
 
 impl PanelNode for FilesystemCard {
     type ChildKey = FilesystemIndicatorKey;
-    type Child = ChildEntry<FilesystemCard>;
+    type Child = dyn IndicatorNode<FilesystemCard>;
     type ChildMessage = NodeStateMessage;
     type ChildInput<'parent> = FilesystemInput<'parent>;
     type Message = FilesystemMessage;
@@ -279,7 +279,8 @@ impl FilesystemCard {
                     subvolume_usage: &self.subvolume_usage,
                     group_state: &self.state,
                 };
-                self.indicators.all_readings_changed(input, config, clock)
+                self.indicators
+                    .all_readings_changed(input, &self.state, config, clock)
             }
             FilesystemMessage::SubvolumeUsage(delivery) => {
                 self.subvolume_usage.receive(*delivery, clock);

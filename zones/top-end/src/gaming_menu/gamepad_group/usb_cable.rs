@@ -12,8 +12,7 @@ use corredo::{
 use gamepad_steer_proxy::connected_gamepads::UsbCableRole;
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    GestureResponse, IndicatorNode, IndicatorState, NodeGestures, Presence, PressStates,
-    SectionNode,
+    ChildState, GestureResponse, IndicatorNode, NodeGestures, Presence, PressStates, SectionNode,
     panel_node::PanelNode,
     press_states::{PressNode, PressOffer},
 };
@@ -88,6 +87,7 @@ impl From<&UsbCable> for SectionBody {
 }
 
 pub struct UsbCableConnection {
+    pub state: ChildState,
     pub sections: BTreeMap<UsbCableSection, SectionNode<UsbCableConnection>>,
     pub press_states: PressStates<UsbCableConnection, ()>,
 }
@@ -100,6 +100,7 @@ pub enum UsbCableSection {
 impl Default for UsbCableConnection {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: BTreeMap::from([(
                 UsbCableSection::Connection,
                 SectionNode::<UsbCableConnection>::listed(
@@ -162,6 +163,14 @@ impl PanelNode for UsbCableConnection {
 }
 
 impl IndicatorNode<ControllerGroup> for UsbCableConnection {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, input: ControllerInput<'_>, _clock: Clock) -> Presence {
         match input.link.transport.usb_cable_role() {
             Some(_) => Presence::Listed,
@@ -171,7 +180,6 @@ impl IndicatorNode<ControllerGroup> for UsbCableConnection {
     fn icon<'node>(
         &'node self,
         input: ControllerInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, ControllerIndicatorMessage> {
@@ -188,7 +196,6 @@ impl IndicatorNode<ControllerGroup> for UsbCableConnection {
     fn value<'node>(
         &'node self,
         input: ControllerInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, ControllerIndicatorMessage> {

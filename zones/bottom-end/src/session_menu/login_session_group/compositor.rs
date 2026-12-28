@@ -8,8 +8,8 @@ use std::{
 use corredo::{popovers::ControlledValue, theming::text_color};
 use iced::{Element, Subscription, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    ChildEvent, ChildState, IndicatorNode, IndicatorState, Liveness, NodeAction, NodeValue,
-    Presence, SectionNode, panel_node::PanelNode,
+    ChildEvent, ChildState, IndicatorNode, Liveness, NodeAction, NodeValue, Presence, SectionNode,
+    panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -120,6 +120,7 @@ pub enum CompositorIndicatorSection {
 }
 
 pub struct CompositorIndicator {
+    pub state: ChildState,
     pub graphical: LatestSourceValue<GraphicalSessionSource>,
     pub compositor_version: CompositorVersion,
     pub sections: BTreeMap<CompositorIndicatorSection, SectionNode<CompositorIndicator>>,
@@ -128,6 +129,7 @@ pub struct CompositorIndicator {
 impl Default for CompositorIndicator {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             graphical: LatestSourceValue::default(),
             compositor_version: CompositorVersion::Unreported,
             sections: BTreeMap::from([
@@ -184,6 +186,14 @@ impl PanelNode for CompositorIndicator {
 }
 
 impl IndicatorNode<LoginSessionGroup> for CompositorIndicator {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, input: LoginSessionInput<'_>, _clock: Clock) -> Presence {
         input.identity_presence()
     }
@@ -191,7 +201,6 @@ impl IndicatorNode<LoginSessionGroup> for CompositorIndicator {
     fn icon<'node>(
         &'node self,
         input: LoginSessionInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, LoginSessionReading> {
@@ -208,7 +217,6 @@ impl IndicatorNode<LoginSessionGroup> for CompositorIndicator {
     fn value<'node>(
         &'node self,
         input: LoginSessionInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, LoginSessionReading> {
@@ -226,7 +234,6 @@ impl IndicatorNode<LoginSessionGroup> for CompositorIndicator {
         &mut self,
         message: LoginSessionReading,
         _input: LoginSessionInput<'_>,
-        _state: &mut ChildState,
         _config: &Config,
         clock: Clock,
     ) -> NodeAction<ChildEvent<LoginSessionReading>> {

@@ -9,7 +9,7 @@ use corredo::{popovers::ControlledValue, theming::text_color};
 use iced::{Element, widget::Space};
 use notulist_dictation_proxy::{DictationEngine, InferenceDevice};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    IndicatorNode, IndicatorState, NodeValue, Presence, SectionNode, panel_node::PanelNode,
+    ChildState, IndicatorNode, NodeValue, Presence, SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -70,6 +70,7 @@ fn inference_device_glyph(engine: &DictationEngine) -> IconGlyph {
 }
 
 pub struct InferenceHardware {
+    pub state: ChildState,
     pub sections: BTreeMap<InferenceHardwareSection, SectionNode<InferenceHardware>>,
 }
 
@@ -81,6 +82,7 @@ pub enum InferenceHardwareSection {
 impl Default for InferenceHardware {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: BTreeMap::from([(
                 InferenceHardwareSection::Devices,
                 SectionNode::<InferenceHardware>::listed(
@@ -123,6 +125,14 @@ impl PanelNode for InferenceHardware {
 }
 
 impl IndicatorNode<VoiceDictationGroup> for InferenceHardware {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, input: &VoiceDictationReadings, _clock: Clock) -> Presence {
         match input.loaded_engine() {
             Some(_) => Presence::Listed,
@@ -132,7 +142,6 @@ impl IndicatorNode<VoiceDictationGroup> for InferenceHardware {
     fn icon<'node>(
         &'node self,
         input: &'node VoiceDictationReadings,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, VoiceIndicatorMessage> {
@@ -147,7 +156,6 @@ impl IndicatorNode<VoiceDictationGroup> for InferenceHardware {
     fn value<'node>(
         &'node self,
         input: &'node VoiceDictationReadings,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, VoiceIndicatorMessage> {

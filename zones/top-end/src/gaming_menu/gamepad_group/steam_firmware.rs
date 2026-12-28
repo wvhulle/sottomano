@@ -12,7 +12,7 @@ use gamepad_steer_proxy::{
 };
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    IndicatorNode, IndicatorState, Presence, SectionNode, panel_node::PanelNode,
+    ChildState, IndicatorNode, Presence, SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -86,6 +86,7 @@ impl SteamFirmware {
 }
 
 pub struct SteamFirmwareUpdate {
+    pub state: ChildState,
     pub sections: BTreeMap<SteamFirmwareSection, SectionNode<SteamFirmwareUpdate>>,
 }
 
@@ -97,6 +98,7 @@ pub enum SteamFirmwareSection {
 impl Default for SteamFirmwareUpdate {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: BTreeMap::from([(
                 SteamFirmwareSection::Firmware,
                 SectionNode::<SteamFirmwareUpdate>::listed(
@@ -145,6 +147,14 @@ impl PanelNode for SteamFirmwareUpdate {
 }
 
 impl IndicatorNode<ControllerGroup> for SteamFirmwareUpdate {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, input: ControllerInput<'_>, _clock: Clock) -> Presence {
         match SteamFirmware::pending(input.link) {
             Some(_) => Presence::Listed,
@@ -154,7 +164,6 @@ impl IndicatorNode<ControllerGroup> for SteamFirmwareUpdate {
     fn icon<'node>(
         &'node self,
         _input: ControllerInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, ControllerIndicatorMessage> {
@@ -167,7 +176,6 @@ impl IndicatorNode<ControllerGroup> for SteamFirmwareUpdate {
     fn value<'node>(
         &'node self,
         _input: ControllerInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, ControllerIndicatorMessage> {

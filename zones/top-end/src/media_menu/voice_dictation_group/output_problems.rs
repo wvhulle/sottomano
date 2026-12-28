@@ -11,8 +11,8 @@ use notulist_dictation_proxy::OutputProblem;
 use sottomano_panel_nodes::group_indicators::{
     indicator_drawing::{ReadoutBadge, badged},
     node_tree::{
-        ChildEvent, ChildState, IndicatorNode, IndicatorState, Liveness, NodeAction, NodeValue,
-        Presence, SectionNode, panel_node::PanelNode,
+        ChildEvent, ChildState, IndicatorNode, Liveness, NodeAction, NodeValue, Presence,
+        SectionNode, panel_node::PanelNode,
     },
 };
 use sottomano_surfaces::{
@@ -82,6 +82,7 @@ const fn output_problem_label(problem: &OutputProblem) -> &'static str {
 }
 
 pub struct OutputProblems {
+    pub state: ChildState,
     pub problems: LatestSourceValue<NotulistOutputProblemsSource>,
     pub sections: BTreeMap<OutputProblemsSection, SectionNode<OutputProblems>>,
 }
@@ -94,6 +95,7 @@ pub enum OutputProblemsSection {
 impl Default for OutputProblems {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             problems: LatestSourceValue::default(),
             sections: BTreeMap::from([(
                 OutputProblemsSection::Problems,
@@ -135,6 +137,14 @@ impl PanelNode for OutputProblems {
 }
 
 impl IndicatorNode<VoiceDictationGroup> for OutputProblems {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, _input: &VoiceDictationReadings, _clock: Clock) -> Presence {
         match NodeValue::from(&self.problems) {
             NodeValue::Fresh(output) | NodeValue::Stale(output) if output.problems.is_empty() => {
@@ -147,7 +157,6 @@ impl IndicatorNode<VoiceDictationGroup> for OutputProblems {
     fn icon<'node>(
         &'node self,
         _input: &'node VoiceDictationReadings,
-        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> Element<'node, VoiceIndicatorMessage> {
@@ -156,7 +165,11 @@ impl IndicatorNode<VoiceDictationGroup> for OutputProblems {
         let Some(output) = self.problems.get() else {
             return glyph.view(size, text_color);
         };
-        let look = state.recovery.shown_look(problems_look(output), clock);
+        let look = self
+            .state
+            .indicator()
+            .recovery
+            .shown_look(problems_look(output), clock);
         let badge = match output.problems.len() {
             0 | 1 => ReadoutBadge::Unbadged,
             count => ReadoutBadge::Counted(count),
@@ -166,7 +179,6 @@ impl IndicatorNode<VoiceDictationGroup> for OutputProblems {
     fn value<'node>(
         &'node self,
         _input: &'node VoiceDictationReadings,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, VoiceIndicatorMessage> {
@@ -179,7 +191,6 @@ impl IndicatorNode<VoiceDictationGroup> for OutputProblems {
         &mut self,
         message: VoiceIndicatorMessage,
         _input: &VoiceDictationReadings,
-        state: &mut ChildState,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<ChildEvent<VoiceIndicatorMessage>> {
@@ -190,7 +201,7 @@ impl IndicatorNode<VoiceDictationGroup> for OutputProblems {
         let Some(output) = self.problems.get() else {
             return NodeAction::None;
         };
-        state
+        self.state
             .indicator_mut()
             .observed(problems_look(output).severity, config, clock)
     }

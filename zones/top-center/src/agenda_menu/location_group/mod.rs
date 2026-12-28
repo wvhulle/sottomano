@@ -10,7 +10,7 @@ use corredo::{
 };
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardOffer, ChildEntry, ChildNodes, DrawPlacement, GroupHeadline, GroupState, HeadlineValue,
+    CardOffer, ChildNodes, DrawPlacement, GroupHeadline, GroupState, HeadlineValue, IndicatorNode,
     KeyedChildEvent, NodeAction, NodeGestures, NodeStateMessage, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
@@ -64,7 +64,7 @@ impl From<NodeStateMessage> for LocationMessage {
 }
 
 impl Index<LocationIndicatorKey> for LocationGroup {
-    type Output = ChildEntry<LocationGroup>;
+    type Output = dyn IndicatorNode<LocationGroup>;
 
     fn index(&self, key: LocationIndicatorKey) -> &Self::Output {
         &self.indicators[key]
@@ -73,7 +73,7 @@ impl Index<LocationIndicatorKey> for LocationGroup {
 
 impl PanelNode for LocationGroup {
     type ChildKey = LocationIndicatorKey;
-    type Child = ChildEntry<LocationGroup>;
+    type Child = dyn IndicatorNode<LocationGroup>;
     type ChildMessage = Infallible;
     type ChildInput<'parent> = &'parent LatestSourceValue<LocationUpdateSource>;
     type Message = LocationMessage;
@@ -176,9 +176,10 @@ impl LocationGroup {
         location: &LatestSourceValue<LocationUpdateSource>,
     ) -> NodeAction<LocationMessage> {
         match message {
-            LocationMessage::LocationRenewed => self
-                .indicators
-                .all_readings_changed(location, config, clock),
+            LocationMessage::LocationRenewed => {
+                self.indicators
+                    .all_readings_changed(location, &self.state, config, clock)
+            }
             LocationMessage::Indicator(KeyedChildEvent { key, event }) => {
                 self.indicators
                     .update(key, event, location, &self.state, config, clock)

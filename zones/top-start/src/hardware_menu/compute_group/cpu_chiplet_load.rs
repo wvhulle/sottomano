@@ -9,7 +9,7 @@ use corredo::popovers::ControlledValue;
 use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::{
     gauge::Gauge,
-    node_tree::{IndicatorNode, IndicatorState, NodeValue, SectionNode, panel_node::PanelNode},
+    node_tree::{ChildState, IndicatorNode, NodeValue, SectionNode, panel_node::PanelNode},
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -140,6 +140,7 @@ impl PerCoreSample for CoreLoadSample {
 }
 
 pub struct CpuChipletLoad {
+    pub state: ChildState,
     pub sections: BTreeMap<CpuChipletLoadSection, SectionNode<CpuChipletLoad>>,
 }
 
@@ -175,6 +176,7 @@ pub enum CpuChipletLoadSection {
 impl Default for CpuChipletLoad {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: BTreeMap::from([(
                 CpuChipletLoadSection::CoreLoads,
                 SectionNode::<CpuChipletLoad>::listed(CpuCoreLoadsSource::NAME, core_loads_section),
@@ -224,10 +226,17 @@ impl PanelNode for CpuChipletLoad {
 }
 
 impl IndicatorNode<ComputeGroup> for CpuChipletLoad {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn icon<'node>(
         &'node self,
         input: ComputeInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, ComputeIndicatorMessage> {
@@ -247,7 +256,6 @@ impl IndicatorNode<ComputeGroup> for CpuChipletLoad {
     fn value<'node>(
         &'node self,
         input: ComputeInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, ComputeIndicatorMessage> {

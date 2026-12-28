@@ -13,9 +13,9 @@ use sottomano_panel_nodes::{
         app_window_focus::AppWindowFocus,
         indicator_controls::IndicatorPinning,
         node_tree::{
-            BusLink, CardOffer, ChildEntry, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline,
-            GroupState, HeadlineValue, KeyedChildEvent, NodeAction, NodeGestures, NodeStateMessage,
-            panel_node::PanelNode,
+            BusLink, CardOffer, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
+            HeadlineValue, IndicatorNode, KeyedChildEvent, NodeAction, NodeGestures,
+            NodeStateMessage, panel_node::PanelNode,
         },
     },
     group_menus::menu_node_entries::{PressDismissal, press_dismissal},
@@ -121,7 +121,7 @@ impl From<NodeStateMessage> for TrayMessage {
 }
 
 impl Index<TrayItemKey> for TrayGroup {
-    type Output = ChildEntry<TrayGroup>;
+    type Output = dyn IndicatorNode<TrayGroup>;
 
     fn index(&self, key: TrayItemKey) -> &Self::Output {
         &self.indicators[key]
@@ -130,7 +130,7 @@ impl Index<TrayItemKey> for TrayGroup {
 
 impl PanelNode for TrayGroup {
     type ChildKey = TrayItemKey;
-    type Child = ChildEntry<TrayGroup>;
+    type Child = dyn IndicatorNode<TrayGroup>;
     type ChildMessage = TrayItemMessage;
     type ChildInput<'parent> = TrayInput<'parent>;
     type Message = TrayMessage;
@@ -227,7 +227,7 @@ impl TrayGroup {
                 key.clone(),
                 TrayItemIndicator::from(item.clone()),
             );
-            self.indicators[key].state.indicator_mut().pinning = IndicatorPinning::Unpinnable;
+            self.indicators[key].state_mut().indicator_mut().pinning = IndicatorPinning::Unpinnable;
         });
     }
 

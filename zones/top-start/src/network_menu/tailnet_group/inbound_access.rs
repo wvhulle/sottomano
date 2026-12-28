@@ -8,8 +8,8 @@ use std::{
 use corredo::theming::text_color;
 use iced::{Element, Subscription, alignment::Horizontal};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    ChildEvent, ChildState, IndicatorNode, IndicatorState, Liveness, NodeAction, Presence,
-    SectionNode, panel_node::PanelNode,
+    ChildEvent, ChildState, IndicatorNode, Liveness, NodeAction, Presence, SectionNode,
+    panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -171,6 +171,7 @@ fn exit_node_section(rules: &[InboundAccessRule]) -> SectionBody {
 }
 
 pub struct InboundAccess {
+    pub state: ChildState,
     pub inbound_access: LatestSourceValue<TailscaleInboundAccessSource>,
     pub sections: BTreeMap<InboundAccessSection, SectionNode<InboundAccess>>,
 }
@@ -186,6 +187,7 @@ pub enum InboundAccessSection {
 impl Default for InboundAccess {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             inbound_access: LatestSourceValue::default(),
             sections: BTreeMap::from([
                 (
@@ -282,6 +284,14 @@ impl PanelNode for InboundAccess {
 }
 
 impl IndicatorNode<TailnetGroup> for InboundAccess {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, input: TailnetInput<'_>, _clock: Clock) -> Presence {
         running_presence(input.tailscale)
     }
@@ -289,7 +299,6 @@ impl IndicatorNode<TailnetGroup> for InboundAccess {
     fn icon<'node>(
         &'node self,
         _input: TailnetInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, TailnetIndicatorMessage> {
@@ -301,7 +310,6 @@ impl IndicatorNode<TailnetGroup> for InboundAccess {
         &mut self,
         message: TailnetIndicatorMessage,
         _input: TailnetInput<'_>,
-        _state: &mut ChildState,
         _config: &Config,
         clock: Clock,
     ) -> NodeAction<ChildEvent<TailnetIndicatorMessage>> {

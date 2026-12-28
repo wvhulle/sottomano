@@ -1,4 +1,4 @@
-use std::{borrow::Cow, sync::Arc};
+use std::{borrow::Cow, fmt::Display, sync::Arc};
 
 use corredo::{
     popovers::{
@@ -33,7 +33,10 @@ use sottomano_surfaces::{
 use sottomano_toml_config::{Config, severity::Severity};
 use tokio::time::sleep;
 
-use super::{AlertRecovery, BusConnectionChange, Liveness, NodeAction, NodeAlerts, NodeOpening};
+use super::{
+    AlertRecovery, BusConnectionChange, Liveness, NodeAction, NodeOpening, RaisedAlert,
+    RestoredStates,
+};
 use crate::{
     group_indicators::{indicator_alert::NodeAlert, indicator_controls::IndicatorPinning},
     group_menus::group_menu_state::{
@@ -180,7 +183,6 @@ impl From<NodeStateChange> for NodeStateMessage {
 
 #[derive(Debug, Clone)]
 pub struct IndicatorState {
-    pub key: IndicatorKey,
     pub pin: PinState,
     pub pinning: IndicatorPinning,
     pub recovery: AlertRecovery,
@@ -199,10 +201,9 @@ enum BellSlot {
     Shown(AlertWatch),
 }
 
-impl From<IndicatorKey> for IndicatorState {
-    fn from(key: IndicatorKey) -> Self {
+impl Default for IndicatorState {
+    fn default() -> Self {
         Self {
-            key,
             pin: PinState::Unpinned,
             pinning: IndicatorPinning::Pinnable,
             recovery: AlertRecovery::default(),
@@ -218,6 +219,7 @@ pub struct GroupState {
     pub focus: MenuFocus,
     pub panel_expansion: ExpansionState,
     pub addressed: AddressedChange,
+    pub restored: RestoredStates,
 }
 
 impl From<IndicatorGroupKey> for GroupState {
@@ -229,6 +231,7 @@ impl From<IndicatorGroupKey> for GroupState {
             focus: MenuFocus::Closed,
             panel_expansion: ExpansionState::Collapsed,
             addressed: AddressedChange::Nothing,
+            restored: RestoredStates::Unrestored,
         }
     }
 }
@@ -306,18 +309,20 @@ fn toggle_slots<'node, Message: From<NodeStateMessage> + Clone + 'node>(
 impl IndicatorState {
     pub fn update<Message: Send + 'static>(
         &mut self,
+        indicator_key: &IndicatorKey,
         message: NodeStateMessage,
         group: &GroupState,
     ) -> NodeAction<Message> {
         match message {
             NodeStateMessage::Hovered(hover) => NodeAction::Shell(ShellRequest::HoverCard(hover)),
             NodeStateMessage::Inspected(key) => NodeAction::Shell(ShellRequest::InspectRow(key)),
-            message => self.updated(message, group),
+            message => self.updated(indicator_key, message, group),
         }
     }
 
     fn updated<Message: Send + 'static>(
         &mut self,
+        indicator_key: &IndicatorKey,
         message: NodeStateMessage,
         group: &GroupState,
     ) -> NodeAction<Message> {
@@ -326,30 +331,30 @@ impl IndicatorState {
                 self.pin = self.pin.toggled();
                 NodeAction::Batch(vec![
                     persisted(NodeStateSave::pin(
-                        &GroupMenuPin::Item(self.key.clone()),
+                        &GroupMenuPin::Item(indicator_key.clone()),
                         self.pin,
                     ))
                     .into(),
                     NodeAction::Shell(ShellRequest::PanelPinChanged {
-                        indicator: self.key.clone(),
+                        indicator: indicator_key.clone(),
                         panel_pin: self.toast_panel_pin(),
                     }),
                 ])
             }
             NodeStateMessage::Restore(stored) => {
-                self.restore_from(&stored);
+                self.restore_from(indicator_key, &stored);
                 NodeAction::None
             }
             NodeStateMessage::GroupChanged => match &group.addressed {
-                AddressedChange::Row { key, change } if *key == self.key => {
-                    self.updated(NodeStateMessage::Change(*change), group)
+                AddressedChange::Row { key, change } if key == indicator_key => {
+                    self.updated(indicator_key, NodeStateMessage::Change(*change), group)
                 }
                 AddressedChange::Row { .. }
                 | AddressedChange::GroupWatchSet
                 | AddressedChange::Nothing => NodeAction::None,
             },
-            NodeStateMessage::Addressed(NodeTarget::Row(key), change) if key == self.key => {
-                self.updated(NodeStateMessage::Change(change), group)
+            NodeStateMessage::Addressed(NodeTarget::Row(key), change) if key == *indicator_key => {
+                self.updated(indicator_key, NodeStateMessage::Change(change), group)
             }
             NodeStateMessage::Change(
                 NodeStateChange::TogglePanelExpansion | NodeStateChange::SetWatch(_),
@@ -376,8 +381,8 @@ impl IndicatorState {
         }
     }
 
-    pub fn restore_from(&mut self, stored: &StoredNodeStates) {
-        let target = GroupMenuPin::Item(self.key.clone());
+    pub fn restore_from(&mut self, indicator_key: &IndicatorKey, stored: &StoredNodeStates) {
+        let target = GroupMenuPin::Item(indicator_key.clone());
         self.pin = stored.pin(&target);
     }
 
@@ -397,27 +402,28 @@ impl IndicatorState {
     }
 
     #[must_use]
-    pub fn presence(&self, group: &GroupState) -> MenuPresence {
-        group.focus.presence_of_row(&self.key)
+    pub fn presence(&self, indicator_key: &IndicatorKey, group: &GroupState) -> MenuPresence {
+        group.focus.presence_of_row(indicator_key)
     }
 
     #[must_use]
-    pub fn opening(&self, group: &GroupState) -> NodeOpening {
-        self.presence(group).opening()
+    pub fn opening(&self, indicator_key: &IndicatorKey, group: &GroupState) -> NodeOpening {
+        self.presence(indicator_key, group).opening()
     }
 
     #[must_use]
-    pub fn liveness(&self, group: &GroupState) -> Liveness {
+    pub fn liveness(&self, indicator_key: &IndicatorKey, group: &GroupState) -> Liveness {
         let kept_on_panel = match self.effective_pin(group) {
             PinState::Pinned => KeptOnPanel::Kept,
             PinState::Unpinned => KeptOnPanel::Dropped,
         };
-        self.presence(group).liveness(kept_on_panel)
+        self.presence(indicator_key, group).liveness(kept_on_panel)
     }
 
     #[must_use]
     pub fn panel_item<'node, Message: From<NodeStateMessage> + 'static>(
         &self,
+        indicator_key: &IndicatorKey,
         element: Element<'node, Message>,
     ) -> Element<'node, Message> {
         let duration = match self.pinning {
@@ -430,11 +436,11 @@ impl IndicatorState {
         };
         let target = match self.configured_pin() {
             PinState::Pinned => HoverTarget::PinnedOnPanel(Box::new(PanelPin {
-                menu: family_topic(self.key.group.family),
-                entry: GroupMenuPin::Item(self.key.clone()),
+                menu: family_topic(indicator_key.group.family),
+                entry: GroupMenuPin::Item(indicator_key.clone()),
                 duration,
             })),
-            PinState::Unpinned => HoverTarget::Node(NodeKey::Row(self.key.clone())),
+            PinState::Unpinned => HoverTarget::Node(NodeKey::Row(indicator_key.clone())),
         };
         hoverable(NestedMenuOpenTrigger::Hover, element, target, |hover| {
             Message::from(NodeStateMessage::Hovered(hover))
@@ -444,12 +450,13 @@ impl IndicatorState {
     #[must_use]
     pub fn menu_item<'node, Message: From<NodeStateMessage> + Clone + 'static>(
         &self,
+        indicator_key: &IndicatorKey,
         element: Element<'node, Message>,
         group: &GroupState,
     ) -> MenuItem<'node, Message> {
-        let anchor_key = self.key.clone();
-        let inspected = Message::from(NodeStateMessage::Inspected(self.key.clone()));
-        MenuItem::new(element, self.emphasis(group))
+        let anchor_key = indicator_key.clone();
+        let inspected = Message::from(NodeStateMessage::Inspected(indicator_key.clone()));
+        MenuItem::new(element, self.emphasis(indicator_key, group))
             .selected_by(inspected.clone())
             .wrapped(move |row| {
                 mouse_area(anchor_marker(row, anchor_key))
@@ -459,8 +466,8 @@ impl IndicatorState {
     }
 
     #[must_use]
-    pub fn emphasis(&self, group: &GroupState) -> MenuRowEmphasis {
-        match self.presence(group) {
+    pub fn emphasis(&self, indicator_key: &IndicatorKey, group: &GroupState) -> MenuRowEmphasis {
+        match self.presence(indicator_key, group) {
             MenuPresence::Focused => MenuRowEmphasis::Selected,
             MenuPresence::Hidden | MenuPresence::Shown | MenuPresence::Expanded => {
                 MenuRowEmphasis::Plain
@@ -471,6 +478,7 @@ impl IndicatorState {
     #[must_use]
     pub fn toggles<'node, Message: From<NodeStateMessage> + Clone + 'node>(
         &self,
+        indicator_key: &IndicatorKey,
         config: &Config,
     ) -> RowToggles<'node, Message> {
         toggle_slots(
@@ -478,7 +486,7 @@ impl IndicatorState {
             BellSlot::Absent,
             self.pinning,
             self.pin,
-            GroupMenuPin::Item(self.key.clone()),
+            GroupMenuPin::Item(indicator_key.clone()),
         )
     }
 
@@ -502,19 +510,22 @@ impl IndicatorState {
 impl ToastingState {
     pub fn update<Message: Send + 'static>(
         &mut self,
+        indicator_key: &IndicatorKey,
         message: NodeStateMessage,
         group: &GroupState,
     ) -> NodeAction<Message> {
         match message {
-            NodeStateMessage::Change(NodeStateChange::SetWatch(watch)) => self.watch_set(watch),
+            NodeStateMessage::Change(NodeStateChange::SetWatch(watch)) => {
+                self.watch_set(indicator_key, watch)
+            }
             NodeStateMessage::Addressed(NodeTarget::Row(key), NodeStateChange::SetWatch(watch))
-                if key == self.indicator.key =>
+                if key == *indicator_key =>
             {
-                self.watch_set(watch)
+                self.watch_set(indicator_key, watch)
             }
             NodeStateMessage::Restore(stored) => {
-                self.restore_from(&stored);
-                self.watch_changed(group)
+                self.restore_from(indicator_key, &stored);
+                self.watch_changed(indicator_key, group)
             }
             NodeStateMessage::GroupChanged => match (&group.addressed, self.watch) {
                 (
@@ -523,52 +534,62 @@ impl ToastingState {
                         change: NodeStateChange::SetWatch(watch),
                     },
                     _,
-                ) if *key == self.indicator.key => self.watch_set(*watch),
+                ) if key == indicator_key => self.watch_set(indicator_key, *watch),
                 (AddressedChange::GroupWatchSet, WatchSetting::Set(_)) => {
                     self.watch = WatchSetting::Unset;
                     NodeAction::Batch(vec![
                         persisted(NodeStateSave::watch(
-                            &GroupMenuPin::Item(self.indicator.key.clone()),
+                            &GroupMenuPin::Item(indicator_key.clone()),
                             self.watch,
                         ))
                         .into(),
-                        self.watch_changed(group),
+                        self.watch_changed(indicator_key, group),
                     ])
                 }
-                (AddressedChange::GroupWatchSet, WatchSetting::Unset) => self.watch_changed(group),
-                (AddressedChange::Row { .. } | AddressedChange::Nothing, _) => {
-                    self.indicator.update(NodeStateMessage::GroupChanged, group)
+                (AddressedChange::GroupWatchSet, WatchSetting::Unset) => {
+                    self.watch_changed(indicator_key, group)
                 }
+                (AddressedChange::Row { .. } | AddressedChange::Nothing, _) => self
+                    .indicator
+                    .update(indicator_key, NodeStateMessage::GroupChanged, group),
             },
-            message => self.indicator.update(message, group),
+            message => self.indicator.update(indicator_key, message, group),
         }
     }
 
-    fn watch_set<Message: Send + 'static>(&mut self, watch: AlertWatch) -> NodeAction<Message> {
+    fn watch_set<Message: Send + 'static>(
+        &mut self,
+        indicator_key: &IndicatorKey,
+        watch: AlertWatch,
+    ) -> NodeAction<Message> {
         self.watch = WatchSetting::Set(watch);
         NodeAction::Batch(vec![
             persisted(NodeStateSave::watch(
-                &GroupMenuPin::Item(self.indicator.key.clone()),
+                &GroupMenuPin::Item(indicator_key.clone()),
                 self.watch,
             ))
             .into(),
             NodeAction::Shell(ShellRequest::AlertWatchChanged {
-                indicator: self.indicator.key.clone(),
+                indicator: indicator_key.clone(),
                 watch,
             }),
         ])
     }
 
-    fn watch_changed<Message>(&self, group: &GroupState) -> NodeAction<Message> {
+    fn watch_changed<Message>(
+        &self,
+        indicator_key: &IndicatorKey,
+        group: &GroupState,
+    ) -> NodeAction<Message> {
         NodeAction::Shell(ShellRequest::AlertWatchChanged {
-            indicator: self.indicator.key.clone(),
+            indicator: indicator_key.clone(),
             watch: self.effective_watch(group),
         })
     }
 
-    pub fn restore_from(&mut self, stored: &StoredNodeStates) {
-        self.indicator.restore_from(stored);
-        self.watch = stored.watch(&GroupMenuPin::Item(self.indicator.key.clone()));
+    pub fn restore_from(&mut self, indicator_key: &IndicatorKey, stored: &StoredNodeStates) {
+        self.indicator.restore_from(indicator_key, stored);
+        self.watch = stored.watch(&GroupMenuPin::Item(indicator_key.clone()));
     }
 
     #[must_use]
@@ -582,16 +603,20 @@ impl ToastingState {
     }
 
     #[must_use]
-    pub fn liveness(&self, group: &GroupState) -> Liveness {
+    pub fn liveness(&self, indicator_key: &IndicatorKey, group: &GroupState) -> Liveness {
         match self.effective_watch(group) {
-            AlertWatch::Watched => self.indicator.presence(group).liveness(KeptOnPanel::Kept),
-            AlertWatch::Unwatched => self.indicator.liveness(group),
+            AlertWatch::Watched => self
+                .indicator
+                .presence(indicator_key, group)
+                .liveness(KeptOnPanel::Kept),
+            AlertWatch::Unwatched => self.indicator.liveness(indicator_key, group),
         }
     }
 
     #[must_use]
     pub fn toggles<'node, Message: From<NodeStateMessage> + Clone + 'node>(
         &self,
+        indicator_key: &IndicatorKey,
         config: &Config,
         group: &GroupState,
     ) -> RowToggles<'node, Message> {
@@ -600,13 +625,13 @@ impl ToastingState {
             BellSlot::Shown(self.effective_watch(group)),
             self.indicator.pinning,
             self.indicator.pin,
-            GroupMenuPin::Item(self.indicator.key.clone()),
+            GroupMenuPin::Item(indicator_key.clone()),
         )
     }
 
     pub fn raised<Message: From<NodeStateMessage> + Clone + Send + 'static>(
         &mut self,
-        alert: &NodeAlert<Message>,
+        alert: NodeAlert<Message>,
         name: &NodeName,
         config: &Config,
         clock: Clock,
@@ -618,23 +643,13 @@ impl ToastingState {
                 self.indicator.observed(alert.severity(), config, clock)
             }
         };
-        let name = Cow::from(name);
-        let key = &self.indicator.key;
-        let watch = self.effective_watch(group);
-        let alerts = NodeAlerts {
-            key: key.clone(),
+        let raised = RaisedAlert {
+            name: Cow::from(name),
             panel_pin: self.indicator.toast_panel_pin(),
-            watch,
-            lines: alert.alert_lines(&name, key.clone(), watch),
-            toasts: alert.toast_requests(
-                name,
-                key.clone(),
-                Message::from(NodeStateMessage::Inspected(key.clone())),
-                config.calendar.locale,
-                clock,
-            ),
+            watch: self.effective_watch(group),
+            alert,
         };
-        NodeAction::Batch(vec![NodeAction::Alerts(alerts), recovery_expiry])
+        NodeAction::Batch(vec![NodeAction::Raised(raised), recovery_expiry])
     }
 }
 
@@ -643,6 +658,7 @@ impl GroupState {
         &mut self,
         message: NodeStateMessage,
     ) -> NodeAction<Message> {
+        self.restored.update(&message);
         match message {
             NodeStateMessage::Hovered(hover) => NodeAction::Shell(ShellRequest::HoverCard(hover)),
             NodeStateMessage::Inspected(key) => NodeAction::Shell(ShellRequest::InspectRow(key)),
@@ -780,6 +796,10 @@ impl GroupState {
     }
 
     #[must_use]
+    pub fn indicator_key(&self, child_key: &impl Display) -> IndicatorKey {
+        self.row_key(&NodeName::Named(child_key.to_string().into()))
+    }
+
     pub fn row_key(&self, name: &NodeName) -> IndicatorKey {
         IndicatorKey {
             group: self.key.clone(),

@@ -9,7 +9,7 @@ use corredo::{popovers::ControlledValue, press_actions::PressAction};
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{
-        IndicatorNode, IndicatorState, NodeGestures, Presence, PressStates, SectionNode,
+        ChildState, IndicatorNode, NodeGestures, Presence, PressStates, SectionNode,
         panel_node::PanelNode, press_states::PressOffer,
     },
     unit_switch::unit_switch_response,
@@ -39,6 +39,7 @@ pub enum ServerSwitchSection {
 }
 
 pub struct ServerSwitch {
+    pub state: ChildState,
     pub title: String,
     pub unit: ScopedSystemdUnit,
     pub sections: BTreeMap<ServerSwitchSection, SectionNode<ServerSwitch>>,
@@ -48,6 +49,7 @@ pub struct ServerSwitch {
 impl From<&LlamaServerKey> for ServerSwitch {
     fn from(key: &LlamaServerKey) -> Self {
         Self {
+            state: ChildState::default(),
             title: key.to_string(),
             unit: key.unit.clone(),
             sections: BTreeMap::from([(
@@ -101,6 +103,14 @@ impl PanelNode for ServerSwitch {
 }
 
 impl IndicatorNode<LlamaServerGroup> for ServerSwitch {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, input: &LlamaServerReadings, _clock: Clock) -> Presence {
         match input.servers[&self.unit].switch.activity() {
             Some(_) => Presence::Listed,
@@ -111,7 +121,6 @@ impl IndicatorNode<LlamaServerGroup> for ServerSwitch {
     fn icon<'node>(
         &'node self,
         input: &'node LlamaServerReadings,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, ServerSwitchPressed> {
@@ -132,7 +141,6 @@ impl IndicatorNode<LlamaServerGroup> for ServerSwitch {
     fn value<'node>(
         &'node self,
         input: &'node LlamaServerReadings,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, ServerSwitchPressed> {

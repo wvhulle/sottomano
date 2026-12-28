@@ -11,7 +11,7 @@ use corredo::{
 use iced::Element;
 use sottomano_panel_nodes::{
     group_indicators::node_tree::{
-        CardOffer, ChildEntry, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
+        CardOffer, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline, GroupState, IndicatorNode,
         KeyedChildEvent, NodeAction, NodeGestures, NodeStateMessage, panel_node::PanelNode,
     },
     menu_update::ShellRequest,
@@ -81,7 +81,7 @@ impl From<NodeStateMessage> for NotificationGroupMessage {
 }
 
 impl Index<NotificationIndicatorKey> for NotificationGroup {
-    type Output = ChildEntry<NotificationGroup>;
+    type Output = dyn IndicatorNode<NotificationGroup>;
 
     fn index(&self, key: NotificationIndicatorKey) -> &Self::Output {
         &self.indicators[key]
@@ -90,7 +90,7 @@ impl Index<NotificationIndicatorKey> for NotificationGroup {
 
 impl PanelNode for NotificationGroup {
     type ChildKey = NotificationIndicatorKey;
-    type Child = ChildEntry<NotificationGroup>;
+    type Child = dyn IndicatorNode<NotificationGroup>;
     type ChildMessage = NotificationIndicatorMessage;
     type ChildInput<'parent> = NotificationInput<'parent>;
     type Message = NotificationGroupMessage;

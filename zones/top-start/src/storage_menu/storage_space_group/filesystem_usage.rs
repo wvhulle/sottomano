@@ -12,8 +12,8 @@ use sottomano_panel_nodes::group_indicators::{
     gauge::{Gauge, percent_fill},
     indicator_alert::NodeAlert,
     node_tree::{
-        ChildEvent, ChildState, IndicatorNode, IndicatorState, NodeAction, NodeStateMessage,
-        NodeValue, SectionNode, panel_node::PanelNode,
+        ChildEvent, ChildState, IndicatorNode, NodeAction, NodeStateMessage, NodeValue,
+        SectionNode, panel_node::PanelNode,
     },
 };
 use sottomano_surfaces::{
@@ -88,6 +88,7 @@ fn filesystem_usage_section(
 }
 
 pub struct FilesystemSpace {
+    pub state: ChildState,
     pub sections: BTreeMap<FilesystemSpaceSection, SectionNode<FilesystemSpace>>,
 }
 
@@ -99,6 +100,7 @@ pub enum FilesystemSpaceSection {
 impl Default for FilesystemSpace {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: BTreeMap::from([(
                 FilesystemSpaceSection::Usage,
                 SectionNode::<FilesystemSpace>::listed(
@@ -157,10 +159,17 @@ impl PanelNode for FilesystemSpace {
 }
 
 impl IndicatorNode<FilesystemCard> for FilesystemSpace {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn icon<'node>(
         &'node self,
         input: FilesystemInput<'node>,
-        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> Element<'node, NodeStateMessage> {
@@ -168,7 +177,7 @@ impl IndicatorNode<FilesystemCard> for FilesystemSpace {
             Some(usage) => free_space_look(usage, config),
             None => StatusLook::default(),
         };
-        let look = state.recovery.shown_look(look, clock);
+        let look = self.state.indicator().recovery.shown_look(look, clock);
         IconGlyph::from(Phosphor::Folders(Weight::Regular))
             .view(config.theme.font.icon_size_px, look.glyph_color())
     }
@@ -176,7 +185,6 @@ impl IndicatorNode<FilesystemCard> for FilesystemSpace {
     fn value<'node>(
         &'node self,
         input: FilesystemInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, NodeStateMessage> {
@@ -194,15 +202,14 @@ impl IndicatorNode<FilesystemCard> for FilesystemSpace {
     fn reading_changed(
         &mut self,
         input: FilesystemInput<'_>,
-        state: &mut ChildState,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<ChildEvent<NodeStateMessage>> {
         let Some(usage) = input.usage.get() else {
             return NodeAction::None;
         };
-        state.raised(
-            &filesystem_usage_alert(usage, config.panel_menus.storage.filesystem.free_space),
+        self.state.raised(
+            filesystem_usage_alert(usage, config.panel_menus.storage.filesystem.free_space),
             self.to_string(),
             config,
             clock,

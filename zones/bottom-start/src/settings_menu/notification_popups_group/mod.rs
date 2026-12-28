@@ -11,8 +11,8 @@ use iced::Element;
 use sottomano_panel_nodes::{
     group_indicators::{
         node_tree::{
-            CardOffer, ChildEntry, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline,
-            GroupState, HeadlineValue, KeyedChildEvent, NodeAction, NodeGestures, NodeOpening,
+            CardOffer, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
+            HeadlineValue, IndicatorNode, KeyedChildEvent, NodeAction, NodeGestures, NodeOpening,
             NodeStateMessage, Presence, panel_node::PanelNode,
         },
         toggle_control::{SwitchPosition, SwitchPresses},
@@ -110,7 +110,7 @@ impl From<NodeStateMessage> for NotificationPopupsMessage {
 }
 
 impl Index<NotificationPopupIndicatorKey> for NotificationPopupsGroup {
-    type Output = ChildEntry<NotificationPopupsGroup>;
+    type Output = dyn IndicatorNode<NotificationPopupsGroup>;
 
     fn index(&self, key: NotificationPopupIndicatorKey) -> &Self::Output {
         &self.indicators[key]
@@ -119,7 +119,7 @@ impl Index<NotificationPopupIndicatorKey> for NotificationPopupsGroup {
 
 impl PanelNode for NotificationPopupsGroup {
     type ChildKey = NotificationPopupIndicatorKey;
-    type Child = ChildEntry<NotificationPopupsGroup>;
+    type Child = dyn IndicatorNode<NotificationPopupsGroup>;
     type ChildMessage = SettingMessage;
     type ChildInput<'parent> = NotificationPopupsInput<'parent>;
     type Message = NotificationPopupsMessage;

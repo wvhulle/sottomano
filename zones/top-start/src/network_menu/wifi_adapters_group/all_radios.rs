@@ -9,8 +9,8 @@ use corredo::{popovers::ControlledValue, press_actions::PressAction};
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{
-        BusLink, ChildEvent, ChildState, GestureResponse, IndicatorNode, IndicatorState,
-        NodeAction, NodeGestures, PowerGlyph, PressStates, SectionNode,
+        BusLink, ChildEvent, ChildState, GestureResponse, IndicatorNode, NodeAction, NodeGestures,
+        PowerGlyph, PressStates, SectionNode,
         panel_node::PanelNode,
         press_states::{PressOffer, SwitchPressTexts},
     },
@@ -33,6 +33,7 @@ use super::wifi_adapter::{WifiAdapterGroup, WifiAdapterInput, WifiIndicatorMessa
 use crate::network_menu::discovery_freshness::DiscoveryFreshness;
 
 pub struct AllWifiRadios {
+    pub state: ChildState,
     pub sections: BTreeMap<AllWifiRadiosSection, SectionNode<AllWifiRadios>>,
     pub press_states: PressStates<AllWifiRadios, SwitchPosition>,
 }
@@ -45,6 +46,7 @@ pub enum AllWifiRadiosSection {
 impl Default for AllWifiRadios {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: BTreeMap::from([(
                 AllWifiRadiosSection::RadioPower,
                 SectionNode::<AllWifiRadios>::listed(
@@ -101,10 +103,17 @@ impl PanelNode for AllWifiRadios {
 }
 
 impl IndicatorNode<WifiAdapterGroup> for AllWifiRadios {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn icon<'node>(
         &'node self,
         input: WifiAdapterInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, WifiIndicatorMessage> {
@@ -122,7 +131,6 @@ impl IndicatorNode<WifiAdapterGroup> for AllWifiRadios {
     fn value<'node>(
         &'node self,
         input: WifiAdapterInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, WifiIndicatorMessage> {
@@ -139,7 +147,6 @@ impl IndicatorNode<WifiAdapterGroup> for AllWifiRadios {
         &mut self,
         message: WifiIndicatorMessage,
         input: WifiAdapterInput<'_>,
-        _state: &mut ChildState,
         _config: &Config,
         _clock: Clock,
     ) -> NodeAction<ChildEvent<WifiIndicatorMessage>> {

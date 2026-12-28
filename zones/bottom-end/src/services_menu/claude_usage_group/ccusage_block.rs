@@ -9,8 +9,8 @@ use std::{
 use corredo::popovers::ControlledValue;
 use iced::{Element, Subscription, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    ChildEvent, ChildState, IndicatorNode, IndicatorState, Liveness, NodeAction, NodeValue,
-    Presence, SectionNode, panel_node::PanelNode,
+    ChildEvent, ChildState, IndicatorNode, Liveness, NodeAction, NodeValue, Presence, SectionNode,
+    panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -108,6 +108,7 @@ pub enum CcusageBlockSection {
 }
 
 pub struct CcusageBlock {
+    pub state: ChildState,
     pub block: LatestSourceValue<ClaudeCcusageBlockSource>,
     pub sections: BTreeMap<CcusageBlockSection, SectionNode<CcusageBlock>>,
 }
@@ -115,6 +116,7 @@ pub struct CcusageBlock {
 impl Default for CcusageBlock {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             block: LatestSourceValue::default(),
             sections: BTreeMap::from([(
                 CcusageBlockSection::ActiveBlock,
@@ -166,6 +168,14 @@ impl PanelNode for CcusageBlock {
 }
 
 impl IndicatorNode<ClaudeUsageGroup> for CcusageBlock {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, _input: ClaudeUsageInput<'_>, _clock: Clock) -> Presence {
         NodeValue::from(&self.block).presence(block_presence)
     }
@@ -173,13 +183,15 @@ impl IndicatorNode<ClaudeUsageGroup> for CcusageBlock {
     fn icon<'node>(
         &'node self,
         _input: ClaudeUsageInput<'node>,
-        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> Element<'node, ClaudeIndicatorMessage> {
         status_glyph(
             Phosphor::Timer(Weight::Regular).into(),
-            state.recovery.shown_look(self.status_look(), clock),
+            self.state
+                .indicator()
+                .recovery
+                .shown_look(self.status_look(), clock),
             config.theme.font.icon_size_px,
         )
     }
@@ -187,11 +199,14 @@ impl IndicatorNode<ClaudeUsageGroup> for CcusageBlock {
     fn value<'node>(
         &'node self,
         _input: ClaudeUsageInput<'node>,
-        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> ControlledValue<'node, ClaudeIndicatorMessage> {
-        let look = state.recovery.shown_look(self.status_look(), clock);
+        let look = self
+            .state
+            .indicator()
+            .recovery
+            .shown_look(self.status_look(), clock);
         ControlledValue::Uncontrolled(NodeValue::from(&self.block).view(config, |reading| {
             match reading {
                 ClaudeCcusageBlock::Active(active) => panel_figures(
@@ -209,7 +224,6 @@ impl IndicatorNode<ClaudeUsageGroup> for CcusageBlock {
         &mut self,
         message: ClaudeIndicatorMessage,
         _input: ClaudeUsageInput<'_>,
-        state: &mut ChildState,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<ChildEvent<ClaudeIndicatorMessage>> {
@@ -220,7 +234,7 @@ impl IndicatorNode<ClaudeUsageGroup> for CcusageBlock {
         let Some(reading) = self.block.get() else {
             return NodeAction::None;
         };
-        state
+        self.state
             .indicator_mut()
             .observed(block_severity(reading), config, clock)
     }

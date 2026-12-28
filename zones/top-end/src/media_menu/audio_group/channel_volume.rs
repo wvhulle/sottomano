@@ -14,8 +14,8 @@ use iced::Element;
 use sottomano_panel_nodes::group_indicators::{
     indicator_alert::{NodeAlert, ToastSource},
     node_tree::{
-        ChildEvent, ChildState, GestureResponse, IndicatorNode, IndicatorState, NodeAction,
-        NodeGestures, Presence, PressStates, SectionNode,
+        ChildEvent, ChildState, GestureResponse, IndicatorNode, NodeAction, NodeGestures, Presence,
+        PressStates, SectionNode,
         panel_node::PanelNode,
         press_states::{PressNode, PressOffer},
     },
@@ -40,6 +40,7 @@ use sottomano_toml_config::Config;
 use super::{AudioGroup, AudioIndicatorMessage, AudioInput, resolved_levels, volume_presence};
 
 pub struct ChannelVolume {
+    pub state: ChildState,
     pub kind: ControlKind,
     pub sections: BTreeMap<ChannelVolumeSection, SectionNode<ChannelVolume>>,
     pub press_states: PressStates<ChannelVolume, ()>,
@@ -53,6 +54,7 @@ pub enum ChannelVolumeSection {
 impl From<ControlKind> for ChannelVolume {
     fn from(kind: ControlKind) -> Self {
         Self {
+            state: ChildState::default(),
             kind,
             sections: BTreeMap::from([(
                 ChannelVolumeSection::Levels,
@@ -151,6 +153,14 @@ impl PanelNode for ChannelVolume {
 }
 
 impl IndicatorNode<AudioGroup> for ChannelVolume {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, input: AudioInput<'_>, _clock: Clock) -> Presence {
         volume_presence(self.kind, input.graph)
     }
@@ -158,7 +168,6 @@ impl IndicatorNode<AudioGroup> for ChannelVolume {
     fn icon<'node>(
         &'node self,
         input: AudioInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, AudioIndicatorMessage> {
@@ -173,7 +182,6 @@ impl IndicatorNode<AudioGroup> for ChannelVolume {
     fn value<'node>(
         &'node self,
         input: AudioInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, AudioIndicatorMessage> {
@@ -187,7 +195,6 @@ impl IndicatorNode<AudioGroup> for ChannelVolume {
     fn pinned_view<'node>(
         &'node self,
         input: AudioInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, AudioIndicatorMessage> {
@@ -218,13 +225,12 @@ impl IndicatorNode<AudioGroup> for ChannelVolume {
     fn reading_changed(
         &mut self,
         input: AudioInput<'_>,
-        state: &mut ChildState,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<ChildEvent<AudioIndicatorMessage>> {
         let slider = &input.sliders[self.kind];
-        state.raised(
-            &NodeAlert::new(
+        self.state.raised(
+            NodeAlert::new(
                 slider.shown_status_look(config),
                 ToastSource::Change(slider.change_notice(config)),
             )

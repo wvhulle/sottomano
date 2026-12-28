@@ -10,8 +10,8 @@ use corredo::{
 use iced::Element;
 use sottomano_panel_nodes::{
     group_indicators::node_tree::{
-        CardOffer, ChildEntry, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
-        HeadlineValue, KeyedChildEvent, NodeAction, NodeGestures, NodeOpening, NodeStateMessage,
+        CardOffer, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline, GroupState, HeadlineValue,
+        IndicatorNode, KeyedChildEvent, NodeAction, NodeGestures, NodeOpening, NodeStateMessage,
         Presence, panel_node::PanelNode,
     },
     layer_appearance_controls::{
@@ -67,7 +67,7 @@ impl From<NodeStateMessage> for TooltipsMessage {
 }
 
 impl Index<LayerIndicatorKey> for TooltipsGroup {
-    type Output = ChildEntry<TooltipsGroup>;
+    type Output = dyn IndicatorNode<TooltipsGroup>;
 
     fn index(&self, key: LayerIndicatorKey) -> &Self::Output {
         &self.indicators[key]
@@ -76,7 +76,7 @@ impl Index<LayerIndicatorKey> for TooltipsGroup {
 
 impl PanelNode for TooltipsGroup {
     type ChildKey = LayerIndicatorKey;
-    type Child = ChildEntry<TooltipsGroup>;
+    type Child = dyn IndicatorNode<TooltipsGroup>;
     type ChildMessage = SettingMessage;
     type ChildInput<'parent> = &'parent LayerAppearanceControls;
     type Message = TooltipsMessage;

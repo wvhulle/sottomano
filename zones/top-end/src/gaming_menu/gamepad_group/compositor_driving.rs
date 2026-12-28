@@ -10,7 +10,7 @@ use gamepad_steer_proxy::compositor_custody::ControllerCustody;
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{
-        GestureResponse, IndicatorNode, IndicatorState, NodeGestures, PowerGlyph, Presence,
+        ChildState, GestureResponse, IndicatorNode, NodeGestures, PowerGlyph, Presence,
         PressStates, SectionNode,
         panel_node::PanelNode,
         press_states::{PressOffer, SwitchPressTexts},
@@ -30,6 +30,7 @@ use super::{
     ControllerGroup, ControllerIndicatorMessage, ControllerInput, custody_switch_position,
 };
 pub struct CompositorDriving {
+    pub state: ChildState,
     pub sections: BTreeMap<CompositorDrivingSection, SectionNode<CompositorDriving>>,
     pub press_states: PressStates<CompositorDriving, SwitchPosition>,
 }
@@ -43,6 +44,7 @@ pub enum CompositorDrivingSection {
 impl Default for CompositorDriving {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: BTreeMap::from([
                 (
                     CompositorDrivingSection::Compositor,
@@ -113,10 +115,17 @@ impl PanelNode for CompositorDriving {
 }
 
 impl IndicatorNode<ControllerGroup> for CompositorDriving {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn icon<'node>(
         &'node self,
         input: ControllerInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, ControllerIndicatorMessage> {
@@ -129,7 +138,6 @@ impl IndicatorNode<ControllerGroup> for CompositorDriving {
     fn value<'node>(
         &'node self,
         input: ControllerInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, ControllerIndicatorMessage> {
@@ -140,11 +148,10 @@ impl IndicatorNode<ControllerGroup> for CompositorDriving {
     fn pinned_view<'node>(
         &'node self,
         input: ControllerInput<'node>,
-        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> Element<'node, ControllerIndicatorMessage> {
-        self.icon(input, state, config, clock)
+        self.icon(input, config, clock)
     }
 
     fn gestures<'node>(

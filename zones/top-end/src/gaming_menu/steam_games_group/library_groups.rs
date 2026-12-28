@@ -7,7 +7,7 @@ use corredo::popovers::{MenuItem, MenuRowLayout};
 use iced::{Element, Subscription};
 use sottomano_compositor_model::program_launches::ProgramLaunch;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardOffer, ChildEntry, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
+    CardOffer, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline, GroupState, IndicatorNode,
     KeyedChildEvent, NodeAction, NodeGestures, NodeStateMessage, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
@@ -66,7 +66,7 @@ impl From<NodeStateMessage> for SteamGameMessage {
 }
 
 impl Index<SteamGameIndicatorKey> for SteamGame {
-    type Output = ChildEntry<SteamGame>;
+    type Output = dyn IndicatorNode<SteamGame>;
 
     fn index(&self, key: SteamGameIndicatorKey) -> &Self::Output {
         &self.indicators[key]
@@ -75,7 +75,7 @@ impl Index<SteamGameIndicatorKey> for SteamGame {
 
 impl PanelNode for SteamGame {
     type ChildKey = SteamGameIndicatorKey;
-    type Child = ChildEntry<SteamGame>;
+    type Child = dyn IndicatorNode<SteamGame>;
     type ChildMessage = SteamGameIndicatorMessage;
     type ChildInput<'parent> = RunningGameActivity<'parent>;
     type Message = SteamGameMessage;

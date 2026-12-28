@@ -10,7 +10,7 @@ use corredo::{popovers::ControlledValue, press_actions::PressAction};
 use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{
-        IndicatorNode, IndicatorState, Liveness, NodeGestures, Presence, PressStates, SectionNode,
+        ChildState, IndicatorNode, Liveness, NodeGestures, Presence, PressStates, SectionNode,
         panel_node::PanelNode, press_states::PressOffer,
     },
     toggle_control::SwitchPresses,
@@ -49,6 +49,7 @@ pub fn user_service(unit_name: String) -> ScopedSystemdUnit {
 }
 
 pub struct SunFollow {
+    pub state: ChildState,
     pub sections: BTreeMap<SunFollowSection, SectionNode<SunFollow>>,
     pub press_states: PressStates<SunFollow, UnitActivity>,
 }
@@ -61,6 +62,7 @@ pub enum SunFollowSection {
 impl Default for SunFollow {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: BTreeMap::from([(
                 SunFollowSection::Service,
                 SectionNode::<SunFollow>::listed(
@@ -114,6 +116,14 @@ impl PanelNode for SunFollow {
 }
 
 impl IndicatorNode<ColorTemperatureGroup> for SunFollow {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, input: ColorTemperatureInput<'_>, _clock: Clock) -> Presence {
         match input.readings.sun_follow.activity() {
             Some(_) => Presence::Listed,
@@ -124,7 +134,6 @@ impl IndicatorNode<ColorTemperatureGroup> for SunFollow {
     fn icon<'node>(
         &'node self,
         input: ColorTemperatureInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, ColorTemperatureIndicatorMessage> {
@@ -142,7 +151,6 @@ impl IndicatorNode<ColorTemperatureGroup> for SunFollow {
     fn value<'node>(
         &'node self,
         input: ColorTemperatureInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, ColorTemperatureIndicatorMessage> {

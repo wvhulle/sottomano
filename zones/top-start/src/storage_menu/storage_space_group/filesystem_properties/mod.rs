@@ -44,8 +44,8 @@ use std::{
 
 use corredo::popovers::ControlledValue;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    ChildEvent, ChildState, IndicatorNode, IndicatorState, NodeAction, NodeStateMessage, NodeValue,
-    Presence, SectionNode,
+    ChildEvent, ChildState, IndicatorNode, NodeAction, NodeStateMessage, NodeValue, Presence,
+    SectionNode,
 };
 
 use super::mounted_filesystem_group::{FilesystemCard, FilesystemInput};
@@ -225,6 +225,7 @@ impl From<&FilesystemPropertyIndicator<'_>> for SectionBody {
 }
 
 pub struct MountedProperty {
+    pub state: ChildState,
     pub property: FilesystemProperty,
     pub sections: BTreeMap<MountedPropertySection, SectionNode<MountedProperty>>,
 }
@@ -237,6 +238,7 @@ pub enum MountedPropertySection {
 impl From<FilesystemProperty> for MountedProperty {
     fn from(property: FilesystemProperty) -> Self {
         Self {
+            state: ChildState::default(),
             property,
             sections: BTreeMap::from([(
                 MountedPropertySection::Property,
@@ -286,6 +288,14 @@ impl PanelNode for MountedProperty {
 }
 
 impl IndicatorNode<FilesystemCard> for MountedProperty {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, input: FilesystemInput<'_>, _clock: Clock) -> Presence {
         match input.usage.get().and_then(|usage| self.property.row(usage)) {
             Some(_) => Presence::Listed,
@@ -296,14 +306,14 @@ impl IndicatorNode<FilesystemCard> for MountedProperty {
     fn icon<'node>(
         &'node self,
         input: FilesystemInput<'node>,
-        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> Element<'node, NodeStateMessage> {
         match input.usage.get().and_then(|usage| self.property.row(usage)) {
             Some(property_row) => IconGlyph::from(property_row.glyph()).view(
                 config.theme.font.icon_size_px,
-                state
+                self.state
+                    .indicator()
                     .recovery
                     .shown_look(property_row.status_look(), clock)
                     .glyph_color(),
@@ -315,7 +325,6 @@ impl IndicatorNode<FilesystemCard> for MountedProperty {
     fn value<'node>(
         &'node self,
         input: FilesystemInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, NodeStateMessage> {
@@ -331,7 +340,6 @@ impl IndicatorNode<FilesystemCard> for MountedProperty {
     fn reading_changed(
         &mut self,
         input: FilesystemInput<'_>,
-        state: &mut ChildState,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<ChildEvent<NodeStateMessage>> {
@@ -348,13 +356,14 @@ impl IndicatorNode<FilesystemCard> for MountedProperty {
             | FilesystemPropertyIndicator::Volume(_)
             | FilesystemPropertyIndicator::Compression(_)
             | FilesystemPropertyIndicator::Ext4Writes(_) => {
-                return state.indicator_mut().observed(
+                return self.state.indicator_mut().observed(
                     property_row.status_look().severity,
                     config,
                     clock,
                 );
             }
         };
-        state.raised(&alert, self.to_string(), config, clock, input.group_state)
+        self.state
+            .raised(alert, self.to_string(), config, clock, input.group_state)
     }
 }

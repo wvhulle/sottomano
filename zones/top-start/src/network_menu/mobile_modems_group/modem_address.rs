@@ -8,7 +8,7 @@ use std::{
 use corredo::theming::text_color;
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    IndicatorNode, IndicatorState, Presence, SectionNode, panel_node::PanelNode,
+    ChildState, IndicatorNode, Presence, SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -28,6 +28,7 @@ use super::mobile_modem::{MobileModemGroup, MobileModemInput, ModemIndicatorMess
 use crate::network_menu::interface_address_sections::{AddressFamily, InterfaceAddressIndicator};
 
 pub struct ModemAddress {
+    pub state: ChildState,
     pub family: AddressFamily,
     pub sections: BTreeMap<ModemAddressSection, SectionNode<ModemAddress>>,
 }
@@ -49,6 +50,7 @@ pub enum ModemAddressSection {
 impl From<AddressFamily> for ModemAddress {
     fn from(family: AddressFamily) -> Self {
         Self {
+            state: ChildState::default(),
             family,
             sections: BTreeMap::from([(
                 ModemAddressSection::Address,
@@ -97,6 +99,14 @@ impl PanelNode for ModemAddress {
 }
 
 impl IndicatorNode<MobileModemGroup> for ModemAddress {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, input: MobileModemInput<'_>, _clock: Clock) -> Presence {
         match (input.modem.link_state(), self.bearer_address(input.modem)) {
             (LinkPhase::Up, BearerAddress::Assigned(_)) => Presence::Listed,
@@ -107,7 +117,6 @@ impl IndicatorNode<MobileModemGroup> for ModemAddress {
     fn icon<'node>(
         &'node self,
         _input: MobileModemInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, ModemIndicatorMessage> {

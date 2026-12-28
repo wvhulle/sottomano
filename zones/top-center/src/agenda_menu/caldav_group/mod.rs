@@ -10,8 +10,8 @@ use corredo::{
 };
 use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    BusLink, CardOffer, ChildEntry, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
-    HeadlineValue, KeyedChildEvent, Liveness, NodeAction, NodeGestures, NodeStateMessage, Presence,
+    BusLink, CardOffer, ChildNodes, DrawPlacement, GroupHeadline, GroupState, HeadlineValue,
+    IndicatorNode, KeyedChildEvent, Liveness, NodeAction, NodeGestures, NodeStateMessage, Presence,
     panel_node::PanelNode,
 };
 use sottomano_surfaces::{
@@ -84,7 +84,7 @@ impl From<NodeStateMessage> for CaldavMessage {
 }
 
 impl Index<CaldavIndicatorKey> for CaldavGroup {
-    type Output = ChildEntry<CaldavGroup>;
+    type Output = dyn IndicatorNode<CaldavGroup>;
 
     fn index(&self, key: CaldavIndicatorKey) -> &Self::Output {
         &self.indicators[key]
@@ -93,7 +93,7 @@ impl Index<CaldavIndicatorKey> for CaldavGroup {
 
 impl PanelNode for CaldavGroup {
     type ChildKey = CaldavIndicatorKey;
-    type Child = ChildEntry<CaldavGroup>;
+    type Child = dyn IndicatorNode<CaldavGroup>;
     type ChildMessage = Infallible;
     type ChildInput<'parent> = CaldavInput<'parent>;
     type Message = CaldavMessage;
@@ -235,6 +235,7 @@ impl CaldavGroup {
                 self.indicators.reading_changed(
                     CaldavIndicatorKey::UpcomingEvents,
                     input,
+                    &self.state,
                     config,
                     clock,
                 )
@@ -247,8 +248,13 @@ impl CaldavGroup {
                     tasks: &self.tasks,
                     configured,
                 };
-                self.indicators
-                    .reading_changed(CaldavIndicatorKey::OpenTasks, input, config, clock)
+                self.indicators.reading_changed(
+                    CaldavIndicatorKey::OpenTasks,
+                    input,
+                    &self.state,
+                    config,
+                    clock,
+                )
             }
             CaldavMessage::Indicator(KeyedChildEvent { key, event }) => {
                 let configured = self.configured(config);

@@ -11,8 +11,8 @@ use iced::Element;
 use sottomano_panel_nodes::{
     group_indicators::{
         node_tree::{
-            CardOffer, ChildEntry, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline,
-            GroupState, HeadlineValue, KeyedChildEvent, NodeAction, NodeGestures, NodeOpening,
+            CardOffer, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
+            HeadlineValue, IndicatorNode, KeyedChildEvent, NodeAction, NodeGestures, NodeOpening,
             NodeStateMessage, Presence, panel_node::PanelNode,
         },
         toggle_control::{SwitchPosition, SwitchPresses},
@@ -130,7 +130,7 @@ impl From<NodeStateMessage> for SidebarSettingsMessage {
 }
 
 impl Index<SidebarIndicatorKey> for SidebarSettingsGroup {
-    type Output = ChildEntry<SidebarSettingsGroup>;
+    type Output = dyn IndicatorNode<SidebarSettingsGroup>;
 
     fn index(&self, key: SidebarIndicatorKey) -> &Self::Output {
         &self.indicators[key]
@@ -139,7 +139,7 @@ impl Index<SidebarIndicatorKey> for SidebarSettingsGroup {
 
 impl PanelNode for SidebarSettingsGroup {
     type ChildKey = SidebarIndicatorKey;
-    type Child = ChildEntry<SidebarSettingsGroup>;
+    type Child = dyn IndicatorNode<SidebarSettingsGroup>;
     type ChildMessage = SettingMessage;
     type ChildInput<'parent> = SidebarSettingsInput<'parent>;
     type Message = SidebarSettingsMessage;

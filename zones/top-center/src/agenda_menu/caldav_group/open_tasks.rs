@@ -10,8 +10,8 @@ use chrono::{DateTime, Local, NaiveDate};
 use corredo::popovers::ControlledValue;
 use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    ChildEvent, ChildState, IndicatorNode, IndicatorState, NodeAction, NodeValue, Presence,
-    SectionNode, panel_node::PanelNode,
+    ChildEvent, ChildState, IndicatorNode, NodeAction, NodeValue, Presence, SectionNode,
+    panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -193,6 +193,7 @@ fn overdue_severity(open_tasks: &OpenTaskList, clock: Clock) -> Severity {
 }
 
 pub struct OpenTasks {
+    pub state: ChildState,
     pub sections: BTreeMap<OpenTasksSection, SectionNode<OpenTasks>>,
 }
 
@@ -205,6 +206,7 @@ pub enum OpenTasksSection {
 impl Default for OpenTasks {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: BTreeMap::from([
                 (
                     OpenTasksSection::Tasks,
@@ -264,6 +266,14 @@ impl PanelNode for OpenTasks {
 }
 
 impl IndicatorNode<CaldavGroup> for OpenTasks {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, input: CaldavInput<'_>, _clock: Clock) -> Presence {
         match NodeValue::from(input.tasks) {
             NodeValue::Missing(cause) => match input.configured {
@@ -282,7 +292,6 @@ impl IndicatorNode<CaldavGroup> for OpenTasks {
     fn icon<'node>(
         &'node self,
         input: CaldavInput<'node>,
-        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> Element<'node, Infallible> {
@@ -295,7 +304,7 @@ impl IndicatorNode<CaldavGroup> for OpenTasks {
         };
         status_glyph(
             IconGlyph::from(Phosphor::ListChecks(Weight::Regular)),
-            state.recovery.shown_look(look, clock),
+            self.state.indicator().recovery.shown_look(look, clock),
             config.theme.font.icon_size_px,
         )
     }
@@ -303,7 +312,6 @@ impl IndicatorNode<CaldavGroup> for OpenTasks {
     fn value<'node>(
         &'node self,
         input: CaldavInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> ControlledValue<'node, Infallible> {
@@ -320,13 +328,12 @@ impl IndicatorNode<CaldavGroup> for OpenTasks {
     fn reading_changed(
         &mut self,
         input: CaldavInput<'_>,
-        state: &mut ChildState,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<ChildEvent<Infallible>> {
         match input.tasks.get() {
             Some(found) => {
-                state
+                self.state
                     .indicator_mut()
                     .observed(overdue_severity(found, clock), config, clock)
             }

@@ -8,7 +8,7 @@ use std::{
 use corredo::theming::text_color;
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    IndicatorNode, IndicatorState, Presence, SectionNode, panel_node::PanelNode,
+    ChildState, IndicatorNode, Presence, SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -41,6 +41,7 @@ fn transferred_section(traffic: &BearerTraffic) -> SectionBody {
 }
 
 pub struct ModemData {
+    pub state: ChildState,
     pub sections: BTreeMap<ModemDataSection, SectionNode<ModemData>>,
 }
 
@@ -52,6 +53,7 @@ pub enum ModemDataSection {
 impl Default for ModemData {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: BTreeMap::from([(
                 ModemDataSection::Transferred,
                 SectionNode::<ModemData>::listed("Transferred", |_node, input, _config, _clock| {
@@ -91,6 +93,14 @@ impl PanelNode for ModemData {
 }
 
 impl IndicatorNode<MobileModemGroup> for ModemData {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, input: MobileModemInput<'_>, _clock: Clock) -> Presence {
         match input.modem.traffic {
             BearerTraffic::Counted { .. } => Presence::Listed,
@@ -101,7 +111,6 @@ impl IndicatorNode<MobileModemGroup> for ModemData {
     fn icon<'node>(
         &'node self,
         _input: MobileModemInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, ModemIndicatorMessage> {

@@ -9,7 +9,7 @@ use corredo::{popovers::ControlledValue, press_actions::PressAction};
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{
-        GestureResponse, IndicatorNode, IndicatorState, NodeGestures, PowerGlyph, PressStates,
+        ChildState, GestureResponse, IndicatorNode, NodeGestures, PowerGlyph, PressStates,
         SectionNode,
         panel_node::PanelNode,
         press_states::{PressOffer, SwitchPressTexts},
@@ -26,6 +26,7 @@ use sottomano_toml_config::Config;
 use super::{QuietIndicatorMessage, QuietScheduleGroup, QuietScheduleInput};
 
 pub struct FollowSchedule {
+    pub state: ChildState,
     pub sections: BTreeMap<FollowScheduleSection, SectionNode<FollowSchedule>>,
     pub press_states: PressStates<FollowSchedule, SwitchPosition>,
 }
@@ -36,6 +37,7 @@ pub enum FollowScheduleSection {}
 impl Default for FollowSchedule {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: BTreeMap::from([]),
             press_states: PressStates::<FollowSchedule, SwitchPosition>::switched(
                 |_node, input| PressOffer::Offered(SwitchPosition::from(input.schedule_adherence)),
@@ -79,10 +81,17 @@ impl PanelNode for FollowSchedule {
 }
 
 impl IndicatorNode<QuietScheduleGroup> for FollowSchedule {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn icon<'node>(
         &'node self,
         input: QuietScheduleInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, QuietIndicatorMessage> {
@@ -96,7 +105,6 @@ impl IndicatorNode<QuietScheduleGroup> for FollowSchedule {
     fn value<'node>(
         &'node self,
         input: QuietScheduleInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, QuietIndicatorMessage> {

@@ -16,8 +16,8 @@ use iced::{
 use sottomano_panel_nodes::group_indicators::{
     gauge::Gauge,
     node_tree::{
-        ChildEvent, ChildState, IndicatorNode, IndicatorState, Liveness, NodeAction, NodeValue,
-        Presence, SectionNode, panel_node::PanelNode,
+        ChildEvent, ChildState, IndicatorNode, Liveness, NodeAction, NodeValue, Presence,
+        SectionNode, panel_node::PanelNode,
     },
 };
 use sottomano_surfaces::{
@@ -138,6 +138,7 @@ fn swap_severity(activity: &SwapActivity, config: &Config) -> Severity {
 }
 
 pub struct SwapPaging {
+    pub state: ChildState,
     pub activity: LatestSourceValue<SwapActivitySource>,
     pub swapped_processes: LatestSourceValue<SwappedProcessesSource>,
     pub sections: BTreeMap<SwapPagingSection, SectionNode<SwapPaging>>,
@@ -152,6 +153,7 @@ pub enum SwapPagingSection {
 impl Default for SwapPaging {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             activity: LatestSourceValue::default(),
             swapped_processes: LatestSourceValue::default(),
             sections: BTreeMap::from([
@@ -210,6 +212,14 @@ impl PanelNode for SwapPaging {
 }
 
 impl IndicatorNode<MemoryBoardGroup> for SwapPaging {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, _input: MemoryInput<'_>, _clock: Clock) -> Presence {
         match self.activity.get().map(|activity| &activity.swap) {
             Some(Swap::Configured { .. }) => Presence::Listed,
@@ -220,7 +230,6 @@ impl IndicatorNode<MemoryBoardGroup> for SwapPaging {
     fn icon<'node>(
         &'node self,
         _input: MemoryInput<'node>,
-        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> Element<'node, MemoryIndicatorMessage> {
@@ -231,7 +240,7 @@ impl IndicatorNode<MemoryBoardGroup> for SwapPaging {
             },
             None => StatusLook::default(),
         };
-        let look = state.recovery.shown_look(look, clock);
+        let look = self.state.indicator().recovery.shown_look(look, clock);
         IconGlyph::from(Phosphor::ArrowsClockwise(Weight::Regular))
             .view(config.theme.font.icon_size_px, look.glyph_color())
     }
@@ -239,7 +248,6 @@ impl IndicatorNode<MemoryBoardGroup> for SwapPaging {
     fn value<'node>(
         &'node self,
         _input: MemoryInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, MemoryIndicatorMessage> {
@@ -270,7 +278,6 @@ impl IndicatorNode<MemoryBoardGroup> for SwapPaging {
         &mut self,
         message: MemoryIndicatorMessage,
         _input: MemoryInput<'_>,
-        state: &mut ChildState,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<ChildEvent<MemoryIndicatorMessage>> {
@@ -278,7 +285,7 @@ impl IndicatorNode<MemoryBoardGroup> for SwapPaging {
             MemoryIndicatorMessage::SwapActivity(delivery) => {
                 self.activity.receive(delivery, clock);
                 match self.activity.get() {
-                    Some(activity) => state.indicator_mut().observed(
+                    Some(activity) => self.state.indicator_mut().observed(
                         swap_severity(activity, config),
                         config,
                         clock,

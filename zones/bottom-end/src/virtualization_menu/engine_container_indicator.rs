@@ -8,8 +8,8 @@ use std::{
 use corredo::{popovers::ControlledValue, press_actions::PressAction};
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    ChildEvent, ChildState, IndicatorNode, IndicatorState, NodeAction, NodeGestures, Presence,
-    PressStates, SectionNode, panel_node::PanelNode,
+    ChildEvent, ChildState, IndicatorNode, NodeAction, NodeGestures, Presence, PressStates,
+    SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -49,6 +49,7 @@ pub enum EngineContainerSection {
 }
 
 pub struct EngineContainerIndicator {
+    pub state: ChildState,
     pub record: EngineGuestRecord,
     pub sections: BTreeMap<EngineContainerSection, SectionNode<EngineContainerIndicator>>,
     pub press_states: PressStates<EngineContainerIndicator, PowerPress>,
@@ -57,6 +58,7 @@ pub struct EngineContainerIndicator {
 impl From<EngineGuestRecord> for EngineContainerIndicator {
     fn from(record: EngineGuestRecord) -> Self {
         Self {
+            state: ChildState::default(),
             record,
             sections: BTreeMap::from([
                 (
@@ -175,10 +177,17 @@ impl<Group> IndicatorNode<Group> for EngineContainerIndicator
 where
     Group: for<'parent> PanelNode<ChildInput<'parent> = (), ChildMessage = GuestPowerMessage>,
 {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn icon<'node>(
         &'node self,
         _input: (),
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, GuestPowerMessage> {
@@ -192,7 +201,6 @@ where
     fn value<'node>(
         &'node self,
         input: (),
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, GuestPowerMessage> {
@@ -219,7 +227,6 @@ where
         &mut self,
         message: GuestPowerMessage,
         _input: (),
-        _state: &mut ChildState,
         _config: &Config,
         _clock: Clock,
     ) -> NodeAction<ChildEvent<GuestPowerMessage>> {

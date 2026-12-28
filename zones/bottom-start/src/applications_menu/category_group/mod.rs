@@ -14,8 +14,8 @@ use iced::Element;
 use sottomano_compositor_model::compositor_requests::CompositorRequest;
 use sottomano_panel_nodes::{
     group_indicators::node_tree::{
-        ChildEntry, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
-        HeadlineValue, KeyedChildEvent, NodeAction, NodeGestures, NodeStateMessage,
+        ChildEvent, ChildNodes, DrawPlacement, GroupHeadline, GroupState, HeadlineValue,
+        IndicatorNode, KeyedChildEvent, NodeAction, NodeGestures, NodeStateMessage,
         panel_node::PanelNode,
     },
     menu_update::ShellRequest,
@@ -101,7 +101,7 @@ impl From<NodeStateMessage> for CategoryGroupMessage {
 }
 
 impl Index<String> for CategoryGroup {
-    type Output = ChildEntry<CategoryGroup>;
+    type Output = dyn IndicatorNode<CategoryGroup>;
 
     fn index(&self, key: String) -> &Self::Output {
         &self.indicators[key]
@@ -110,7 +110,7 @@ impl Index<String> for CategoryGroup {
 
 impl PanelNode for CategoryGroup {
     type ChildKey = String;
-    type Child = ChildEntry<CategoryGroup>;
+    type Child = dyn IndicatorNode<CategoryGroup>;
     type ChildMessage = LauncherAppMessage;
     type ChildInput<'parent> = CategoryInput<'parent>;
     type Message = CategoryGroupMessage;

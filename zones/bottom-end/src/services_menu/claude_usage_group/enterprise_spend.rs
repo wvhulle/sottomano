@@ -11,8 +11,8 @@ use sottomano_panel_nodes::group_indicators::{
     gauge::Gauge,
     indicator_alert::NodeAlert,
     node_tree::{
-        ChildEvent, ChildState, IndicatorNode, IndicatorState, Liveness, NodeAction, NodeValue,
-        Presence, SectionNode, panel_node::PanelNode,
+        ChildEvent, ChildState, IndicatorNode, Liveness, NodeAction, NodeValue, Presence,
+        SectionNode, panel_node::PanelNode,
     },
 };
 use sottomano_surfaces::{
@@ -110,6 +110,7 @@ pub enum EnterpriseSpendSection {
 }
 
 pub struct EnterpriseSpend {
+    pub state: ChildState,
     pub spend: LatestSourceValue<ClaudeEnterpriseSpendSource>,
     pub organization: LatestSourceValue<ClaudeOrganizationSource>,
     pub sections: BTreeMap<EnterpriseSpendSection, SectionNode<EnterpriseSpend>>,
@@ -118,6 +119,7 @@ pub struct EnterpriseSpend {
 impl From<&StoredSecret> for EnterpriseSpend {
     fn from(stored_secret: &StoredSecret) -> Self {
         Self {
+            state: ChildState::default(),
             spend: LatestSourceValue::keyed_by_secret(stored_secret),
             organization: LatestSourceValue::keyed_by_secret(stored_secret),
             sections: BTreeMap::from([
@@ -182,6 +184,14 @@ impl PanelNode for EnterpriseSpend {
 }
 
 impl IndicatorNode<ClaudeUsageGroup> for EnterpriseSpend {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, _input: ClaudeUsageInput<'_>, _clock: Clock) -> Presence {
         NodeValue::from(&self.spend).presence(enterprise_presence)
     }
@@ -189,13 +199,13 @@ impl IndicatorNode<ClaudeUsageGroup> for EnterpriseSpend {
     fn icon<'node>(
         &'node self,
         _input: ClaudeUsageInput<'node>,
-        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> Element<'node, ClaudeIndicatorMessage> {
         status_glyph(
             Phosphor::Buildings(Weight::Regular).into(),
-            state
+            self.state
+                .indicator()
                 .recovery
                 .shown_look(self.status_look(config, clock), clock),
             config.theme.font.icon_size_px,
@@ -205,11 +215,12 @@ impl IndicatorNode<ClaudeUsageGroup> for EnterpriseSpend {
     fn value<'node>(
         &'node self,
         _input: ClaudeUsageInput<'node>,
-        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> ControlledValue<'node, ClaudeIndicatorMessage> {
-        let look = state
+        let look = self
+            .state
+            .indicator()
             .recovery
             .shown_look(self.status_look(config, clock), clock);
         ControlledValue::Uncontrolled(NodeValue::from(&self.spend).view(config, |spend| {
@@ -235,7 +246,6 @@ impl IndicatorNode<ClaudeUsageGroup> for EnterpriseSpend {
         &mut self,
         message: ClaudeIndicatorMessage,
         input: ClaudeUsageInput<'_>,
-        state: &mut ChildState,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<ChildEvent<ClaudeIndicatorMessage>> {
@@ -245,8 +255,8 @@ impl IndicatorNode<ClaudeUsageGroup> for EnterpriseSpend {
                 let Some(reading) = self.spend.get() else {
                     return NodeAction::None;
                 };
-                state.raised(
-                    &NodeAlert::quota_pace(
+                self.state.raised(
+                    NodeAlert::quota_pace(
                         enterprise_severity(
                             reading,
                             config.panel_menus.services.budget_used,

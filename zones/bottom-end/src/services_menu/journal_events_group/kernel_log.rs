@@ -18,8 +18,8 @@ use iced::{
 use sottomano_panel_nodes::group_indicators::{
     indicator_drawing::{ReadoutBadge, badged},
     node_tree::{
-        ChildEvent, ChildState, GestureResponse, IndicatorNode, IndicatorState, Liveness,
-        NodeAction, NodeGestures, NodeValue, Presence, PressStates, SectionNode,
+        ChildEvent, ChildState, GestureResponse, IndicatorNode, Liveness, NodeAction, NodeGestures,
+        NodeValue, Presence, PressStates, SectionNode,
         panel_node::PanelNode,
         press_states::{PressNode, PressOffer},
     },
@@ -142,6 +142,7 @@ pub enum KernelLogSection {
 }
 
 pub struct KernelLog {
+    pub state: ChildState,
     pub entries: LatestSourceValue<RepeatedKernelMessagesSource>,
     pub sections: BTreeMap<KernelLogSection, SectionNode<KernelLog>>,
     pub press_states: PressStates<KernelLog, ()>,
@@ -150,6 +151,7 @@ pub struct KernelLog {
 impl Default for KernelLog {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             entries: LatestSourceValue::default(),
             sections: BTreeMap::from([(
                 KernelLogSection::Entries,
@@ -237,6 +239,14 @@ impl PanelNode for KernelLog {
 }
 
 impl IndicatorNode<JournalScopeGroup> for KernelLog {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, _input: (), clock: Clock) -> Presence {
         self.alerting_presence(clock.wall)
     }
@@ -244,13 +254,13 @@ impl IndicatorNode<JournalScopeGroup> for KernelLog {
     fn icon<'node>(
         &'node self,
         _input: (),
-        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> Element<'node, JournalIndicatorMessage> {
         status_glyph(
             KERNEL_LOG_GLYPH.into(),
-            state
+            self.state
+                .indicator()
                 .recovery
                 .shown_look(self.status_look(clock.wall), clock),
             config.theme.font.icon_size_px,
@@ -260,7 +270,6 @@ impl IndicatorNode<JournalScopeGroup> for KernelLog {
     fn value<'node>(
         &'node self,
         _input: (),
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, JournalIndicatorMessage> {
@@ -272,22 +281,22 @@ impl IndicatorNode<JournalScopeGroup> for KernelLog {
     fn pinned_view<'node>(
         &'node self,
         input: (),
-        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> Element<'node, JournalIndicatorMessage> {
         badged(
             config,
             row![
-                self.icon(input, state, config, clock),
-                self.value(input, state, config, clock)
+                self.icon(input, config, clock),
+                self.value(input, config, clock)
                     .joined(config.theme.spacing.item_gap)
             ]
             .spacing(config.theme.spacing.item_gap)
             .align_y(Alignment::Center)
             .into(),
             self.badge(clock.wall),
-            state
+            self.state
+                .indicator()
                 .recovery
                 .shown_look(self.status_look(clock.wall), clock),
         )
@@ -309,7 +318,6 @@ impl IndicatorNode<JournalScopeGroup> for KernelLog {
         &mut self,
         message: JournalIndicatorMessage,
         _input: (),
-        state: &mut ChildState,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<ChildEvent<JournalIndicatorMessage>> {
@@ -317,11 +325,10 @@ impl IndicatorNode<JournalScopeGroup> for KernelLog {
             JournalIndicatorMessage::KernelMessages(delivery) => {
                 self.entries.receive(delivery, clock);
                 match self.entries.get() {
-                    Some(_) => state.indicator_mut().observed(
-                        self.status_look(clock.wall).severity,
-                        config,
-                        clock,
-                    ),
+                    Some(_) => {
+                        let severity = self.status_look(clock.wall).severity;
+                        self.state.indicator_mut().observed(severity, config, clock)
+                    }
                     None => NodeAction::None,
                 }
             }

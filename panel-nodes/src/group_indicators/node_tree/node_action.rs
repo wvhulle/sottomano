@@ -1,9 +1,13 @@
+use std::borrow::Cow;
+
 use iced::Task;
 use sottomano_compositor_model::{
     compositor_requests::CompositorRequest, program_launches::ProgramLaunch,
 };
 use sottomano_surfaces::{
-    background_runtime::{background_work::logged_failure_task, terminal_command::TerminalCommand},
+    background_runtime::{
+        background_work::logged_failure_task, clock::Clock, terminal_command::TerminalCommand,
+    },
     hover_cards::{
         IndicatorKey,
         hover_card_body::shown_hover_card::{AlertLine, AlertWatch},
@@ -14,9 +18,14 @@ use sottomano_system_commands::login_session_presence::logind_session_commands::
     SessionActionRoute, restart_shell, routed_session_action,
 };
 use sottomano_system_readings::login_session_presence::session_power_actions::SessionAction;
+use sottomano_toml_config::Config;
 
+use super::NodeStateMessage;
 use crate::{
-    group_indicators::group_notices::{ActionableShellNotice, ShellNotice},
+    group_indicators::{
+        group_notices::{ActionableShellNotice, ShellNotice},
+        indicator_alert::NodeAlert,
+    },
     menu_update::ShellRequest,
 };
 
@@ -29,11 +38,19 @@ pub struct NodeAlerts<Message> {
     pub lines: Vec<AlertLine>,
 }
 
+pub struct RaisedAlert<Message> {
+    pub name: Cow<'static, str>,
+    pub panel_pin: ToastPanelPin,
+    pub watch: AlertWatch,
+    pub alert: NodeAlert<Message>,
+}
+
 #[must_use]
 pub enum NodeAction<Message> {
     None,
     Run(Task<Message>),
     Alerts(NodeAlerts<Message>),
+    Raised(RaisedAlert<Message>),
     Notify(ShellNotice),
     NotifyWithActions(ActionableShellNotice<Message>),
     Shell(ShellRequest<Message>),
@@ -55,6 +72,12 @@ impl<Message: Send + 'static> NodeAction<Message> {
                 toasts: alerts.toasts.map_messages(lift),
                 lines: alerts.lines,
             }),
+            NodeAction::Raised(raised) => NodeAction::Raised(RaisedAlert {
+                name: raised.name,
+                panel_pin: raised.panel_pin,
+                watch: raised.watch,
+                alert: raised.alert.map(&lift),
+            }),
             NodeAction::Notify(notice) => NodeAction::Notify(notice),
             NodeAction::NotifyWithActions(actionable) => {
                 NodeAction::NotifyWithActions(actionable.map_action_message(lift))
@@ -66,6 +89,33 @@ impl<Message: Send + 'static> NodeAction<Message> {
                     .map(|action| action.map(lift.clone()))
                     .collect(),
             ),
+        }
+    }
+}
+
+impl<Message: From<NodeStateMessage> + Clone> NodeAction<Message> {
+    pub fn addressed(self, indicator_key: &IndicatorKey, config: &Config, clock: Clock) -> Self {
+        match self {
+            NodeAction::Raised(raised) => NodeAction::Alerts(NodeAlerts {
+                key: indicator_key.clone(),
+                panel_pin: raised.panel_pin,
+                watch: raised.watch,
+                lines: raised
+                    .alert
+                    .alert_lines(&raised.name, indicator_key.clone(), raised.watch),
+                toasts: raised.alert.toast_requests(
+                    raised.name,
+                    indicator_key.clone(),
+                    Message::from(NodeStateMessage::Inspected(indicator_key.clone())),
+                    config.calendar.locale,
+                    clock,
+                ),
+            }),
+            NodeAction::Batch(actions) => actions
+                .into_iter()
+                .map(|action| action.addressed(indicator_key, config, clock))
+                .collect(),
+            unaddressed => unaddressed,
         }
     }
 }

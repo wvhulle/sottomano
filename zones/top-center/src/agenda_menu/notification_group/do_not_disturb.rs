@@ -9,7 +9,7 @@ use corredo::{popovers::ControlledValue, press_actions::PressAction};
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{
-        GestureResponse, IndicatorNode, IndicatorState, NodeGestures, PowerGlyph, PressStates,
+        ChildState, GestureResponse, IndicatorNode, NodeGestures, PowerGlyph, PressStates,
         SectionNode,
         panel_node::PanelNode,
         press_states::{PressOffer, SwitchPressTexts},
@@ -27,6 +27,7 @@ use super::{NotificationGroup, NotificationIndicatorMessage, NotificationInput};
 use crate::agenda_menu::quiet_schedule_group::quiet_schedule_rows::NEXT_CHANGE_TITLE;
 
 pub struct DoNotDisturb {
+    pub state: ChildState,
     pub sections: BTreeMap<DoNotDisturbSection, SectionNode<DoNotDisturb>>,
     pub press_states: PressStates<DoNotDisturb, SwitchPosition>,
 }
@@ -39,6 +40,7 @@ pub enum DoNotDisturbSection {
 impl Default for DoNotDisturb {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: BTreeMap::from([(
                 DoNotDisturbSection::NextChange,
                 SectionNode::<DoNotDisturb> {
@@ -91,10 +93,17 @@ impl PanelNode for DoNotDisturb {
 }
 
 impl IndicatorNode<NotificationGroup> for DoNotDisturb {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn icon<'node>(
         &'node self,
         input: NotificationInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, NotificationIndicatorMessage> {
@@ -108,7 +117,6 @@ impl IndicatorNode<NotificationGroup> for DoNotDisturb {
     fn value<'node>(
         &'node self,
         input: NotificationInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, NotificationIndicatorMessage> {

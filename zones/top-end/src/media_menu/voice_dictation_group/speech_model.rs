@@ -12,8 +12,8 @@ use notulist_dictation_proxy::{
 };
 use sottomano_panel_nodes::{
     group_indicators::node_tree::{
-        ChildEvent, ChildState, IndicatorNode, IndicatorState, NodeAction, NodeValue, Presence,
-        SectionNode, panel_node::PanelNode,
+        ChildEvent, ChildState, IndicatorNode, NodeAction, NodeValue, Presence, SectionNode,
+        panel_node::PanelNode,
     },
     huggingface_hub_sections::hugging_face_model_card_section,
 };
@@ -163,6 +163,7 @@ pub fn non_empty(text: &str) -> Option<&str> {
 }
 
 pub struct SpeechModel {
+    pub state: ChildState,
     pub sections: BTreeMap<SpeechModelSection, SectionNode<SpeechModel>>,
 }
 
@@ -175,6 +176,7 @@ pub enum SpeechModelSection {
 impl Default for SpeechModel {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: BTreeMap::from([
                 (
                     SpeechModelSection::Engine,
@@ -226,6 +228,14 @@ impl PanelNode for SpeechModel {
 }
 
 impl IndicatorNode<VoiceDictationGroup> for SpeechModel {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, input: &VoiceDictationReadings, _clock: Clock) -> Presence {
         NodeValue::from(&input.engine).presence(|speech| match speech.engine {
             EngineState::LoadingSpeechModel => Presence::Unlisted,
@@ -237,7 +247,6 @@ impl IndicatorNode<VoiceDictationGroup> for SpeechModel {
     fn icon<'node>(
         &'node self,
         input: &'node VoiceDictationReadings,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, VoiceIndicatorMessage> {
@@ -258,7 +267,6 @@ impl IndicatorNode<VoiceDictationGroup> for SpeechModel {
     fn value<'node>(
         &'node self,
         input: &'node VoiceDictationReadings,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, VoiceIndicatorMessage> {
@@ -270,16 +278,15 @@ impl IndicatorNode<VoiceDictationGroup> for SpeechModel {
     fn reading_changed(
         &mut self,
         input: &VoiceDictationReadings,
-        state: &mut ChildState,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<ChildEvent<VoiceIndicatorMessage>> {
         match input.engine.get() {
-            Some(speech) => {
-                state
-                    .indicator_mut()
-                    .observed(engine_look(&speech.engine).severity, config, clock)
-            }
+            Some(speech) => self.state.indicator_mut().observed(
+                engine_look(&speech.engine).severity,
+                config,
+                clock,
+            ),
             None => NodeAction::None,
         }
     }

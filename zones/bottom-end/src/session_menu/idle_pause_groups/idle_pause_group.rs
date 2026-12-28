@@ -7,8 +7,8 @@ use corredo::popovers::{MenuItem, MenuRowLayout};
 use iced::{Element, Task};
 use sottomano_panel_nodes::{
     group_indicators::node_tree::{
-        BusLink, CardOffer, ChildEntry, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
-        HeadlineValue, KeyedChildEvent, NodeGestures, NodeStateMessage, panel_node::PanelNode,
+        BusLink, CardOffer, ChildNodes, DrawPlacement, GroupHeadline, GroupState, HeadlineValue,
+        IndicatorNode, KeyedChildEvent, NodeGestures, NodeStateMessage, panel_node::PanelNode,
     },
     menu_update::ScreenOffOverride,
     setting_indicators::SettingMessage,
@@ -158,7 +158,7 @@ impl From<NodeStateMessage> for IdlePauseMessage {
 }
 
 impl Index<IdlePauseIndicatorKey> for IdlePauseGroups {
-    type Output = ChildEntry<IdlePauseGroups>;
+    type Output = dyn IndicatorNode<IdlePauseGroups>;
 
     fn index(&self, key: IdlePauseIndicatorKey) -> &Self::Output {
         &self.indicators[key]
@@ -167,7 +167,7 @@ impl Index<IdlePauseIndicatorKey> for IdlePauseGroups {
 
 impl PanelNode for IdlePauseGroups {
     type ChildKey = IdlePauseIndicatorKey;
-    type Child = ChildEntry<IdlePauseGroups>;
+    type Child = dyn IndicatorNode<IdlePauseGroups>;
     type ChildMessage = SettingMessage;
     type ChildInput<'parent> = &'parent IdleChainState;
     type Message = IdlePauseMessage;

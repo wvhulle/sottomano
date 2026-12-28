@@ -12,7 +12,7 @@ use iced::Element;
 use sottomano_panel_nodes::{
     group_indicators::{
         indicator_drawing::failure_marker,
-        node_tree::{IndicatorNode, IndicatorState, Presence, SectionNode, panel_node::PanelNode},
+        node_tree::{ChildState, IndicatorNode, Presence, SectionNode, panel_node::PanelNode},
     },
     idle_chain::relative_idle_chain::StageSchedule,
     setting_indicators::SettingMessage,
@@ -164,12 +164,14 @@ fn shown_delay_readout(chain_state: &IdleChainState, locale: Locale) -> Hibernat
 }
 
 pub struct SystemHibernateDelay {
+    pub state: ChildState,
     pub sections: BTreeMap<StageSection, SectionNode<SystemHibernateDelay>>,
 }
 
 impl Default for SystemHibernateDelay {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: stage_sections(IdleAction::Hibernate),
         }
     }
@@ -208,6 +210,14 @@ impl PanelNode for SystemHibernateDelay {
 }
 
 impl IndicatorNode<IdlePauseGroups> for SystemHibernateDelay {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, input: &IdleChainState, _clock: Clock) -> Presence {
         match input.system_delay_shown() {
             SystemDelayShown::Shown { .. } => Presence::Listed,
@@ -218,7 +228,6 @@ impl IndicatorNode<IdlePauseGroups> for SystemHibernateDelay {
     fn icon<'node>(
         &'node self,
         input: &'node IdleChainState,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, SettingMessage> {
@@ -232,7 +241,6 @@ impl IndicatorNode<IdlePauseGroups> for SystemHibernateDelay {
     fn value<'node>(
         &'node self,
         input: &'node IdleChainState,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, SettingMessage> {
@@ -246,12 +254,14 @@ impl IndicatorNode<IdlePauseGroups> for SystemHibernateDelay {
 }
 
 pub struct HibernateDelayFailure {
+    pub state: ChildState,
     pub sections: BTreeMap<StageSection, SectionNode<HibernateDelayFailure>>,
 }
 
 impl Default for HibernateDelayFailure {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: stage_sections(IdleAction::Hibernate),
         }
     }
@@ -290,6 +300,14 @@ impl PanelNode for HibernateDelayFailure {
 }
 
 impl IndicatorNode<IdlePauseGroups> for HibernateDelayFailure {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, input: &IdleChainState, _clock: Clock) -> Presence {
         match input.delay_failure_shown() {
             DelayFailureShown::Shown(_) => Presence::Listed,
@@ -300,7 +318,6 @@ impl IndicatorNode<IdlePauseGroups> for HibernateDelayFailure {
     fn icon<'node>(
         &'node self,
         _input: &'node IdleChainState,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, SettingMessage> {
@@ -314,7 +331,6 @@ impl IndicatorNode<IdlePauseGroups> for HibernateDelayFailure {
     fn value<'node>(
         &'node self,
         _input: &'node IdleChainState,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, SettingMessage> {

@@ -10,8 +10,8 @@ use corredo::popovers::ControlledValue;
 use iced::Element;
 use situo_location_proxy::{LocationUpdate, UpdateStatus, UpdateTrigger};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    ChildEvent, ChildState, IndicatorNode, IndicatorState, NodeAction, NodeValue, Presence,
-    SectionNode, panel_node::PanelNode,
+    ChildEvent, ChildState, IndicatorNode, NodeAction, NodeValue, Presence, SectionNode,
+    panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -139,6 +139,7 @@ fn update_status_look(update_status: UpdateStatus) -> StatusLook {
 }
 
 pub struct LocationUpdates {
+    pub state: ChildState,
     pub sections: BTreeMap<LocationUpdatesSection, SectionNode<LocationUpdates>>,
 }
 
@@ -150,6 +151,7 @@ pub enum LocationUpdatesSection {
 impl Default for LocationUpdates {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: BTreeMap::from([(
                 LocationUpdatesSection::Updates,
                 SectionNode::<LocationUpdates>::listed(
@@ -190,6 +192,14 @@ impl PanelNode for LocationUpdates {
 }
 
 impl IndicatorNode<LocationGroup> for LocationUpdates {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, input: &LatestSourceValue<LocationUpdateSource>, _clock: Clock) -> Presence {
         NodeValue::from(input)
             .unlisted_while_missing()
@@ -199,7 +209,6 @@ impl IndicatorNode<LocationGroup> for LocationUpdates {
     fn icon<'node>(
         &'node self,
         input: &'node LatestSourceValue<LocationUpdateSource>,
-        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> Element<'node, Infallible> {
@@ -209,7 +218,7 @@ impl IndicatorNode<LocationGroup> for LocationUpdates {
         };
         status_glyph(
             Phosphor::ArrowsClockwise(Weight::Regular).into(),
-            state.recovery.shown_look(look, clock),
+            self.state.indicator().recovery.shown_look(look, clock),
             config.theme.font.icon_size_px,
         )
     }
@@ -217,7 +226,6 @@ impl IndicatorNode<LocationGroup> for LocationUpdates {
     fn value<'node>(
         &'node self,
         input: &'node LatestSourceValue<LocationUpdateSource>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, Infallible> {
@@ -236,12 +244,11 @@ impl IndicatorNode<LocationGroup> for LocationUpdates {
     fn reading_changed(
         &mut self,
         input: &LatestSourceValue<LocationUpdateSource>,
-        state: &mut ChildState,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<ChildEvent<Infallible>> {
         match input.get() {
-            Some(fix) => state.indicator_mut().observed(
+            Some(fix) => self.state.indicator_mut().observed(
                 update_status_look(fix.update_status).severity,
                 config,
                 clock,

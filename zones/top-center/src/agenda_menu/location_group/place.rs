@@ -9,7 +9,7 @@ use corredo::{popovers::ControlledValue, theming::text_color};
 use iced::{Element, widget::Space};
 use situo_location_proxy::{FixOrigin, GeoCoordinates, LocationUpdate, NearestPlace};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    IndicatorNode, IndicatorState, NodeValue, Presence, SectionNode, panel_node::PanelNode,
+    ChildState, IndicatorNode, NodeValue, Presence, SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -130,6 +130,7 @@ fn map_rows(position: GeoCoordinates) -> [LabeledValue; 2] {
 }
 
 pub struct PlaceFix {
+    pub state: ChildState,
     pub sections: BTreeMap<PlaceFixSection, SectionNode<PlaceFix>>,
 }
 
@@ -141,6 +142,7 @@ pub enum PlaceFixSection {
 impl Default for PlaceFix {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: BTreeMap::from([(
                 PlaceFixSection::Place,
                 SectionNode::<PlaceFix>::listed(
@@ -181,6 +183,14 @@ impl PanelNode for PlaceFix {
 }
 
 impl IndicatorNode<LocationGroup> for PlaceFix {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, input: &LatestSourceValue<LocationUpdateSource>, _clock: Clock) -> Presence {
         NodeValue::from(input)
             .unlisted_while_missing()
@@ -190,7 +200,6 @@ impl IndicatorNode<LocationGroup> for PlaceFix {
     fn icon<'node>(
         &'node self,
         input: &'node LatestSourceValue<LocationUpdateSource>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, Infallible> {
@@ -206,7 +215,6 @@ impl IndicatorNode<LocationGroup> for PlaceFix {
     fn value<'node>(
         &'node self,
         input: &'node LatestSourceValue<LocationUpdateSource>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, Infallible> {

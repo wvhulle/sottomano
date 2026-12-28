@@ -7,7 +7,7 @@ use std::{
 use corredo::theming::text_color;
 use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardOffer, ChildEntry, ChildNodes, GroupHeadline, GroupNode, GroupState, KeyedChildEvent,
+    CardOffer, ChildNodes, GroupHeadline, GroupNode, GroupState, IndicatorNode, KeyedChildEvent,
     Liveness, NodeAction, NodeGestures, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
@@ -92,7 +92,7 @@ impl Default for MemoryBoardGroup {
 }
 
 impl Index<MemoryIndicatorKey> for MemoryBoardGroup {
-    type Output = ChildEntry<MemoryBoardGroup>;
+    type Output = dyn IndicatorNode<MemoryBoardGroup>;
 
     fn index(&self, key: MemoryIndicatorKey) -> &Self::Output {
         &self.indicators[key]
@@ -101,7 +101,7 @@ impl Index<MemoryIndicatorKey> for MemoryBoardGroup {
 
 impl PanelNode for MemoryBoardGroup {
     type ChildKey = MemoryIndicatorKey;
-    type Child = ChildEntry<MemoryBoardGroup>;
+    type Child = dyn IndicatorNode<MemoryBoardGroup>;
     type ChildMessage = MemoryIndicatorMessage;
     type ChildInput<'parent> = MemoryInput<'parent>;
     type Message = MemoryBoardMessage;
@@ -211,7 +211,7 @@ impl GroupNode for MemoryBoardGroup {
             .entries
             .iter()
             .filter(|(key, _entry)| matches!(key, MemoryIndicatorKey::MemorySlot { .. }))
-            .map(|(_key, entry)| entry.state.liveness(&self.state))
+            .map(|(key, _entry)| self.indicators.liveness(key.clone(), &self.state))
             .fold(self.state.liveness(), Liveness::min)
     }
 
@@ -228,7 +228,7 @@ impl GroupNode for MemoryBoardGroup {
                     .filter(|(key, _entry)| {
                         matches!(key, MemoryIndicatorKey::ModuleTemperature { .. })
                     })
-                    .map(|(_key, entry)| entry.state.liveness(&self.state)),
+                    .map(|(key, _entry)| self.indicators.liveness(key.clone(), &self.state)),
             )
             .find(|liveness| *liveness != Liveness::Closed);
         let module_temperatures = match temperature_readers {

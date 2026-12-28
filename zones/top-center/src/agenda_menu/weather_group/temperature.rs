@@ -8,8 +8,8 @@ use std::{
 use corredo::{popovers::ControlledValue, theming::text_color};
 use iced::{Element, alignment::Horizontal};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    ChildEvent, ChildState, IndicatorNode, IndicatorState, NodeAction, NodeValue, Presence,
-    SectionNode, panel_node::PanelNode,
+    ChildEvent, ChildState, IndicatorNode, NodeAction, NodeValue, Presence, SectionNode,
+    panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -115,6 +115,7 @@ fn weather_temperature(temperature: ThermodynamicTemperature) -> Quantity {
 }
 
 pub struct OutsideTemperature {
+    pub state: ChildState,
     pub temperature: LatestSourceValue<OutdoorTemperatureSource>,
     pub sections: BTreeMap<OutsideTemperatureSection, SectionNode<OutsideTemperature>>,
 }
@@ -128,6 +129,7 @@ pub enum OutsideTemperatureSection {
 impl Default for OutsideTemperature {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             temperature: LatestSourceValue::default(),
             sections: BTreeMap::from([
                 (
@@ -185,6 +187,14 @@ impl PanelNode for OutsideTemperature {
 }
 
 impl IndicatorNode<WeatherGroup> for OutsideTemperature {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, input: WeatherInput<'_>, _clock: Clock) -> Presence {
         presence_once_located(input, Presence::Listed)
     }
@@ -192,7 +202,6 @@ impl IndicatorNode<WeatherGroup> for OutsideTemperature {
     fn icon<'node>(
         &'node self,
         _input: WeatherInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, WeatherIndicatorMessage> {
@@ -211,7 +220,6 @@ impl IndicatorNode<WeatherGroup> for OutsideTemperature {
     fn value<'node>(
         &'node self,
         _input: WeatherInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, WeatherIndicatorMessage> {
@@ -226,7 +234,6 @@ impl IndicatorNode<WeatherGroup> for OutsideTemperature {
         &mut self,
         message: WeatherIndicatorMessage,
         _input: WeatherInput<'_>,
-        _state: &mut ChildState,
         _config: &Config,
         clock: Clock,
     ) -> NodeAction<ChildEvent<WeatherIndicatorMessage>> {

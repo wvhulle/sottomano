@@ -33,9 +33,9 @@ impl VoiceDictationGroup {
     }
 
     fn model_card_feed(&self) -> Subscription<VoiceDictationMessage> {
-        match self.indicators[VoiceDictationIndicatorKey::SpeechModel]
-            .state
-            .liveness(&self.state)
+        match self
+            .indicators
+            .liveness(VoiceDictationIndicatorKey::SpeechModel, &self.state)
         {
             Liveness::Open => match self.readings.model_repository() {
                 Some(repository) => source_subscription(HuggingFaceModelCardSource { repository })
@@ -47,9 +47,9 @@ impl VoiceDictationGroup {
     }
 
     fn runtime_feed(&self) -> Subscription<VoiceDictationMessage> {
-        match self.indicators[VoiceDictationIndicatorKey::SpeechRuntime]
-            .state
-            .liveness(&self.state)
+        match self
+            .indicators
+            .liveness(VoiceDictationIndicatorKey::SpeechRuntime, &self.state)
         {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Shown => self

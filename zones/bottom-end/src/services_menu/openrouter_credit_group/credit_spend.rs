@@ -12,8 +12,8 @@ use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::{
     indicator_alert::NodeAlert,
     node_tree::{
-        ChildEvent, ChildState, IndicatorNode, IndicatorState, NodeAction, NodeValue, Presence,
-        SectionNode, panel_node::PanelNode,
+        ChildEvent, ChildState, IndicatorNode, NodeAction, NodeValue, Presence, SectionNode,
+        panel_node::PanelNode,
     },
 };
 use sottomano_surfaces::{
@@ -86,12 +86,14 @@ pub enum CreditSpendSection {
 }
 
 pub struct CreditSpend {
+    pub state: ChildState,
     pub sections: BTreeMap<CreditSpendSection, SectionNode<CreditSpend>>,
 }
 
 impl Default for CreditSpend {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: BTreeMap::from([
                 (
                     CreditSpendSection::Today,
@@ -215,6 +217,14 @@ impl PanelNode for CreditSpend {
 }
 
 impl IndicatorNode<OpenRouterCreditGroup> for CreditSpend {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, input: OpenRouterCreditInput<'_>, _clock: Clock) -> Presence {
         NodeValue::from(input.spend).presence(|_spend| Presence::Listed)
     }
@@ -222,13 +232,13 @@ impl IndicatorNode<OpenRouterCreditGroup> for CreditSpend {
     fn icon<'node>(
         &'node self,
         input: OpenRouterCreditInput<'node>,
-        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> Element<'node, OpenRouterIndicatorMessage> {
         status_glyph(
             Phosphor::Coins(Weight::Regular).into(),
-            state
+            self.state
+                .indicator()
                 .recovery
                 .shown_look(spend_look(input.spend, clock), clock),
             config.theme.font.icon_size_px,
@@ -238,11 +248,12 @@ impl IndicatorNode<OpenRouterCreditGroup> for CreditSpend {
     fn value<'node>(
         &'node self,
         input: OpenRouterCreditInput<'node>,
-        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> ControlledValue<'node, OpenRouterIndicatorMessage> {
-        let look = state
+        let look = self
+            .state
+            .indicator()
             .recovery
             .shown_look(spend_look(input.spend, clock), clock);
         ControlledValue::Uncontrolled(NodeValue::from(input.spend).view(config, |spend| {
@@ -260,15 +271,14 @@ impl IndicatorNode<OpenRouterCreditGroup> for CreditSpend {
     fn reading_changed(
         &mut self,
         input: OpenRouterCreditInput<'_>,
-        state: &mut ChildState,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<ChildEvent<OpenRouterIndicatorMessage>> {
         let Some(reading) = input.spend.get() else {
             return NodeAction::None;
         };
-        state.raised(
-            &NodeAlert::quota_pace(spend_severity(reading, clock), reading.quotas(clock.utc())),
+        self.state.raised(
+            NodeAlert::quota_pace(spend_severity(reading, clock), reading.quotas(clock.utc())),
             self.to_string(),
             config,
             clock,

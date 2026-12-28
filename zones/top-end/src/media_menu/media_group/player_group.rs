@@ -16,8 +16,8 @@ use sottomano_panel_nodes::group_indicators::{
     gauge::Gauge,
     indicator_controls::IndicatorPinning,
     node_tree::{
-        BusLink, CardOffer, ChildEntry, ChildNodes, DrawPlacement, GestureResponse, GroupHeadline,
-        GroupState, HeadlineValue, KeyedChildEvent, Liveness, NodeGestures, NodeStateMessage,
+        BusLink, CardOffer, ChildNodes, DrawPlacement, GestureResponse, GroupHeadline, GroupState,
+        HeadlineValue, IndicatorNode, KeyedChildEvent, Liveness, NodeGestures, NodeStateMessage,
         NodeValue, Presence, PressStates,
         panel_node::PanelNode,
         press_states::{PressNode, PressOffer},
@@ -108,7 +108,7 @@ impl From<NodeStateMessage> for PlayerMessage {
 }
 
 impl Index<PlayerIndicatorKey> for PlayerGroup {
-    type Output = ChildEntry<PlayerGroup>;
+    type Output = dyn IndicatorNode<PlayerGroup>;
 
     fn index(&self, key: PlayerIndicatorKey) -> &Self::Output {
         &self.indicators[key]
@@ -117,7 +117,7 @@ impl Index<PlayerIndicatorKey> for PlayerGroup {
 
 impl PanelNode for PlayerGroup {
     type ChildKey = PlayerIndicatorKey;
-    type Child = ChildEntry<PlayerGroup>;
+    type Child = dyn IndicatorNode<PlayerGroup>;
     type ChildMessage = PlayerIndicatorMessage;
     type ChildInput<'parent> = PlayerInput<'parent>;
     type Message = PlayerMessage;
@@ -190,7 +190,8 @@ impl PlayerGroup {
         ]
         .into_iter()
         .for_each(|unpinnable| {
-            indicators[unpinnable].state.indicator_mut().pinning = IndicatorPinning::Unpinnable;
+            indicators[unpinnable].state_mut().indicator_mut().pinning =
+                IndicatorPinning::Unpinnable;
         });
         Self {
             session_bus,
@@ -344,9 +345,9 @@ impl PlayerGroup {
         let Some(media) = self.readings.media.get() else {
             return Subscription::none();
         };
-        let lyrics_live = self.indicators[PlayerIndicatorKey::Lyrics]
-            .state
-            .liveness(&self.state)
+        let lyrics_live = self
+            .indicators
+            .liveness(PlayerIndicatorKey::Lyrics, &self.state)
             != Liveness::Closed;
         let lookup_enabled =
             config.panel_menus.media.player.lyrics.lrclib_lookup == LrclibLookup::Enabled;

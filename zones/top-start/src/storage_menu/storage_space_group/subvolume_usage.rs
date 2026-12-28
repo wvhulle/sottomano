@@ -12,7 +12,7 @@ use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::{
     gauge::percent_fill,
     node_tree::{
-        IndicatorNode, IndicatorState, MissingCause, NodeStateMessage, NodeValue, Presence,
+        ChildState, IndicatorNode, MissingCause, NodeStateMessage, NodeValue, Presence,
         SectionNode, panel_node::PanelNode,
     },
 };
@@ -136,6 +136,7 @@ pub fn subvolume_usage_section(usage: &BcachefsSubvolumeUsage) -> SectionBody {
 }
 
 pub struct SubvolumeSpace {
+    pub state: ChildState,
     pub path: PathBuf,
     pub sections: BTreeMap<SubvolumeSpaceSection, SectionNode<SubvolumeSpace>>,
 }
@@ -188,6 +189,7 @@ impl SubvolumeSpace {
     #[must_use]
     pub fn new(path: PathBuf) -> Self {
         Self {
+            state: ChildState::default(),
             path,
             sections: BTreeMap::from([(
                 SubvolumeSpaceSection::Usage,
@@ -227,10 +229,17 @@ impl PanelNode for SubvolumeSpace {
 }
 
 impl IndicatorNode<FilesystemCard> for SubvolumeSpace {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn icon<'node>(
         &'node self,
         _input: FilesystemInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, NodeStateMessage> {
@@ -240,7 +249,6 @@ impl IndicatorNode<FilesystemCard> for SubvolumeSpace {
     fn value<'node>(
         &'node self,
         input: FilesystemInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, NodeStateMessage> {
@@ -261,6 +269,7 @@ impl IndicatorNode<FilesystemCard> for SubvolumeSpace {
 }
 
 pub struct SubvolumeUsageFailure {
+    pub state: ChildState,
     pub sections: BTreeMap<SubvolumeUsageFailureSection, SectionNode<SubvolumeUsageFailure>>,
 }
 
@@ -272,6 +281,7 @@ pub enum SubvolumeUsageFailureSection {
 impl Default for SubvolumeUsageFailure {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: BTreeMap::from([(
                 SubvolumeUsageFailureSection::Failure,
                 SectionNode::<SubvolumeUsageFailure>::listed(
@@ -312,6 +322,14 @@ impl PanelNode for SubvolumeUsageFailure {
 }
 
 impl IndicatorNode<FilesystemCard> for SubvolumeUsageFailure {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, input: FilesystemInput<'_>, _clock: Clock) -> Presence {
         match input.subvolume_usage.failure() {
             Some(_) => Presence::Listed,
@@ -322,7 +340,6 @@ impl IndicatorNode<FilesystemCard> for SubvolumeUsageFailure {
     fn icon<'node>(
         &'node self,
         _input: FilesystemInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, NodeStateMessage> {
@@ -332,7 +349,6 @@ impl IndicatorNode<FilesystemCard> for SubvolumeUsageFailure {
     fn value<'node>(
         &'node self,
         _input: FilesystemInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, NodeStateMessage> {

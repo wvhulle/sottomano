@@ -24,8 +24,8 @@ use super::{
 };
 use crate::group_indicators::{
     node_tree::{
-        GestureResponse, IndicatorNode, IndicatorState, NodeGestures, PowerGlyph, Presence,
-        PressNode, PressOffer, PressStates, SectionNode, panel_node::PanelNode,
+        ChildState, GestureResponse, IndicatorNode, NodeGestures, PowerGlyph, Presence, PressNode,
+        PressOffer, PressStates, SectionNode, panel_node::PanelNode,
     },
     toggle_control::{SwitchPosition, SwitchPresses},
 };
@@ -74,6 +74,7 @@ impl From<SwitchReading> for SwitchPressState {
 }
 
 pub struct SettingSwitch<Group: PanelNode<ChildMessage = SettingMessage> + 'static> {
+    pub state: ChildState,
     pub title: &'static str,
     pub glyph: fn(SwitchPosition) -> Phosphor,
     pub presence: SettingPresence<Group>,
@@ -110,6 +111,7 @@ impl<Group: PanelNode<ChildMessage = SettingMessage> + 'static> SettingSwitch<Gr
             (state, vec![press])
         };
         Self {
+            state: ChildState::default(),
             title,
             glyph,
             presence: |_input| Presence::Listed,
@@ -205,6 +207,14 @@ impl<Group: PanelNode<ChildMessage = SettingMessage> + 'static> PanelNode for Se
 impl<Group: PanelNode<ChildMessage = SettingMessage> + 'static> IndicatorNode<Group>
     for SettingSwitch<Group>
 {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, input: Group::ChildInput<'_>, _clock: Clock) -> Presence {
         (self.presence)(input)
     }
@@ -212,7 +222,6 @@ impl<Group: PanelNode<ChildMessage = SettingMessage> + 'static> IndicatorNode<Gr
     fn icon<'node>(
         &'node self,
         input: Group::ChildInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, SettingMessage> {
@@ -227,7 +236,6 @@ impl<Group: PanelNode<ChildMessage = SettingMessage> + 'static> IndicatorNode<Gr
     fn value<'node>(
         &'node self,
         input: Group::ChildInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, SettingMessage> {

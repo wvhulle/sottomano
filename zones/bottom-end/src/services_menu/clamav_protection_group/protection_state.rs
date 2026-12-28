@@ -12,8 +12,8 @@ use protection_status_proxy::{
     DaemonState, ExpiringReduction, OnAccessState, ProtectionReductions, ReductionsReading,
 };
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    ChildEvent, ChildState, IndicatorNode, IndicatorState, NodeAction, NodeValue, Presence,
-    SectionNode, panel_node::PanelNode,
+    ChildEvent, ChildState, IndicatorNode, NodeAction, NodeValue, Presence, SectionNode,
+    panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -198,12 +198,14 @@ pub enum ProtectionStateIndicatorSection {
 }
 
 pub struct ProtectionStateIndicator {
+    pub state: ChildState,
     pub sections: BTreeMap<ProtectionStateIndicatorSection, SectionNode<ProtectionStateIndicator>>,
 }
 
 impl Default for ProtectionStateIndicator {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: BTreeMap::from([
                 (
                     ProtectionStateIndicatorSection::Daemon,
@@ -276,6 +278,14 @@ impl PanelNode for ProtectionStateIndicator {
 }
 
 impl IndicatorNode<ClamavProtectionGroup> for ProtectionStateIndicator {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, input: ProtectionInput<'_>, _clock: Clock) -> Presence {
         input.readings.presence()
     }
@@ -283,13 +293,13 @@ impl IndicatorNode<ClamavProtectionGroup> for ProtectionStateIndicator {
     fn icon<'node>(
         &'node self,
         input: ProtectionInput<'node>,
-        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> Element<'node, Infallible> {
         status_glyph(
             Phosphor::ShieldCheck(Weight::Regular).into(),
-            state
+            self.state
+                .indicator()
                 .recovery
                 .shown_look(protection_look(input.readings), clock),
             config.theme.font.icon_size_px,
@@ -299,11 +309,12 @@ impl IndicatorNode<ClamavProtectionGroup> for ProtectionStateIndicator {
     fn value<'node>(
         &'node self,
         input: ProtectionInput<'node>,
-        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> ControlledValue<'node, Infallible> {
-        let look = state
+        let look = self
+            .state
+            .indicator()
             .recovery
             .shown_look(protection_look(input.readings), clock);
         ControlledValue::Uncontrolled(NodeValue::from(&input.readings.daemon).view(
@@ -322,12 +333,11 @@ impl IndicatorNode<ClamavProtectionGroup> for ProtectionStateIndicator {
     fn reading_changed(
         &mut self,
         input: ProtectionInput<'_>,
-        state: &mut ChildState,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<ChildEvent<Infallible>> {
         match input.readings.daemon.get() {
-            Some(_) => state.indicator_mut().observed(
+            Some(_) => self.state.indicator_mut().observed(
                 protection_look(input.readings).severity,
                 config,
                 clock,

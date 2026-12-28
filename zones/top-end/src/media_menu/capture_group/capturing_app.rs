@@ -9,7 +9,7 @@ use std::{
 use corredo::press_actions::{MouseGesture, PressAction};
 use iced::{Alignment, Element, widget::Row};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    GestureResponse, IndicatorNode, IndicatorState, NodeGestures, PressStates, SectionNode,
+    ChildState, GestureResponse, IndicatorNode, NodeGestures, PressStates, SectionNode,
     panel_node::PanelNode,
     press_states::{PressNode, PressOffer},
 };
@@ -103,6 +103,7 @@ fn capture_cell(app_capture: &AppCapture, clock: Clock, config: &Config) -> Labe
 }
 
 pub struct CapturingApp {
+    pub state: ChildState,
     pub app: CapturingAppKey,
     pub sections: BTreeMap<CapturingAppSection, SectionNode<CapturingApp>>,
     pub press_states: PressStates<CapturingApp, MicrophoneCapture>,
@@ -126,6 +127,7 @@ fn focus_press() -> PressNode<CapturingApp, MicrophoneCapture> {
 impl From<CapturingAppKey> for CapturingApp {
     fn from(app: CapturingAppKey) -> Self {
         Self {
+            state: ChildState::default(),
             app,
             sections: BTreeMap::from([(
                 CapturingAppSection::Captures,
@@ -205,10 +207,17 @@ impl PanelNode for CapturingApp {
 }
 
 impl IndicatorNode<CaptureGroup> for CapturingApp {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn icon<'node>(
         &'node self,
         input: CaptureReadings<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, CapturingAppMessage> {

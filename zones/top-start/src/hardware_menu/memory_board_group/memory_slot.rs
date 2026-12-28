@@ -9,7 +9,7 @@ use bytesize::ByteSize;
 use corredo::{popovers::ControlledValue, theming::text_color};
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    IndicatorNode, IndicatorState, NodeValue, Presence, SectionNode, panel_node::PanelNode,
+    ChildState, IndicatorNode, NodeValue, Presence, SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -178,6 +178,7 @@ impl SlotBoard {
 }
 
 pub struct MemorySlot {
+    pub state: ChildState,
     pub name: NodeName,
     pub bank: MatchingModuleBank,
     pub board: SlotBoard,
@@ -195,6 +196,7 @@ impl MemorySlot {
     #[must_use]
     pub fn new(name: NodeName, bank: MatchingModuleBank, board: SlotBoard) -> Self {
         Self {
+            state: ChildState::default(),
             name,
             bank,
             board,
@@ -264,10 +266,17 @@ impl PanelNode for MemorySlot {
 }
 
 impl IndicatorNode<MemoryBoardGroup> for MemorySlot {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn icon<'node>(
         &'node self,
         _input: MemoryInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, MemoryIndicatorMessage> {
@@ -278,7 +287,6 @@ impl IndicatorNode<MemoryBoardGroup> for MemorySlot {
     fn value<'node>(
         &'node self,
         input: MemoryInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, MemoryIndicatorMessage> {

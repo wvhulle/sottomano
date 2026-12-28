@@ -13,8 +13,8 @@ use sottomano_panel_nodes::{
     edge_layer_behaviour::EdgeLayerBehaviours,
     group_indicators::{
         node_tree::{
-            CardOffer, ChildEntry, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
-            HeadlineValue, KeyedChildEvent, NodeGestures, NodeStateMessage, panel_node::PanelNode,
+            CardOffer, ChildNodes, DrawPlacement, GroupHeadline, GroupState, HeadlineValue,
+            IndicatorNode, KeyedChildEvent, NodeGestures, NodeStateMessage, panel_node::PanelNode,
         },
         toggle_control::SwitchPresses,
     },
@@ -193,7 +193,7 @@ impl From<NodeStateMessage> for ScreenEdgeMessage {
 }
 
 impl Index<ScreenEdgeIndicatorKey> for ScreenEdgeGroup {
-    type Output = ChildEntry<ScreenEdgeGroup>;
+    type Output = dyn IndicatorNode<ScreenEdgeGroup>;
 
     fn index(&self, key: ScreenEdgeIndicatorKey) -> &Self::Output {
         &self.indicators[key]
@@ -202,7 +202,7 @@ impl Index<ScreenEdgeIndicatorKey> for ScreenEdgeGroup {
 
 impl PanelNode for ScreenEdgeGroup {
     type ChildKey = ScreenEdgeIndicatorKey;
-    type Child = ChildEntry<ScreenEdgeGroup>;
+    type Child = dyn IndicatorNode<ScreenEdgeGroup>;
     type ChildMessage = SettingMessage;
     type ChildInput<'parent> = ScreenEdgeInput<'parent>;
     type Message = ScreenEdgeMessage;

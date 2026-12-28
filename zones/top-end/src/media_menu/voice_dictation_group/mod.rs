@@ -22,8 +22,8 @@ use iced::Element;
 use notulist_dictation_proxy::Dictation6Proxy;
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{
-        BusLink, CardOffer, ChildEntry, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline,
-        GroupState, KeyedChildEvent, NodeAction, NodeGestures, NodeStateMessage,
+        BusLink, CardOffer, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
+        IndicatorNode, KeyedChildEvent, NodeAction, NodeGestures, NodeStateMessage,
         panel_node::PanelNode,
     },
     unit_switch::UnitSwitchMessage,
@@ -108,7 +108,7 @@ impl From<NodeStateMessage> for VoiceDictationMessage {
 }
 
 impl Index<VoiceDictationIndicatorKey> for VoiceDictationGroup {
-    type Output = ChildEntry<VoiceDictationGroup>;
+    type Output = dyn IndicatorNode<VoiceDictationGroup>;
 
     fn index(&self, key: VoiceDictationIndicatorKey) -> &Self::Output {
         &self.indicators[key]
@@ -117,7 +117,7 @@ impl Index<VoiceDictationIndicatorKey> for VoiceDictationGroup {
 
 impl PanelNode for VoiceDictationGroup {
     type ChildKey = VoiceDictationIndicatorKey;
-    type Child = ChildEntry<VoiceDictationGroup>;
+    type Child = dyn IndicatorNode<VoiceDictationGroup>;
     type ChildMessage = VoiceIndicatorMessage;
     type ChildInput<'parent> = &'parent VoiceDictationReadings;
     type Message = VoiceDictationMessage;
@@ -260,6 +260,7 @@ impl VoiceDictationGroup {
                 self.indicators.reading_changed(
                     VoiceDictationIndicatorKey::DictationPhase,
                     &self.readings,
+                    &self.state,
                     config,
                     clock,
                 )
@@ -273,6 +274,7 @@ impl VoiceDictationGroup {
                 self.indicators.reading_changed(
                     VoiceDictationIndicatorKey::SpeechModel,
                     &self.readings,
+                    &self.state,
                     config,
                     clock,
                 )

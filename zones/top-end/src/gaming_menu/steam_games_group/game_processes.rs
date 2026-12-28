@@ -8,7 +8,7 @@ use std::{
 use corredo::{popovers::ControlledValue, theming::text_color};
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    IndicatorNode, IndicatorState, Presence, SectionNode, panel_node::PanelNode,
+    ChildState, IndicatorNode, Presence, SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -27,6 +27,7 @@ use sottomano_toml_config::Config;
 
 use super::{RunningGameActivity, SteamGame, SteamGameIndicatorMessage};
 pub struct GameProcesses {
+    pub state: ChildState,
     pub sections: BTreeMap<GameProcessesSection, SectionNode<GameProcesses>>,
 }
 
@@ -38,6 +39,7 @@ pub enum GameProcessesSection {
 impl Default for GameProcesses {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: BTreeMap::from([(
                 GameProcessesSection::Tracked,
                 SectionNode {
@@ -100,10 +102,17 @@ impl PanelNode for GameProcesses {
 }
 
 impl IndicatorNode<SteamGame> for GameProcesses {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn icon<'node>(
         &'node self,
         _input: RunningGameActivity<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, SteamGameIndicatorMessage> {
@@ -113,7 +122,6 @@ impl IndicatorNode<SteamGame> for GameProcesses {
     fn value<'node>(
         &'node self,
         input: RunningGameActivity<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, SteamGameIndicatorMessage> {

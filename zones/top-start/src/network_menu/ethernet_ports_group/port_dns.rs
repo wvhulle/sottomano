@@ -8,7 +8,7 @@ use std::{
 use corredo::theming::text_color;
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    IndicatorNode, IndicatorState, Presence, SectionNode, panel_node::PanelNode,
+    ChildState, IndicatorNode, Presence, SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -28,6 +28,7 @@ use super::ethernet_port::{EthernetIndicatorMessage, EthernetPortGroup, Ethernet
 use crate::network_menu::interface_address_sections::{InterfaceDnsIndicator, dns_server_section};
 
 pub struct PortDns {
+    pub state: ChildState,
     pub sections: BTreeMap<PortDnsSection, SectionNode<PortDns>>,
 }
 
@@ -39,6 +40,7 @@ pub enum PortDnsSection {
 impl Default for PortDns {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: BTreeMap::from([(
                 PortDnsSection::Servers,
                 SectionNode::<PortDns>::listed(
@@ -87,6 +89,14 @@ impl PanelNode for PortDns {
 }
 
 impl IndicatorNode<EthernetPortGroup> for PortDns {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, input: EthernetPortInput<'_>, _clock: Clock) -> Presence {
         match input.port.link_state {
             LinkPhase::Up => Presence::Listed,
@@ -97,7 +107,6 @@ impl IndicatorNode<EthernetPortGroup> for PortDns {
     fn icon<'node>(
         &'node self,
         _input: EthernetPortInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, EthernetIndicatorMessage> {

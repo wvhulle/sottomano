@@ -10,8 +10,8 @@ use corredo::{
 };
 use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    BusLink, CardOffer, ChildEntry, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
-    HeadlineValue, KeyedChildEvent, Liveness, NodeAction, NodeGestures, NodeStateMessage,
+    BusLink, CardOffer, ChildNodes, DrawPlacement, GroupHeadline, GroupState, HeadlineValue,
+    IndicatorNode, KeyedChildEvent, Liveness, NodeAction, NodeGestures, NodeStateMessage,
     panel_node::PanelNode,
 };
 use sottomano_surfaces::{
@@ -105,7 +105,7 @@ impl From<NodeStateMessage> for CiRunsMessage {
 }
 
 impl Index<CiRunKey> for CiRunsGroup {
-    type Output = ChildEntry<CiRunsGroup>;
+    type Output = dyn IndicatorNode<CiRunsGroup>;
 
     fn index(&self, key: CiRunKey) -> &Self::Output {
         &self.indicators[key]
@@ -114,7 +114,7 @@ impl Index<CiRunKey> for CiRunsGroup {
 
 impl PanelNode for CiRunsGroup {
     type ChildKey = CiRunKey;
-    type Child = ChildEntry<CiRunsGroup>;
+    type Child = dyn IndicatorNode<CiRunsGroup>;
     type ChildMessage = CiRunMessage;
     type ChildInput<'parent> = &'parent CiRunnerReadings;
     type Message = CiRunsMessage;

@@ -8,8 +8,8 @@ use std::{
 use corredo::popovers::ControlledValue;
 use iced::{Element, Subscription, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    ChildEvent, ChildState, IndicatorNode, IndicatorState, Liveness, NodeAction, NodeValue,
-    Presence, SectionNode, panel_node::PanelNode,
+    ChildEvent, ChildState, IndicatorNode, Liveness, NodeAction, NodeValue, Presence, SectionNode,
+    panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -64,6 +64,7 @@ fn interface_mismatch_rows(mismatch: &NotulistInterfaceMismatch) -> [LabeledValu
 }
 
 pub struct InterfaceMismatch {
+    pub state: ChildState,
     pub mismatch: LatestSourceValue<NotulistInterfaceMismatchSource>,
     pub sections: BTreeMap<InterfaceMismatchSection, SectionNode<InterfaceMismatch>>,
 }
@@ -76,6 +77,7 @@ pub enum InterfaceMismatchSection {
 impl Default for InterfaceMismatch {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             mismatch: LatestSourceValue::default(),
             sections: BTreeMap::from([(
                 InterfaceMismatchSection::Versions,
@@ -117,13 +119,20 @@ impl PanelNode for InterfaceMismatch {
 }
 
 impl IndicatorNode<VoiceDictationGroup> for InterfaceMismatch {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, _input: &VoiceDictationReadings, _clock: Clock) -> Presence {
         NodeValue::from(&self.mismatch).presence(|_| Presence::Listed)
     }
     fn icon<'node>(
         &'node self,
         _input: &'node VoiceDictationReadings,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, VoiceIndicatorMessage> {
@@ -136,7 +145,6 @@ impl IndicatorNode<VoiceDictationGroup> for InterfaceMismatch {
     fn value<'node>(
         &'node self,
         _input: &'node VoiceDictationReadings,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, VoiceIndicatorMessage> {
@@ -149,7 +157,6 @@ impl IndicatorNode<VoiceDictationGroup> for InterfaceMismatch {
         &mut self,
         message: VoiceIndicatorMessage,
         _input: &VoiceDictationReadings,
-        state: &mut ChildState,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<ChildEvent<VoiceIndicatorMessage>> {
@@ -158,7 +165,8 @@ impl IndicatorNode<VoiceDictationGroup> for InterfaceMismatch {
         };
         self.mismatch.receive(delivery, clock);
         match self.mismatch.get() {
-            Some(_) => state
+            Some(_) => self
+                .state
                 .indicator_mut()
                 .observed(MISMATCH_LOOK.severity, config, clock),
             None => NodeAction::None,

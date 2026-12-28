@@ -12,8 +12,8 @@ use corredo::{
 use iced::Element;
 use sottomano_panel_nodes::{
     group_indicators::node_tree::{
-        BusLink, ChildEvent, ChildState, GestureResponse, IndicatorNode, IndicatorState,
-        NodeAction, NodeGestures, PressStates, SectionNode,
+        BusLink, ChildEvent, ChildState, GestureResponse, IndicatorNode, NodeAction, NodeGestures,
+        PressStates, SectionNode,
         panel_node::PanelNode,
         press_states::{PressNode, PressOffer},
     },
@@ -137,6 +137,7 @@ pub enum BusConnectionSection {
 }
 
 pub struct BusConnection {
+    pub state: ChildState,
     pub bus: MessageBus,
     pub sections: BTreeMap<BusConnectionSection, SectionNode<BusConnection>>,
     pub press_states: PressStates<BusConnection, ()>,
@@ -145,6 +146,7 @@ pub struct BusConnection {
 impl From<MessageBus> for BusConnection {
     fn from(bus: MessageBus) -> Self {
         Self {
+            state: ChildState::default(),
             bus,
             sections: BTreeMap::from([(
                 BusConnectionSection::Connection,
@@ -211,10 +213,17 @@ impl PanelNode for BusConnection {
 }
 
 impl IndicatorNode<MessageBusesGroup> for BusConnection {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn icon<'node>(
         &'node self,
         input: &'node MessageBusReadings,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, BusReconnectMessage> {
@@ -228,7 +237,6 @@ impl IndicatorNode<MessageBusesGroup> for BusConnection {
     fn value<'node>(
         &'node self,
         input: &'node MessageBusReadings,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, BusReconnectMessage> {
@@ -253,7 +261,6 @@ impl IndicatorNode<MessageBusesGroup> for BusConnection {
         &mut self,
         message: BusReconnectMessage,
         _input: &MessageBusReadings,
-        _state: &mut ChildState,
         _config: &Config,
         _clock: Clock,
     ) -> NodeAction<ChildEvent<BusReconnectMessage>> {

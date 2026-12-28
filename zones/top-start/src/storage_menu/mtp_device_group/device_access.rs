@@ -9,9 +9,7 @@ use corredo::popovers::ControlledValue;
 use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::{
     gauge::{Gauge, percent_fill},
-    node_tree::{
-        IndicatorNode, IndicatorState, NodeStateMessage, SectionNode, panel_node::PanelNode,
-    },
+    node_tree::{ChildState, IndicatorNode, NodeStateMessage, SectionNode, panel_node::PanelNode},
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -92,6 +90,7 @@ pub fn used_gauge<'node, Message: 'node>(
 }
 
 pub struct DeviceLock {
+    pub state: ChildState,
     pub sections: BTreeMap<DeviceLockSection, SectionNode<DeviceLock>>,
 }
 
@@ -104,6 +103,7 @@ pub enum DeviceLockSection {
 impl Default for DeviceLock {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: BTreeMap::from([
                 (
                     DeviceLockSection::Access,
@@ -149,10 +149,17 @@ impl PanelNode for DeviceLock {
 }
 
 impl IndicatorNode<PortableDeviceCard> for DeviceLock {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn icon<'node>(
         &'node self,
         _input: PortableDeviceInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, NodeStateMessage> {
@@ -167,7 +174,6 @@ impl IndicatorNode<PortableDeviceCard> for DeviceLock {
     fn value<'node>(
         &'node self,
         _input: PortableDeviceInput<'node>,
-        _state: &IndicatorState,
         _config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, NodeStateMessage> {
@@ -175,6 +181,7 @@ impl IndicatorNode<PortableDeviceCard> for DeviceLock {
     }
 }
 pub struct DeviceAccess {
+    pub state: ChildState,
     pub sections: BTreeMap<DeviceAccessSection, SectionNode<DeviceAccess>>,
 }
 
@@ -187,6 +194,7 @@ pub enum DeviceAccessSection {
 impl Default for DeviceAccess {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: BTreeMap::from([
                 (
                     DeviceAccessSection::Access,
@@ -236,10 +244,17 @@ impl PanelNode for DeviceAccess {
 }
 
 impl IndicatorNode<PortableDeviceCard> for DeviceAccess {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn icon<'node>(
         &'node self,
         _input: PortableDeviceInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, NodeStateMessage> {
@@ -254,7 +269,6 @@ impl IndicatorNode<PortableDeviceCard> for DeviceAccess {
     fn value<'node>(
         &'node self,
         _input: PortableDeviceInput<'node>,
-        _state: &IndicatorState,
         _config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, NodeStateMessage> {
@@ -263,6 +277,7 @@ impl IndicatorNode<PortableDeviceCard> for DeviceAccess {
 }
 
 pub struct StorageSpace {
+    pub state: ChildState,
     pub description: String,
     pub sections: BTreeMap<StorageSpaceSection, SectionNode<StorageSpace>>,
 }
@@ -291,6 +306,7 @@ impl StorageSpace {
     #[must_use]
     pub fn new(description: String) -> Self {
         Self {
+            state: ChildState::default(),
             description,
             sections: BTreeMap::from([
                 (
@@ -349,10 +365,17 @@ impl PanelNode for StorageSpace {
 }
 
 impl IndicatorNode<PortableDeviceCard> for StorageSpace {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn icon<'node>(
         &'node self,
         _input: PortableDeviceInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, NodeStateMessage> {
@@ -365,7 +388,6 @@ impl IndicatorNode<PortableDeviceCard> for StorageSpace {
     fn value<'node>(
         &'node self,
         input: PortableDeviceInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, NodeStateMessage> {

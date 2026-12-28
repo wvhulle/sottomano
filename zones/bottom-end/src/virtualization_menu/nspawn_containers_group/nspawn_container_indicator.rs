@@ -11,8 +11,7 @@ use corredo::{popovers::ControlledValue, press_actions::PressAction};
 use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{
-        IndicatorNode, IndicatorState, NodeGestures, PressStates, SectionNode,
-        panel_node::PanelNode,
+        ChildState, IndicatorNode, NodeGestures, PressStates, SectionNode, panel_node::PanelNode,
     },
     toggle_control::SwitchPresses,
     unit_switch::{UnitSwitchFace, activity_text, unit_switch_response},
@@ -65,6 +64,7 @@ pub enum NspawnContainerSection {
 }
 
 pub struct NspawnContainerIndicator {
+    pub state: ChildState,
     pub container: NspawnContainer,
     pub sections: BTreeMap<NspawnContainerSection, SectionNode<NspawnContainerIndicator>>,
     pub press_states: PressStates<NspawnContainerIndicator, UnitActivity>,
@@ -73,6 +73,7 @@ pub struct NspawnContainerIndicator {
 impl From<NspawnContainer> for NspawnContainerIndicator {
     fn from(container: NspawnContainer) -> Self {
         Self {
+            state: ChildState::default(),
             container,
             sections: BTreeMap::from([(
                 NspawnContainerSection::Container,
@@ -202,10 +203,17 @@ impl PanelNode for NspawnContainerIndicator {
 }
 
 impl IndicatorNode<NspawnContainersGroup> for NspawnContainerIndicator {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn icon<'node>(
         &'node self,
         input: &'node NspawnReadings,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, NspawnSwitchPressed> {
@@ -219,7 +227,6 @@ impl IndicatorNode<NspawnContainersGroup> for NspawnContainerIndicator {
     fn value<'node>(
         &'node self,
         input: &'node NspawnReadings,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, NspawnSwitchPressed> {

@@ -9,8 +9,8 @@ use std::{
 use corredo::popovers::ControlledValue;
 use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    ChildEvent, ChildState, IndicatorNode, IndicatorState, NodeAction, NodeValue, Presence,
-    SectionNode, panel_node::PanelNode,
+    ChildEvent, ChildState, IndicatorNode, NodeAction, NodeValue, Presence, SectionNode,
+    panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -87,6 +87,7 @@ fn cause_spreads(clock: &CpuClock) -> Vec<CauseSpread> {
 }
 
 pub struct CpuClockLimits {
+    pub state: ChildState,
     pub sections: BTreeMap<CpuClockLimitsSection, SectionNode<CpuClockLimits>>,
 }
 
@@ -105,6 +106,7 @@ pub enum CpuClockLimitsSection {
 impl Default for CpuClockLimits {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: BTreeMap::from([(
                 CpuClockLimitsSection::LimitCauses,
                 SectionNode::<CpuClockLimits>::listed(CpuClockSource::NAME, limit_causes_section),
@@ -166,6 +168,14 @@ impl PanelNode for CpuClockLimits {
 }
 
 impl IndicatorNode<ComputeGroup> for CpuClockLimits {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, input: ComputeInput<'_>, _clock: Clock) -> Presence {
         match input.readings.cpu_clock.get() {
             Some(cpu_clock) if cpu_clock.limited_cores() > 0 => Presence::Listed,
@@ -176,7 +186,6 @@ impl IndicatorNode<ComputeGroup> for CpuClockLimits {
     fn icon<'node>(
         &'node self,
         input: ComputeInput<'node>,
-        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> Element<'node, ComputeIndicatorMessage> {
@@ -187,7 +196,7 @@ impl IndicatorNode<ComputeGroup> for CpuClockLimits {
             },
             Some(_) | None => StatusLook::default(),
         };
-        let look = state.recovery.shown_look(look, clock);
+        let look = self.state.indicator().recovery.shown_look(look, clock);
         IconGlyph::from(Phosphor::Gauge(Weight::Regular))
             .view(config.theme.font.icon_size_px, look.glyph_color())
     }
@@ -195,7 +204,6 @@ impl IndicatorNode<ComputeGroup> for CpuClockLimits {
     fn value<'node>(
         &'node self,
         input: ComputeInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, ComputeIndicatorMessage> {
@@ -221,13 +229,12 @@ impl IndicatorNode<ComputeGroup> for CpuClockLimits {
     fn reading_changed(
         &mut self,
         input: ComputeInput<'_>,
-        state: &mut ChildState,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<ChildEvent<ComputeIndicatorMessage>> {
         match input.readings.cpu_clock.get() {
             Some(cpu_clock) => {
-                state
+                self.state
                     .indicator_mut()
                     .observed(limits_severity(cpu_clock), config, clock)
             }

@@ -13,8 +13,7 @@ use corredo::{
 };
 use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    GestureResponse, IndicatorNode, IndicatorState, NodeGestures, Presence, PressStates,
-    SectionNode,
+    ChildState, GestureResponse, IndicatorNode, NodeGestures, Presence, PressStates, SectionNode,
     panel_node::PanelNode,
     press_states::{PressNode, PressOffer},
 };
@@ -44,6 +43,7 @@ const STOPPED_LOOK: StatusLook = StatusLook {
 };
 
 pub struct StopButton {
+    pub state: ChildState,
     pub sections: BTreeMap<StopSection, SectionNode<StopButton>>,
     pub press_states: PressStates<StopButton, ()>,
 }
@@ -54,6 +54,7 @@ pub enum StopSection {}
 impl Default for StopButton {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: BTreeMap::new(),
             press_states: PressStates {
                 current: |_node, input| match stop_offer(input) {
@@ -116,6 +117,14 @@ impl PanelNode for StopButton {
 }
 
 impl IndicatorNode<PlayerGroup> for StopButton {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, input: PlayerInput<'_>, _clock: Clock) -> Presence {
         match stop_offer(input) {
             CommandOffer::Offered => Presence::Listed,
@@ -125,7 +134,6 @@ impl IndicatorNode<PlayerGroup> for StopButton {
     fn icon<'node>(
         &'node self,
         _input: PlayerInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, PlayerIndicatorMessage> {
@@ -156,6 +164,7 @@ pub enum QuitPress {
 }
 
 pub struct QuitButton {
+    pub state: ChildState,
     pub sections: BTreeMap<QuitSection, SectionNode<QuitButton>>,
     pub press_states: PressStates<QuitButton, QuitPress>,
 }
@@ -166,6 +175,7 @@ pub enum QuitSection {}
 impl Default for QuitButton {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: BTreeMap::new(),
             press_states: PressStates {
                 current: |_node, input| match quit_offer(input) {
@@ -231,6 +241,14 @@ impl PanelNode for QuitButton {
 }
 
 impl IndicatorNode<PlayerGroup> for QuitButton {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, input: PlayerInput<'_>, _clock: Clock) -> Presence {
         match quit_offer(input) {
             CommandOffer::Offered => Presence::Listed,
@@ -240,7 +258,6 @@ impl IndicatorNode<PlayerGroup> for QuitButton {
     fn icon<'node>(
         &'node self,
         _input: PlayerInput<'node>,
-        _state: &IndicatorState,
         _config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, PlayerIndicatorMessage> {
@@ -249,7 +266,6 @@ impl IndicatorNode<PlayerGroup> for QuitButton {
     fn value<'node>(
         &'node self,
         input: PlayerInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, PlayerIndicatorMessage> {

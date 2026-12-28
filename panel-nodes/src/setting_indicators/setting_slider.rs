@@ -22,8 +22,8 @@ use super::{
 };
 use crate::group_indicators::{
     node_tree::{
-        GestureResponse, IndicatorNode, IndicatorState, NodeGestures, Presence, PressNode,
-        PressOffer, PressStates, SectionNode, panel_node::PanelNode,
+        ChildState, GestureResponse, IndicatorNode, NodeGestures, Presence, PressNode, PressOffer,
+        PressStates, SectionNode, panel_node::PanelNode,
     },
     slider_control::{ControlMessage, SLIDER_READOUT_TITLE, SliderControl, SliderShownIndicator},
 };
@@ -49,6 +49,7 @@ pub type SliderSource<Group> = for<'node> fn(
 ) -> SliderReading<'node>;
 
 pub struct SettingSlider<Group: PanelNode<ChildMessage = SettingMessage> + 'static> {
+    pub state: ChildState,
     pub title: &'static str,
     pub presence: SettingPresence<Group>,
     pub reading: SliderSource<Group>,
@@ -68,6 +69,7 @@ impl<Group: PanelNode<ChildMessage = SettingMessage> + 'static> SettingSlider<Gr
             },
         };
         Self {
+            state: ChildState::default(),
             title,
             presence: |_input| Presence::Listed,
             reading,
@@ -156,6 +158,14 @@ impl<Group: PanelNode<ChildMessage = SettingMessage> + 'static> PanelNode for Se
 impl<Group: PanelNode<ChildMessage = SettingMessage> + 'static> IndicatorNode<Group>
     for SettingSlider<Group>
 {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, input: Group::ChildInput<'_>, _clock: Clock) -> Presence {
         (self.presence)(input)
     }
@@ -163,7 +173,6 @@ impl<Group: PanelNode<ChildMessage = SettingMessage> + 'static> IndicatorNode<Gr
     fn icon<'node>(
         &'node self,
         input: Group::ChildInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, SettingMessage> {
@@ -178,7 +187,6 @@ impl<Group: PanelNode<ChildMessage = SettingMessage> + 'static> IndicatorNode<Gr
     fn value<'node>(
         &'node self,
         input: Group::ChildInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, SettingMessage> {
@@ -193,7 +201,6 @@ impl<Group: PanelNode<ChildMessage = SettingMessage> + 'static> IndicatorNode<Gr
     fn pinned_view<'node>(
         &'node self,
         input: Group::ChildInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, SettingMessage> {

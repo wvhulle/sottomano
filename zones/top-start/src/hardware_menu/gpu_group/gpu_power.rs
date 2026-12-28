@@ -8,7 +8,7 @@ use std::{
 use corredo::{popovers::ControlledValue, theming::text_color};
 use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    IndicatorNode, IndicatorState, Presence, SectionNode, panel_node::PanelNode,
+    ChildState, IndicatorNode, Presence, SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -62,6 +62,7 @@ pub fn gpu_power_section(power: &GpuPowerDraw) -> SectionBody {
 }
 
 pub struct GpuPower {
+    pub state: ChildState,
     pub sections: BTreeMap<GpuPowerSection, SectionNode<GpuPower>>,
 }
 
@@ -93,6 +94,7 @@ pub enum GpuPowerSection {
 impl Default for GpuPower {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: BTreeMap::from([(
                 GpuPowerSection::PowerDraw,
                 SectionNode::<GpuPower>::listed(GpuSnapshotSource::NAME, power_draw_section),
@@ -128,6 +130,14 @@ impl PanelNode for GpuPower {
 }
 
 impl IndicatorNode<GpuCard> for GpuPower {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, input: GpuInput<'_>, _clock: Clock) -> Presence {
         match input.device.power_label() {
             Some(_) => Presence::Listed,
@@ -138,7 +148,6 @@ impl IndicatorNode<GpuCard> for GpuPower {
     fn icon<'node>(
         &'node self,
         _input: GpuInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, GpuIndicatorMessage> {
@@ -149,7 +158,6 @@ impl IndicatorNode<GpuCard> for GpuPower {
     fn value<'node>(
         &'node self,
         input: GpuInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, GpuIndicatorMessage> {

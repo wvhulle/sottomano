@@ -165,6 +165,34 @@ impl<Message: Clone> NodeAlert<Message> {
 }
 
 impl<Message> NodeAlert<Message> {
+    pub fn map<Lifted>(self, lift: impl Fn(Message) -> Lifted) -> NodeAlert<Lifted> {
+        NodeAlert {
+            status_look: self.status_look,
+            toast_source: match self.toast_source {
+                ToastSource::State {
+                    toast,
+                    action_buttons,
+                } => ToastSource::State {
+                    toast,
+                    action_buttons: action_buttons
+                        .into_iter()
+                        .map(|button| button.map_message(&lift))
+                        .collect(),
+                },
+                ToastSource::Quota(quota_windows) => ToastSource::Quota(quota_windows),
+                ToastSource::Change(change) => ToastSource::Change(change),
+                ToastSource::Ongoing(ongoing_toasts) => ToastSource::Ongoing(
+                    ongoing_toasts
+                        .into_iter()
+                        .map(|toast| toast.map_messages(&lift))
+                        .collect(),
+                ),
+            },
+            limit_lines: self.limit_lines,
+            recovery_highlight: self.recovery_highlight,
+        }
+    }
+
     #[must_use]
     pub fn new(
         status_look: impl Into<StatusLook>,

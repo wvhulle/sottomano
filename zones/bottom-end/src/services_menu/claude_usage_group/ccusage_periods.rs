@@ -12,8 +12,8 @@ use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::{
     indicator_alert::NodeAlert,
     node_tree::{
-        ChildEvent, ChildState, IndicatorNode, IndicatorState, Liveness, NodeAction, NodeValue,
-        Presence, SectionNode, panel_node::PanelNode,
+        ChildEvent, ChildState, IndicatorNode, Liveness, NodeAction, NodeValue, Presence,
+        SectionNode, panel_node::PanelNode,
     },
 };
 use sottomano_surfaces::{
@@ -84,6 +84,7 @@ pub enum CcusagePeriodsSection {
 }
 
 pub struct CcusagePeriods {
+    pub state: ChildState,
     pub periods: LatestSourceValue<ClaudeCcusagePeriodsSource>,
     pub sections: BTreeMap<CcusagePeriodsSection, SectionNode<CcusagePeriods>>,
 }
@@ -91,6 +92,7 @@ pub struct CcusagePeriods {
 impl Default for CcusagePeriods {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             periods: LatestSourceValue::default(),
             sections: BTreeMap::from([
                 (
@@ -210,6 +212,14 @@ impl PanelNode for CcusagePeriods {
 }
 
 impl IndicatorNode<ClaudeUsageGroup> for CcusagePeriods {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, _input: ClaudeUsageInput<'_>, _clock: Clock) -> Presence {
         NodeValue::from(&self.periods).presence(|_periods| Presence::Listed)
     }
@@ -217,13 +227,15 @@ impl IndicatorNode<ClaudeUsageGroup> for CcusagePeriods {
     fn icon<'node>(
         &'node self,
         _input: ClaudeUsageInput<'node>,
-        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> Element<'node, ClaudeIndicatorMessage> {
         status_glyph(
             Phosphor::CalendarDots(Weight::Regular).into(),
-            state.recovery.shown_look(self.status_look(clock), clock),
+            self.state
+                .indicator()
+                .recovery
+                .shown_look(self.status_look(clock), clock),
             config.theme.font.icon_size_px,
         )
     }
@@ -231,11 +243,14 @@ impl IndicatorNode<ClaudeUsageGroup> for CcusagePeriods {
     fn value<'node>(
         &'node self,
         _input: ClaudeUsageInput<'node>,
-        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> ControlledValue<'node, ClaudeIndicatorMessage> {
-        let look = state.recovery.shown_look(self.status_look(clock), clock);
+        let look = self
+            .state
+            .indicator()
+            .recovery
+            .shown_look(self.status_look(clock), clock);
         ControlledValue::Uncontrolled(NodeValue::from(&self.periods).view(config, |reading| {
             panel_figures(
                 &config.theme.font,
@@ -250,7 +265,6 @@ impl IndicatorNode<ClaudeUsageGroup> for CcusagePeriods {
         &mut self,
         message: ClaudeIndicatorMessage,
         input: ClaudeUsageInput<'_>,
-        state: &mut ChildState,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<ChildEvent<ClaudeIndicatorMessage>> {
@@ -261,8 +275,8 @@ impl IndicatorNode<ClaudeUsageGroup> for CcusagePeriods {
         let Some(reading) = self.periods.get() else {
             return NodeAction::None;
         };
-        state.raised(
-            &NodeAlert::quota_pace(
+        self.state.raised(
+            NodeAlert::quota_pace(
                 periods_severity(reading, clock),
                 reading.quotas(clock.utc()),
             ),

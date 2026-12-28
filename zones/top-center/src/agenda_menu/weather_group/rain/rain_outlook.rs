@@ -8,8 +8,8 @@ use std::{
 use corredo::popovers::ControlledValue;
 use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    ChildEvent, ChildState, IndicatorNode, IndicatorState, MissingCause, NodeAction, NodeValue,
-    Presence, SectionNode, panel_node::PanelNode,
+    ChildEvent, ChildState, IndicatorNode, MissingCause, NodeAction, NodeValue, Presence,
+    SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -35,6 +35,7 @@ use crate::agenda_menu::weather_group::{
 const TIMELINE_TITLE: &str = "Timeline";
 
 pub struct RainOutlook {
+    pub state: ChildState,
     pub rain: LatestSourceValue<RainSource>,
     pub precipitation_model: LatestSourceValue<PrecipitationModelSource>,
     pub sections: BTreeMap<RainOutlookSection, SectionNode<RainOutlook>>,
@@ -137,20 +138,18 @@ impl RainOutlook {
     }
 
     fn raised_alert(
-        &self,
+        &mut self,
         input: WeatherInput<'_>,
-        state: &mut ChildState,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<ChildEvent<WeatherIndicatorMessage>> {
         match self.rain_forecast(config) {
-            Some(forecast) => state.raised(
-                &forecast.alert(clock, config.calendar.locale),
-                self.to_string(),
-                config,
-                clock,
-                input.group_state,
-            ),
+            Some(forecast) => {
+                let alert = forecast.alert(clock, config.calendar.locale);
+                let title = self.to_string();
+                self.state
+                    .raised(alert, title, config, clock, input.group_state)
+            }
             None => NodeAction::None,
         }
     }
@@ -166,6 +165,7 @@ pub enum RainOutlookSection {
 impl Default for RainOutlook {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             rain: LatestSourceValue::default(),
             precipitation_model: LatestSourceValue::default(),
             sections: BTreeMap::from([
@@ -225,6 +225,14 @@ impl PanelNode for RainOutlook {
 }
 
 impl IndicatorNode<WeatherGroup> for RainOutlook {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, input: WeatherInput<'_>, _clock: Clock) -> Presence {
         presence_once_located(input, self.outlook_value().presence(|_| Presence::Listed))
     }
@@ -232,14 +240,14 @@ impl IndicatorNode<WeatherGroup> for RainOutlook {
     fn icon<'node>(
         &'node self,
         _input: WeatherInput<'node>,
-        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> Element<'node, WeatherIndicatorMessage> {
         match self.rain_forecast(config) {
             Some(forecast) => status_glyph(
                 forecast.glyph(),
-                state
+                self.state
+                    .indicator()
                     .recovery
                     .shown_look(forecast.status_look(clock), clock),
                 config.theme.font.icon_size_px,
@@ -255,7 +263,6 @@ impl IndicatorNode<WeatherGroup> for RainOutlook {
     fn value<'node>(
         &'node self,
         _input: WeatherInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> ControlledValue<'node, WeatherIndicatorMessage> {
@@ -274,7 +281,6 @@ impl IndicatorNode<WeatherGroup> for RainOutlook {
         &mut self,
         message: WeatherIndicatorMessage,
         input: WeatherInput<'_>,
-        state: &mut ChildState,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<ChildEvent<WeatherIndicatorMessage>> {
@@ -287,6 +293,6 @@ impl IndicatorNode<WeatherGroup> for RainOutlook {
                 return NodeAction::None;
             }
         }
-        self.raised_alert(input, state, config, clock)
+        self.raised_alert(input, config, clock)
     }
 }

@@ -14,8 +14,8 @@ use sottomano_panel_nodes::group_indicators::{
     indicator_alert::NodeAlert,
     indicator_drawing::{ReadoutBadge, badged},
     node_tree::{
-        ChildEvent, ChildState, IndicatorNode, IndicatorState, NodeAction, NodeValue, Presence,
-        SectionNode, panel_node::PanelNode,
+        ChildEvent, ChildState, IndicatorNode, NodeAction, NodeValue, Presence, SectionNode,
+        panel_node::PanelNode,
     },
 };
 use sottomano_surfaces::{
@@ -115,12 +115,14 @@ pub enum UnresolvedDetectionCountSection {
 }
 
 pub struct UnresolvedDetectionCount {
+    pub state: ChildState,
     pub sections: BTreeMap<UnresolvedDetectionCountSection, SectionNode<UnresolvedDetectionCount>>,
 }
 
 impl Default for UnresolvedDetectionCount {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: BTreeMap::from([
                 (
                     UnresolvedDetectionCountSection::Unresolved,
@@ -194,6 +196,14 @@ impl PanelNode for UnresolvedDetectionCount {
 }
 
 impl IndicatorNode<ClamavProtectionGroup> for UnresolvedDetectionCount {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, input: ProtectionInput<'_>, _clock: Clock) -> Presence {
         input.readings.presence()
     }
@@ -201,13 +211,13 @@ impl IndicatorNode<ClamavProtectionGroup> for UnresolvedDetectionCount {
     fn icon<'node>(
         &'node self,
         input: ProtectionInput<'node>,
-        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> Element<'node, Infallible> {
         status_glyph(
             Phosphor::Virus(Weight::Regular).into(),
-            state
+            self.state
+                .indicator()
                 .recovery
                 .shown_look(detections_look(&input.readings.detections), clock),
             config.theme.font.icon_size_px,
@@ -217,11 +227,12 @@ impl IndicatorNode<ClamavProtectionGroup> for UnresolvedDetectionCount {
     fn value<'node>(
         &'node self,
         input: ProtectionInput<'node>,
-        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> ControlledValue<'node, Infallible> {
-        let look = state
+        let look = self
+            .state
+            .indicator()
             .recovery
             .shown_look(detections_look(&input.readings.detections), clock);
         ControlledValue::Uncontrolled(NodeValue::from(&input.readings.detections).view(
@@ -237,15 +248,15 @@ impl IndicatorNode<ClamavProtectionGroup> for UnresolvedDetectionCount {
     fn pinned_view<'node>(
         &'node self,
         input: ProtectionInput<'node>,
-        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> Element<'node, Infallible> {
         badged(
             config,
-            self.icon(input, state, config, clock),
+            self.icon(input, config, clock),
             UnresolvedDetectionCount::badge(&input.readings.detections),
-            state
+            self.state
+                .indicator()
                 .recovery
                 .shown_look(detections_look(&input.readings.detections), clock),
         )
@@ -254,13 +265,12 @@ impl IndicatorNode<ClamavProtectionGroup> for UnresolvedDetectionCount {
     fn reading_changed(
         &mut self,
         input: ProtectionInput<'_>,
-        state: &mut ChildState,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<ChildEvent<Infallible>> {
         match input.readings.detections.get() {
-            Some(open_detections) => state.raised(
-                &detections_alert(open_detections),
+            Some(open_detections) => self.state.raised(
+                detections_alert(open_detections),
                 self.to_string(),
                 config,
                 clock,

@@ -14,8 +14,8 @@ use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::{
     indicator_drawing::readout_view,
     node_tree::{
-        BusLink, CardOffer, ChildEntry, ChildEvent, ChildNodes, DrawPlacement, GestureResponse,
-        GroupHeadline, GroupState, HeadlineValue, KeyedChildEvent, Liveness, NodeAction,
+        BusLink, CardOffer, ChildEvent, ChildNodes, DrawPlacement, GestureResponse, GroupHeadline,
+        GroupState, HeadlineValue, IndicatorNode, KeyedChildEvent, Liveness, NodeAction,
         NodeOpening, NodeStateMessage, Presence, PressStates,
         panel_node::PanelNode,
         press_states::{PressNode, PressOffer},
@@ -107,7 +107,7 @@ impl From<NodeStateMessage> for ColorTemperatureMessage {
 }
 
 impl Index<ColorTemperatureIndicatorKey> for ColorTemperatureGroup {
-    type Output = ChildEntry<ColorTemperatureGroup>;
+    type Output = dyn IndicatorNode<ColorTemperatureGroup>;
 
     fn index(&self, key: ColorTemperatureIndicatorKey) -> &Self::Output {
         &self.indicators[key]
@@ -116,7 +116,7 @@ impl Index<ColorTemperatureIndicatorKey> for ColorTemperatureGroup {
 
 impl PanelNode for ColorTemperatureGroup {
     type ChildKey = ColorTemperatureIndicatorKey;
-    type Child = ChildEntry<ColorTemperatureGroup>;
+    type Child = dyn IndicatorNode<ColorTemperatureGroup>;
     type ChildMessage = ColorTemperatureIndicatorMessage;
     type ChildInput<'parent> = ColorTemperatureInput<'parent>;
     type Message = ColorTemperatureMessage;

@@ -13,7 +13,7 @@ use corredo::{
 };
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    GestureResponse, IndicatorNode, IndicatorState, MissingCause, NodeGestures, PressStates,
+    ChildState, GestureResponse, IndicatorNode, MissingCause, NodeGestures, PressStates,
     SectionNode,
     panel_node::PanelNode,
     press_states::{PressNode, PressOffer},
@@ -61,6 +61,7 @@ const fn standing_label(standing: DefaultStanding) -> &'static str {
 }
 
 pub struct AudioDevice {
+    pub state: ChildState,
     pub device: AudioDeviceKey,
     pub flow: DeviceFlow,
     pub sections: BTreeMap<AudioDeviceSection, SectionNode<AudioDevice>>,
@@ -76,6 +77,7 @@ impl AudioDevice {
     #[must_use]
     pub fn new(device: AudioDeviceKey, flow: DeviceFlow) -> Self {
         Self {
+            state: ChildState::default(),
             device,
             flow,
             sections: BTreeMap::from([(
@@ -205,10 +207,17 @@ impl PanelNode for AudioDevice {
 }
 
 impl IndicatorNode<AudioGroup> for AudioDevice {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn icon<'node>(
         &'node self,
         input: AudioInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, AudioIndicatorMessage> {
@@ -217,7 +226,6 @@ impl IndicatorNode<AudioGroup> for AudioDevice {
     fn value<'node>(
         &'node self,
         input: AudioInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, AudioIndicatorMessage> {
@@ -227,7 +235,6 @@ impl IndicatorNode<AudioGroup> for AudioDevice {
     fn pinned_view<'node>(
         &'node self,
         input: AudioInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, AudioIndicatorMessage> {

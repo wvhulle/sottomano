@@ -9,8 +9,8 @@ use corredo::{popovers::ControlledValue, press_actions::PressAction};
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{
-        BusLink, ChildEvent, ChildState, GestureResponse, IndicatorNode, IndicatorState,
-        NodeAction, NodeGestures, PowerGlyph, Presence, PressStates, SectionNode,
+        BusLink, ChildEvent, ChildState, GestureResponse, IndicatorNode, NodeAction, NodeGestures,
+        PowerGlyph, Presence, PressStates, SectionNode,
         panel_node::PanelNode,
         press_states::{PressOffer, SwitchPressTexts},
     },
@@ -50,6 +50,7 @@ fn connection_section(modem: &Mobile) -> SectionBody {
 }
 
 pub struct ModemConnection {
+    pub state: ChildState,
     pub sections: BTreeMap<ModemConnectionSection, SectionNode<ModemConnection>>,
     pub press_states: PressStates<ModemConnection, SwitchPosition>,
 }
@@ -62,6 +63,7 @@ pub enum ModemConnectionSection {
 impl Default for ModemConnection {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: BTreeMap::from([(
                 ModemConnectionSection::Status,
                 SectionNode::<ModemConnection> {
@@ -117,6 +119,14 @@ impl PanelNode for ModemConnection {
 }
 
 impl IndicatorNode<MobileModemGroup> for ModemConnection {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, input: MobileModemInput<'_>, _clock: Clock) -> Presence {
         match input.modem.radio_power() {
             RadioPower::On => Presence::Listed,
@@ -127,7 +137,6 @@ impl IndicatorNode<MobileModemGroup> for ModemConnection {
     fn icon<'node>(
         &'node self,
         input: MobileModemInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, ModemIndicatorMessage> {
@@ -146,7 +155,6 @@ impl IndicatorNode<MobileModemGroup> for ModemConnection {
     fn value<'node>(
         &'node self,
         input: MobileModemInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, ModemIndicatorMessage> {
@@ -163,7 +171,6 @@ impl IndicatorNode<MobileModemGroup> for ModemConnection {
         &mut self,
         message: ModemIndicatorMessage,
         input: MobileModemInput<'_>,
-        _state: &mut ChildState,
         _config: &Config,
         _clock: Clock,
     ) -> NodeAction<ChildEvent<ModemIndicatorMessage>> {

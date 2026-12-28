@@ -9,8 +9,8 @@ use std::{
 use corredo::{popovers::ControlledValue, theming::text_color};
 use iced::{Element, Subscription, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    ChildEvent, ChildState, IndicatorNode, IndicatorState, Liveness, NodeAction, NodeValue,
-    Presence, SectionNode, panel_node::PanelNode,
+    ChildEvent, ChildState, IndicatorNode, Liveness, NodeAction, NodeValue, Presence, SectionNode,
+    panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -164,6 +164,7 @@ pub enum BestModelsSection {
 }
 
 pub struct BestModels {
+    pub state: ChildState,
     pub rankings: LatestSourceValue<OpenRouterModelRankingsSource>,
     pub sections: BTreeMap<BestModelsSection, SectionNode<BestModels>>,
 }
@@ -171,6 +172,7 @@ pub struct BestModels {
 impl From<&StoredSecret> for BestModels {
     fn from(stored_secret: &StoredSecret) -> Self {
         Self {
+            state: ChildState::default(),
             rankings: LatestSourceValue::keyed_by_secret(stored_secret),
             sections: BTreeMap::from([
                 (
@@ -243,6 +245,14 @@ impl PanelNode for BestModels {
 }
 
 impl IndicatorNode<OpenRouterCreditGroup> for BestModels {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, _input: OpenRouterCreditInput<'_>, _clock: Clock) -> Presence {
         NodeValue::from(&self.rankings).presence(best_models_panel_visibility)
     }
@@ -250,7 +260,6 @@ impl IndicatorNode<OpenRouterCreditGroup> for BestModels {
     fn icon<'node>(
         &'node self,
         _input: OpenRouterCreditInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, OpenRouterIndicatorMessage> {
@@ -261,7 +270,6 @@ impl IndicatorNode<OpenRouterCreditGroup> for BestModels {
     fn value<'node>(
         &'node self,
         _input: OpenRouterCreditInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, OpenRouterIndicatorMessage> {
@@ -277,7 +285,6 @@ impl IndicatorNode<OpenRouterCreditGroup> for BestModels {
         &mut self,
         message: OpenRouterIndicatorMessage,
         _input: OpenRouterCreditInput<'_>,
-        _state: &mut ChildState,
         _config: &Config,
         clock: Clock,
     ) -> NodeAction<ChildEvent<OpenRouterIndicatorMessage>> {

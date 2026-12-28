@@ -14,7 +14,7 @@ use iced::Element;
 use sottomano_panel_nodes::group_indicators::{
     gauge::Gauge,
     node_tree::{
-        GestureResponse, IndicatorNode, IndicatorState, NodeGestures, Presence, PressStates,
+        ChildState, GestureResponse, IndicatorNode, NodeGestures, Presence, PressStates,
         SectionNode,
         panel_node::PanelNode,
         press_states::{PressNode, PressOffer},
@@ -39,6 +39,7 @@ use super::{
 };
 
 pub struct CollectionGame {
+    pub state: ChildState,
     pub app: SteamAppKey,
     pub sections: BTreeMap<CollectionGameSection, SectionNode<CollectionGame>>,
     pub press_states: PressStates<CollectionGame, ()>,
@@ -52,6 +53,7 @@ pub enum CollectionGameSection {
 impl From<SteamAppKey> for CollectionGame {
     fn from(app: SteamAppKey) -> Self {
         Self {
+            state: ChildState::default(),
             app,
             sections: BTreeMap::from([(
                 CollectionGameSection::Installed,
@@ -154,6 +156,14 @@ impl PanelNode for CollectionGame {
 }
 
 impl IndicatorNode<HandPickedCollection> for CollectionGame {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, input: CollectionInput<'_>, _clock: Clock) -> Presence {
         match installed_entry(input.library, self.app.app_id) {
             Some(_) => Presence::Listed,
@@ -163,7 +173,6 @@ impl IndicatorNode<HandPickedCollection> for CollectionGame {
     fn icon<'node>(
         &'node self,
         input: CollectionInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, OpenGamePage> {
@@ -175,7 +184,6 @@ impl IndicatorNode<HandPickedCollection> for CollectionGame {
     fn value<'node>(
         &'node self,
         input: CollectionInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, OpenGamePage> {
@@ -197,11 +205,10 @@ impl IndicatorNode<HandPickedCollection> for CollectionGame {
     fn pinned_view<'node>(
         &'node self,
         input: CollectionInput<'node>,
-        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> Element<'node, OpenGamePage> {
-        self.icon(input, state, config, clock)
+        self.icon(input, config, clock)
     }
 
     fn gestures<'node>(

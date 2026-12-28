@@ -8,7 +8,7 @@ use std::{
 use corredo::popovers::{MenuItem, MenuRowLayout};
 use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardOffer, ChildEntry, ChildNodes, DrawPlacement, GroupHeadline, GroupState, HeadlineValue,
+    CardOffer, ChildNodes, DrawPlacement, GroupHeadline, GroupState, HeadlineValue, IndicatorNode,
     KeyedChildEvent, Liveness, NodeAction, NodeGestures, NodeStateMessage, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
@@ -96,7 +96,7 @@ impl From<NodeStateMessage> for DockerEnginesMessage {
 }
 
 impl Index<GuestName> for DockerEnginesGroup {
-    type Output = ChildEntry<DockerEnginesGroup>;
+    type Output = dyn IndicatorNode<DockerEnginesGroup>;
 
     fn index(&self, key: GuestName) -> &Self::Output {
         &self.indicators[key]
@@ -105,7 +105,7 @@ impl Index<GuestName> for DockerEnginesGroup {
 
 impl PanelNode for DockerEnginesGroup {
     type ChildKey = GuestName;
-    type Child = ChildEntry<DockerEnginesGroup>;
+    type Child = dyn IndicatorNode<DockerEnginesGroup>;
     type ChildMessage = GuestPowerMessage;
     type ChildInput<'parent> = ();
     type Message = DockerEnginesMessage;

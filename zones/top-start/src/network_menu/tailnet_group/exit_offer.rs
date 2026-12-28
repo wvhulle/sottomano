@@ -9,8 +9,8 @@ use corredo::{popovers::ControlledValue, press_actions::PressAction};
 use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{
-        GestureResponse, IndicatorNode, IndicatorState, NodeGestures, NodeValue, PowerGlyph,
-        Presence, PressStates, SectionNode,
+        ChildState, GestureResponse, IndicatorNode, NodeGestures, NodeValue, PowerGlyph, Presence,
+        PressStates, SectionNode,
         panel_node::PanelNode,
         press_states::{PressOffer, SwitchPressTexts},
     },
@@ -92,6 +92,7 @@ fn offer_position(control: ExitOfferControl) -> PressOffer<SwitchPosition> {
 }
 
 pub struct ExitOffer {
+    pub state: ChildState,
     pub sections: BTreeMap<ExitOfferSection, SectionNode<ExitOffer>>,
     pub press_states: PressStates<ExitOffer, SwitchPosition>,
 }
@@ -104,6 +105,7 @@ pub enum ExitOfferSection {
 impl Default for ExitOffer {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: BTreeMap::from([(
                 ExitOfferSection::Offer,
                 SectionNode::<ExitOffer>::listed(
@@ -163,6 +165,14 @@ impl PanelNode for ExitOffer {
 }
 
 impl IndicatorNode<TailnetGroup> for ExitOffer {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, input: TailnetInput<'_>, _clock: Clock) -> Presence {
         running_presence(input.tailscale)
     }
@@ -170,7 +180,6 @@ impl IndicatorNode<TailnetGroup> for ExitOffer {
     fn icon<'node>(
         &'node self,
         input: TailnetInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, TailnetIndicatorMessage> {
@@ -184,7 +193,6 @@ impl IndicatorNode<TailnetGroup> for ExitOffer {
     fn value<'node>(
         &'node self,
         input: TailnetInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, TailnetIndicatorMessage> {

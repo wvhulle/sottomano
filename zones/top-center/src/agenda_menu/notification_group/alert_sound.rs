@@ -9,7 +9,7 @@ use corredo::{popovers::ControlledValue, press_actions::PressAction};
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{
-        GestureResponse, IndicatorNode, IndicatorState, NodeGestures, PowerGlyph, PressStates,
+        ChildState, GestureResponse, IndicatorNode, NodeGestures, PowerGlyph, PressStates,
         SectionNode,
         panel_node::PanelNode,
         press_states::{PressOffer, SwitchPressTexts},
@@ -27,6 +27,7 @@ use sottomano_toml_config::Config;
 use super::{NotificationGroup, NotificationIndicatorMessage, NotificationInput};
 
 pub struct AlertSoundSwitch {
+    pub state: ChildState,
     pub sections: BTreeMap<AlertSoundSwitchSection, SectionNode<AlertSoundSwitch>>,
     pub press_states: PressStates<AlertSoundSwitch, SwitchPosition>,
 }
@@ -37,6 +38,7 @@ pub enum AlertSoundSwitchSection {}
 impl Default for AlertSoundSwitch {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: BTreeMap::from([]),
             press_states: PressStates::<AlertSoundSwitch, SwitchPosition>::switched(
                 |_node, input| PressOffer::Offered(SwitchPosition::from(input.alert_sound)),
@@ -80,10 +82,17 @@ impl PanelNode for AlertSoundSwitch {
 }
 
 impl IndicatorNode<NotificationGroup> for AlertSoundSwitch {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn icon<'node>(
         &'node self,
         input: NotificationInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, NotificationIndicatorMessage> {
@@ -101,7 +110,6 @@ impl IndicatorNode<NotificationGroup> for AlertSoundSwitch {
     fn value<'node>(
         &'node self,
         input: NotificationInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, NotificationIndicatorMessage> {

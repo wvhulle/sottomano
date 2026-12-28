@@ -12,7 +12,7 @@ use maud::Markup;
 use sottomano_panel_nodes::group_indicators::{
     indicator_alert::{NodeAlert, ToastSource},
     node_tree::{
-        ChildEvent, ChildState, IndicatorNode, IndicatorState, NodeAction, Presence, SectionNode,
+        ChildEvent, ChildState, IndicatorNode, NodeAction, Presence, SectionNode,
         panel_node::PanelNode,
     },
 };
@@ -210,9 +210,7 @@ impl FocusSession<'_> {
             content: SectionContent::Table(dictionary_table(session_rows)),
         })
     }
-}
 
-impl FocusSession<'_> {
     #[must_use]
     pub fn alert(
         &self,
@@ -246,6 +244,7 @@ impl SessionFocusState {
 }
 
 pub struct FocusSessionRun {
+    pub state: ChildState,
     pub sections: BTreeMap<FocusSessionRunSection, SectionNode<FocusSessionRun>>,
 }
 
@@ -258,6 +257,7 @@ pub enum FocusSessionRunSection {
 impl Default for FocusSessionRun {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: BTreeMap::from([
                 (
                     FocusSessionRunSection::CurrentSession,
@@ -332,6 +332,14 @@ impl PanelNode for FocusSessionRun {
 }
 
 impl IndicatorNode<SessionFocusGroup> for FocusSessionRun {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, _input: SessionFocusInput<'_>, _clock: Clock) -> Presence {
         Presence::Unlisted
     }
@@ -339,7 +347,6 @@ impl IndicatorNode<SessionFocusGroup> for FocusSessionRun {
     fn icon<'node>(
         &'node self,
         input: SessionFocusInput<'node>,
-        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> Element<'node, FocusIndicatorMessage> {
@@ -349,7 +356,7 @@ impl IndicatorNode<SessionFocusGroup> for FocusSessionRun {
         };
         status_glyph(
             Phosphor::UserFocus(Weight::Regular).into(),
-            state.recovery.shown_look(look, clock),
+            self.state.indicator().recovery.shown_look(look, clock),
             config.theme.font.icon_size_px,
         )
     }
@@ -357,7 +364,6 @@ impl IndicatorNode<SessionFocusGroup> for FocusSessionRun {
     fn value<'node>(
         &'node self,
         input: SessionFocusInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, FocusIndicatorMessage> {
@@ -380,12 +386,11 @@ impl IndicatorNode<SessionFocusGroup> for FocusSessionRun {
     fn reading_changed(
         &mut self,
         input: SessionFocusInput<'_>,
-        state: &mut ChildState,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<ChildEvent<FocusIndicatorMessage>> {
-        state.raised(
-            &input.focus_session.alert(clock, config.calendar.locale),
+        self.state.raised(
+            input.focus_session.alert(clock, config.calendar.locale),
             self.to_string(),
             config,
             clock,

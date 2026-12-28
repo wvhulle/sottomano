@@ -11,8 +11,8 @@ use sottomano_panel_nodes::group_indicators::{
     gauge::Gauge,
     indicator_alert::NodeAlert,
     node_tree::{
-        ChildEvent, ChildState, IndicatorNode, IndicatorState, Liveness, NodeAction, NodeValue,
-        Presence, SectionNode, panel_node::PanelNode,
+        ChildEvent, ChildState, IndicatorNode, Liveness, NodeAction, NodeValue, Presence,
+        SectionNode, panel_node::PanelNode,
     },
 };
 use sottomano_surfaces::{
@@ -102,6 +102,7 @@ pub enum CopilotMeteredSection {
 }
 
 pub struct CopilotMeteredQuota {
+    pub state: ChildState,
     pub metered: LatestSourceValue<CopilotMeteredSource>,
     pub sections: BTreeMap<CopilotMeteredSection, SectionNode<CopilotMeteredQuota>>,
 }
@@ -109,6 +110,7 @@ pub struct CopilotMeteredQuota {
 impl From<&StoredSecret> for CopilotMeteredQuota {
     fn from(stored_secret: &StoredSecret) -> Self {
         Self {
+            state: ChildState::default(),
             metered: LatestSourceValue::keyed_by_secret(stored_secret),
             sections: BTreeMap::from([(
                 CopilotMeteredSection::Quota,
@@ -159,6 +161,14 @@ impl PanelNode for CopilotMeteredQuota {
 }
 
 impl IndicatorNode<CopilotUsageGroup> for CopilotMeteredQuota {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, _input: CopilotUsageInput<'_>, _clock: Clock) -> Presence {
         NodeValue::from(&self.metered).presence(|_metered| Presence::Listed)
     }
@@ -166,13 +176,13 @@ impl IndicatorNode<CopilotUsageGroup> for CopilotMeteredQuota {
     fn icon<'node>(
         &'node self,
         _input: CopilotUsageInput<'node>,
-        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> Element<'node, CopilotIndicatorMessage> {
         status_glyph(
             Phosphor::Gauge(Weight::Regular).into(),
-            state
+            self.state
+                .indicator()
                 .recovery
                 .shown_look(self.status_look(config, clock), clock),
             config.theme.font.icon_size_px,
@@ -182,11 +192,12 @@ impl IndicatorNode<CopilotUsageGroup> for CopilotMeteredQuota {
     fn value<'node>(
         &'node self,
         _input: CopilotUsageInput<'node>,
-        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> ControlledValue<'node, CopilotIndicatorMessage> {
-        let look = state
+        let look = self
+            .state
+            .indicator()
             .recovery
             .shown_look(self.status_look(config, clock), clock);
         ControlledValue::Uncontrolled(NodeValue::from(&self.metered).view(config, |metered| {
@@ -204,7 +215,6 @@ impl IndicatorNode<CopilotUsageGroup> for CopilotMeteredQuota {
         &mut self,
         message: CopilotIndicatorMessage,
         input: CopilotUsageInput<'_>,
-        state: &mut ChildState,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<ChildEvent<CopilotIndicatorMessage>> {
@@ -215,8 +225,8 @@ impl IndicatorNode<CopilotUsageGroup> for CopilotMeteredQuota {
         let Some(reading) = self.metered.get() else {
             return NodeAction::None;
         };
-        state.raised(
-            &NodeAlert::quota_pace(
+        self.state.raised(
+            NodeAlert::quota_pace(
                 metered_severity(reading, config.panel_menus.services.budget_used, clock),
                 reading.quotas(clock.utc()),
             ),

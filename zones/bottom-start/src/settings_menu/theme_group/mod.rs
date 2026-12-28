@@ -12,9 +12,9 @@ use sottomano_panel_nodes::{
     group_indicators::{
         indicator_controls::IndicatorPinning,
         node_tree::{
-            CardOffer, ChildEntry, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline,
-            GroupState, HeadlineValue, KeyedChildEvent, NodeAction, NodeGestures, NodeStateMessage,
-            panel_node::PanelNode,
+            CardOffer, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
+            HeadlineValue, IndicatorNode, KeyedChildEvent, NodeAction, NodeGestures,
+            NodeStateMessage, panel_node::PanelNode,
         },
     },
     menu_update::ShellRequest,
@@ -74,10 +74,9 @@ impl Default for ThemeGroup {
             .fold(ChildNodes::default(), |indicators, theme| {
                 indicators.quiet(&state, theme, ShellThemeIndicator::from(theme))
             });
-        indicators
-            .entries
-            .values_mut()
-            .for_each(|entry| entry.state.indicator_mut().pinning = IndicatorPinning::Unpinnable);
+        indicators.entries.values_mut().for_each(|entry| {
+            entry.state_mut().indicator_mut().pinning = IndicatorPinning::Unpinnable;
+        });
         Self {
             selected: ShellTheme::default(),
             indicators,
@@ -99,7 +98,7 @@ impl From<NodeStateMessage> for ThemeGroupMessage {
 }
 
 impl Index<ShellTheme> for ThemeGroup {
-    type Output = ChildEntry<ThemeGroup>;
+    type Output = dyn IndicatorNode<ThemeGroup>;
 
     fn index(&self, key: ShellTheme) -> &Self::Output {
         &self.indicators[key]
@@ -108,7 +107,7 @@ impl Index<ShellTheme> for ThemeGroup {
 
 impl PanelNode for ThemeGroup {
     type ChildKey = ShellTheme;
-    type Child = ChildEntry<ThemeGroup>;
+    type Child = dyn IndicatorNode<ThemeGroup>;
     type ChildMessage = ThemePressed;
     type ChildInput<'parent> = ShellThemeInput;
     type Message = ThemeGroupMessage;

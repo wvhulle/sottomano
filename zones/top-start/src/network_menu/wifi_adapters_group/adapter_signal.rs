@@ -9,7 +9,7 @@ use corredo::popovers::ControlledValue;
 use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::{
     gauge::{Gauge, percent_fill},
-    node_tree::{IndicatorNode, IndicatorState, Presence, SectionNode, panel_node::PanelNode},
+    node_tree::{ChildState, IndicatorNode, Presence, SectionNode, panel_node::PanelNode},
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -123,6 +123,7 @@ fn signal_status_look(input: WifiAdapterInput<'_>) -> StatusLook {
 }
 
 pub struct AdapterSignal {
+    pub state: ChildState,
     pub sections: BTreeMap<AdapterSignalSection, SectionNode<AdapterSignal>>,
 }
 
@@ -136,6 +137,7 @@ pub enum AdapterSignalSection {
 impl Default for AdapterSignal {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: BTreeMap::from([
                 (
                     AdapterSignalSection::Link,
@@ -200,10 +202,17 @@ impl PanelNode for AdapterSignal {
 }
 
 impl IndicatorNode<WifiAdapterGroup> for AdapterSignal {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn icon<'node>(
         &'node self,
         input: WifiAdapterInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, WifiIndicatorMessage> {
@@ -217,7 +226,6 @@ impl IndicatorNode<WifiAdapterGroup> for AdapterSignal {
     fn value<'node>(
         &'node self,
         input: WifiAdapterInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, WifiIndicatorMessage> {

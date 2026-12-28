@@ -9,7 +9,7 @@ use corredo::{popovers::ControlledValue, theming::text_color};
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::{
     gauge::Gauge,
-    node_tree::{IndicatorNode, IndicatorState, SectionNode, panel_node::PanelNode},
+    node_tree::{ChildState, IndicatorNode, SectionNode, panel_node::PanelNode},
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -44,6 +44,7 @@ pub fn gpu_load_section(snapshot: &GpuSnapshot) -> SectionBody {
 }
 
 pub struct GpuLoad {
+    pub state: ChildState,
     pub sections: BTreeMap<GpuLoadSection, SectionNode<GpuLoad>>,
 }
 
@@ -56,6 +57,7 @@ pub enum GpuLoadSection {
 impl Default for GpuLoad {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: BTreeMap::from([
                 (
                     GpuLoadSection::Load,
@@ -106,10 +108,17 @@ impl PanelNode for GpuLoad {
 }
 
 impl IndicatorNode<GpuCard> for GpuLoad {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn icon<'node>(
         &'node self,
         input: GpuInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, GpuIndicatorMessage> {
@@ -128,7 +137,6 @@ impl IndicatorNode<GpuCard> for GpuLoad {
     fn value<'node>(
         &'node self,
         input: GpuInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, GpuIndicatorMessage> {

@@ -10,7 +10,7 @@ use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::{
     gauge::percent_fill,
     node_tree::{
-        ChildEvent, ChildState, IndicatorNode, IndicatorState, NodeAction, NodeValue, SectionNode,
+        ChildEvent, ChildState, IndicatorNode, NodeAction, NodeValue, SectionNode,
         panel_node::PanelNode,
     },
 };
@@ -109,6 +109,7 @@ pub fn member_devices(
 }
 
 pub struct BcachefsMember {
+    pub state: ChildState,
     pub partition: String,
     pub sections: BTreeMap<BcachefsMemberSection, SectionNode<BcachefsMember>>,
 }
@@ -122,6 +123,7 @@ impl BcachefsMember {
     #[must_use]
     pub fn new(partition: String) -> Self {
         Self {
+            state: ChildState::default(),
             partition,
             sections: BTreeMap::from([(
                 BcachefsMemberSection::Member,
@@ -195,10 +197,17 @@ impl PanelNode for BcachefsMember {
 }
 
 impl IndicatorNode<DiskDriveCard> for BcachefsMember {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn icon<'node>(
         &'node self,
         input: DriveInput<'node>,
-        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> Element<'node, DriveIndicatorMessage> {
@@ -206,7 +215,7 @@ impl IndicatorNode<DiskDriveCard> for BcachefsMember {
             severity: self.severity(input),
             ..StatusLook::default()
         };
-        let look = state.recovery.shown_look(look, clock);
+        let look = self.state.indicator().recovery.shown_look(look, clock);
         IconGlyph::from(Phosphor::HardDrives(Weight::Regular))
             .view(config.theme.font.icon_size_px, look.glyph_color())
     }
@@ -214,7 +223,6 @@ impl IndicatorNode<DiskDriveCard> for BcachefsMember {
     fn value<'node>(
         &'node self,
         input: DriveInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, DriveIndicatorMessage> {
@@ -236,12 +244,10 @@ impl IndicatorNode<DiskDriveCard> for BcachefsMember {
     fn reading_changed(
         &mut self,
         input: DriveInput<'_>,
-        state: &mut ChildState,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<ChildEvent<DriveIndicatorMessage>> {
-        state
-            .indicator_mut()
-            .observed(self.severity(input), config, clock)
+        let severity = self.severity(input);
+        self.state.indicator_mut().observed(severity, config, clock)
     }
 }

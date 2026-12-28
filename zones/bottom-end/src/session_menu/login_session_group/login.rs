@@ -8,8 +8,8 @@ use std::{
 use corredo::{popovers::ControlledValue, theming::text_color};
 use iced::{Element, Subscription, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    ChildEvent, ChildState, IndicatorNode, IndicatorState, Liveness, NodeAction, NodeValue,
-    Presence, SectionNode, panel_node::PanelNode,
+    ChildEvent, ChildState, IndicatorNode, Liveness, NodeAction, NodeValue, Presence, SectionNode,
+    panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -135,6 +135,7 @@ pub enum LoginIndicatorSection {
 }
 
 pub struct LoginIndicator {
+    pub state: ChildState,
     pub session: LatestSourceValue<SessionInfoSource>,
     pub sections: BTreeMap<LoginIndicatorSection, SectionNode<LoginIndicator>>,
 }
@@ -142,6 +143,7 @@ pub struct LoginIndicator {
 impl Default for LoginIndicator {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             session: LatestSourceValue::default(),
             sections: BTreeMap::from([
                 (
@@ -214,6 +216,14 @@ impl PanelNode for LoginIndicator {
 }
 
 impl IndicatorNode<LoginSessionGroup> for LoginIndicator {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, input: LoginSessionInput<'_>, _clock: Clock) -> Presence {
         input.identity_presence()
     }
@@ -221,7 +231,6 @@ impl IndicatorNode<LoginSessionGroup> for LoginIndicator {
     fn icon<'node>(
         &'node self,
         _input: LoginSessionInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, LoginSessionReading> {
@@ -232,7 +241,6 @@ impl IndicatorNode<LoginSessionGroup> for LoginIndicator {
     fn value<'node>(
         &'node self,
         input: LoginSessionInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, LoginSessionReading> {
@@ -249,7 +257,6 @@ impl IndicatorNode<LoginSessionGroup> for LoginIndicator {
         &mut self,
         message: LoginSessionReading,
         _input: LoginSessionInput<'_>,
-        _state: &mut ChildState,
         _config: &Config,
         clock: Clock,
     ) -> NodeAction<ChildEvent<LoginSessionReading>> {

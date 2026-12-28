@@ -11,7 +11,7 @@ use std::{
 use corredo::{changing_text::KaraokeColors, popovers::ControlledValue};
 use iced::{Element, alignment::Horizontal};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    IndicatorNode, IndicatorState, Presence, SectionNode, panel_node::PanelNode,
+    ChildState, IndicatorNode, Presence, SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -151,6 +151,7 @@ fn played_lyrics_section(
 }
 
 pub struct TrackLyricLine {
+    pub state: ChildState,
     pub sections: BTreeMap<TrackLyricSection, SectionNode<TrackLyricLine>>,
 }
 
@@ -162,6 +163,7 @@ pub enum TrackLyricSection {
 impl Default for TrackLyricLine {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: BTreeMap::from([(
                 TrackLyricSection::Lyrics,
                 SectionNode::<TrackLyricLine> {
@@ -226,6 +228,14 @@ impl PanelNode for TrackLyricLine {
 }
 
 impl IndicatorNode<PlayerGroup> for TrackLyricLine {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, input: PlayerInput<'_>, _clock: Clock) -> Presence {
         match &input.readings.lyrics {
             TrackLyricsLookup::Queried { lyrics, .. }
@@ -239,7 +249,6 @@ impl IndicatorNode<PlayerGroup> for TrackLyricLine {
     fn icon<'node>(
         &'node self,
         input: PlayerInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, PlayerIndicatorMessage> {
@@ -268,7 +277,6 @@ impl IndicatorNode<PlayerGroup> for TrackLyricLine {
     fn value<'node>(
         &'node self,
         input: PlayerInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> ControlledValue<'node, PlayerIndicatorMessage> {

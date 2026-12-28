@@ -9,7 +9,7 @@ use corredo::{
 };
 use iced::{Element, Subscription, Task};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    BusLink, CardOffer, ChildEntry, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
+    BusLink, CardOffer, ChildNodes, DrawPlacement, GroupHeadline, GroupState, IndicatorNode,
     KeyedChildEvent, NodeAction, NodeGestures, NodeStateMessage, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
@@ -98,7 +98,7 @@ impl From<NodeStateMessage> for ReachabilityMessage {
 }
 
 impl Index<ReachabilityIndicatorKey> for ReachabilityGroup {
-    type Output = ChildEntry<ReachabilityGroup>;
+    type Output = dyn IndicatorNode<ReachabilityGroup>;
 
     fn index(&self, key: ReachabilityIndicatorKey) -> &Self::Output {
         &self.indicators[key]
@@ -107,7 +107,7 @@ impl Index<ReachabilityIndicatorKey> for ReachabilityGroup {
 
 impl PanelNode for ReachabilityGroup {
     type ChildKey = ReachabilityIndicatorKey;
-    type Child = ChildEntry<ReachabilityGroup>;
+    type Child = dyn IndicatorNode<ReachabilityGroup>;
     type ChildMessage = ReachabilityIndicatorMessage;
     type ChildInput<'parent> = ReachabilityInput<'parent>;
     type Message = ReachabilityMessage;

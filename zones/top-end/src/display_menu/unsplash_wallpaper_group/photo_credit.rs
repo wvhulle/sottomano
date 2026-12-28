@@ -8,7 +8,7 @@ use std::{
 use corredo::{popovers::ControlledValue, theming::text_color};
 use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    IndicatorNode, IndicatorState, NodeValue, Presence, SectionNode, panel_node::PanelNode,
+    ChildState, IndicatorNode, NodeValue, Presence, SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -82,6 +82,7 @@ impl From<&Wallpaper> for Photo {
 }
 
 pub struct WallpaperPhoto {
+    pub state: ChildState,
     pub sections: BTreeMap<PhotoSection, SectionNode<WallpaperPhoto>>,
 }
 
@@ -93,6 +94,7 @@ pub enum PhotoSection {
 impl Default for WallpaperPhoto {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: BTreeMap::from([(
                 PhotoSection::Photo,
                 SectionNode::<WallpaperPhoto>::listed(
@@ -135,6 +137,14 @@ impl PanelNode for WallpaperPhoto {
 }
 
 impl IndicatorNode<UnsplashWallpaperGroup> for WallpaperPhoto {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, input: WallpaperInput<'_>, _clock: Clock) -> Presence {
         NodeValue::from(input.lookup)
             .unlisted_while_missing()
@@ -144,7 +154,6 @@ impl IndicatorNode<UnsplashWallpaperGroup> for WallpaperPhoto {
     fn icon<'node>(
         &'node self,
         _input: WallpaperInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, Infallible> {
@@ -154,7 +163,6 @@ impl IndicatorNode<UnsplashWallpaperGroup> for WallpaperPhoto {
     fn value<'node>(
         &'node self,
         input: WallpaperInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, Infallible> {

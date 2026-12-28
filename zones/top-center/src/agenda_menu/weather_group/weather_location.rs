@@ -8,7 +8,7 @@ use std::{
 use corredo::{popovers::ControlledValue, theming::text_color};
 use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    IndicatorNode, IndicatorState, NodeValue, Presence, SectionNode, panel_node::PanelNode,
+    ChildState, IndicatorNode, NodeValue, Presence, SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -28,6 +28,7 @@ use sottomano_toml_config::Config;
 use crate::agenda_menu::weather_group::{WeatherGroup, WeatherIndicatorMessage, WeatherInput};
 
 pub struct WeatherLocation {
+    pub state: ChildState,
     pub sections: BTreeMap<WeatherLocationSection, SectionNode<WeatherLocation>>,
 }
 
@@ -39,6 +40,7 @@ pub enum WeatherLocationSection {
 impl Default for WeatherLocation {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: BTreeMap::from([(
                 WeatherLocationSection::Position,
                 SectionNode::<WeatherLocation>::listed(
@@ -90,6 +92,14 @@ impl PanelNode for WeatherLocation {
 }
 
 impl IndicatorNode<WeatherGroup> for WeatherLocation {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, input: WeatherInput<'_>, _clock: Clock) -> Presence {
         NodeValue::from(input.location).presence(|_| Presence::Unlisted)
     }
@@ -97,7 +107,6 @@ impl IndicatorNode<WeatherGroup> for WeatherLocation {
     fn icon<'node>(
         &'node self,
         _input: WeatherInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, WeatherIndicatorMessage> {
@@ -108,7 +117,6 @@ impl IndicatorNode<WeatherGroup> for WeatherLocation {
     fn value<'node>(
         &'node self,
         input: WeatherInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, WeatherIndicatorMessage> {

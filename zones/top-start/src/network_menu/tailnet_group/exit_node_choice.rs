@@ -9,7 +9,7 @@ use corredo::{popovers::ControlledValue, press_actions::PressAction};
 use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{
-        GestureResponse, IndicatorNode, IndicatorState, NodeGestures, NodeValue, PowerGlyph,
+        ChildState, GestureResponse, IndicatorNode, NodeGestures, NodeValue, PowerGlyph,
         PressStates, SectionNode,
         panel_node::PanelNode,
         press_states::{PressOffer, SwitchPressTexts},
@@ -47,6 +47,7 @@ use crate::network_menu::tailnet_group::TailscaleExitNodes;
 const OFFERING_BLOCKS_USE_TEXT: &str = "stop offering this machine as an exit node first";
 
 pub struct ExitNodeChoice {
+    pub state: ChildState,
     pub option: ExitNodeOption,
     pub sections: BTreeMap<ExitNodeChoiceSection, SectionNode<ExitNodeChoice>>,
     pub press_states: PressStates<ExitNodeChoice, SwitchPosition>,
@@ -113,6 +114,7 @@ pub enum ExitNodeChoiceSection {
 impl From<ExitNodeOption> for ExitNodeChoice {
     fn from(option: ExitNodeOption) -> Self {
         Self {
+            state: ChildState::default(),
             option,
             sections: BTreeMap::from([(
                 ExitNodeChoiceSection::Status,
@@ -176,10 +178,17 @@ impl PanelNode for ExitNodeChoice {
 }
 
 impl IndicatorNode<TailnetGroup> for ExitNodeChoice {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn icon<'node>(
         &'node self,
         _input: TailnetInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, TailnetIndicatorMessage> {
@@ -193,7 +202,6 @@ impl IndicatorNode<TailnetGroup> for ExitNodeChoice {
     fn value<'node>(
         &'node self,
         input: TailnetInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, TailnetIndicatorMessage> {

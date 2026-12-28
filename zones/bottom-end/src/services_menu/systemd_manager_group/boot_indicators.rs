@@ -14,8 +14,8 @@ use iced::{
 use sottomano_panel_nodes::group_indicators::{
     indicator_drawing::{ReadoutBadge, badged},
     node_tree::{
-        ChildEvent, ChildState, IndicatorNode, IndicatorState, NodeAction, NodeValue, Presence,
-        SectionNode, panel_node::PanelNode,
+        ChildEvent, ChildState, IndicatorNode, NodeAction, NodeValue, Presence, SectionNode,
+        panel_node::PanelNode,
     },
 };
 use sottomano_surfaces::{
@@ -85,12 +85,14 @@ pub enum BootDurationSection {
 }
 
 pub struct BootDuration {
+    pub state: ChildState,
     pub sections: BTreeMap<BootDurationSection, SectionNode<BootDuration>>,
 }
 
 impl Default for BootDuration {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: BTreeMap::from([
                 (
                     BootDurationSection::Timeline,
@@ -142,6 +144,14 @@ impl PanelNode for BootDuration {
 }
 
 impl IndicatorNode<SystemdManagerGroup> for BootDuration {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, input: SystemdInput<'_>, _clock: Clock) -> Presence {
         NodeValue::from(input.boot).presence(|_timeline| Presence::Listed)
     }
@@ -149,13 +159,13 @@ impl IndicatorNode<SystemdManagerGroup> for BootDuration {
     fn icon<'node>(
         &'node self,
         input: SystemdInput<'node>,
-        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> Element<'node, SystemdIndicatorMessage> {
         status_glyph(
             BOOT_TIMELINE_GLYPH.into(),
-            state
+            self.state
+                .indicator()
                 .recovery
                 .shown_look(boot_duration_look(input.boot), clock),
             config.theme.font.icon_size_px,
@@ -165,12 +175,13 @@ impl IndicatorNode<SystemdManagerGroup> for BootDuration {
     fn value<'node>(
         &'node self,
         input: SystemdInput<'node>,
-        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> ControlledValue<'node, SystemdIndicatorMessage> {
         let locale = config.calendar.locale;
-        let look = state
+        let look = self
+            .state
+            .indicator()
             .recovery
             .shown_look(boot_duration_look(input.boot), clock);
         ControlledValue::Uncontrolled(NodeValue::from(input.boot).view(config, |timeline| {
@@ -194,13 +205,12 @@ impl IndicatorNode<SystemdManagerGroup> for BootDuration {
     fn reading_changed(
         &mut self,
         input: SystemdInput<'_>,
-        state: &mut ChildState,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<ChildEvent<SystemdIndicatorMessage>> {
         match input.boot.get() {
             Some(timeline) => {
-                state
+                self.state
                     .indicator_mut()
                     .observed(boot_duration_severity(timeline), config, clock)
             }
@@ -216,12 +226,14 @@ pub enum StartupUnitsSection {
 }
 
 pub struct StartupUnits {
+    pub state: ChildState,
     pub sections: BTreeMap<StartupUnitsSection, SectionNode<StartupUnits>>,
 }
 
 impl Default for StartupUnits {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: BTreeMap::from([
                 (
                     StartupUnitsSection::SystemUnits,
@@ -281,6 +293,14 @@ impl PanelNode for StartupUnits {
 }
 
 impl IndicatorNode<SystemdManagerGroup> for StartupUnits {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, input: SystemdInput<'_>, _clock: Clock) -> Presence {
         NodeValue::from(input.boot)
             .unlisted_while_missing()
@@ -290,13 +310,13 @@ impl IndicatorNode<SystemdManagerGroup> for StartupUnits {
     fn icon<'node>(
         &'node self,
         input: SystemdInput<'node>,
-        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> Element<'node, SystemdIndicatorMessage> {
         status_glyph(
             Phosphor::Stack(Weight::Regular).into(),
-            state
+            self.state
+                .indicator()
                 .recovery
                 .shown_look(startup_units_look(input.boot), clock),
             config.theme.font.icon_size_px,
@@ -306,7 +326,6 @@ impl IndicatorNode<SystemdManagerGroup> for StartupUnits {
     fn value<'node>(
         &'node self,
         input: SystemdInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, SystemdIndicatorMessage> {
@@ -320,18 +339,19 @@ impl IndicatorNode<SystemdManagerGroup> for StartupUnits {
     fn pinned_view<'node>(
         &'node self,
         input: SystemdInput<'node>,
-        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> Element<'node, SystemdIndicatorMessage> {
-        let look = state
+        let look = self
+            .state
+            .indicator()
             .recovery
             .shown_look(startup_units_look(input.boot), clock);
         badged(
             config,
             row![
-                self.icon(input, state, config, clock),
-                self.value(input, state, config, clock)
+                self.icon(input, config, clock),
+                self.value(input, config, clock)
                     .joined(config.theme.spacing.item_gap)
             ]
             .spacing(config.theme.spacing.item_gap)
@@ -345,13 +365,12 @@ impl IndicatorNode<SystemdManagerGroup> for StartupUnits {
     fn reading_changed(
         &mut self,
         input: SystemdInput<'_>,
-        state: &mut ChildState,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<ChildEvent<SystemdIndicatorMessage>> {
         match input.boot.get() {
             Some(timeline) => {
-                state
+                self.state
                     .indicator_mut()
                     .observed(startup_units_severity(timeline), config, clock)
             }

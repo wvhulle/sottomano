@@ -14,7 +14,7 @@ use corredo::{
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{
-        GestureResponse, IndicatorNode, IndicatorState, NodeGestures, Presence, PressStates,
+        ChildState, GestureResponse, IndicatorNode, NodeGestures, Presence, PressStates,
         SectionNode,
         panel_node::PanelNode,
         press_states::{PressNode, PressOffer},
@@ -90,6 +90,7 @@ impl IndexMut<ColorMode> for OffsetSliders {
 }
 
 pub struct OffsetSlider {
+    pub state: ChildState,
     pub edge: ColorMode,
     pub sections: BTreeMap<OffsetSection, SectionNode<OffsetSlider>>,
     pub press_states: PressStates<OffsetSlider, ()>,
@@ -103,6 +104,7 @@ pub enum OffsetSection {
 impl From<ColorMode> for OffsetSlider {
     fn from(edge: ColorMode) -> Self {
         Self {
+            state: ChildState::default(),
             edge,
             sections: BTreeMap::from([(
                 OffsetSection::Readout,
@@ -167,6 +169,14 @@ impl PanelNode for OffsetSlider {
 }
 
 impl IndicatorNode<DarkModeGroup> for OffsetSlider {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, input: DarkModeInput<'_>, _clock: Clock) -> Presence {
         input.readings.schedule_presence()
     }
@@ -174,7 +184,6 @@ impl IndicatorNode<DarkModeGroup> for OffsetSlider {
     fn icon<'node>(
         &'node self,
         input: DarkModeInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, DarkModeIndicatorMessage> {
@@ -189,7 +198,6 @@ impl IndicatorNode<DarkModeGroup> for OffsetSlider {
     fn value<'node>(
         &'node self,
         input: DarkModeInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, DarkModeIndicatorMessage> {
@@ -203,7 +211,6 @@ impl IndicatorNode<DarkModeGroup> for OffsetSlider {
     fn pinned_view<'node>(
         &'node self,
         input: DarkModeInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, DarkModeIndicatorMessage> {

@@ -10,7 +10,7 @@ use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::{
     gauge::Gauge,
     node_tree::{
-        ChildEvent, ChildState, IndicatorNode, IndicatorState, Liveness, NodeAction, SectionNode,
+        ChildEvent, ChildState, IndicatorNode, Liveness, NodeAction, SectionNode,
         panel_node::PanelNode,
     },
 };
@@ -113,6 +113,7 @@ impl From<&GpuMemory> for GpuMemoryKind {
 }
 
 pub struct GpuMemoryUse {
+    pub state: ChildState,
     pub memory_kind: GpuMemoryKind,
     pub processes: LatestSourceValue<GpuProcessesSource>,
     pub sections: BTreeMap<GpuMemoryUseSection, SectionNode<GpuMemoryUse>>,
@@ -127,6 +128,7 @@ pub enum GpuMemoryUseSection {
 impl Default for GpuMemoryUse {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             memory_kind: GpuMemoryKind::default(),
             processes: LatestSourceValue::default(),
             sections: BTreeMap::from([
@@ -185,10 +187,17 @@ impl PanelNode for GpuMemoryUse {
 }
 
 impl IndicatorNode<GpuCard> for GpuMemoryUse {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn icon<'node>(
         &'node self,
         _input: GpuInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, GpuIndicatorMessage> {
@@ -199,7 +208,6 @@ impl IndicatorNode<GpuCard> for GpuMemoryUse {
     fn value<'node>(
         &'node self,
         input: GpuInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, GpuIndicatorMessage> {
@@ -228,7 +236,6 @@ impl IndicatorNode<GpuCard> for GpuMemoryUse {
         &mut self,
         message: GpuIndicatorMessage,
         _input: GpuInput<'_>,
-        _state: &mut ChildState,
         _config: &Config,
         clock: Clock,
     ) -> NodeAction<ChildEvent<GpuIndicatorMessage>> {
@@ -241,7 +248,6 @@ impl IndicatorNode<GpuCard> for GpuMemoryUse {
     fn reading_changed(
         &mut self,
         input: GpuInput<'_>,
-        _state: &mut ChildState,
         _config: &Config,
         _clock: Clock,
     ) -> NodeAction<ChildEvent<GpuIndicatorMessage>> {

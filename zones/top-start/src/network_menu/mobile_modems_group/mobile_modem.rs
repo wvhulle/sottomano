@@ -9,7 +9,7 @@ use corredo::{
 };
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    BusLink, CardOffer, ChildEntry, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
+    BusLink, CardOffer, ChildNodes, DrawPlacement, GroupHeadline, GroupState, IndicatorNode,
     KeyedChildEvent, NodeAction, NodeGestures, NodeStateMessage, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
@@ -79,7 +79,7 @@ impl From<NodeStateMessage> for MobileModemMessage {
 }
 
 impl Index<MobileModemIndicatorKey> for MobileModemGroup {
-    type Output = ChildEntry<MobileModemGroup>;
+    type Output = dyn IndicatorNode<MobileModemGroup>;
 
     fn index(&self, key: MobileModemIndicatorKey) -> &Self::Output {
         &self.indicators[key]
@@ -88,7 +88,7 @@ impl Index<MobileModemIndicatorKey> for MobileModemGroup {
 
 impl PanelNode for MobileModemGroup {
     type ChildKey = MobileModemIndicatorKey;
-    type Child = ChildEntry<MobileModemGroup>;
+    type Child = dyn IndicatorNode<MobileModemGroup>;
     type ChildMessage = ModemIndicatorMessage;
     type ChildInput<'parent> = MobileModemInput<'parent>;
     type Message = MobileModemMessage;

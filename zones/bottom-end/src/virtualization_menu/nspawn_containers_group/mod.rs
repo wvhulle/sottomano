@@ -10,8 +10,8 @@ use corredo::{
 };
 use iced::{Element, Subscription, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    BusLink, CardOffer, ChildEntry, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline,
-    GroupState, HeadlineValue, KeyedChildEvent, Liveness, NodeAction, NodeGestures,
+    BusLink, CardOffer, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
+    HeadlineValue, IndicatorNode, KeyedChildEvent, Liveness, NodeAction, NodeGestures,
     NodeStateMessage, NodeValue, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
@@ -87,7 +87,7 @@ impl From<NodeStateMessage> for NspawnContainersMessage {
 }
 
 impl Index<GuestName> for NspawnContainersGroup {
-    type Output = ChildEntry<NspawnContainersGroup>;
+    type Output = dyn IndicatorNode<NspawnContainersGroup>;
 
     fn index(&self, key: GuestName) -> &Self::Output {
         &self.indicators[key]
@@ -96,7 +96,7 @@ impl Index<GuestName> for NspawnContainersGroup {
 
 impl PanelNode for NspawnContainersGroup {
     type ChildKey = GuestName;
-    type Child = ChildEntry<NspawnContainersGroup>;
+    type Child = dyn IndicatorNode<NspawnContainersGroup>;
     type ChildMessage = NspawnSwitchPressed;
     type ChildInput<'parent> = &'parent NspawnReadings;
     type Message = NspawnContainersMessage;
@@ -230,7 +230,7 @@ impl NspawnContainersGroup {
         let switches = self
             .readings
             .switches
-            .subscription(|guest_name| self[guest_name.clone()].state.liveness(&self.state))
+            .subscription(|guest_name| self.indicators.liveness(guest_name.clone(), &self.state))
             .map(NspawnContainersMessage::Switch);
         let readout = match self.indicators.widest_liveness(&self.state) {
             Liveness::Closed => Subscription::none(),

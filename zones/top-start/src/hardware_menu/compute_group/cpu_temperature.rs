@@ -13,8 +13,8 @@ use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::{
     indicator_alert::NodeAlert,
     node_tree::{
-        ChildEvent, ChildState, IndicatorNode, IndicatorState, Liveness, NodeAction, NodeValue,
-        SectionNode, panel_node::PanelNode,
+        ChildEvent, ChildState, IndicatorNode, Liveness, NodeAction, NodeValue, SectionNode,
+        panel_node::PanelNode,
     },
 };
 use sottomano_surfaces::{
@@ -61,6 +61,7 @@ const CPU_TEMPERATURE_GLYPH: Phosphor = Phosphor::ThermometerSimple(Weight::Regu
 const SUSTAINED_CRITICAL: Duration = Duration::from_secs(30);
 
 pub struct CpuTemperature {
+    pub state: ChildState,
     pub core_temperatures: LatestSourceValue<CpuCoreTemperaturesSource>,
     pub sections: BTreeMap<CpuTemperatureSection, SectionNode<CpuTemperature>>,
 }
@@ -132,6 +133,7 @@ pub enum CpuTemperatureSection {
 impl Default for CpuTemperature {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             core_temperatures: LatestSourceValue::default(),
             sections: BTreeMap::from([
                 (
@@ -263,10 +265,17 @@ impl PanelNode for CpuTemperature {
 }
 
 impl IndicatorNode<ComputeGroup> for CpuTemperature {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn icon<'node>(
         &'node self,
         input: ComputeInput<'node>,
-        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> Element<'node, ComputeIndicatorMessage> {
@@ -277,7 +286,7 @@ impl IndicatorNode<ComputeGroup> for CpuTemperature {
             },
             None => StatusLook::default(),
         };
-        let look = state.recovery.shown_look(look, clock);
+        let look = self.state.indicator().recovery.shown_look(look, clock);
         IconGlyph::from(CPU_TEMPERATURE_GLYPH)
             .view(config.theme.font.icon_size_px, look.glyph_color())
     }
@@ -285,7 +294,6 @@ impl IndicatorNode<ComputeGroup> for CpuTemperature {
     fn value<'node>(
         &'node self,
         input: ComputeInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, ComputeIndicatorMessage> {
@@ -301,7 +309,6 @@ impl IndicatorNode<ComputeGroup> for CpuTemperature {
         &mut self,
         message: ComputeIndicatorMessage,
         _input: ComputeInput<'_>,
-        _state: &mut ChildState,
         _config: &Config,
         clock: Clock,
     ) -> NodeAction<ChildEvent<ComputeIndicatorMessage>> {
@@ -314,13 +321,12 @@ impl IndicatorNode<ComputeGroup> for CpuTemperature {
     fn reading_changed(
         &mut self,
         input: ComputeInput<'_>,
-        state: &mut ChildState,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<ChildEvent<ComputeIndicatorMessage>> {
         match input.readings.temperature.get() {
-            Some(temperature) => state.raised(
-                &temperature_alert(temperature, config, clock),
+            Some(temperature) => self.state.raised(
+                temperature_alert(temperature, config, clock),
                 self.to_string(),
                 config,
                 clock,

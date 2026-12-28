@@ -14,8 +14,8 @@ use iced::Element;
 use sottomano_panel_nodes::group_indicators::{
     indicator_alert::{NodeAlert, ToastSource},
     node_tree::{
-        ChildEvent, ChildState, GestureResponse, IndicatorNode, IndicatorState, NodeAction,
-        NodeGestures, Presence, PressStates, SectionNode,
+        ChildEvent, ChildState, GestureResponse, IndicatorNode, NodeAction, NodeGestures, Presence,
+        PressStates, SectionNode,
         panel_node::PanelNode,
         press_states::{PressNode, PressOffer},
     },
@@ -87,6 +87,7 @@ pub fn known_backlight_section(serial: &str, input: MonitorInput<'_>) -> Section
 }
 
 pub struct BacklightSlider {
+    pub state: ChildState,
     pub serial: String,
     pub sections: BTreeMap<BacklightSection, SectionNode<BacklightSlider>>,
     pub press_states: PressStates<BacklightSlider, ()>,
@@ -102,6 +103,7 @@ impl BacklightSlider {
     #[must_use]
     pub fn new(serial: String) -> Self {
         Self {
+            state: ChildState::default(),
             serial,
             sections: BTreeMap::from([
                 (
@@ -206,10 +208,17 @@ impl PanelNode for BacklightSlider {
 }
 
 impl IndicatorNode<MonitorGroup> for BacklightSlider {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn icon<'node>(
         &'node self,
         input: MonitorInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, MonitorIndicatorMessage> {
@@ -224,7 +233,6 @@ impl IndicatorNode<MonitorGroup> for BacklightSlider {
     fn value<'node>(
         &'node self,
         input: MonitorInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, MonitorIndicatorMessage> {
@@ -238,7 +246,6 @@ impl IndicatorNode<MonitorGroup> for BacklightSlider {
     fn pinned_view<'node>(
         &'node self,
         input: MonitorInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, MonitorIndicatorMessage> {
@@ -269,13 +276,12 @@ impl IndicatorNode<MonitorGroup> for BacklightSlider {
     fn reading_changed(
         &mut self,
         input: MonitorInput<'_>,
-        state: &mut ChildState,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<ChildEvent<MonitorIndicatorMessage>> {
         let slider = &input.readings.sliders[&self.serial];
-        state.raised(
-            &NodeAlert::new(
+        self.state.raised(
+            NodeAlert::new(
                 slider.shown_status_look(config),
                 ToastSource::Change(slider.change_notice(config)),
             )

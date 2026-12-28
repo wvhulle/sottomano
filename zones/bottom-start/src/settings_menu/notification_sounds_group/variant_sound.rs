@@ -12,8 +12,8 @@ use corredo::{
 };
 use iced::{Alignment, Color, Element, Theme, widget::row};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    GestureResponse, IndicatorNode, IndicatorState, NodeGestures, PressNode, PressOffer,
-    PressStates, SectionNode, panel_node::PanelNode,
+    ChildState, GestureResponse, IndicatorNode, NodeGestures, PressNode, PressOffer, PressStates,
+    SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -109,6 +109,7 @@ pub enum VariantSoundSection {
 }
 
 pub struct VariantSound {
+    pub state: ChildState,
     pub variant: SoundVariant,
     pub sections: BTreeMap<VariantSoundSection, SectionNode<VariantSound>>,
     pub press_states: PressStates<VariantSound, ()>,
@@ -151,6 +152,7 @@ fn configured_sound_body(
 impl From<SoundVariant> for VariantSound {
     fn from(variant: SoundVariant) -> Self {
         Self {
+            state: ChildState::default(),
             variant,
             sections: BTreeMap::from([(
                 VariantSoundSection::ConfiguredSound,
@@ -220,10 +222,17 @@ impl PanelNode for VariantSound {
 }
 
 impl IndicatorNode<NotificationSoundsGroup> for VariantSound {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn icon<'node>(
         &'node self,
         palette: &'node ToastSoundPalette,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, SoundChoice> {
@@ -241,7 +250,6 @@ impl IndicatorNode<NotificationSoundsGroup> for VariantSound {
     fn value<'node>(
         &'node self,
         palette: &'node ToastSoundPalette,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, SoundChoice> {

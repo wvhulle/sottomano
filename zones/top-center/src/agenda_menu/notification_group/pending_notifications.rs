@@ -9,7 +9,7 @@ use corredo::popovers::ControlledValue;
 use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::{
     indicator_drawing::{ReadoutBadge, badged},
-    node_tree::{IndicatorNode, IndicatorState, Presence, SectionNode, panel_node::PanelNode},
+    node_tree::{ChildState, IndicatorNode, Presence, SectionNode, panel_node::PanelNode},
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -52,6 +52,7 @@ fn held_notifications_body(
 }
 
 pub struct PendingNotifications {
+    pub state: ChildState,
     pub sections: BTreeMap<PendingNotificationsSection, SectionNode<PendingNotifications>>,
 }
 
@@ -63,6 +64,7 @@ pub enum PendingNotificationsSection {
 impl Default for PendingNotifications {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: BTreeMap::from([(
                 PendingNotificationsSection::Counts,
                 SectionNode::<PendingNotifications> {
@@ -113,10 +115,17 @@ impl PanelNode for PendingNotifications {
 }
 
 impl IndicatorNode<NotificationGroup> for PendingNotifications {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn icon<'node>(
         &'node self,
         input: NotificationInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, NotificationIndicatorMessage> {
@@ -138,7 +147,6 @@ impl IndicatorNode<NotificationGroup> for PendingNotifications {
     fn value<'node>(
         &'node self,
         input: NotificationInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, NotificationIndicatorMessage> {
@@ -151,13 +159,12 @@ impl IndicatorNode<NotificationGroup> for PendingNotifications {
     fn pinned_view<'node>(
         &'node self,
         input: NotificationInput<'node>,
-        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> Element<'node, NotificationIndicatorMessage> {
         badged(
             config,
-            self.icon(input, state, config, clock),
+            self.icon(input, config, clock),
             match input.status.live + input.status.held {
                 0 => ReadoutBadge::Unbadged,
                 count => ReadoutBadge::Counted(count),

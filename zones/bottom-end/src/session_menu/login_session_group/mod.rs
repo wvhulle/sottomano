@@ -9,8 +9,8 @@ use corredo::{
 };
 use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    BusLink, CardOffer, ChildEntry, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
-    HeadlineValue, KeyedChildEvent, Liveness, NodeAction, NodeGestures, NodeStateMessage, Presence,
+    BusLink, CardOffer, ChildNodes, DrawPlacement, GroupHeadline, GroupState, HeadlineValue,
+    IndicatorNode, KeyedChildEvent, Liveness, NodeAction, NodeGestures, NodeStateMessage, Presence,
     panel_node::PanelNode,
 };
 use sottomano_surfaces::{
@@ -158,7 +158,7 @@ impl From<NodeStateMessage> for LoginSessionMessage {
 }
 
 impl Index<LoginSessionIndicatorKey> for LoginSessionGroup {
-    type Output = ChildEntry<LoginSessionGroup>;
+    type Output = dyn IndicatorNode<LoginSessionGroup>;
 
     fn index(&self, key: LoginSessionIndicatorKey) -> &Self::Output {
         &self.indicators[key]
@@ -167,7 +167,7 @@ impl Index<LoginSessionIndicatorKey> for LoginSessionGroup {
 
 impl PanelNode for LoginSessionGroup {
     type ChildKey = LoginSessionIndicatorKey;
-    type Child = ChildEntry<LoginSessionGroup>;
+    type Child = dyn IndicatorNode<LoginSessionGroup>;
     type ChildMessage = LoginSessionReading;
     type ChildInput<'parent> = LoginSessionInput<'parent>;
     type Message = LoginSessionMessage;

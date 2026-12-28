@@ -12,9 +12,8 @@ use sottomano_surfaces::{
 use sottomano_toml_config::Config;
 
 use super::{
-    CardOffer, ChildEvent, DrawPlacement, GroupState, KeyedChildEvent, NodeGestures,
-    NodeStateMessage, PanelItem, PinState, Presence,
-    child_nodes::{ChildEntry, ChildNodes},
+    CardOffer, ChildEvent, DrawPlacement, GroupState, IndicatorNode, KeyedChildEvent, NodeGestures,
+    NodeStateMessage, PanelItem, PinState, Presence, ToastingState, child_nodes::ChildNodes,
     panel_node::PanelNode,
 };
 
@@ -28,6 +27,59 @@ pub struct GroupHeadline<'node, Message> {
 pub enum HeadlineValue<'node, Message> {
     Absent,
     Shown(Element<'node, Message>),
+}
+
+impl<'node, Message: From<NodeStateMessage> + Clone + Send + 'static>
+    GroupHeadline<'node, Message>
+{
+    pub fn view<'states>(
+        self,
+        group_state: &GroupState,
+        toasting_states: impl Iterator<Item = &'states ToastingState>,
+        pinned_indicators: impl Iterator<Item = Element<'node, Message>>,
+        config: &Config,
+        placement: DrawPlacement,
+    ) -> Element<'node, Message> {
+        let Self {
+            title,
+            icon,
+            value,
+            gestures,
+        } = self;
+        match placement {
+            DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => {
+                let content = MenuRowContent::new(title)
+                    .glyph(icon)
+                    .toggles(group_state.toggles(config, toasting_states));
+                let row = MenuRow::new(match value {
+                    HeadlineValue::Absent => content,
+                    HeadlineValue::Shown(value) => content.value(value),
+                });
+                let row = if gestures.gestures.is_empty() {
+                    row
+                } else {
+                    gestures.menu_row(row)
+                };
+                row.view(layout, menu_metrics(config))
+            }
+            DrawPlacement::PanelItem => Row::with_children(
+                (group_state.pin == PinState::Pinned)
+                    .then(|| {
+                        PanelItem::new(headline_handle(icon, value, config))
+                            .pressed_by(gestures)
+                            .group_view(group_state, config)
+                    })
+                    .into_iter()
+                    .chain(pinned_indicators),
+            )
+            .align_y(Alignment::Center)
+            .into(),
+            DrawPlacement::Handle(_) if gestures.gestures.is_empty() => {
+                headline_handle(icon, value, config)
+            }
+            DrawPlacement::Handle(_) => gestures.panel_item(headline_handle(icon, value, config)),
+        }
+    }
 }
 
 fn child_event<ChildMessage: 'static>(
@@ -45,7 +97,7 @@ fn child_event<ChildMessage: 'static>(
     }
 }
 
-impl<Group> ChildEntry<Group>
+impl<Group> dyn IndicatorNode<Group>
 where
     Group: PanelNode + 'static,
     Group::ChildKey: Hash + Display + Send + Sync + 'static,
@@ -55,7 +107,7 @@ where
         + From<NodeStateMessage>
         + From<KeyedChildEvent<Group::ChildKey, Group::ChildMessage>>,
 {
-    fn menu_item<'node>(
+    pub(super) fn menu_item<'node>(
         &'node self,
         key: Group::ChildKey,
         input: Group::ChildInput<'node>,
@@ -64,26 +116,22 @@ where
         clock: Clock,
         layout: MenuRowLayout,
     ) -> MenuItem<'node, Group::Message> {
-        let indicator = self.state.indicator();
+        let indicator = self.state().indicator();
+        let indicator_key = group_state.indicator_key(&key);
         let row = MenuRow::new(
-            MenuRowContent::new(self.node.to_string())
-                .glyph(
-                    self.node
-                        .icon(input, indicator, config, clock)
-                        .map(ChildEvent::Node),
-                )
-                .controlled_value(child_event(
-                    self.node.value(input, indicator, config, clock),
-                ))
-                .toggles(self.state.toggles(config, group_state)),
+            MenuRowContent::new(self.to_string())
+                .glyph(self.icon(input, config, clock).map(ChildEvent::Node))
+                .controlled_value(child_event(self.value(input, config, clock)))
+                .toggles(self.state().toggles(&indicator_key, config, group_state)),
         );
-        let gestures = self.node.gestures(input, config).map(ChildEvent::Node);
+        let gestures = self.gestures(input, config).map(ChildEvent::Node);
         let row = if gestures.gestures.is_empty() {
             row
         } else {
             gestures.menu_row(row)
         };
         indicator.menu_item(
+            &indicator_key,
             row.view(layout, menu_metrics(config)).map(move |event| {
                 Group::Message::from(KeyedChildEvent {
                     key: key.clone(),
@@ -94,7 +142,7 @@ where
         )
     }
 
-    fn pinned_item<'node>(
+    pub(super) fn pinned_item<'node>(
         &'node self,
         key: Group::ChildKey,
         input: Group::ChildInput<'node>,
@@ -102,20 +150,36 @@ where
         config: &'node Config,
         clock: Clock,
     ) -> Element<'node, Group::Message> {
-        let indicator = self.state.indicator();
-        PanelItem::new(
-            self.node
-                .pinned_view(input, indicator, config, clock)
-                .map(ChildEvent::Node),
-        )
-        .pressed_by(self.node.gestures(input, config).map(ChildEvent::Node))
-        .view(indicator, group_state, config)
-        .map(move |event| {
-            Group::Message::from(KeyedChildEvent {
-                key: key.clone(),
-                event,
+        let indicator = self.state().indicator();
+        let indicator_key = group_state.indicator_key(&key);
+        PanelItem::new(self.pinned_view(input, config, clock).map(ChildEvent::Node))
+            .pressed_by(self.gestures(input, config).map(ChildEvent::Node))
+            .view(&indicator_key, indicator, group_state, config)
+            .map(move |event| {
+                Group::Message::from(KeyedChildEvent {
+                    key: key.clone(),
+                    event,
+                })
             })
-        })
+    }
+
+    pub fn headline_value<'node>(
+        &'node self,
+        key: Group::ChildKey,
+        input: Group::ChildInput<'node>,
+        config: &'node Config,
+        clock: Clock,
+    ) -> HeadlineValue<'node, Group::Message> {
+        HeadlineValue::Shown(
+            child_event(self.value(input, config, clock))
+                .joined(config.theme.spacing.item_gap)
+                .map(move |event| {
+                    Group::Message::from(KeyedChildEvent {
+                        key: key.clone(),
+                        event,
+                    })
+                }),
+        )
     }
 
     #[must_use]
@@ -125,8 +189,8 @@ where
         config: &'node Config,
         clock: Clock,
     ) -> CardOffer {
-        let sections = self.node.sections(input, config, clock);
-        let gestures = self.node.gestures(input, config);
+        let sections = self.sections(input, config, clock);
+        let gestures = self.gestures(input, config);
         if sections.is_empty() && gestures.gestures.is_empty() {
             CardOffer::NoCard
         } else {
@@ -178,7 +242,7 @@ where
             .map(|key| (self.entries.get(&key), key))
             .filter_map(move |(entry, key)| {
                 let entry = entry?;
-                (entry.node.presence(input, clock) == Presence::Listed)
+                (entry.presence(input, clock) == Presence::Listed)
                     .then(|| entry.menu_item(key, input, group_state, config, clock, layout))
             })
     }
@@ -193,8 +257,8 @@ where
         self.entries
             .iter()
             .filter(move |(_key, entry)| {
-                entry.node.presence(input, clock) == Presence::Listed
-                    && entry.state.indicator().effective_pin(group_state) == PinState::Pinned
+                entry.presence(input, clock) == Presence::Listed
+                    && entry.state().indicator().effective_pin(group_state) == PinState::Pinned
             })
             .map(move |(key, entry)| {
                 entry.pinned_item(key.clone(), input, group_state, config, clock)
@@ -210,45 +274,13 @@ where
         clock: Clock,
         placement: DrawPlacement,
     ) -> Element<'node, Group::Message> {
-        let GroupHeadline {
-            title,
-            icon,
-            value,
-            gestures,
-        } = headline;
-        match placement {
-            DrawPlacement::GroupRow(layout) | DrawPlacement::IndicatorRow(layout) => {
-                let content = MenuRowContent::new(title)
-                    .glyph(icon)
-                    .toggles(group_state.toggles(config, self.toasting_states()));
-                let row = MenuRow::new(match value {
-                    HeadlineValue::Absent => content,
-                    HeadlineValue::Shown(value) => content.value(value),
-                });
-                let row = if gestures.gestures.is_empty() {
-                    row
-                } else {
-                    gestures.menu_row(row)
-                };
-                row.view(layout, menu_metrics(config))
-            }
-            DrawPlacement::PanelItem => Row::with_children(
-                (group_state.pin == PinState::Pinned)
-                    .then(|| {
-                        PanelItem::new(headline_handle(icon, value, config))
-                            .pressed_by(gestures)
-                            .group_view(group_state, config)
-                    })
-                    .into_iter()
-                    .chain(self.pinned_items(input, group_state, config, clock)),
-            )
-            .align_y(Alignment::Center)
-            .into(),
-            DrawPlacement::Handle(_) if gestures.gestures.is_empty() => {
-                headline_handle(icon, value, config)
-            }
-            DrawPlacement::Handle(_) => gestures.panel_item(headline_handle(icon, value, config)),
-        }
+        headline.view(
+            group_state,
+            self.toasting_states(),
+            self.pinned_items(input, group_state, config, clock),
+            config,
+            placement,
+        )
     }
 
     pub fn named_card<'node>(
@@ -277,15 +309,12 @@ where
         clock: Clock,
     ) -> Element<'node, Group::Message> {
         let entry = &self[key.clone()];
-        entry
-            .node
-            .icon(input, entry.state.indicator(), config, clock)
-            .map(move |message| {
-                Group::Message::from(KeyedChildEvent {
-                    key: key.clone(),
-                    event: ChildEvent::Node(message),
-                })
+        entry.icon(input, config, clock).map(move |message| {
+            Group::Message::from(KeyedChildEvent {
+                key: key.clone(),
+                event: ChildEvent::Node(message),
             })
+        })
     }
 
     pub fn value<'node>(
@@ -297,18 +326,14 @@ where
     ) -> HeadlineValue<'node, Group::Message> {
         let entry = &self[key.clone()];
         HeadlineValue::Shown(
-            child_event(
-                entry
-                    .node
-                    .value(input, entry.state.indicator(), config, clock),
-            )
-            .joined(config.theme.spacing.item_gap)
-            .map(move |event| {
-                Group::Message::from(KeyedChildEvent {
-                    key: key.clone(),
-                    event,
-                })
-            }),
+            child_event(entry.value(input, config, clock))
+                .joined(config.theme.spacing.item_gap)
+                .map(move |event| {
+                    Group::Message::from(KeyedChildEvent {
+                        key: key.clone(),
+                        event,
+                    })
+                }),
         )
     }
 }

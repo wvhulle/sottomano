@@ -10,8 +10,8 @@ use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::{
     gauge::Gauge,
     node_tree::{
-        ChildEvent, ChildState, IndicatorNode, IndicatorState, Liveness, NodeAction, NodeValue,
-        SectionNode, panel_node::PanelNode,
+        ChildEvent, ChildState, IndicatorNode, Liveness, NodeAction, NodeValue, SectionNode,
+        panel_node::PanelNode,
     },
 };
 use sottomano_surfaces::{
@@ -48,6 +48,7 @@ pub(super) fn busy_level(busy: Ratio, cpu_load: SeverityLimits<Percentage>) -> S
 }
 
 pub struct CpuLoad {
+    pub state: ChildState,
     pub usage: LatestSourceValue<CpuUsageSource>,
     pub sections: BTreeMap<CpuLoadSection, SectionNode<CpuLoad>>,
 }
@@ -67,6 +68,7 @@ pub enum CpuLoadSection {
 impl Default for CpuLoad {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             usage: LatestSourceValue::default(),
             sections: BTreeMap::from([(
                 CpuLoadSection::Usage,
@@ -114,10 +116,17 @@ impl PanelNode for CpuLoad {
 }
 
 impl IndicatorNode<ComputeGroup> for CpuLoad {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn icon<'node>(
         &'node self,
         _input: ComputeInput<'node>,
-        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> Element<'node, ComputeIndicatorMessage> {
@@ -125,21 +134,23 @@ impl IndicatorNode<ComputeGroup> for CpuLoad {
             Some(usage) => load_look(usage, config),
             None => StatusLook::default(),
         };
-        let look = state.recovery.shown_look(look, clock);
+        let look = self.state.indicator().recovery.shown_look(look, clock);
         IconGlyph::from(CPU_LOAD_GLYPH).view(config.theme.font.icon_size_px, look.glyph_color())
     }
 
     fn value<'node>(
         &'node self,
         _input: ComputeInput<'node>,
-        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> ControlledValue<'node, ComputeIndicatorMessage> {
         ControlledValue::Uncontrolled(NodeValue::from(&self.usage).view(config, |usage| {
             Gauge::new(
                 usage.busy,
-                state.recovery.shown_look(load_look(usage, config), clock),
+                self.state
+                    .indicator()
+                    .recovery
+                    .shown_look(load_look(usage, config), clock),
                 config.theme.font.icon_size_px,
                 config.theme.line_widths.fill_gauges,
             )
@@ -151,7 +162,6 @@ impl IndicatorNode<ComputeGroup> for CpuLoad {
         &mut self,
         message: ComputeIndicatorMessage,
         _input: ComputeInput<'_>,
-        state: &mut ChildState,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<ChildEvent<ComputeIndicatorMessage>> {
@@ -162,7 +172,7 @@ impl IndicatorNode<ComputeGroup> for CpuLoad {
         match self.usage.get() {
             Some(usage) => {
                 let severity = load_look(usage, config).severity;
-                state.indicator_mut().observed(severity, config, clock)
+                self.state.indicator_mut().observed(severity, config, clock)
             }
             None => NodeAction::None,
         }

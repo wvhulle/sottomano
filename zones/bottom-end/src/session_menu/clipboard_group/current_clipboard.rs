@@ -21,8 +21,8 @@ use sottomano_panel_nodes::{
     group_indicators::{
         group_notices::{ActionableShellNotice, ShellNotice},
         node_tree::{
-            ChildEvent, ChildState, GestureResponse, IndicatorNode, IndicatorState, Liveness,
-            NodeAction, NodeGestures, NodeValue, PressStates, SectionNode,
+            ChildEvent, ChildState, GestureResponse, IndicatorNode, Liveness, NodeAction,
+            NodeGestures, NodeValue, PressStates, SectionNode,
             panel_node::PanelNode,
             press_states::{PressNode, PressOffer},
         },
@@ -74,6 +74,7 @@ pub enum CurrentClipboardSection {
 }
 
 pub struct CurrentClipboard {
+    pub state: ChildState,
     pub selection: LatestSourceValue<ClipboardSelectionWatchSource>,
     pub sections: BTreeMap<CurrentClipboardSection, SectionNode<CurrentClipboard>>,
     pub press_states: PressStates<CurrentClipboard, ()>,
@@ -93,6 +94,7 @@ pub enum CurrentClipboardMessage {
 impl Default for CurrentClipboard {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             selection: LatestSourceValue::default(),
             sections: BTreeMap::from([(
                 CurrentClipboardSection::Contents,
@@ -319,10 +321,17 @@ fn clipped_text<'node>(
 }
 
 impl IndicatorNode<ClipboardGroup> for CurrentClipboard {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn icon<'node>(
         &'node self,
         _input: (),
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, CurrentClipboardMessage> {
@@ -336,7 +345,6 @@ impl IndicatorNode<ClipboardGroup> for CurrentClipboard {
     fn value<'node>(
         &'node self,
         _input: (),
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, CurrentClipboardMessage> {
@@ -371,7 +379,6 @@ impl IndicatorNode<ClipboardGroup> for CurrentClipboard {
         &mut self,
         message: CurrentClipboardMessage,
         _input: (),
-        _state: &mut ChildState,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<ChildEvent<CurrentClipboardMessage>> {

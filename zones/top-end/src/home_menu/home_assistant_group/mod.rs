@@ -226,11 +226,7 @@ impl HomeAssistantGroup {
             || self.state.liveness() != Liveness::Closed
             || self.area_groups.values().any(|area_group| {
                 area_group.state.liveness() != Liveness::Closed
-                    || area_group
-                        .indicators
-                        .entries
-                        .values()
-                        .any(|entry| entry.state.liveness(&area_group.state) != Liveness::Closed)
+                    || area_group.indicators.widest_liveness(&area_group.state) != Liveness::Closed
             })
     }
 }

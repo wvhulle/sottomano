@@ -22,8 +22,8 @@ use sottomano_toml_config::Config;
 
 use crate::{
     group_indicators::node_tree::{
-        CardOffer, ChildEntry, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
-        HeadlineValue, KeyedChildEvent, NodeAction, NodeGestures, NodeStateMessage, Presence,
+        CardOffer, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline, GroupState, HeadlineValue,
+        IndicatorNode, KeyedChildEvent, NodeAction, NodeGestures, NodeStateMessage, Presence,
         panel_node::PanelNode,
     },
     layer_appearance_controls::{
@@ -69,7 +69,7 @@ impl From<NodeStateMessage> for MenuAppearanceMessage {
 }
 
 impl Index<LayerIndicatorKey> for MenuAppearanceGroup {
-    type Output = ChildEntry<MenuAppearanceGroup>;
+    type Output = dyn IndicatorNode<MenuAppearanceGroup>;
 
     fn index(&self, key: LayerIndicatorKey) -> &Self::Output {
         &self.indicators[key]
@@ -78,7 +78,7 @@ impl Index<LayerIndicatorKey> for MenuAppearanceGroup {
 
 impl PanelNode for MenuAppearanceGroup {
     type ChildKey = LayerIndicatorKey;
-    type Child = ChildEntry<MenuAppearanceGroup>;
+    type Child = dyn IndicatorNode<MenuAppearanceGroup>;
     type ChildMessage = SettingMessage;
     type ChildInput<'parent> = &'parent LayerAppearanceControls;
     type Message = MenuAppearanceMessage;

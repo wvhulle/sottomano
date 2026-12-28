@@ -8,7 +8,7 @@ use std::{
 use iced::{Element, alignment::Horizontal};
 use sottomano_panel_nodes::group_indicators::{
     indicator_drawing::{ReadoutBadge, badged},
-    node_tree::{IndicatorNode, IndicatorState, SectionNode, panel_node::PanelNode},
+    node_tree::{ChildState, IndicatorNode, SectionNode, panel_node::PanelNode},
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -87,12 +87,14 @@ pub enum BusDaemonWarningsSection {
 }
 
 pub struct BusDaemonWarnings {
+    pub state: ChildState,
     pub sections: BTreeMap<BusDaemonWarningsSection, SectionNode<BusDaemonWarnings>>,
 }
 
 impl Default for BusDaemonWarnings {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: BTreeMap::from([
                 (
                     BusDaemonWarningsSection::SessionDaemon,
@@ -152,10 +154,17 @@ impl PanelNode for BusDaemonWarnings {
 }
 
 impl IndicatorNode<MessageBusesGroup> for BusDaemonWarnings {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn icon<'node>(
         &'node self,
         input: &'node MessageBusReadings,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, BusReconnectMessage> {
@@ -169,13 +178,12 @@ impl IndicatorNode<MessageBusesGroup> for BusDaemonWarnings {
     fn pinned_view<'node>(
         &'node self,
         input: &'node MessageBusReadings,
-        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> Element<'node, BusReconnectMessage> {
         badged(
             config,
-            self.icon(input, state, config, clock),
+            self.icon(input, config, clock),
             input.warnings_badge(),
             input.warnings_look(),
         )

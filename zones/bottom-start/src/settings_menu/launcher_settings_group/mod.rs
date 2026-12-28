@@ -11,9 +11,9 @@ use iced::{Element, Task};
 use sottomano_panel_nodes::{
     group_indicators::{
         node_tree::{
-            CardOffer, ChildEntry, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline,
-            GroupState, HeadlineValue, KeyedChildEvent, NodeAction, NodeGestures, NodeStateMessage,
-            panel_node::PanelNode,
+            CardOffer, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
+            HeadlineValue, IndicatorNode, KeyedChildEvent, NodeAction, NodeGestures,
+            NodeStateMessage, panel_node::PanelNode,
         },
         toggle_control::{SwitchPosition, SwitchPresses},
     },
@@ -115,7 +115,7 @@ impl From<NodeStateMessage> for LauncherSettingsMessage {
 }
 
 impl Index<LauncherIndicatorKey> for LauncherSettingsGroup {
-    type Output = ChildEntry<LauncherSettingsGroup>;
+    type Output = dyn IndicatorNode<LauncherSettingsGroup>;
 
     fn index(&self, key: LauncherIndicatorKey) -> &Self::Output {
         &self.indicators[key]
@@ -124,7 +124,7 @@ impl Index<LauncherIndicatorKey> for LauncherSettingsGroup {
 
 impl PanelNode for LauncherSettingsGroup {
     type ChildKey = LauncherIndicatorKey;
-    type Child = ChildEntry<LauncherSettingsGroup>;
+    type Child = dyn IndicatorNode<LauncherSettingsGroup>;
     type ChildMessage = SettingMessage;
     type ChildInput<'parent> = LauncherOptions;
     type Message = LauncherSettingsMessage;

@@ -10,8 +10,8 @@ use chrono::{DateTime, Local, Locale, NaiveDate};
 use corredo::popovers::ControlledValue;
 use iced::{Element, alignment::Horizontal};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    ChildEvent, ChildState, IndicatorNode, IndicatorState, NodeAction, NodeValue, Presence,
-    SectionNode, panel_node::PanelNode,
+    ChildEvent, ChildState, IndicatorNode, NodeAction, NodeValue, Presence, SectionNode,
+    panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -254,6 +254,7 @@ fn calendar_app_section(calendar_app: &CalendarAppLink) -> SectionBody {
 }
 
 pub struct UpcomingEvents {
+    pub state: ChildState,
     pub sections: BTreeMap<UpcomingEventsSection, SectionNode<UpcomingEvents>>,
 }
 
@@ -266,6 +267,7 @@ pub enum UpcomingEventsSection {
 impl Default for UpcomingEvents {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: BTreeMap::from([
                 (
                     UpcomingEventsSection::Events,
@@ -325,6 +327,14 @@ impl PanelNode for UpcomingEvents {
 }
 
 impl IndicatorNode<CaldavGroup> for UpcomingEvents {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, input: CaldavInput<'_>, _clock: Clock) -> Presence {
         match NodeValue::from(input.events) {
             NodeValue::Missing(cause) => match input.configured {
@@ -338,7 +348,6 @@ impl IndicatorNode<CaldavGroup> for UpcomingEvents {
     fn icon<'node>(
         &'node self,
         input: CaldavInput<'node>,
-        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> Element<'node, Infallible> {
@@ -348,7 +357,7 @@ impl IndicatorNode<CaldavGroup> for UpcomingEvents {
         };
         status_glyph(
             UPCOMING_EVENT_LIST_FALLBACK_GLYPH,
-            state.recovery.shown_look(look, clock),
+            self.state.indicator().recovery.shown_look(look, clock),
             config.theme.font.icon_size_px,
         )
     }
@@ -356,7 +365,6 @@ impl IndicatorNode<CaldavGroup> for UpcomingEvents {
     fn value<'node>(
         &'node self,
         input: CaldavInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> ControlledValue<'node, Infallible> {
@@ -372,12 +380,11 @@ impl IndicatorNode<CaldavGroup> for UpcomingEvents {
     fn reading_changed(
         &mut self,
         input: CaldavInput<'_>,
-        state: &mut ChildState,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<ChildEvent<Infallible>> {
         match input.events.get() {
-            Some(found) => state.indicator_mut().observed(
+            Some(found) => self.state.indicator_mut().observed(
                 upcoming_events_state(found, clock).severity,
                 config,
                 clock,

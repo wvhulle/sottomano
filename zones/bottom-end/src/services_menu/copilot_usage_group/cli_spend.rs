@@ -11,8 +11,8 @@ use rust_decimal::Decimal;
 use sottomano_panel_nodes::group_indicators::{
     indicator_alert::NodeAlert,
     node_tree::{
-        ChildEvent, ChildState, IndicatorNode, IndicatorState, NodeAction, NodeValue, Presence,
-        SectionNode, panel_node::PanelNode,
+        ChildEvent, ChildState, IndicatorNode, NodeAction, NodeValue, Presence, SectionNode,
+        panel_node::PanelNode,
     },
 };
 use sottomano_surfaces::{
@@ -87,12 +87,14 @@ pub enum CopilotCliSection {
 }
 
 pub struct CopilotCliSpend {
+    pub state: ChildState,
     pub sections: BTreeMap<CopilotCliSection, SectionNode<CopilotCliSpend>>,
 }
 
 impl Default for CopilotCliSpend {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: BTreeMap::from([(
                 CopilotCliSection::MonthlyUsage,
                 SectionNode::<CopilotCliSpend>::listed(
@@ -140,6 +142,14 @@ impl PanelNode for CopilotCliSpend {
 }
 
 impl IndicatorNode<CopilotUsageGroup> for CopilotCliSpend {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, input: CopilotUsageInput<'_>, _clock: Clock) -> Presence {
         NodeValue::from(input.cli).presence(copilot_ccusage_panel_visibility)
     }
@@ -147,13 +157,13 @@ impl IndicatorNode<CopilotUsageGroup> for CopilotCliSpend {
     fn icon<'node>(
         &'node self,
         input: CopilotUsageInput<'node>,
-        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> Element<'node, CopilotIndicatorMessage> {
         status_glyph(
             Phosphor::TerminalWindow(Weight::Regular).into(),
-            state
+            self.state
+                .indicator()
                 .recovery
                 .shown_look(ccusage_look(input.cli, clock), clock),
             config.theme.font.icon_size_px,
@@ -163,11 +173,12 @@ impl IndicatorNode<CopilotUsageGroup> for CopilotCliSpend {
     fn value<'node>(
         &'node self,
         input: CopilotUsageInput<'node>,
-        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> ControlledValue<'node, CopilotIndicatorMessage> {
-        let look = state
+        let look = self
+            .state
+            .indicator()
             .recovery
             .shown_look(ccusage_look(input.cli, clock), clock);
         ControlledValue::Uncontrolled(NodeValue::from(input.cli).view(config, |ccusage| {
@@ -187,15 +198,14 @@ impl IndicatorNode<CopilotUsageGroup> for CopilotCliSpend {
     fn reading_changed(
         &mut self,
         input: CopilotUsageInput<'_>,
-        state: &mut ChildState,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<ChildEvent<CopilotIndicatorMessage>> {
         let Some(reading) = input.cli.get() else {
             return NodeAction::None;
         };
-        state.raised(
-            &NodeAlert::quota_pace(
+        self.state.raised(
+            NodeAlert::quota_pace(
                 ccusage_severity(reading, clock),
                 reading.quotas(clock.utc()),
             ),

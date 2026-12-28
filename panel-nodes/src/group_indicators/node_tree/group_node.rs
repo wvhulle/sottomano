@@ -9,14 +9,14 @@ use sottomano_surfaces::{
 use sottomano_toml_config::Config;
 
 use super::{
-    CardOffer, CascadeGroup, ChildEntry, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
+    CardOffer, CascadeGroup, ChildNodes, DrawPlacement, GroupHeadline, GroupState, IndicatorNode,
     KeyedChildEvent, Liveness, NodeAction, NodeStateMessage, panel_node::PanelNode,
 };
 
 pub trait GroupNode:
     PanelNode<
         ChildKey: Hash + Display + Send + Sync + 'static,
-        Child = ChildEntry<Self>,
+        Child = dyn IndicatorNode<Self>,
         ChildMessage: Clone + Send,
         Message: Clone
                      + Send

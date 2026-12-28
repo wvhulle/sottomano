@@ -11,7 +11,7 @@ use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::{
     indicator_drawing::superscripted,
     node_tree::{
-        CardOffer, ChildEntry, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
+        CardOffer, ChildNodes, DrawPlacement, GroupHeadline, GroupState, IndicatorNode,
         KeyedChildEvent, Liveness, NodeAction, NodeGestures, NodeStateMessage,
         panel_node::PanelNode,
     },
@@ -98,7 +98,7 @@ impl From<NodeStateMessage> for DiskDriveMessage {
 }
 
 impl Index<DriveIndicatorKey> for DiskDriveCard {
-    type Output = ChildEntry<DiskDriveCard>;
+    type Output = dyn IndicatorNode<DiskDriveCard>;
 
     fn index(&self, key: DriveIndicatorKey) -> &Self::Output {
         &self.indicators[key]
@@ -107,7 +107,7 @@ impl Index<DriveIndicatorKey> for DiskDriveCard {
 
 impl PanelNode for DiskDriveCard {
     type ChildKey = DriveIndicatorKey;
-    type Child = ChildEntry<DiskDriveCard>;
+    type Child = dyn IndicatorNode<DiskDriveCard>;
     type ChildMessage = DriveIndicatorMessage;
     type ChildInput<'parent> = DriveInput<'parent>;
     type Message = DiskDriveMessage;
@@ -272,7 +272,8 @@ impl DiskDriveCard {
                     activity: &self.activity,
                     group_state: &self.state,
                 };
-                self.indicators.all_readings_changed(input, config, clock)
+                self.indicators
+                    .all_readings_changed(input, &self.state, config, clock)
             }
             DiskDriveMessage::Activity(delivery) => {
                 self.activity.receive(delivery, clock);

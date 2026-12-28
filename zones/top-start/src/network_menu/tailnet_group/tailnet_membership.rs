@@ -9,7 +9,7 @@ use corredo::{popovers::ControlledValue, press_actions::PressAction};
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{
-        GestureResponse, IndicatorNode, IndicatorState, NodeGestures, NodeValue, PowerGlyph,
+        ChildState, GestureResponse, IndicatorNode, NodeGestures, NodeValue, PowerGlyph,
         PressStates, SectionNode,
         panel_node::PanelNode,
         press_states::{PressNode, PressOffer},
@@ -95,6 +95,7 @@ fn admin_console_press() -> PressNode<TailscaleMembership, MembershipPressState>
 }
 
 pub struct TailscaleMembership {
+    pub state: ChildState,
     pub sections: BTreeMap<TailscaleMembershipSection, SectionNode<TailscaleMembership>>,
     pub press_states: PressStates<TailscaleMembership, MembershipPressState>,
 }
@@ -108,6 +109,7 @@ pub enum TailscaleMembershipSection {
 impl Default for TailscaleMembership {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: BTreeMap::from([
                 (
                     TailscaleMembershipSection::Tailnet,
@@ -212,10 +214,17 @@ impl PanelNode for TailscaleMembership {
 }
 
 impl IndicatorNode<TailnetGroup> for TailscaleMembership {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn icon<'node>(
         &'node self,
         input: TailnetInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> Element<'node, TailnetIndicatorMessage> {
@@ -229,7 +238,6 @@ impl IndicatorNode<TailnetGroup> for TailscaleMembership {
     fn value<'node>(
         &'node self,
         input: TailnetInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, TailnetIndicatorMessage> {

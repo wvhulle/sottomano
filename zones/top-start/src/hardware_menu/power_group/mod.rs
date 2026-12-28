@@ -6,7 +6,7 @@ use std::{
 use corredo::theming::text_color;
 use iced::{Element, Subscription, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    ChildEntry, ChildEvent, ChildNodes, GroupHeadline, GroupNode, GroupState, HeadlineValue,
+    ChildEvent, ChildNodes, GroupHeadline, GroupNode, GroupState, HeadlineValue, IndicatorNode,
     KeyedChildEvent, Liveness, NodeAction, NodeGestures, NodeOpening, NodeStateMessage,
     panel_node::PanelNode,
 };
@@ -96,7 +96,7 @@ impl Default for PowerGroup {
 }
 
 impl Index<PowerIndicatorKey> for PowerGroup {
-    type Output = ChildEntry<PowerGroup>;
+    type Output = dyn IndicatorNode<PowerGroup>;
 
     fn index(&self, key: PowerIndicatorKey) -> &Self::Output {
         &self.indicators[key]
@@ -105,7 +105,7 @@ impl Index<PowerIndicatorKey> for PowerGroup {
 
 impl PanelNode for PowerGroup {
     type ChildKey = PowerIndicatorKey;
-    type Child = ChildEntry<PowerGroup>;
+    type Child = dyn IndicatorNode<PowerGroup>;
     type ChildMessage = PowerIndicatorMessage;
     type ChildInput<'parent> = PowerInput<'parent>;
     type Message = PowerMessage;
@@ -163,16 +163,16 @@ impl PowerGroup {
             readings: &self.readings,
             group_state: &self.state,
         };
-        self.indicators.reading_changed(key, input, config, clock)
+        self.indicators
+            .reading_changed(key, input, &self.state, config, clock)
     }
 
     fn state_changed(&mut self, message: NodeStateMessage) -> NodeAction<PowerMessage> {
         self.readings.system_bus.adopt(&message);
         let changed = self.indicators.state_changed(message, &mut self.state);
-        let profile_opening = self[PowerIndicatorKey::PowerProfile]
-            .state
-            .indicator()
-            .opening(&self.state);
+        let profile_opening = self
+            .indicators
+            .opening(PowerIndicatorKey::PowerProfile, &self.state);
         if profile_opening == NodeOpening::Closed {
             self.readings.profile.close();
         }

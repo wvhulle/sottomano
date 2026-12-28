@@ -10,8 +10,8 @@ use corredo::{
 };
 use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    BusLink, CardOffer, ChildEntry, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline,
-    GroupState, HeadlineValue, KeyedChildEvent, Liveness, NodeAction, NodeGestures,
+    BusLink, CardOffer, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
+    HeadlineValue, IndicatorNode, KeyedChildEvent, Liveness, NodeAction, NodeGestures,
     NodeStateMessage, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
@@ -97,7 +97,7 @@ impl From<NodeStateMessage> for LlamaServerMessage {
 }
 
 impl Index<LlamaServerKey> for LlamaServerGroup {
-    type Output = ChildEntry<LlamaServerGroup>;
+    type Output = dyn IndicatorNode<LlamaServerGroup>;
 
     fn index(&self, key: LlamaServerKey) -> &Self::Output {
         &self.indicators[key]
@@ -106,7 +106,7 @@ impl Index<LlamaServerKey> for LlamaServerGroup {
 
 impl PanelNode for LlamaServerGroup {
     type ChildKey = LlamaServerKey;
-    type Child = ChildEntry<LlamaServerGroup>;
+    type Child = dyn IndicatorNode<LlamaServerGroup>;
     type ChildMessage = ServerSwitchPressed;
     type ChildInput<'parent> = &'parent LlamaServerReadings;
     type Message = LlamaServerMessage;
@@ -289,7 +289,7 @@ impl LlamaServerGroup {
                     unit: (*unit).clone(),
                     fact: LlamaServerFact::LoadedModel,
                 };
-                self[loaded_model].state.liveness(&self.state) == Liveness::Open
+                self.indicators.liveness(loaded_model, &self.state) == Liveness::Open
             })
             .map(|(_unit, reading)| {
                 self.readings

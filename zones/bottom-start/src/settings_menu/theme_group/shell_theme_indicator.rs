@@ -12,7 +12,7 @@ use corredo::{
 };
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    GestureResponse, IndicatorNode, IndicatorState, NodeGestures, Presence, PressNode, PressOffer,
+    ChildState, GestureResponse, IndicatorNode, NodeGestures, Presence, PressNode, PressOffer,
     PressStates, SectionNode, panel_node::PanelNode,
 };
 use sottomano_shell_themes::{shell_themes::ShellTheme, theme_overrides::ChangedSetting};
@@ -57,6 +57,7 @@ pub enum ShellThemeSection {
 }
 
 pub struct ShellThemeIndicator {
+    pub state: ChildState,
     pub theme: ShellTheme,
     pub sections: BTreeMap<ShellThemeSection, SectionNode<ShellThemeIndicator>>,
     pub press_states: PressStates<ShellThemeIndicator, ThemePressState>,
@@ -93,6 +94,7 @@ impl From<ShellTheme> for ShellThemeIndicator {
             }]
         };
         Self {
+            state: ChildState::default(),
             theme,
             sections: BTreeMap::from([
                 (
@@ -205,10 +207,17 @@ impl PanelNode for ShellThemeIndicator {
 }
 
 impl IndicatorNode<ThemeGroup> for ShellThemeIndicator {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn icon<'node>(
         &'node self,
         _input: ShellThemeInput,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, ThemePressed> {
@@ -218,7 +227,6 @@ impl IndicatorNode<ThemeGroup> for ShellThemeIndicator {
     fn value<'node>(
         &'node self,
         input: ShellThemeInput,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, ThemePressed> {
@@ -246,7 +254,6 @@ impl IndicatorNode<ThemeGroup> for ShellThemeIndicator {
     fn pinned_view<'node>(
         &'node self,
         input: ShellThemeInput,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, ThemePressed> {

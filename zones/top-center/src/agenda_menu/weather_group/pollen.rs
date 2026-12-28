@@ -10,8 +10,8 @@ use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::{
     gauge::Gauge,
     node_tree::{
-        ChildEvent, ChildState, IndicatorNode, IndicatorState, NodeAction, NodeValue, Presence,
-        SectionNode, panel_node::PanelNode,
+        ChildEvent, ChildState, IndicatorNode, NodeAction, NodeValue, Presence, SectionNode,
+        panel_node::PanelNode,
     },
 };
 use sottomano_surfaces::{
@@ -136,6 +136,7 @@ fn allergen_severity(concentration: &AllergenConcentration) -> Severity {
 }
 
 pub struct AllergenLevel {
+    pub state: ChildState,
     pub allergen: Allergen,
     pub sections: BTreeMap<AllergenLevelSection, SectionNode<AllergenLevel>>,
 }
@@ -170,6 +171,7 @@ pub enum AllergenLevelSection {
 impl From<Allergen> for AllergenLevel {
     fn from(allergen: Allergen) -> Self {
         Self {
+            state: ChildState::default(),
             allergen,
             sections: BTreeMap::from([(
                 AllergenLevelSection::Concentration,
@@ -221,6 +223,14 @@ impl PanelNode for AllergenLevel {
 }
 
 impl IndicatorNode<WeatherGroup> for AllergenLevel {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, input: WeatherInput<'_>, _clock: Clock) -> Presence {
         match self.concentration(input.pollen) {
             Some(_) => presence_once_located(input, Presence::Listed),
@@ -231,13 +241,15 @@ impl IndicatorNode<WeatherGroup> for AllergenLevel {
     fn icon<'node>(
         &'node self,
         input: WeatherInput<'node>,
-        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> Element<'node, WeatherIndicatorMessage> {
         status_glyph(
             allergen_glyph(self.allergen),
-            state.recovery.shown_look(self.look(input.pollen), clock),
+            self.state
+                .indicator()
+                .recovery
+                .shown_look(self.look(input.pollen), clock),
             config.theme.font.icon_size_px,
         )
     }
@@ -245,11 +257,14 @@ impl IndicatorNode<WeatherGroup> for AllergenLevel {
     fn value<'node>(
         &'node self,
         input: WeatherInput<'node>,
-        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> ControlledValue<'node, WeatherIndicatorMessage> {
-        let shown_look = state.recovery.shown_look(self.look(input.pollen), clock);
+        let shown_look = self
+            .state
+            .indicator()
+            .recovery
+            .shown_look(self.look(input.pollen), clock);
         ControlledValue::Uncontrolled(NodeValue::from(input.pollen).view(config, move |_| {
             match self.concentration(input.pollen) {
                 Some(concentration) => Gauge::new(
@@ -267,13 +282,12 @@ impl IndicatorNode<WeatherGroup> for AllergenLevel {
     fn reading_changed(
         &mut self,
         input: WeatherInput<'_>,
-        state: &mut ChildState,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<ChildEvent<WeatherIndicatorMessage>> {
         match self.concentration(input.pollen) {
             Some(concentration) => {
-                state
+                self.state
                     .indicator_mut()
                     .observed(allergen_severity(concentration), config, clock)
             }
@@ -283,6 +297,7 @@ impl IndicatorNode<WeatherGroup> for AllergenLevel {
 }
 
 pub struct PollenSource {
+    pub state: ChildState,
     pub sections: BTreeMap<PollenSourceSection, SectionNode<PollenSource>>,
 }
 
@@ -294,6 +309,7 @@ pub enum PollenSourceSection {
 impl Default for PollenSource {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: BTreeMap::from([(
                 PollenSourceSection::Pollen,
                 SectionNode::<PollenSource>::listed(
@@ -339,6 +355,14 @@ impl PanelNode for PollenSource {
 }
 
 impl IndicatorNode<WeatherGroup> for PollenSource {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, input: WeatherInput<'_>, _clock: Clock) -> Presence {
         presence_once_located(
             input,
@@ -349,7 +373,6 @@ impl IndicatorNode<WeatherGroup> for PollenSource {
     fn icon<'node>(
         &'node self,
         _input: WeatherInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, WeatherIndicatorMessage> {
@@ -359,7 +382,6 @@ impl IndicatorNode<WeatherGroup> for PollenSource {
     fn value<'node>(
         &'node self,
         input: WeatherInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, WeatherIndicatorMessage> {

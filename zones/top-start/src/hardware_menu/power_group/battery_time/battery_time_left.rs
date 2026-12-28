@@ -10,8 +10,8 @@ use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::{
     indicator_alert::NodeAlert,
     node_tree::{
-        ChildEvent, ChildState, IndicatorNode, IndicatorState, NodeAction, NodeValue, Presence,
-        SectionNode, panel_node::PanelNode,
+        ChildEvent, ChildState, IndicatorNode, NodeAction, NodeValue, Presence, SectionNode,
+        panel_node::PanelNode,
     },
 };
 use sottomano_surfaces::{
@@ -71,6 +71,7 @@ fn time_alert(
 }
 
 pub struct BatteryTimeLeft {
+    pub state: ChildState,
     pub sections: BTreeMap<BatteryTimeLeftSection, SectionNode<BatteryTimeLeft>>,
 }
 
@@ -82,6 +83,7 @@ pub enum BatteryTimeLeftSection {
 impl Default for BatteryTimeLeft {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: BTreeMap::from([(
                 BatteryTimeLeftSection::Forecast,
                 SectionNode::<BatteryTimeLeft>::listed(BatterySource::NAME, forecast_section),
@@ -135,6 +137,14 @@ impl PanelNode for BatteryTimeLeft {
 }
 
 impl IndicatorNode<PowerGroup> for BatteryTimeLeft {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, input: PowerInput<'_>, _clock: Clock) -> Presence {
         match battery_time(input.readings) {
             Some(_) => Presence::Listed,
@@ -145,7 +155,6 @@ impl IndicatorNode<PowerGroup> for BatteryTimeLeft {
     fn icon<'node>(
         &'node self,
         input: PowerInput<'node>,
-        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> Element<'node, PowerIndicatorMessage> {
@@ -159,14 +168,13 @@ impl IndicatorNode<PowerGroup> for BatteryTimeLeft {
                 StatusLook::default(),
             ),
         };
-        let look = state.recovery.shown_look(look, clock);
+        let look = self.state.indicator().recovery.shown_look(look, clock);
         glyph.view(config.theme.font.icon_size_px, look.glyph_color())
     }
 
     fn value<'node>(
         &'node self,
         input: PowerInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, PowerIndicatorMessage> {
@@ -186,13 +194,12 @@ impl IndicatorNode<PowerGroup> for BatteryTimeLeft {
     fn reading_changed(
         &mut self,
         input: PowerInput<'_>,
-        state: &mut ChildState,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<ChildEvent<PowerIndicatorMessage>> {
         match battery_time(input.readings) {
-            Some(time) => state.raised(
-                &time_alert(time, &input.readings.profile, config),
+            Some(time) => self.state.raised(
+                time_alert(time, &input.readings.profile, config),
                 self.to_string(),
                 config,
                 clock,

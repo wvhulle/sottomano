@@ -9,7 +9,7 @@ use corredo::{
 };
 use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardOffer, ChildEntry, ChildNodes, DrawPlacement, GroupHeadline, GroupState, HeadlineValue,
+    CardOffer, ChildNodes, DrawPlacement, GroupHeadline, GroupState, HeadlineValue, IndicatorNode,
     KeyedChildEvent, NodeAction, NodeGestures, NodeStateMessage, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
@@ -113,7 +113,7 @@ impl From<NodeStateMessage> for JournalScopeMessage {
 }
 
 impl Index<JournalIndicatorKey> for JournalScopeGroup {
-    type Output = ChildEntry<JournalScopeGroup>;
+    type Output = dyn IndicatorNode<JournalScopeGroup>;
 
     fn index(&self, key: JournalIndicatorKey) -> &Self::Output {
         &self.indicators[key]
@@ -122,7 +122,7 @@ impl Index<JournalIndicatorKey> for JournalScopeGroup {
 
 impl PanelNode for JournalScopeGroup {
     type ChildKey = JournalIndicatorKey;
-    type Child = ChildEntry<JournalScopeGroup>;
+    type Child = dyn IndicatorNode<JournalScopeGroup>;
     type ChildMessage = JournalIndicatorMessage;
     type ChildInput<'parent> = ();
     type Message = JournalScopeMessage;

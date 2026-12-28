@@ -8,8 +8,8 @@ use std::{
 use corredo::{popovers::ControlledValue, press_actions::PressAction};
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    ChildEvent, ChildState, IndicatorNode, IndicatorState, NodeAction, NodeGestures, Presence,
-    PressStates, SectionNode, panel_node::PanelNode,
+    ChildEvent, ChildState, IndicatorNode, NodeAction, NodeGestures, Presence, PressStates,
+    SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -53,6 +53,7 @@ pub enum FamilyMemberSection {
 }
 
 pub struct FamilyMember<Family: ContainerFamily> {
+    pub state: ChildState,
     pub member: Family::Member,
     pub sections: BTreeMap<FamilyMemberSection, SectionNode<FamilyMember<Family>>>,
     pub press_states: PressStates<FamilyMember<Family>, PowerPress>,
@@ -61,6 +62,7 @@ pub struct FamilyMember<Family: ContainerFamily> {
 impl<Family: ContainerFamily> FamilyMember<Family> {
     pub fn shown(member: Family::Member) -> Self {
         Self {
+            state: ChildState::default(),
             member,
             sections: BTreeMap::from([
                 (
@@ -138,10 +140,17 @@ impl<Family: ContainerFamily> PanelNode for FamilyMember<Family> {
 }
 
 impl<Family: ContainerFamily> IndicatorNode<ContainerFamilyGroup<Family>> for FamilyMember<Family> {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn icon<'node>(
         &'node self,
         _input: FamilyReadings<'node, Family>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, GuestPowerMessage> {
@@ -155,7 +164,6 @@ impl<Family: ContainerFamily> IndicatorNode<ContainerFamilyGroup<Family>> for Fa
     fn value<'node>(
         &'node self,
         input: FamilyReadings<'node, Family>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, GuestPowerMessage> {
@@ -186,7 +194,6 @@ impl<Family: ContainerFamily> IndicatorNode<ContainerFamilyGroup<Family>> for Fa
         &mut self,
         message: GuestPowerMessage,
         _input: FamilyReadings<'_, Family>,
-        _state: &mut ChildState,
         _config: &Config,
         _clock: Clock,
     ) -> NodeAction<ChildEvent<GuestPowerMessage>> {

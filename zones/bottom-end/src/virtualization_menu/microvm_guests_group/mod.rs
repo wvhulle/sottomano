@@ -8,8 +8,8 @@ use std::{
 use corredo::popovers::{MenuItem, MenuRowLayout};
 use iced::{Element, Subscription, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    BusLink, CardOffer, ChildEntry, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline,
-    GroupState, HeadlineValue, KeyedChildEvent, Liveness, NodeAction, NodeGestures,
+    BusLink, CardOffer, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
+    HeadlineValue, IndicatorNode, KeyedChildEvent, Liveness, NodeAction, NodeGestures,
     NodeStateMessage, NodeValue, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
@@ -95,7 +95,7 @@ impl From<NodeStateMessage> for MicrovmGuestsMessage {
 }
 
 impl Index<GuestName> for MicrovmGuestsGroup {
-    type Output = ChildEntry<MicrovmGuestsGroup>;
+    type Output = dyn IndicatorNode<MicrovmGuestsGroup>;
 
     fn index(&self, key: GuestName) -> &Self::Output {
         &self.indicators[key]
@@ -104,7 +104,7 @@ impl Index<GuestName> for MicrovmGuestsGroup {
 
 impl PanelNode for MicrovmGuestsGroup {
     type ChildKey = GuestName;
-    type Child = ChildEntry<MicrovmGuestsGroup>;
+    type Child = dyn IndicatorNode<MicrovmGuestsGroup>;
     type ChildMessage = MicrovmGuestMessage;
     type ChildInput<'parent> = &'parent MicrovmReadings;
     type Message = MicrovmGuestsMessage;
@@ -298,7 +298,7 @@ impl MicrovmGuestsGroup {
         let switches = self
             .readings
             .switches
-            .subscription(|guest_name| self[guest_name.clone()].state.liveness(&self.state))
+            .subscription(|guest_name| self.indicators.liveness(guest_name.clone(), &self.state))
             .map(MicrovmGuestsMessage::Switch);
         let liveness = self.indicators.widest_liveness(&self.state);
         let listing_feeds = match liveness {

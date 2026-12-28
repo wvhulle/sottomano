@@ -14,7 +14,7 @@ use iced::Element;
 use iced_controller_diagram::{ArtworkLoadError, ControllerArtwork};
 use sottomano_panel_nodes::group_indicators::{
     indicator_drawing::superscripted,
-    node_tree::{IndicatorNode, IndicatorState, Presence, SectionNode, panel_node::PanelNode},
+    node_tree::{ChildState, IndicatorNode, Presence, SectionNode, panel_node::PanelNode},
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -38,6 +38,7 @@ use super::{
 };
 
 pub struct ConnectedControllerIndicator<Family: ControllerFamily> {
+    pub state: ChildState,
     pub family: Family,
     pub artwork: Result<ControllerArtwork, ArtworkLoadError>,
     pub sections:
@@ -56,6 +57,7 @@ pub enum ConnectedControllerSection {
 impl<Family: ControllerFamily> From<Family> for ConnectedControllerIndicator<Family> {
     fn from(family: Family) -> Self {
         Self {
+            state: ChildState::default(),
             artwork: ControllerArtwork::loaded(family.front_artwork_path()),
             family,
             sections: BTreeMap::from([
@@ -177,10 +179,17 @@ impl<Family: ControllerFamily> PanelNode for ConnectedControllerIndicator<Family
 impl<Family: ControllerFamily> IndicatorNode<ControllerGroup>
     for ConnectedControllerIndicator<Family>
 {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn icon<'node>(
         &'node self,
         input: ControllerInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, ControllerIndicatorMessage> {
@@ -205,7 +214,6 @@ impl<Family: ControllerFamily> IndicatorNode<ControllerGroup>
     fn value<'node>(
         &'node self,
         input: ControllerInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, ControllerIndicatorMessage> {

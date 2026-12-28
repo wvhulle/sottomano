@@ -10,7 +10,7 @@ use corredo::{popovers::ControlledValue, press_actions::PressAction};
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{
-        IndicatorNode, IndicatorState, NodeGestures, NodeValue, Presence, PressStates, SectionNode,
+        ChildState, IndicatorNode, NodeGestures, NodeValue, Presence, PressStates, SectionNode,
         panel_node::PanelNode, press_states::PressOffer,
     },
     process_usage_cells::approximate_memory_text,
@@ -58,6 +58,7 @@ pub enum AndroidContainerSection {
 }
 
 pub struct AndroidContainer {
+    pub state: ChildState,
     pub sections: BTreeMap<AndroidContainerSection, SectionNode<AndroidContainer>>,
     pub press_states: PressStates<AndroidContainer, UnitActivity>,
 }
@@ -65,6 +66,7 @@ pub struct AndroidContainer {
 impl Default for AndroidContainer {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: BTreeMap::from([(
                 AndroidContainerSection::Status,
                 SectionNode {
@@ -144,10 +146,17 @@ impl PanelNode for AndroidContainer {
 }
 
 impl IndicatorNode<WaydroidContainerGroup> for AndroidContainer {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn icon<'node>(
         &'node self,
         input: &'node WaydroidReadings,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, WaydroidIndicatorMessage> {
@@ -168,7 +177,6 @@ impl IndicatorNode<WaydroidContainerGroup> for AndroidContainer {
     fn value<'node>(
         &'node self,
         input: &'node WaydroidReadings,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, WaydroidIndicatorMessage> {

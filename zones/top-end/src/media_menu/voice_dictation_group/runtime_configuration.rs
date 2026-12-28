@@ -10,7 +10,7 @@ use corredo::{popovers::ControlledValue, theming::text_color};
 use iced::{Element, widget::Space};
 use notulist_dictation_proxy::DictationEngine;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    IndicatorNode, IndicatorState, NodeValue, Presence, SectionNode, panel_node::PanelNode,
+    ChildState, IndicatorNode, NodeValue, Presence, SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -64,6 +64,7 @@ fn runtime_configuration_section(engine: &DictationEngine) -> SectionBody {
 }
 
 pub struct RuntimeConfiguration {
+    pub state: ChildState,
     pub sections: BTreeMap<RuntimeConfigurationSection, SectionNode<RuntimeConfiguration>>,
 }
 
@@ -75,6 +76,7 @@ pub enum RuntimeConfigurationSection {
 impl Default for RuntimeConfiguration {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: BTreeMap::from([(
                 RuntimeConfigurationSection::Engine,
                 SectionNode::<RuntimeConfiguration>::listed(
@@ -117,6 +119,14 @@ impl PanelNode for RuntimeConfiguration {
 }
 
 impl IndicatorNode<VoiceDictationGroup> for RuntimeConfiguration {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, input: &VoiceDictationReadings, _clock: Clock) -> Presence {
         match input.loaded_engine() {
             Some(_) => Presence::Listed,
@@ -126,7 +136,6 @@ impl IndicatorNode<VoiceDictationGroup> for RuntimeConfiguration {
     fn icon<'node>(
         &'node self,
         _input: &'node VoiceDictationReadings,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, VoiceIndicatorMessage> {
@@ -136,7 +145,6 @@ impl IndicatorNode<VoiceDictationGroup> for RuntimeConfiguration {
     fn value<'node>(
         &'node self,
         input: &'node VoiceDictationReadings,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, VoiceIndicatorMessage> {

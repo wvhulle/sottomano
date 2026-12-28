@@ -19,8 +19,8 @@ use sottomano_compositor_model::{
 use sottomano_panel_nodes::{
     group_indicators::{
         node_tree::{
-            CardOffer, ChildEntry, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
-            HeadlineValue, KeyedChildEvent, NodeGestures, NodeStateMessage, Presence, SectionNode,
+            CardOffer, ChildNodes, DrawPlacement, GroupHeadline, GroupState, HeadlineValue,
+            IndicatorNode, KeyedChildEvent, NodeGestures, NodeStateMessage, Presence, SectionNode,
             panel_node::PanelNode,
         },
         slider_control::SliderControl,
@@ -240,7 +240,7 @@ impl From<NodeStateMessage> for WindowsMessage {
 }
 
 impl Index<WindowStylingIndicatorKey> for WindowsGroup {
-    type Output = ChildEntry<WindowsGroup>;
+    type Output = dyn IndicatorNode<WindowsGroup>;
 
     fn index(&self, key: WindowStylingIndicatorKey) -> &Self::Output {
         &self.indicators[key]
@@ -249,7 +249,7 @@ impl Index<WindowStylingIndicatorKey> for WindowsGroup {
 
 impl PanelNode for WindowsGroup {
     type ChildKey = WindowStylingIndicatorKey;
-    type Child = ChildEntry<WindowsGroup>;
+    type Child = dyn IndicatorNode<WindowsGroup>;
     type ChildMessage = SettingMessage;
     type ChildInput<'parent> = &'parent WindowStylingControls;
     type Message = WindowsMessage;

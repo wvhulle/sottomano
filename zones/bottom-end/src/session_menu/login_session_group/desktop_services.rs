@@ -8,8 +8,8 @@ use std::{
 use corredo::theming::text_color;
 use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    ChildEvent, ChildState, IndicatorNode, IndicatorState, Liveness, NodeAction, Presence,
-    SectionNode, panel_node::PanelNode,
+    ChildEvent, ChildState, IndicatorNode, Liveness, NodeAction, Presence, SectionNode,
+    panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -80,6 +80,7 @@ pub enum DesktopServicesIndicatorSection {
 }
 
 pub struct DesktopServicesIndicator {
+    pub state: ChildState,
     pub graphical_target: LatestSourceValue<GraphicalSessionTargetSource>,
     pub sections: BTreeMap<DesktopServicesIndicatorSection, SectionNode<DesktopServicesIndicator>>,
 }
@@ -87,6 +88,7 @@ pub struct DesktopServicesIndicator {
 impl Default for DesktopServicesIndicator {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             graphical_target: LatestSourceValue::default(),
             sections: BTreeMap::from([
                 (
@@ -142,6 +144,14 @@ impl PanelNode for DesktopServicesIndicator {
 }
 
 impl IndicatorNode<LoginSessionGroup> for DesktopServicesIndicator {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, input: LoginSessionInput<'_>, _clock: Clock) -> Presence {
         input.identity_presence()
     }
@@ -149,7 +159,6 @@ impl IndicatorNode<LoginSessionGroup> for DesktopServicesIndicator {
     fn icon<'node>(
         &'node self,
         _input: LoginSessionInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, LoginSessionReading> {
@@ -161,7 +170,6 @@ impl IndicatorNode<LoginSessionGroup> for DesktopServicesIndicator {
         &mut self,
         message: LoginSessionReading,
         _input: LoginSessionInput<'_>,
-        _state: &mut ChildState,
         _config: &Config,
         clock: Clock,
     ) -> NodeAction<ChildEvent<LoginSessionReading>> {

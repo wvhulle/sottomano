@@ -10,7 +10,7 @@ use iced::Element;
 use sottomano_panel_nodes::group_indicators::{
     gauge::Gauge,
     node_tree::{
-        IndicatorNode, IndicatorState, NodeValue, Presence, SectionNode, panel_node::PanelNode,
+        ChildState, IndicatorNode, NodeValue, Presence, SectionNode, panel_node::PanelNode,
     },
 };
 use sottomano_surfaces::{
@@ -145,6 +145,7 @@ fn metered_direction_section(
 }
 
 pub struct DirectionThroughput {
+    pub state: ChildState,
     pub direction: NetworkTrafficDirection,
     pub sections: BTreeMap<DirectionThroughputSection, SectionNode<DirectionThroughput>>,
 }
@@ -177,6 +178,7 @@ pub enum DirectionThroughputSection {
 impl From<NetworkTrafficDirection> for DirectionThroughput {
     fn from(direction: NetworkTrafficDirection) -> Self {
         Self {
+            state: ChildState::default(),
             direction,
             sections: BTreeMap::from([
                 (
@@ -240,6 +242,14 @@ impl PanelNode for DirectionThroughput {
 }
 
 impl IndicatorNode<ReachabilityGroup> for DirectionThroughput {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, input: ReachabilityInput<'_>, _clock: Clock) -> Presence {
         self.reading(input.throughput)
             .presence(|_| Presence::Listed)
@@ -248,7 +258,6 @@ impl IndicatorNode<ReachabilityGroup> for DirectionThroughput {
     fn icon<'node>(
         &'node self,
         input: ReachabilityInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, ReachabilityIndicatorMessage> {
@@ -266,7 +275,6 @@ impl IndicatorNode<ReachabilityGroup> for DirectionThroughput {
     fn value<'node>(
         &'node self,
         input: ReachabilityInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, ReachabilityIndicatorMessage> {

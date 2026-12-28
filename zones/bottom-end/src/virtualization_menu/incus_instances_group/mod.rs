@@ -9,7 +9,7 @@ use std::{
 use corredo::popovers::{MenuItem, MenuRowLayout};
 use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardOffer, ChildEntry, ChildNodes, DrawPlacement, GroupHeadline, GroupState, HeadlineValue,
+    CardOffer, ChildNodes, DrawPlacement, GroupHeadline, GroupState, HeadlineValue, IndicatorNode,
     KeyedChildEvent, Liveness, NodeAction, NodeGestures, NodeStateMessage, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
@@ -93,7 +93,7 @@ impl From<NodeStateMessage> for IncusInstancesMessage {
 }
 
 impl Index<GuestName> for IncusInstancesGroup {
-    type Output = ChildEntry<IncusInstancesGroup>;
+    type Output = dyn IndicatorNode<IncusInstancesGroup>;
 
     fn index(&self, key: GuestName) -> &Self::Output {
         &self.indicators[key]
@@ -102,7 +102,7 @@ impl Index<GuestName> for IncusInstancesGroup {
 
 impl PanelNode for IncusInstancesGroup {
     type ChildKey = GuestName;
-    type Child = ChildEntry<IncusInstancesGroup>;
+    type Child = dyn IndicatorNode<IncusInstancesGroup>;
     type ChildMessage = GuestPowerMessage;
     type ChildInput<'parent> = ();
     type Message = IncusInstancesMessage;

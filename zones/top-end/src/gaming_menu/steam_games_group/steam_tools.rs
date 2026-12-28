@@ -10,8 +10,8 @@ use corredo::{
 };
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardOffer, ChildEntry, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
-    HeadlineValue, KeyedChildEvent, NodeAction, NodeGestures, NodeStateMessage, Presence,
+    CardOffer, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline, GroupState, HeadlineValue,
+    IndicatorNode, KeyedChildEvent, NodeAction, NodeGestures, NodeStateMessage, Presence,
     panel_node::PanelNode,
 };
 use sottomano_surfaces::{
@@ -64,7 +64,7 @@ impl From<NodeStateMessage> for SteamToolsMessage {
 }
 
 impl Index<SteamAppKey> for SteamTools {
-    type Output = ChildEntry<SteamTools>;
+    type Output = dyn IndicatorNode<SteamTools>;
 
     fn index(&self, key: SteamAppKey) -> &Self::Output {
         &self.indicators[key]
@@ -73,7 +73,7 @@ impl Index<SteamAppKey> for SteamTools {
 
 impl PanelNode for SteamTools {
     type ChildKey = SteamAppKey;
-    type Child = ChildEntry<SteamTools>;
+    type Child = dyn IndicatorNode<SteamTools>;
     type ChildMessage = Infallible;
     type ChildInput<'parent> = &'parent SteamLibraryReading;
     type Message = SteamToolsMessage;

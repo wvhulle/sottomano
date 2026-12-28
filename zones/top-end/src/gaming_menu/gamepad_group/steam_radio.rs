@@ -12,7 +12,7 @@ use gamepad_steer_proxy::{
 };
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    IndicatorNode, IndicatorState, Presence, SectionNode, panel_node::PanelNode,
+    ChildState, IndicatorNode, Presence, SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -76,6 +76,7 @@ impl SteamRadio {
 }
 
 pub struct SteamRadioSignal {
+    pub state: ChildState,
     pub sections: BTreeMap<SteamRadioSection, SectionNode<SteamRadioSignal>>,
 }
 
@@ -87,6 +88,7 @@ pub enum SteamRadioSection {
 impl Default for SteamRadioSignal {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: BTreeMap::from([(
                 SteamRadioSection::PuckLink,
                 SectionNode::<SteamRadioSignal>::listed(
@@ -133,6 +135,14 @@ impl PanelNode for SteamRadioSignal {
 }
 
 impl IndicatorNode<ControllerGroup> for SteamRadioSignal {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, input: ControllerInput<'_>, _clock: Clock) -> Presence {
         match SteamRadio::measured(input.link) {
             Some(_) => Presence::Listed,
@@ -142,7 +152,6 @@ impl IndicatorNode<ControllerGroup> for SteamRadioSignal {
     fn icon<'node>(
         &'node self,
         _input: ControllerInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, ControllerIndicatorMessage> {
@@ -155,7 +164,6 @@ impl IndicatorNode<ControllerGroup> for SteamRadioSignal {
     fn value<'node>(
         &'node self,
         input: ControllerInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, ControllerIndicatorMessage> {

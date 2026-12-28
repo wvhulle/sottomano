@@ -9,7 +9,7 @@ use corredo::{popovers::ControlledValue, press_actions::PressAction};
 use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{
-        GestureResponse, IndicatorNode, IndicatorState, NodeGestures, PowerGlyph, Presence,
+        ChildState, GestureResponse, IndicatorNode, NodeGestures, PowerGlyph, Presence,
         PressStates, SectionNode,
         panel_node::PanelNode,
         press_states::{PressOffer, SwitchPressTexts},
@@ -33,6 +33,7 @@ use super::{
 const NEXT_SWITCH_TITLE: &str = "Next switch";
 
 pub struct AutoSwitch {
+    pub state: ChildState,
     pub sections: BTreeMap<AutoSwitchSection, SectionNode<AutoSwitch>>,
     pub press_states: PressStates<AutoSwitch, SwitchPosition>,
 }
@@ -45,6 +46,7 @@ pub enum AutoSwitchSection {
 impl Default for AutoSwitch {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: BTreeMap::from([(
                 AutoSwitchSection::NextSwitch,
                 SectionNode::<AutoSwitch> {
@@ -121,6 +123,14 @@ impl PanelNode for AutoSwitch {
 }
 
 impl IndicatorNode<DarkModeGroup> for AutoSwitch {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, input: DarkModeInput<'_>, _clock: Clock) -> Presence {
         input.readings.schedule_presence()
     }
@@ -128,7 +138,6 @@ impl IndicatorNode<DarkModeGroup> for AutoSwitch {
     fn icon<'node>(
         &'node self,
         input: DarkModeInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, DarkModeIndicatorMessage> {
@@ -142,7 +151,6 @@ impl IndicatorNode<DarkModeGroup> for AutoSwitch {
     fn value<'node>(
         &'node self,
         input: DarkModeInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> ControlledValue<'node, DarkModeIndicatorMessage> {

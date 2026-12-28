@@ -9,7 +9,7 @@ use corredo::{
 };
 use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardOffer, ChildEntry, ChildNodes, DrawPlacement, GroupHeadline, GroupState, HeadlineValue,
+    CardOffer, ChildNodes, DrawPlacement, GroupHeadline, GroupState, HeadlineValue, IndicatorNode,
     KeyedChildEvent, NodeAction, NodeGestures, NodeStateMessage, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
@@ -66,7 +66,7 @@ impl From<NodeStateMessage> for ClipboardMessage {
 }
 
 impl Index<ClipboardIndicatorKey> for ClipboardGroup {
-    type Output = ChildEntry<ClipboardGroup>;
+    type Output = dyn IndicatorNode<ClipboardGroup>;
 
     fn index(&self, key: ClipboardIndicatorKey) -> &Self::Output {
         &self.indicators[key]
@@ -75,7 +75,7 @@ impl Index<ClipboardIndicatorKey> for ClipboardGroup {
 
 impl PanelNode for ClipboardGroup {
     type ChildKey = ClipboardIndicatorKey;
-    type Child = ChildEntry<ClipboardGroup>;
+    type Child = dyn IndicatorNode<ClipboardGroup>;
     type ChildMessage = CurrentClipboardMessage;
     type ChildInput<'parent> = ();
     type Message = ClipboardMessage;

@@ -15,8 +15,8 @@ use sottomano_compositor_model::compositor_output_facts::OutputInfo;
 use sottomano_panel_nodes::group_indicators::{
     indicator_drawing::readout_view,
     node_tree::{
-        CardOffer, ChildEntry, ChildEvent, ChildNodes, DrawPlacement, GestureResponse,
-        GroupHeadline, GroupState, HeadlineValue, KeyedChildEvent, NodeAction, NodeOpening,
+        CardOffer, ChildEvent, ChildNodes, DrawPlacement, GestureResponse, GroupHeadline,
+        GroupState, HeadlineValue, IndicatorNode, KeyedChildEvent, NodeAction, NodeOpening,
         NodeStateMessage, PressStates,
         panel_node::PanelNode,
         press_states::{PressNode, PressOffer},
@@ -107,7 +107,7 @@ impl From<NodeStateMessage> for MonitorMessage {
 }
 
 impl Index<MonitorIndicatorKey> for MonitorGroup {
-    type Output = ChildEntry<MonitorGroup>;
+    type Output = dyn IndicatorNode<MonitorGroup>;
 
     fn index(&self, key: MonitorIndicatorKey) -> &Self::Output {
         &self.indicators[key]
@@ -116,7 +116,7 @@ impl Index<MonitorIndicatorKey> for MonitorGroup {
 
 impl PanelNode for MonitorGroup {
     type ChildKey = MonitorIndicatorKey;
-    type Child = ChildEntry<MonitorGroup>;
+    type Child = dyn IndicatorNode<MonitorGroup>;
     type ChildMessage = MonitorIndicatorMessage;
     type ChildInput<'parent> = MonitorInput<'parent>;
     type Message = MonitorMessage;
@@ -279,7 +279,8 @@ impl MonitorGroup {
             outputs: OutputFacts::OutsideView,
             group_state: &self.state,
         };
-        self.indicators.all_readings_changed(input, config, clock)
+        self.indicators
+            .all_readings_changed(input, &self.state, config, clock)
     }
 
     pub fn update(

@@ -13,8 +13,8 @@ use sottomano_panel_nodes::group_indicators::{
     gauge::Gauge,
     indicator_alert::NodeAlert,
     node_tree::{
-        ChildEvent, ChildState, IndicatorNode, IndicatorState, Liveness, NodeAction, NodeValue,
-        Presence, SectionNode, panel_node::PanelNode,
+        ChildEvent, ChildState, IndicatorNode, Liveness, NodeAction, NodeValue, Presence,
+        SectionNode, panel_node::PanelNode,
     },
 };
 use sottomano_surfaces::{
@@ -129,6 +129,7 @@ pub enum UsageWindowsSection {
 }
 
 pub struct UsageWindows {
+    pub state: ChildState,
     pub windows: LatestSourceValue<ClaudeUsageWindowsSource>,
     pub sections: BTreeMap<UsageWindowsSection, SectionNode<UsageWindows>>,
 }
@@ -136,6 +137,7 @@ pub struct UsageWindows {
 impl From<&StoredSecret> for UsageWindows {
     fn from(stored_secret: &StoredSecret) -> Self {
         Self {
+            state: ChildState::default(),
             windows: LatestSourceValue::keyed_by_secret(stored_secret),
             sections: BTreeMap::from([
                 (
@@ -266,6 +268,14 @@ impl PanelNode for UsageWindows {
 }
 
 impl IndicatorNode<ClaudeUsageGroup> for UsageWindows {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, _input: ClaudeUsageInput<'_>, _clock: Clock) -> Presence {
         NodeValue::from(&self.windows).presence(|_windows| Presence::Listed)
     }
@@ -273,13 +283,13 @@ impl IndicatorNode<ClaudeUsageGroup> for UsageWindows {
     fn icon<'node>(
         &'node self,
         _input: ClaudeUsageInput<'node>,
-        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> Element<'node, ClaudeIndicatorMessage> {
         status_glyph(
             Phosphor::Gauge(Weight::Regular).into(),
-            state
+            self.state
+                .indicator()
                 .recovery
                 .shown_look(self.status_look(config, clock), clock),
             config.theme.font.icon_size_px,
@@ -289,11 +299,12 @@ impl IndicatorNode<ClaudeUsageGroup> for UsageWindows {
     fn value<'node>(
         &'node self,
         _input: ClaudeUsageInput<'node>,
-        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> ControlledValue<'node, ClaudeIndicatorMessage> {
-        let look = state
+        let look = self
+            .state
+            .indicator()
             .recovery
             .shown_look(self.status_look(config, clock), clock);
         ControlledValue::Uncontrolled(NodeValue::from(&self.windows).view(config, |windows| {
@@ -311,7 +322,6 @@ impl IndicatorNode<ClaudeUsageGroup> for UsageWindows {
         &mut self,
         message: ClaudeIndicatorMessage,
         input: ClaudeUsageInput<'_>,
-        state: &mut ChildState,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<ChildEvent<ClaudeIndicatorMessage>> {
@@ -322,8 +332,8 @@ impl IndicatorNode<ClaudeUsageGroup> for UsageWindows {
         let Some(reading) = self.windows.get() else {
             return NodeAction::None;
         };
-        state.raised(
-            &NodeAlert::quota_pace(
+        self.state.raised(
+            NodeAlert::quota_pace(
                 usage_windows_severity(reading, config.panel_menus.services.budget_used, clock),
                 reading.quotas(clock.utc()),
             ),

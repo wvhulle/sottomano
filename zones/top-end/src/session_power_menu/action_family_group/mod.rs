@@ -11,8 +11,8 @@ use corredo::{
 use iced::{Element, Task};
 use sottomano_panel_nodes::{
     group_indicators::node_tree::{
-        CardOffer, ChildEntry, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
-        HeadlineValue, KeyedChildEvent, NodeAction, NodeGestures, NodeStateMessage,
+        CardOffer, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline, GroupState, HeadlineValue,
+        IndicatorNode, KeyedChildEvent, NodeAction, NodeGestures, NodeStateMessage,
         panel_node::PanelNode,
     },
     idle_chain::relative_idle_chain::{ResolvedIdleChain, ScheduledAfterIdle},
@@ -117,7 +117,7 @@ impl From<NodeStateMessage> for ActionFamilyMessage {
 }
 
 impl Index<SessionAction> for ActionFamilyGroup {
-    type Output = ChildEntry<ActionFamilyGroup>;
+    type Output = dyn IndicatorNode<ActionFamilyGroup>;
 
     fn index(&self, key: SessionAction) -> &Self::Output {
         &self.indicators[key]
@@ -126,7 +126,7 @@ impl Index<SessionAction> for ActionFamilyGroup {
 
 impl PanelNode for ActionFamilyGroup {
     type ChildKey = SessionAction;
-    type Child = ChildEntry<ActionFamilyGroup>;
+    type Child = dyn IndicatorNode<ActionFamilyGroup>;
     type ChildMessage = SessionActionMessage;
     type ChildInput<'parent> = PowerMenuReadings<'parent>;
     type Message = ActionFamilyMessage;

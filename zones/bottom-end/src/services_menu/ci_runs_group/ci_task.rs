@@ -14,8 +14,8 @@ use corredo::{
 use iced::{Element, Task};
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{
-        ChildEvent, ChildState, GestureResponse, IndicatorNode, IndicatorState, NodeAction,
-        NodeGestures, PressStates, SectionNode,
+        ChildEvent, ChildState, GestureResponse, IndicatorNode, NodeAction, NodeGestures,
+        PressStates, SectionNode,
         panel_node::PanelNode,
         press_states::{PressNode, PressOffer},
     },
@@ -136,6 +136,7 @@ pub enum CiTaskSection {
 }
 
 pub struct CiTaskIndicator {
+    pub state: ChildState,
     pub runner_kind: CiRunnerKind,
     pub runner_label: String,
     pub task: CiTask,
@@ -147,6 +148,7 @@ impl CiTaskIndicator {
     #[must_use]
     pub fn running(watched: &WatchedCiRunner<'_>, task: &CiTask) -> Self {
         Self {
+            state: ChildState::default(),
             runner_kind: watched.kind,
             runner_label: watched.runner_label.to_owned(),
             task: task.clone(),
@@ -208,10 +210,17 @@ impl PanelNode for CiTaskIndicator {
 }
 
 impl IndicatorNode<CiRunsGroup> for CiTaskIndicator {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn icon<'node>(
         &'node self,
         _input: &'node CiRunnerReadings,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, CiRunMessage> {
@@ -225,7 +234,6 @@ impl IndicatorNode<CiRunsGroup> for CiTaskIndicator {
     fn value<'node>(
         &'node self,
         _input: &'node CiRunnerReadings,
-        _state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> ControlledValue<'node, CiRunMessage> {
@@ -254,7 +262,6 @@ impl IndicatorNode<CiRunsGroup> for CiTaskIndicator {
         &mut self,
         message: CiRunMessage,
         _input: &CiRunnerReadings,
-        _state: &mut ChildState,
         _config: &Config,
         _clock: Clock,
     ) -> NodeAction<ChildEvent<CiRunMessage>> {

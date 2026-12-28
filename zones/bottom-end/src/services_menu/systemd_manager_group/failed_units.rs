@@ -18,8 +18,8 @@ use iced::{
 use sottomano_panel_nodes::group_indicators::{
     indicator_drawing::{ReadoutBadge, badged},
     node_tree::{
-        BusLink, ChildEvent, ChildState, GestureResponse, IndicatorNode, IndicatorState, Liveness,
-        NodeAction, NodeGestures, NodeValue, Presence, PressStates, SectionNode,
+        BusLink, ChildEvent, ChildState, GestureResponse, IndicatorNode, Liveness, NodeAction,
+        NodeGestures, NodeValue, Presence, PressStates, SectionNode,
         panel_node::PanelNode,
         press_states::{PressNode, PressOffer},
     },
@@ -125,6 +125,7 @@ pub enum FailedUnitsIndicatorSection {
 }
 
 pub struct FailedUnitsIndicator {
+    pub state: ChildState,
     pub scope: SystemdUnitScope,
     pub failed: LatestSourceValue<FailedUnitsSource>,
     pub sections: BTreeMap<FailedUnitsIndicatorSection, SectionNode<FailedUnitsIndicator>>,
@@ -134,6 +135,7 @@ pub struct FailedUnitsIndicator {
 impl From<SystemdUnitScope> for FailedUnitsIndicator {
     fn from(scope: SystemdUnitScope) -> Self {
         Self {
+            state: ChildState::default(),
             scope,
             failed: LatestSourceValue::default(),
             sections: BTreeMap::from([(
@@ -214,6 +216,14 @@ impl PanelNode for FailedUnitsIndicator {
 }
 
 impl IndicatorNode<SystemdManagerGroup> for FailedUnitsIndicator {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, _input: SystemdInput<'_>, _clock: Clock) -> Presence {
         match NodeValue::from(&self.failed) {
             NodeValue::Fresh(failed) | NodeValue::Stale(failed)
@@ -229,7 +239,6 @@ impl IndicatorNode<SystemdManagerGroup> for FailedUnitsIndicator {
     fn icon<'node>(
         &'node self,
         _input: SystemdInput<'node>,
-        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> Element<'node, SystemdIndicatorMessage> {
@@ -239,7 +248,10 @@ impl IndicatorNode<SystemdManagerGroup> for FailedUnitsIndicator {
                 SystemdUnitScope::SystemWide => Phosphor::HardDrives(Weight::Regular),
             }
             .into(),
-            state.recovery.shown_look(self.status_look(), clock),
+            self.state
+                .indicator()
+                .recovery
+                .shown_look(self.status_look(), clock),
             config.theme.font.icon_size_px,
         )
     }
@@ -247,7 +259,6 @@ impl IndicatorNode<SystemdManagerGroup> for FailedUnitsIndicator {
     fn value<'node>(
         &'node self,
         _input: SystemdInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, SystemdIndicatorMessage> {
@@ -259,16 +270,19 @@ impl IndicatorNode<SystemdManagerGroup> for FailedUnitsIndicator {
     fn pinned_view<'node>(
         &'node self,
         input: SystemdInput<'node>,
-        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> Element<'node, SystemdIndicatorMessage> {
-        let look = state.recovery.shown_look(self.status_look(), clock);
+        let look = self
+            .state
+            .indicator()
+            .recovery
+            .shown_look(self.status_look(), clock);
         badged(
             config,
             row![
-                self.icon(input, state, config, clock),
-                self.value(input, state, config, clock)
+                self.icon(input, config, clock),
+                self.value(input, config, clock)
                     .joined(config.theme.spacing.item_gap)
             ]
             .spacing(config.theme.spacing.item_gap)
@@ -295,7 +309,6 @@ impl IndicatorNode<SystemdManagerGroup> for FailedUnitsIndicator {
         &mut self,
         message: SystemdIndicatorMessage,
         input: SystemdInput<'_>,
-        state: &mut ChildState,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<ChildEvent<SystemdIndicatorMessage>> {
@@ -303,8 +316,8 @@ impl IndicatorNode<SystemdManagerGroup> for FailedUnitsIndicator {
             SystemdIndicatorMessage::Failed(delivery) => {
                 self.failed.receive(delivery, clock);
                 match self.failed.get() {
-                    Some(failed_units) => state.raised(
-                        &failed_units_alert(failed_units, config, clock),
+                    Some(failed_units) => self.state.raised(
+                        failed_units_alert(failed_units, config, clock),
                         self.to_string(),
                         config,
                         clock,

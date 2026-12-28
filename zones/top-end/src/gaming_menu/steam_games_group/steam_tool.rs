@@ -8,7 +8,7 @@ use std::{
 use corredo::popovers::ControlledValue;
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    IndicatorNode, IndicatorState, SectionNode, panel_node::PanelNode,
+    ChildState, IndicatorNode, SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -50,6 +50,7 @@ fn tool_section(
 }
 
 pub struct SteamTool {
+    pub state: ChildState,
     pub app: SteamAppKey,
     pub sections: BTreeMap<SteamToolSection, SectionNode<SteamTool>>,
 }
@@ -62,6 +63,7 @@ pub enum SteamToolSection {
 impl From<SteamAppKey> for SteamTool {
     fn from(app: SteamAppKey) -> Self {
         Self {
+            state: ChildState::default(),
             app,
             sections: BTreeMap::from([(
                 SteamToolSection::Installed,
@@ -107,10 +109,17 @@ impl PanelNode for SteamTool {
 }
 
 impl IndicatorNode<SteamTools> for SteamTool {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn icon<'node>(
         &'node self,
         _input: &'node SteamLibraryReading,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, Infallible> {
@@ -119,7 +128,6 @@ impl IndicatorNode<SteamTools> for SteamTool {
     fn value<'node>(
         &'node self,
         input: &'node SteamLibraryReading,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, Infallible> {

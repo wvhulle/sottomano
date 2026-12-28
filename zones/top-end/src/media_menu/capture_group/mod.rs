@@ -21,9 +21,9 @@ use sottomano_panel_nodes::{
         app_window_focus::AppWindowFocus,
         group_notices::ShellNotice,
         node_tree::{
-            CardOffer, ChildEntry, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline,
-            GroupState, HeadlineValue, KeyedChildEvent, NodeAction, NodeGestures, NodeStateMessage,
-            Presence, panel_node::PanelNode,
+            CardOffer, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
+            HeadlineValue, IndicatorNode, KeyedChildEvent, NodeAction, NodeGestures,
+            NodeStateMessage, Presence, panel_node::PanelNode,
         },
     },
     group_menus::group_menu_state::GroupMenuMessage,
@@ -75,7 +75,7 @@ impl From<NodeStateMessage> for CaptureMessage {
 }
 
 impl Index<CapturingAppKey> for CaptureGroup {
-    type Output = ChildEntry<CaptureGroup>;
+    type Output = dyn IndicatorNode<CaptureGroup>;
 
     fn index(&self, key: CapturingAppKey) -> &Self::Output {
         &self.indicators[key]
@@ -84,7 +84,7 @@ impl Index<CapturingAppKey> for CaptureGroup {
 
 impl PanelNode for CaptureGroup {
     type ChildKey = CapturingAppKey;
-    type Child = ChildEntry<CaptureGroup>;
+    type Child = dyn IndicatorNode<CaptureGroup>;
     type ChildMessage = CapturingAppMessage;
     type ChildInput<'parent> = CaptureReadings<'parent>;
     type Message = CaptureMessage;

@@ -8,7 +8,7 @@ use std::{
 use corredo::{popovers::ControlledValue, theming::text_color};
 use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    IndicatorNode, IndicatorState, NodeValue, SectionNode, panel_node::PanelNode,
+    ChildState, IndicatorNode, NodeValue, SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -53,6 +53,7 @@ impl From<&CpuClock> for PerCoreClocks {
 }
 
 pub struct CpuFrequency {
+    pub state: ChildState,
     pub sections: BTreeMap<CpuFrequencySection, SectionNode<CpuFrequency>>,
 }
 
@@ -65,6 +66,7 @@ pub enum CpuFrequencySection {
 impl Default for CpuFrequency {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: BTreeMap::from([
                 (
                     CpuFrequencySection::Summary,
@@ -163,10 +165,17 @@ impl PanelNode for CpuFrequency {
 }
 
 impl IndicatorNode<ComputeGroup> for CpuFrequency {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn icon<'node>(
         &'node self,
         _input: ComputeInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, ComputeIndicatorMessage> {
@@ -176,7 +185,6 @@ impl IndicatorNode<ComputeGroup> for CpuFrequency {
     fn value<'node>(
         &'node self,
         input: ComputeInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, ComputeIndicatorMessage> {

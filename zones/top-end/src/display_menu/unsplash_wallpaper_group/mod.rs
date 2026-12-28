@@ -10,8 +10,8 @@ use corredo::{
 };
 use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    BusLink, CardOffer, ChildEntry, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline,
-    GroupState, KeyedChildEvent, Liveness, NodeAction, NodeGestures, NodeStateMessage,
+    BusLink, CardOffer, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
+    IndicatorNode, KeyedChildEvent, Liveness, NodeAction, NodeGestures, NodeStateMessage,
     panel_node::PanelNode,
 };
 use sottomano_surfaces::{
@@ -72,7 +72,7 @@ impl From<NodeStateMessage> for WallpaperMessage {
 }
 
 impl Index<WallpaperIndicatorKey> for UnsplashWallpaperGroup {
-    type Output = ChildEntry<UnsplashWallpaperGroup>;
+    type Output = dyn IndicatorNode<UnsplashWallpaperGroup>;
 
     fn index(&self, key: WallpaperIndicatorKey) -> &Self::Output {
         &self.indicators[key]
@@ -81,7 +81,7 @@ impl Index<WallpaperIndicatorKey> for UnsplashWallpaperGroup {
 
 impl PanelNode for UnsplashWallpaperGroup {
     type ChildKey = WallpaperIndicatorKey;
-    type Child = ChildEntry<UnsplashWallpaperGroup>;
+    type Child = dyn IndicatorNode<UnsplashWallpaperGroup>;
     type ChildMessage = Infallible;
     type ChildInput<'parent> = WallpaperInput<'parent>;
     type Message = WallpaperMessage;

@@ -13,8 +13,8 @@ use corredo::{
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{
-        GestureResponse, IndicatorNode, IndicatorState, NodeGestures, NodeValue, Presence,
-        PressStates, SectionNode,
+        ChildState, GestureResponse, IndicatorNode, NodeGestures, NodeValue, Presence, PressStates,
+        SectionNode,
         panel_node::PanelNode,
         press_states::{PressNode, PressOffer},
     },
@@ -66,6 +66,7 @@ pub fn gamma_presence(gamma: &LatestSourceValue<ColorTemperatureSource>) -> Pres
 }
 
 pub struct GammaSlider {
+    pub state: ChildState,
     pub setting: GammaSetting,
     pub sections: BTreeMap<GammaSection, SectionNode<GammaSlider>>,
     pub press_states: PressStates<GammaSlider, ()>,
@@ -79,6 +80,7 @@ pub enum GammaSection {
 impl From<GammaSetting> for GammaSlider {
     fn from(setting: GammaSetting) -> Self {
         Self {
+            state: ChildState::default(),
             setting,
             sections: BTreeMap::from([(
                 GammaSection::Reading,
@@ -148,6 +150,14 @@ impl PanelNode for GammaSlider {
 }
 
 impl IndicatorNode<ColorTemperatureGroup> for GammaSlider {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, input: ColorTemperatureInput<'_>, _clock: Clock) -> Presence {
         gamma_presence(&input.readings.gamma)
     }
@@ -155,7 +165,6 @@ impl IndicatorNode<ColorTemperatureGroup> for GammaSlider {
     fn icon<'node>(
         &'node self,
         input: ColorTemperatureInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, ColorTemperatureIndicatorMessage> {
@@ -170,7 +179,6 @@ impl IndicatorNode<ColorTemperatureGroup> for GammaSlider {
     fn value<'node>(
         &'node self,
         input: ColorTemperatureInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, ColorTemperatureIndicatorMessage> {
@@ -184,7 +192,6 @@ impl IndicatorNode<ColorTemperatureGroup> for GammaSlider {
     fn pinned_view<'node>(
         &'node self,
         input: ColorTemperatureInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, ColorTemperatureIndicatorMessage> {

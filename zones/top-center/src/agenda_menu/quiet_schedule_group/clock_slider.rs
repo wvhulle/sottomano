@@ -15,7 +15,7 @@ use iced::Element;
 use sottomano_panel_nodes::{
     group_indicators::{
         node_tree::{
-            GestureResponse, IndicatorNode, IndicatorState, NodeGestures, PressStates, SectionNode,
+            ChildState, GestureResponse, IndicatorNode, NodeGestures, PressStates, SectionNode,
             panel_node::PanelNode,
             press_states::{PressNode, PressOffer},
         },
@@ -149,6 +149,7 @@ impl IndexMut<QuietSlider> for QuietSliders {
 }
 
 pub struct ScheduleSlider {
+    pub state: ChildState,
     pub slider: QuietSlider,
     pub sections: BTreeMap<ScheduleSliderSection, SectionNode<ScheduleSlider>>,
     pub press_states: PressStates<ScheduleSlider, ()>,
@@ -169,6 +170,7 @@ pub enum ScheduleSliderSection {
 impl From<QuietSlider> for ScheduleSlider {
     fn from(slider: QuietSlider) -> Self {
         Self {
+            state: ChildState::default(),
             slider,
             sections: BTreeMap::from([(
                 ScheduleSliderSection::Readout,
@@ -226,10 +228,17 @@ impl PanelNode for ScheduleSlider {
 }
 
 impl IndicatorNode<QuietScheduleGroup> for ScheduleSlider {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn icon<'node>(
         &'node self,
         input: QuietScheduleInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, QuietIndicatorMessage> {
@@ -244,7 +253,6 @@ impl IndicatorNode<QuietScheduleGroup> for ScheduleSlider {
     fn value<'node>(
         &'node self,
         input: QuietScheduleInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, QuietIndicatorMessage> {
@@ -258,7 +266,6 @@ impl IndicatorNode<QuietScheduleGroup> for ScheduleSlider {
     fn pinned_view<'node>(
         &'node self,
         input: QuietScheduleInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, QuietIndicatorMessage> {

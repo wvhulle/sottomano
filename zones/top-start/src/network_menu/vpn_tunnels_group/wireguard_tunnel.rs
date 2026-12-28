@@ -10,8 +10,8 @@ use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::{
     indicator_drawing::ReadoutBadge,
     node_tree::{
-        BusLink, ChildEvent, ChildState, GestureResponse, IndicatorNode, IndicatorState, Liveness,
-        NodeAction, NodeGestures, NodeValue, PowerGlyph, PressStates, SectionNode,
+        BusLink, ChildEvent, ChildState, GestureResponse, IndicatorNode, Liveness, NodeAction,
+        NodeGestures, NodeValue, PowerGlyph, PressStates, SectionNode,
         panel_node::PanelNode,
         press_states::{PressOffer, SwitchPressTexts},
     },
@@ -41,6 +41,7 @@ use super::{
 };
 
 pub struct WireguardTunnel {
+    pub state: ChildState,
     pub tunnel: Tunnel,
     pub tunnel_address: LatestSourceValue<TunnelAddressSource>,
     pub sections: BTreeMap<WireguardTunnelSection, SectionNode<WireguardTunnel>>,
@@ -64,6 +65,7 @@ pub enum WireguardTunnelSection {
 impl From<Tunnel> for WireguardTunnel {
     fn from(tunnel: Tunnel) -> Self {
         Self {
+            state: ChildState::default(),
             tunnel,
             tunnel_address: LatestSourceValue::default(),
             sections: BTreeMap::from([
@@ -140,10 +142,17 @@ impl PanelNode for WireguardTunnel {
 }
 
 impl IndicatorNode<VpnTunnelsGroup> for WireguardTunnel {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn icon<'node>(
         &'node self,
         _input: VpnTunnelsInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, VpnIndicatorMessage> {
@@ -157,7 +166,6 @@ impl IndicatorNode<VpnTunnelsGroup> for WireguardTunnel {
     fn value<'node>(
         &'node self,
         input: VpnTunnelsInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, VpnIndicatorMessage> {
@@ -182,7 +190,6 @@ impl IndicatorNode<VpnTunnelsGroup> for WireguardTunnel {
         &mut self,
         message: VpnIndicatorMessage,
         input: VpnTunnelsInput<'_>,
-        _state: &mut ChildState,
         _config: &Config,
         clock: Clock,
     ) -> NodeAction<ChildEvent<VpnIndicatorMessage>> {
@@ -210,7 +217,6 @@ impl IndicatorNode<VpnTunnelsGroup> for WireguardTunnel {
     fn reading_changed(
         &mut self,
         input: VpnTunnelsInput<'_>,
-        _state: &mut ChildState,
         _config: &Config,
         _clock: Clock,
     ) -> NodeAction<ChildEvent<VpnIndicatorMessage>> {

@@ -9,7 +9,7 @@ use corredo::{
 };
 use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardOffer, ChildEntry, ChildNodes, DrawPlacement, GroupHeadline, GroupState, HeadlineValue,
+    CardOffer, ChildNodes, DrawPlacement, GroupHeadline, GroupState, HeadlineValue, IndicatorNode,
     KeyedChildEvent, NodeAction, NodeGestures, NodeStateMessage, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
@@ -62,7 +62,7 @@ impl From<NodeStateMessage> for PortableDeviceMessage {
 }
 
 impl Index<PortableDeviceIndicatorKey> for PortableDeviceCard {
-    type Output = ChildEntry<PortableDeviceCard>;
+    type Output = dyn IndicatorNode<PortableDeviceCard>;
 
     fn index(&self, key: PortableDeviceIndicatorKey) -> &Self::Output {
         &self.indicators[key]
@@ -71,7 +71,7 @@ impl Index<PortableDeviceIndicatorKey> for PortableDeviceCard {
 
 impl PanelNode for PortableDeviceCard {
     type ChildKey = PortableDeviceIndicatorKey;
-    type Child = ChildEntry<PortableDeviceCard>;
+    type Child = dyn IndicatorNode<PortableDeviceCard>;
     type ChildMessage = NodeStateMessage;
     type ChildInput<'parent> = PortableDeviceInput<'parent>;
     type Message = PortableDeviceMessage;

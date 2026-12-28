@@ -9,8 +9,8 @@ use corredo::{popovers::ControlledValue, press_actions::PressAction};
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{
-        BusLink, ChildEvent, ChildState, GestureResponse, IndicatorNode, IndicatorState,
-        NodeAction, NodeGestures, NodeValue, PowerGlyph, PressStates, SectionNode,
+        BusLink, ChildEvent, ChildState, GestureResponse, IndicatorNode, NodeAction, NodeGestures,
+        NodeValue, PowerGlyph, PressStates, SectionNode,
         panel_node::PanelNode,
         press_states::{PressOffer, SwitchPressTexts},
     },
@@ -119,6 +119,7 @@ fn vpn_connection_section(connection: &VpnConnection) -> SectionBody {
 }
 
 pub struct VpnConnectionRow {
+    pub state: ChildState,
     pub connection: VpnConnection,
     pub sections: BTreeMap<VpnConnectionRowSection, SectionNode<VpnConnectionRow>>,
     pub press_states: PressStates<VpnConnectionRow, SwitchPosition>,
@@ -132,6 +133,7 @@ pub enum VpnConnectionRowSection {
 impl From<VpnConnection> for VpnConnectionRow {
     fn from(connection: VpnConnection) -> Self {
         Self {
+            state: ChildState::default(),
             connection,
             sections: BTreeMap::from([(
                 VpnConnectionRowSection::Connection,
@@ -186,10 +188,17 @@ impl PanelNode for VpnConnectionRow {
 }
 
 impl IndicatorNode<VpnTunnelsGroup> for VpnConnectionRow {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn icon<'node>(
         &'node self,
         _input: VpnTunnelsInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, VpnIndicatorMessage> {
@@ -203,7 +212,6 @@ impl IndicatorNode<VpnTunnelsGroup> for VpnConnectionRow {
     fn value<'node>(
         &'node self,
         input: VpnTunnelsInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, VpnIndicatorMessage> {
@@ -218,7 +226,6 @@ impl IndicatorNode<VpnTunnelsGroup> for VpnConnectionRow {
         &mut self,
         message: VpnIndicatorMessage,
         input: VpnTunnelsInput<'_>,
-        _state: &mut ChildState,
         _config: &Config,
         _clock: Clock,
     ) -> NodeAction<ChildEvent<VpnIndicatorMessage>> {

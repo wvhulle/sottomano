@@ -101,7 +101,7 @@ mod tests {
 
     fn unwatched_row() -> ToastingState {
         ToastingState {
-            indicator: IndicatorState::from(compute_group().row_key(&ROW_NAME)),
+            indicator: IndicatorState::default(),
             watch: WatchSetting::Unset,
             default_watch: AlertWatch::Unwatched,
         }
@@ -113,8 +113,11 @@ mod tests {
             Severity::Critical,
             SeverityToast::new(Severity::Critical, "Row in trouble"),
         );
+        let config = Config::default();
+        let clock = Clock::real();
         let raised = row
-            .raised(&alert, &ROW_NAME, &Config::default(), Clock::real(), &group)
+            .raised(alert, &ROW_NAME, &config, clock, &group)
+            .addressed(&group.row_key(&ROW_NAME), &config, clock)
             .map(PanelMenusMessage::Shared);
         let NodeAction::Batch(actions) = raised else {
             panic!("raising an alert batches its toasts with the recovery expiry");
@@ -138,9 +141,11 @@ mod tests {
     fn switching_the_bell_on_shows_the_held_toast_without_a_new_reading() {
         let mut row = unwatched_row();
         let mut panel_alerts = recorded_trouble(&mut row);
-        panel_alerts.record_watch(&row.indicator.key, AlertWatch::Watched);
+        panel_alerts.record_watch(&compute_group().row_key(&ROW_NAME), AlertWatch::Watched);
         assert_eq!(panel_alerts.toasts().ongoing_toasts.len(), 1);
-        let alert_lines = panel_alerts.row_lines.row_lines(&row.indicator.key);
+        let alert_lines = panel_alerts
+            .row_lines
+            .row_lines(&compute_group().row_key(&ROW_NAME));
         assert!(
             alert_lines
                 .iter()
@@ -152,8 +157,8 @@ mod tests {
     fn switching_the_bell_off_hides_the_toast_at_once() {
         let mut row = unwatched_row();
         let mut panel_alerts = recorded_trouble(&mut row);
-        panel_alerts.record_watch(&row.indicator.key, AlertWatch::Watched);
-        panel_alerts.record_watch(&row.indicator.key, AlertWatch::Unwatched);
+        panel_alerts.record_watch(&compute_group().row_key(&ROW_NAME), AlertWatch::Watched);
+        panel_alerts.record_watch(&compute_group().row_key(&ROW_NAME), AlertWatch::Unwatched);
         assert!(panel_alerts.toasts().ongoing_toasts.is_empty());
     }
 }

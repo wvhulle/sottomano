@@ -9,7 +9,7 @@ use corredo::popovers::ControlledValue;
 use iced::Element;
 use protection_status_proxy::{ManualScan, ManualScanPhase, ScheduledScan, ThreatCount};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    IndicatorNode, IndicatorState, NodeValue, Presence, SectionNode, panel_node::PanelNode,
+    ChildState, IndicatorNode, NodeValue, Presence, SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -122,12 +122,14 @@ pub enum ScanProgressIndicatorSection {
 }
 
 pub struct ScanProgressIndicator {
+    pub state: ChildState,
     pub sections: BTreeMap<ScanProgressIndicatorSection, SectionNode<ScanProgressIndicator>>,
 }
 
 impl Default for ScanProgressIndicator {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: BTreeMap::from([
                 (
                     ScanProgressIndicatorSection::ManualScan,
@@ -187,6 +189,14 @@ impl PanelNode for ScanProgressIndicator {
 }
 
 impl IndicatorNode<ClamavProtectionGroup> for ScanProgressIndicator {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, input: ProtectionInput<'_>, _clock: Clock) -> Presence {
         input.readings.presence()
     }
@@ -194,7 +204,6 @@ impl IndicatorNode<ClamavProtectionGroup> for ScanProgressIndicator {
     fn icon<'node>(
         &'node self,
         input: ProtectionInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, Infallible> {
@@ -208,7 +217,6 @@ impl IndicatorNode<ClamavProtectionGroup> for ScanProgressIndicator {
     fn value<'node>(
         &'node self,
         input: ProtectionInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, Infallible> {

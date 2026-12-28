@@ -8,8 +8,8 @@ use std::{
 use corredo::popovers::{MenuItem, MenuRowLayout};
 use iced::{Element, Subscription, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardOffer, ChildEntry, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
-    HeadlineValue, KeyedChildEvent, Liveness, NodeAction, NodeGestures, NodeStateMessage,
+    CardOffer, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline, GroupState, HeadlineValue,
+    IndicatorNode, KeyedChildEvent, Liveness, NodeAction, NodeGestures, NodeStateMessage,
     NodeValue, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
@@ -155,7 +155,7 @@ impl<Family: ContainerFamily> From<NodeStateMessage> for ContainerFamilyMessage<
 }
 
 impl<Family: ContainerFamily> Index<GuestName> for ContainerFamilyGroup<Family> {
-    type Output = ChildEntry<ContainerFamilyGroup<Family>>;
+    type Output = dyn IndicatorNode<ContainerFamilyGroup<Family>>;
 
     fn index(&self, key: GuestName) -> &Self::Output {
         &self.indicators[key]
@@ -164,7 +164,7 @@ impl<Family: ContainerFamily> Index<GuestName> for ContainerFamilyGroup<Family> 
 
 impl<Family: ContainerFamily> PanelNode for ContainerFamilyGroup<Family> {
     type ChildKey = GuestName;
-    type Child = ChildEntry<ContainerFamilyGroup<Family>>;
+    type Child = dyn IndicatorNode<ContainerFamilyGroup<Family>>;
     type ChildMessage = GuestPowerMessage;
     type ChildInput<'parent> = FamilyReadings<'parent, Family>;
     type Message = ContainerFamilyMessage<Family>;

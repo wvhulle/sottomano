@@ -10,8 +10,8 @@ use corredo::{
 use gamepad_steer_proxy::controller_family::ControllerFamily;
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardOffer, ChildEntry, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
-    HeadlineValue, KeyedChildEvent, NodeAction, NodeGestures, NodeStateMessage,
+    CardOffer, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline, GroupState, HeadlineValue,
+    IndicatorNode, KeyedChildEvent, NodeAction, NodeGestures, NodeStateMessage,
     panel_node::PanelNode,
 };
 use sottomano_surfaces::{
@@ -66,7 +66,7 @@ impl From<NodeStateMessage> for ControllerMessage {
 }
 
 impl Index<ControllerIndicatorKey> for ControllerGroup {
-    type Output = ChildEntry<ControllerGroup>;
+    type Output = dyn IndicatorNode<ControllerGroup>;
 
     fn index(&self, key: ControllerIndicatorKey) -> &Self::Output {
         &self.indicators[key]
@@ -75,7 +75,7 @@ impl Index<ControllerIndicatorKey> for ControllerGroup {
 
 impl PanelNode for ControllerGroup {
     type ChildKey = ControllerIndicatorKey;
-    type Child = ChildEntry<ControllerGroup>;
+    type Child = dyn IndicatorNode<ControllerGroup>;
     type ChildMessage = ControllerIndicatorMessage;
     type ChildInput<'parent> = ControllerInput<'parent>;
     type Message = ControllerMessage;
@@ -166,17 +166,14 @@ impl ControllerGroup {
                 title: self.to_string(),
                 icon: IconGlyph::from(Phosphor::Joystick(Weight::Regular))
                     .view(config.theme.font.icon_size_px, text_color),
-                value: HeadlineValue::Shown(
-                    connected
-                        .node
-                        .pinned_view(input, connected.state.indicator(), config, clock)
-                        .map(|message| {
-                            ControllerMessage::Indicator(KeyedChildEvent {
-                                key: ControllerIndicatorKey::Connected,
-                                event: ChildEvent::Node(message),
-                            })
-                        }),
-                ),
+                value: HeadlineValue::Shown(connected.pinned_view(input, config, clock).map(
+                    |message| {
+                        ControllerMessage::Indicator(KeyedChildEvent {
+                            key: ControllerIndicatorKey::Connected,
+                            event: ChildEvent::Node(message),
+                        })
+                    },
+                )),
                 gestures: NodeGestures::default(),
             },
             input,

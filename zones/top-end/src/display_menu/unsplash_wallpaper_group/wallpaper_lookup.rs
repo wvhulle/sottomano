@@ -16,7 +16,7 @@ use iced::{
 };
 use sottomano_app_integration::finished_commands::{self};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    IndicatorNode, IndicatorState, NodeValue, Presence, SectionNode, panel_node::PanelNode,
+    ChildState, IndicatorNode, NodeValue, Presence, SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -182,6 +182,7 @@ impl From<&Lookup> for SectionBody {
 }
 
 pub struct WallpaperLookup {
+    pub state: ChildState,
     pub sections: BTreeMap<LookupSection, SectionNode<WallpaperLookup>>,
 }
 
@@ -193,6 +194,7 @@ pub enum LookupSection {
 impl Default for WallpaperLookup {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: BTreeMap::from([(
                 LookupSection::File,
                 SectionNode::<WallpaperLookup>::listed(
@@ -233,6 +235,14 @@ impl PanelNode for WallpaperLookup {
 }
 
 impl IndicatorNode<UnsplashWallpaperGroup> for WallpaperLookup {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, input: WallpaperInput<'_>, _clock: Clock) -> Presence {
         NodeValue::from(input.lookup).presence(|_found| Presence::Listed)
     }
@@ -240,7 +250,6 @@ impl IndicatorNode<UnsplashWallpaperGroup> for WallpaperLookup {
     fn icon<'node>(
         &'node self,
         _input: WallpaperInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, Infallible> {
@@ -251,7 +260,6 @@ impl IndicatorNode<UnsplashWallpaperGroup> for WallpaperLookup {
     fn value<'node>(
         &'node self,
         input: WallpaperInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, Infallible> {

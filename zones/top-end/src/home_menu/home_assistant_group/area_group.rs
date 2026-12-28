@@ -9,7 +9,7 @@ use corredo::{
 };
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardOffer, ChildEntry, ChildNodes, DrawPlacement, GroupHeadline, GroupState, HeadlineValue,
+    CardOffer, ChildNodes, DrawPlacement, GroupHeadline, GroupState, HeadlineValue, IndicatorNode,
     KeyedChildEvent, NodeAction, NodeGestures, NodeStateMessage, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
@@ -73,7 +73,7 @@ impl From<NodeStateMessage> for AreaMessage {
 }
 
 impl Index<String> for AreaGroup {
-    type Output = ChildEntry<AreaGroup>;
+    type Output = dyn IndicatorNode<AreaGroup>;
 
     fn index(&self, key: String) -> &Self::Output {
         &self.indicators[key]
@@ -82,7 +82,7 @@ impl Index<String> for AreaGroup {
 
 impl PanelNode for AreaGroup {
     type ChildKey = String;
-    type Child = ChildEntry<AreaGroup>;
+    type Child = dyn IndicatorNode<AreaGroup>;
     type ChildMessage = EntityRowMessage;
     type ChildInput<'parent> = AreaInput<'parent>;
     type Message = AreaMessage;
@@ -139,7 +139,8 @@ impl AreaGroup {
                 EntityRow::from(entity.clone()),
             );
         });
-        self.indicators.all_readings_changed(input, config, clock)
+        self.indicators
+            .all_readings_changed(input, &self.state, config, clock)
     }
 
     #[must_use]

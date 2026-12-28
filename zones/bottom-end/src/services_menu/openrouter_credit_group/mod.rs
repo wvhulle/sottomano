@@ -9,7 +9,7 @@ use corredo::{
 };
 use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    BusLink, CardOffer, ChildEntry, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
+    BusLink, CardOffer, ChildNodes, DrawPlacement, GroupHeadline, GroupState, IndicatorNode,
     KeyedChildEvent, Liveness, NodeAction, NodeGestures, NodeStateMessage, Presence,
     panel_node::PanelNode,
 };
@@ -176,7 +176,7 @@ impl From<NodeStateMessage> for OpenRouterCreditMessage {
 }
 
 impl Index<OpenRouterCreditKey> for OpenRouterCreditGroup {
-    type Output = ChildEntry<OpenRouterCreditGroup>;
+    type Output = dyn IndicatorNode<OpenRouterCreditGroup>;
 
     fn index(&self, key: OpenRouterCreditKey) -> &Self::Output {
         &self.indicators[key]
@@ -185,7 +185,7 @@ impl Index<OpenRouterCreditKey> for OpenRouterCreditGroup {
 
 impl PanelNode for OpenRouterCreditGroup {
     type ChildKey = OpenRouterCreditKey;
-    type Child = ChildEntry<OpenRouterCreditGroup>;
+    type Child = dyn IndicatorNode<OpenRouterCreditGroup>;
     type ChildMessage = OpenRouterIndicatorMessage;
     type ChildInput<'parent> = OpenRouterCreditInput<'parent>;
     type Message = OpenRouterCreditMessage;
@@ -278,6 +278,7 @@ impl OpenRouterCreditGroup {
                         system_bus: &self.system_bus,
                         group_state: &self.state,
                     },
+                    &self.state,
                     config,
                     clock,
                 )

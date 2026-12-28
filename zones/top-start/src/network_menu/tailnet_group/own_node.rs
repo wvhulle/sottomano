@@ -8,7 +8,7 @@ use std::{
 use corredo::{popovers::ControlledValue, theming::text_color};
 use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    IndicatorNode, IndicatorState, NodeValue, Presence, SectionNode, panel_node::PanelNode,
+    ChildState, IndicatorNode, NodeValue, Presence, SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -150,6 +150,7 @@ fn capabilities_section(tailscale: &Tailscale) -> SectionBody {
 }
 
 pub struct OwnNode {
+    pub state: ChildState,
     pub sections: BTreeMap<OwnNodeSection, SectionNode<OwnNode>>,
 }
 
@@ -162,6 +163,7 @@ pub enum OwnNodeSection {
 impl Default for OwnNode {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: BTreeMap::from([
                 (
                     OwnNodeSection::Machine,
@@ -213,6 +215,14 @@ impl PanelNode for OwnNode {
 }
 
 impl IndicatorNode<TailnetGroup> for OwnNode {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, input: TailnetInput<'_>, _clock: Clock) -> Presence {
         running_presence(input.tailscale)
     }
@@ -220,7 +230,6 @@ impl IndicatorNode<TailnetGroup> for OwnNode {
     fn icon<'node>(
         &'node self,
         _input: TailnetInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, TailnetIndicatorMessage> {
@@ -231,7 +240,6 @@ impl IndicatorNode<TailnetGroup> for OwnNode {
     fn value<'node>(
         &'node self,
         input: TailnetInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, TailnetIndicatorMessage> {

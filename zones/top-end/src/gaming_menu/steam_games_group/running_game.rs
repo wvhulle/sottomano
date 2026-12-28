@@ -8,7 +8,7 @@ use std::{
 use corredo::{popovers::ControlledValue, theming::text_color};
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    IndicatorNode, IndicatorState, SectionNode, panel_node::PanelNode,
+    ChildState, IndicatorNode, SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -32,6 +32,7 @@ fn launched_at(running_game: &RunningSteamGame) -> String {
 }
 
 pub struct RunningGame {
+    pub state: ChildState,
     pub sections: BTreeMap<RunningGameSection, SectionNode<RunningGame>>,
 }
 
@@ -43,6 +44,7 @@ pub enum RunningGameSection {
 impl Default for RunningGame {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: BTreeMap::from([(
                 RunningGameSection::Game,
                 SectionNode::<RunningGame>::listed("Game", |_node, activity, _config, _clock| {
@@ -87,10 +89,17 @@ impl PanelNode for RunningGame {
 }
 
 impl IndicatorNode<SteamGame> for RunningGame {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn icon<'node>(
         &'node self,
         _input: RunningGameActivity<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, SteamGameIndicatorMessage> {
@@ -100,7 +109,6 @@ impl IndicatorNode<SteamGame> for RunningGame {
     fn value<'node>(
         &'node self,
         input: RunningGameActivity<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, SteamGameIndicatorMessage> {

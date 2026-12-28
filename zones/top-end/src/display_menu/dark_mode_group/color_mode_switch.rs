@@ -9,7 +9,7 @@ use corredo::{popovers::ControlledValue, press_actions::PressAction, theming::te
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{
-        GestureResponse, IndicatorNode, IndicatorState, NodeGestures, NodeValue, PowerGlyph,
+        ChildState, GestureResponse, IndicatorNode, NodeGestures, NodeValue, PowerGlyph,
         PressStates, SectionNode,
         panel_node::PanelNode,
         press_states::{PressOffer, SwitchPressTexts},
@@ -39,6 +39,7 @@ const MODE_RESOLUTION_NOTE: &str = "Dark or light mode picks the colour palette 
                                     file and the dark or light look of the selected theme.";
 
 pub struct ColorModeSwitch {
+    pub state: ChildState,
     pub sections: BTreeMap<ColorModeSection, SectionNode<ColorModeSwitch>>,
     pub press_states: PressStates<ColorModeSwitch, SwitchPosition>,
 }
@@ -53,6 +54,7 @@ impl Default for ColorModeSwitch {
     fn default() -> Self {
         let press_text = |color_mode| DarkModeSource::press_action_text(&DarkMode { color_mode });
         Self {
+            state: ChildState::default(),
             sections: BTreeMap::from([
                 (
                     ColorModeSection::Scheme,
@@ -118,10 +120,17 @@ impl PanelNode for ColorModeSwitch {
 }
 
 impl IndicatorNode<DarkModeGroup> for ColorModeSwitch {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn icon<'node>(
         &'node self,
         input: DarkModeInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, DarkModeIndicatorMessage> {
@@ -141,7 +150,6 @@ impl IndicatorNode<DarkModeGroup> for ColorModeSwitch {
     fn value<'node>(
         &'node self,
         input: DarkModeInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, DarkModeIndicatorMessage> {

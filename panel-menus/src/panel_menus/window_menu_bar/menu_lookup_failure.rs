@@ -8,7 +8,7 @@ use std::{
 use corredo::popovers::ControlledValue;
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    IndicatorNode, IndicatorState, Presence, SectionNode, panel_node::PanelNode,
+    ChildState, IndicatorNode, Presence, SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -38,12 +38,14 @@ pub enum MenuLookupSection {
 }
 
 pub struct MenuLookupFailure {
+    pub state: ChildState,
     pub sections: BTreeMap<MenuLookupSection, SectionNode<MenuLookupFailure>>,
 }
 
 impl Default for MenuLookupFailure {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: BTreeMap::from([(
                 MenuLookupSection::Error,
                 SectionNode::<MenuLookupFailure>::listed("Error", |_node, input, config, clock| {
@@ -93,6 +95,14 @@ impl PanelNode for MenuLookupFailure {
 }
 
 impl IndicatorNode<WindowMenuBarSwitch> for MenuLookupFailure {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, input: MenuBarSwitchInput<'_>, _clock: Clock) -> Presence {
         match input.lookup() {
             MenuLookup::Failed(_) => Presence::Listed,
@@ -103,7 +113,6 @@ impl IndicatorNode<WindowMenuBarSwitch> for MenuLookupFailure {
     fn icon<'node>(
         &'node self,
         _input: MenuBarSwitchInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, MenuBarSwitchPress> {
@@ -117,7 +126,6 @@ impl IndicatorNode<WindowMenuBarSwitch> for MenuLookupFailure {
     fn value<'node>(
         &'node self,
         _input: MenuBarSwitchInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, MenuBarSwitchPress> {

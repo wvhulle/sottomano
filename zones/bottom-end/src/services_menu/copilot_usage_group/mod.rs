@@ -9,7 +9,7 @@ use corredo::{
 };
 use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    BusLink, CardOffer, ChildEntry, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
+    BusLink, CardOffer, ChildNodes, DrawPlacement, GroupHeadline, GroupState, IndicatorNode,
     KeyedChildEvent, Liveness, NodeAction, NodeGestures, NodeStateMessage, Presence,
     panel_node::PanelNode,
 };
@@ -158,7 +158,7 @@ impl From<NodeStateMessage> for CopilotUsageMessage {
 }
 
 impl Index<CopilotUsageKey> for CopilotUsageGroup {
-    type Output = ChildEntry<CopilotUsageGroup>;
+    type Output = dyn IndicatorNode<CopilotUsageGroup>;
 
     fn index(&self, key: CopilotUsageKey) -> &Self::Output {
         &self.indicators[key]
@@ -167,7 +167,7 @@ impl Index<CopilotUsageKey> for CopilotUsageGroup {
 
 impl PanelNode for CopilotUsageGroup {
     type ChildKey = CopilotUsageKey;
-    type Child = ChildEntry<CopilotUsageGroup>;
+    type Child = dyn IndicatorNode<CopilotUsageGroup>;
     type ChildMessage = CopilotIndicatorMessage;
     type ChildInput<'parent> = CopilotUsageInput<'parent>;
     type Message = CopilotUsageMessage;
@@ -260,6 +260,7 @@ impl CopilotUsageGroup {
                         system_bus: &self.system_bus,
                         group_state: &self.state,
                     },
+                    &self.state,
                     config,
                     clock,
                 )

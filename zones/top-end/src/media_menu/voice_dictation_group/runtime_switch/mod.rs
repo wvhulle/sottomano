@@ -12,7 +12,7 @@ use corredo::{popovers::ControlledValue, press_actions::PressAction};
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{
-        IndicatorNode, IndicatorState, NodeGestures, Presence, PressStates, SectionNode,
+        ChildState, IndicatorNode, NodeGestures, Presence, PressStates, SectionNode,
         panel_node::PanelNode, press_states::PressOffer,
     },
     toggle_control::SwitchPresses,
@@ -59,6 +59,7 @@ fn readiness(dictation: &LatestSourceValue<NotulistDictationSource>) -> ServiceR
 }
 
 pub struct SpeechRuntime {
+    pub state: ChildState,
     pub sections: BTreeMap<SpeechRuntimeSection, SectionNode<SpeechRuntime>>,
     pub press_states: PressStates<SpeechRuntime, UnitActivity>,
 }
@@ -72,6 +73,7 @@ pub enum SpeechRuntimeSection {
 impl Default for SpeechRuntime {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             press_states: PressStates::<SpeechRuntime, UnitActivity>::unit_switched(
                 |_node, input| match input.speech_runtime.activity() {
                     Some(activity) => PressOffer::Offered(activity),
@@ -135,6 +137,14 @@ impl PanelNode for SpeechRuntime {
 }
 
 impl IndicatorNode<VoiceDictationGroup> for SpeechRuntime {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, input: &VoiceDictationReadings, _clock: Clock) -> Presence {
         match input.speech_runtime.activity() {
             Some(_) => Presence::Listed,
@@ -144,7 +154,6 @@ impl IndicatorNode<VoiceDictationGroup> for SpeechRuntime {
     fn icon<'node>(
         &'node self,
         input: &'node VoiceDictationReadings,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, VoiceIndicatorMessage> {
@@ -163,7 +172,6 @@ impl IndicatorNode<VoiceDictationGroup> for SpeechRuntime {
     fn value<'node>(
         &'node self,
         input: &'node VoiceDictationReadings,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, VoiceIndicatorMessage> {

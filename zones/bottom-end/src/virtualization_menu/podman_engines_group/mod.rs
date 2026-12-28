@@ -11,8 +11,8 @@ use corredo::{
 };
 use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    BusLink, CardOffer, ChildEntry, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
-    HeadlineValue, KeyedChildEvent, Liveness, NodeAction, NodeGestures, NodeStateMessage,
+    BusLink, CardOffer, ChildNodes, DrawPlacement, GroupHeadline, GroupState, HeadlineValue,
+    IndicatorNode, KeyedChildEvent, Liveness, NodeAction, NodeGestures, NodeStateMessage,
     panel_node::PanelNode,
 };
 use sottomano_surfaces::{
@@ -93,7 +93,7 @@ impl From<NodeStateMessage> for PodmanEnginesMessage {
 }
 
 impl Index<GuestName> for PodmanEnginesGroup {
-    type Output = ChildEntry<PodmanEnginesGroup>;
+    type Output = dyn IndicatorNode<PodmanEnginesGroup>;
 
     fn index(&self, key: GuestName) -> &Self::Output {
         &self.indicators[key]
@@ -102,7 +102,7 @@ impl Index<GuestName> for PodmanEnginesGroup {
 
 impl PanelNode for PodmanEnginesGroup {
     type ChildKey = GuestName;
-    type Child = ChildEntry<PodmanEnginesGroup>;
+    type Child = dyn IndicatorNode<PodmanEnginesGroup>;
     type ChildMessage = GuestPowerMessage;
     type ChildInput<'parent> = ();
     type Message = PodmanEnginesMessage;

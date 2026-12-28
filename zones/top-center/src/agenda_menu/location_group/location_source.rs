@@ -8,7 +8,7 @@ use std::{
 use corredo::{popovers::ControlledValue, theming::text_color};
 use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    IndicatorNode, IndicatorState, NodeValue, Presence, SectionNode, panel_node::PanelNode,
+    ChildState, IndicatorNode, NodeValue, Presence, SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -25,6 +25,7 @@ use sottomano_toml_config::Config;
 use super::{LOCATION_GLYPH, LocationGroup};
 
 pub struct LocationSource {
+    pub state: ChildState,
     pub sections: BTreeMap<LocationSourceSection, SectionNode<LocationSource>>,
 }
 
@@ -36,6 +37,7 @@ pub enum LocationSourceSection {
 impl Default for LocationSource {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: BTreeMap::from([(
                 LocationSourceSection::Fix,
                 SectionNode::<LocationSource>::listed(
@@ -87,6 +89,14 @@ impl PanelNode for LocationSource {
 }
 
 impl IndicatorNode<LocationGroup> for LocationSource {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, input: &LatestSourceValue<LocationUpdateSource>, _clock: Clock) -> Presence {
         NodeValue::from(input).presence(|_| Presence::Unlisted)
     }
@@ -94,7 +104,6 @@ impl IndicatorNode<LocationGroup> for LocationSource {
     fn icon<'node>(
         &'node self,
         _input: &'node LatestSourceValue<LocationUpdateSource>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, Infallible> {
@@ -104,7 +113,6 @@ impl IndicatorNode<LocationGroup> for LocationSource {
     fn value<'node>(
         &'node self,
         input: &'node LatestSourceValue<LocationUpdateSource>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, Infallible> {

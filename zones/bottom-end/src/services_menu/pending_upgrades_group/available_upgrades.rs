@@ -9,7 +9,7 @@ use corredo::theming::text_color;
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::{
     indicator_drawing::badged,
-    node_tree::{IndicatorNode, IndicatorState, SectionNode, panel_node::PanelNode},
+    node_tree::{ChildState, IndicatorNode, SectionNode, panel_node::PanelNode},
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -52,12 +52,14 @@ pub enum AvailableUpgradesSection {
 }
 
 pub struct AvailableUpgrades {
+    pub state: ChildState,
     pub sections: BTreeMap<AvailableUpgradesSection, SectionNode<AvailableUpgrades>>,
 }
 
 impl Default for AvailableUpgrades {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: BTreeMap::from([(
                 AvailableUpgradesSection::Offered,
                 SectionNode::<AvailableUpgrades>::listed(
@@ -100,10 +102,17 @@ impl PanelNode for AvailableUpgrades {
 }
 
 impl IndicatorNode<PendingUpgradesGroup> for AvailableUpgrades {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn icon<'node>(
         &'node self,
         _input: PendingUpgradesInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, FirmwareInstallMessage> {
@@ -114,15 +123,17 @@ impl IndicatorNode<PendingUpgradesGroup> for AvailableUpgrades {
     fn pinned_view<'node>(
         &'node self,
         input: PendingUpgradesInput<'node>,
-        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> Element<'node, FirmwareInstallMessage> {
         badged(
             config,
-            self.icon(input, state, config, clock),
+            self.icon(input, config, clock),
             input.badge(),
-            state.recovery.shown_look(StatusLook::default(), clock),
+            self.state
+                .indicator()
+                .recovery
+                .shown_look(StatusLook::default(), clock),
         )
     }
 }

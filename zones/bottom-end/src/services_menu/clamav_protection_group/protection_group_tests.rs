@@ -65,7 +65,7 @@ fn a_detection_toasts_until_it_is_resolved() {
     let _healthy_start = deliver(&mut protection_group, Vec::new());
     assert_eq!(
         protection_group.indicators[ProtectionIndicatorKey::UnresolvedDetections]
-            .state
+            .state()
             .indicator()
             .recovery,
         AlertRecovery::Untroubled
@@ -80,7 +80,7 @@ fn a_detection_toasts_until_it_is_resolved() {
     );
     assert_eq!(
         protection_group.indicators[ProtectionIndicatorKey::UnresolvedDetections]
-            .state
+            .state()
             .indicator()
             .recovery,
         AlertRecovery::Troubled
@@ -96,7 +96,7 @@ fn a_detection_toasts_until_it_is_resolved() {
     assert!(reported_alerts(resolved).toasts.ongoing_toasts.is_empty());
     assert_eq!(
         protection_group.indicators[ProtectionIndicatorKey::UnresolvedDetections]
-            .state
+            .state()
             .indicator()
             .recovery,
         AlertRecovery::Recovered {

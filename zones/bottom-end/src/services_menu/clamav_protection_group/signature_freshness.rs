@@ -10,8 +10,8 @@ use corredo::popovers::ControlledValue;
 use iced::Element;
 use protection_status_proxy::{DatabaseAge, DatabaseBuild, DatabaseReading, UpdaterState};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    ChildEvent, ChildState, IndicatorNode, IndicatorState, NodeAction, NodeValue, Presence,
-    SectionNode, panel_node::PanelNode,
+    ChildEvent, ChildState, IndicatorNode, NodeAction, NodeValue, Presence, SectionNode,
+    panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -138,6 +138,7 @@ pub enum SignatureFreshnessIndicatorSection {
 }
 
 pub struct SignatureFreshnessIndicator {
+    pub state: ChildState,
     pub sections:
         BTreeMap<SignatureFreshnessIndicatorSection, SectionNode<SignatureFreshnessIndicator>>,
 }
@@ -145,6 +146,7 @@ pub struct SignatureFreshnessIndicator {
 impl Default for SignatureFreshnessIndicator {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: BTreeMap::from([
                 (
                     SignatureFreshnessIndicatorSection::Database,
@@ -202,6 +204,14 @@ impl PanelNode for SignatureFreshnessIndicator {
 }
 
 impl IndicatorNode<ClamavProtectionGroup> for SignatureFreshnessIndicator {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, input: ProtectionInput<'_>, _clock: Clock) -> Presence {
         input.readings.presence()
     }
@@ -209,13 +219,13 @@ impl IndicatorNode<ClamavProtectionGroup> for SignatureFreshnessIndicator {
     fn icon<'node>(
         &'node self,
         input: ProtectionInput<'node>,
-        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> Element<'node, Infallible> {
         status_glyph(
             Phosphor::Database(Weight::Regular).into(),
-            state
+            self.state
+                .indicator()
                 .recovery
                 .shown_look(freshness_look(input.readings), clock),
             config.theme.font.icon_size_px,
@@ -225,11 +235,12 @@ impl IndicatorNode<ClamavProtectionGroup> for SignatureFreshnessIndicator {
     fn value<'node>(
         &'node self,
         input: ProtectionInput<'node>,
-        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> ControlledValue<'node, Infallible> {
-        let look = state
+        let look = self
+            .state
+            .indicator()
             .recovery
             .shown_look(freshness_look(input.readings), clock);
         ControlledValue::Uncontrolled(NodeValue::from(&input.readings.database).view(
@@ -257,12 +268,11 @@ impl IndicatorNode<ClamavProtectionGroup> for SignatureFreshnessIndicator {
     fn reading_changed(
         &mut self,
         input: ProtectionInput<'_>,
-        state: &mut ChildState,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<ChildEvent<Infallible>> {
         match input.readings.database.get() {
-            Some(_) => state.indicator_mut().observed(
+            Some(_) => self.state.indicator_mut().observed(
                 freshness_look(input.readings).severity,
                 config,
                 clock,

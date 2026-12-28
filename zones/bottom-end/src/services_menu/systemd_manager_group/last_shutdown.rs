@@ -11,8 +11,8 @@ use corredo::{
 };
 use iced::{Element, Subscription, alignment::Horizontal};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    ChildEvent, ChildState, GestureResponse, IndicatorNode, IndicatorState, Liveness, NodeAction,
-    NodeGestures, NodeValue, Presence, PressStates, SectionNode,
+    ChildEvent, ChildState, GestureResponse, IndicatorNode, Liveness, NodeAction, NodeGestures,
+    NodeValue, Presence, PressStates, SectionNode,
     panel_node::PanelNode,
     press_states::{PressNode, PressOffer},
 };
@@ -102,6 +102,7 @@ pub enum LastShutdownSection {
 }
 
 pub struct LastShutdownIndicator {
+    pub state: ChildState,
     pub shutdown: LatestSourceValue<LastShutdownSource>,
     pub sections: BTreeMap<LastShutdownSection, SectionNode<LastShutdownIndicator>>,
     pub press_states: PressStates<LastShutdownIndicator, ()>,
@@ -110,6 +111,7 @@ pub struct LastShutdownIndicator {
 impl Default for LastShutdownIndicator {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             shutdown: LatestSourceValue::default(),
             sections: BTreeMap::from([(
                 LastShutdownSection::SlowestStops,
@@ -178,6 +180,14 @@ impl PanelNode for LastShutdownIndicator {
 }
 
 impl IndicatorNode<SystemdManagerGroup> for LastShutdownIndicator {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, _input: SystemdInput<'_>, _clock: Clock) -> Presence {
         NodeValue::from(&self.shutdown).presence(|_shutdown| Presence::Listed)
     }
@@ -185,13 +195,15 @@ impl IndicatorNode<SystemdManagerGroup> for LastShutdownIndicator {
     fn icon<'node>(
         &'node self,
         _input: SystemdInput<'node>,
-        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> Element<'node, SystemdIndicatorMessage> {
         status_glyph(
             LAST_SHUTDOWN_GLYPH.into(),
-            state.recovery.shown_look(self.status_look(), clock),
+            self.state
+                .indicator()
+                .recovery
+                .shown_look(self.status_look(), clock),
             config.theme.font.icon_size_px,
         )
     }
@@ -199,11 +211,14 @@ impl IndicatorNode<SystemdManagerGroup> for LastShutdownIndicator {
     fn value<'node>(
         &'node self,
         _input: SystemdInput<'node>,
-        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> ControlledValue<'node, SystemdIndicatorMessage> {
-        let look = state.recovery.shown_look(self.status_look(), clock);
+        let look = self
+            .state
+            .indicator()
+            .recovery
+            .shown_look(self.status_look(), clock);
         ControlledValue::Uncontrolled(NodeValue::from(&self.shutdown).view(config, |shutdown| {
             panel_figures(
                 &config.theme.font,
@@ -230,7 +245,6 @@ impl IndicatorNode<SystemdManagerGroup> for LastShutdownIndicator {
         &mut self,
         message: SystemdIndicatorMessage,
         _input: SystemdInput<'_>,
-        state: &mut ChildState,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<ChildEvent<SystemdIndicatorMessage>> {
@@ -238,11 +252,11 @@ impl IndicatorNode<SystemdManagerGroup> for LastShutdownIndicator {
             SystemdIndicatorMessage::Shutdown(delivery) => {
                 self.shutdown.receive(delivery, clock);
                 match self.shutdown.get() {
-                    Some(shutdown) => {
-                        state
-                            .indicator_mut()
-                            .observed(shutdown_severity(shutdown), config, clock)
-                    }
+                    Some(shutdown) => self.state.indicator_mut().observed(
+                        shutdown_severity(shutdown),
+                        config,
+                        clock,
+                    ),
                     None => NodeAction::None,
                 }
             }

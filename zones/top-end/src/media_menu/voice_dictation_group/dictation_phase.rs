@@ -16,8 +16,8 @@ use notulist_dictation_proxy::{
 };
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{
-        ChildEvent, ChildState, GestureResponse, IndicatorNode, IndicatorState, NodeAction,
-        NodeGestures, NodeValue, PressStates, SectionNode,
+        ChildEvent, ChildState, GestureResponse, IndicatorNode, NodeAction, NodeGestures,
+        NodeValue, PressStates, SectionNode,
         panel_node::PanelNode,
         press_states::{PressNode, PressOffer},
     },
@@ -251,6 +251,7 @@ fn toggling_press(does: &'static str) -> Vec<PressNode<DictationPhaseSwitch, Dic
 }
 
 pub struct DictationPhaseSwitch {
+    pub state: ChildState,
     pub sections: BTreeMap<DictationPhaseSection, SectionNode<DictationPhaseSwitch>>,
     pub press_states: PressStates<DictationPhaseSwitch, DictationPress>,
 }
@@ -263,6 +264,7 @@ pub enum DictationPhaseSection {
 impl Default for DictationPhaseSwitch {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             press_states: PressStates {
                 current: |_node, input| match input.dictation.get() {
                     Some(dictation) => PressOffer::Offered(DictationPress::from(dictation)),
@@ -327,10 +329,17 @@ impl PanelNode for DictationPhaseSwitch {
 }
 
 impl IndicatorNode<VoiceDictationGroup> for DictationPhaseSwitch {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn icon<'node>(
         &'node self,
         input: &'node VoiceDictationReadings,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, VoiceIndicatorMessage> {
@@ -347,7 +356,6 @@ impl IndicatorNode<VoiceDictationGroup> for DictationPhaseSwitch {
     fn value<'node>(
         &'node self,
         input: &'node VoiceDictationReadings,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, VoiceIndicatorMessage> {
@@ -374,16 +382,15 @@ impl IndicatorNode<VoiceDictationGroup> for DictationPhaseSwitch {
     fn reading_changed(
         &mut self,
         input: &VoiceDictationReadings,
-        state: &mut ChildState,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<ChildEvent<VoiceIndicatorMessage>> {
         match input.dictation.get() {
-            Some(dictation) => {
-                state
-                    .indicator_mut()
-                    .observed(phase_look(&dictation.phase).severity, config, clock)
-            }
+            Some(dictation) => self.state.indicator_mut().observed(
+                phase_look(&dictation.phase).severity,
+                config,
+                clock,
+            ),
             None => NodeAction::None,
         }
     }

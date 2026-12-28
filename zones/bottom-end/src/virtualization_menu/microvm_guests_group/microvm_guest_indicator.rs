@@ -13,8 +13,8 @@ use corredo::{
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{
-        ChildEvent, ChildState, GestureResponse, IndicatorNode, IndicatorState, NodeAction,
-        NodeGestures, Presence, PressStates, SectionNode,
+        ChildEvent, ChildState, GestureResponse, IndicatorNode, NodeAction, NodeGestures, Presence,
+        PressStates, SectionNode,
         panel_node::PanelNode,
         press_states::{PressNode, PressOffer},
     },
@@ -73,6 +73,7 @@ pub enum MicrovmGuestSection {
 }
 
 pub struct MicrovmGuestIndicator {
+    pub state: ChildState,
     pub record: MicrovmRecord,
     pub sections: BTreeMap<MicrovmGuestSection, SectionNode<MicrovmGuestIndicator>>,
     pub unit_presses: PressStates<MicrovmGuestIndicator, UnitActivity>,
@@ -82,6 +83,7 @@ pub struct MicrovmGuestIndicator {
 impl From<MicrovmRecord> for MicrovmGuestIndicator {
     fn from(record: MicrovmRecord) -> Self {
         Self {
+            state: ChildState::default(),
             record,
             sections: BTreeMap::from([
                 (
@@ -245,10 +247,17 @@ impl PanelNode for MicrovmGuestIndicator {
 }
 
 impl IndicatorNode<MicrovmGuestsGroup> for MicrovmGuestIndicator {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn icon<'node>(
         &'node self,
         input: &'node MicrovmReadings,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, MicrovmGuestMessage> {
@@ -262,7 +271,6 @@ impl IndicatorNode<MicrovmGuestsGroup> for MicrovmGuestIndicator {
     fn value<'node>(
         &'node self,
         input: &'node MicrovmReadings,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, MicrovmGuestMessage> {
@@ -297,7 +305,6 @@ impl IndicatorNode<MicrovmGuestsGroup> for MicrovmGuestIndicator {
         &mut self,
         message: MicrovmGuestMessage,
         _input: &MicrovmReadings,
-        _state: &mut ChildState,
         _config: &Config,
         _clock: Clock,
     ) -> NodeAction<ChildEvent<MicrovmGuestMessage>> {

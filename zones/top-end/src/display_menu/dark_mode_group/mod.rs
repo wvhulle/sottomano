@@ -13,8 +13,8 @@ use situo_location_proxy::LocationUpdate;
 use sottomano_panel_nodes::{
     group_indicators::{
         node_tree::{
-            CardOffer, ChildEntry, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline,
-            GroupState, HeadlineValue, KeyedChildEvent, NodeAction, NodeGestures, NodeOpening,
+            CardOffer, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
+            HeadlineValue, IndicatorNode, KeyedChildEvent, NodeAction, NodeGestures, NodeOpening,
             NodeStateMessage, panel_node::PanelNode,
         },
         slider_control::ControlMessage,
@@ -114,7 +114,7 @@ impl From<NodeStateMessage> for DarkModeMessage {
 }
 
 impl Index<DarkModeIndicatorKey> for DarkModeGroup {
-    type Output = ChildEntry<DarkModeGroup>;
+    type Output = dyn IndicatorNode<DarkModeGroup>;
 
     fn index(&self, key: DarkModeIndicatorKey) -> &Self::Output {
         &self.indicators[key]
@@ -123,7 +123,7 @@ impl Index<DarkModeIndicatorKey> for DarkModeGroup {
 
 impl PanelNode for DarkModeGroup {
     type ChildKey = DarkModeIndicatorKey;
-    type Child = ChildEntry<DarkModeGroup>;
+    type Child = dyn IndicatorNode<DarkModeGroup>;
     type ChildMessage = DarkModeIndicatorMessage;
     type ChildInput<'parent> = DarkModeInput<'parent>;
     type Message = DarkModeMessage;

@@ -10,7 +10,7 @@ use corredo::{
 };
 use iced::{Element, Subscription, Task};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardOffer, ChildEntry, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
+    CardOffer, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline, GroupState, IndicatorNode,
     KeyedChildEvent, NodeAction, NodeGestures, NodeStateMessage, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
@@ -97,7 +97,7 @@ impl From<NodeStateMessage> for SessionFocusMessage {
 }
 
 impl Index<FocusIndicatorKey> for SessionFocusGroup {
-    type Output = ChildEntry<SessionFocusGroup>;
+    type Output = dyn IndicatorNode<SessionFocusGroup>;
 
     fn index(&self, key: FocusIndicatorKey) -> &Self::Output {
         &self.indicators[key]
@@ -106,7 +106,7 @@ impl Index<FocusIndicatorKey> for SessionFocusGroup {
 
 impl PanelNode for SessionFocusGroup {
     type ChildKey = FocusIndicatorKey;
-    type Child = ChildEntry<SessionFocusGroup>;
+    type Child = dyn IndicatorNode<SessionFocusGroup>;
     type ChildMessage = FocusIndicatorMessage;
     type ChildInput<'parent> = SessionFocusInput<'parent>;
     type Message = SessionFocusMessage;
@@ -178,7 +178,8 @@ impl SessionFocusGroup {
             group_state: &self.state,
             now: clock.utc(),
         };
-        self.indicators.all_readings_changed(input, config, clock)
+        self.indicators
+            .all_readings_changed(input, &self.state, config, clock)
     }
 
     #[must_use]

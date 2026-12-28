@@ -8,7 +8,7 @@ use std::{
 use corredo::theming::text_color;
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    IndicatorNode, IndicatorState, Presence, SectionNode, panel_node::PanelNode,
+    ChildState, IndicatorNode, Presence, SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -31,6 +31,7 @@ use crate::network_menu::interface_address_sections::{
 };
 
 pub struct AdapterAddress {
+    pub state: ChildState,
     pub family: AddressFamily,
     pub sections: BTreeMap<AdapterAddressSection, SectionNode<AdapterAddress>>,
 }
@@ -44,6 +45,7 @@ pub enum AdapterAddressSection {
 impl From<AddressFamily> for AdapterAddress {
     fn from(family: AddressFamily) -> Self {
         Self {
+            state: ChildState::default(),
             family,
             sections: BTreeMap::from([
                 (
@@ -118,6 +120,14 @@ impl PanelNode for AdapterAddress {
 }
 
 impl IndicatorNode<WifiAdapterGroup> for AdapterAddress {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, input: WifiAdapterInput<'_>, _clock: Clock) -> Presence {
         match input.adapter.link_state {
             LinkPhase::Up => Presence::Listed,
@@ -128,7 +138,6 @@ impl IndicatorNode<WifiAdapterGroup> for AdapterAddress {
     fn icon<'node>(
         &'node self,
         _input: WifiAdapterInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, WifiIndicatorMessage> {

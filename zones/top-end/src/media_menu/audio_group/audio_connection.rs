@@ -8,7 +8,7 @@ use std::{
 use corredo::{popovers::ControlledValue, theming::text_color};
 use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    IndicatorNode, IndicatorState, MissingCause, NodeValue, Presence, SectionNode,
+    ChildState, IndicatorNode, MissingCause, NodeValue, Presence, SectionNode,
     panel_node::PanelNode,
 };
 use sottomano_surfaces::{
@@ -63,6 +63,7 @@ fn default_device_text(channel: &DefaultChannel) -> String {
 }
 
 pub struct AudioConnection {
+    pub state: ChildState,
     pub sections: BTreeMap<AudioConnectionSection, SectionNode<AudioConnection>>,
 }
 
@@ -74,6 +75,7 @@ pub enum AudioConnectionSection {
 impl Default for AudioConnection {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: BTreeMap::from([(
                 AudioConnectionSection::DefaultDevices,
                 SectionNode::<AudioConnection>::listed(
@@ -119,6 +121,14 @@ impl PanelNode for AudioConnection {
 }
 
 impl IndicatorNode<AudioGroup> for AudioConnection {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, input: AudioInput<'_>, _clock: Clock) -> Presence {
         NodeValue::from(input.graph).presence(|graph| match graph.unchosen_defaults() {
             UnchosenDefaults::Neither => Presence::Unlisted,
@@ -130,7 +140,6 @@ impl IndicatorNode<AudioGroup> for AudioConnection {
     fn icon<'node>(
         &'node self,
         input: AudioInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, AudioIndicatorMessage> {
@@ -147,7 +156,6 @@ impl IndicatorNode<AudioGroup> for AudioConnection {
     fn value<'node>(
         &'node self,
         input: AudioInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, AudioIndicatorMessage> {

@@ -8,8 +8,8 @@ use std::{
 use corredo::popovers::ControlledValue;
 use iced::{Element, Subscription, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    ChildEvent, ChildState, IndicatorNode, IndicatorState, Liveness, NodeAction, NodeValue,
-    SectionNode, panel_node::PanelNode,
+    ChildEvent, ChildState, IndicatorNode, Liveness, NodeAction, NodeValue, SectionNode,
+    panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -36,6 +36,7 @@ use super::{ComputeGroup, ComputeIndicatorMessage, ComputeInput, cpu_load::busy_
 const CPU_PROCESS_LOAD_GLYPH: Phosphor = Phosphor::ListBullets(Weight::Regular);
 
 pub struct CpuProcessLoad {
+    pub state: ChildState,
     pub busy_processes: LatestSourceValue<CpuBusyProcessesSource>,
     pub sections: BTreeMap<CpuProcessLoadSection, SectionNode<CpuProcessLoad>>,
 }
@@ -48,6 +49,7 @@ pub enum CpuProcessLoadSection {
 impl Default for CpuProcessLoad {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             busy_processes: LatestSourceValue::default(),
             sections: BTreeMap::from([(
                 CpuProcessLoadSection::BusyProcesses,
@@ -139,10 +141,17 @@ impl PanelNode for CpuProcessLoad {
 }
 
 impl IndicatorNode<ComputeGroup> for CpuProcessLoad {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn icon<'node>(
         &'node self,
         _input: ComputeInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, ComputeIndicatorMessage> {
@@ -167,7 +176,6 @@ impl IndicatorNode<ComputeGroup> for CpuProcessLoad {
     fn value<'node>(
         &'node self,
         _input: ComputeInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, ComputeIndicatorMessage> {
@@ -194,7 +202,6 @@ impl IndicatorNode<ComputeGroup> for CpuProcessLoad {
         &mut self,
         message: ComputeIndicatorMessage,
         _input: ComputeInput<'_>,
-        _state: &mut ChildState,
         _config: &Config,
         clock: Clock,
     ) -> NodeAction<ChildEvent<ComputeIndicatorMessage>> {

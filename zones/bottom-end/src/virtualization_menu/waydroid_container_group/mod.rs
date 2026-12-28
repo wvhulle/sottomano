@@ -9,8 +9,8 @@ use corredo::popovers::{MenuItem, MenuRowLayout};
 use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{
-        BusLink, CardOffer, ChildEntry, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline,
-        GroupState, HeadlineValue, KeyedChildEvent, Liveness, NodeAction, NodeGestures,
+        BusLink, CardOffer, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
+        HeadlineValue, IndicatorNode, KeyedChildEvent, Liveness, NodeAction, NodeGestures,
         NodeStateMessage, panel_node::PanelNode,
     },
     toggle_control::SwitchPosition,
@@ -128,7 +128,7 @@ impl From<NodeStateMessage> for WaydroidGroupMessage {
 }
 
 impl Index<WaydroidKey> for WaydroidContainerGroup {
-    type Output = ChildEntry<WaydroidContainerGroup>;
+    type Output = dyn IndicatorNode<WaydroidContainerGroup>;
 
     fn index(&self, key: WaydroidKey) -> &Self::Output {
         &self.indicators[key]
@@ -137,7 +137,7 @@ impl Index<WaydroidKey> for WaydroidContainerGroup {
 
 impl PanelNode for WaydroidContainerGroup {
     type ChildKey = WaydroidKey;
-    type Child = ChildEntry<WaydroidContainerGroup>;
+    type Child = dyn IndicatorNode<WaydroidContainerGroup>;
     type ChildMessage = WaydroidIndicatorMessage;
     type ChildInput<'parent> = &'parent WaydroidReadings;
     type Message = WaydroidGroupMessage;
@@ -274,7 +274,10 @@ impl WaydroidContainerGroup {
                 })
                 .map(WaydroidGroupMessage::Readout),
         };
-        let container_switch = match self[WaydroidKey::Container].state.liveness(&self.state) {
+        let container_switch = match self
+            .indicators
+            .liveness(WaydroidKey::Container, &self.state)
+        {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Shown => self
                 .readings

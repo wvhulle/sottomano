@@ -13,8 +13,8 @@ use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::{
     indicator_alert::NodeAlert,
     node_tree::{
-        ChildEvent, ChildState, IndicatorNode, IndicatorState, Liveness, NodeAction, NodeValue,
-        SectionNode, panel_node::PanelNode,
+        ChildEvent, ChildState, IndicatorNode, Liveness, NodeAction, NodeValue, SectionNode,
+        panel_node::PanelNode,
     },
 };
 use sottomano_surfaces::{
@@ -133,6 +133,7 @@ fn memory_growth_section(
 }
 
 pub struct MemoryGrowthTrend {
+    pub state: ChildState,
     pub growth: LatestSourceValue<MemoryGrowthSource>,
     pub sections: BTreeMap<MemoryGrowthSection, SectionNode<MemoryGrowthTrend>>,
 }
@@ -146,6 +147,7 @@ pub enum MemoryGrowthSection {
 impl Default for MemoryGrowthTrend {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             growth: LatestSourceValue::default(),
             sections: BTreeMap::from([
                 (
@@ -244,14 +246,25 @@ impl PanelNode for MemoryGrowthTrend {
 }
 
 impl IndicatorNode<MemoryBoardGroup> for MemoryGrowthTrend {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn icon<'node>(
         &'node self,
         _input: MemoryInput<'node>,
-        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> Element<'node, MemoryIndicatorMessage> {
-        let look = state.recovery.shown_look(StatusLook::default(), clock);
+        let look = self
+            .state
+            .indicator()
+            .recovery
+            .shown_look(StatusLook::default(), clock);
         IconGlyph::from(Phosphor::TrendUp(Weight::Regular))
             .view(config.theme.font.icon_size_px, look.glyph_color())
     }
@@ -259,7 +272,6 @@ impl IndicatorNode<MemoryBoardGroup> for MemoryGrowthTrend {
     fn value<'node>(
         &'node self,
         _input: MemoryInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, MemoryIndicatorMessage> {
@@ -276,7 +288,6 @@ impl IndicatorNode<MemoryBoardGroup> for MemoryGrowthTrend {
         &mut self,
         message: MemoryIndicatorMessage,
         input: MemoryInput<'_>,
-        state: &mut ChildState,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<ChildEvent<MemoryIndicatorMessage>> {
@@ -285,8 +296,8 @@ impl IndicatorNode<MemoryBoardGroup> for MemoryGrowthTrend {
         };
         self.growth.receive(delivery, clock);
         match self.growth.get() {
-            Some(growth) => state.raised(
-                &memory_growth_alert(growth, config.calendar.locale),
+            Some(growth) => self.state.raised(
+                memory_growth_alert(growth, config.calendar.locale),
                 self.to_string(),
                 config,
                 clock,

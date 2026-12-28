@@ -11,8 +11,8 @@ use corredo::{
 };
 use iced::{Element, Subscription, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    BusLink, CardOffer, ChildEntry, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
-    HeadlineValue, KeyedChildEvent, Liveness, NodeAction, NodeGestures, NodeStateMessage,
+    BusLink, CardOffer, ChildNodes, DrawPlacement, GroupHeadline, GroupState, HeadlineValue,
+    IndicatorNode, KeyedChildEvent, Liveness, NodeAction, NodeGestures, NodeStateMessage,
     NodeValue, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
@@ -79,7 +79,7 @@ impl From<NodeStateMessage> for VirtualMachinesMessage {
 }
 
 impl Index<GuestName> for VirtualMachinesGroup {
-    type Output = ChildEntry<VirtualMachinesGroup>;
+    type Output = dyn IndicatorNode<VirtualMachinesGroup>;
 
     fn index(&self, key: GuestName) -> &Self::Output {
         &self.indicators[key]
@@ -88,7 +88,7 @@ impl Index<GuestName> for VirtualMachinesGroup {
 
 impl PanelNode for VirtualMachinesGroup {
     type ChildKey = GuestName;
-    type Child = ChildEntry<VirtualMachinesGroup>;
+    type Child = dyn IndicatorNode<VirtualMachinesGroup>;
     type ChildMessage = VirtualMachineMessage;
     type ChildInput<'parent> = &'parent LatestSourceValue<VirtualMachinesReadoutSource>;
     type Message = VirtualMachinesMessage;

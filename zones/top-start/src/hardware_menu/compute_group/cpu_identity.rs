@@ -8,7 +8,7 @@ use std::{
 use corredo::{popovers::ControlledValue, theming::text_color};
 use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    IndicatorNode, IndicatorState, NodeValue, Presence, SectionNode, panel_node::PanelNode,
+    ChildState, IndicatorNode, NodeValue, Presence, SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -31,6 +31,7 @@ use sottomano_toml_config::Config;
 use super::{ComputeGroup, ComputeIndicatorMessage, ComputeInput};
 
 pub struct CpuIdentity {
+    pub state: ChildState,
     pub sections: BTreeMap<CpuIdentitySection, SectionNode<CpuIdentity>>,
 }
 
@@ -42,6 +43,7 @@ pub enum CpuIdentitySection {
 impl Default for CpuIdentity {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: BTreeMap::from([(
                 CpuIdentitySection::Hardware,
                 SectionNode::<CpuIdentity>::listed(HostHardwareSource::NAME, hardware_section),
@@ -88,6 +90,14 @@ impl PanelNode for CpuIdentity {
 }
 
 impl IndicatorNode<ComputeGroup> for CpuIdentity {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, input: ComputeInput<'_>, _clock: Clock) -> Presence {
         match input
             .hardware
@@ -102,7 +112,6 @@ impl IndicatorNode<ComputeGroup> for CpuIdentity {
     fn icon<'node>(
         &'node self,
         input: ComputeInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, ComputeIndicatorMessage> {
@@ -124,7 +133,6 @@ impl IndicatorNode<ComputeGroup> for CpuIdentity {
     fn value<'node>(
         &'node self,
         input: ComputeInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, ComputeIndicatorMessage> {

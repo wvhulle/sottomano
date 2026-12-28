@@ -9,7 +9,7 @@ use corredo::{popovers::ControlledValue, theming::text_color};
 use iced::{Element, widget::Space};
 use situo_location_proxy::{BeaconDbEstimate, CellRadio, FixOrigin, LocationUpdate, ServingCell};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    IndicatorNode, IndicatorState, NodeValue, Presence, SectionNode, panel_node::PanelNode,
+    ChildState, IndicatorNode, NodeValue, Presence, SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -183,6 +183,7 @@ fn serving_cells_section(serving: &ServingCells) -> SectionBody {
 }
 
 pub struct RadioEstimate {
+    pub state: ChildState,
     pub sections: BTreeMap<RadioEstimateSection, SectionNode<RadioEstimate>>,
 }
 
@@ -196,6 +197,7 @@ pub enum RadioEstimateSection {
 impl Default for RadioEstimate {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: BTreeMap::from([
                 (
                     RadioEstimateSection::Observations,
@@ -262,6 +264,14 @@ impl PanelNode for RadioEstimate {
 }
 
 impl IndicatorNode<LocationGroup> for RadioEstimate {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, input: &LatestSourceValue<LocationUpdateSource>, _clock: Clock) -> Presence {
         NodeValue::from(input)
             .unlisted_while_missing()
@@ -274,7 +284,6 @@ impl IndicatorNode<LocationGroup> for RadioEstimate {
     fn icon<'node>(
         &'node self,
         _input: &'node LatestSourceValue<LocationUpdateSource>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, Infallible> {
@@ -285,7 +294,6 @@ impl IndicatorNode<LocationGroup> for RadioEstimate {
     fn value<'node>(
         &'node self,
         input: &'node LatestSourceValue<LocationUpdateSource>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, Infallible> {

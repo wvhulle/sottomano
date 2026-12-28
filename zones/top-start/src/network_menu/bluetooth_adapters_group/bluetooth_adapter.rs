@@ -9,7 +9,7 @@ use corredo::{
 };
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    BusLink, CardOffer, ChildEntry, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
+    BusLink, CardOffer, ChildNodes, DrawPlacement, GroupHeadline, GroupState, IndicatorNode,
     KeyedChildEvent, NodeAction, NodeGestures, NodeStateMessage, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
@@ -103,7 +103,7 @@ impl From<NodeStateMessage> for BluetoothAdapterMessage {
 }
 
 impl Index<BluetoothAdapterIndicatorKey> for BluetoothAdapterGroup {
-    type Output = ChildEntry<BluetoothAdapterGroup>;
+    type Output = dyn IndicatorNode<BluetoothAdapterGroup>;
 
     fn index(&self, key: BluetoothAdapterIndicatorKey) -> &Self::Output {
         &self.indicators[key]
@@ -112,7 +112,7 @@ impl Index<BluetoothAdapterIndicatorKey> for BluetoothAdapterGroup {
 
 impl PanelNode for BluetoothAdapterGroup {
     type ChildKey = BluetoothAdapterIndicatorKey;
-    type Child = ChildEntry<BluetoothAdapterGroup>;
+    type Child = dyn IndicatorNode<BluetoothAdapterGroup>;
     type ChildMessage = BluetoothIndicatorMessage;
     type ChildInput<'parent> = BluetoothAdapterInput<'parent>;
     type Message = BluetoothAdapterMessage;

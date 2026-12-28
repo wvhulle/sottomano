@@ -6,7 +6,7 @@ use std::{
 use corredo::theming::text_color;
 use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardOffer, ChildEntry, ChildNodes, GroupHeadline, GroupNode, GroupState, KeyedChildEvent,
+    CardOffer, ChildNodes, GroupHeadline, GroupNode, GroupState, IndicatorNode, KeyedChildEvent,
     Liveness, NodeAction, NodeGestures, NodeStateMessage, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
@@ -81,7 +81,7 @@ impl From<NodeStateMessage> for GpuCardMessage {
 }
 
 impl Index<GpuIndicatorKey> for GpuCard {
-    type Output = ChildEntry<GpuCard>;
+    type Output = dyn IndicatorNode<GpuCard>;
 
     fn index(&self, key: GpuIndicatorKey) -> &Self::Output {
         &self.indicators[key]
@@ -90,7 +90,7 @@ impl Index<GpuIndicatorKey> for GpuCard {
 
 impl PanelNode for GpuCard {
     type ChildKey = GpuIndicatorKey;
-    type Child = ChildEntry<GpuCard>;
+    type Child = dyn IndicatorNode<GpuCard>;
     type ChildMessage = GpuIndicatorMessage;
     type ChildInput<'parent> = GpuInput<'parent>;
     type Message = GpuCardMessage;
@@ -220,7 +220,10 @@ impl GroupNode for GpuCard {
                     GpuIndicatorKey::GpuTemperature,
                 ]
                 .into_iter()
-                .map(|key| self.indicators.reading_changed(key, input, config, clock))
+                .map(|key| {
+                    self.indicators
+                        .reading_changed(key, input, &self.state, config, clock)
+                })
                 .collect()
             }
             GpuCardMessage::Indicator(KeyedChildEvent { key, event }) => {

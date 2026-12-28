@@ -8,8 +8,8 @@ use std::{
 use corredo::popovers::ControlledValue;
 use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    ChildEvent, ChildState, IndicatorNode, IndicatorState, Liveness, NodeAction, NodeValue,
-    Presence, SectionNode, panel_node::PanelNode,
+    ChildEvent, ChildState, IndicatorNode, Liveness, NodeAction, NodeValue, Presence, SectionNode,
+    panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -80,6 +80,7 @@ pub enum CopilotFreeSection {
 }
 
 pub struct CopilotFreeQuota {
+    pub state: ChildState,
     pub free: LatestSourceValue<CopilotFreeSource>,
     pub sections: BTreeMap<CopilotFreeSection, SectionNode<CopilotFreeQuota>>,
 }
@@ -87,6 +88,7 @@ pub struct CopilotFreeQuota {
 impl From<&StoredSecret> for CopilotFreeQuota {
     fn from(stored_secret: &StoredSecret) -> Self {
         Self {
+            state: ChildState::default(),
             free: LatestSourceValue::keyed_by_secret(stored_secret),
             sections: BTreeMap::from([(
                 CopilotFreeSection::Quota,
@@ -135,6 +137,14 @@ impl PanelNode for CopilotFreeQuota {
 }
 
 impl IndicatorNode<CopilotUsageGroup> for CopilotFreeQuota {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, _input: CopilotUsageInput<'_>, _clock: Clock) -> Presence {
         NodeValue::from(&self.free).presence(|_free| Presence::Listed)
     }
@@ -142,13 +152,15 @@ impl IndicatorNode<CopilotUsageGroup> for CopilotFreeQuota {
     fn icon<'node>(
         &'node self,
         _input: CopilotUsageInput<'node>,
-        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> Element<'node, CopilotIndicatorMessage> {
         status_glyph(
             Phosphor::ChatCircleDots(Weight::Regular).into(),
-            state.recovery.shown_look(self.status_look(), clock),
+            self.state
+                .indicator()
+                .recovery
+                .shown_look(self.status_look(), clock),
             config.theme.font.icon_size_px,
         )
     }
@@ -156,11 +168,14 @@ impl IndicatorNode<CopilotUsageGroup> for CopilotFreeQuota {
     fn value<'node>(
         &'node self,
         _input: CopilotUsageInput<'node>,
-        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> ControlledValue<'node, CopilotIndicatorMessage> {
-        let look = state.recovery.shown_look(self.status_look(), clock);
+        let look = self
+            .state
+            .indicator()
+            .recovery
+            .shown_look(self.status_look(), clock);
         ControlledValue::Uncontrolled(NodeValue::from(&self.free).view(config, |free| {
             panel_figures(&config.theme.font, format!("{} chats", free.chat))
                 .style(look.text_style())
@@ -172,7 +187,6 @@ impl IndicatorNode<CopilotUsageGroup> for CopilotFreeQuota {
         &mut self,
         message: CopilotIndicatorMessage,
         _input: CopilotUsageInput<'_>,
-        state: &mut ChildState,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<ChildEvent<CopilotIndicatorMessage>> {
@@ -183,7 +197,7 @@ impl IndicatorNode<CopilotUsageGroup> for CopilotFreeQuota {
         let Some(reading) = self.free.get() else {
             return NodeAction::None;
         };
-        state
+        self.state
             .indicator_mut()
             .observed(free_severity(reading), config, clock)
     }

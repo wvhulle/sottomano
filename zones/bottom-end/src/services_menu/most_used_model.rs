@@ -8,7 +8,7 @@ use std::{
 use corredo::{popovers::ControlledValue, theming::text_color};
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    IndicatorNode, IndicatorState, Presence, SectionNode, panel_node::PanelNode,
+    ChildState, IndicatorNode, Presence, SectionNode, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -46,6 +46,7 @@ pub enum MostUsedModelSection {
 }
 
 pub struct MostUsedModel<Group: PanelNode + 'static, const SPANS: usize> {
+    pub state: ChildState,
     pub ranking: UsageRanking<Group, SPANS>,
     pub ranked_section: RankedSection<Group>,
     pub sections: BTreeMap<MostUsedModelSection, SectionNode<MostUsedModel<Group, SPANS>>>,
@@ -59,6 +60,7 @@ impl<Group: PanelNode + 'static, const SPANS: usize> MostUsedModel<Group, SPANS>
         ranked_section: RankedSection<Group>,
     ) -> Self {
         Self {
+            state: ChildState::default(),
             ranking,
             ranked_section,
             sections: BTreeMap::from([
@@ -122,6 +124,14 @@ impl<Group: PanelNode + 'static, const SPANS: usize> PanelNode for MostUsedModel
 impl<Group: PanelNode + 'static, const SPANS: usize> IndicatorNode<Group>
     for MostUsedModel<Group, SPANS>
 {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, input: Group::ChildInput<'_>, _clock: Clock) -> Presence {
         match (self.ranking)(input) {
             Some(_) => Presence::Listed,
@@ -132,7 +142,6 @@ impl<Group: PanelNode + 'static, const SPANS: usize> IndicatorNode<Group>
     fn icon<'node>(
         &'node self,
         _input: Group::ChildInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, Group::ChildMessage> {
@@ -143,7 +152,6 @@ impl<Group: PanelNode + 'static, const SPANS: usize> IndicatorNode<Group>
     fn value<'node>(
         &'node self,
         input: Group::ChildInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, Group::ChildMessage> {
@@ -165,6 +173,7 @@ pub enum MostUsedSpendSection {
 }
 
 pub struct MostUsedSpend<Group: PanelNode + 'static, const SPANS: usize> {
+    pub state: ChildState,
     pub ranking: UsageRanking<Group, SPANS>,
     pub ranked_section: RankedSection<Group>,
     pub sections: BTreeMap<MostUsedSpendSection, SectionNode<MostUsedSpend<Group, SPANS>>>,
@@ -178,6 +187,7 @@ impl<Group: PanelNode + 'static, const SPANS: usize> MostUsedSpend<Group, SPANS>
         ranked_section: RankedSection<Group>,
     ) -> Self {
         Self {
+            state: ChildState::default(),
             ranking,
             ranked_section,
             sections: BTreeMap::from([(
@@ -227,6 +237,14 @@ impl<Group: PanelNode + 'static, const SPANS: usize> PanelNode for MostUsedSpend
 impl<Group: PanelNode + 'static, const SPANS: usize> IndicatorNode<Group>
     for MostUsedSpend<Group, SPANS>
 {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, input: Group::ChildInput<'_>, _clock: Clock) -> Presence {
         match (self.ranking)(input) {
             Some(_) => Presence::Listed,
@@ -237,7 +255,6 @@ impl<Group: PanelNode + 'static, const SPANS: usize> IndicatorNode<Group>
     fn icon<'node>(
         &'node self,
         _input: Group::ChildInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, Group::ChildMessage> {
@@ -248,7 +265,6 @@ impl<Group: PanelNode + 'static, const SPANS: usize> IndicatorNode<Group>
     fn value<'node>(
         &'node self,
         input: Group::ChildInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, Group::ChildMessage> {

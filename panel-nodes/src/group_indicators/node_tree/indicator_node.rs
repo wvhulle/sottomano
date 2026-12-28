@@ -8,7 +8,7 @@ use sottomano_surfaces::{
 use sottomano_toml_config::Config;
 
 use super::{
-    ChildState, IndicatorState, Liveness, NodeAction, NodeGestures, NodeStateMessage, Presence,
+    ChildState, Liveness, NodeAction, NodeGestures, NodeStateMessage, Presence,
     panel_node::PanelNode, section_node::IndexedSections,
 };
 
@@ -45,6 +45,10 @@ pub struct KeyedChildEvent<ChildKey, ChildMessage> {
 }
 
 pub trait IndicatorNode<Group: PanelNode>: Display + IndexedSections<Group> {
+    fn state(&self) -> &ChildState;
+
+    fn state_mut(&mut self) -> &mut ChildState;
+
     fn presence(&self, _input: Group::ChildInput<'_>, _clock: Clock) -> Presence {
         Presence::Listed
     }
@@ -52,7 +56,6 @@ pub trait IndicatorNode<Group: PanelNode>: Display + IndexedSections<Group> {
     fn icon<'node>(
         &'node self,
         input: Group::ChildInput<'node>,
-        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> Element<'node, Group::ChildMessage>;
@@ -60,7 +63,6 @@ pub trait IndicatorNode<Group: PanelNode>: Display + IndexedSections<Group> {
     fn value<'node>(
         &'node self,
         _input: Group::ChildInput<'node>,
-        _state: &IndicatorState,
         _config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, Group::ChildMessage> {
@@ -70,12 +72,11 @@ pub trait IndicatorNode<Group: PanelNode>: Display + IndexedSections<Group> {
     fn pinned_view<'node>(
         &'node self,
         input: Group::ChildInput<'node>,
-        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> Element<'node, Group::ChildMessage> {
-        let icon = self.icon(input, state, config, clock);
-        match self.value(input, state, config, clock) {
+        let icon = self.icon(input, config, clock);
+        match self.value(input, config, clock) {
             ControlledValue::Absent => icon,
             shown => row![icon, shown.joined(config.theme.spacing.item_gap)]
                 .spacing(config.theme.spacing.item_gap)
@@ -100,7 +101,6 @@ pub trait IndicatorNode<Group: PanelNode>: Display + IndexedSections<Group> {
         &mut self,
         _message: Group::ChildMessage,
         _input: Group::ChildInput<'_>,
-        _state: &mut ChildState,
         _config: &Config,
         _clock: Clock,
     ) -> NodeAction<ChildEvent<Group::ChildMessage>> {
@@ -110,7 +110,6 @@ pub trait IndicatorNode<Group: PanelNode>: Display + IndexedSections<Group> {
     fn reading_changed(
         &mut self,
         _input: Group::ChildInput<'_>,
-        _state: &mut ChildState,
         _config: &Config,
         _clock: Clock,
     ) -> NodeAction<ChildEvent<Group::ChildMessage>> {

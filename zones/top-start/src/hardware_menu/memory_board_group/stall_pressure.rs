@@ -8,8 +8,8 @@ use std::{
 use corredo::popovers::ControlledValue;
 use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    ChildEvent, ChildState, IndicatorNode, IndicatorState, Liveness, NodeAction, NodeValue,
-    SectionNode, panel_node::PanelNode,
+    ChildEvent, ChildState, IndicatorNode, Liveness, NodeAction, NodeValue, SectionNode,
+    panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -88,6 +88,7 @@ fn stall_level(pressure: &MemoryStallPressure) -> Severity {
 }
 
 pub struct StallPressure {
+    pub state: ChildState,
     pub pressure: LatestSourceValue<MemoryStallPressureSource>,
     pub sections: BTreeMap<StallPressureSection, SectionNode<StallPressure>>,
 }
@@ -100,6 +101,7 @@ pub enum StallPressureSection {
 impl Default for StallPressure {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             pressure: LatestSourceValue::default(),
             sections: BTreeMap::from([(
                 StallPressureSection::StalledTasks,
@@ -139,10 +141,17 @@ impl PanelNode for StallPressure {
 }
 
 impl IndicatorNode<MemoryBoardGroup> for StallPressure {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn icon<'node>(
         &'node self,
         _input: MemoryInput<'node>,
-        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> Element<'node, MemoryIndicatorMessage> {
@@ -153,7 +162,7 @@ impl IndicatorNode<MemoryBoardGroup> for StallPressure {
             },
             None => StatusLook::default(),
         };
-        let look = state.recovery.shown_look(look, clock);
+        let look = self.state.indicator().recovery.shown_look(look, clock);
         IconGlyph::from(Phosphor::Gauge(Weight::Regular))
             .view(config.theme.font.icon_size_px, look.glyph_color())
     }
@@ -161,7 +170,6 @@ impl IndicatorNode<MemoryBoardGroup> for StallPressure {
     fn value<'node>(
         &'node self,
         _input: MemoryInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, MemoryIndicatorMessage> {
@@ -178,7 +186,6 @@ impl IndicatorNode<MemoryBoardGroup> for StallPressure {
         &mut self,
         message: MemoryIndicatorMessage,
         _input: MemoryInput<'_>,
-        state: &mut ChildState,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<ChildEvent<MemoryIndicatorMessage>> {
@@ -187,9 +194,11 @@ impl IndicatorNode<MemoryBoardGroup> for StallPressure {
         };
         self.pressure.receive(delivery, clock);
         match self.pressure.get() {
-            Some(pressure) => state
-                .indicator_mut()
-                .observed(stall_level(pressure), config, clock),
+            Some(pressure) => {
+                self.state
+                    .indicator_mut()
+                    .observed(stall_level(pressure), config, clock)
+            }
             None => NodeAction::None,
         }
     }

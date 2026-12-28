@@ -9,7 +9,7 @@ use corredo::press_actions::{MouseGesture, PressAction};
 use iced::Element;
 use sottomano_panel_nodes::{
     group_indicators::node_tree::{
-        GestureResponse, IndicatorNode, IndicatorState, NodeGestures, Presence, PressStates,
+        ChildState, GestureResponse, IndicatorNode, NodeGestures, Presence, PressStates,
         SectionNode,
         panel_node::PanelNode,
         press_states::{PressNode, PressOffer},
@@ -106,6 +106,7 @@ pub enum SessionActionMessage {
 }
 
 pub struct SessionActionIndicator {
+    pub state: ChildState,
     pub action: SessionAction,
     pub sections: BTreeMap<SessionActionSection, SectionNode<SessionActionIndicator>>,
     pub press_states: PressStates<SessionActionIndicator, ()>,
@@ -119,6 +120,7 @@ pub enum SessionActionSection {
 impl From<SessionAction> for SessionActionIndicator {
     fn from(action: SessionAction) -> Self {
         Self {
+            state: ChildState::default(),
             action,
             sections: BTreeMap::from([(
                 SessionActionSection::Action,
@@ -190,6 +192,14 @@ impl PanelNode for SessionActionIndicator {
 }
 
 impl IndicatorNode<ActionFamilyGroup> for SessionActionIndicator {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, readings: PowerMenuReadings<'_>, _clock: Clock) -> Presence {
         match readings.availability(self.action).permission {
             ActionPermission::Allowed(_) => Presence::Listed,
@@ -200,7 +210,6 @@ impl IndicatorNode<ActionFamilyGroup> for SessionActionIndicator {
     fn icon<'node>(
         &'node self,
         _readings: PowerMenuReadings<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, SessionActionMessage> {

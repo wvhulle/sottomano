@@ -9,7 +9,7 @@ use corredo::{
 };
 use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    BusLink, CardOffer, ChildEntry, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
+    BusLink, CardOffer, ChildNodes, DrawPlacement, GroupHeadline, GroupState, IndicatorNode,
     KeyedChildEvent, Liveness, NodeAction, NodeGestures, NodeStateMessage, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
@@ -118,7 +118,7 @@ impl From<NodeStateMessage> for WifiAdapterMessage {
 }
 
 impl Index<WifiAdapterIndicatorKey> for WifiAdapterGroup {
-    type Output = ChildEntry<WifiAdapterGroup>;
+    type Output = dyn IndicatorNode<WifiAdapterGroup>;
 
     fn index(&self, key: WifiAdapterIndicatorKey) -> &Self::Output {
         &self.indicators[key]
@@ -127,7 +127,7 @@ impl Index<WifiAdapterIndicatorKey> for WifiAdapterGroup {
 
 impl PanelNode for WifiAdapterGroup {
     type ChildKey = WifiAdapterIndicatorKey;
-    type Child = ChildEntry<WifiAdapterGroup>;
+    type Child = dyn IndicatorNode<WifiAdapterGroup>;
     type ChildMessage = WifiIndicatorMessage;
     type ChildInput<'parent> = WifiAdapterInput<'parent>;
     type Message = WifiAdapterMessage;
@@ -291,7 +291,7 @@ impl WifiAdapterGroup {
             .entries
             .iter()
             .filter(|(key, _entry)| **key != WifiAdapterIndicatorKey::AllRadios)
-            .map(|(_key, entry)| entry.state.liveness(&self.state))
+            .map(|(key, _entry)| self.indicators.liveness(key.clone(), &self.state))
             .find(|liveness| *liveness == Liveness::Open)
             .unwrap_or(Liveness::Closed)
     }

@@ -9,8 +9,8 @@ use corredo::{popovers::ControlledValue, press_actions::PressAction};
 use iced::{Alignment, Element, Task, widget::row};
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{
-        ChildEvent, ChildState, IndicatorNode, IndicatorState, NodeAction, NodeGestures,
-        PressStates, SectionNode, panel_node::PanelNode,
+        ChildEvent, ChildState, IndicatorNode, NodeAction, NodeGestures, PressStates, SectionNode,
+        panel_node::PanelNode,
     },
     slider_control::{Action, ControlMessage, SliderShownIndicator},
     toggle_control::SwitchPosition,
@@ -44,6 +44,7 @@ use super::{
 const ENTITY_SECTION_TITLE: &str = "Entity";
 
 pub struct EntityRow {
+    pub state: ChildState,
     pub entity: HomeEntity,
     pub slider: EntitySlider,
     pub sections: BTreeMap<EntitySection, SectionNode<EntityRow>>,
@@ -67,6 +68,7 @@ use super::entity_presses::{EntityPress, entity_presses, offered_press};
 impl From<HomeEntity> for EntityRow {
     fn from(entity: HomeEntity) -> Self {
         Self {
+            state: ChildState::default(),
             slider: EntitySlider::built(
                 &entity.friendly_name,
                 entity_glyph(&entity),
@@ -201,10 +203,17 @@ impl PanelNode for EntityRow {
 }
 
 impl IndicatorNode<AreaGroup> for EntityRow {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn icon<'node>(
         &'node self,
         _input: AreaInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, EntityRowMessage> {
@@ -218,7 +227,6 @@ impl IndicatorNode<AreaGroup> for EntityRow {
     fn value<'node>(
         &'node self,
         _input: AreaInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, EntityRowMessage> {
@@ -236,7 +244,6 @@ impl IndicatorNode<AreaGroup> for EntityRow {
     fn pinned_view<'node>(
         &'node self,
         input: AreaInput<'node>,
-        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> Element<'node, EntityRowMessage> {
@@ -251,7 +258,7 @@ impl IndicatorNode<AreaGroup> for EntityRow {
                 )
                 .map(EntityRowMessage::Control),
             EntitySlider::Levelless => row![
-                self.icon(input, state, config, clock),
+                self.icon(input, config, clock),
                 panel_text(&config.theme.font, self.value_text())
             ]
             .spacing(config.theme.spacing.item_gap)
@@ -264,7 +271,6 @@ impl IndicatorNode<AreaGroup> for EntityRow {
         &mut self,
         message: EntityRowMessage,
         _input: AreaInput<'_>,
-        _state: &mut ChildState,
         config: &Config,
         _clock: Clock,
     ) -> NodeAction<ChildEvent<EntityRowMessage>> {
@@ -279,7 +285,6 @@ impl IndicatorNode<AreaGroup> for EntityRow {
     fn reading_changed(
         &mut self,
         input: AreaInput<'_>,
-        _state: &mut ChildState,
         _config: &Config,
         _clock: Clock,
     ) -> NodeAction<ChildEvent<EntityRowMessage>> {

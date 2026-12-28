@@ -11,8 +11,8 @@ use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::{
     indicator_drawing::{ReadoutBadge, badged},
     node_tree::{
-        BusLink, CardOffer, ChildEntry, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
-        HeadlineValue, KeyedChildEvent, Liveness, NodeAction, NodeGestures, NodeStateMessage,
+        BusLink, CardOffer, ChildNodes, DrawPlacement, GroupHeadline, GroupState, HeadlineValue,
+        IndicatorNode, KeyedChildEvent, Liveness, NodeAction, NodeGestures, NodeStateMessage,
         panel_node::PanelNode,
     },
 };
@@ -115,7 +115,7 @@ impl From<NodeStateMessage> for PendingUpgradesMessage {
 }
 
 impl Index<PendingUpgradeKey> for PendingUpgradesGroup {
-    type Output = ChildEntry<PendingUpgradesGroup>;
+    type Output = dyn IndicatorNode<PendingUpgradesGroup>;
 
     fn index(&self, key: PendingUpgradeKey) -> &Self::Output {
         &self.indicators[key]
@@ -124,7 +124,7 @@ impl Index<PendingUpgradeKey> for PendingUpgradesGroup {
 
 impl PanelNode for PendingUpgradesGroup {
     type ChildKey = PendingUpgradeKey;
-    type Child = ChildEntry<PendingUpgradesGroup>;
+    type Child = dyn IndicatorNode<PendingUpgradesGroup>;
     type ChildMessage = FirmwareInstallMessage;
     type ChildInput<'parent> = PendingUpgradesInput<'parent>;
     type Message = PendingUpgradesMessage;
@@ -220,6 +220,7 @@ impl PendingUpgradesGroup {
                 self.indicators.reading_changed(
                     PendingUpgradeKey::FirmwareUpgrades,
                     input,
+                    &self.state,
                     config,
                     clock,
                 )

@@ -10,8 +10,8 @@ use corredo::{popovers::ControlledValue, theming::text_color};
 use iced::{Element, Subscription, widget::Space};
 use notulist_dictation_proxy::{DictationPhase, GateVerdict, PipelineActivity, PipelineStage};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    ChildEvent, ChildState, IndicatorNode, IndicatorState, Liveness, NodeAction, NodeValue,
-    Presence, SectionNode, panel_node::PanelNode,
+    ChildEvent, ChildState, IndicatorNode, Liveness, NodeAction, NodeValue, Presence, SectionNode,
+    panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -125,6 +125,7 @@ fn seconds_cell(seconds: f64) -> Option<ValueCell> {
 }
 
 pub struct PipelineStageNow {
+    pub state: ChildState,
     pub pipeline: LatestSourceValue<NotulistPipelineSource>,
     pub sections: BTreeMap<PipelineStageSection, SectionNode<PipelineStageNow>>,
 }
@@ -137,6 +138,7 @@ pub enum PipelineStageSection {
 impl Default for PipelineStageNow {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             pipeline: LatestSourceValue::default(),
             sections: BTreeMap::from([(
                 PipelineStageSection::LastPass,
@@ -178,6 +180,14 @@ impl PanelNode for PipelineStageNow {
 }
 
 impl IndicatorNode<VoiceDictationGroup> for PipelineStageNow {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, input: &VoiceDictationReadings, _clock: Clock) -> Presence {
         let pipeline_active = input.dictation.get().is_some_and(|dictation| {
             matches!(
@@ -194,7 +204,6 @@ impl IndicatorNode<VoiceDictationGroup> for PipelineStageNow {
     fn icon<'node>(
         &'node self,
         _input: &'node VoiceDictationReadings,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, VoiceIndicatorMessage> {
@@ -211,7 +220,6 @@ impl IndicatorNode<VoiceDictationGroup> for PipelineStageNow {
     fn value<'node>(
         &'node self,
         _input: &'node VoiceDictationReadings,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, VoiceIndicatorMessage> {
@@ -224,7 +232,6 @@ impl IndicatorNode<VoiceDictationGroup> for PipelineStageNow {
         &mut self,
         message: VoiceIndicatorMessage,
         _input: &VoiceDictationReadings,
-        _state: &mut ChildState,
         _config: &Config,
         clock: Clock,
     ) -> NodeAction<ChildEvent<VoiceIndicatorMessage>> {

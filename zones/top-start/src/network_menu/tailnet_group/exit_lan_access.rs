@@ -9,8 +9,8 @@ use corredo::{popovers::ControlledValue, press_actions::PressAction};
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{
-        GestureResponse, IndicatorNode, IndicatorState, NodeGestures, NodeValue, PowerGlyph,
-        Presence, PressStates, SectionNode,
+        ChildState, GestureResponse, IndicatorNode, NodeGestures, NodeValue, PowerGlyph, Presence,
+        PressStates, SectionNode,
         panel_node::PanelNode,
         press_states::{PressOffer, SwitchPressTexts},
     },
@@ -78,6 +78,7 @@ fn lan_access_position(input: TailnetInput<'_>) -> PressOffer<SwitchPosition> {
 }
 
 pub struct ExitLanAccess {
+    pub state: ChildState,
     pub sections: BTreeMap<ExitLanAccessSection, SectionNode<ExitLanAccess>>,
     pub press_states: PressStates<ExitLanAccess, SwitchPosition>,
 }
@@ -90,6 +91,7 @@ pub enum ExitLanAccessSection {
 impl Default for ExitLanAccess {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: BTreeMap::from([(
                 ExitLanAccessSection::LocalNetwork,
                 SectionNode::<ExitLanAccess>::listed(
@@ -146,6 +148,14 @@ impl PanelNode for ExitLanAccess {
 }
 
 impl IndicatorNode<TailnetGroup> for ExitLanAccess {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, input: TailnetInput<'_>, _clock: Clock) -> Presence {
         match running_exit_node_choices(input.exit_nodes) {
             Some(exit_node_choices) if !exit_node_choices.options.is_empty() => Presence::Listed,
@@ -156,7 +166,6 @@ impl IndicatorNode<TailnetGroup> for ExitLanAccess {
     fn icon<'node>(
         &'node self,
         input: TailnetInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, TailnetIndicatorMessage> {
@@ -174,7 +183,6 @@ impl IndicatorNode<TailnetGroup> for ExitLanAccess {
     fn value<'node>(
         &'node self,
         input: TailnetInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, TailnetIndicatorMessage> {

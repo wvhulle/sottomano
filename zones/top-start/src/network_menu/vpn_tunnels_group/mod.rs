@@ -10,8 +10,8 @@ use corredo::{
 use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{
-        BusLink, CardOffer, ChildEntry, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
-        HeadlineValue, KeyedChildEvent, NodeAction, NodeGestures, NodeStateMessage,
+        BusLink, CardOffer, ChildNodes, DrawPlacement, GroupHeadline, GroupState, HeadlineValue,
+        IndicatorNode, KeyedChildEvent, NodeAction, NodeGestures, NodeStateMessage,
         panel_node::PanelNode,
     },
     toggle_control::SwitchPosition,
@@ -88,7 +88,7 @@ impl From<NodeStateMessage> for VpnTunnelsMessage {
 }
 
 impl Index<VpnTunnelIndicatorKey> for VpnTunnelsGroup {
-    type Output = ChildEntry<VpnTunnelsGroup>;
+    type Output = dyn IndicatorNode<VpnTunnelsGroup>;
 
     fn index(&self, key: VpnTunnelIndicatorKey) -> &Self::Output {
         &self.indicators[key]
@@ -97,7 +97,7 @@ impl Index<VpnTunnelIndicatorKey> for VpnTunnelsGroup {
 
 impl PanelNode for VpnTunnelsGroup {
     type ChildKey = VpnTunnelIndicatorKey;
-    type Child = ChildEntry<VpnTunnelsGroup>;
+    type Child = dyn IndicatorNode<VpnTunnelsGroup>;
     type ChildMessage = VpnIndicatorMessage;
     type ChildInput<'parent> = VpnTunnelsInput<'parent>;
     type Message = VpnTunnelsMessage;
@@ -208,7 +208,8 @@ impl VpnTunnelsGroup {
             network_manager_vpns: &self.network_manager_vpns,
             system_bus: &self.system_bus,
         };
-        self.indicators.all_readings_changed(input, config, clock)
+        self.indicators
+            .all_readings_changed(input, &self.state, config, clock)
     }
 
     fn reconcile_connections(&mut self) {

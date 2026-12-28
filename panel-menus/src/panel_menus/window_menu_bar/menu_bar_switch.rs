@@ -9,7 +9,7 @@ use corredo::{popovers::ControlledValue, press_actions::PressAction, theming::te
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{
-        GestureResponse, IndicatorNode, IndicatorState, NodeGestures, PressStates, SectionNode,
+        ChildState, GestureResponse, IndicatorNode, NodeGestures, PressStates, SectionNode,
         panel_node::PanelNode,
         press_states::{PressOffer, SwitchPressTexts},
     },
@@ -106,6 +106,7 @@ const MENU_BAR_LAYOUT_PRESSES: SwitchPressTexts = SwitchPressTexts {
 };
 
 pub struct MenuBarUseSwitch {
+    pub state: ChildState,
     pub sections: BTreeMap<Infallible, SectionNode<MenuBarUseSwitch>>,
     pub press_states: PressStates<MenuBarUseSwitch, SwitchPosition>,
 }
@@ -113,6 +114,7 @@ pub struct MenuBarUseSwitch {
 impl Default for MenuBarUseSwitch {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: BTreeMap::new(),
             press_states: PressStates::<MenuBarUseSwitch, SwitchPosition>::switched(
                 |_node, input| PressOffer::Offered(SwitchPosition::from(input.menu_bar_use)),
@@ -153,10 +155,17 @@ impl PanelNode for MenuBarUseSwitch {
 }
 
 impl IndicatorNode<WindowMenuBarSwitch> for MenuBarUseSwitch {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn icon<'node>(
         &'node self,
         _input: MenuBarSwitchInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, MenuBarSwitchPress> {
@@ -167,7 +176,6 @@ impl IndicatorNode<WindowMenuBarSwitch> for MenuBarUseSwitch {
     fn value<'node>(
         &'node self,
         input: MenuBarSwitchInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, MenuBarSwitchPress> {
@@ -193,6 +201,7 @@ impl IndicatorNode<WindowMenuBarSwitch> for MenuBarUseSwitch {
 }
 
 pub struct MenuBarLayoutSwitch {
+    pub state: ChildState,
     pub sections: BTreeMap<Infallible, SectionNode<MenuBarLayoutSwitch>>,
     pub press_states: PressStates<MenuBarLayoutSwitch, SwitchPosition>,
 }
@@ -200,6 +209,7 @@ pub struct MenuBarLayoutSwitch {
 impl Default for MenuBarLayoutSwitch {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: BTreeMap::new(),
             press_states: PressStates::<MenuBarLayoutSwitch, SwitchPosition>::switched(
                 |_node, input| PressOffer::Offered(SwitchPosition::from(input.menu_bar_layout)),
@@ -240,10 +250,17 @@ impl PanelNode for MenuBarLayoutSwitch {
 }
 
 impl IndicatorNode<WindowMenuBarSwitch> for MenuBarLayoutSwitch {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn icon<'node>(
         &'node self,
         _input: MenuBarSwitchInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, MenuBarSwitchPress> {
@@ -254,7 +271,6 @@ impl IndicatorNode<WindowMenuBarSwitch> for MenuBarLayoutSwitch {
     fn value<'node>(
         &'node self,
         input: MenuBarSwitchInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, MenuBarSwitchPress> {

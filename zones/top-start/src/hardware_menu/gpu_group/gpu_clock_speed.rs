@@ -8,8 +8,8 @@ use std::{
 use corredo::{popovers::ControlledValue, theming::text_color};
 use iced::{Element, Subscription, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    ChildEvent, ChildState, IndicatorNode, IndicatorState, Liveness, NodeAction, Presence,
-    SectionNode, panel_node::PanelNode,
+    ChildEvent, ChildState, IndicatorNode, Liveness, NodeAction, Presence, SectionNode,
+    panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -106,6 +106,7 @@ fn throttle_reason_text(reason: GpuThrottleReason) -> &'static str {
 }
 
 pub struct GpuCoreClock {
+    pub state: ChildState,
     pub clocks: LatestSourceValue<GpuClocksSource>,
     pub sections: BTreeMap<GpuCoreClockSection, SectionNode<GpuCoreClock>>,
 }
@@ -136,6 +137,7 @@ pub enum GpuCoreClockSection {
 impl Default for GpuCoreClock {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             clocks: LatestSourceValue::default(),
             sections: BTreeMap::from([
                 (
@@ -184,6 +186,14 @@ impl PanelNode for GpuCoreClock {
 }
 
 impl IndicatorNode<GpuCard> for GpuCoreClock {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, input: GpuInput<'_>, _clock: Clock) -> Presence {
         match input.device.clock_label() {
             Some(_) => Presence::Listed,
@@ -194,7 +204,6 @@ impl IndicatorNode<GpuCard> for GpuCoreClock {
     fn icon<'node>(
         &'node self,
         _input: GpuInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, GpuIndicatorMessage> {
@@ -205,7 +214,6 @@ impl IndicatorNode<GpuCard> for GpuCoreClock {
     fn value<'node>(
         &'node self,
         input: GpuInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, GpuIndicatorMessage> {
@@ -224,7 +232,6 @@ impl IndicatorNode<GpuCard> for GpuCoreClock {
         &mut self,
         message: GpuIndicatorMessage,
         _input: GpuInput<'_>,
-        _state: &mut ChildState,
         _config: &Config,
         clock: Clock,
     ) -> NodeAction<ChildEvent<GpuIndicatorMessage>> {

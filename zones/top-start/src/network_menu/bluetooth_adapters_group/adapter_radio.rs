@@ -9,7 +9,7 @@ use corredo::popovers::ControlledValue;
 use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::{
     indicator_drawing::{ReadoutBadge, badged},
-    node_tree::{IndicatorNode, IndicatorState, SectionNode, panel_node::PanelNode},
+    node_tree::{ChildState, IndicatorNode, SectionNode, panel_node::PanelNode},
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -135,6 +135,7 @@ fn adapter_overview_section(adapter: &BluetoothAdapter) -> SectionBody {
 }
 
 pub struct AdapterRadio {
+    pub state: ChildState,
     pub sections: BTreeMap<AdapterRadioSection, SectionNode<AdapterRadio>>,
 }
 
@@ -147,6 +148,7 @@ pub enum AdapterRadioSection {
 impl Default for AdapterRadio {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: BTreeMap::from([
                 (
                     AdapterRadioSection::Adapter,
@@ -202,10 +204,17 @@ impl PanelNode for AdapterRadio {
 }
 
 impl IndicatorNode<BluetoothAdapterGroup> for AdapterRadio {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn icon<'node>(
         &'node self,
         input: BluetoothAdapterInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> Element<'node, BluetoothIndicatorMessage> {
@@ -225,7 +234,6 @@ impl IndicatorNode<BluetoothAdapterGroup> for AdapterRadio {
     fn value<'node>(
         &'node self,
         input: BluetoothAdapterInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> ControlledValue<'node, BluetoothIndicatorMessage> {

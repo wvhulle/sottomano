@@ -8,8 +8,8 @@ use std::{
 use corredo::press_actions::{MouseGesture, PressAction};
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    GestureResponse, IndicatorNode, IndicatorState, NodeGesture, NodeGestures, Presence,
-    SectionNode, panel_node::PanelNode,
+    ChildState, GestureResponse, IndicatorNode, NodeGesture, NodeGestures, Presence, SectionNode,
+    panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -170,6 +170,7 @@ pub enum TrayItemSection {
 }
 
 pub struct TrayItemIndicator {
+    pub state: ChildState,
     pub item: TrayItem,
     pub sections: BTreeMap<TrayItemSection, SectionNode<TrayItemIndicator>>,
 }
@@ -177,6 +178,7 @@ pub struct TrayItemIndicator {
 impl From<TrayItem> for TrayItemIndicator {
     fn from(item: TrayItem) -> Self {
         Self {
+            state: ChildState::default(),
             item,
             sections: BTreeMap::from([(
                 TrayItemSection::Tooltip,
@@ -218,6 +220,14 @@ impl PanelNode for TrayItemIndicator {
 }
 
 impl IndicatorNode<TrayGroup> for TrayItemIndicator {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, input: TrayInput<'_>, _clock: Clock) -> Presence {
         match input.tray_config.rule(&self.item.id).icon {
             ElementVisibility::Shown => Presence::Listed,
@@ -228,7 +238,6 @@ impl IndicatorNode<TrayGroup> for TrayItemIndicator {
     fn icon<'node>(
         &'node self,
         input: TrayInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, TrayItemMessage> {

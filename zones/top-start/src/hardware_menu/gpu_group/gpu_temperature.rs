@@ -11,7 +11,7 @@ use maud::html;
 use sottomano_panel_nodes::group_indicators::{
     indicator_alert::NodeAlert,
     node_tree::{
-        ChildEvent, ChildState, IndicatorNode, IndicatorState, NodeAction, Presence, SectionNode,
+        ChildEvent, ChildState, IndicatorNode, NodeAction, Presence, SectionNode,
         panel_node::PanelNode,
     },
 };
@@ -103,6 +103,7 @@ impl From<&GpuTemperatureLabel> for SectionBody {
 }
 
 pub struct GpuTemperature {
+    pub state: ChildState,
     pub sections: BTreeMap<GpuTemperatureSection, SectionNode<GpuTemperature>>,
 }
 
@@ -134,6 +135,7 @@ pub enum GpuTemperatureSection {
 impl Default for GpuTemperature {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: BTreeMap::from([(
                 GpuTemperatureSection::Temperature,
                 SectionNode::<GpuTemperature>::listed(GpuSnapshotSource::NAME, temperature_section),
@@ -169,6 +171,14 @@ impl PanelNode for GpuTemperature {
 }
 
 impl IndicatorNode<GpuCard> for GpuTemperature {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, input: GpuInput<'_>, _clock: Clock) -> Presence {
         match input.device.temperature_label() {
             Some(_) => Presence::Listed,
@@ -179,7 +189,6 @@ impl IndicatorNode<GpuCard> for GpuTemperature {
     fn icon<'node>(
         &'node self,
         input: GpuInput<'node>,
-        state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> Element<'node, GpuIndicatorMessage> {
@@ -187,7 +196,7 @@ impl IndicatorNode<GpuCard> for GpuTemperature {
             Some(label) => label.status_look(),
             None => StatusLook::default(),
         };
-        let look = state.recovery.shown_look(look, clock);
+        let look = self.state.indicator().recovery.shown_look(look, clock);
         IconGlyph::from(Phosphor::ThermometerSimple(Weight::Regular))
             .view(config.theme.font.icon_size_px, look.glyph_color())
     }
@@ -195,7 +204,6 @@ impl IndicatorNode<GpuCard> for GpuTemperature {
     fn value<'node>(
         &'node self,
         input: GpuInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, GpuIndicatorMessage> {
@@ -213,13 +221,12 @@ impl IndicatorNode<GpuCard> for GpuTemperature {
     fn reading_changed(
         &mut self,
         input: GpuInput<'_>,
-        state: &mut ChildState,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<ChildEvent<GpuIndicatorMessage>> {
         match input.device.temperature_label() {
-            Some(label) => state.raised(
-                &label.alert(),
+            Some(label) => self.state.raised(
+                label.alert(),
                 self.to_string(),
                 config,
                 clock,

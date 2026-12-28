@@ -5,6 +5,7 @@ use iced::{
     Alignment, Element,
     widget::{Row, Space, row},
 };
+use sottomano_surfaces::hover_cards::IndicatorKey;
 use sottomano_toml_config::Config;
 
 use super::{
@@ -41,6 +42,7 @@ impl<'node, Message: From<NodeStateMessage> + Clone + 'static> PanelItem<'node, 
     #[must_use]
     pub fn view(
         self,
+        indicator_key: &IndicatorKey,
         state: &IndicatorState,
         group: &GroupState,
         config: &Config,
@@ -48,7 +50,7 @@ impl<'node, Message: From<NodeStateMessage> + Clone + 'static> PanelItem<'node, 
         match state.effective_pin(group) {
             PinState::Pinned => {
                 let pressed = self.pressed(config);
-                after_item_gap(config, state.panel_item(pressed))
+                after_item_gap(config, state.panel_item(indicator_key, pressed))
             }
             PinState::Unpinned => Space::new().into(),
         }

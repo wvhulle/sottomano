@@ -14,7 +14,7 @@ use iced::Element;
 use sottomano_panel_nodes::{
     group_indicators::{
         node_tree::{
-            GestureResponse, IndicatorNode, IndicatorState, NodeGestures, PressStates, SectionNode,
+            ChildState, GestureResponse, IndicatorNode, NodeGestures, PressStates, SectionNode,
             panel_node::PanelNode,
             press_states::{PressNode, PressOffer},
         },
@@ -35,6 +35,7 @@ use super::{
 };
 
 pub struct StageTimer {
+    pub state: ChildState,
     pub stage: IdleAction,
     pub sections: BTreeMap<StageSection, SectionNode<StageTimer>>,
     pub press_states: PressStates<StageTimer, ()>,
@@ -43,6 +44,7 @@ pub struct StageTimer {
 impl From<IdleAction> for StageTimer {
     fn from(stage: IdleAction) -> Self {
         Self {
+            state: ChildState::default(),
             stage,
             sections: stage_sections(stage),
             press_states: PressStates {
@@ -97,10 +99,17 @@ impl PanelNode for StageTimer {
 }
 
 impl IndicatorNode<IdlePauseGroups> for StageTimer {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn icon<'node>(
         &'node self,
         input: &'node IdleChainState,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, SettingMessage> {
@@ -115,7 +124,6 @@ impl IndicatorNode<IdlePauseGroups> for StageTimer {
     fn value<'node>(
         &'node self,
         input: &'node IdleChainState,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, SettingMessage> {
@@ -126,7 +134,6 @@ impl IndicatorNode<IdlePauseGroups> for StageTimer {
     fn pinned_view<'node>(
         &'node self,
         input: &'node IdleChainState,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, SettingMessage> {

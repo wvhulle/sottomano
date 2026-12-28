@@ -13,8 +13,8 @@ use iced::{Element, Subscription, futures::Stream};
 use sottomano_panel_nodes::group_indicators::{
     indicator_controls::IndicatorPinning,
     node_tree::{
-        ChildEvent, ChildState, IndicatorNode, IndicatorState, Liveness, NodeAction, NodeValue,
-        SectionNode, panel_node::PanelNode,
+        ChildEvent, ChildState, IndicatorNode, Liveness, NodeAction, NodeValue, SectionNode,
+        panel_node::PanelNode,
     },
 };
 use sottomano_surfaces::{
@@ -104,6 +104,7 @@ pub(super) fn local_time_pinning(config: &Config) -> IndicatorPinning {
 }
 
 pub struct TimeOfDay {
+    pub state: ChildState,
     pub time: LatestSourceValue<LocalTimeSource>,
     pub sections: BTreeMap<TimeOfDaySection, SectionNode<TimeOfDay>>,
 }
@@ -116,6 +117,7 @@ pub enum TimeOfDaySection {
 impl Default for TimeOfDay {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             time: LatestSourceValue::default(),
             sections: BTreeMap::from([(
                 TimeOfDaySection::Reading,
@@ -157,10 +159,17 @@ impl PanelNode for TimeOfDay {
 }
 
 impl IndicatorNode<ClockGroup> for TimeOfDay {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn icon<'node>(
         &'node self,
         _input: (),
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, ClockIndicatorMessage> {
@@ -170,7 +179,6 @@ impl IndicatorNode<ClockGroup> for TimeOfDay {
     fn value<'node>(
         &'node self,
         _input: (),
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, ClockIndicatorMessage> {
@@ -187,7 +195,6 @@ impl IndicatorNode<ClockGroup> for TimeOfDay {
         &mut self,
         message: ClockIndicatorMessage,
         _input: (),
-        _state: &mut ChildState,
         _config: &Config,
         clock: Clock,
     ) -> NodeAction<ChildEvent<ClockIndicatorMessage>> {

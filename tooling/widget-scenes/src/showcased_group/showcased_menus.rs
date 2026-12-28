@@ -136,6 +136,7 @@ pub fn node_action_task(action: NodeAction<PanelMenusMessage>) -> Task<ShowcaseM
         NodeAction::None
         | NodeAction::Run(_)
         | NodeAction::Alerts(_)
+        | NodeAction::Raised(_)
         | NodeAction::Notify(_)
         | NodeAction::NotifyWithActions(_)
         | NodeAction::Shell(_) => Task::none(),

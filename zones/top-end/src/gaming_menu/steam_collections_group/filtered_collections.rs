@@ -7,8 +7,8 @@ use corredo::popovers::{MenuItem, MenuRowLayout};
 use iced::Element;
 use sottomano_compositor_model::program_launches::ProgramLaunch;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardOffer, ChildEntry, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
-    HeadlineValue, KeyedChildEvent, NodeAction, NodeGestures, NodeStateMessage, Presence,
+    CardOffer, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline, GroupState, HeadlineValue,
+    IndicatorNode, KeyedChildEvent, NodeAction, NodeGestures, NodeStateMessage, Presence,
     panel_node::PanelNode,
 };
 use sottomano_surfaces::{
@@ -48,7 +48,7 @@ impl From<NodeStateMessage> for FilteredCollectionsMessage {
 }
 
 impl Index<SteamCollectionKey> for FilteredCollections {
-    type Output = ChildEntry<FilteredCollections>;
+    type Output = dyn IndicatorNode<FilteredCollections>;
 
     fn index(&self, key: SteamCollectionKey) -> &Self::Output {
         &self.indicators[key]
@@ -57,7 +57,7 @@ impl Index<SteamCollectionKey> for FilteredCollections {
 
 impl PanelNode for FilteredCollections {
     type ChildKey = SteamCollectionKey;
-    type Child = ChildEntry<FilteredCollections>;
+    type Child = dyn IndicatorNode<FilteredCollections>;
     type ChildMessage = OpenCollection;
     type ChildInput<'parent> = ();
     type Message = FilteredCollectionsMessage;

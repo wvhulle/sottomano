@@ -11,8 +11,8 @@ use corredo::{
 };
 use iced::{Element, Subscription};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardOffer, ChildEntry, ChildNodes, DrawPlacement, GroupHeadline, GroupState, KeyedChildEvent,
-    NodeAction, NodeGestures, NodeStateMessage, panel_node::PanelNode,
+    CardOffer, ChildNodes, DrawPlacement, GroupHeadline, GroupState, IndicatorNode,
+    KeyedChildEvent, NodeAction, NodeGestures, NodeStateMessage, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -69,7 +69,7 @@ impl From<NodeStateMessage> for ClockMessage {
 }
 
 impl Index<ClockIndicatorKey> for ClockGroup {
-    type Output = ChildEntry<ClockGroup>;
+    type Output = dyn IndicatorNode<ClockGroup>;
 
     fn index(&self, key: ClockIndicatorKey) -> &Self::Output {
         &self.indicators[key]
@@ -78,7 +78,7 @@ impl Index<ClockIndicatorKey> for ClockGroup {
 
 impl PanelNode for ClockGroup {
     type ChildKey = ClockIndicatorKey;
-    type Child = ChildEntry<ClockGroup>;
+    type Child = dyn IndicatorNode<ClockGroup>;
     type ChildMessage = ClockIndicatorMessage;
     type ChildInput<'parent> = ();
     type Message = ClockMessage;
@@ -120,7 +120,7 @@ impl ClockGroup {
 
     fn follow_config(&mut self, config: &Config) {
         self.indicators[ClockIndicatorKey::LocalTime]
-            .state
+            .state_mut()
             .indicator_mut()
             .pinning = local_time_pinning(config);
         let zones = &config.calendar.other_time_zones;

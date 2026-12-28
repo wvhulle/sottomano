@@ -10,8 +10,8 @@ use iced::{Element, widget::Space};
 use sottomano_panel_nodes::group_indicators::{
     gauge::{Gauge, percent_fill},
     node_tree::{
-        BusLink, ChildEvent, ChildState, GestureResponse, IndicatorNode, IndicatorState,
-        NodeAction, NodeGestures, Presence, PressStates, SectionNode,
+        BusLink, ChildEvent, ChildState, GestureResponse, IndicatorNode, NodeAction, NodeGestures,
+        Presence, PressStates, SectionNode,
         panel_node::PanelNode,
         press_states::{PressNode, PressOffer},
     },
@@ -39,6 +39,7 @@ use super::{
 use crate::network_menu::discovery_freshness::DiscoveryFreshness;
 
 pub struct ConnectedPeripheral {
+    pub state: ChildState,
     pub device: ConnectedDevice,
     pub sections: BTreeMap<ConnectedPeripheralSection, SectionNode<ConnectedPeripheral>>,
     pub press_states: PressStates<ConnectedPeripheral, ()>,
@@ -56,6 +57,7 @@ pub enum ConnectedPeripheralSection {
 impl From<ConnectedDevice> for ConnectedPeripheral {
     fn from(device: ConnectedDevice) -> Self {
         Self {
+            state: ChildState::default(),
             device,
             sections: BTreeMap::from([
                 (
@@ -172,10 +174,17 @@ impl PanelNode for ConnectedPeripheral {
 }
 
 impl IndicatorNode<BluetoothAdapterGroup> for ConnectedPeripheral {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn icon<'node>(
         &'node self,
         input: BluetoothAdapterInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> Element<'node, BluetoothIndicatorMessage> {
@@ -193,7 +202,6 @@ impl IndicatorNode<BluetoothAdapterGroup> for ConnectedPeripheral {
     fn value<'node>(
         &'node self,
         input: BluetoothAdapterInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         clock: Clock,
     ) -> ControlledValue<'node, BluetoothIndicatorMessage> {
@@ -229,7 +237,6 @@ impl IndicatorNode<BluetoothAdapterGroup> for ConnectedPeripheral {
         &mut self,
         message: BluetoothIndicatorMessage,
         input: BluetoothAdapterInput<'_>,
-        _state: &mut ChildState,
         _config: &Config,
         _clock: Clock,
     ) -> NodeAction<ChildEvent<BluetoothIndicatorMessage>> {

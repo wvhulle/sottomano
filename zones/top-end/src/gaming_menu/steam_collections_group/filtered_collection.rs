@@ -11,7 +11,7 @@ use corredo::{
 };
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    GestureResponse, IndicatorNode, IndicatorState, NodeGestures, PressStates, SectionNode,
+    ChildState, GestureResponse, IndicatorNode, NodeGestures, PressStates, SectionNode,
     panel_node::PanelNode,
     press_states::{PressNode, PressOffer},
 };
@@ -39,6 +39,7 @@ pub struct OpenCollection {
 }
 
 pub struct FilteredCollection {
+    pub state: ChildState,
     pub collection: SteamCollectionKey,
     pub sections: BTreeMap<FilteredCollectionSection, SectionNode<FilteredCollection>>,
     pub press_states: PressStates<FilteredCollection, ()>,
@@ -50,6 +51,7 @@ pub enum FilteredCollectionSection {}
 impl From<SteamCollectionKey> for FilteredCollection {
     fn from(collection: SteamCollectionKey) -> Self {
         Self {
+            state: ChildState::default(),
             collection,
             sections: BTreeMap::new(),
             press_states: PressStates {
@@ -98,10 +100,17 @@ impl PanelNode for FilteredCollection {
 }
 
 impl IndicatorNode<FilteredCollections> for FilteredCollection {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn icon<'node>(
         &'node self,
         _input: (),
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, OpenCollection> {

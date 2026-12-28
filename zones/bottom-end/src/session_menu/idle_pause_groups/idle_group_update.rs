@@ -88,6 +88,7 @@ impl IdlePauseGroups {
                     self.indicators.reading_changed(
                         IdlePauseIndicatorKey::ScheduledShutdown,
                         &self.chain_state,
+                        &self.state,
                         config,
                         clock,
                     ),

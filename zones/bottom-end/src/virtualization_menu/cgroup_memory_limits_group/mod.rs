@@ -12,7 +12,7 @@ use corredo::{
 };
 use iced::{Element, Subscription, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardOffer, ChildEntry, ChildNodes, DrawPlacement, GroupHeadline, GroupState, HeadlineValue,
+    CardOffer, ChildNodes, DrawPlacement, GroupHeadline, GroupState, HeadlineValue, IndicatorNode,
     KeyedChildEvent, Liveness, NodeAction, NodeGestures, NodeStateMessage, NodeValue,
     panel_node::PanelNode,
 };
@@ -74,7 +74,7 @@ impl From<NodeStateMessage> for CgroupMemoryLimitsMessage {
 }
 
 impl Index<GuestName> for CgroupMemoryLimitsGroup {
-    type Output = ChildEntry<CgroupMemoryLimitsGroup>;
+    type Output = dyn IndicatorNode<CgroupMemoryLimitsGroup>;
 
     fn index(&self, key: GuestName) -> &Self::Output {
         &self.indicators[key]
@@ -83,7 +83,7 @@ impl Index<GuestName> for CgroupMemoryLimitsGroup {
 
 impl PanelNode for CgroupMemoryLimitsGroup {
     type ChildKey = GuestName;
-    type Child = ChildEntry<CgroupMemoryLimitsGroup>;
+    type Child = dyn IndicatorNode<CgroupMemoryLimitsGroup>;
     type ChildMessage = WatchCgroupPressed;
     type ChildInput<'parent> = &'parent LatestSourceValue<LimitedCgroupsSource>;
     type Message = CgroupMemoryLimitsMessage;

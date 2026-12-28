@@ -6,7 +6,7 @@ use std::{
 use corredo::theming::text_color;
 use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardOffer, ChildEntry, ChildNodes, GroupHeadline, GroupNode, GroupState, KeyedChildEvent,
+    CardOffer, ChildNodes, GroupHeadline, GroupNode, GroupState, IndicatorNode, KeyedChildEvent,
     Liveness, NodeAction, NodeGestures, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
@@ -115,7 +115,7 @@ impl Default for ComputeGroup {
 }
 
 impl Index<ComputeIndicatorKey> for ComputeGroup {
-    type Output = ChildEntry<ComputeGroup>;
+    type Output = dyn IndicatorNode<ComputeGroup>;
 
     fn index(&self, key: ComputeIndicatorKey) -> &Self::Output {
         &self.indicators[key]
@@ -124,7 +124,7 @@ impl Index<ComputeIndicatorKey> for ComputeGroup {
 
 impl PanelNode for ComputeGroup {
     type ChildKey = ComputeIndicatorKey;
-    type Child = ChildEntry<ComputeGroup>;
+    type Child = dyn IndicatorNode<ComputeGroup>;
     type ChildMessage = ComputeIndicatorMessage;
     type ChildInput<'parent> = ComputeInput<'parent>;
     type Message = ComputeMessage;
@@ -159,7 +159,8 @@ impl ComputeGroup {
             hardware,
             group_state: &self.state,
         };
-        self.indicators.reading_changed(key, input, config, clock)
+        self.indicators
+            .reading_changed(key, input, &self.state, config, clock)
     }
 }
 
@@ -254,9 +255,8 @@ impl GroupNode for ComputeGroup {
     }
 
     fn parent_reading_liveness(&self) -> Liveness {
-        self[ComputeIndicatorKey::CpuIdentity]
-            .state
-            .liveness(&self.state)
+        self.indicators
+            .liveness(ComputeIndicatorKey::CpuIdentity, &self.state)
     }
 
     fn subscription(

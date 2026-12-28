@@ -9,8 +9,8 @@ use corredo::{popovers::ControlledValue, press_actions::PressAction};
 use iced::Element;
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{
-        BusLink, ChildEvent, ChildState, GestureResponse, IndicatorNode, IndicatorState,
-        NodeAction, NodeGestures, PowerGlyph, PressStates, SectionNode,
+        BusLink, ChildEvent, ChildState, GestureResponse, IndicatorNode, NodeAction, NodeGestures,
+        PowerGlyph, PressStates, SectionNode,
         panel_node::PanelNode,
         press_states::{PressOffer, SwitchPressTexts},
     },
@@ -54,6 +54,7 @@ fn power_status_look(power: &AdapterPower) -> StatusLook {
 }
 
 pub struct AdapterPowerControl {
+    pub state: ChildState,
     pub sections: BTreeMap<AdapterPowerControlSection, SectionNode<AdapterPowerControl>>,
     pub press_states: PressStates<AdapterPowerControl, SwitchPosition>,
 }
@@ -66,6 +67,7 @@ pub enum AdapterPowerControlSection {
 impl Default for AdapterPowerControl {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             sections: BTreeMap::from([(
                 AdapterPowerControlSection::Status,
                 SectionNode::<AdapterPowerControl>::listed(
@@ -125,10 +127,17 @@ impl PanelNode for AdapterPowerControl {
 }
 
 impl IndicatorNode<BluetoothAdapterGroup> for AdapterPowerControl {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn icon<'node>(
         &'node self,
         input: BluetoothAdapterInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, BluetoothIndicatorMessage> {
@@ -142,7 +151,6 @@ impl IndicatorNode<BluetoothAdapterGroup> for AdapterPowerControl {
     fn value<'node>(
         &'node self,
         input: BluetoothAdapterInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, BluetoothIndicatorMessage> {
@@ -158,7 +166,6 @@ impl IndicatorNode<BluetoothAdapterGroup> for AdapterPowerControl {
         &mut self,
         message: BluetoothIndicatorMessage,
         input: BluetoothAdapterInput<'_>,
-        _state: &mut ChildState,
         _config: &Config,
         _clock: Clock,
     ) -> NodeAction<ChildEvent<BluetoothIndicatorMessage>> {

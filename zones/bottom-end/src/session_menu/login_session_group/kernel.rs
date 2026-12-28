@@ -8,8 +8,8 @@ use std::{
 use corredo::{popovers::ControlledValue, theming::text_color};
 use iced::{Element, Subscription, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    ChildEvent, ChildState, IndicatorNode, IndicatorState, Liveness, NodeAction, NodeValue,
-    Presence, SectionNode, panel_node::PanelNode,
+    ChildEvent, ChildState, IndicatorNode, Liveness, NodeAction, NodeValue, Presence, SectionNode,
+    panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -76,6 +76,7 @@ pub enum KernelIndicatorSection {
 }
 
 pub struct KernelIndicator {
+    pub state: ChildState,
     pub system: LatestSourceValue<OperatingSystemIdentitySource>,
     pub sections: BTreeMap<KernelIndicatorSection, SectionNode<KernelIndicator>>,
 }
@@ -83,6 +84,7 @@ pub struct KernelIndicator {
 impl Default for KernelIndicator {
     fn default() -> Self {
         Self {
+            state: ChildState::default(),
             system: LatestSourceValue::default(),
             sections: BTreeMap::from([(
                 KernelIndicatorSection::OperatingSystem,
@@ -122,6 +124,14 @@ impl PanelNode for KernelIndicator {
 }
 
 impl IndicatorNode<LoginSessionGroup> for KernelIndicator {
+    fn state(&self) -> &ChildState {
+        &self.state
+    }
+
+    fn state_mut(&mut self) -> &mut ChildState {
+        &mut self.state
+    }
+
     fn presence(&self, _input: LoginSessionInput<'_>, _clock: Clock) -> Presence {
         match self.system.get() {
             Some(_) => Presence::Listed,
@@ -132,7 +142,6 @@ impl IndicatorNode<LoginSessionGroup> for KernelIndicator {
     fn icon<'node>(
         &'node self,
         _input: LoginSessionInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> Element<'node, LoginSessionReading> {
@@ -151,7 +160,6 @@ impl IndicatorNode<LoginSessionGroup> for KernelIndicator {
     fn value<'node>(
         &'node self,
         _input: LoginSessionInput<'node>,
-        _state: &IndicatorState,
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, LoginSessionReading> {
@@ -168,7 +176,6 @@ impl IndicatorNode<LoginSessionGroup> for KernelIndicator {
         &mut self,
         message: LoginSessionReading,
         _input: LoginSessionInput<'_>,
-        _state: &mut ChildState,
         _config: &Config,
         clock: Clock,
     ) -> NodeAction<ChildEvent<LoginSessionReading>> {
