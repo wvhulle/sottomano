@@ -10,6 +10,7 @@ use crate::desktop_windows_apps::{
         Definition, Generation, NixpkgsEntry, NixpkgsListing, PackageHomepage, PackageLicense,
     },
     nix_store_packages::{StorePackage, below_derivation},
+    nixpkgs_package_eval::applied_package_json,
 };
 
 const NIXPKGS_META: &str = include_str!("nixpkgs_package_meta.nix");
@@ -63,29 +64,12 @@ async fn nixpkgs_entry(
         .ok()?;
     let revision = system.nixpkgs_revision;
     let installable = format!("github:NixOS/nixpkgs/{revision}#{}", package.name);
-    let raw = successful_stdout(
-        "nix",
-        Command::new("nix")
-            .args([
-                "eval",
-                "--impure",
-                "--json",
-                &installable,
-                "--apply",
-                NIXPKGS_META,
-            ])
-            .envs([
-                ("NIXPKGS_ALLOW_UNFREE", "1"),
-                ("NIXPKGS_ALLOW_INSECURE", "1"),
-                ("NIXPKGS_ALLOW_BROKEN", "1"),
-            ])
-            .output()
-            .await,
-    )
-    .inspect_err(|command_failure| {
-        tracing::warn!(%installable, error = %command_failure, "nix facts: eval");
-    })
-    .ok()?;
+    let raw = applied_package_json(&installable, NIXPKGS_META)
+        .await
+        .inspect_err(|command_failure| {
+            tracing::warn!(%installable, error = %command_failure, "nix facts: eval");
+        })
+        .ok()?;
     let meta: EvaluatedMeta = serde_json::from_str(&raw)
         .inspect_err(|parse_failure| {
             tracing::warn!(%installable, error = %parse_failure, "nix facts: meta");

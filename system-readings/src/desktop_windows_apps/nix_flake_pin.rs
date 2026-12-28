@@ -1,10 +1,11 @@
 use std::{collections::HashMap, path::Path};
 
 use serde::Deserialize;
-use sottomano_app_integration::finished_commands::successful_stdout;
-use tokio::{fs::read_to_string, process::Command};
+use tokio::fs::read_to_string;
 
-const EVALUATED_VERSION: &str = "p: { storePath = p.outPath; inherit (p) version; }";
+use crate::desktop_windows_apps::nixpkgs_package_eval::applied_package_json;
+
+const EVALUATED_VERSION: &str = include_str!("nixpkgs_package_version.nix");
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum FlakePin {
@@ -35,17 +36,12 @@ struct FlakeLockNode {
 }
 
 pub async fn evaluate_version(installable: &str) -> Option<EvaluatedVersion> {
-    let raw = successful_stdout(
-        "nix",
-        Command::new("nix")
-            .args(["eval", "--json", installable, "--apply", EVALUATED_VERSION])
-            .output()
-            .await,
-    )
-    .inspect_err(|command_failure| {
-        tracing::warn!(%installable, error = %command_failure, "nix facts: eval");
-    })
-    .ok()?;
+    let raw = applied_package_json(installable, EVALUATED_VERSION)
+        .await
+        .inspect_err(|command_failure| {
+            tracing::warn!(%installable, error = %command_failure, "nix facts: eval");
+        })
+        .ok()?;
     serde_json::from_str(&raw)
         .inspect_err(|parse_failure| {
             tracing::warn!(%installable, error = %parse_failure, "nix facts: version");

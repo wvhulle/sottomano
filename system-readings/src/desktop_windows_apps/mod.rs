@@ -14,6 +14,7 @@ pub mod kde_job_view_progress;
 pub mod nix_flake_pin;
 pub mod nix_package_facts;
 pub mod nix_store_packages;
+pub mod nixpkgs_package_eval;
 pub mod process_tree_inspection;
 pub mod status_notifier_tray;
 pub mod tab_favicon_fetch;
