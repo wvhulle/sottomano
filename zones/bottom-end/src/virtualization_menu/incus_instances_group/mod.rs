@@ -1,3 +1,9 @@
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    GroupNode, KeyedGroupMessage, replace_indicators,
+};
+use sottomano_surfaces::menu_handles::menu_group_keys::VirtualizationGroupKey;
+
+use crate::virtualization_menu::{VirtualizationMenu, menu_routing::VirtualizationMenuMessage};
 mod incus_instance_indicator;
 mod incus_instance_record;
 use std::{
@@ -6,17 +12,16 @@ use std::{
     ops::Index,
 };
 
-use corredo::popovers::{MenuItem, MenuRowLayout};
-use iced::{Element, Subscription};
+use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardOffer, ChildNodes, DrawPlacement, GroupHeadline, GroupState, HeadlineValue, IndicatorNode,
-    KeyedChildEvent, Liveness, NodeAction, NodeGestures, NodeStateMessage, panel_node::PanelNode,
+    DrawPlacement, GroupHeadline, GroupState, HeadlineValue, IndicatorNode, KeyedChildEvent,
+    Liveness, NodeAction, NodeGestures, NodeStateMessage, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::latest_source_value::LatestSourceValue,
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
     indicator_keys::guest_indicators::GuestName,
     shell_theme::{
         engaged_looks::status_glyph,
@@ -44,7 +49,7 @@ pub struct IncusInstancesGroup {
     pub probes: BTreeMap<InstanceDaemon, LatestSourceValue<InstanceDaemonProbeSource>>,
     pub listings: BTreeMap<InstanceDaemon, LatestSourceValue<DaemonInstanceListingsSource>>,
     pub details: BTreeMap<InstanceDaemon, LatestSourceValue<DaemonInstancesSource>>,
-    pub indicators: ChildNodes<IncusInstancesGroup>,
+    pub indicators: BTreeMap<GuestName, Box<dyn IndicatorNode<IncusInstancesGroup>>>,
     pub state: GroupState,
 }
 
@@ -72,7 +77,7 @@ impl Default for IncusInstancesGroup {
             probes: BTreeMap::new(),
             listings: BTreeMap::new(),
             details: BTreeMap::new(),
-            indicators: ChildNodes::default(),
+            indicators: BTreeMap::new(),
             state: GroupState::from(IndicatorGroupKey::sole(
                 IndicatorGroupFamily::IncusInstances,
             )),
@@ -96,7 +101,7 @@ impl Index<GuestName> for IncusInstancesGroup {
     type Output = dyn IndicatorNode<IncusInstancesGroup>;
 
     fn index(&self, key: GuestName) -> &Self::Output {
-        &self.indicators[key]
+        self.indicators[&key].as_ref()
     }
 }
 
@@ -108,7 +113,7 @@ impl PanelNode for IncusInstancesGroup {
     type Message = IncusInstancesMessage;
 
     fn child_keys(&self) -> impl Iterator<Item = GuestName> {
-        self.indicators.entries.keys().cloned()
+        self.indicators.keys().cloned()
     }
 }
 
@@ -197,54 +202,42 @@ impl IncusInstancesGroup {
                 )
             })
             .collect();
-        self.indicators.replace_quiet(&self.state, instances);
+        replace_indicators(&mut self.indicators, instances, &self.state);
+    }
+}
+
+impl GroupNode for IncusInstancesGroup {
+    type Parent = VirtualizationMenu;
+
+    fn group_state(&self) -> &GroupState {
+        &self.state
     }
 
-    #[must_use]
-    pub fn rows_view<'node>(
+    fn child_input(&self, (): ()) {}
+
+    fn headline<'node>(
         &'node self,
+        _input: (),
         config: &'node Config,
-        clock: Clock,
-        layout: MenuRowLayout,
-    ) -> Vec<MenuItem<'node, IncusInstancesMessage>> {
-        self.indicators
-            .menu_rows((), &self.state, config, clock, layout)
+        _clock: Clock,
+        _placement: DrawPlacement,
+    ) -> GroupHeadline<'node, Self::Message> {
+        GroupHeadline {
+            title: self.to_string(),
+            icon: status_glyph(
+                Phosphor::CubeFocus(Weight::Regular).into(),
+                self.status_look(),
+                config.theme.font.icon_size_px,
+            ),
+            value: HeadlineValue::Absent,
+            gestures: NodeGestures::default(),
+        }
     }
 
-    #[must_use]
-    pub fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        placement: DrawPlacement,
-    ) -> Element<'node, IncusInstancesMessage> {
-        self.indicators.group_view(
-            GroupHeadline {
-                title: self.to_string(),
-                icon: status_glyph(
-                    Phosphor::CubeFocus(Weight::Regular).into(),
-                    self.status_look(),
-                    config.theme.font.icon_size_px,
-                ),
-                value: HeadlineValue::Absent,
-                gestures: NodeGestures::default(),
-            },
-            (),
-            &self.state,
-            config,
-            clock,
-            placement,
-        )
-    }
-
-    #[must_use]
-    pub fn card(&self, row: &NodeName, config: &Config, clock: Clock) -> CardOffer {
-        self.indicators.named_card(row, (), config, clock)
-    }
-
-    pub fn update(
+    fn update(
         &mut self,
         message: IncusInstancesMessage,
+        _input: (),
         config: &Config,
         clock: Clock,
     ) -> NodeAction<IncusInstancesMessage> {
@@ -273,17 +266,26 @@ impl IncusInstancesGroup {
                 self.reconcile_instances();
                 NodeAction::None
             }
-            IncusInstancesMessage::Indicator(KeyedChildEvent { key, event }) => self
-                .indicators
-                .update(key, event, (), &self.state, config, clock),
+            IncusInstancesMessage::Indicator(KeyedChildEvent { key, event }) => {
+                Self::update_indicator(
+                    &mut self.indicators,
+                    KeyedChildEvent { key, event },
+                    (),
+                    &self.state,
+                    config,
+                    clock,
+                )
+            }
             IncusInstancesMessage::State(message) => {
-                self.indicators.state_changed(message, &mut self.state)
+                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
             }
         }
     }
 
-    pub fn subscription(&self) -> Subscription<IncusInstancesMessage> {
-        let liveness = self.indicators.widest_liveness(&self.state);
+    fn subscription(&self, _input: (), _config: &Config) -> Subscription<IncusInstancesMessage> {
+        let liveness = self
+            .liveness_among(self.child_keys(), &self.state)
+            .min(self.state.liveness());
         Subscription::batch(WATCHED_DAEMONS.into_iter().flat_map(|instance_daemon| {
             [
                 source_subscription(InstanceDaemonProbeSource { instance_daemon })
@@ -305,5 +307,24 @@ impl IncusInstancesGroup {
                 },
             ]
         }))
+    }
+}
+
+impl From<KeyedGroupMessage<VirtualizationGroupKey, IncusInstancesMessage>>
+    for VirtualizationMenuMessage
+{
+    fn from(keyed: KeyedGroupMessage<VirtualizationGroupKey, IncusInstancesMessage>) -> Self {
+        VirtualizationMenuMessage::IncusInstances(keyed.message)
+    }
+}
+
+impl TryFrom<VirtualizationMenuMessage> for IncusInstancesMessage {
+    type Error = VirtualizationMenuMessage;
+
+    fn try_from(message: VirtualizationMenuMessage) -> Result<Self, VirtualizationMenuMessage> {
+        match message {
+            VirtualizationMenuMessage::IncusInstances(message) => Ok(message),
+            other => Err(other),
+        }
     }
 }

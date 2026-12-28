@@ -1,8 +1,9 @@
 use std::path::PathBuf;
 
 use iced::Subscription;
-use sottomano_panel_nodes::group_indicators::process_usage_cells::{
-    approximate_memory_text, uptime_entry,
+use sottomano_panel_nodes::group_indicators::{
+    node_tree::KeyedGroupMessage,
+    process_usage_cells::{approximate_memory_text, uptime_entry},
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -12,6 +13,7 @@ use sottomano_surfaces::{
     },
     hover_cards::{latest_source_value::LatestSourceValue, value_cells::LabeledValue},
     indicator_group_key::IndicatorGroupFamily,
+    menu_handles::menu_group_keys::VirtualizationGroupKey,
 };
 use sottomano_system_commands::{
     sink_write_errors::GuestPowerError, vmware_machines::stop_vmware_machine,
@@ -30,6 +32,7 @@ use crate::virtualization_menu::{
         ContainerFamily, ContainerFamilyGroup, ContainerFamilyMessage, MemberLabel, MemberReading,
     },
     guest_power::{GuestPower, PowerPress, PowerPressText},
+    menu_routing::VirtualizationMenuMessage,
 };
 
 #[derive(Debug, Clone)]
@@ -182,5 +185,26 @@ impl ContainerFamily for VmwareFamily {
 
     async fn stop(configuration_file: PathBuf) -> Result<(), GuestPowerError> {
         stop_vmware_machine(&configuration_file).await
+    }
+}
+
+impl From<KeyedGroupMessage<VirtualizationGroupKey, ContainerFamilyMessage<VmwareFamily>>>
+    for VirtualizationMenuMessage
+{
+    fn from(
+        keyed: KeyedGroupMessage<VirtualizationGroupKey, ContainerFamilyMessage<VmwareFamily>>,
+    ) -> Self {
+        VirtualizationMenuMessage::VmwareMachines(keyed.message)
+    }
+}
+
+impl TryFrom<VirtualizationMenuMessage> for ContainerFamilyMessage<VmwareFamily> {
+    type Error = VirtualizationMenuMessage;
+
+    fn try_from(message: VirtualizationMenuMessage) -> Result<Self, VirtualizationMenuMessage> {
+        match message {
+            VirtualizationMenuMessage::VmwareMachines(message) => Ok(message),
+            other => Err(other),
+        }
     }
 }

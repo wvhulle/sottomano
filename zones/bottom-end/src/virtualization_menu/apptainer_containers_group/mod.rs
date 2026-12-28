@@ -1,8 +1,9 @@
 use std::future::{Future, ready};
 
 use iced::Subscription;
-use sottomano_panel_nodes::group_indicators::process_usage_cells::{
-    approximate_memory_text, uptime_entry,
+use sottomano_panel_nodes::group_indicators::{
+    node_tree::KeyedGroupMessage,
+    process_usage_cells::{approximate_memory_text, uptime_entry},
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -12,6 +13,7 @@ use sottomano_surfaces::{
     },
     hover_cards::{latest_source_value::LatestSourceValue, value_cells::LabeledValue},
     indicator_group_key::IndicatorGroupFamily,
+    menu_handles::menu_group_keys::VirtualizationGroupKey,
 };
 use sottomano_system_commands::{
     apptainer_containers::stop_apptainer_container, sink_write_errors::GuestPowerError,
@@ -32,6 +34,7 @@ use crate::virtualization_menu::{
         ContainerFamily, ContainerFamilyGroup, ContainerFamilyMessage, MemberLabel, MemberReading,
     },
     guest_power::{GuestPower, PowerPress, PowerPressText},
+    menu_routing::VirtualizationMenuMessage,
 };
 
 #[derive(Debug, Clone)]
@@ -207,5 +210,26 @@ impl ContainerFamily for ApptainerFamily {
         runtime_pid: ProcessId,
     ) -> impl Future<Output = Result<(), GuestPowerError>> + Send + 'static {
         ready(stop_apptainer_container(runtime_pid))
+    }
+}
+
+impl From<KeyedGroupMessage<VirtualizationGroupKey, ContainerFamilyMessage<ApptainerFamily>>>
+    for VirtualizationMenuMessage
+{
+    fn from(
+        keyed: KeyedGroupMessage<VirtualizationGroupKey, ContainerFamilyMessage<ApptainerFamily>>,
+    ) -> Self {
+        VirtualizationMenuMessage::ApptainerContainers(keyed.message)
+    }
+}
+
+impl TryFrom<VirtualizationMenuMessage> for ContainerFamilyMessage<ApptainerFamily> {
+    type Error = VirtualizationMenuMessage;
+
+    fn try_from(message: VirtualizationMenuMessage) -> Result<Self, VirtualizationMenuMessage> {
+        match message {
+            VirtualizationMenuMessage::ApptainerContainers(message) => Ok(message),
+            other => Err(other),
+        }
     }
 }

@@ -1,6 +1,6 @@
 use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::{
-    node_tree::{ChildEvent, NodeAction},
+    node_tree::{ChildEvent, KeyedGroupMessage, NodeAction},
     process_usage_cells::{approximate_memory_text, uptime_entry},
 };
 use sottomano_surfaces::{
@@ -8,6 +8,7 @@ use sottomano_surfaces::{
     glyph_icons::{icon_glyph::IconGlyph, simple_icons::SimpleIcon},
     hover_cards::{latest_source_value::LatestSourceValue, value_cells::LabeledValue},
     indicator_group_key::IndicatorGroupFamily,
+    menu_handles::menu_group_keys::VirtualizationGroupKey,
     shell_theme::status_look::StatusLook,
 };
 use sottomano_system_commands::{
@@ -31,6 +32,7 @@ use crate::virtualization_menu::{
         ContainerFamily, ContainerFamilyGroup, ContainerFamilyMessage, MemberLabel, MemberReading,
     },
     guest_power::{GuestPower, GuestPowerMessage, PowerPress, PowerPressText},
+    menu_routing::VirtualizationMenuMessage,
 };
 
 #[derive(Debug, Clone)]
@@ -253,5 +255,26 @@ impl ContainerFamily for VirtualBoxFamily {
 
     fn start(machine_uuid: String) -> NodeAction<ChildEvent<GuestPowerMessage>> {
         virtualbox_machine_launch(machine_uuid).into()
+    }
+}
+
+impl From<KeyedGroupMessage<VirtualizationGroupKey, ContainerFamilyMessage<VirtualBoxFamily>>>
+    for VirtualizationMenuMessage
+{
+    fn from(
+        keyed: KeyedGroupMessage<VirtualizationGroupKey, ContainerFamilyMessage<VirtualBoxFamily>>,
+    ) -> Self {
+        VirtualizationMenuMessage::VirtualBoxMachines(keyed.message)
+    }
+}
+
+impl TryFrom<VirtualizationMenuMessage> for ContainerFamilyMessage<VirtualBoxFamily> {
+    type Error = VirtualizationMenuMessage;
+
+    fn try_from(message: VirtualizationMenuMessage) -> Result<Self, VirtualizationMenuMessage> {
+        match message {
+            VirtualizationMenuMessage::VirtualBoxMachines(message) => Ok(message),
+            other => Err(other),
+        }
     }
 }

@@ -1,3 +1,11 @@
+use std::collections::BTreeMap;
+
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    GroupNode, KeyedGroupMessage, replace_indicators,
+};
+use sottomano_surfaces::menu_handles::menu_group_keys::VirtualizationGroupKey;
+
+use crate::virtualization_menu::{VirtualizationMenu, menu_routing::VirtualizationMenuMessage};
 mod machine_record;
 mod virtual_machine_indicator;
 use std::{
@@ -5,15 +13,12 @@ use std::{
     ops::Index,
 };
 
-use corredo::{
-    popovers::{MenuItem, MenuRowLayout},
-    theming::text_color,
-};
-use iced::{Element, Subscription, widget::Space};
+use corredo::theming::text_color;
+use iced::{Subscription, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    BusLink, CardOffer, ChildNodes, DrawPlacement, GroupHeadline, GroupState, HeadlineValue,
-    IndicatorNode, KeyedChildEvent, Liveness, NodeAction, NodeGestures, NodeStateMessage,
-    NodeValue, panel_node::PanelNode,
+    BusLink, DrawPlacement, GroupHeadline, GroupState, HeadlineValue, IndicatorNode,
+    KeyedChildEvent, Liveness, NodeAction, NodeGestures, NodeStateMessage, NodeValue,
+    panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -22,7 +27,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::latest_source_value::LatestSourceValue,
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
     indicator_keys::guest_indicators::GuestName,
 };
 use sottomano_system_readings::{
@@ -42,7 +47,7 @@ pub use self::{
 pub struct VirtualMachinesGroup {
     pub readout: LatestSourceValue<VirtualMachinesReadoutSource>,
     pub system_bus: BusLink<SystemBus>,
-    pub indicators: ChildNodes<VirtualMachinesGroup>,
+    pub indicators: BTreeMap<GuestName, Box<dyn IndicatorNode<VirtualMachinesGroup>>>,
     pub state: GroupState,
 }
 
@@ -58,7 +63,7 @@ impl Default for VirtualMachinesGroup {
         Self {
             readout: LatestSourceValue::default(),
             system_bus: BusLink::Connecting,
-            indicators: ChildNodes::default(),
+            indicators: BTreeMap::new(),
             state: GroupState::from(IndicatorGroupKey::sole(
                 IndicatorGroupFamily::VirtualMachines,
             )),
@@ -82,7 +87,7 @@ impl Index<GuestName> for VirtualMachinesGroup {
     type Output = dyn IndicatorNode<VirtualMachinesGroup>;
 
     fn index(&self, key: GuestName) -> &Self::Output {
-        &self.indicators[key]
+        self.indicators[&key].as_ref()
     }
 }
 
@@ -94,7 +99,7 @@ impl PanelNode for VirtualMachinesGroup {
     type Message = VirtualMachinesMessage;
 
     fn child_keys(&self) -> impl Iterator<Item = GuestName> {
-        self.indicators.entries.keys().cloned()
+        self.indicators.keys().cloned()
     }
 }
 
@@ -129,54 +134,43 @@ impl VirtualMachinesGroup {
                 )
             })
             .collect();
-        self.indicators.replace_quiet(&self.state, machines);
+        replace_indicators(&mut self.indicators, machines, &self.state);
+    }
+}
+
+impl GroupNode for VirtualMachinesGroup {
+    type Parent = VirtualizationMenu;
+
+    fn group_state(&self) -> &GroupState {
+        &self.state
     }
 
-    #[must_use]
-    pub fn rows_view<'node>(
+    fn child_input(&self, (): ()) -> &LatestSourceValue<VirtualMachinesReadoutSource> {
+        &self.readout
+    }
+
+    fn headline<'node>(
         &'node self,
+        _input: (),
         config: &'node Config,
-        clock: Clock,
-        layout: MenuRowLayout,
-    ) -> Vec<MenuItem<'node, VirtualMachinesMessage>> {
-        self.indicators
-            .menu_rows(&self.readout, &self.state, config, clock, layout)
+        _clock: Clock,
+        _placement: DrawPlacement,
+    ) -> GroupHeadline<'node, Self::Message> {
+        GroupHeadline {
+            title: self.to_string(),
+            icon: IconGlyph::from(Phosphor::Browsers(Weight::Regular))
+                .view(config.theme.font.icon_size_px, text_color),
+            value: HeadlineValue::Shown(
+                NodeValue::from(&self.readout).view(config, |_reading| Space::new().into()),
+            ),
+            gestures: NodeGestures::default(),
+        }
     }
 
-    #[must_use]
-    pub fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        placement: DrawPlacement,
-    ) -> Element<'node, VirtualMachinesMessage> {
-        self.indicators.group_view(
-            GroupHeadline {
-                title: self.to_string(),
-                icon: IconGlyph::from(Phosphor::Browsers(Weight::Regular))
-                    .view(config.theme.font.icon_size_px, text_color),
-                value: HeadlineValue::Shown(
-                    NodeValue::from(&self.readout).view(config, |_reading| Space::new().into()),
-                ),
-                gestures: NodeGestures::default(),
-            },
-            &self.readout,
-            &self.state,
-            config,
-            clock,
-            placement,
-        )
-    }
-
-    #[must_use]
-    pub fn card(&self, row: &NodeName, config: &Config, clock: Clock) -> CardOffer {
-        self.indicators
-            .named_card(row, &self.readout, config, clock)
-    }
-
-    pub fn update(
+    fn update(
         &mut self,
         message: VirtualMachinesMessage,
+        _input: (),
         config: &Config,
         clock: Clock,
     ) -> NodeAction<VirtualMachinesMessage> {
@@ -186,18 +180,28 @@ impl VirtualMachinesGroup {
                 self.reconcile_machines();
                 NodeAction::None
             }
-            VirtualMachinesMessage::Indicator(KeyedChildEvent { key, event }) => self
-                .indicators
-                .update(key, event, &self.readout, &self.state, config, clock),
+            VirtualMachinesMessage::Indicator(KeyedChildEvent { key, event }) => {
+                Self::update_indicator(
+                    &mut self.indicators,
+                    KeyedChildEvent { key, event },
+                    &self.readout,
+                    &self.state,
+                    config,
+                    clock,
+                )
+            }
             VirtualMachinesMessage::State(message) => {
                 self.system_bus.adopt(&message);
-                self.indicators.state_changed(message, &mut self.state)
+                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
             }
         }
     }
 
-    pub fn subscription(&self) -> Subscription<VirtualMachinesMessage> {
-        match self.indicators.widest_liveness(&self.state) {
+    fn subscription(&self, _input: (), _config: &Config) -> Subscription<VirtualMachinesMessage> {
+        match self
+            .liveness_among(self.child_keys(), &self.state)
+            .min(self.state.liveness())
+        {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Shown => self
                 .system_bus
@@ -205,6 +209,25 @@ impl VirtualMachinesGroup {
                     source_subscription(VirtualMachinesReadoutSource { system_bus })
                 })
                 .map(VirtualMachinesMessage::Machines),
+        }
+    }
+}
+
+impl From<KeyedGroupMessage<VirtualizationGroupKey, VirtualMachinesMessage>>
+    for VirtualizationMenuMessage
+{
+    fn from(keyed: KeyedGroupMessage<VirtualizationGroupKey, VirtualMachinesMessage>) -> Self {
+        VirtualizationMenuMessage::VirtualMachines(keyed.message)
+    }
+}
+
+impl TryFrom<VirtualizationMenuMessage> for VirtualMachinesMessage {
+    type Error = VirtualizationMenuMessage;
+
+    fn try_from(message: VirtualizationMenuMessage) -> Result<Self, VirtualizationMenuMessage> {
+        match message {
+            VirtualizationMenuMessage::VirtualMachines(message) => Ok(message),
+            other => Err(other),
         }
     }
 }

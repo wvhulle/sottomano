@@ -1,5 +1,7 @@
 use iced::Subscription;
-use sottomano_panel_nodes::group_indicators::process_usage_cells::approximate_memory_text;
+use sottomano_panel_nodes::group_indicators::{
+    node_tree::KeyedGroupMessage, process_usage_cells::approximate_memory_text,
+};
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
     glyph_icons::{icon_glyph::IconGlyph, simple_icons::SimpleIcon},
@@ -8,6 +10,7 @@ use sottomano_surfaces::{
         value_cells::{LabeledValue, ValueCell},
     },
     indicator_group_key::IndicatorGroupFamily,
+    menu_handles::menu_group_keys::VirtualizationGroupKey,
 };
 use sottomano_system_commands::{
     flatpak_sandboxes::stop_flatpak_instance, sink_write_errors::GuestPowerError,
@@ -27,6 +30,7 @@ use crate::virtualization_menu::{
         ContainerFamily, ContainerFamilyGroup, ContainerFamilyMessage, MemberLabel, MemberReading,
     },
     guest_power::{GuestPower, PowerPress, PowerPressText},
+    menu_routing::VirtualizationMenuMessage,
 };
 
 #[derive(Debug, Clone)]
@@ -203,5 +207,26 @@ impl ContainerFamily for FlatpakFamily {
 
     async fn stop(instance_id: String) -> Result<(), GuestPowerError> {
         stop_flatpak_instance(&instance_id).await
+    }
+}
+
+impl From<KeyedGroupMessage<VirtualizationGroupKey, ContainerFamilyMessage<FlatpakFamily>>>
+    for VirtualizationMenuMessage
+{
+    fn from(
+        keyed: KeyedGroupMessage<VirtualizationGroupKey, ContainerFamilyMessage<FlatpakFamily>>,
+    ) -> Self {
+        VirtualizationMenuMessage::FlatpakSandboxes(keyed.message)
+    }
+}
+
+impl TryFrom<VirtualizationMenuMessage> for ContainerFamilyMessage<FlatpakFamily> {
+    type Error = VirtualizationMenuMessage;
+
+    fn try_from(message: VirtualizationMenuMessage) -> Result<Self, VirtualizationMenuMessage> {
+        match message {
+            VirtualizationMenuMessage::FlatpakSandboxes(message) => Ok(message),
+            other => Err(other),
+        }
     }
 }

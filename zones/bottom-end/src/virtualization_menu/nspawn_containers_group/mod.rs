@@ -1,18 +1,23 @@
+use std::collections::BTreeMap;
+
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    GroupNode, KeyedGroupMessage, replace_indicators,
+};
+use sottomano_surfaces::menu_handles::menu_group_keys::VirtualizationGroupKey;
+
+use crate::virtualization_menu::{VirtualizationMenu, menu_routing::VirtualizationMenuMessage};
 pub mod nspawn_container_indicator;
 use std::{
     fmt::{self, Display, Formatter},
     ops::Index,
 };
 
-use corredo::{
-    popovers::{MenuItem, MenuRowLayout},
-    theming::text_color,
-};
-use iced::{Element, Subscription, widget::Space};
+use corredo::theming::text_color;
+use iced::{Subscription, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    BusLink, CardOffer, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
-    HeadlineValue, IndicatorNode, KeyedChildEvent, Liveness, NodeAction, NodeGestures,
-    NodeStateMessage, NodeValue, panel_node::PanelNode,
+    BusLink, ChildEvent, DrawPlacement, GroupHeadline, GroupState, HeadlineValue, IndicatorNode,
+    KeyedChildEvent, Liveness, NodeAction, NodeGestures, NodeStateMessage, NodeValue,
+    panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -21,7 +26,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::latest_source_value::LatestSourceValue,
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
     indicator_keys::guest_indicators::GuestName,
 };
 use sottomano_system_readings::{
@@ -47,7 +52,7 @@ pub struct NspawnReadings {
 pub struct NspawnContainersGroup {
     pub readings: NspawnReadings,
     pub system_bus: BusLink<SystemBus>,
-    pub indicators: ChildNodes<NspawnContainersGroup>,
+    pub indicators: BTreeMap<GuestName, Box<dyn IndicatorNode<NspawnContainersGroup>>>,
     pub state: GroupState,
 }
 
@@ -66,7 +71,7 @@ impl Default for NspawnContainersGroup {
         Self {
             readings: NspawnReadings::default(),
             system_bus: BusLink::Connecting,
-            indicators: ChildNodes::default(),
+            indicators: BTreeMap::new(),
             state: GroupState::from(IndicatorGroupKey::sole(
                 IndicatorGroupFamily::NspawnContainers,
             )),
@@ -90,7 +95,7 @@ impl Index<GuestName> for NspawnContainersGroup {
     type Output = dyn IndicatorNode<NspawnContainersGroup>;
 
     fn index(&self, key: GuestName) -> &Self::Output {
-        &self.indicators[key]
+        self.indicators[&key].as_ref()
     }
 }
 
@@ -102,7 +107,7 @@ impl PanelNode for NspawnContainersGroup {
     type Message = NspawnContainersMessage;
 
     fn child_keys(&self) -> impl Iterator<Item = GuestName> {
-        self.indicators.entries.keys().cloned()
+        self.indicators.keys().cloned()
     }
 }
 
@@ -142,55 +147,44 @@ impl NspawnContainersGroup {
         self.readings
             .switches
             .adopt_units(service_names, &CONTAINER_SWITCH_FACE, &self.system_bus);
-        self.indicators.replace_quiet(&self.state, containers);
+        replace_indicators(&mut self.indicators, containers, &self.state);
+    }
+}
+
+impl GroupNode for NspawnContainersGroup {
+    type Parent = VirtualizationMenu;
+
+    fn group_state(&self) -> &GroupState {
+        &self.state
     }
 
-    #[must_use]
-    pub fn rows_view<'node>(
+    fn child_input(&self, (): ()) -> &NspawnReadings {
+        &self.readings
+    }
+
+    fn headline<'node>(
         &'node self,
+        _input: (),
         config: &'node Config,
-        clock: Clock,
-        layout: MenuRowLayout,
-    ) -> Vec<MenuItem<'node, NspawnContainersMessage>> {
-        self.indicators
-            .menu_rows(&self.readings, &self.state, config, clock, layout)
+        _clock: Clock,
+        _placement: DrawPlacement,
+    ) -> GroupHeadline<'node, Self::Message> {
+        GroupHeadline {
+            title: self.to_string(),
+            icon: IconGlyph::from(Phosphor::Hexagon(Weight::Regular))
+                .view(config.theme.font.icon_size_px, text_color),
+            value: HeadlineValue::Shown(
+                NodeValue::from(&self.readings.readout)
+                    .view(config, |_reading| Space::new().into()),
+            ),
+            gestures: NodeGestures::default(),
+        }
     }
 
-    #[must_use]
-    pub fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        placement: DrawPlacement,
-    ) -> Element<'node, NspawnContainersMessage> {
-        self.indicators.group_view(
-            GroupHeadline {
-                title: self.to_string(),
-                icon: IconGlyph::from(Phosphor::Hexagon(Weight::Regular))
-                    .view(config.theme.font.icon_size_px, text_color),
-                value: HeadlineValue::Shown(
-                    NodeValue::from(&self.readings.readout)
-                        .view(config, |_reading| Space::new().into()),
-                ),
-                gestures: NodeGestures::default(),
-            },
-            &self.readings,
-            &self.state,
-            config,
-            clock,
-            placement,
-        )
-    }
-
-    #[must_use]
-    pub fn card(&self, row: &NodeName, config: &Config, clock: Clock) -> CardOffer {
-        self.indicators
-            .named_card(row, &self.readings, config, clock)
-    }
-
-    pub fn update(
+    fn update(
         &mut self,
         message: NspawnContainersMessage,
+        _input: (),
         config: &Config,
         clock: Clock,
     ) -> NodeAction<NspawnContainersMessage> {
@@ -215,24 +209,34 @@ impl NspawnContainersGroup {
                 .press(key)
                 .map(NspawnContainersMessage::Switch)
                 .into(),
-            NspawnContainersMessage::Indicator(KeyedChildEvent { key, event }) => self
-                .indicators
-                .update(key, event, &self.readings, &self.state, config, clock),
+            NspawnContainersMessage::Indicator(KeyedChildEvent { key, event }) => {
+                Self::update_indicator(
+                    &mut self.indicators,
+                    KeyedChildEvent { key, event },
+                    &self.readings,
+                    &self.state,
+                    config,
+                    clock,
+                )
+            }
             NspawnContainersMessage::State(message) => {
                 self.system_bus.adopt(&message);
                 self.readings.switches.adopt_buses(&message);
-                self.indicators.state_changed(message, &mut self.state)
+                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
             }
         }
     }
 
-    pub fn subscription(&self) -> Subscription<NspawnContainersMessage> {
+    fn subscription(&self, _input: (), _config: &Config) -> Subscription<NspawnContainersMessage> {
         let switches = self
             .readings
             .switches
-            .subscription(|guest_name| self.indicators.liveness(guest_name.clone(), &self.state))
+            .subscription(|guest_name| self.liveness_among([guest_name.clone()], &self.state))
             .map(NspawnContainersMessage::Switch);
-        let readout = match self.indicators.widest_liveness(&self.state) {
+        let readout = match self
+            .liveness_among(self.child_keys(), &self.state)
+            .min(self.state.liveness())
+        {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Shown => self
                 .system_bus
@@ -242,5 +246,24 @@ impl NspawnContainersGroup {
                 .map(NspawnContainersMessage::Containers),
         };
         Subscription::batch([readout, switches])
+    }
+}
+
+impl From<KeyedGroupMessage<VirtualizationGroupKey, NspawnContainersMessage>>
+    for VirtualizationMenuMessage
+{
+    fn from(keyed: KeyedGroupMessage<VirtualizationGroupKey, NspawnContainersMessage>) -> Self {
+        VirtualizationMenuMessage::NspawnContainers(keyed.message)
+    }
+}
+
+impl TryFrom<VirtualizationMenuMessage> for NspawnContainersMessage {
+    type Error = VirtualizationMenuMessage;
+
+    fn try_from(message: VirtualizationMenuMessage) -> Result<Self, VirtualizationMenuMessage> {
+        match message {
+            VirtualizationMenuMessage::NspawnContainers(message) => Ok(message),
+            other => Err(other),
+        }
     }
 }

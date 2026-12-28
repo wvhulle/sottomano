@@ -1,3 +1,9 @@
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    GroupNode, KeyedGroupMessage, replace_indicators,
+};
+use sottomano_surfaces::menu_handles::menu_group_keys::VirtualizationGroupKey;
+
+use crate::virtualization_menu::{VirtualizationMenu, menu_routing::VirtualizationMenuMessage};
 mod limited_cgroup_indicator;
 use std::{
     collections::BTreeMap,
@@ -6,15 +12,11 @@ use std::{
     ops::Index,
 };
 
-use corredo::{
-    popovers::{MenuItem, MenuRowLayout},
-    theming::text_color,
-};
-use iced::{Element, Subscription, widget::Space};
+use corredo::theming::text_color;
+use iced::{Subscription, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardOffer, ChildNodes, DrawPlacement, GroupHeadline, GroupState, HeadlineValue, IndicatorNode,
-    KeyedChildEvent, Liveness, NodeAction, NodeGestures, NodeStateMessage, NodeValue,
-    panel_node::PanelNode,
+    DrawPlacement, GroupHeadline, GroupState, HeadlineValue, IndicatorNode, KeyedChildEvent,
+    Liveness, NodeAction, NodeGestures, NodeStateMessage, NodeValue, panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
@@ -23,7 +25,7 @@ use sottomano_surfaces::{
         phosphor::{Phosphor, Weight},
     },
     hover_cards::latest_source_value::LatestSourceValue,
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
     indicator_keys::guest_indicators::GuestName,
 };
 use sottomano_system_readings::{
@@ -37,7 +39,7 @@ pub use self::limited_cgroup_indicator::{LimitedCgroupIndicator, WatchCgroupPres
 pub struct CgroupMemoryLimitsGroup {
     pub readout: LatestSourceValue<LimitedCgroupsSource>,
     pub first_seen_oom_kills: BTreeMap<GuestName, u64>,
-    pub indicators: ChildNodes<CgroupMemoryLimitsGroup>,
+    pub indicators: BTreeMap<GuestName, Box<dyn IndicatorNode<CgroupMemoryLimitsGroup>>>,
     pub state: GroupState,
 }
 
@@ -53,7 +55,7 @@ impl Default for CgroupMemoryLimitsGroup {
         Self {
             readout: LatestSourceValue::default(),
             first_seen_oom_kills: BTreeMap::new(),
-            indicators: ChildNodes::default(),
+            indicators: BTreeMap::new(),
             state: GroupState::from(IndicatorGroupKey::sole(
                 IndicatorGroupFamily::CgroupMemoryLimits,
             )),
@@ -77,7 +79,7 @@ impl Index<GuestName> for CgroupMemoryLimitsGroup {
     type Output = dyn IndicatorNode<CgroupMemoryLimitsGroup>;
 
     fn index(&self, key: GuestName) -> &Self::Output {
-        &self.indicators[key]
+        self.indicators[&key].as_ref()
     }
 }
 
@@ -89,7 +91,7 @@ impl PanelNode for CgroupMemoryLimitsGroup {
     type Message = CgroupMemoryLimitsMessage;
 
     fn child_keys(&self) -> impl Iterator<Item = GuestName> {
-        self.indicators.entries.keys().cloned()
+        self.indicators.keys().cloned()
     }
 }
 
@@ -129,54 +131,43 @@ impl CgroupMemoryLimitsGroup {
                 )
             })
             .collect();
-        self.indicators.replace_quiet(&self.state, cgroups);
+        replace_indicators(&mut self.indicators, cgroups, &self.state);
+    }
+}
+
+impl GroupNode for CgroupMemoryLimitsGroup {
+    type Parent = VirtualizationMenu;
+
+    fn group_state(&self) -> &GroupState {
+        &self.state
     }
 
-    #[must_use]
-    pub fn rows_view<'node>(
+    fn child_input(&self, (): ()) -> &LatestSourceValue<LimitedCgroupsSource> {
+        &self.readout
+    }
+
+    fn headline<'node>(
         &'node self,
+        _input: (),
         config: &'node Config,
-        clock: Clock,
-        layout: MenuRowLayout,
-    ) -> Vec<MenuItem<'node, CgroupMemoryLimitsMessage>> {
-        self.indicators
-            .menu_rows(&self.readout, &self.state, config, clock, layout)
+        _clock: Clock,
+        _placement: DrawPlacement,
+    ) -> GroupHeadline<'node, Self::Message> {
+        GroupHeadline {
+            title: self.to_string(),
+            icon: IconGlyph::from(Phosphor::ChartPieSlice(Weight::Regular))
+                .view(config.theme.font.icon_size_px, text_color),
+            value: HeadlineValue::Shown(
+                NodeValue::from(&self.readout).view(config, |_reading| Space::new().into()),
+            ),
+            gestures: NodeGestures::default(),
+        }
     }
 
-    #[must_use]
-    pub fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        placement: DrawPlacement,
-    ) -> Element<'node, CgroupMemoryLimitsMessage> {
-        self.indicators.group_view(
-            GroupHeadline {
-                title: self.to_string(),
-                icon: IconGlyph::from(Phosphor::ChartPieSlice(Weight::Regular))
-                    .view(config.theme.font.icon_size_px, text_color),
-                value: HeadlineValue::Shown(
-                    NodeValue::from(&self.readout).view(config, |_reading| Space::new().into()),
-                ),
-                gestures: NodeGestures::default(),
-            },
-            &self.readout,
-            &self.state,
-            config,
-            clock,
-            placement,
-        )
-    }
-
-    #[must_use]
-    pub fn card(&self, row: &NodeName, config: &Config, clock: Clock) -> CardOffer {
-        self.indicators
-            .named_card(row, &self.readout, config, clock)
-    }
-
-    pub fn update(
+    fn update(
         &mut self,
         message: CgroupMemoryLimitsMessage,
+        _input: (),
         config: &Config,
         clock: Clock,
     ) -> NodeAction<CgroupMemoryLimitsMessage> {
@@ -186,21 +177,54 @@ impl CgroupMemoryLimitsGroup {
                 self.reconcile_cgroups();
                 NodeAction::None
             }
-            CgroupMemoryLimitsMessage::Indicator(KeyedChildEvent { key, event }) => self
-                .indicators
-                .update(key, event, &self.readout, &self.state, config, clock),
+            CgroupMemoryLimitsMessage::Indicator(KeyedChildEvent { key, event }) => {
+                Self::update_indicator(
+                    &mut self.indicators,
+                    KeyedChildEvent { key, event },
+                    &self.readout,
+                    &self.state,
+                    config,
+                    clock,
+                )
+            }
             CgroupMemoryLimitsMessage::State(message) => {
-                self.indicators.state_changed(message, &mut self.state)
+                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
             }
         }
     }
 
-    pub fn subscription(&self) -> Subscription<CgroupMemoryLimitsMessage> {
-        match self.indicators.widest_liveness(&self.state) {
+    fn subscription(
+        &self,
+        _input: (),
+        _config: &Config,
+    ) -> Subscription<CgroupMemoryLimitsMessage> {
+        match self
+            .liveness_among(self.child_keys(), &self.state)
+            .min(self.state.liveness())
+        {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Shown => {
                 source_subscription(LimitedCgroupsSource).map(CgroupMemoryLimitsMessage::Cgroups)
             }
+        }
+    }
+}
+
+impl From<KeyedGroupMessage<VirtualizationGroupKey, CgroupMemoryLimitsMessage>>
+    for VirtualizationMenuMessage
+{
+    fn from(keyed: KeyedGroupMessage<VirtualizationGroupKey, CgroupMemoryLimitsMessage>) -> Self {
+        VirtualizationMenuMessage::CgroupMemoryLimits(keyed.message)
+    }
+}
+
+impl TryFrom<VirtualizationMenuMessage> for CgroupMemoryLimitsMessage {
+    type Error = VirtualizationMenuMessage;
+
+    fn try_from(message: VirtualizationMenuMessage) -> Result<Self, VirtualizationMenuMessage> {
+        match message {
+            VirtualizationMenuMessage::CgroupMemoryLimits(message) => Ok(message),
+            other => Err(other),
         }
     }
 }

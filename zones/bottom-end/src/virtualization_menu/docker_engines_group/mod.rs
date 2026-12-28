@@ -5,18 +5,19 @@ use std::{
     path::PathBuf,
 };
 
-use corredo::popovers::{MenuItem, MenuRowLayout};
-use iced::{Element, Subscription};
+use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardOffer, ChildNodes, DrawPlacement, GroupHeadline, GroupState, HeadlineValue, IndicatorNode,
-    KeyedChildEvent, Liveness, NodeAction, NodeGestures, NodeStateMessage, panel_node::PanelNode,
+    DrawPlacement, GroupHeadline, GroupNode, GroupState, HeadlineValue, IndicatorNode,
+    KeyedChildEvent, KeyedGroupMessage, Liveness, NodeAction, NodeGestures, NodeStateMessage,
+    panel_node::PanelNode, replace_indicators,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
     glyph_icons::{icon_glyph::IconGlyph, simple_icons::SimpleIcon},
     hover_cards::latest_source_value::LatestSourceValue,
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
     indicator_keys::guest_indicators::GuestName,
+    menu_handles::menu_group_keys::VirtualizationGroupKey,
     shell_theme::{
         engaged_looks::status_glyph,
         status_look::{Activity, StatusLook},
@@ -37,18 +38,19 @@ use sottomano_toml_config::Config;
 use super::{
     engine_container_indicator::EngineContainerIndicator,
     engine_containers::{
-        EngineContainer, EngineGuestRecord, EngineSourceValue, UnreadableUnit, elided_rows_view,
+        EngineContainer, EngineGuestRecord, EngineSourceValue, UnreadableUnit,
         engine_failure_label, listing_records,
     },
     guest_power::GuestPowerMessage,
 };
+use crate::virtualization_menu::{VirtualizationMenu, menu_routing::VirtualizationMenuMessage};
 
 pub struct DockerEnginesGroup {
     pub engines: Vec<DockerEngineSocket>,
     pub probes: BTreeMap<PathBuf, LatestSourceValue<DockerEngineProbeSource>>,
     pub listings: BTreeMap<PathBuf, LatestSourceValue<DockerEngineListingSource>>,
     pub readouts: BTreeMap<PathBuf, LatestSourceValue<DockerEngineReadoutSource>>,
-    pub indicators: ChildNodes<DockerEnginesGroup>,
+    pub indicators: BTreeMap<GuestName, Box<dyn IndicatorNode<DockerEnginesGroup>>>,
     pub state: GroupState,
 }
 
@@ -77,7 +79,7 @@ impl Default for DockerEnginesGroup {
             probes: BTreeMap::new(),
             listings: BTreeMap::new(),
             readouts: BTreeMap::new(),
-            indicators: ChildNodes::default(),
+            indicators: BTreeMap::new(),
             state: GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::DockerEngines)),
         }
     }
@@ -99,7 +101,7 @@ impl Index<GuestName> for DockerEnginesGroup {
     type Output = dyn IndicatorNode<DockerEnginesGroup>;
 
     fn index(&self, key: GuestName) -> &Self::Output {
-        &self.indicators[key]
+        self.indicators[&key].as_ref()
     }
 }
 
@@ -111,7 +113,7 @@ impl PanelNode for DockerEnginesGroup {
     type Message = DockerEnginesMessage;
 
     fn child_keys(&self) -> impl Iterator<Item = GuestName> {
-        self.indicators.entries.keys().cloned()
+        self.indicators.keys().cloned()
     }
 }
 
@@ -203,58 +205,42 @@ impl DockerEnginesGroup {
                 )
             })
             .collect();
-        self.indicators.replace_quiet(&self.state, containers);
+        replace_indicators(&mut self.indicators, containers, &self.state);
+    }
+}
+
+impl GroupNode for DockerEnginesGroup {
+    type Parent = VirtualizationMenu;
+
+    fn group_state(&self) -> &GroupState {
+        &self.state
     }
 
-    #[must_use]
-    pub fn rows_view<'node>(
+    fn child_input(&self, (): ()) {}
+
+    fn headline<'node>(
         &'node self,
+        _input: (),
         config: &'node Config,
-        clock: Clock,
-        layout: MenuRowLayout,
-    ) -> Vec<MenuItem<'node, DockerEnginesMessage>> {
-        elided_rows_view(
-            config,
-            layout,
-            self.indicators
-                .menu_rows((), &self.state, config, clock, layout),
-        )
+        _clock: Clock,
+        _placement: DrawPlacement,
+    ) -> GroupHeadline<'node, Self::Message> {
+        GroupHeadline {
+            title: self.to_string(),
+            icon: status_glyph(
+                IconGlyph::SimpleIcon(SimpleIcon::Docker),
+                self.status_look(),
+                config.theme.font.icon_size_px,
+            ),
+            value: HeadlineValue::Absent,
+            gestures: NodeGestures::default(),
+        }
     }
 
-    #[must_use]
-    pub fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        placement: DrawPlacement,
-    ) -> Element<'node, DockerEnginesMessage> {
-        self.indicators.group_view(
-            GroupHeadline {
-                title: self.to_string(),
-                icon: status_glyph(
-                    IconGlyph::SimpleIcon(SimpleIcon::Docker),
-                    self.status_look(),
-                    config.theme.font.icon_size_px,
-                ),
-                value: HeadlineValue::Absent,
-                gestures: NodeGestures::default(),
-            },
-            (),
-            &self.state,
-            config,
-            clock,
-            placement,
-        )
-    }
-
-    #[must_use]
-    pub fn card(&self, row: &NodeName, config: &Config, clock: Clock) -> CardOffer {
-        self.indicators.named_card(row, (), config, clock)
-    }
-
-    pub fn update(
+    fn update(
         &mut self,
         message: DockerEnginesMessage,
+        _input: (),
         config: &Config,
         clock: Clock,
     ) -> NodeAction<DockerEnginesMessage> {
@@ -283,17 +269,26 @@ impl DockerEnginesGroup {
                 self.reconcile_containers();
                 NodeAction::None
             }
-            DockerEnginesMessage::Indicator(KeyedChildEvent { key, event }) => self
-                .indicators
-                .update(key, event, (), &self.state, config, clock),
+            DockerEnginesMessage::Indicator(KeyedChildEvent { key, event }) => {
+                Self::update_indicator(
+                    &mut self.indicators,
+                    KeyedChildEvent { key, event },
+                    (),
+                    &self.state,
+                    config,
+                    clock,
+                )
+            }
             DockerEnginesMessage::State(message) => {
-                self.indicators.state_changed(message, &mut self.state)
+                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
             }
         }
     }
 
-    pub fn subscription(&self) -> Subscription<DockerEnginesMessage> {
-        let liveness = self.indicators.widest_liveness(&self.state);
+    fn subscription(&self, _input: (), _config: &Config) -> Subscription<DockerEnginesMessage> {
+        let liveness = self
+            .liveness_among(self.child_keys(), &self.state)
+            .min(self.state.liveness());
         Subscription::batch(self.engines.iter().flat_map(|engine| {
             let socket_path = engine.socket_path.clone();
             [
@@ -322,5 +317,24 @@ impl DockerEnginesGroup {
                 },
             ]
         }))
+    }
+}
+
+impl From<KeyedGroupMessage<VirtualizationGroupKey, DockerEnginesMessage>>
+    for VirtualizationMenuMessage
+{
+    fn from(keyed: KeyedGroupMessage<VirtualizationGroupKey, DockerEnginesMessage>) -> Self {
+        VirtualizationMenuMessage::DockerEngines(keyed.message)
+    }
+}
+
+impl TryFrom<VirtualizationMenuMessage> for DockerEnginesMessage {
+    type Error = VirtualizationMenuMessage;
+
+    fn try_from(message: VirtualizationMenuMessage) -> Result<Self, VirtualizationMenuMessage> {
+        match message {
+            VirtualizationMenuMessage::DockerEngines(message) => Ok(message),
+            other => Err(other),
+        }
     }
 }

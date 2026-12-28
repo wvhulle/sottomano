@@ -1,3 +1,9 @@
+use std::collections::BTreeMap;
+
+use sottomano_panel_nodes::group_indicators::node_tree::{GroupNode, KeyedGroupMessage};
+use sottomano_surfaces::menu_handles::menu_group_keys::VirtualizationGroupKey;
+
+use crate::virtualization_menu::{VirtualizationMenu, menu_routing::VirtualizationMenuMessage};
 mod android_container;
 mod android_session;
 use std::{
@@ -5,13 +11,12 @@ use std::{
     ops::Index,
 };
 
-use corredo::popovers::{MenuItem, MenuRowLayout};
-use iced::{Element, Subscription};
+use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{
-        BusLink, CardOffer, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
-        HeadlineValue, IndicatorNode, KeyedChildEvent, Liveness, NodeAction, NodeGestures,
-        NodeStateMessage, panel_node::PanelNode,
+        BusLink, ChildEvent, DrawPlacement, GroupHeadline, GroupState, HeadlineValue,
+        IndicatorNode, KeyedChildEvent, Liveness, NodeAction, NodeGestures, NodeStateMessage,
+        panel_node::PanelNode,
     },
     toggle_control::SwitchPosition,
     unit_switch::{UnitSwitch, UnitSwitchMessage},
@@ -20,7 +25,7 @@ use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
     glyph_icons::{icon_glyph::IconGlyph, simple_icons::SimpleIcon},
     hover_cards::latest_source_value::LatestSourceValue,
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
     indicator_keys::waydroid_indicators::WaydroidKey,
     shell_theme::{
         engaged_looks::status_glyph,
@@ -66,7 +71,7 @@ impl WaydroidReadings {
 pub struct WaydroidContainerGroup {
     pub readings: WaydroidReadings,
     pub system_bus: BusLink<SystemBus>,
-    pub indicators: ChildNodes<WaydroidContainerGroup>,
+    pub indicators: BTreeMap<WaydroidKey, Box<dyn IndicatorNode<WaydroidContainerGroup>>>,
     pub state: GroupState,
 }
 
@@ -107,9 +112,16 @@ impl Default for WaydroidContainerGroup {
                 ),
             },
             system_bus: BusLink::Connecting,
-            indicators: ChildNodes::default()
-                .quiet(&state, WaydroidKey::Container, AndroidContainer::default())
-                .quiet(&state, WaydroidKey::Session, AndroidSession::default()),
+            indicators: {
+                let indicators: [(WaydroidKey, Box<dyn IndicatorNode<WaydroidContainerGroup>>); 2] = [
+                    (
+                        WaydroidKey::Container,
+                        Box::new(AndroidContainer::default()),
+                    ),
+                    (WaydroidKey::Session, Box::new(AndroidSession::default())),
+                ];
+                BTreeMap::from(indicators)
+            },
             state,
         }
     }
@@ -131,7 +143,7 @@ impl Index<WaydroidKey> for WaydroidContainerGroup {
     type Output = dyn IndicatorNode<WaydroidContainerGroup>;
 
     fn index(&self, key: WaydroidKey) -> &Self::Output {
-        &self.indicators[key]
+        self.indicators[&key].as_ref()
     }
 }
 
@@ -143,7 +155,7 @@ impl PanelNode for WaydroidContainerGroup {
     type Message = WaydroidGroupMessage;
 
     fn child_keys(&self) -> impl Iterator<Item = WaydroidKey> {
-        self.indicators.entries.keys().copied()
+        self.indicators.keys().copied()
     }
 }
 
@@ -165,53 +177,42 @@ impl WaydroidContainerGroup {
             },
         }
     }
+}
 
-    #[must_use]
-    pub fn rows_view<'node>(
+impl GroupNode for WaydroidContainerGroup {
+    type Parent = VirtualizationMenu;
+
+    fn group_state(&self) -> &GroupState {
+        &self.state
+    }
+
+    fn child_input(&self, (): ()) -> &WaydroidReadings {
+        &self.readings
+    }
+
+    fn headline<'node>(
         &'node self,
+        _input: (),
         config: &'node Config,
-        clock: Clock,
-        layout: MenuRowLayout,
-    ) -> Vec<MenuItem<'node, WaydroidGroupMessage>> {
-        self.indicators
-            .menu_rows(&self.readings, &self.state, config, clock, layout)
+        _clock: Clock,
+        _placement: DrawPlacement,
+    ) -> GroupHeadline<'node, Self::Message> {
+        GroupHeadline {
+            title: self.to_string(),
+            icon: status_glyph(
+                IconGlyph::SimpleIcon(SimpleIcon::Android),
+                self.status_look(),
+                config.theme.font.icon_size_px,
+            ),
+            value: HeadlineValue::Absent,
+            gestures: NodeGestures::default(),
+        }
     }
 
-    #[must_use]
-    pub fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        placement: DrawPlacement,
-    ) -> Element<'node, WaydroidGroupMessage> {
-        self.indicators.group_view(
-            GroupHeadline {
-                title: self.to_string(),
-                icon: status_glyph(
-                    IconGlyph::SimpleIcon(SimpleIcon::Android),
-                    self.status_look(),
-                    config.theme.font.icon_size_px,
-                ),
-                value: HeadlineValue::Absent,
-                gestures: NodeGestures::default(),
-            },
-            &self.readings,
-            &self.state,
-            config,
-            clock,
-            placement,
-        )
-    }
-
-    #[must_use]
-    pub fn card(&self, row: &NodeName, config: &Config, clock: Clock) -> CardOffer {
-        self.indicators
-            .named_card(row, &self.readings, config, clock)
-    }
-
-    pub fn update(
+    fn update(
         &mut self,
         message: WaydroidGroupMessage,
+        _input: (),
         config: &Config,
         clock: Clock,
     ) -> NodeAction<WaydroidGroupMessage> {
@@ -243,19 +244,28 @@ impl WaydroidContainerGroup {
                 .press()
                 .map(WaydroidGroupMessage::ContainerSwitch)
                 .into(),
-            WaydroidGroupMessage::Indicator(KeyedChildEvent { key, event }) => self
-                .indicators
-                .update(key, event, &self.readings, &self.state, config, clock),
+            WaydroidGroupMessage::Indicator(KeyedChildEvent { key, event }) => {
+                Self::update_indicator(
+                    &mut self.indicators,
+                    KeyedChildEvent { key, event },
+                    &self.readings,
+                    &self.state,
+                    config,
+                    clock,
+                )
+            }
             WaydroidGroupMessage::State(message) => {
                 self.system_bus.adopt(&message);
                 self.readings.container_switch.adopt_buses(&message);
-                self.indicators.state_changed(message, &mut self.state)
+                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
             }
         }
     }
 
-    pub fn subscription(&self) -> Subscription<WaydroidGroupMessage> {
-        let liveness = self.indicators.widest_liveness(&self.state);
+    fn subscription(&self, _input: (), _config: &Config) -> Subscription<WaydroidGroupMessage> {
+        let liveness = self
+            .liveness_among(self.child_keys(), &self.state)
+            .min(self.state.liveness());
         let listing = match liveness {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Shown => self
@@ -274,10 +284,7 @@ impl WaydroidContainerGroup {
                 })
                 .map(WaydroidGroupMessage::Readout),
         };
-        let container_switch = match self
-            .indicators
-            .liveness(WaydroidKey::Container, &self.state)
-        {
+        let container_switch = match self.liveness_among([WaydroidKey::Container], &self.state) {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Shown => self
                 .readings
@@ -291,5 +298,24 @@ impl WaydroidContainerGroup {
             detail,
             container_switch,
         ])
+    }
+}
+
+impl From<KeyedGroupMessage<VirtualizationGroupKey, WaydroidGroupMessage>>
+    for VirtualizationMenuMessage
+{
+    fn from(keyed: KeyedGroupMessage<VirtualizationGroupKey, WaydroidGroupMessage>) -> Self {
+        VirtualizationMenuMessage::WaydroidContainer(keyed.message)
+    }
+}
+
+impl TryFrom<VirtualizationMenuMessage> for WaydroidGroupMessage {
+    type Error = VirtualizationMenuMessage;
+
+    fn try_from(message: VirtualizationMenuMessage) -> Result<Self, VirtualizationMenuMessage> {
+        match message {
+            VirtualizationMenuMessage::WaydroidContainer(message) => Ok(message),
+            other => Err(other),
+        }
     }
 }

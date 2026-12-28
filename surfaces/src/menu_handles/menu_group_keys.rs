@@ -47,3 +47,20 @@ pub enum ServicesGroupKey {
     PendingUpgrades,
     MessageBuses,
 }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum VirtualizationGroupKey {
+    VirtualMachines,
+    VirtualBoxMachines,
+    VmwareMachines,
+    MicrovmGuests,
+    IncusInstances,
+    NspawnContainers,
+    LxcContainers,
+    PodmanEngines,
+    DockerEngines,
+    ApptainerContainers,
+    WaydroidContainer,
+    FlatpakSandboxes,
+    CgroupMemoryLimits,
+}

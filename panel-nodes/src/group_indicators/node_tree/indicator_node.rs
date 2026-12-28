@@ -1,4 +1,4 @@
-use std::fmt::Display;
+use std::{collections::BTreeMap, fmt::Display};
 
 use corredo::{popovers::ControlledValue, press_actions::PressAction};
 use iced::{Alignment, Element, Subscription, widget::row};
@@ -9,8 +9,8 @@ use sottomano_surfaces::{
 use sottomano_toml_config::Config;
 
 use super::{
-    ChildState, IndicatorState, Liveness, NodeAction, NodeGestures, NodeStateMessage, Presence,
-    ToastingState, WatchSetting, panel_node::PanelNode, section_node::IndexedSections,
+    ChildState, GroupState, IndicatorState, Liveness, NodeAction, NodeGestures, NodeStateMessage,
+    Presence, ToastingState, WatchSetting, panel_node::PanelNode, section_node::IndexedSections,
 };
 
 pub enum CardOffer {
@@ -137,4 +137,19 @@ pub fn toasting_indicator<Group: PanelNode>(
         default_watch,
     });
     Box::new(node)
+}
+
+pub fn replace_indicators<Group, Node>(
+    indicators: &mut BTreeMap<Group::ChildKey, Box<dyn IndicatorNode<Group>>>,
+    fresh_nodes: BTreeMap<Group::ChildKey, Node>,
+    group_state: &GroupState,
+) where
+    Group: PanelNode<Child = dyn IndicatorNode<Group>> + 'static,
+    Group::ChildKey: Display,
+    Node: IndicatorNode<Group> + 'static,
+{
+    indicators.retain(|key, _node| fresh_nodes.contains_key(key));
+    fresh_nodes.into_iter().for_each(|(key, node)| {
+        Group::renew_indicator(indicators, (key, Box::new(node)), group_state);
+    });
 }

@@ -1,3 +1,14 @@
+use std::{
+    collections::BTreeMap,
+    fmt::{self, Display, Formatter},
+    ops::Index,
+};
+
+use sottomano_panel_nodes::group_indicators::node_tree::{MenuGroup, panel_node::PanelNode};
+use sottomano_surfaces::menu_handles::{
+    group_menu_topic::GroupMenuTopic, menu_group_keys::VirtualizationGroupKey,
+};
+
 pub mod apptainer_containers_group;
 pub mod cgroup_memory_limits_group;
 pub mod container_family_group;
@@ -18,15 +29,6 @@ pub mod virtualbox_machines_group;
 pub mod vmware_machines_group;
 pub mod waydroid_container_group;
 
-use iced::Element;
-use sottomano_panel_nodes::group_indicators::node_tree::DrawPlacement;
-use sottomano_surfaces::{
-    background_runtime::clock::Clock,
-    hover_cards::{IndicatorKey, hover_card_body::shown_hover_card::HoverCard},
-    indicator_group_key::{IndicatorGroupFamily, NodeName},
-};
-use sottomano_toml_config::Config;
-
 use self::{
     apptainer_containers_group::ApptainerContainersGroup,
     cgroup_memory_limits_group::CgroupMemoryLimitsGroup, docker_engines_group::DockerEnginesGroup,
@@ -38,121 +40,97 @@ use self::{
     waydroid_container_group::WaydroidContainerGroup,
 };
 
-#[derive(Default)]
 pub struct VirtualizationMenu {
-    pub virtual_machines_group: VirtualMachinesGroup,
-    pub virtualbox_machines_group: VirtualBoxMachinesGroup,
-    pub vmware_machines_group: VmwareMachinesGroup,
-    pub microvm_guests_group: MicrovmGuestsGroup,
-    pub incus_instances_group: IncusInstancesGroup,
-    pub nspawn_containers_group: NspawnContainersGroup,
-    pub lxc_containers_group: LxcContainersGroup,
-    pub podman_engines_group: PodmanEnginesGroup,
-    pub docker_engines_group: DockerEnginesGroup,
-    pub apptainer_containers_group: ApptainerContainersGroup,
-    pub waydroid_container_group: WaydroidContainerGroup,
-    pub flatpak_sandboxes_group: FlatpakSandboxesGroup,
-    pub cgroup_memory_limits_group: CgroupMemoryLimitsGroup,
+    pub groups: BTreeMap<VirtualizationGroupKey, Box<dyn MenuGroup<VirtualizationMenu>>>,
 }
 
-impl VirtualizationMenu {
-    fn group_views<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        place: DrawPlacement,
-    ) -> Vec<Element<'node, VirtualizationMenuMessage>> {
-        vec![
-            self.virtual_machines_group
-                .view(config, clock, place)
-                .map(VirtualizationMenuMessage::VirtualMachines),
-            self.virtualbox_machines_group
-                .view(config, clock, place)
-                .map(VirtualizationMenuMessage::VirtualBoxMachines),
-            self.vmware_machines_group
-                .view(config, clock, place)
-                .map(VirtualizationMenuMessage::VmwareMachines),
-            self.microvm_guests_group
-                .view(config, clock, place)
-                .map(VirtualizationMenuMessage::MicrovmGuests),
-            self.incus_instances_group
-                .view(config, clock, place)
-                .map(VirtualizationMenuMessage::IncusInstances),
-            self.nspawn_containers_group
-                .view(config, clock, place)
-                .map(VirtualizationMenuMessage::NspawnContainers),
-            self.lxc_containers_group
-                .view(config, clock, place)
-                .map(VirtualizationMenuMessage::LxcContainers),
-            self.podman_engines_group
-                .view(config, clock, place)
-                .map(VirtualizationMenuMessage::PodmanEngines),
-            self.docker_engines_group
-                .view(config, clock, place)
-                .map(VirtualizationMenuMessage::DockerEngines),
-            self.apptainer_containers_group
-                .view(config, clock, place)
-                .map(VirtualizationMenuMessage::ApptainerContainers),
-            self.waydroid_container_group
-                .view(config, clock, place)
-                .map(VirtualizationMenuMessage::WaydroidContainer),
-            self.flatpak_sandboxes_group
-                .view(config, clock, place)
-                .map(VirtualizationMenuMessage::FlatpakSandboxes),
-            self.cgroup_memory_limits_group
-                .view(config, clock, place)
-                .map(VirtualizationMenuMessage::CgroupMemoryLimits),
-        ]
-    }
-
-    #[must_use]
-    pub fn card(&self, key: &IndicatorKey, config: &Config, clock: Clock) -> Option<HoverCard> {
-        let row = &NodeName::Named(key.name.clone());
-        match key.group.family {
-            IndicatorGroupFamily::VirtualMachines => {
-                self.virtual_machines_group.card(row, config, clock).into()
-            }
-            IndicatorGroupFamily::VirtualBoxMachines => self
-                .virtualbox_machines_group
-                .card(row, config, clock)
-                .into(),
-            IndicatorGroupFamily::VmwareMachines => {
-                self.vmware_machines_group.card(row, config, clock).into()
-            }
-            IndicatorGroupFamily::MicrovmGuests => {
-                self.microvm_guests_group.card(row, config, clock).into()
-            }
-            IndicatorGroupFamily::IncusInstances => {
-                self.incus_instances_group.card(row, config, clock).into()
-            }
-            IndicatorGroupFamily::NspawnContainers => {
-                self.nspawn_containers_group.card(row, config, clock).into()
-            }
-            IndicatorGroupFamily::LxcContainers => {
-                self.lxc_containers_group.card(row, config, clock).into()
-            }
-            IndicatorGroupFamily::PodmanEngines => {
-                self.podman_engines_group.card(row, config, clock).into()
-            }
-            IndicatorGroupFamily::DockerEngines => {
-                self.docker_engines_group.card(row, config, clock).into()
-            }
-            IndicatorGroupFamily::ApptainerContainers => self
-                .apptainer_containers_group
-                .card(row, config, clock)
-                .into(),
-            IndicatorGroupFamily::WaydroidContainer => self
-                .waydroid_container_group
-                .card(row, config, clock)
-                .into(),
-            IndicatorGroupFamily::FlatpakSandboxes => {
-                self.flatpak_sandboxes_group.card(row, config, clock).into()
-            }
-            IndicatorGroupFamily::CgroupMemoryLimits => self
-                .cgroup_memory_limits_group
-                .card(row, config, clock)
-                .into(),
-            _ => None,
+impl Default for VirtualizationMenu {
+    fn default() -> Self {
+        let groups: [(
+            VirtualizationGroupKey,
+            Box<dyn MenuGroup<VirtualizationMenu>>,
+        ); 13] = [
+            (
+                VirtualizationGroupKey::VirtualMachines,
+                Box::new(VirtualMachinesGroup::default()),
+            ),
+            (
+                VirtualizationGroupKey::VirtualBoxMachines,
+                Box::new(VirtualBoxMachinesGroup::default()),
+            ),
+            (
+                VirtualizationGroupKey::VmwareMachines,
+                Box::new(VmwareMachinesGroup::default()),
+            ),
+            (
+                VirtualizationGroupKey::MicrovmGuests,
+                Box::new(MicrovmGuestsGroup::default()),
+            ),
+            (
+                VirtualizationGroupKey::IncusInstances,
+                Box::new(IncusInstancesGroup::default()),
+            ),
+            (
+                VirtualizationGroupKey::NspawnContainers,
+                Box::new(NspawnContainersGroup::default()),
+            ),
+            (
+                VirtualizationGroupKey::LxcContainers,
+                Box::new(LxcContainersGroup::default()),
+            ),
+            (
+                VirtualizationGroupKey::PodmanEngines,
+                Box::new(PodmanEnginesGroup::default()),
+            ),
+            (
+                VirtualizationGroupKey::DockerEngines,
+                Box::new(DockerEnginesGroup::default()),
+            ),
+            (
+                VirtualizationGroupKey::ApptainerContainers,
+                Box::new(ApptainerContainersGroup::default()),
+            ),
+            (
+                VirtualizationGroupKey::WaydroidContainer,
+                Box::new(WaydroidContainerGroup::default()),
+            ),
+            (
+                VirtualizationGroupKey::FlatpakSandboxes,
+                Box::new(FlatpakSandboxesGroup::default()),
+            ),
+            (
+                VirtualizationGroupKey::CgroupMemoryLimits,
+                Box::new(CgroupMemoryLimitsGroup::default()),
+            ),
+        ];
+        Self {
+            groups: BTreeMap::from(groups),
         }
+    }
+}
+
+impl Index<VirtualizationGroupKey> for VirtualizationMenu {
+    type Output = dyn MenuGroup<VirtualizationMenu>;
+
+    fn index(&self, key: VirtualizationGroupKey) -> &Self::Output {
+        self.groups[&key].as_ref()
+    }
+}
+
+impl Display for VirtualizationMenu {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> fmt::Result {
+        formatter.write_str(GroupMenuTopic::Virtualization.title())
+    }
+}
+
+impl PanelNode for VirtualizationMenu {
+    type ChildKey = VirtualizationGroupKey;
+    type Child = dyn MenuGroup<VirtualizationMenu>;
+    type ChildMessage = VirtualizationMenuMessage;
+    type ChildInput<'parent> = ();
+    type Message = VirtualizationMenuMessage;
+
+    fn child_keys(&self) -> impl Iterator<Item = VirtualizationGroupKey> {
+        self.groups.keys().copied()
     }
 }

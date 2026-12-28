@@ -1,6 +1,6 @@
 use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::{
-    node_tree::{ChildEvent, NodeAction},
+    node_tree::{ChildEvent, KeyedGroupMessage, NodeAction},
     process_usage_cells::approximate_memory_text,
 };
 use sottomano_surfaces::{
@@ -11,6 +11,7 @@ use sottomano_surfaces::{
     },
     hover_cards::{latest_source_value::LatestSourceValue, value_cells::LabeledValue},
     indicator_group_key::IndicatorGroupFamily,
+    menu_handles::menu_group_keys::VirtualizationGroupKey,
     shell_theme::status_look::StatusLook,
 };
 use sottomano_system_commands::{
@@ -31,6 +32,7 @@ use crate::virtualization_menu::{
         ContainerFamily, ContainerFamilyGroup, ContainerFamilyMessage, MemberLabel, MemberReading,
     },
     guest_power::{GuestPower, GuestPowerMessage, PowerPress, PowerPressText, power_change_task},
+    menu_routing::VirtualizationMenuMessage,
 };
 
 #[derive(Debug, Clone)]
@@ -219,5 +221,26 @@ impl ContainerFamily for LxcFamily {
             async move { change_lxc_container(&container_name, RunChange::Start).await },
             |refusal| ChildEvent::Node(GuestPowerMessage::PowerRefused(refusal)),
         ))
+    }
+}
+
+impl From<KeyedGroupMessage<VirtualizationGroupKey, ContainerFamilyMessage<LxcFamily>>>
+    for VirtualizationMenuMessage
+{
+    fn from(
+        keyed: KeyedGroupMessage<VirtualizationGroupKey, ContainerFamilyMessage<LxcFamily>>,
+    ) -> Self {
+        VirtualizationMenuMessage::LxcContainers(keyed.message)
+    }
+}
+
+impl TryFrom<VirtualizationMenuMessage> for ContainerFamilyMessage<LxcFamily> {
+    type Error = VirtualizationMenuMessage;
+
+    fn try_from(message: VirtualizationMenuMessage) -> Result<Self, VirtualizationMenuMessage> {
+        match message {
+            VirtualizationMenuMessage::LxcContainers(message) => Ok(message),
+            other => Err(other),
+        }
     }
 }

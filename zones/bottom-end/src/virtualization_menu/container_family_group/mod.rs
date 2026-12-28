@@ -1,3 +1,8 @@
+use std::collections::BTreeMap;
+
+use sottomano_panel_nodes::group_indicators::node_tree::{GroupNode, replace_indicators};
+
+use crate::virtualization_menu::VirtualizationMenu;
 mod family_member;
 use std::{
     fmt::{self, Debug, Display, Formatter},
@@ -5,18 +10,17 @@ use std::{
     ops::Index,
 };
 
-use corredo::popovers::{MenuItem, MenuRowLayout};
-use iced::{Element, Subscription, widget::Space};
+use iced::{Subscription, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    CardOffer, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline, GroupState, HeadlineValue,
-    IndicatorNode, KeyedChildEvent, Liveness, NodeAction, NodeGestures, NodeStateMessage,
-    NodeValue, panel_node::PanelNode,
+    ChildEvent, DrawPlacement, GroupHeadline, GroupState, HeadlineValue, IndicatorNode,
+    KeyedChildEvent, Liveness, NodeAction, NodeGestures, NodeStateMessage, NodeValue,
+    panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
     glyph_icons::icon_glyph::IconGlyph,
     hover_cards::{latest_source_value::LatestSourceValue, value_cells::LabeledValue},
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
     indicator_keys::guest_indicators::GuestName,
     shell_theme::{
         engaged_looks::status_glyph,
@@ -113,7 +117,7 @@ pub struct ContainerFamilyGroup<Family: ContainerFamily> {
     pub probe: LatestSourceValue<Family::Probe>,
     pub listings: LatestSourceValue<Family::Listings>,
     pub detail: LatestSourceValue<Family::Detail>,
-    pub indicators: ChildNodes<ContainerFamilyGroup<Family>>,
+    pub indicators: BTreeMap<GuestName, Box<dyn IndicatorNode<ContainerFamilyGroup<Family>>>>,
     pub state: GroupState,
 }
 
@@ -134,7 +138,7 @@ impl<Family: ContainerFamily> Default for ContainerFamilyGroup<Family> {
             probe: LatestSourceValue::default(),
             listings: LatestSourceValue::default(),
             detail: LatestSourceValue::default(),
-            indicators: ChildNodes::default(),
+            indicators: BTreeMap::new(),
             state: GroupState::from(IndicatorGroupKey::sole(Family::FAMILY)),
         }
     }
@@ -158,7 +162,7 @@ impl<Family: ContainerFamily> Index<GuestName> for ContainerFamilyGroup<Family> 
     type Output = dyn IndicatorNode<ContainerFamilyGroup<Family>>;
 
     fn index(&self, key: GuestName) -> &Self::Output {
-        &self.indicators[key]
+        self.indicators[&key].as_ref()
     }
 }
 
@@ -170,7 +174,7 @@ impl<Family: ContainerFamily> PanelNode for ContainerFamilyGroup<Family> {
     type Message = ContainerFamilyMessage<Family>;
 
     fn child_keys(&self) -> impl Iterator<Item = GuestName> {
-        self.indicators.entries.keys().cloned()
+        self.indicators.keys().cloned()
     }
 }
 
@@ -211,57 +215,46 @@ impl<Family: ContainerFamily> ContainerFamilyGroup<Family> {
                 )
             })
             .collect();
-        self.indicators.replace_quiet(&self.state, members);
+        replace_indicators(&mut self.indicators, members, &self.state);
+    }
+}
+
+impl<Family: ContainerFamily> GroupNode for ContainerFamilyGroup<Family> {
+    type Parent = VirtualizationMenu;
+
+    fn group_state(&self) -> &GroupState {
+        &self.state
     }
 
-    #[must_use]
-    pub fn rows_view<'node>(
+    fn child_input(&self, (): ()) -> FamilyReadings<'_, Family> {
+        self.family_readings()
+    }
+
+    fn headline<'node>(
         &'node self,
+        _input: (),
         config: &'node Config,
-        clock: Clock,
-        layout: MenuRowLayout,
-    ) -> Vec<MenuItem<'node, ContainerFamilyMessage<Family>>> {
-        self.indicators
-            .menu_rows(self.family_readings(), &self.state, config, clock, layout)
+        _clock: Clock,
+        _placement: DrawPlacement,
+    ) -> GroupHeadline<'node, Self::Message> {
+        GroupHeadline {
+            title: self.to_string(),
+            icon: status_glyph(
+                Family::group_glyph(),
+                self.status_look(),
+                config.theme.font.icon_size_px,
+            ),
+            value: HeadlineValue::Shown(
+                NodeValue::from(&self.listings).view(config, |_reading| Space::new().into()),
+            ),
+            gestures: NodeGestures::default(),
+        }
     }
 
-    #[must_use]
-    pub fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        placement: DrawPlacement,
-    ) -> Element<'node, ContainerFamilyMessage<Family>> {
-        self.indicators.group_view(
-            GroupHeadline {
-                title: self.to_string(),
-                icon: status_glyph(
-                    Family::group_glyph(),
-                    self.status_look(),
-                    config.theme.font.icon_size_px,
-                ),
-                value: HeadlineValue::Shown(
-                    NodeValue::from(&self.listings).view(config, |_reading| Space::new().into()),
-                ),
-                gestures: NodeGestures::default(),
-            },
-            self.family_readings(),
-            &self.state,
-            config,
-            clock,
-            placement,
-        )
-    }
-
-    #[must_use]
-    pub fn card(&self, row: &NodeName, config: &Config, clock: Clock) -> CardOffer {
-        self.indicators
-            .named_card(row, self.family_readings(), config, clock)
-    }
-
-    pub fn update(
+    fn update(
         &mut self,
         message: ContainerFamilyMessage<Family>,
+        _input: (),
         config: &Config,
         clock: Clock,
     ) -> NodeAction<ContainerFamilyMessage<Family>> {
@@ -285,17 +278,30 @@ impl<Family: ContainerFamily> ContainerFamilyGroup<Family> {
                     listings: &self.listings,
                     detail: &self.detail,
                 };
-                self.indicators
-                    .update(key, event, family_readings, &self.state, config, clock)
+                Self::update_indicator(
+                    &mut self.indicators,
+                    KeyedChildEvent { key, event },
+                    family_readings,
+                    &self.state,
+                    config,
+                    clock,
+                )
             }
             ContainerFamilyMessage::State(message) => {
-                self.indicators.state_changed(message, &mut self.state)
+                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
             }
         }
     }
 
-    pub fn subscription(&self) -> Subscription<ContainerFamilyMessage<Family>> {
-        let (listings, detail) = match self.indicators.widest_liveness(&self.state) {
+    fn subscription(
+        &self,
+        _input: (),
+        _config: &Config,
+    ) -> Subscription<ContainerFamilyMessage<Family>> {
+        let (listings, detail) = match self
+            .liveness_among(self.child_keys(), &self.state)
+            .min(self.state.liveness())
+        {
             Liveness::Open => (
                 Family::listings_subscription(),
                 Family::detail_subscription(),

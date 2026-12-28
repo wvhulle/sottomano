@@ -5,22 +5,20 @@ use std::{
     path::PathBuf,
 };
 
-use corredo::{
-    popovers::{MenuItem, MenuRowLayout},
-    theming::text_color,
-};
-use iced::{Element, Subscription};
+use corredo::theming::text_color;
+use iced::Subscription;
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    BusLink, CardOffer, ChildNodes, DrawPlacement, GroupHeadline, GroupState, HeadlineValue,
-    IndicatorNode, KeyedChildEvent, Liveness, NodeAction, NodeGestures, NodeStateMessage,
-    panel_node::PanelNode,
+    BusLink, DrawPlacement, GroupHeadline, GroupNode, GroupState, HeadlineValue, IndicatorNode,
+    KeyedChildEvent, KeyedGroupMessage, Liveness, NodeAction, NodeGestures, NodeStateMessage,
+    panel_node::PanelNode, replace_indicators,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
     glyph_icons::{icon_glyph::IconGlyph, simple_icons::SimpleIcon},
     hover_cards::latest_source_value::LatestSourceValue,
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
     indicator_keys::guest_indicators::GuestName,
+    menu_handles::menu_group_keys::VirtualizationGroupKey,
 };
 use sottomano_system_commands::container_power::ContainerEngineApi;
 use sottomano_system_readings::{
@@ -36,20 +34,22 @@ use sottomano_toml_config::Config;
 use super::{
     engine_container_indicator::EngineContainerIndicator,
     engine_containers::{
-        EngineGuestRecord, EngineSourceValue, UnreadableUnit, elided_rows_view,
-        engine_failure_label, listing_records,
+        EngineGuestRecord, EngineSourceValue, UnreadableUnit, engine_failure_label, listing_records,
     },
     guest_power::GuestPowerMessage,
 };
-use crate::services_menu::discovered_systemd_services::{
-    DiscoveredSystemdServices, ScopedServiceCommands,
+use crate::{
+    services_menu::discovered_systemd_services::{
+        DiscoveredSystemdServices, ScopedServiceCommands,
+    },
+    virtualization_menu::{VirtualizationMenu, menu_routing::VirtualizationMenuMessage},
 };
 
 pub struct PodmanEnginesGroup {
     pub services: DiscoveredSystemdServices,
     pub engines: Vec<DiscoveredPodmanEngine>,
     pub readouts: BTreeMap<PathBuf, LatestSourceValue<EngineListingSource>>,
-    pub indicators: ChildNodes<PodmanEnginesGroup>,
+    pub indicators: BTreeMap<GuestName, Box<dyn IndicatorNode<PodmanEnginesGroup>>>,
     pub state: GroupState,
     pub session_bus: BusLink<SessionBus>,
     pub system_bus: BusLink<SystemBus>,
@@ -74,7 +74,7 @@ impl Default for PodmanEnginesGroup {
             readouts: BTreeMap::new(),
             session_bus: BusLink::Connecting,
             system_bus: BusLink::Connecting,
-            indicators: ChildNodes::default(),
+            indicators: BTreeMap::new(),
             state: GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::PodmanEngines)),
         }
     }
@@ -96,7 +96,7 @@ impl Index<GuestName> for PodmanEnginesGroup {
     type Output = dyn IndicatorNode<PodmanEnginesGroup>;
 
     fn index(&self, key: GuestName) -> &Self::Output {
-        &self.indicators[key]
+        self.indicators[&key].as_ref()
     }
 }
 
@@ -108,7 +108,7 @@ impl PanelNode for PodmanEnginesGroup {
     type Message = PodmanEnginesMessage;
 
     fn child_keys(&self) -> impl Iterator<Item = GuestName> {
-        self.indicators.entries.keys().cloned()
+        self.indicators.keys().cloned()
     }
 }
 
@@ -176,55 +176,39 @@ impl PodmanEnginesGroup {
                 )
             })
             .collect();
-        self.indicators.replace_quiet(&self.state, containers);
+        replace_indicators(&mut self.indicators, containers, &self.state);
+    }
+}
+
+impl GroupNode for PodmanEnginesGroup {
+    type Parent = VirtualizationMenu;
+
+    fn group_state(&self) -> &GroupState {
+        &self.state
     }
 
-    #[must_use]
-    pub fn rows_view<'node>(
+    fn child_input(&self, (): ()) {}
+
+    fn headline<'node>(
         &'node self,
+        _input: (),
         config: &'node Config,
-        clock: Clock,
-        layout: MenuRowLayout,
-    ) -> Vec<MenuItem<'node, PodmanEnginesMessage>> {
-        elided_rows_view(
-            config,
-            layout,
-            self.indicators
-                .menu_rows((), &self.state, config, clock, layout),
-        )
+        _clock: Clock,
+        _placement: DrawPlacement,
+    ) -> GroupHeadline<'node, Self::Message> {
+        GroupHeadline {
+            title: self.to_string(),
+            icon: IconGlyph::SimpleIcon(SimpleIcon::Podman)
+                .view(config.theme.font.icon_size_px, text_color),
+            value: HeadlineValue::Absent,
+            gestures: NodeGestures::default(),
+        }
     }
 
-    #[must_use]
-    pub fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        placement: DrawPlacement,
-    ) -> Element<'node, PodmanEnginesMessage> {
-        self.indicators.group_view(
-            GroupHeadline {
-                title: self.to_string(),
-                icon: IconGlyph::SimpleIcon(SimpleIcon::Podman)
-                    .view(config.theme.font.icon_size_px, text_color),
-                value: HeadlineValue::Absent,
-                gestures: NodeGestures::default(),
-            },
-            (),
-            &self.state,
-            config,
-            clock,
-            placement,
-        )
-    }
-
-    #[must_use]
-    pub fn card(&self, row: &NodeName, config: &Config, clock: Clock) -> CardOffer {
-        self.indicators.named_card(row, (), config, clock)
-    }
-
-    pub fn update(
+    fn update(
         &mut self,
         message: PodmanEnginesMessage,
+        _input: (),
         config: &Config,
         clock: Clock,
     ) -> NodeAction<PodmanEnginesMessage> {
@@ -243,19 +227,30 @@ impl PodmanEnginesGroup {
                 self.reconcile_containers();
                 NodeAction::None
             }
-            PodmanEnginesMessage::Indicator(KeyedChildEvent { key, event }) => self
-                .indicators
-                .update(key, event, (), &self.state, config, clock),
+            PodmanEnginesMessage::Indicator(KeyedChildEvent { key, event }) => {
+                Self::update_indicator(
+                    &mut self.indicators,
+                    KeyedChildEvent { key, event },
+                    (),
+                    &self.state,
+                    config,
+                    clock,
+                )
+            }
             PodmanEnginesMessage::State(message) => {
                 self.session_bus.adopt(&message);
                 self.system_bus.adopt(&message);
-                self.indicators.state_changed(message, &mut self.state)
+                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
             }
         }
     }
 
-    pub fn subscription(&self) -> Subscription<PodmanEnginesMessage> {
-        let engine_feeds = if self.indicators.widest_liveness(&self.state) == Liveness::Closed {
+    fn subscription(&self, _input: (), _config: &Config) -> Subscription<PodmanEnginesMessage> {
+        let engine_feeds = if self
+            .liveness_among(self.child_keys(), &self.state)
+            .min(self.state.liveness())
+            == Liveness::Closed
+        {
             Subscription::none()
         } else {
             Subscription::batch(self.engines.iter().map(|engine| {
@@ -279,5 +274,24 @@ impl PodmanEnginesGroup {
                 .map(PodmanEnginesMessage::Services),
             engine_feeds,
         ])
+    }
+}
+
+impl From<KeyedGroupMessage<VirtualizationGroupKey, PodmanEnginesMessage>>
+    for VirtualizationMenuMessage
+{
+    fn from(keyed: KeyedGroupMessage<VirtualizationGroupKey, PodmanEnginesMessage>) -> Self {
+        VirtualizationMenuMessage::PodmanEngines(keyed.message)
+    }
+}
+
+impl TryFrom<VirtualizationMenuMessage> for PodmanEnginesMessage {
+    type Error = VirtualizationMenuMessage;
+
+    fn try_from(message: VirtualizationMenuMessage) -> Result<Self, VirtualizationMenuMessage> {
+        match message {
+            VirtualizationMenuMessage::PodmanEngines(message) => Ok(message),
+            other => Err(other),
+        }
     }
 }

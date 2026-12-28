@@ -1,3 +1,11 @@
+use std::collections::BTreeMap;
+
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    GroupNode, KeyedGroupMessage, replace_indicators,
+};
+use sottomano_surfaces::menu_handles::menu_group_keys::VirtualizationGroupKey;
+
+use crate::virtualization_menu::{VirtualizationMenu, menu_routing::VirtualizationMenuMessage};
 pub mod microvm_guest_indicator;
 mod microvm_guest_record;
 use std::{
@@ -5,18 +13,17 @@ use std::{
     ops::Index,
 };
 
-use corredo::popovers::{MenuItem, MenuRowLayout};
-use iced::{Element, Subscription, widget::Space};
+use iced::{Subscription, widget::Space};
 use sottomano_panel_nodes::group_indicators::node_tree::{
-    BusLink, CardOffer, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
-    HeadlineValue, IndicatorNode, KeyedChildEvent, Liveness, NodeAction, NodeGestures,
-    NodeStateMessage, NodeValue, panel_node::PanelNode,
+    BusLink, ChildEvent, DrawPlacement, GroupHeadline, GroupState, HeadlineValue, IndicatorNode,
+    KeyedChildEvent, Liveness, NodeAction, NodeGestures, NodeStateMessage, NodeValue,
+    panel_node::PanelNode,
 };
 use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::latest_source_value::LatestSourceValue,
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
     indicator_keys::guest_indicators::GuestName,
     shell_theme::{
         engaged_looks::status_glyph,
@@ -56,7 +63,7 @@ pub struct MicrovmReadings {
 pub struct MicrovmGuestsGroup {
     pub readings: MicrovmReadings,
     pub system_bus: BusLink<SystemBus>,
-    pub indicators: ChildNodes<MicrovmGuestsGroup>,
+    pub indicators: BTreeMap<GuestName, Box<dyn IndicatorNode<MicrovmGuestsGroup>>>,
     pub state: GroupState,
 }
 
@@ -76,7 +83,7 @@ impl Default for MicrovmGuestsGroup {
         Self {
             readings: MicrovmReadings::default(),
             system_bus: BusLink::Connecting,
-            indicators: ChildNodes::default(),
+            indicators: BTreeMap::new(),
             state: GroupState::from(IndicatorGroupKey::sole(IndicatorGroupFamily::MicrovmGuests)),
         }
     }
@@ -98,7 +105,7 @@ impl Index<GuestName> for MicrovmGuestsGroup {
     type Output = dyn IndicatorNode<MicrovmGuestsGroup>;
 
     fn index(&self, key: GuestName) -> &Self::Output {
-        &self.indicators[key]
+        self.indicators[&key].as_ref()
     }
 }
 
@@ -110,7 +117,7 @@ impl PanelNode for MicrovmGuestsGroup {
     type Message = MicrovmGuestsMessage;
 
     fn child_keys(&self) -> impl Iterator<Item = GuestName> {
-        self.indicators.entries.keys().cloned()
+        self.indicators.keys().cloned()
     }
 }
 
@@ -193,58 +200,46 @@ impl MicrovmGuestsGroup {
         self.readings
             .switches
             .adopt_units(unit_names, &MICROVM_SWITCH_FACE, &self.system_bus);
-        self.indicators.replace_quiet(&self.state, guests);
+        replace_indicators(&mut self.indicators, guests, &self.state);
+    }
+}
+
+impl GroupNode for MicrovmGuestsGroup {
+    type Parent = VirtualizationMenu;
+
+    fn group_state(&self) -> &GroupState {
+        &self.state
     }
 
-    #[must_use]
-    pub fn rows_view<'node>(
+    fn child_input(&self, (): ()) -> &MicrovmReadings {
+        &self.readings
+    }
+
+    fn headline<'node>(
         &'node self,
+        _input: (),
         config: &'node Config,
-        clock: Clock,
-        layout: MenuRowLayout,
-    ) -> Vec<MenuItem<'node, MicrovmGuestsMessage>> {
-        self.indicators
-            .menu_rows(&self.readings, &self.state, config, clock, layout)
+        _clock: Clock,
+        _placement: DrawPlacement,
+    ) -> GroupHeadline<'node, Self::Message> {
+        GroupHeadline {
+            title: self.to_string(),
+            icon: status_glyph(
+                Phosphor::Feather(Weight::Regular).into(),
+                self.status_look(),
+                config.theme.font.icon_size_px,
+            ),
+            value: HeadlineValue::Shown(
+                NodeValue::from(&self.readings.units).view(config, |_reading| Space::new().into()),
+            ),
+            gestures: NodeGestures::default(),
+        }
     }
 
-    #[must_use]
-    pub fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        placement: DrawPlacement,
-    ) -> Element<'node, MicrovmGuestsMessage> {
-        self.indicators.group_view(
-            GroupHeadline {
-                title: self.to_string(),
-                icon: status_glyph(
-                    Phosphor::Feather(Weight::Regular).into(),
-                    self.status_look(),
-                    config.theme.font.icon_size_px,
-                ),
-                value: HeadlineValue::Shown(
-                    NodeValue::from(&self.readings.units)
-                        .view(config, |_reading| Space::new().into()),
-                ),
-                gestures: NodeGestures::default(),
-            },
-            &self.readings,
-            &self.state,
-            config,
-            clock,
-            placement,
-        )
-    }
-
-    #[must_use]
-    pub fn card(&self, row: &NodeName, config: &Config, clock: Clock) -> CardOffer {
-        self.indicators
-            .named_card(row, &self.readings, config, clock)
-    }
-
-    pub fn update(
+    fn update(
         &mut self,
         message: MicrovmGuestsMessage,
+        _input: (),
         config: &Config,
         clock: Clock,
     ) -> NodeAction<MicrovmGuestsMessage> {
@@ -283,24 +278,33 @@ impl MicrovmGuestsGroup {
                 .press(key)
                 .map(MicrovmGuestsMessage::Switch)
                 .into(),
-            MicrovmGuestsMessage::Indicator(KeyedChildEvent { key, event }) => self
-                .indicators
-                .update(key, event, &self.readings, &self.state, config, clock),
+            MicrovmGuestsMessage::Indicator(KeyedChildEvent { key, event }) => {
+                Self::update_indicator(
+                    &mut self.indicators,
+                    KeyedChildEvent { key, event },
+                    &self.readings,
+                    &self.state,
+                    config,
+                    clock,
+                )
+            }
             MicrovmGuestsMessage::State(message) => {
                 self.system_bus.adopt(&message);
                 self.readings.switches.adopt_buses(&message);
-                self.indicators.state_changed(message, &mut self.state)
+                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
             }
         }
     }
 
-    pub fn subscription(&self) -> Subscription<MicrovmGuestsMessage> {
+    fn subscription(&self, _input: (), _config: &Config) -> Subscription<MicrovmGuestsMessage> {
         let switches = self
             .readings
             .switches
-            .subscription(|guest_name| self.indicators.liveness(guest_name.clone(), &self.state))
+            .subscription(|guest_name| self.liveness_among([guest_name.clone()], &self.state))
             .map(MicrovmGuestsMessage::Switch);
-        let liveness = self.indicators.widest_liveness(&self.state);
+        let liveness = self
+            .liveness_among(self.child_keys(), &self.state)
+            .min(self.state.liveness());
         let listing_feeds = match liveness {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Shown => Subscription::batch([
@@ -324,5 +328,24 @@ impl MicrovmGuestsGroup {
             detail_feed,
             switches,
         ])
+    }
+}
+
+impl From<KeyedGroupMessage<VirtualizationGroupKey, MicrovmGuestsMessage>>
+    for VirtualizationMenuMessage
+{
+    fn from(keyed: KeyedGroupMessage<VirtualizationGroupKey, MicrovmGuestsMessage>) -> Self {
+        VirtualizationMenuMessage::MicrovmGuests(keyed.message)
+    }
+}
+
+impl TryFrom<VirtualizationMenuMessage> for MicrovmGuestsMessage {
+    type Error = VirtualizationMenuMessage;
+
+    fn try_from(message: VirtualizationMenuMessage) -> Result<Self, VirtualizationMenuMessage> {
+        match message {
+            VirtualizationMenuMessage::MicrovmGuests(message) => Ok(message),
+            other => Err(other),
+        }
     }
 }
