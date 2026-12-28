@@ -77,7 +77,7 @@ pub fn shell_menus() -> Result<Vec<ListedMenu>, MenuListingError> {
             .ok_or(MenuListingError::CompositorMissing)?;
     PanelMenus::new(
         &config,
-        SecretPaths::default(),
+        &SecretPaths::default(),
         CompositorRulesFile::new(Path::new(UNREAD_CONFIG_HOME), styling_facts),
         Clock::real(),
     )

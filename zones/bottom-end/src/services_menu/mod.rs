@@ -29,7 +29,7 @@ pub mod systemd_manager_group;
 pub mod token_breakdown_rows;
 
 use sottomano_system_readings::systemd_units_journal::SystemdUnitScope;
-use sottomano_toml_config::secrets::StoredSecret;
+use sottomano_toml_config::secrets::SecretPaths;
 
 use self::{
     ci_runs_group::CiRunsGroup, clamav_protection_group::ClamavProtectionGroup,
@@ -45,11 +45,13 @@ pub struct ServicesMenu {
 
 impl ServicesMenu {
     #[must_use]
-    pub fn new(
-        claude_code_oauth: StoredSecret,
-        gh_auth_token: StoredSecret,
-        openrouter_management: StoredSecret,
-    ) -> Self {
+    pub fn new(secrets: &SecretPaths) -> Self {
+        let SecretPaths {
+            claude_code_oauth,
+            gh_auth_token,
+            openrouter_management,
+            ..
+        } = secrets.clone();
         let groups: [(ServicesGroupKey, Box<dyn MenuGroup<ServicesMenu>>); 11] = [
             (
                 ServicesGroupKey::LlamaServer,

@@ -33,7 +33,7 @@ pub struct PanelContents {
 impl PanelContents {
     pub fn new(
         config: &Config,
-        secrets: SecretPaths,
+        secrets: &SecretPaths,
         compositor_rules: CompositorRulesFile,
         clock: Clock,
     ) -> Self {

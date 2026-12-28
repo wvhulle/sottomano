@@ -25,6 +25,7 @@ pub mod state_changes;
 #[cfg(test)]
 mod toast_bell_tests;
 pub mod toasting_state;
+mod zone_node;
 
 pub use sottomano_surfaces::shell_theme::alert_recovery::{AlertRecovery, RecoveryHighlight};
 
@@ -45,7 +46,7 @@ pub use self::{
     menu_groups::{
         MenuGroup, change_groups, renew_groups, settle_discovered_groups, share_state_change,
     },
-    menu_node::{MenuNode, ZoneMenu, zone_subscriptions},
+    menu_node::{MenuNode, ZoneMenu},
     node_action::{NodeAction, NodeAlerts, RaisedAlert},
     node_gesture::{GestureResponse, NodeGesture, NodeGestures, PowerGlyph},
     node_state::{IndicatorState, NodeStateChange, NodeStateMessage, PinState, WatchSetting},
@@ -56,6 +57,7 @@ pub use self::{
     section_node::{IndexedSections, SectionNode},
     state_changes::{group_state_changed, indicator_state_changed},
     toasting_state::ToastingState,
+    zone_node::ZoneNode,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -190,7 +190,7 @@ impl ShowcasedMenus {
         let window_list = WindowList::default();
         let workspace_switcher = WorkspaceSwitcher::default();
         let window_placement = Placement::derive(&CompositorWindowState::default());
-        let mut menus = PanelMenus::new(config, SecretPaths::default(), compositor_rules, clock);
+        let mut menus = PanelMenus::new(config, &SecretPaths::default(), compositor_rules, clock);
         seed.messages.into_iter().for_each(|message| {
             let _fixture_action = menus.update(
                 message,

@@ -14,7 +14,7 @@ use sottomano_bottom_start_zone::{
     settings_menu::{SettingsMenu, menu_routing::SettingsMenuMessage},
 };
 use sottomano_panel_nodes::{
-    group_indicators::node_tree::{NodeAction, NodeStateMessage, zone_subscriptions},
+    group_indicators::node_tree::{NodeAction, NodeStateMessage, ZoneNode},
     group_menus::group_menu_state::StoredNodeStates,
 };
 use sottomano_surfaces::background_runtime::clock::Clock;
@@ -264,36 +264,30 @@ impl PanelMenus {
     ) -> Subscription<PanelMenusMessage> {
         Subscription::batch([
             self.shared_state.subscription(config),
-            zone_subscriptions(
-                &self.top_start,
-                &self.shared_state.gaming_readings.gamepad_state.controllers,
-                config,
-            )
-            .map(PanelMenusMessage::TopStart),
-            zone_subscriptions(
-                &self.top_center,
-                shell_readings.agenda_state(&self.shared_state, clock),
-                config,
-            )
-            .map(PanelMenusMessage::TopCenter),
-            zone_subscriptions(
-                &self.top_end,
-                shell_readings.top_end_state(&self.shared_state),
-                config,
-            )
-            .map(PanelMenusMessage::TopEnd),
-            zone_subscriptions(
-                &self.bottom_start,
-                shell_readings.bottom_start_state(&self.shared_state),
-                config,
-            )
-            .map(PanelMenusMessage::BottomStart),
-            zone_subscriptions(
-                &self.bottom_end,
-                shell_readings.session_state(&self.shared_state),
-                config,
-            )
-            .map(PanelMenusMessage::BottomEnd),
+            self.top_start
+                .subscription(
+                    &self.shared_state.gaming_readings.gamepad_state.controllers,
+                    config,
+                )
+                .map(PanelMenusMessage::TopStart),
+            self.top_center
+                .subscription(
+                    shell_readings.agenda_state(&self.shared_state, clock),
+                    config,
+                )
+                .map(PanelMenusMessage::TopCenter),
+            self.top_end
+                .subscription(shell_readings.top_end_state(&self.shared_state), config)
+                .map(PanelMenusMessage::TopEnd),
+            self.bottom_start
+                .subscription(
+                    shell_readings.bottom_start_state(&self.shared_state),
+                    config,
+                )
+                .map(PanelMenusMessage::BottomStart),
+            self.bottom_end
+                .subscription(shell_readings.session_state(&self.shared_state), config)
+                .map(PanelMenusMessage::BottomEnd),
         ])
     }
 

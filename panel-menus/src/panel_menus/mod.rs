@@ -21,14 +21,9 @@ pub mod window_menu_bar;
 
 use std::collections::HashMap;
 
-use sottomano_bottom_end_zone::{
-    BottomEndZone, services_menu::ServicesMenu, session_menu::SessionMenu,
-    virtualization_menu::VirtualizationMenu,
-};
+use sottomano_bottom_end_zone::BottomEndZone;
 use sottomano_bottom_start_zone::{
-    BottomStartParentState, BottomStartZone,
-    applications_menu::ApplicationsMenu,
-    settings_menu::{SettingsMenu, SettingsParentState},
+    BottomStartParentState, BottomStartZone, settings_menu::SettingsParentState,
 };
 use sottomano_compositor_model::compositor_output_facts::OutputInfo;
 use sottomano_surfaces::{
@@ -37,14 +32,9 @@ use sottomano_surfaces::{
 use sottomano_system_commands::compositor_rule_files::CompositorRulesFile;
 use sottomano_system_readings::desktop_windows_apps::desktop_entries::DesktopEntries;
 use sottomano_toml_config::{Config, SecretPaths};
-use sottomano_top_center_zone::{TopCenterZone, agenda_menu::AgendaMenu};
-use sottomano_top_end_zone::{
-    TopEndZone, display_menu::DisplayMenu, gaming_menu::GamingMenu, home_menu::HomeMenu,
-    media_menu::MediaMenu, session_power_menu::SessionPowerMenu,
-};
-use sottomano_top_start_zone::{
-    TopStartZone, hardware_menu::HardwareMenu, network_menu::NetworkMenu, storage_menu::StorageMenu,
-};
+use sottomano_top_center_zone::TopCenterZone;
+use sottomano_top_end_zone::TopEndZone;
+use sottomano_top_start_zone::TopStartZone;
 
 use self::shared_menu_state::SharedMenuState;
 
@@ -144,40 +134,17 @@ impl PanelMenus {
     #[must_use]
     pub fn new(
         config: &Config,
-        secrets: SecretPaths,
+        secrets: &SecretPaths,
         compositor_rules: CompositorRulesFile,
         clock: Clock,
     ) -> Self {
-        let agenda = AgendaMenu::new(config, &secrets);
-        let display = DisplayMenu::new(config, &secrets);
         Self {
             shared_state: SharedMenuState::new(config, compositor_rules, clock),
-            top_start: TopStartZone {
-                hardware: HardwareMenu::default(),
-                storage: StorageMenu::default(),
-                network: NetworkMenu::new(secrets.tailscale_api_token),
-            },
-            top_center: TopCenterZone { agenda },
-            top_end: TopEndZone {
-                display,
-                media: MediaMenu::default(),
-                gaming: GamingMenu::default(),
-                home: HomeMenu::new(secrets.home_assistant_token),
-                session_power: SessionPowerMenu::default(),
-            },
-            bottom_start: BottomStartZone {
-                applications: ApplicationsMenu::default(),
-                settings: SettingsMenu::default(),
-            },
-            bottom_end: BottomEndZone {
-                virtualization: VirtualizationMenu::default(),
-                services: ServicesMenu::new(
-                    secrets.claude_code_oauth,
-                    secrets.gh_auth_token,
-                    secrets.openrouter_management,
-                ),
-                session: SessionMenu::default(),
-            },
+            top_start: TopStartZone::from(secrets),
+            top_center: TopCenterZone::new(config, secrets),
+            top_end: TopEndZone::new(config, secrets),
+            bottom_start: BottomStartZone::default(),
+            bottom_end: BottomEndZone::from(secrets),
         }
     }
 }

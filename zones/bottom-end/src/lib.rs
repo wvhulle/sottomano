@@ -3,13 +3,14 @@ pub mod session_menu;
 pub mod virtualization_menu;
 
 use std::{
+    collections::BTreeMap,
     fmt::{self, Display, Formatter},
     ops::Index,
 };
 
 use sottomano_panel_nodes::{
     group_indicators::node_tree::{
-        MenuNode, NodeAction, NodeStateMessage, ZoneMenu, panel_node::PanelNode,
+        NodeAction, NodeStateMessage, ZoneMenu, ZoneNode, panel_node::PanelNode,
     },
     menu_update::ShellRequest,
 };
@@ -17,7 +18,7 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock, hover_cards::HoverCardMessage,
     menu_handles::zone_menu_keys::BottomEndMenuKey,
 };
-use sottomano_toml_config::Config;
+use sottomano_toml_config::{Config, SecretPaths};
 
 use crate::{
     services_menu::{ServicesMenu, menu_routing::ServicesMenuMessage},
@@ -26,9 +27,7 @@ use crate::{
 };
 
 pub struct BottomEndZone {
-    pub virtualization: VirtualizationMenu,
-    pub services: ServicesMenu,
-    pub session: SessionMenu,
+    pub menus: BTreeMap<BottomEndMenuKey, Box<dyn ZoneMenu<BottomEndZone>>>,
 }
 
 #[derive(Debug, Clone)]
@@ -40,15 +39,51 @@ pub enum BottomEndMessage {
     Shared(NodeStateMessage),
 }
 
+impl TryFrom<BottomEndMessage> for VirtualizationMenuMessage {
+    type Error = BottomEndMessage;
+
+    fn try_from(message: BottomEndMessage) -> Result<Self, BottomEndMessage> {
+        match message {
+            BottomEndMessage::Virtualization(message) => Ok(message),
+            BottomEndMessage::Shared(shared) => Ok(VirtualizationMenuMessage::Shared(shared)),
+            other => Err(other),
+        }
+    }
+}
+
 impl From<VirtualizationMenuMessage> for BottomEndMessage {
     fn from(message: VirtualizationMenuMessage) -> Self {
         BottomEndMessage::Virtualization(message)
     }
 }
 
+impl TryFrom<BottomEndMessage> for ServicesMenuMessage {
+    type Error = BottomEndMessage;
+
+    fn try_from(message: BottomEndMessage) -> Result<Self, BottomEndMessage> {
+        match message {
+            BottomEndMessage::Services(message) => Ok(message),
+            BottomEndMessage::Shared(shared) => Ok(ServicesMenuMessage::Shared(shared)),
+            other => Err(other),
+        }
+    }
+}
+
 impl From<ServicesMenuMessage> for BottomEndMessage {
     fn from(message: ServicesMenuMessage) -> Self {
         BottomEndMessage::Services(message)
+    }
+}
+
+impl TryFrom<BottomEndMessage> for SessionMenuMessage {
+    type Error = BottomEndMessage;
+
+    fn try_from(message: BottomEndMessage) -> Result<Self, BottomEndMessage> {
+        match message {
+            BottomEndMessage::Session(message) => Ok(message),
+            BottomEndMessage::Shared(shared) => Ok(SessionMenuMessage::Shared(shared)),
+            other => Err(other),
+        }
     }
 }
 
@@ -68,11 +103,7 @@ impl Index<BottomEndMenuKey> for BottomEndZone {
     type Output = dyn ZoneMenu<BottomEndZone>;
 
     fn index(&self, key: BottomEndMenuKey) -> &Self::Output {
-        match key {
-            BottomEndMenuKey::Virtualization => &self.virtualization,
-            BottomEndMenuKey::Services => &self.services,
-            BottomEndMenuKey::Session => &self.session,
-        }
+        self.menus[&key].as_ref()
     }
 }
 
@@ -90,63 +121,55 @@ impl PanelNode for BottomEndZone {
     type Message = BottomEndMessage;
 
     fn child_keys(&self) -> impl Iterator<Item = BottomEndMenuKey> {
-        [
-            BottomEndMenuKey::Virtualization,
-            BottomEndMenuKey::Services,
-            BottomEndMenuKey::Session,
-        ]
-        .into_iter()
+        self.menus.keys().copied()
     }
 }
 
-impl BottomEndZone {
-    pub fn update(
+impl From<&SecretPaths> for BottomEndZone {
+    fn from(secrets: &SecretPaths) -> Self {
+        let menus: [(BottomEndMenuKey, Box<dyn ZoneMenu<BottomEndZone>>); 3] = [
+            (
+                BottomEndMenuKey::Virtualization,
+                Box::<VirtualizationMenu>::default(),
+            ),
+            (
+                BottomEndMenuKey::Services,
+                Box::new(ServicesMenu::new(secrets)),
+            ),
+            (BottomEndMenuKey::Session, Box::<SessionMenu>::default()),
+        ];
+        Self {
+            menus: BTreeMap::from(menus),
+        }
+    }
+}
+
+impl ZoneNode for BottomEndZone {
+    fn update(
         &mut self,
         message: BottomEndMessage,
-        parent_state: SessionParentState<'_>,
+        input: SessionParentState<'_>,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<BottomEndMessage> {
-        match message {
-            BottomEndMessage::Virtualization(message) => self
-                .virtualization
-                .update(message, parent_state, config, clock)
-                .map(BottomEndMessage::Virtualization),
-            BottomEndMessage::Services(message) => self
-                .services
-                .update(message, parent_state, config, clock)
-                .map(BottomEndMessage::Services),
-            BottomEndMessage::Session(message) => self
-                .session
-                .update(message, parent_state, config, clock)
-                .map(BottomEndMessage::Session),
-            BottomEndMessage::Handle(hover) => NodeAction::Shell(ShellRequest::HoverCard(hover)),
-            BottomEndMessage::Shared(shared) => NodeAction::Batch(vec![
-                self.virtualization
-                    .update(
-                        VirtualizationMenuMessage::Shared(shared.clone()),
-                        parent_state,
-                        config,
-                        clock,
-                    )
-                    .map(BottomEndMessage::Virtualization),
-                self.services
-                    .update(
-                        ServicesMenuMessage::Shared(shared.clone()),
-                        parent_state,
-                        config,
-                        clock,
-                    )
-                    .map(BottomEndMessage::Services),
-                self.session
-                    .update(
-                        SessionMenuMessage::Shared(shared.clone()),
-                        parent_state,
-                        config,
-                        clock,
-                    )
-                    .map(BottomEndMessage::Session),
-            ]),
+        let key = match &message {
+            BottomEndMessage::Virtualization(_) => BottomEndMenuKey::Virtualization,
+            BottomEndMessage::Services(_) => BottomEndMenuKey::Services,
+            BottomEndMessage::Session(_) => BottomEndMenuKey::Session,
+            BottomEndMessage::Handle(hover) => {
+                return NodeAction::Shell(ShellRequest::HoverCard(hover.clone()));
+            }
+            BottomEndMessage::Shared(_) => {
+                return self
+                    .menus
+                    .values_mut()
+                    .map(|menu| menu.update(message.clone(), input, config, clock))
+                    .collect();
+            }
+        };
+        match self.menus.get_mut(&key) {
+            Some(menu) => menu.update(message, input, config, clock),
+            None => NodeAction::None,
         }
     }
 }

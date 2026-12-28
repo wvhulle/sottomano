@@ -101,6 +101,14 @@ pub trait ZoneMenu<Zone: PanelNode> {
         clock: Clock,
     ) -> CardOffer;
 
+    fn update(
+        &mut self,
+        message: Zone::Message,
+        input: Zone::ChildInput<'_>,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<Zone::Message>;
+
     fn subscription<'node>(
         &'node self,
         input: Zone::ChildInput<'node>,
@@ -112,7 +120,7 @@ impl<Zone, Menu> ZoneMenu<Zone> for Menu
 where
     Zone: PanelNode + 'static,
     Zone::Message: From<Menu::Message>,
-    Menu: MenuNode<Zone = Zone>,
+    Menu: MenuNode<Zone = Zone, Message: TryFrom<Zone::Message>>,
 {
     fn listed_groups(&self) -> Vec<ListedGroup> {
         self.child_keys()
@@ -169,6 +177,21 @@ where
         self.group_card(card_target, self.child_input(input, config), config, clock)
     }
 
+    fn update(
+        &mut self,
+        message: Zone::Message,
+        input: Zone::ChildInput<'_>,
+        config: &Config,
+        clock: Clock,
+    ) -> NodeAction<Zone::Message> {
+        match Menu::Message::try_from(message) {
+            Ok(message) => {
+                MenuNode::update(self, message, input, config, clock).map(Zone::Message::from)
+            }
+            Err(_) => NodeAction::None,
+        }
+    }
+
     fn subscription<'node>(
         &'node self,
         input: Zone::ChildInput<'node>,
@@ -176,18 +199,4 @@ where
     ) -> Subscription<Zone::Message> {
         MenuNode::subscription(self, input, config).map(Zone::Message::from)
     }
-}
-
-pub fn zone_subscriptions<'node, Zone>(
-    zone: &'node Zone,
-    input: Zone::ChildInput<'node>,
-    config: &'node Config,
-) -> Subscription<Zone::Message>
-where
-    Zone: PanelNode<Child: ZoneMenu<Zone>>,
-{
-    Subscription::batch(
-        zone.child_keys()
-            .map(|menu_key| zone[menu_key].subscription(input, config)),
-    )
 }

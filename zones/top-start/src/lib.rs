@@ -3,13 +3,14 @@ pub mod network_menu;
 pub mod storage_menu;
 
 use std::{
+    collections::BTreeMap,
     fmt::{self, Display, Formatter},
     ops::Index,
 };
 
 use sottomano_panel_nodes::{
     group_indicators::node_tree::{
-        MenuNode, NodeAction, NodeStateMessage, ZoneMenu, panel_node::PanelNode,
+        NodeAction, NodeStateMessage, ZoneMenu, ZoneNode, panel_node::PanelNode,
     },
     menu_update::ShellRequest,
 };
@@ -19,7 +20,7 @@ use sottomano_surfaces::{
     menu_handles::zone_menu_keys::TopStartMenuKey,
 };
 use sottomano_system_readings::gamepad_steer_properties::ConnectedControllersSource;
-use sottomano_toml_config::Config;
+use sottomano_toml_config::{Config, SecretPaths};
 
 use crate::{
     hardware_menu::{HardwareMenu, menu_routing::HardwareMenuMessage},
@@ -28,9 +29,7 @@ use crate::{
 };
 
 pub struct TopStartZone {
-    pub hardware: HardwareMenu,
-    pub storage: StorageMenu,
-    pub network: NetworkMenu,
+    pub menus: BTreeMap<TopStartMenuKey, Box<dyn ZoneMenu<TopStartZone>>>,
 }
 
 #[derive(Debug, Clone)]
@@ -42,15 +41,51 @@ pub enum TopStartMessage {
     Shared(NodeStateMessage),
 }
 
+impl TryFrom<TopStartMessage> for HardwareMenuMessage {
+    type Error = TopStartMessage;
+
+    fn try_from(message: TopStartMessage) -> Result<Self, TopStartMessage> {
+        match message {
+            TopStartMessage::Hardware(message) => Ok(message),
+            TopStartMessage::Shared(shared) => Ok(HardwareMenuMessage::Shared(shared)),
+            other => Err(other),
+        }
+    }
+}
+
 impl From<HardwareMenuMessage> for TopStartMessage {
     fn from(message: HardwareMenuMessage) -> Self {
         TopStartMessage::Hardware(message)
     }
 }
 
+impl TryFrom<TopStartMessage> for StorageMenuMessage {
+    type Error = TopStartMessage;
+
+    fn try_from(message: TopStartMessage) -> Result<Self, TopStartMessage> {
+        match message {
+            TopStartMessage::Storage(message) => Ok(message),
+            TopStartMessage::Shared(shared) => Ok(StorageMenuMessage::Shared(shared)),
+            other => Err(other),
+        }
+    }
+}
+
 impl From<StorageMenuMessage> for TopStartMessage {
     fn from(message: StorageMenuMessage) -> Self {
         TopStartMessage::Storage(message)
+    }
+}
+
+impl TryFrom<TopStartMessage> for NetworkMenuMessage {
+    type Error = TopStartMessage;
+
+    fn try_from(message: TopStartMessage) -> Result<Self, TopStartMessage> {
+        match message {
+            TopStartMessage::Network(message) => Ok(message),
+            TopStartMessage::Shared(shared) => Ok(NetworkMenuMessage::Shared(shared)),
+            other => Err(other),
+        }
     }
 }
 
@@ -70,11 +105,7 @@ impl Index<TopStartMenuKey> for TopStartZone {
     type Output = dyn ZoneMenu<TopStartZone>;
 
     fn index(&self, key: TopStartMenuKey) -> &Self::Output {
-        match key {
-            TopStartMenuKey::Hardware => &self.hardware,
-            TopStartMenuKey::Storage => &self.storage,
-            TopStartMenuKey::Network => &self.network,
-        }
+        self.menus[&key].as_ref()
     }
 }
 
@@ -92,63 +123,52 @@ impl PanelNode for TopStartZone {
     type Message = TopStartMessage;
 
     fn child_keys(&self) -> impl Iterator<Item = TopStartMenuKey> {
-        [
-            TopStartMenuKey::Hardware,
-            TopStartMenuKey::Storage,
-            TopStartMenuKey::Network,
-        ]
-        .into_iter()
+        self.menus.keys().copied()
     }
 }
 
-impl TopStartZone {
-    pub fn update(
+impl From<&SecretPaths> for TopStartZone {
+    fn from(secrets: &SecretPaths) -> Self {
+        let menus: [(TopStartMenuKey, Box<dyn ZoneMenu<TopStartZone>>); 3] = [
+            (TopStartMenuKey::Hardware, Box::<HardwareMenu>::default()),
+            (TopStartMenuKey::Storage, Box::<StorageMenu>::default()),
+            (
+                TopStartMenuKey::Network,
+                Box::new(NetworkMenu::new(secrets.tailscale_api_token.clone())),
+            ),
+        ];
+        Self {
+            menus: BTreeMap::from(menus),
+        }
+    }
+}
+
+impl ZoneNode for TopStartZone {
+    fn update(
         &mut self,
         message: TopStartMessage,
-        connected_controllers: &LatestSourceValue<ConnectedControllersSource>,
+        input: &LatestSourceValue<ConnectedControllersSource>,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<TopStartMessage> {
-        match message {
-            TopStartMessage::Hardware(message) => self
-                .hardware
-                .update(message, connected_controllers, config, clock)
-                .map(TopStartMessage::Hardware),
-            TopStartMessage::Storage(message) => self
-                .storage
-                .update(message, connected_controllers, config, clock)
-                .map(TopStartMessage::Storage),
-            TopStartMessage::Network(message) => self
-                .network
-                .update(message, connected_controllers, config, clock)
-                .map(TopStartMessage::Network),
-            TopStartMessage::Handle(hover) => NodeAction::Shell(ShellRequest::HoverCard(hover)),
-            TopStartMessage::Shared(shared) => NodeAction::Batch(vec![
-                self.hardware
-                    .update(
-                        HardwareMenuMessage::Shared(shared.clone()),
-                        connected_controllers,
-                        config,
-                        clock,
-                    )
-                    .map(TopStartMessage::Hardware),
-                self.storage
-                    .update(
-                        StorageMenuMessage::Shared(shared.clone()),
-                        connected_controllers,
-                        config,
-                        clock,
-                    )
-                    .map(TopStartMessage::Storage),
-                self.network
-                    .update(
-                        NetworkMenuMessage::Shared(shared.clone()),
-                        connected_controllers,
-                        config,
-                        clock,
-                    )
-                    .map(TopStartMessage::Network),
-            ]),
+        let key = match &message {
+            TopStartMessage::Hardware(_) => TopStartMenuKey::Hardware,
+            TopStartMessage::Storage(_) => TopStartMenuKey::Storage,
+            TopStartMessage::Network(_) => TopStartMenuKey::Network,
+            TopStartMessage::Handle(hover) => {
+                return NodeAction::Shell(ShellRequest::HoverCard(hover.clone()));
+            }
+            TopStartMessage::Shared(_) => {
+                return self
+                    .menus
+                    .values_mut()
+                    .map(|menu| menu.update(message.clone(), input, config, clock))
+                    .collect();
+            }
+        };
+        match self.menus.get_mut(&key) {
+            Some(menu) => menu.update(message, input, config, clock),
+            None => NodeAction::None,
         }
     }
 }

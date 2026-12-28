@@ -5,7 +5,7 @@ pub mod media_menu;
 pub mod session_power_menu;
 
 use std::{
-    collections::HashMap,
+    collections::{BTreeMap, HashMap},
     fmt::{self, Display, Formatter},
     ops::Index,
 };
@@ -13,7 +13,7 @@ use std::{
 use sottomano_compositor_model::compositor_output_facts::OutputInfo;
 use sottomano_panel_nodes::{
     group_indicators::node_tree::{
-        MenuNode, NodeAction, NodeStateMessage, ZoneMenu, panel_node::PanelNode,
+        NodeAction, NodeStateMessage, ZoneMenu, ZoneNode, panel_node::PanelNode,
     },
     idle_chain::relative_idle_chain::ResolvedIdleChain,
     menu_update::ShellRequest,
@@ -27,7 +27,7 @@ use sottomano_surfaces::{
 use sottomano_system_readings::{
     desktop_windows_apps::desktop_entries::DesktopEntries, v4l2_camera_holders::CameraHoldersSource,
 };
-use sottomano_toml_config::Config;
+use sottomano_toml_config::{Config, SecretPaths};
 
 use crate::{
     display_menu::{
@@ -40,11 +40,7 @@ use crate::{
 };
 
 pub struct TopEndZone {
-    pub display: DisplayMenu,
-    pub media: MediaMenu,
-    pub gaming: GamingMenu,
-    pub home: HomeMenu,
-    pub session_power: SessionPowerMenu,
+    pub menus: BTreeMap<TopEndMenuKey, Box<dyn ZoneMenu<TopEndZone>>>,
 }
 
 #[derive(Debug, Clone)]
@@ -70,9 +66,33 @@ pub struct TopEndParentState<'parent> {
     pub icon_catalog: &'parent IconCatalog,
 }
 
+impl TryFrom<TopEndMessage> for DisplayMenuMessage {
+    type Error = TopEndMessage;
+
+    fn try_from(message: TopEndMessage) -> Result<Self, TopEndMessage> {
+        match message {
+            TopEndMessage::Display(message) => Ok(message),
+            TopEndMessage::Shared(shared) => Ok(DisplayMenuMessage::Shared(shared)),
+            other => Err(other),
+        }
+    }
+}
+
 impl From<DisplayMenuMessage> for TopEndMessage {
     fn from(message: DisplayMenuMessage) -> Self {
         TopEndMessage::Display(message)
+    }
+}
+
+impl TryFrom<TopEndMessage> for MediaMenuMessage {
+    type Error = TopEndMessage;
+
+    fn try_from(message: TopEndMessage) -> Result<Self, TopEndMessage> {
+        match message {
+            TopEndMessage::Media(message) => Ok(message),
+            TopEndMessage::Shared(shared) => Ok(MediaMenuMessage::Shared(shared)),
+            other => Err(other),
+        }
     }
 }
 
@@ -82,15 +102,51 @@ impl From<MediaMenuMessage> for TopEndMessage {
     }
 }
 
+impl TryFrom<TopEndMessage> for GamingMenuMessage {
+    type Error = TopEndMessage;
+
+    fn try_from(message: TopEndMessage) -> Result<Self, TopEndMessage> {
+        match message {
+            TopEndMessage::Gaming(message) => Ok(message),
+            TopEndMessage::Shared(shared) => Ok(GamingMenuMessage::Shared(shared)),
+            other => Err(other),
+        }
+    }
+}
+
 impl From<GamingMenuMessage> for TopEndMessage {
     fn from(message: GamingMenuMessage) -> Self {
         TopEndMessage::Gaming(message)
     }
 }
 
+impl TryFrom<TopEndMessage> for HomeMenuMessage {
+    type Error = TopEndMessage;
+
+    fn try_from(message: TopEndMessage) -> Result<Self, TopEndMessage> {
+        match message {
+            TopEndMessage::Home(message) => Ok(message),
+            TopEndMessage::Shared(shared) => Ok(HomeMenuMessage::Shared(shared)),
+            other => Err(other),
+        }
+    }
+}
+
 impl From<HomeMenuMessage> for TopEndMessage {
     fn from(message: HomeMenuMessage) -> Self {
         TopEndMessage::Home(message)
+    }
+}
+
+impl TryFrom<TopEndMessage> for SessionPowerMenuMessage {
+    type Error = TopEndMessage;
+
+    fn try_from(message: TopEndMessage) -> Result<Self, TopEndMessage> {
+        match message {
+            TopEndMessage::SessionPower(message) => Ok(message),
+            TopEndMessage::Shared(shared) => Ok(SessionPowerMenuMessage::Shared(shared)),
+            other => Err(other),
+        }
     }
 }
 
@@ -110,13 +166,7 @@ impl Index<TopEndMenuKey> for TopEndZone {
     type Output = dyn ZoneMenu<TopEndZone>;
 
     fn index(&self, key: TopEndMenuKey) -> &Self::Output {
-        match key {
-            TopEndMenuKey::Display => &self.display,
-            TopEndMenuKey::Media => &self.media,
-            TopEndMenuKey::Gaming => &self.gaming,
-            TopEndMenuKey::Home => &self.home,
-            TopEndMenuKey::SessionPower => &self.session_power,
-        }
+        self.menus[&key].as_ref()
     }
 }
 
@@ -134,89 +184,63 @@ impl PanelNode for TopEndZone {
     type Message = TopEndMessage;
 
     fn child_keys(&self) -> impl Iterator<Item = TopEndMenuKey> {
-        [
-            TopEndMenuKey::SessionPower,
-            TopEndMenuKey::Display,
-            TopEndMenuKey::Media,
-            TopEndMenuKey::Gaming,
-            TopEndMenuKey::Home,
-        ]
-        .into_iter()
+        self.menus.keys().copied()
     }
 }
 
 impl TopEndZone {
-    pub fn update(
+    #[must_use]
+    pub fn new(config: &Config, secrets: &SecretPaths) -> Self {
+        let menus: [(TopEndMenuKey, Box<dyn ZoneMenu<TopEndZone>>); 5] = [
+            (
+                TopEndMenuKey::SessionPower,
+                Box::<SessionPowerMenu>::default(),
+            ),
+            (
+                TopEndMenuKey::Display,
+                Box::new(DisplayMenu::new(config, secrets)),
+            ),
+            (TopEndMenuKey::Media, Box::<MediaMenu>::default()),
+            (TopEndMenuKey::Gaming, Box::<GamingMenu>::default()),
+            (
+                TopEndMenuKey::Home,
+                Box::new(HomeMenu::new(secrets.home_assistant_token.clone())),
+            ),
+        ];
+        Self {
+            menus: BTreeMap::from(menus),
+        }
+    }
+}
+
+impl ZoneNode for TopEndZone {
+    fn update(
         &mut self,
         message: TopEndMessage,
-        parent_state: TopEndParentState<'_>,
+        input: TopEndParentState<'_>,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<TopEndMessage> {
-        match message {
-            TopEndMessage::Display(message) => self
-                .display
-                .update(message, parent_state, config, clock)
-                .map(TopEndMessage::Display),
-            TopEndMessage::Media(message) => self
-                .media
-                .update(message, parent_state, config, clock)
-                .map(TopEndMessage::Media),
-            TopEndMessage::Gaming(message) => self
-                .gaming
-                .update(message, parent_state, config, clock)
-                .map(TopEndMessage::Gaming),
-            TopEndMessage::Home(message) => self
-                .home
-                .update(message, parent_state, config, clock)
-                .map(TopEndMessage::Home),
-            TopEndMessage::SessionPower(message) => self
-                .session_power
-                .update(message, parent_state, config, clock)
-                .map(TopEndMessage::SessionPower),
-            TopEndMessage::Handle(hover) => NodeAction::Shell(ShellRequest::HoverCard(hover)),
-            TopEndMessage::Shared(shared) => NodeAction::Batch(vec![
-                self.display
-                    .update(
-                        DisplayMenuMessage::Shared(shared.clone()),
-                        parent_state,
-                        config,
-                        clock,
-                    )
-                    .map(TopEndMessage::Display),
-                self.media
-                    .update(
-                        MediaMenuMessage::Shared(shared.clone()),
-                        parent_state,
-                        config,
-                        clock,
-                    )
-                    .map(TopEndMessage::Media),
-                self.gaming
-                    .update(
-                        GamingMenuMessage::Shared(shared.clone()),
-                        parent_state,
-                        config,
-                        clock,
-                    )
-                    .map(TopEndMessage::Gaming),
-                self.home
-                    .update(
-                        HomeMenuMessage::Shared(shared.clone()),
-                        parent_state,
-                        config,
-                        clock,
-                    )
-                    .map(TopEndMessage::Home),
-                self.session_power
-                    .update(
-                        SessionPowerMenuMessage::Shared(shared.clone()),
-                        parent_state,
-                        config,
-                        clock,
-                    )
-                    .map(TopEndMessage::SessionPower),
-            ]),
+        let key = match &message {
+            TopEndMessage::SessionPower(_) => TopEndMenuKey::SessionPower,
+            TopEndMessage::Display(_) => TopEndMenuKey::Display,
+            TopEndMessage::Media(_) => TopEndMenuKey::Media,
+            TopEndMessage::Gaming(_) => TopEndMenuKey::Gaming,
+            TopEndMessage::Home(_) => TopEndMenuKey::Home,
+            TopEndMessage::Handle(hover) => {
+                return NodeAction::Shell(ShellRequest::HoverCard(hover.clone()));
+            }
+            TopEndMessage::Shared(_) => {
+                return self
+                    .menus
+                    .values_mut()
+                    .map(|menu| menu.update(message.clone(), input, config, clock))
+                    .collect();
+            }
+        };
+        match self.menus.get_mut(&key) {
+            Some(menu) => menu.update(message, input, config, clock),
+            None => NodeAction::None,
         }
     }
 }

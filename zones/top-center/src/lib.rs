@@ -1,13 +1,14 @@
 pub mod agenda_menu;
 
 use std::{
+    collections::BTreeMap,
     fmt::{self, Display, Formatter},
     ops::Index,
 };
 
 use sottomano_panel_nodes::{
     group_indicators::node_tree::{
-        MenuNode, NodeAction, NodeStateMessage, ZoneMenu, panel_node::PanelNode,
+        NodeAction, NodeStateMessage, ZoneMenu, ZoneNode, panel_node::PanelNode,
     },
     menu_update::ShellRequest,
 };
@@ -15,12 +16,12 @@ use sottomano_surfaces::{
     background_runtime::clock::Clock, hover_cards::HoverCardMessage,
     menu_handles::zone_menu_keys::TopCenterMenuKey,
 };
-use sottomano_toml_config::Config;
+use sottomano_toml_config::{Config, SecretPaths};
 
 use crate::agenda_menu::{AgendaMenu, AgendaParentState, menu_routing::AgendaMenuMessage};
 
 pub struct TopCenterZone {
-    pub agenda: AgendaMenu,
+    pub menus: BTreeMap<TopCenterMenuKey, Box<dyn ZoneMenu<TopCenterZone>>>,
 }
 
 #[derive(Debug, Clone)]
@@ -28,6 +29,18 @@ pub enum TopCenterMessage {
     Agenda(AgendaMenuMessage),
     Handle(HoverCardMessage),
     Shared(NodeStateMessage),
+}
+
+impl TryFrom<TopCenterMessage> for AgendaMenuMessage {
+    type Error = TopCenterMessage;
+
+    fn try_from(message: TopCenterMessage) -> Result<Self, TopCenterMessage> {
+        match message {
+            TopCenterMessage::Agenda(message) => Ok(message),
+            TopCenterMessage::Shared(shared) => Ok(AgendaMenuMessage::Shared(shared)),
+            TopCenterMessage::Handle(hover) => Err(TopCenterMessage::Handle(hover)),
+        }
+    }
 }
 
 impl From<AgendaMenuMessage> for TopCenterMessage {
@@ -46,9 +59,7 @@ impl Index<TopCenterMenuKey> for TopCenterZone {
     type Output = dyn ZoneMenu<TopCenterZone>;
 
     fn index(&self, key: TopCenterMenuKey) -> &Self::Output {
-        match key {
-            TopCenterMenuKey::Agenda => &self.agenda,
-        }
+        self.menus[&key].as_ref()
     }
 }
 
@@ -66,34 +77,47 @@ impl PanelNode for TopCenterZone {
     type Message = TopCenterMessage;
 
     fn child_keys(&self) -> impl Iterator<Item = TopCenterMenuKey> {
-        [TopCenterMenuKey::Agenda].into_iter()
+        self.menus.keys().copied()
     }
 }
 
 impl TopCenterZone {
-    pub fn update(
+    #[must_use]
+    pub fn new(config: &Config, secrets: &SecretPaths) -> Self {
+        let menus: [(TopCenterMenuKey, Box<dyn ZoneMenu<TopCenterZone>>); 1] = [(
+            TopCenterMenuKey::Agenda,
+            Box::new(AgendaMenu::new(config, secrets)),
+        )];
+        Self {
+            menus: BTreeMap::from(menus),
+        }
+    }
+}
+
+impl ZoneNode for TopCenterZone {
+    fn update(
         &mut self,
         message: TopCenterMessage,
-        parent_state: AgendaParentState<'_>,
+        input: AgendaParentState<'_>,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<TopCenterMessage> {
-        match message {
-            TopCenterMessage::Agenda(message) => self
-                .agenda
-                .update(message, parent_state, config, clock)
-                .map(TopCenterMessage::Agenda),
-            TopCenterMessage::Handle(hover) => NodeAction::Shell(ShellRequest::HoverCard(hover)),
-            TopCenterMessage::Shared(shared) => NodeAction::Batch(vec![
-                self.agenda
-                    .update(
-                        AgendaMenuMessage::Shared(shared.clone()),
-                        parent_state,
-                        config,
-                        clock,
-                    )
-                    .map(TopCenterMessage::Agenda),
-            ]),
+        let key = match &message {
+            TopCenterMessage::Agenda(_) => TopCenterMenuKey::Agenda,
+            TopCenterMessage::Handle(hover) => {
+                return NodeAction::Shell(ShellRequest::HoverCard(hover.clone()));
+            }
+            TopCenterMessage::Shared(_) => {
+                return self
+                    .menus
+                    .values_mut()
+                    .map(|menu| menu.update(message.clone(), input, config, clock))
+                    .collect();
+            }
+        };
+        match self.menus.get_mut(&key) {
+            Some(menu) => menu.update(message, input, config, clock),
+            None => NodeAction::None,
         }
     }
 }
