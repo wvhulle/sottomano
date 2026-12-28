@@ -173,17 +173,13 @@ impl Default for TrackLyricLine {
                         TrackLyricsLookup::Unqueried => Presence::Unlisted,
                     },
                     draw: |_node, input, _config, clock| match &input.readings.lyrics {
-                        TrackLyricsLookup::Queried { lyrics, .. } => {
-                            match input.readings.media.get() {
-                                Some(media) => played_lyrics_section(lyrics, media, clock),
-                                None => lyrics.section(|_| SectionBody {
-                                    caption: Caption::Uncaptioned,
-                                    content: SectionContent::Paragraph(
-                                        "no track is playing".into(),
-                                    ),
-                                }),
-                            }
-                        }
+                        TrackLyricsLookup::Queried { lyrics, .. } => match input.media.get() {
+                            Some(media) => played_lyrics_section(lyrics, media, clock),
+                            None => lyrics.section(|_| SectionBody {
+                                caption: Caption::Uncaptioned,
+                                content: SectionContent::Paragraph("no track is playing".into()),
+                            }),
+                        },
                         TrackLyricsLookup::Unqueried => {
                             LatestSourceValue::<TrackLyricsSource>::default().section(|_| {
                                 SectionBody {
@@ -239,7 +235,7 @@ impl IndicatorNode<PlayerGroup> for TrackLyricLine {
     fn presence(&self, input: PlayerInput<'_>, _clock: Clock) -> Presence {
         match &input.readings.lyrics {
             TrackLyricsLookup::Queried { lyrics, .. }
-                if input.readings.media.get().is_some() && !lyrics.awaits_first_value() =>
+                if input.media.get().is_some() && !lyrics.awaits_first_value() =>
             {
                 Presence::Listed
             }
@@ -284,7 +280,7 @@ impl IndicatorNode<PlayerGroup> for TrackLyricLine {
         let TrackLyricsLookup::Queried { lyrics, .. } = &input.readings.lyrics else {
             return ControlledValue::Absent;
         };
-        let Some(media) = input.readings.media.get() else {
+        let Some(media) = input.media.get() else {
             return ControlledValue::Absent;
         };
         let Some(timed_line) = singing_line(lyrics, media, instant) else {

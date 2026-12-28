@@ -13,6 +13,7 @@ use sottomano_shell_themes::{
     theme_store::StoredTheme,
 };
 use sottomano_surfaces::background_runtime::clock::Clock;
+use sottomano_system_readings::desktop_windows_apps::desktop_entries::DesktopEntries;
 use sottomano_toml_config::Config;
 
 use super::{PanelMenus, menu_routing::PanelMenusMessage};
@@ -49,7 +50,12 @@ impl PanelMenus {
         }
     }
 
-    pub fn adopt_theme_look(&mut self, config: &Config, clock: Clock) -> ThemeAdoption {
+    pub fn adopt_theme_look(
+        &mut self,
+        desktop_entries: &DesktopEntries,
+        config: &Config,
+        clock: Clock,
+    ) -> ThemeAdoption {
         let theme = self.bottom_start.settings.theme_group.selected;
         let theme_appearance = self.theme_appearance();
         let layer_look = |theme_look| AppearanceMessage::ThemeLookChanged { theme, theme_look };
@@ -77,7 +83,7 @@ impl PanelMenus {
         ]
         .into_iter()
         .map(PanelMenusMessage::from)
-        .map(|message| self.update(message, config, clock))
+        .map(|message| self.update(message, desktop_entries, config, clock))
         .collect();
         ThemeAdoption {
             panel_menus_action: NodeAction::Batch(panel_menus_action),
@@ -88,6 +94,7 @@ impl PanelMenus {
     pub fn adopt_stored_theme(
         &mut self,
         stored_theme: StoredTheme,
+        desktop_entries: &DesktopEntries,
         config: &Config,
         clock: Clock,
     ) -> ThemeAdoption {
@@ -115,9 +122,9 @@ impl PanelMenus {
         ]
         .into_iter()
         .map(PanelMenusMessage::from)
-        .map(|message| self.update(message, config, clock))
+        .map(|message| self.update(message, desktop_entries, config, clock))
         .collect();
-        let look_adoption = self.adopt_theme_look(config, clock);
+        let look_adoption = self.adopt_theme_look(desktop_entries, config, clock);
         ThemeAdoption {
             panel_menus_action: NodeAction::Batch(vec![
                 NodeAction::Batch(overrides_action),

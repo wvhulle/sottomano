@@ -70,3 +70,11 @@ pub enum HomeGroupKey {
     Server,
     Area(AreaPlacement),
 }
+
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum MediaGroupKey {
+    Player(String),
+    Audio,
+    Capture,
+    VoiceDictation,
+}

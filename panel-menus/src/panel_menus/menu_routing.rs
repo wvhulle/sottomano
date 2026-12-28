@@ -18,7 +18,8 @@ use sottomano_panel_nodes::{
 };
 use sottomano_surfaces::background_runtime::{background_work::source_subscription, clock::Clock};
 use sottomano_system_readings::{
-    Source, system_protocol_clients::dbus_desktop_buses::SystemBus,
+    Source, desktop_windows_apps::desktop_entries::DesktopEntries,
+    system_protocol_clients::dbus_desktop_buses::SystemBus,
     weather::situo_location_fix::LocationUpdateSource,
 };
 use sottomano_toml_config::Config;
@@ -32,7 +33,7 @@ use sottomano_top_center_zone::{
     },
 };
 use sottomano_top_end_zone::{
-    TopEndMessage,
+    TopEndMessage, TopEndParentState,
     display_menu::{dark_mode_group::DarkModeMessage, menu_routing::DisplayMenuMessage},
     gaming_menu::menu_routing::GamingMenuMessage,
     home_menu::menu_routing::HomeMenuMessage,
@@ -145,6 +146,7 @@ impl PanelMenus {
     pub fn update(
         &mut self,
         message: PanelMenusMessage,
+        desktop_entries: &DesktopEntries,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<PanelMenusMessage> {
@@ -158,11 +160,15 @@ impl PanelMenus {
                         )),
                         config,
                         clock,
-                        self.bottom_end
-                            .session
-                            .idle_pause_groups
-                            .chain_state
-                            .idle_chain(),
+                        TopEndParentState {
+                            idle_chain: self
+                                .bottom_end
+                                .session
+                                .idle_pause_groups
+                                .chain_state
+                                .idle_chain(),
+                            desktop_entries,
+                        },
                     )
                     .map(PanelMenusMessage::TopEnd);
                 self.location.receive(delivery, clock);
@@ -226,11 +232,15 @@ impl PanelMenus {
                     message,
                     config,
                     clock,
-                    self.bottom_end
-                        .session
-                        .idle_pause_groups
-                        .chain_state
-                        .idle_chain(),
+                    TopEndParentState {
+                        idle_chain: self
+                            .bottom_end
+                            .session
+                            .idle_pause_groups
+                            .chain_state
+                            .idle_chain(),
+                        desktop_entries,
+                    },
                 )
                 .map(PanelMenusMessage::TopEnd),
             PanelMenusMessage::BottomStart(message) => self
@@ -263,11 +273,15 @@ impl PanelMenus {
                         TopEndMessage::Shared(shared.clone()),
                         config,
                         clock,
-                        self.bottom_end
-                            .session
-                            .idle_pause_groups
-                            .chain_state
-                            .idle_chain(),
+                        TopEndParentState {
+                            idle_chain: self
+                                .bottom_end
+                                .session
+                                .idle_pause_groups
+                                .chain_state
+                                .idle_chain(),
+                            desktop_entries,
+                        },
                     )
                     .map(PanelMenusMessage::TopEnd),
                 self.bottom_start
@@ -285,7 +299,11 @@ impl PanelMenus {
         }
     }
 
-    pub fn subscription(&self, config: &Config) -> Subscription<PanelMenusMessage> {
+    pub fn subscription(
+        &self,
+        desktop_entries: &DesktopEntries,
+        config: &Config,
+    ) -> Subscription<PanelMenusMessage> {
         Subscription::batch([
             self.top_start
                 .subscription(
@@ -299,11 +317,15 @@ impl PanelMenus {
             self.top_end
                 .subscription(
                     config,
-                    self.bottom_end
-                        .session
-                        .idle_pause_groups
-                        .chain_state
-                        .idle_chain(),
+                    TopEndParentState {
+                        idle_chain: self
+                            .bottom_end
+                            .session
+                            .idle_pause_groups
+                            .chain_state
+                            .idle_chain(),
+                        desktop_entries,
+                    },
                 )
                 .map(PanelMenusMessage::TopEnd),
             self.bottom_start

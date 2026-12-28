@@ -25,6 +25,7 @@ pub enum VolumeWriteFailure {
 }
 
 pub struct AudioSession {
+    pub latest_change: AppliedChange,
     pub graph: LatestSourceValue<AudioGraphSource>,
     pub command_link: PipewireCommandLink,
 }
@@ -32,6 +33,7 @@ pub struct AudioSession {
 impl Default for AudioSession {
     fn default() -> Self {
         Self {
+            latest_change: AppliedChange::Restructured,
             graph: LatestSourceValue::default(),
             command_link: PipewireCommandLink::Disconnected,
         }
@@ -47,13 +49,8 @@ pub enum AudioSessionMessage {
 }
 
 impl AudioSession {
-    pub fn update(
-        &mut self,
-        message: AudioSessionMessage,
-        config: &Config,
-        clock: Clock,
-    ) -> AppliedChange {
-        match message {
+    pub fn update(&mut self, message: AudioSessionMessage, config: &Config, clock: Clock) {
+        self.latest_change = match message {
             AudioSessionMessage::Connected(commands) => {
                 self.command_link = PipewireCommandLink::Connected(commands);
                 AppliedChange::Restructured
@@ -78,7 +75,7 @@ impl AudioSession {
                 self.graph.receive(Err(connect_failure), clock);
                 AppliedChange::Restructured
             }
-        }
+        };
     }
 
     pub fn subscription() -> Subscription<AudioSessionMessage> {

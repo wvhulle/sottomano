@@ -38,7 +38,7 @@ use sottomano_surfaces::{
 };
 use sottomano_toml_config::screen_edges::Position;
 use sottomano_top_center_zone::TopCenterFromParent;
-use sottomano_top_end_zone::TopEndFromParent;
+use sottomano_top_end_zone::{TopEndFromParent, TopEndParentState};
 
 use crate::{
     desktop_panels::{PanelBarComposition, PanelZone, PanelZoneEntry},
@@ -154,14 +154,16 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                     TopEndFromParent {
                         handles,
                         outputs: &self.outputs,
+                    },
+                    TopEndParentState {
+                        idle_chain: menus
+                            .bottom_end
+                            .session
+                            .idle_pause_groups
+                            .chain_state
+                            .idle_chain(),
                         desktop_entries: &self.desktop_entries,
                     },
-                    menus
-                        .bottom_end
-                        .session
-                        .idle_pause_groups
-                        .chain_state
-                        .idle_chain(),
                 )
                 .map(PanelMenusMessage::TopEnd),
             (Position::Bottom, PanelZone::Start) => menus

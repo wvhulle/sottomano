@@ -1,3 +1,4 @@
+use sottomano_panel_nodes::group_indicators::node_tree::panel_node::PanelNode;
 use sottomano_surfaces::{
     indicator_group_key::NodeName,
     indicator_keys::audio_indicators::{AudioDeviceKey, AudioIndicatorKey},
@@ -18,7 +19,6 @@ fn candidate_label(candidate: &DefaultCandidate) -> String {
 impl AudioGroup {
     pub(super) fn clear_devices(&mut self) {
         self.indicators
-            .entries
             .retain(|key, _entry| !matches!(key, AudioIndicatorKey::Device(_)));
     }
 
@@ -36,7 +36,7 @@ impl AudioGroup {
                 AudioDevice::new(device, candidate.flow)
             })
             .collect();
-        self.indicators.entries.retain(|key, _entry| match key {
+        self.indicators.retain(|key, _entry| match key {
             AudioIndicatorKey::Device(device) => {
                 devices.iter().any(|listed| listed.device == *device)
             }
@@ -45,10 +45,13 @@ impl AudioGroup {
             | AudioIndicatorKey::MicrophoneVolume => true,
         });
         devices.into_iter().for_each(|device| {
-            self.indicators.renew_quiet(
+            Self::renew_indicator(
+                &mut self.indicators,
+                (
+                    AudioIndicatorKey::Device(device.device.clone()),
+                    Box::new(device),
+                ),
                 &self.state,
-                AudioIndicatorKey::Device(device.device.clone()),
-                device,
             );
         });
     }

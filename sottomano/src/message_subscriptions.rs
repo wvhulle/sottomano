@@ -61,7 +61,7 @@ pub fn subscription<Backend: CompositorBackend>(
         state
             .panel_contents
             .panel_menus
-            .subscription(&state.config)
+            .subscription(&state.desktop_entries, &state.config)
             .map(Message::PanelMenus),
         bus_subscriptions(state),
         close_events().map(Message::WindowClosed),

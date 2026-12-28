@@ -20,20 +20,15 @@ use sottomano_system_readings::{
 use sottomano_toml_config::screen_edges::Position;
 use sottomano_top_end_zone::{
     TopEndMessage,
-    media_menu::{
-        media_group::{MediaPlayersMessage, PlayerMessage},
-        menu_routing::MediaMenuMessage,
-    },
+    media_menu::{media_group::PlayerMessage, menu_routing::MediaMenuMessage},
 };
 
 use crate::showcased_group::MenuSeed;
 
 pub const SPOTIFY_BUS: &str = "org.mpris.MediaPlayer2.spotify";
 
-fn media_message(message: MediaPlayersMessage) -> PanelMenusMessage {
-    PanelMenusMessage::TopEnd(TopEndMessage::Media(MediaMenuMessage::MediaPlayers(
-        message,
-    )))
+fn media_message(message: MediaMenuMessage) -> PanelMenusMessage {
+    PanelMenusMessage::TopEnd(TopEndMessage::Media(message))
 }
 
 #[must_use]
@@ -47,17 +42,14 @@ pub fn seed(clock: Clock) -> MenuSeed {
             owner: format!(":1.{position}"),
         })
         .collect();
-    let discovered = MediaPlayersMessage::Discovered(Ok(PlayerBusOwners {
+    let discovered = MediaMenuMessage::PlayerOwners(Ok(PlayerBusOwners {
         listed_players: player_owners,
     }));
-    let samples = showcased_players.into_iter().map(|media| {
-        MediaPlayersMessage::Instance(
-            media.bus.clone(),
-            PlayerMessage::Sampled(Box::new(Ok(media))),
-        )
-    });
+    let samples = showcased_players
+        .into_iter()
+        .map(|media| MediaMenuMessage::PlayerSampled(media.bus.clone(), Box::new(Ok(media))));
     let lyrics = now_playing(clock).lyrics_query().map(|query| {
-        MediaPlayersMessage::Instance(
+        MediaMenuMessage::Player(
             SPOTIFY_BUS.to_owned(),
             PlayerMessage::Lyrics(query, Box::new(Ok(low_tide_lyrics()))),
         )

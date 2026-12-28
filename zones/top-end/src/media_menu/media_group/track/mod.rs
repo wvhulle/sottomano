@@ -126,7 +126,7 @@ impl Default for PlayingTrack {
                     SectionNode::<PlayingTrack>::listed(
                         MediaSource::NAME,
                         |_node, input, _config, clock| {
-                            input.readings.media.section(|media| {
+                            input.media.section(|media| {
                                 track_section(media, input.desktop_entries, clock.instant)
                             })
                         },
@@ -137,7 +137,7 @@ impl Default for PlayingTrack {
                     SectionNode::<PlayingTrack>::listed(
                         "Search",
                         |_node, input, _config, _clock| {
-                            input.readings.media.titled_section("Search", |media| {
+                            input.media.titled_section("Search", |media| {
                                 track_search_section(media, input.desktop_entries)
                             })
                         },
@@ -145,7 +145,7 @@ impl Default for PlayingTrack {
                 ),
             ]),
             press_states: PressStates {
-                current: |_node, input| match input.readings.media.get() {
+                current: |_node, input| match input.media.get() {
                     Some(media)
                         if media.owner != OwnerProcess::Unidentified
                             || media.capabilities.raise == CommandOffer::Offered =>
@@ -211,7 +211,7 @@ impl IndicatorNode<PlayerGroup> for PlayingTrack {
         _clock: Clock,
     ) -> Element<'node, PlayerIndicatorMessage> {
         let size = config.theme.font.icon_size_px;
-        let look = match input.readings.media.get() {
+        let look = match input.media.get() {
             Some(media) => playback_state(media),
             None => StatusLook::default(),
         };
@@ -230,15 +230,12 @@ impl IndicatorNode<PlayerGroup> for PlayingTrack {
         config: &'node Config,
         _clock: Clock,
     ) -> ControlledValue<'node, PlayerIndicatorMessage> {
-        ControlledValue::Uncontrolled(NodeValue::from(&input.readings.media).view(
-            config,
-            |media| {
-                rich_text(label_spans(config, media))
-                    .style(StatusLook::default().text_style())
-                    .size(config.theme.font.text_size_px)
-                    .into()
-            },
-        ))
+        ControlledValue::Uncontrolled(NodeValue::from(input.media).view(config, |media| {
+            rich_text(label_spans(config, media))
+                .style(StatusLook::default().text_style())
+                .size(config.theme.font.text_size_px)
+                .into()
+        }))
     }
 
     fn gestures<'node>(

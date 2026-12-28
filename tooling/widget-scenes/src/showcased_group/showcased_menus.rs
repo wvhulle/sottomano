@@ -152,6 +152,7 @@ impl ShowcasedMenus {
     ) {
         let _armed_timers = self.menus.update(
             PanelMenusMessage::Shared(NodeStateMessage::Focus(MenuFocus::Closed)),
+            &self.desktop_entries,
             config,
             clock,
         );
@@ -161,6 +162,7 @@ impl ShowcasedMenus {
                     NodeTarget::Group(pinned_group),
                     NodeStateChange::TogglePin,
                 )),
+                &self.desktop_entries,
                 config,
                 clock,
             );
@@ -173,9 +175,10 @@ impl ShowcasedMenus {
             .expect("widget scenes build with the niri compositor feature");
         let compositor_rules =
             CompositorRulesFile::new(Path::new(UNREAD_CONFIG_HOME), showcased_facts);
+        let desktop_entries = DesktopEntries::default();
         let mut menus = PanelMenus::new(config, SecretPaths::default(), compositor_rules, clock);
         seed.messages.into_iter().for_each(|message| {
-            let _fixture_action = menus.update(message, config, clock);
+            let _fixture_action = menus.update(message, &desktop_entries, config, clock);
         });
         ShowcasedMenus {
             menus,
@@ -183,7 +186,7 @@ impl ShowcasedMenus {
             position: seed.position,
             families: seed.families,
             icon_catalog: IconCatalog::default(),
-            desktop_entries: DesktopEntries::default(),
+            desktop_entries,
             window_list: WindowList::default(),
             workspace_switcher: WorkspaceSwitcher::default(),
             outputs: HashMap::new(),
@@ -197,7 +200,10 @@ impl ShowcasedMenus {
         config: &Config,
         clock: Clock,
     ) -> Task<ShowcaseMessage> {
-        node_action_task(self.menus.update(message, config, clock))
+        node_action_task(
+            self.menus
+                .update(message, &self.desktop_entries, config, clock),
+        )
     }
 
     fn notification_status() -> NotificationStatus {
@@ -285,7 +291,7 @@ impl ShowcasedMenus {
             GroupMenuTopic::Media => menus
                 .top_end
                 .media
-                .view(config, clock, place, &self.desktop_entries, ())
+                .view(config, clock, place, (), &self.desktop_entries)
                 .map(|message| lifted(PanelMenusMessage::TopEnd(TopEndMessage::Media(message)))),
             GroupMenuTopic::Gaming => menus
                 .top_end

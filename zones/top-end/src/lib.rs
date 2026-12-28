@@ -57,13 +57,18 @@ pub enum TopEndMessage {
 pub struct TopEndFromParent<'parent> {
     pub handles: ZoneHandles<'parent>,
     pub outputs: &'parent HashMap<String, OutputInfo>,
+}
+
+#[derive(Clone, Copy)]
+pub struct TopEndParentState<'parent> {
+    pub idle_chain: ResolvedIdleChain,
     pub desktop_entries: &'parent DesktopEntries,
 }
 
 impl PanelNode for TopEndZone {
     type Message = TopEndMessage;
     type FromParent<'parent> = TopEndFromParent<'parent>;
-    type ParentState<'parent> = ResolvedIdleChain;
+    type ParentState<'parent> = TopEndParentState<'parent>;
 
     fn view<'node>(
         &'node self,
@@ -71,7 +76,7 @@ impl PanelNode for TopEndZone {
         clock: Clock,
         _placement: DrawPlacement,
         from_parent: Self::FromParent<'node>,
-        idle_chain: ResolvedIdleChain,
+        parent_state: TopEndParentState<'node>,
     ) -> Element<'node, TopEndMessage> {
         let handles = from_parent.handles;
         let session_power_pill = match self.session_power.menu_presence() {
@@ -82,7 +87,13 @@ impl PanelNode for TopEndZone {
                     MenuHandleLook::default(),
                     TopEndMessage::Handle,
                     self.session_power
-                        .view(config, clock, DrawPlacement::PanelItem, (), idle_chain)
+                        .view(
+                            config,
+                            clock,
+                            DrawPlacement::PanelItem,
+                            (),
+                            parent_state.idle_chain,
+                        )
                         .map(TopEndMessage::SessionPower),
                 ),
             ],
@@ -118,8 +129,8 @@ impl PanelNode for TopEndZone {
                             config,
                             clock,
                             DrawPlacement::PanelItem,
-                            from_parent.desktop_entries,
                             (),
+                            parent_state.desktop_entries,
                         )
                         .map(TopEndMessage::Media),
                 ),
@@ -160,7 +171,7 @@ impl PanelNode for TopEndZone {
         message: TopEndMessage,
         config: &Config,
         clock: Clock,
-        idle_chain: ResolvedIdleChain,
+        parent_state: TopEndParentState<'_>,
     ) -> NodeAction<TopEndMessage> {
         match message {
             TopEndMessage::Display(message) => self
@@ -169,7 +180,7 @@ impl PanelNode for TopEndZone {
                 .map(TopEndMessage::Display),
             TopEndMessage::Media(message) => self
                 .media
-                .update(message, config, clock, ())
+                .update(message, config, clock, parent_state.desktop_entries)
                 .map(TopEndMessage::Media),
             TopEndMessage::Gaming(message) => self
                 .gaming
@@ -181,7 +192,7 @@ impl PanelNode for TopEndZone {
                 .map(TopEndMessage::Home),
             TopEndMessage::SessionPower(message) => self
                 .session_power
-                .update(message, config, clock, idle_chain)
+                .update(message, config, clock, parent_state.idle_chain)
                 .map(TopEndMessage::SessionPower),
             TopEndMessage::Handle(hover) => NodeAction::Shell(ShellRequest::HoverCard(hover)),
             TopEndMessage::Shared(shared) => NodeAction::Batch(vec![
@@ -194,7 +205,12 @@ impl PanelNode for TopEndZone {
                     )
                     .map(TopEndMessage::Display),
                 self.media
-                    .update(MediaMenuMessage::Shared(shared.clone()), config, clock, ())
+                    .update(
+                        MediaMenuMessage::Shared(shared.clone()),
+                        config,
+                        clock,
+                        parent_state.desktop_entries,
+                    )
                     .map(TopEndMessage::Media),
                 self.gaming
                     .update(GamingMenuMessage::Shared(shared.clone()), config, clock, ())
@@ -207,7 +223,7 @@ impl PanelNode for TopEndZone {
                         SessionPowerMenuMessage::Shared(shared),
                         config,
                         clock,
-                        idle_chain,
+                        parent_state.idle_chain,
                     )
                     .map(TopEndMessage::SessionPower),
             ]),
@@ -217,14 +233,14 @@ impl PanelNode for TopEndZone {
     fn subscription(
         &self,
         config: &Config,
-        _parent_state: Self::ParentState<'_>,
+        parent_state: Self::ParentState<'_>,
     ) -> Subscription<TopEndMessage> {
         Subscription::batch([
             self.display
                 .subscription(config, ())
                 .map(TopEndMessage::Display),
             self.media
-                .subscription(config, ())
+                .subscription(config, parent_state.desktop_entries)
                 .map(TopEndMessage::Media),
             self.gaming
                 .subscription(config, ())

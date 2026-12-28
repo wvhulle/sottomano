@@ -20,7 +20,6 @@ pub enum SessionCoverArt {
 }
 
 pub struct PlayerReadings {
-    pub media: LatestSourceValue<MediaSource>,
     pub lyrics: TrackLyricsLookup,
     pub cover_art: SessionCoverArt,
     pub seek_bar: SeekBar,
@@ -29,6 +28,7 @@ pub struct PlayerReadings {
 
 #[derive(Clone, Copy)]
 pub struct PlayerInput<'parent> {
+    pub media: &'parent LatestSourceValue<MediaSource>,
     pub readings: &'parent PlayerReadings,
     pub desktop_entries: &'parent DesktopEntries,
 }

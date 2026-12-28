@@ -1,5 +1,5 @@
 use iced::Subscription;
-use sottomano_panel_nodes::group_indicators::node_tree::Liveness;
+use sottomano_panel_nodes::group_indicators::node_tree::{Liveness, panel_node::PanelNode};
 use sottomano_surfaces::{
     background_runtime::background_work::source_subscription,
     indicator_keys::voice_dictation_indicators::VoiceDictationIndicatorKey,
@@ -20,7 +20,7 @@ impl VoiceDictationGroup {
             VoiceDictationIndicatorKey::RuntimeConfiguration,
             VoiceDictationIndicatorKey::InferenceHardware,
         ];
-        match self.indicators.liveness_among(engine_readers, &self.state) {
+        match self.liveness_among(engine_readers, &self.state) {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Shown => self
                 .readings
@@ -33,10 +33,7 @@ impl VoiceDictationGroup {
     }
 
     fn model_card_feed(&self) -> Subscription<VoiceDictationMessage> {
-        match self
-            .indicators
-            .liveness(VoiceDictationIndicatorKey::SpeechModel, &self.state)
-        {
+        match self.liveness_among([VoiceDictationIndicatorKey::SpeechModel], &self.state) {
             Liveness::Open => match self.readings.model_repository() {
                 Some(repository) => source_subscription(HuggingFaceModelCardSource { repository })
                     .map(VoiceDictationMessage::ModelCard),
@@ -47,10 +44,7 @@ impl VoiceDictationGroup {
     }
 
     fn runtime_feed(&self) -> Subscription<VoiceDictationMessage> {
-        match self
-            .indicators
-            .liveness(VoiceDictationIndicatorKey::SpeechRuntime, &self.state)
-        {
+        match self.liveness_among([VoiceDictationIndicatorKey::SpeechRuntime], &self.state) {
             Liveness::Closed => Subscription::none(),
             Liveness::Open | Liveness::Shown => self
                 .readings
@@ -60,7 +54,7 @@ impl VoiceDictationGroup {
         }
     }
 
-    pub fn subscription(&self, config: &Config) -> Subscription<VoiceDictationMessage> {
+    pub(super) fn dictation_feeds(&self, config: &Config) -> Subscription<VoiceDictationMessage> {
         Subscription::batch([
             self.readings
                 .session_bus
@@ -71,8 +65,7 @@ impl VoiceDictationGroup {
             self.engine_feed(),
             self.model_card_feed(),
             self.runtime_feed(),
-            self.indicators
-                .subscription(&self.readings, &self.state, config),
+            self.indicator_subscriptions(&self.readings, &self.state, config),
         ])
     }
 }

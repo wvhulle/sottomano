@@ -1,3 +1,10 @@
+use std::collections::BTreeMap;
+
+use iced::Subscription;
+use sottomano_panel_nodes::group_indicators::node_tree::{GroupNode, KeyedGroupMessage};
+use sottomano_surfaces::menu_handles::menu_group_keys::MediaGroupKey;
+
+use crate::media_menu::{MediaInput, MediaMenu, menu_routing::MediaMenuMessage};
 mod dictation_phase;
 mod inference_hardware;
 mod interface_mismatch;
@@ -14,17 +21,12 @@ use std::{
     ops::Index,
 };
 
-use corredo::{
-    popovers::{MenuItem, MenuRowLayout},
-    theming::text_color,
-};
-use iced::Element;
+use corredo::theming::text_color;
 use notulist_dictation_proxy::Dictation6Proxy;
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{
-        BusLink, CardOffer, ChildEvent, ChildNodes, DrawPlacement, GroupHeadline, GroupState,
-        IndicatorNode, KeyedChildEvent, NodeAction, NodeGestures, NodeStateMessage,
-        panel_node::PanelNode,
+        BusLink, CardOffer, ChildEvent, DrawPlacement, GroupHeadline, GroupState, IndicatorNode,
+        KeyedChildEvent, NodeAction, NodeGestures, NodeStateMessage, panel_node::PanelNode,
     },
     unit_switch::UnitSwitchMessage,
 };
@@ -37,7 +39,7 @@ use sottomano_surfaces::{
         icon_glyph::IconGlyph,
         phosphor::{Phosphor, Weight},
     },
-    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey, NodeName},
+    indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
     indicator_keys::voice_dictation_indicators::VoiceDictationIndicatorKey,
 };
 use sottomano_system_readings::{
@@ -66,7 +68,8 @@ use self::{
 
 pub struct VoiceDictationGroup {
     pub readings: VoiceDictationReadings,
-    pub indicators: ChildNodes<VoiceDictationGroup>,
+    pub indicators:
+        BTreeMap<VoiceDictationIndicatorKey, Box<dyn IndicatorNode<VoiceDictationGroup>>>,
     pub state: GroupState,
 }
 
@@ -111,7 +114,7 @@ impl Index<VoiceDictationIndicatorKey> for VoiceDictationGroup {
     type Output = dyn IndicatorNode<VoiceDictationGroup>;
 
     fn index(&self, key: VoiceDictationIndicatorKey) -> &Self::Output {
-        &self.indicators[key]
+        self.indicators[&key].as_ref()
     }
 }
 
@@ -123,7 +126,7 @@ impl PanelNode for VoiceDictationGroup {
     type Message = VoiceDictationMessage;
 
     fn child_keys(&self) -> impl Iterator<Item = VoiceDictationIndicatorKey> {
-        self.indicators.entries.keys().copied()
+        self.indicators.keys().copied()
     }
 }
 
@@ -140,103 +143,52 @@ impl Default for VoiceDictationGroup {
         ));
         Self {
             readings: VoiceDictationReadings::default(),
-            indicators: ChildNodes::default()
-                .quiet(
-                    &state,
-                    VoiceDictationIndicatorKey::DictationPhase,
-                    DictationPhaseSwitch::default(),
-                )
-                .quiet(
-                    &state,
-                    VoiceDictationIndicatorKey::InterfaceMismatch,
-                    InterfaceMismatch::default(),
-                )
-                .quiet(
-                    &state,
-                    VoiceDictationIndicatorKey::PipelineStage,
-                    PipelineStageNow::default(),
-                )
-                .quiet(
-                    &state,
-                    VoiceDictationIndicatorKey::SpeechRuntime,
-                    SpeechRuntime::default(),
-                )
-                .quiet(
-                    &state,
-                    VoiceDictationIndicatorKey::SpeechModel,
-                    SpeechModel::default(),
-                )
-                .quiet(
-                    &state,
-                    VoiceDictationIndicatorKey::RuntimeConfiguration,
-                    RuntimeConfiguration::default(),
-                )
-                .quiet(
-                    &state,
-                    VoiceDictationIndicatorKey::InferenceHardware,
-                    InferenceHardware::default(),
-                )
-                .quiet(
-                    &state,
-                    VoiceDictationIndicatorKey::OutputProblems,
-                    OutputProblems::default(),
-                ),
+            indicators: {
+                let indicators: [(
+                    VoiceDictationIndicatorKey,
+                    Box<dyn IndicatorNode<VoiceDictationGroup>>,
+                ); 8] = [
+                    (
+                        VoiceDictationIndicatorKey::DictationPhase,
+                        Box::new(DictationPhaseSwitch::default()),
+                    ),
+                    (
+                        VoiceDictationIndicatorKey::InterfaceMismatch,
+                        Box::new(InterfaceMismatch::default()),
+                    ),
+                    (
+                        VoiceDictationIndicatorKey::PipelineStage,
+                        Box::new(PipelineStageNow::default()),
+                    ),
+                    (
+                        VoiceDictationIndicatorKey::SpeechRuntime,
+                        Box::new(SpeechRuntime::default()),
+                    ),
+                    (
+                        VoiceDictationIndicatorKey::SpeechModel,
+                        Box::new(SpeechModel::default()),
+                    ),
+                    (
+                        VoiceDictationIndicatorKey::RuntimeConfiguration,
+                        Box::new(RuntimeConfiguration::default()),
+                    ),
+                    (
+                        VoiceDictationIndicatorKey::InferenceHardware,
+                        Box::new(InferenceHardware::default()),
+                    ),
+                    (
+                        VoiceDictationIndicatorKey::OutputProblems,
+                        Box::new(OutputProblems::default()),
+                    ),
+                ];
+                BTreeMap::from(indicators)
+            },
             state,
         }
     }
 }
 
 impl VoiceDictationGroup {
-    #[must_use]
-    pub fn rows_view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        layout: MenuRowLayout,
-    ) -> Vec<MenuItem<'node, VoiceDictationMessage>> {
-        self.indicators
-            .menu_rows(&self.readings, &self.state, config, clock, layout)
-    }
-
-    #[must_use]
-    pub fn view<'node>(
-        &'node self,
-        config: &'node Config,
-        clock: Clock,
-        placement: DrawPlacement,
-    ) -> Element<'node, VoiceDictationMessage> {
-        self.indicators.group_view(
-            GroupHeadline {
-                title: self.to_string(),
-                icon: IconGlyph::from(Phosphor::ChatTeardropText(Weight::Regular))
-                    .view(config.theme.font.icon_size_px, text_color),
-                value: self.indicators.value(
-                    VoiceDictationIndicatorKey::DictationPhase,
-                    &self.readings,
-                    config,
-                    clock,
-                ),
-                gestures: NodeGestures::default(),
-            },
-            &self.readings,
-            &self.state,
-            config,
-            clock,
-            placement,
-        )
-    }
-
-    #[must_use]
-    pub fn card(&self, row: &NodeName, config: &Config, clock: Clock) -> CardOffer {
-        let headline = NodeName::fixed(NotulistDictationSource::NAME);
-        self.indicators.named_card(
-            self.state.headline_row(row, &headline),
-            &self.readings,
-            config,
-            clock,
-        )
-    }
-
     fn toggled_recording(&self) -> NodeAction<VoiceDictationMessage> {
         let BusLink::Connected(session_bus) = &self.readings.session_bus else {
             return NodeAction::None;
@@ -247,18 +199,66 @@ impl VoiceDictationGroup {
         })
         .into()
     }
+}
 
-    pub fn update(
+impl GroupNode for VoiceDictationGroup {
+    type Parent = MediaMenu;
+
+    fn group_state(&self) -> &GroupState {
+        &self.state
+    }
+
+    fn child_input<'node>(&'node self, _input: MediaInput<'node>) -> &'node VoiceDictationReadings {
+        &self.readings
+    }
+
+    fn headline<'node>(
+        &'node self,
+        _input: MediaInput<'node>,
+        config: &'node Config,
+        clock: Clock,
+        _placement: DrawPlacement,
+    ) -> GroupHeadline<'node, Self::Message> {
+        GroupHeadline {
+            title: self.to_string(),
+            icon: IconGlyph::from(Phosphor::ChatTeardropText(Weight::Regular))
+                .view(config.theme.font.icon_size_px, text_color),
+            value: self[VoiceDictationIndicatorKey::DictationPhase].headline_value(
+                VoiceDictationIndicatorKey::DictationPhase,
+                &self.readings,
+                config,
+                clock,
+            ),
+            gestures: NodeGestures::default(),
+        }
+    }
+
+    fn headline_card<'node>(
+        &'node self,
+        input: MediaInput<'node>,
+        config: &'node Config,
+        clock: Clock,
+    ) -> CardOffer {
+        self[VoiceDictationIndicatorKey::DictationPhase].hover_card(
+            self.child_input(input),
+            config,
+            clock,
+        )
+    }
+
+    fn update(
         &mut self,
         message: VoiceDictationMessage,
+        _input: MediaInput<'_>,
         config: &Config,
         clock: Clock,
     ) -> NodeAction<VoiceDictationMessage> {
         match message {
             VoiceDictationMessage::Dictation(delivery) => {
                 self.readings.dictation.receive(delivery, clock);
-                self.indicators.reading_changed(
-                    VoiceDictationIndicatorKey::DictationPhase,
+                Self::readings_changed(
+                    &mut self.indicators,
+                    |changed_key| *changed_key == VoiceDictationIndicatorKey::DictationPhase,
                     &self.readings,
                     &self.state,
                     config,
@@ -271,8 +271,9 @@ impl VoiceDictationGroup {
                     Some(_) => self.readings.model_card.inputs_found(),
                     None => self.readings.model_card.inputs_missing(),
                 }
-                self.indicators.reading_changed(
-                    VoiceDictationIndicatorKey::SpeechModel,
+                Self::readings_changed(
+                    &mut self.indicators,
+                    |changed_key| *changed_key == VoiceDictationIndicatorKey::SpeechModel,
                     &self.readings,
                     &self.state,
                     config,
@@ -299,16 +300,45 @@ impl VoiceDictationGroup {
                     .press()
                     .map(VoiceDictationMessage::SpeechRuntime)
                     .into(),
-                event => {
-                    self.indicators
-                        .update(key, event, &self.readings, &self.state, config, clock)
-                }
+                event => Self::update_indicator(
+                    &mut self.indicators,
+                    KeyedChildEvent { key, event },
+                    &self.readings,
+                    &self.state,
+                    config,
+                    clock,
+                ),
             },
             VoiceDictationMessage::State(message) => {
                 self.readings.session_bus.adopt(&message);
                 self.readings.speech_runtime.adopt_buses(&message);
-                self.indicators.state_changed(message, &mut self.state)
+                Self::group_state_changed(&mut self.indicators, message, &mut self.state)
             }
+        }
+    }
+
+    fn subscription(
+        &self,
+        _input: MediaInput<'_>,
+        config: &Config,
+    ) -> Subscription<VoiceDictationMessage> {
+        self.dictation_feeds(config)
+    }
+}
+
+impl From<KeyedGroupMessage<MediaGroupKey, VoiceDictationMessage>> for MediaMenuMessage {
+    fn from(keyed: KeyedGroupMessage<MediaGroupKey, VoiceDictationMessage>) -> Self {
+        MediaMenuMessage::VoiceDictation(keyed.message)
+    }
+}
+
+impl TryFrom<MediaMenuMessage> for VoiceDictationMessage {
+    type Error = MediaMenuMessage;
+
+    fn try_from(message: MediaMenuMessage) -> Result<Self, MediaMenuMessage> {
+        match message {
+            MediaMenuMessage::VoiceDictation(message) => Ok(message),
+            other => Err(other),
         }
     }
 }

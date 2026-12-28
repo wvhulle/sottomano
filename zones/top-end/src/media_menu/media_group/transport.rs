@@ -236,7 +236,7 @@ impl From<TransportKind> for TransportControl {
 
 impl TransportControl {
     fn offered_press(&self, input: PlayerInput<'_>) -> PressOffer<TransportPress> {
-        match input.readings.media.get() {
+        match input.media.get() {
             Some(media) => self.kind.offered_press(media),
             None => PressOffer::Unoffered,
         }

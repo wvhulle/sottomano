@@ -190,7 +190,7 @@ impl IndicatorNode<PlayerGroup> for SeekPosition {
     }
 
     fn presence(&self, input: PlayerInput<'_>, _clock: Clock) -> Presence {
-        match seek_offer(&input.readings.media) {
+        match seek_offer(input.media) {
             CommandOffer::Offered => Presence::Listed,
             CommandOffer::NotOffered => Presence::Unlisted,
         }
@@ -210,12 +210,11 @@ impl IndicatorNode<PlayerGroup> for SeekPosition {
         config: &'node Config,
         clock: Clock,
     ) -> ControlledValue<'node, PlayerIndicatorMessage> {
-        ControlledValue::Uncontrolled(NodeValue::from(&input.readings.media).view(
-            config,
-            |media| match input.readings.seek_bar.view(config, media, clock.instant) {
+        ControlledValue::Uncontrolled(NodeValue::from(input.media).view(config, |media| {
+            match input.readings.seek_bar.view(config, media, clock.instant) {
                 Some(bar) => bar.map(PlayerIndicatorMessage::Seek),
                 None => Space::new().into(),
-            },
-        ))
+            }
+        }))
     }
 }

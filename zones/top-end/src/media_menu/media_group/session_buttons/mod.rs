@@ -77,14 +77,14 @@ impl Default for StopButton {
 }
 
 fn stop_offer(input: PlayerInput<'_>) -> CommandOffer {
-    match input.readings.media.get() {
+    match input.media.get() {
         Some(media) if media.status != Status::Stopped => media.capabilities.stop,
         Some(_) | None => CommandOffer::NotOffered,
     }
 }
 
 fn quit_offer(input: PlayerInput<'_>) -> CommandOffer {
-    match input.readings.media.get() {
+    match input.media.get() {
         Some(media) => media.capabilities.quit,
         None => CommandOffer::NotOffered,
     }

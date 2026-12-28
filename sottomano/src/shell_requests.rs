@@ -37,10 +37,12 @@ use crate::{desktop_shell::DesktopShell, shell_message::Message};
 impl<Backend: CompositorBackend> DesktopShell<Backend> {
     #[tracing::instrument(level = "trace", skip_all)]
     pub(crate) fn update_panel_menus(&mut self, message: PanelMenusMessage) -> Task<Message> {
-        let action = self
-            .panel_contents
-            .panel_menus
-            .update(message, &self.config, self.clock);
+        let action = self.panel_contents.panel_menus.update(
+            message,
+            &self.desktop_entries,
+            &self.config,
+            self.clock,
+        );
         self.apply_node_action(action)
     }
 
@@ -64,6 +66,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
     pub(crate) fn adopt_stored_theme(&mut self, stored_theme: StoredTheme) -> Task<Message> {
         let adoption = self.panel_contents.panel_menus.adopt_stored_theme(
             stored_theme,
+            &self.desktop_entries,
             &self.config,
             self.clock,
         );
@@ -71,10 +74,11 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
     }
 
     pub(crate) fn adopt_theme_look(&mut self) -> Task<Message> {
-        let adoption = self
-            .panel_contents
-            .panel_menus
-            .adopt_theme_look(&self.config, self.clock);
+        let adoption = self.panel_contents.panel_menus.adopt_theme_look(
+            &self.desktop_entries,
+            &self.config,
+            self.clock,
+        );
         self.apply_theme_adoption(adoption)
     }
 

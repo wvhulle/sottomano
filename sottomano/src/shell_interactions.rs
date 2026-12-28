@@ -30,10 +30,12 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
         match interaction {
             ShellInteraction::Group(group_interaction) => self.interact_group(group_interaction),
             ShellInteraction::PanelMenusOnSurface { origin, message } => {
-                let action =
-                    self.panel_contents
-                        .panel_menus
-                        .update(message, &self.config, self.clock);
+                let action = self.panel_contents.panel_menus.update(
+                    message,
+                    &self.desktop_entries,
+                    &self.config,
+                    self.clock,
+                );
                 self.apply_node_action(origin.anchored_action(action))
             }
             ShellInteraction::Popup(popup_message) => self.update_popup(popup_message),

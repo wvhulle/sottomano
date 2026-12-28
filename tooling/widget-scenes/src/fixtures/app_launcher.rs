@@ -356,6 +356,7 @@ pub fn group(config: &Config, clock: Clock) -> ShowcasedGroup {
             NodeTarget::Row(pinned_launcher),
             NodeStateChange::TogglePin,
         )),
+        &menus.desktop_entries,
         config,
         clock,
     );
