@@ -153,9 +153,9 @@ the UI regression tests and the windowed tester all run on it.
 into the untracked root `recordings/`.
 
 ```bash
-cargo run --bin record -- list
-cargo run --bin record -- render <demo-name>
-cargo run --bin record -- render --jobs 2
+cargo run -p sottomano-tour-recordings --bin record -- list
+cargo run -p sottomano-tour-recordings --bin record -- render <demo-name>
+cargo run -p sottomano-tour-recordings --bin record -- render --jobs 2
 ```
 
 `nix build .#recording-<demo-name>` renders one demo and
