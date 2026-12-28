@@ -11,7 +11,7 @@ use sottomano_panel_menus::{
     group_events::GroupEvent, indicator_group_interaction::IndicatorGroupInteraction,
 };
 use sottomano_panel_nodes::{
-    group_indicators::node_tree::{CardOffer, MenuFocus},
+    group_indicators::node_tree::{CardOffer, MenuFocus, NodeTarget},
     group_menus::{
         cascading_layout::popup_growth::growth_away_from,
         group_menu_state::{GroupMenuMessage, GroupMenuTopic},
@@ -150,9 +150,12 @@ impl ShowcaseState {
         let ShowcasedGroup::Menus(menus) = &self.group else {
             return BesideRow::Nothing;
         };
-        let CardOffer::Card(hover_card) =
-            menus.card(&key, &self.config, &self.group_menus, self.clock)
-        else {
+        let CardOffer::Card(hover_card) = menus.card(
+            &NodeTarget::Row(key.clone()),
+            &self.config,
+            &self.group_menus,
+            self.clock,
+        ) else {
             return BesideRow::Nothing;
         };
         BesideRow::Card(

@@ -13,7 +13,7 @@ use sottomano_panel_menus::{
     panel_menus::menu_routing::PanelMenusMessage,
 };
 use sottomano_panel_nodes::{
-    group_indicators::node_tree::{CardOffer, MenuFocus},
+    group_indicators::node_tree::{CardOffer, MenuFocus, NodeTarget},
     group_menus::{
         cascading_layout::popup_growth::growth_away_from,
         group_menu_state::{GroupMenuMessage, GroupMenuTopic, MenuTopicPresence},
@@ -211,7 +211,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
         let MenuFocus::Row(key) = self.panel_contents.group_menus.focus() else {
             return BesideRow::Nothing;
         };
-        let CardOffer::Card(row_card) = self.row_card(&key) else {
+        let CardOffer::Card(row_card) = self.node_card(&NodeTarget::Row(key.clone())) else {
             return BesideRow::Nothing;
         };
         let hover_card = HoverCard {

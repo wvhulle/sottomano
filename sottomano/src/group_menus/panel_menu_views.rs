@@ -5,7 +5,7 @@ use sottomano_panel_menus::{
     panel_menus::ShellReadings,
 };
 use sottomano_panel_nodes::{
-    group_indicators::node_tree::{CardOffer, CascadeGroup},
+    group_indicators::node_tree::{CardOffer, CascadeGroup, NodeTarget},
     group_menus::{
         group_menu_settings::GroupMenuSettingsPanel,
         group_menu_state::{GroupMenuTopic, family_topic},
@@ -13,8 +13,7 @@ use sottomano_panel_nodes::{
     },
 };
 use sottomano_surfaces::{
-    hover_cards::{IndicatorKey, menu_key_hints::HintLetters},
-    menu_handles::node_key::NodeKey,
+    hover_cards::menu_key_hints::HintLetters, menu_handles::node_key::NodeKey,
 };
 use sottomano_top_center_zone::agenda_menu::notification_group::pending_notifications::NotificationStatus;
 
@@ -114,12 +113,15 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             .collect()
     }
 
-    pub(crate) fn row_card(&self, key: &IndicatorKey) -> CardOffer {
+    pub(crate) fn node_card(&self, card_target: &NodeTarget) -> CardOffer {
         let contents = &self.panel_contents;
-        match contents.group_menus.card(key, &self.config, self.clock) {
+        match contents
+            .group_menus
+            .card(card_target, &self.config, self.clock)
+        {
             CardOffer::NoCard => contents.panel_menus.card(
-                family_topic(key.group.family).into(),
-                key,
+                family_topic(card_target.group_key().family).into(),
+                card_target,
                 self.shell_readings(),
                 &self.config,
                 self.clock,

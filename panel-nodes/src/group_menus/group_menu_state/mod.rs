@@ -21,7 +21,7 @@ use crate::{
     group_indicators::{
         group_expansion_state::{GroupExpansions, IndicatorGroupExpansionMessage},
         node_tree::{
-            CardOffer, ChildEvent, KeyedChildEvent, MenuFocus, NodeAction, NodeOpening,
+            CardOffer, ChildEvent, KeyedChildEvent, MenuFocus, NodeAction, NodeOpening, NodeTarget,
             panel_node::PanelNode,
         },
     },
@@ -255,7 +255,10 @@ impl NodeStates {
     }
 
     #[must_use]
-    pub fn card(&self, key: &IndicatorKey, config: &Config, clock: Clock) -> CardOffer {
+    pub fn card(&self, card_target: &NodeTarget, config: &Config, clock: Clock) -> CardOffer {
+        let NodeTarget::Row(key) = card_target else {
+            return CardOffer::NoCard;
+        };
         match key.group.family {
             IndicatorGroupFamily::Menus => self.appearance_group.indicator_card(
                 key,

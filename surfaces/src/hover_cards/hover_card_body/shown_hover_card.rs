@@ -7,7 +7,7 @@ use sottomano_toml_config::severity::Severity;
 use super::Section;
 use crate::{
     hover_cards::{HoverTarget, IndicatorKey, MouseGesture, PinnedBreadcrumb, PressAction},
-    indicator_group_key::NodeName,
+    indicator_group_key::{IndicatorGroupKey, NodeName},
     menu_handles::menu_pins::GroupMenuPin,
 };
 
@@ -53,14 +53,14 @@ impl HoverCard {
     pub fn shown_for(
         self,
         target: &HoverTarget,
-        card_key: &IndicatorKey,
+        group_key: &IndicatorGroupKey,
         alerts: Vec<AlertLine>,
     ) -> ShownHoverCard {
         let HoverTarget::PinnedOnPanel(panel_pin) = target else {
             return ShownHoverCard::Floating(Self { alerts, ..self });
         };
         let breadcrumb = PinnedBreadcrumb {
-            group_title: NodeName::fixed(card_key.group.family.title()),
+            group_title: NodeName::fixed(group_key.family.title()),
             pin: panel_pin.clone(),
         };
         let expands_group = matches!(panel_pin.entry, GroupMenuPin::Group(_))

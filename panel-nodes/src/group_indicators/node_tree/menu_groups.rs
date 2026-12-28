@@ -6,14 +6,12 @@ use std::{
 
 use corredo::popovers::MenuRowLayout;
 use iced::{Element, Subscription};
-use sottomano_surfaces::{
-    background_runtime::clock::Clock, hover_cards::IndicatorKey, menu_handles::node_key::NodeKey,
-};
+use sottomano_surfaces::{background_runtime::clock::Clock, menu_handles::node_key::NodeKey};
 use sottomano_toml_config::Config;
 
 use super::{
     CardOffer, CascadeGroup, DrawPlacement, GroupNode, KeyedGroupMessage, Liveness, NodeAction,
-    NodeStateMessage, Presence, RestoredStates, panel_node::PanelNode,
+    NodeStateMessage, NodeTarget, Presence, RestoredStates, panel_node::PanelNode,
 };
 
 pub trait MenuGroup<Menu: PanelNode>: Display {
@@ -40,7 +38,7 @@ pub trait MenuGroup<Menu: PanelNode>: Display {
 
     fn card<'node>(
         &'node self,
-        indicator_key: &IndicatorKey,
+        card_target: &NodeTarget,
         input: Menu::ChildInput<'node>,
         config: &'node Config,
         clock: Clock,
@@ -153,18 +151,20 @@ where
 
     fn card<'node>(
         &'node self,
-        indicator_key: &IndicatorKey,
+        card_target: &NodeTarget,
         input: Menu::ChildInput<'node>,
         config: &'node Config,
         clock: Clock,
     ) -> CardOffer {
         let group_key = &self.group_state().key;
-        if indicator_key.group != *group_key {
-            CardOffer::NoCard
-        } else if indicator_key.name == group_key.family.title() {
-            self.headline_card(input, config, clock)
-        } else {
-            self.indicator_card(indicator_key, self.child_input(input), config, clock)
+        match card_target {
+            NodeTarget::Group(target_key) if target_key == group_key => {
+                self.headline_card(input, config, clock)
+            }
+            NodeTarget::Row(indicator_key) if indicator_key.group == *group_key => {
+                self.indicator_card(indicator_key, self.child_input(input), config, clock)
+            }
+            NodeTarget::Group(_) | NodeTarget::Row(_) => CardOffer::NoCard,
         }
     }
 

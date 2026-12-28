@@ -1,5 +1,7 @@
 use sottomano_compositor_model::{compositor_backend::CompositorBackend, compositor_ids::WindowId};
-use sottomano_panel_nodes::group_indicators::node_tree::{CardOffer, hovered_card_key};
+use sottomano_panel_nodes::group_indicators::node_tree::{
+    CardOffer, NodeTarget, hovered_card_target,
+};
 use sottomano_surfaces::{
     hover_cards::{
         HoverTarget, PressAction,
@@ -19,19 +21,24 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                 self.topic_menu(topic).handle_card(),
             ));
         }
-        let card_key = hovered_card_key(target)?;
-        let row_card = if let CardOffer::Card(row_card) = self.row_card(&card_key) {
+        let card_target = hovered_card_target(target)?;
+        let row_card = if let CardOffer::Card(row_card) = self.node_card(&card_target) {
             row_card
         } else {
-            let Some(NodeKey::Group(_)) = target.node_key() else {
+            let NodeTarget::Group(_) = &card_target else {
                 return None;
             };
             HoverCard::new(Vec::new(), Vec::new(), Vec::new())
         };
         Some(row_card.shown_for(
             target,
-            &card_key,
-            self.panel_alerts.row_lines.row_lines(&card_key),
+            card_target.group_key(),
+            match &card_target {
+                NodeTarget::Row(indicator_key) => {
+                    self.panel_alerts.row_lines.row_lines(indicator_key)
+                }
+                NodeTarget::Group(_) => Vec::new(),
+            },
         ))
     }
 

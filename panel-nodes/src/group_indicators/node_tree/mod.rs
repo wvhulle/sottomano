@@ -5,7 +5,7 @@ pub mod cascade_entries;
 pub mod child_node_views;
 pub mod child_state;
 pub mod group_node;
-pub mod hovered_card_key;
+pub mod hovered_card_target;
 pub mod indicator_node;
 pub mod menu_groups;
 pub mod menu_node;
@@ -29,7 +29,7 @@ pub use self::{
     child_node_views::{GroupHeadline, HeadlineValue},
     child_state::ChildState,
     group_node::{GroupNode, KeyedGroupMessage},
-    hovered_card_key::hovered_card_key,
+    hovered_card_target::hovered_card_target,
     indicator_node::{
         CardOffer, ChildEvent, IndicatorNode, KeyedChildEvent, replace_indicators,
         toasting_indicator,

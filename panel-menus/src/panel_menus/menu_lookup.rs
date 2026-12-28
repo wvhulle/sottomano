@@ -1,12 +1,11 @@
 use corredo::popovers::MenuRowLayout;
 use iced::{Element, widget::Row};
 use sottomano_panel_nodes::{
-    group_indicators::node_tree::{CardOffer, CascadeGroup},
+    group_indicators::node_tree::{CardOffer, CascadeGroup, NodeTarget},
     group_menus::group_menu_view::MenuHandleLook,
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    hover_cards::IndicatorKey,
     menu_handles::{node_key::NodeKey, zone_menu_keys::PanelMenuKey},
 };
 use sottomano_toml_config::Config;
@@ -143,32 +142,32 @@ impl PanelMenus {
     pub fn card<'menus>(
         &'menus self,
         menu_key: PanelMenuKey,
-        indicator_key: &IndicatorKey,
+        card_target: &NodeTarget,
         shell_readings: ShellReadings<'menus>,
         config: &'menus Config,
         clock: Clock,
     ) -> CardOffer {
         match menu_key {
             PanelMenuKey::TopStart(menu_key) => self.top_start[menu_key].card(
-                indicator_key,
+                card_target,
                 &self.top_end.gaming.readings.gamepad_state.controllers,
                 config,
                 clock,
             ),
             PanelMenuKey::TopCenter(menu_key) => self.top_center[menu_key].card(
-                indicator_key,
+                card_target,
                 shell_readings.agenda_state(&self.location, clock),
                 config,
                 clock,
             ),
             PanelMenuKey::TopEnd(menu_key) => self.top_end[menu_key].card(
-                indicator_key,
+                card_target,
                 shell_readings.top_end_state(&self.bottom_end),
                 config,
                 clock,
             ),
             PanelMenuKey::BottomStart(menu_key) => self.bottom_start[menu_key].card(
-                indicator_key,
+                card_target,
                 shell_readings.bottom_start_state(
                     &self.top_end,
                     self.bottom_start.settings.shell_settings.launcher,
@@ -177,7 +176,7 @@ impl PanelMenus {
                 clock,
             ),
             PanelMenuKey::BottomEnd(menu_key) => self.bottom_end[menu_key].card(
-                indicator_key,
+                card_target,
                 shell_readings.session_state(),
                 config,
                 clock,

@@ -1,12 +1,11 @@
 use corredo::popovers::MenuRowLayout;
 use iced::{Alignment, Element, Subscription, widget::Row};
-use sottomano_surfaces::{
-    background_runtime::clock::Clock, hover_cards::IndicatorKey, menu_handles::node_key::NodeKey,
-};
+use sottomano_surfaces::{background_runtime::clock::Clock, menu_handles::node_key::NodeKey};
 use sottomano_toml_config::Config;
 
 use super::{
-    CardOffer, CascadeGroup, DrawPlacement, MenuGroup, NodeAction, Presence, panel_node::PanelNode,
+    CardOffer, CascadeGroup, DrawPlacement, MenuGroup, NodeAction, NodeTarget, Presence,
+    panel_node::PanelNode,
 };
 use crate::group_menus::group_menu_view::MenuHandleLook;
 
@@ -84,7 +83,7 @@ pub trait ZoneMenu<Zone: PanelNode> {
 
     fn card<'node>(
         &'node self,
-        indicator_key: &IndicatorKey,
+        card_target: &NodeTarget,
         input: Zone::ChildInput<'node>,
         config: &'node Config,
         clock: Clock,
@@ -143,17 +142,12 @@ where
 
     fn card<'node>(
         &'node self,
-        indicator_key: &IndicatorKey,
+        card_target: &NodeTarget,
         input: Zone::ChildInput<'node>,
         config: &'node Config,
         clock: Clock,
     ) -> CardOffer {
-        self.group_card(
-            indicator_key,
-            self.child_input(input, config),
-            config,
-            clock,
-        )
+        self.group_card(card_target, self.child_input(input, config), config, clock)
     }
 
     fn subscription<'node>(

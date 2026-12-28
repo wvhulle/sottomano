@@ -98,6 +98,16 @@ pub enum NodeTarget {
     Group(IndicatorGroupKey),
 }
 
+impl NodeTarget {
+    #[must_use]
+    pub const fn group_key(&self) -> &IndicatorGroupKey {
+        match self {
+            NodeTarget::Row(indicator_key) => &indicator_key.group,
+            NodeTarget::Group(group_key) => group_key,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum MenuFocus {
     Closed,
@@ -780,19 +790,6 @@ impl GroupState {
             self.pin,
             GroupMenuPin::Group(self.key.clone()),
         )
-    }
-
-    #[must_use]
-    pub fn headline_row<'name>(
-        &self,
-        row: &'name NodeName,
-        headline: &'name NodeName,
-    ) -> &'name NodeName {
-        if row.to_string() == self.key.family.title() {
-            headline
-        } else {
-            row
-        }
     }
 
     #[must_use]

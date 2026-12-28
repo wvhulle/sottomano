@@ -30,7 +30,7 @@ use sottomano_panel_nodes::{
 use sottomano_shell_themes::theme_overrides::LayerOverrides;
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
-    hover_cards::{IndicatorKey, PopupMessage},
+    hover_cards::PopupMessage,
     icon_catalog::drawable_icon_catalog::IconCatalog,
     indicator_group_key::{IndicatorGroupFamily, IndicatorGroupKey},
     menu_handles::node_key::NodeKey,
@@ -328,15 +328,15 @@ impl ShowcasedMenus {
     #[must_use]
     pub fn card(
         &self,
-        key: &IndicatorKey,
+        card_target: &NodeTarget,
         config: &Config,
         group_menus: &NodeStates,
         clock: Clock,
     ) -> CardOffer {
-        match group_menus.card(key, config, clock) {
+        match group_menus.card(card_target, config, clock) {
             CardOffer::NoCard => self.menus.card(
-                family_topic(key.group.family).into(),
-                key,
+                family_topic(card_target.group_key().family).into(),
+                card_target,
                 self.shell_readings(group_menus.appearance_group.layer.overrides),
                 config,
                 clock,

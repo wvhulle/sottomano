@@ -1,4 +1,4 @@
-use sottomano_panel_nodes::group_indicators::node_tree::{CardOffer, hovered_card_key};
+use sottomano_panel_nodes::group_indicators::node_tree::{CardOffer, hovered_card_target};
 use sottomano_shell_themes::shell_appearance::ShellAppearance;
 mod showcased_menus;
 use iced::{Element, Task};
@@ -185,10 +185,10 @@ impl ShowcasedGroup {
     ) -> Option<ShownHoverCard> {
         match self {
             ShowcasedGroup::Menus(menus) => {
-                let card_key = hovered_card_key(target)?;
-                match menus.card(&card_key, config, group_menus, clock) {
+                let card_target = hovered_card_target(target)?;
+                match menus.card(&card_target, config, group_menus, clock) {
                     CardOffer::Card(row_card) => {
-                        Some(row_card.shown_for(target, &card_key, Vec::new()))
+                        Some(row_card.shown_for(target, card_target.group_key(), Vec::new()))
                     }
                     CardOffer::NoCard => None,
                 }

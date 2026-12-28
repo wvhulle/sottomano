@@ -16,7 +16,8 @@ use sottomano_toml_config::Config;
 
 use super::{
     CardOffer, CascadeGroup, ChildEvent, ChildState, DrawPlacement, GroupHeadline, GroupState,
-    KeyedChildEvent, Liveness, MenuGroup, NodeAction, NodeStateMessage, PinState, Presence,
+    KeyedChildEvent, Liveness, MenuGroup, NodeAction, NodeStateMessage, NodeTarget, PinState,
+    Presence,
 };
 use crate::group_indicators::node_tree::IndicatorNode;
 
@@ -361,7 +362,7 @@ pub trait PanelNode:
 
     fn group_card<'node>(
         &'node self,
-        indicator_key: &IndicatorKey,
+        card_target: &NodeTarget,
         input: Self::ChildInput<'node>,
         config: &'node Config,
         clock: Clock,
@@ -371,7 +372,7 @@ pub trait PanelNode:
         Self::Child: MenuGroup<Self>,
     {
         self.child_keys()
-            .map(|key| self[key].card(indicator_key, input, config, clock))
+            .map(|key| self[key].card(card_target, input, config, clock))
             .find(|offer| matches!(offer, CardOffer::Card(_)))
             .unwrap_or(CardOffer::NoCard)
     }
