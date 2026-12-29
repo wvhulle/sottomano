@@ -11,7 +11,7 @@ pub fn panel_element_pressed_by<'view, Message: Clone + 'view>(
         .fold(mouse_area(element), |area, gesture| {
             let message = gesture.handler.clone();
             match gesture.gesture {
-                MouseGesture::LeftClick => area.on_release(message),
+                MouseGesture::LeftClick => area.on_press(message),
                 MouseGesture::MiddleClick => area.on_middle_press(message),
                 MouseGesture::RightClick => area.on_right_press(message),
                 MouseGesture::Scroll => area,
