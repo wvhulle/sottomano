@@ -1,15 +1,14 @@
-use std::{collections::HashSet, time::Duration};
+use std::collections::HashSet;
 
-use futures::{Stream, StreamExt, TryStreamExt, stream, stream::FusedStream};
+use futures::{Stream, StreamExt, TryFutureExt, stream};
 use serde::{Deserialize, Serialize};
 use udev::Device;
-use zbus::{Type, proxy, proxy::CacheProperties};
+use zbus::{Type, fdo::ObjectManagerProxy, proxy, proxy::CacheProperties};
 
 use crate::{
-    PushPolledSource, ReadCadence, Source,
+    ReadCadence, Source,
     backing_service_availability::Availability,
-    blocking_background_work::PreparedOnce,
-    source_loops::{SamplingNeed, push_poll_cadence, push_poll_loop},
+    source_loops::ChangeTriggerStreams,
     system_protocol_clients::{
         dbus_desktop_buses::{BusReadError, SystemBus, name_owned},
         udev_device_attributes::DeviceAttributes,
@@ -18,6 +17,7 @@ use crate::{
 };
 
 const CLIGHTD_SERVICE: &str = "org.clightd.clightd";
+const BACKLIGHT_OBJECTS_PATH: &str = "/org/clightd/clightd/Backlight2";
 const BACKLIGHT_SUBSYSTEM: &str = "backlight";
 
 #[proxy(
@@ -58,8 +58,6 @@ pub struct Backlight {
     pub percent: i64,
 }
 
-const EXTERNAL_BACKLIGHT_RECHECK: Duration = Duration::from_secs(10);
-
 #[derive(Debug, Clone, Hash)]
 pub struct BacklightsSource {
     pub system_bus: SystemBus,
@@ -84,71 +82,47 @@ impl Source for BacklightsSource {
     fn read_values(
         self,
     ) -> impl Stream<Item = Result<Self::Value, Self::SourceError>> + Send + 'static {
-        push_poll_loop(self)
-    }
-
-    fn read_cadence(value: &Self::Value) -> ReadCadence {
-        push_poll_cadence::<Self>(value)
-    }
-}
-
-impl PushPolledSource for BacklightsSource {
-    type PollState = PreparedOnce<ClightdBacklightProxy<'static>>;
-
-    fn change_triggers(
-        &self,
-    ) -> impl FusedStream<Item = Result<(), Self::SourceError>> + Send + 'static + use<> {
-        let system_bus = &self.system_bus;
-        stream::once(watched_backlight_changes(system_bus.connection.clone()))
-            .try_flatten()
-            .map_err(BusReadError::from)
+        backlight_readings(self.system_bus)
+            .try_flatten_stream()
             .fuse()
     }
 
-    async fn poll(
-        &self,
-        backlight_proxy: &mut PreparedOnce<ClightdBacklightProxy<'static>>,
-    ) -> Result<Vec<Backlight>, Self::SourceError> {
-        let system_bus = &self.system_bus;
-        let proxy = match backlight_proxy {
-            PreparedOnce::Prepared(proxy) => proxy.clone(),
-            PreparedOnce::Unprepared => {
-                let proxy: ClightdBacklightProxy<'static> =
-                    proxy::Builder::new(&system_bus.connection)
-                        .cache_properties(CacheProperties::No)
-                        .build()
-                        .await?;
-                *backlight_proxy = PreparedOnce::Prepared(proxy.clone());
-                proxy
-            }
-        };
-        Ok(proxy.get_all("").await.map(backlights)?)
-    }
-
-    fn poll_period(_value: &Self::Value) -> Duration {
-        EXTERNAL_BACKLIGHT_RECHECK
-    }
-
-    fn sampling_need(value: &Self::Value) -> SamplingNeed {
-        if value
-            .iter()
-            .any(|backlight| backlight.kind == BacklightKind::External)
-        {
-            SamplingNeed::KeepSampling
-        } else {
-            SamplingNeed::Settled
-        }
+    fn read_cadence(_value: &Self::Value) -> ReadCadence {
+        ReadCadence::Pushed
     }
 }
 
-async fn watched_backlight_changes(
-    system: zbus::Connection,
-) -> zbus::Result<impl Stream<Item = zbus::Result<()>> + Send + 'static> {
-    let proxy: ClightdBacklightProxy<'static> = proxy::Builder::new(&system)
-        .cache_properties(CacheProperties::No)
-        .build()
-        .await?;
-    Ok(proxy.receive_changed().await?.map(|_| Ok(())))
+async fn backlight_readings(
+    system_bus: SystemBus,
+) -> Result<impl Stream<Item = Result<Vec<Backlight>, BusReadError>> + Send, BusReadError> {
+    let proxy = system_backlight_proxy(&system_bus).await?;
+    let level_changes = proxy
+        .receive_changed()
+        .await?
+        .map(|_| Ok::<(), BusReadError>(()));
+    let backlight_objects = ObjectManagerProxy::new(
+        &system_bus.connection,
+        CLIGHTD_SERVICE,
+        BACKLIGHT_OBJECTS_PATH,
+    )
+    .await?;
+    let added_monitors = backlight_objects
+        .receive_interfaces_added()
+        .await?
+        .map(|_| Ok(()));
+    let removed_monitors = backlight_objects
+        .receive_interfaces_removed()
+        .await?
+        .map(|_| Ok(()));
+    Ok(stream::select_all([
+        level_changes.boxed(),
+        added_monitors.boxed(),
+        removed_monitors.boxed(),
+    ])
+    .triggered_rereads(move || {
+        let proxy = proxy.clone();
+        async move { Ok(proxy.get_all("").await.map(backlights)?) }
+    }))
 }
 
 pub async fn system_backlight_proxy(
