@@ -49,7 +49,15 @@
           ../Cargo.lock
           ../.cargo
         ]
-        ++ workspaceMemberDirectories
+        ++ map (
+          memberDirectory:
+          lib.fileset.difference memberDirectory (
+            lib.fileset.unions [
+              ../app-integration/src/browser/firefox/firefox-extension
+              ../app-integration/src/browser/firefox/hide-tab-bar.css
+            ]
+          )
+        ) workspaceMemberDirectories
       );
 
       src = lib.fileset.toSource {

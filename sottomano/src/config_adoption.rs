@@ -40,6 +40,11 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
         } else {
             self.restart_window_pairing()
         };
+        let placement_published = if previous.browser_windows == self.config.browser_windows {
+            Task::none()
+        } else {
+            self.publish_new_tab_placement()
+        };
         let reheat_action =
             self.panel_contents
                 .reheat_switch_heat(&self.config, &self.compositor, self.clock);
@@ -52,6 +57,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             self.adopt_panel_geometry(&previous),
             reheated,
             pairing_restarted,
+            placement_published,
         ])
     }
 

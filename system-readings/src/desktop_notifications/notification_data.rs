@@ -198,6 +198,7 @@ pub enum ServedBusEvent {
     QuietStatusPublisherReady(QuietStatusPublisher),
     Appearance(AppearanceRequest),
     AppearanceStatusPublisherReady(AppearanceStatusPublisher),
+    BrowserPageReportsServed,
     PeerLeft(String),
 }
 

@@ -22,7 +22,7 @@
                 --replace-fail "sottomanoctl shell" "$out/bin/sottomanoctl shell"
             done
             mkdir -p $out/lib/mozilla/native-messaging-hosts
-            substitute ${../../ctl/native-messaging}/work.sottomano.browser_pages.json \
+            substitute ${../../app-integration/src/browser/firefox/firefox-extension/work.sottomano.browser_pages.json} \
               $out/lib/mozilla/native-messaging-hosts/work.sottomano.browser_pages.json \
               --replace-fail '"sottomano-browser-host"' "\"$out/bin/sottomano-browser-host\""
           '';
@@ -37,50 +37,51 @@
 
       workspaceVersion = (lib.importTOML ../../Cargo.toml).workspace.package.version;
 
-      browser-extension-source =
+      firefox-extension-source =
         pkgs.runCommand "sottomano-browser-pages-source" { nativeBuildInputs = [ pkgs.jq ]; }
           ''
-            cp --recursive ${../../browser-extension} $out
-            chmod --recursive u+w $out
+            mkdir $out
+            cp --recursive ${../../app-integration/src/browser/firefox/firefox-extension/icons} $out/icons
+            cp ${../../app-integration/src/browser/firefox/firefox-extension/background.js} $out/background.js
             jq --arg version ${workspaceVersion} '.version = $version' \
-              ${../../browser-extension}/manifest.json > $out/manifest.json
+              ${../../app-integration/src/browser/firefox/firefox-extension/manifest.json} > $out/manifest.json
           '';
 
       firefoxWithBrowserHost = pkgs.firefox.override { nativeMessagingHosts = [ sottomanoctl ]; };
 
-      browser-extension-firefox =
-        pkgs.runCommand "sottomano-browser-extension-firefox"
+      firefox-extension-run =
+        pkgs.runCommand "sottomano-firefox-extension-run"
           {
             nativeBuildInputs = [ pkgs.makeWrapper ];
-            meta.mainProgram = "sottomano-browser-extension-firefox";
+            meta.mainProgram = "sottomano-firefox-extension-run";
           }
           ''
-            makeWrapper ${lib.getExe pkgs.web-ext} $out/bin/sottomano-browser-extension-firefox \
+            makeWrapper ${lib.getExe pkgs.web-ext} $out/bin/sottomano-firefox-extension-run \
               --add-flags "run --no-config-discovery" \
-              --add-flags "--source-dir ${browser-extension-source}" \
+              --add-flags "--source-dir ${firefox-extension-source}" \
               --add-flags "--firefox ${lib.getExe firefoxWithBrowserHost}"
           '';
     in
     {
       packages = {
         inherit sottomanoctl;
-        inherit browser-extension-source;
-        inherit browser-extension-firefox;
-        browser-extension =
+        inherit firefox-extension-source;
+        inherit firefox-extension-run;
+        firefox-extension =
           pkgs.runCommand "sottomano-browser-pages.xpi" { nativeBuildInputs = [ pkgs.web-ext ]; }
             ''
               HOME=$TMPDIR web-ext build --no-config-discovery \
-                --source-dir ${browser-extension-source} --artifacts-dir $TMPDIR/artifacts \
+                --source-dir ${firefox-extension-source} --artifacts-dir $TMPDIR/artifacts \
                 --filename sottomano-browser-pages.xpi
               cp $TMPDIR/artifacts/sottomano-browser-pages.xpi $out
             '';
       };
       checks = {
         inherit sottomanoctl;
-        browser-extension-lint =
-          pkgs.runCommand "browser-extension-lint" { nativeBuildInputs = [ pkgs.web-ext ]; }
+        firefox-extension-lint =
+          pkgs.runCommand "firefox-extension-lint" { nativeBuildInputs = [ pkgs.web-ext ]; }
             ''
-              HOME=$TMPDIR web-ext lint --no-config-discovery --source-dir ${browser-extension-source}
+              HOME=$TMPDIR web-ext lint --no-config-discovery --source-dir ${firefox-extension-source}
               touch $out
             '';
       };

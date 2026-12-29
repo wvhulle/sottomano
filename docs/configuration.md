@@ -288,6 +288,9 @@ share_commands = []
 command_toast_threshold = "10s"
 quiet_commands = ["top", "htop", "btop", "watch", "vim", "nvim", "nano", "less", "man", "ssh", "zellij", "hx", "lazygit"]
 
+[browser_windows]
+new_tab_placement = "same-window"
+
 [secrets]
 ```
 <!-- default-config:end -->
@@ -466,6 +469,13 @@ installs the native host and the extension. Elsewhere, copy
 `lib/mozilla/native-messaging-hosts/work.sottomano.browser_pages.json` from the
 `sottomanoctl` package to `~/.mozilla/native-messaging-hosts/` and install the
 extension from addons.mozilla.org.
+
+With `[browser_windows] new_tab_placement = "own-window"` the extension moves
+every tab that opens beside another one into a window of its own; the bar
+applies a change to the setting without a Firefox restart. The home-manager
+option `services.sottomano.firefoxIntegration.windowPerTab.enable` sets it,
+makes links open in new windows and hides the tab bar in the Firefox profile
+named by `services.sottomano.firefoxIntegration.windowPerTab.profile`.
 
 ## Secrets
 

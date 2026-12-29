@@ -89,6 +89,7 @@ pub enum Message {
     QuietStatusPublisherReady(QuietStatusPublisher),
     AppearanceRequested(AppearanceRequest),
     AppearanceStatusPublisherReady(AppearanceStatusPublisher),
+    BrowserPageReportsServed,
     BusPeerLeft(String),
     OutputsResolved(HashMap<String, compositor_output_facts::OutputInfo>),
     Output(OutputChange),

@@ -1,0 +1,6 @@
+#TabsToolbar { visibility: collapse !important; }
+
+#new-tab-button { display: none !important; }
+#tabs-newtab-button { display: none !important; }
+#tabbrowser-arrowscrollbox-periphery { display: none !important; }
+#context_openANewTab { display: none !important; }

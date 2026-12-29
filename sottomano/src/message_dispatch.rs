@@ -73,6 +73,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             Message::AppearanceStatusPublisherReady(publisher) => {
                 self.adopt_appearance_status_publisher(publisher)
             }
+            Message::BrowserPageReportsServed => self.publish_new_tab_placement(),
             Message::BusPeerLeft(peer_name) => self.forget_bus_peer(peer_name),
             Message::WindowClosed(window) => self.forget_window(window),
             Message::SurfacePressed(surface) => {

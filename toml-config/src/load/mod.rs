@@ -10,6 +10,7 @@ use toml_edit::{DocumentMut, Item, Table};
 
 use crate::{
     app_launcher::AppLauncherConfig,
+    browser_windows::BrowserWindowsConfig,
     calendar::{self, Calendar, CalendarChoice},
     clipboard_sharing::ClipboardSharing,
     desktop_panels::DesktopPanelsConfig,
@@ -53,6 +54,7 @@ pub struct Config {
     pub launched_programs: LaunchedPrograms,
     pub clipboard: ClipboardSharing,
     pub shell_integration: ShellIntegrationConfig,
+    pub browser_windows: BrowserWindowsConfig,
     pub secrets: SecretsConfig,
 }
 
@@ -82,6 +84,7 @@ struct UserConfig {
     launched_programs: LaunchedPrograms,
     clipboard: ClipboardSharing,
     shell_integration: ShellIntegrationConfig,
+    browser_windows: BrowserWindowsConfig,
     secrets: SecretsConfig,
 }
 
@@ -193,6 +196,7 @@ impl UserConfig {
             launched_programs: self.launched_programs,
             clipboard: self.clipboard,
             shell_integration: self.shell_integration,
+            browser_windows: self.browser_windows,
             secrets: self.secrets,
         })
     }

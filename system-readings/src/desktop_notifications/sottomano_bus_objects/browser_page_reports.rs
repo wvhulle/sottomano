@@ -5,10 +5,11 @@ use sottomano_app_integration::{
     shell_integration::shell_reports::ShellIntegrationEvent,
 };
 use sottomano_panel_proxy::{
-    browser_page_reports::{BrowserTabId, TabCommand},
+    browser_page_reports::{BrowserTabId, NewTabPlacement, TabCommand},
     bus_contract::{BROWSER_PAGE_REPORTS_PATH, ControlCallRefusal},
 };
 use sottomano_system_ids::ProcessId;
+use sottomano_toml_config::browser_windows::BrowserWindowsConfig;
 use tokio::sync::{OnceCell, mpsc};
 use zbus::{Connection, fdo::DBusProxy, message::Header, object_server::SignalEmitter};
 
@@ -25,6 +26,7 @@ pub(crate) struct BrowserPageReports {
     pub(crate) events: mpsc::Sender<ShellIntegrationEvent>,
     pub(crate) bus_proxy: Arc<OnceCell<DBusProxy<'static>>>,
     pub(crate) login_sessions: Arc<LoginSessionLookup>,
+    pub(crate) browser_windows: BrowserWindowsConfig,
 }
 
 #[zbus::interface(name = "work.sottomano.BrowserPageReports1")]
@@ -62,6 +64,29 @@ impl BrowserPageReports {
         tab_id: BrowserTabId,
         command: TabCommand,
     ) -> zbus::Result<()>;
+
+    #[zbus(property)]
+    fn new_tab_placement(&self) -> NewTabPlacement {
+        self.browser_windows.new_tab_placement
+    }
+}
+
+pub async fn publish_browser_windows(
+    connection: Connection,
+    browser_windows: BrowserWindowsConfig,
+) -> zbus::Result<()> {
+    let reports_object = connection
+        .object_server()
+        .interface::<_, BrowserPageReports>(BROWSER_PAGE_REPORTS_PATH)
+        .await?;
+    let mut published = reports_object.get_mut().await;
+    if published.browser_windows == browser_windows {
+        return Ok(());
+    }
+    published.browser_windows = browser_windows;
+    published
+        .new_tab_placement_changed(reports_object.signal_emitter())
+        .await
 }
 
 pub async fn request_browser_tab_command(

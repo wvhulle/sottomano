@@ -134,6 +134,24 @@ in
               site and mutes single tabs
             '';
 
+            firefoxIntegration.windowPerTab = {
+              enable = lib.mkEnableOption ''
+                one Firefox tab per window: the extension moves every new tab into
+                its own window, links open in new windows and the tab bar is hidden
+              '';
+
+              profile = lib.mkOption {
+                type = lib.types.str;
+                default = "default";
+                description = ''
+                  Name of the {option}`programs.firefox.profiles` entry whose link
+                  preferences and tab bar
+                  {option}`services.sottomano.firefoxIntegration.windowPerTab.enable`
+                  changes.
+                '';
+              };
+            };
+
           };
 
           config = lib.mkIf cfg.enable {
@@ -162,8 +180,29 @@ in
                     install_url = "https://addons.mozilla.org/firefox/downloads/latest/browser-pages@sottomano.work/latest.xpi";
                     private_browsing = true;
                   };
+                  profiles = lib.mkIf cfg.firefoxIntegration.windowPerTab.enable {
+                    ${cfg.firefoxIntegration.windowPerTab.profile} = {
+                      settings = {
+                        "browser.link.open_newwindow" = 2;
+                        "browser.link.open_newwindow.restriction" = 0;
+                        "browser.link.open_newwindow.override.external" = 2;
+                        "browser.tabs.opentabfor.middleclick" = false;
+                        "browser.tabs.loadBookmarksInTabs" = false;
+                        "browser.search.openintab" = false;
+                        "browser.urlbar.openintab" = false;
+                        "toolkit.legacyUserProfileCustomizations.stylesheets" = true;
+                      };
+                      userChrome = builtins.readFile ../../../app-integration/src/browser/firefox/hide-tab-bar.css;
+                    };
+                  };
                 };
               };
+
+            services.sottomano.settings =
+              lib.mkIf (cfg.firefoxIntegration.enable && cfg.firefoxIntegration.windowPerTab.enable)
+                {
+                  browser_windows.new_tab_placement = "own-window";
+                };
 
             xdg.configFile = {
               "sottomano.toml" = lib.mkIf (cfg.settings != { }) {

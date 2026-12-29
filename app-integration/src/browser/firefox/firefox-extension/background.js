@@ -21,11 +21,20 @@ let downloadProgressTimer = null;
 const downloadWindows = new Map();
 let reportRunning = false;
 let reportRequested = false;
+let newTabPlacement = "same-window";
 
 function followHostFrame(hostFrame) {
-  if (hostFrame.kind !== "tab-command") {
-    return;
+  switch (hostFrame.kind) {
+    case "tab-command":
+      followTabCommand(hostFrame);
+      break;
+    case "new-tab-placement":
+      newTabPlacement = hostFrame.placement;
+      break;
   }
+}
+
+function followTabCommand(hostFrame) {
   switch (hostFrame.command) {
     case "mute":
       browser.tabs.update(hostFrame.tab_id, { muted: true });
@@ -52,6 +61,7 @@ function connectedNativePort() {
     if (nativePort === disconnectedPort) {
       nativePort = null;
       lastReportedPages = null;
+      newTabPlacement = "same-window";
     }
   });
   nativePort = connectingPort;
@@ -264,6 +274,21 @@ async function reportDownloadChange(downloadDelta) {
   }
 }
 
+async function moveTabToOwnWindow(createdTab) {
+  if (newTabPlacement !== "own-window") {
+    return;
+  }
+  try {
+    const windowTabs = await browser.tabs.query({ windowId: createdTab.windowId });
+    if (windowTabs.length > 1) {
+      await browser.windows.create({ tabId: createdTab.id });
+    }
+  } catch (moveFailure) {
+    console.warn("sottomano could not move tab", createdTab.id, "to its own window", moveFailure);
+  }
+}
+
+browser.tabs.onCreated.addListener(moveTabToOwnWindow);
 browser.tabs.onUpdated.addListener(requestPageReport, { properties: REPORTED_TAB_PROPERTIES });
 browser.tabs.onActivated.addListener(requestPageReport);
 browser.tabs.onZoomChange.addListener(requestPageReport);

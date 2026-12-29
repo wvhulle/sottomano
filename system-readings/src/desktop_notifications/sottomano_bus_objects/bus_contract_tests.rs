@@ -2,7 +2,7 @@ use std::{os::unix::net::UnixStream, sync::Arc};
 
 use sottomano_panel_proxy::{
     browser_launcher::BrowserLauncher1Proxy,
-    browser_page_reports::BrowserPageReports1Proxy,
+    browser_page_reports::{BrowserPageReports1Proxy, NewTabPlacement},
     bus_contract::{
         BROWSER_LAUNCHER_INTERFACE, BROWSER_LAUNCHER_PATH, BROWSER_PAGE_REPORTS_INTERFACE,
         BROWSER_PAGE_REPORTS_PATH, BUS_NAME, COLOR_SCHEME_SWITCH_INTERFACE,
@@ -19,6 +19,7 @@ use sottomano_panel_proxy::{
     terminal_launcher::TerminalLauncher1Proxy,
     window_notifications::WindowNotifications1Proxy,
 };
+use sottomano_toml_config::browser_windows::BrowserWindowsConfig;
 use tokio::sync::mpsc;
 use zbus::{
     Connection, Guid, connection::Builder, fdo::IntrospectableProxy, object_server::Interface,
@@ -242,6 +243,9 @@ async fn browser_page_reports_refuse_undecodable_tabs() {
         events,
         bus_proxy: Arc::default(),
         login_sessions: Arc::default(),
+        browser_windows: BrowserWindowsConfig {
+            new_tab_placement: NewTabPlacement::OwnWindow,
+        },
     };
     peer.serve(BROWSER_PAGE_REPORTS_PATH, reports_object).await;
     let page_reports = BrowserPageReports1Proxy::builder(&peer.client)
@@ -249,6 +253,10 @@ async fn browser_page_reports_refuse_undecodable_tabs() {
         .build()
         .await
         .expect("the proxy builds");
+    assert_eq!(
+        page_reports.new_tab_placement().await,
+        Ok(NewTabPlacement::OwnWindow)
+    );
     assert_eq!(
         page_reports.report_open_tabs("not json").await,
         Err(ControlCallRefusal::TabsUndecodable)

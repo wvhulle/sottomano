@@ -45,7 +45,7 @@ steps:
       AMO_JWT_SECRET:
         from_secret: amo_jwt_secret
     commands:
-      - nix develop --quiet .#ci-browser-extension --command ci/release-tasks.nu publish-released-browser-extension
+      - nix develop --quiet .#ci-firefox-extension --command ci/release-tasks.nu publish-released-firefox-extension
 
   - name: open-or-update-release-pr
     image: nixos/nix:latest

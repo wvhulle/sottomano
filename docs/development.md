@@ -112,16 +112,18 @@ flowchart LR
   open_config_docs_pull_request -->|config docs PR| main_branch
 ```
 
-The Firefox extension in `browser-extension/` takes the workspace version from
-`Cargo.toml`: its `manifest.json` has no `version`, and the `browser-extension`
-and `browser-extension-source` packages add it. The release pipeline submits
-the extension to addons.mozilla.org as a listed version when it tags a release
-and `browser-extension/` changed since the previous release tag.
-`ci/amo-listing.json` holds the listing metadata, and the Woodpecker secrets
-`amo_jwt_issuer` and `amo_jwt_secret` hold the addons.mozilla.org API
-credentials.
+The Firefox extension in
+`app-integration/src/browser/firefox/firefox-extension/` takes the workspace
+version from `Cargo.toml`: its `manifest.json` has no `version`, and the
+`firefox-extension` and `firefox-extension-source` packages add it. The release
+pipeline submits the extension to addons.mozilla.org as a listed version when
+it tags a release and that directory changed since the previous release tag.
+`amo-listing.json` in the same directory holds the listing metadata, and the
+Woodpecker secrets `amo_jwt_issuer` and `amo_jwt_secret` hold the
+addons.mozilla.org API credentials. The directory also holds the native
+messaging manifest that the `sottomanoctl` package installs.
 
-`nix run .#browser-extension-firefox` starts Firefox with the extension from
+`nix run .#firefox-extension-run` starts Firefox with the extension from
 this checkout in a temporary profile. A running sottomano then shows that
 Firefox window's reports. Firefox takes the native host from
 `~/.mozilla/native-messaging-hosts/` when it is installed there, and from this

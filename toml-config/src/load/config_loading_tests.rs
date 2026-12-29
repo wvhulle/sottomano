@@ -1,5 +1,6 @@
 use std::{env, fs};
 
+use sottomano_panel_proxy::browser_page_reports::NewTabPlacement;
 use sottomano_system_ids::ProcessId;
 
 use super::{ConfigFile, LoadError, UserConfig, config_toml, default_config_toml};
@@ -134,6 +135,20 @@ fn keys_from_before_the_rename_are_rejected() {
         assert!(matches!(error, LoadError::Invalid(_)));
         assert!(error.to_string().contains(table_name));
     }
+}
+
+#[test]
+fn new_browser_tabs_can_be_placed_in_their_own_window() {
+    let user_config: UserConfig =
+        toml::from_str("[browser_windows]\nnew_tab_placement = \"own-window\"\n").unwrap();
+    assert_eq!(
+        user_config.browser_windows.new_tab_placement,
+        NewTabPlacement::OwnWindow
+    );
+    assert_eq!(
+        UserConfig::default().browser_windows.new_tab_placement,
+        NewTabPlacement::SameWindow
+    );
 }
 
 #[test]

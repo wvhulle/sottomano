@@ -176,6 +176,7 @@ async fn served_desktop_bus(
             ServedBusEvent::AppearanceStatusPublisherReady(publisher) => {
                 Message::AppearanceStatusPublisherReady(publisher)
             }
+            ServedBusEvent::BrowserPageReportsServed => Message::BrowserPageReportsServed,
             ServedBusEvent::PeerLeft(peer_name) => Message::BusPeerLeft(peer_name),
         }))
         .map(Ok),

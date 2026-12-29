@@ -86,6 +86,15 @@ pub enum TabCommand {
     Reload,
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize, Type)]
+#[serde(rename_all = "kebab-case")]
+#[zvariant(signature = "s")]
+pub enum NewTabPlacement {
+    #[default]
+    SameWindow,
+    OwnWindow,
+}
+
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[serde(rename_all = "kebab-case")]
 #[zvariant(signature = "s")]
@@ -152,6 +161,9 @@ pub enum HostFrame {
         tab_id: BrowserTabId,
         command: TabCommand,
     },
+    NewTabPlacement {
+        placement: NewTabPlacement,
+    },
 }
 
 #[zbus::proxy(
@@ -169,4 +181,7 @@ pub trait BrowserPageReports1 {
         tab_id: BrowserTabId,
         command: TabCommand,
     ) -> zbus::Result<()>;
+
+    #[zbus(property)]
+    fn new_tab_placement(&self) -> zbus::Result<NewTabPlacement>;
 }

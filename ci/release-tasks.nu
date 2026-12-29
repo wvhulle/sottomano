@@ -22,10 +22,10 @@ def "main open-or-update-release-pr" []: nothing -> nothing {
   run-release-plz release-pr
 }
 
-const BROWSER_EXTENSION_DIR = "browser-extension"
-const BROWSER_EXTENSION_LISTING = "ci/amo-listing.json"
+const FIREFOX_EXTENSION_DIR = "app-integration/src/browser/firefox/firefox-extension"
+const FIREFOX_EXTENSION_LISTING = "app-integration/src/browser/firefox/firefox-extension/amo-listing.json"
 
-def "main publish-released-browser-extension" []: nothing -> nothing {
+def "main publish-released-firefox-extension" []: nothing -> nothing {
   let release_tag = $"v(open Cargo.toml | get workspace.package.version)"
   let release_tag_commits = ^git ls-remote --tags origin $"refs/tags/($release_tag)" $"refs/tags/($release_tag)^{}"
     | lines
@@ -35,20 +35,20 @@ def "main publish-released-browser-extension" []: nothing -> nothing {
     return
   }
   let previous_release_tag = ^git describe --tags --abbrev=0 --match "v[0-9]*" $"($env.CI_COMMIT_SHA)^" | str trim
-  let changed_extension_files = ^git diff --name-only $previous_release_tag $env.CI_COMMIT_SHA -- $BROWSER_EXTENSION_DIR | str trim
+  let changed_extension_files = ^git diff --name-only $previous_release_tag $env.CI_COMMIT_SHA -- $FIREFOX_EXTENSION_DIR | str trim
   if ($changed_extension_files | is-empty) {
-    print $"($BROWSER_EXTENSION_DIR) is unchanged since ($previous_release_tag), so ($release_tag) is not submitted"
+    print $"($FIREFOX_EXTENSION_DIR) is unchanged since ($previous_release_tag), so ($release_tag) is not submitted"
     return
   }
-  let versioned_extension_source = ^nix build --quiet --no-link --print-out-paths .#browser-extension-source | str trim
-  let submission_workspace = mktemp --directory --tmpdir browser-extension-submission.XXXXXX
+  let versioned_extension_source = ^nix build --quiet --no-link --print-out-paths .#firefox-extension-source | str trim
+  let submission_workspace = mktemp --directory --tmpdir firefox-extension-submission.XXXXXX
   ^cp --recursive --no-preserve=mode $versioned_extension_source $"($submission_workspace)/source"
   (^web-ext sign
     --no-config-discovery
     --source-dir $"($submission_workspace)/source"
     --artifacts-dir $"($submission_workspace)/artifacts"
     --channel listed
-    --amo-metadata $BROWSER_EXTENSION_LISTING
+    --amo-metadata $FIREFOX_EXTENSION_LISTING
     --approval-timeout 0
     --api-key $env.AMO_JWT_ISSUER
     --api-secret $env.AMO_JWT_SECRET)

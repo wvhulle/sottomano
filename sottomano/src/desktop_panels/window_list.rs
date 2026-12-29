@@ -11,7 +11,9 @@ use sottomano_surfaces::{
         workspace_window_rows::{self, AudioToggleTarget, TabCommandTarget},
     },
 };
-use sottomano_system_readings::desktop_notifications::request_browser_tab_command;
+use sottomano_system_readings::desktop_notifications::{
+    publish_browser_windows, request_browser_tab_command,
+};
 use sottomano_top_center_zone::agenda_menu::menu_routing::AgendaMenuMessage;
 
 use crate::{desktop_shell::DesktopShell, shell_message::Message};
@@ -86,6 +88,19 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                 target.browser_pid,
                 target.tab_id,
                 target.command,
+            ),
+        )
+    }
+
+    pub(crate) fn publish_new_tab_placement(&self) -> Task<Message> {
+        let BusLink::Connected(session_bus) = &self.session_bus else {
+            return Task::none();
+        };
+        logged_failure_task(
+            "new tab placement".to_owned(),
+            publish_browser_windows(
+                session_bus.connection.clone(),
+                self.config.browser_windows.clone(),
             ),
         )
     }

@@ -1,4 +1,5 @@
 pub mod app_launcher;
+pub mod browser_windows;
 pub mod calendar;
 pub mod clipboard_sharing;
 pub mod configured_quantities;

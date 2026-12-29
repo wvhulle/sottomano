@@ -3,14 +3,14 @@ use std::{
     pin::pin,
 };
 
-use futures::StreamExt;
+use futures::{StreamExt, future, stream};
 use rustix::process::getppid;
 use sottomano_panel_proxy::{
     browser_page_reports::{
         BrowserDownloadId, BrowserPageReports1Proxy, DownloadStage, ExtensionFrame, HostFrame,
-        TabCommandRequestedStream,
+        TabCommandRequested,
     },
-    bus_contract::ControlCallRefusal,
+    bus_contract::{BROWSER_PAGE_REPORTS_PATH, BUS_NAME, ControlCallRefusal},
     window_notifications::{
         BodyFormat, FocusedWindowPolicy, NotificationSeverity, NotifyRequest, SenderBinding,
         ToastCategory, ToastExpiry, ToastProgress, ToastReply, ToastSound, ToastTag,
@@ -19,7 +19,7 @@ use sottomano_panel_proxy::{
 };
 use sottomano_system_ids::ProcessId;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, stdin, stdout};
-use zbus::{Connection, proxy::CacheProperties};
+use zbus::{Connection, fdo::PropertiesProxy, proxy::CacheProperties};
 
 const BROWSER_PROGRAM: &str = "firefox";
 
@@ -167,25 +167,64 @@ async fn forward_extension_frames(
     }
 }
 
-async fn relay_tab_commands(
-    tab_commands: TabCommandRequestedStream,
+enum ShellSignal {
+    TabCommand(TabCommandRequested),
+    NewTabPlacementStale,
+}
+
+async fn relay_shell_signals(
+    page_reports: &BrowserPageReports1Proxy<'_>,
+    page_report_properties: &PropertiesProxy<'_>,
     browser_pid: ProcessId,
 ) -> Result<(), BrowserHostFailure> {
+    let tab_commands = page_reports
+        .receive_tab_command_requested()
+        .await?
+        .map(ShellSignal::TabCommand);
+    let placement_changes = page_report_properties
+        .receive_properties_changed()
+        .await?
+        .map(|_| ShellSignal::NewTabPlacementStale);
+    let shell_arrivals = page_reports
+        .inner()
+        .receive_owner_changed()
+        .await?
+        .filter_map(|shell_owner| {
+            future::ready(shell_owner.map(|_| ShellSignal::NewTabPlacementStale))
+        });
+    let mut shell_signals = pin!(
+        stream::once(future::ready(ShellSignal::NewTabPlacementStale)).chain(stream::select(
+            stream::select(tab_commands, placement_changes),
+            shell_arrivals,
+        ))
+    );
     let mut output = stdout();
-    let mut tab_commands = pin!(tab_commands);
-    while let Some(tab_command) = tab_commands.next().await {
-        let arguments = tab_command.args()?;
-        if arguments.browser_pid != browser_pid {
-            continue;
-        }
-        write_host_frame(
-            &mut output,
-            &HostFrame::TabCommand {
-                tab_id: arguments.tab_id,
-                command: arguments.command,
+    while let Some(shell_signal) = shell_signals.next().await {
+        match shell_signal {
+            ShellSignal::TabCommand(tab_command) => {
+                let arguments = tab_command.args()?;
+                if arguments.browser_pid != browser_pid {
+                    continue;
+                }
+                write_host_frame(
+                    &mut output,
+                    &HostFrame::TabCommand {
+                        tab_id: arguments.tab_id,
+                        command: arguments.command,
+                    },
+                )
+                .await?;
+            }
+            ShellSignal::NewTabPlacementStale => match page_reports.new_tab_placement().await {
+                Ok(placement) => {
+                    write_host_frame(&mut output, &HostFrame::NewTabPlacement { placement })
+                        .await?;
+                }
+                Err(read_failure) => {
+                    eprintln!("sottomano-browser-host: new tab placement: {read_failure}");
+                }
             },
-        )
-        .await?;
+        }
     }
     Ok(())
 }
@@ -197,6 +236,11 @@ async fn main() -> Result<(), BrowserHostFailure> {
         .cache_properties(CacheProperties::No)
         .build()
         .await?;
+    let page_report_properties = PropertiesProxy::builder(&connection)
+        .destination(BUS_NAME)
+        .path(BROWSER_PAGE_REPORTS_PATH)
+        .build()
+        .await?;
     let notifications = WindowNotifications1Proxy::builder(&connection)
         .cache_properties(CacheProperties::No)
         .build()
@@ -204,16 +248,15 @@ async fn main() -> Result<(), BrowserHostFailure> {
     let Some(browser_pid) = getppid().map(ProcessId::from) else {
         return Err(BrowserHostFailure::Orphaned);
     };
-    let tab_commands = page_reports.receive_tab_command_requested().await?;
     tokio::select! {
         forwarded = forward_extension_frames(&page_reports, &notifications) => forwarded,
-        relayed = relay_tab_commands(tab_commands, browser_pid) => relayed,
+        relayed = relay_shell_signals(&page_reports, &page_report_properties, browser_pid) => relayed,
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use sottomano_panel_proxy::browser_page_reports::{BrowserTabId, TabCommand};
+    use sottomano_panel_proxy::browser_page_reports::{BrowserTabId, NewTabPlacement, TabCommand};
 
     use super::*;
 
@@ -289,6 +332,23 @@ mod tests {
         assert_eq!(
             written,
             framed(r#"{"kind":"tab-command","tab_id":4,"command":"mute"}"#)
+        );
+    }
+
+    #[tokio::test]
+    async fn new_tab_placement_frame_names_the_placement() {
+        let mut written = Vec::new();
+        write_host_frame(
+            &mut written,
+            &HostFrame::NewTabPlacement {
+                placement: NewTabPlacement::OwnWindow,
+            },
+        )
+        .await
+        .unwrap();
+        assert_eq!(
+            written,
+            framed(r#"{"kind":"new-tab-placement","placement":"own-window"}"#)
         );
     }
 

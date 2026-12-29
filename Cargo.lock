@@ -6646,6 +6646,7 @@ dependencies = [
  "jiff",
  "rust_decimal",
  "serde",
+ "sottomano-panel-proxy",
  "sottomano-system-ids",
  "toml",
  "toml_edit",

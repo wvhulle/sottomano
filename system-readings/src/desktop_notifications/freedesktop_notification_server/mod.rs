@@ -8,6 +8,7 @@ use sottomano_panel_proxy::bus_contract::{
     NOTIFICATION_QUIET_MODE_PATH, PANEL_MENU_HINTS_PATH, TERMINAL_COMMAND_REPORTS_PATH,
     TERMINAL_LAUNCHER_PATH, WINDOW_NOTIFICATIONS_PATH,
 };
+use sottomano_toml_config::browser_windows::BrowserWindowsConfig;
 use tokio::sync::{OnceCell, mpsc};
 use tokio_stream::wrappers::ReceiverStream;
 use zbus::{
@@ -274,6 +275,7 @@ pub async fn serve(
         events: shell_event_sender.clone(),
         bus_proxy,
         login_sessions,
+        browser_windows: BrowserWindowsConfig::default(),
     };
     let panel_menu_hints = PanelMenuHints {
         events: shell_event_sender.clone(),
@@ -331,6 +333,7 @@ pub async fn serve(
         .await?
         .map(ServedBusEvent::PeerLeft);
     let publishers_ready = stream::iter([
+        ServedBusEvent::BrowserPageReportsServed,
         ServedBusEvent::QuietStatusPublisherReady(QuietStatusPublisher::new(connection.clone())),
         ServedBusEvent::AppearanceStatusPublisherReady(AppearanceStatusPublisher::new(
             connection.clone(),
