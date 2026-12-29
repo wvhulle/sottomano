@@ -1,4 +1,4 @@
-use std::fmt;
+use std::{fmt, path::PathBuf};
 
 use bytesize::ByteSize;
 use serde::{Deserialize, Serialize};
@@ -141,6 +141,54 @@ pub enum DownloadStage {
     Failed { failure_reason: String },
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "origin", rename_all = "kebab-case")]
+pub enum NewWindowContext {
+    Plain,
+    LikeTab { tab_id: BrowserTabId },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "content", rename_all = "kebab-case")]
+pub enum NewWindowPage {
+    Blank,
+    Address { url: String },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum DownloadCommand {
+    Cancel,
+    ShowInFolder,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(from = "PathBuf", into = "PathBuf")]
+pub enum DownloadedFile {
+    Saved(PathBuf),
+    #[default]
+    Unlocated,
+}
+
+impl From<PathBuf> for DownloadedFile {
+    fn from(file_path: PathBuf) -> Self {
+        if file_path.as_os_str().is_empty() {
+            DownloadedFile::Unlocated
+        } else {
+            DownloadedFile::Saved(file_path)
+        }
+    }
+}
+
+impl From<DownloadedFile> for PathBuf {
+    fn from(file: DownloadedFile) -> Self {
+        match file {
+            DownloadedFile::Saved(file_path) => file_path,
+            DownloadedFile::Unlocated => PathBuf::new(),
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "kebab-case")]
 pub enum ExtensionFrame {
@@ -150,6 +198,8 @@ pub enum ExtensionFrame {
     Download {
         download_id: BrowserDownloadId,
         file_name: String,
+        #[serde(default, rename = "file_path")]
+        file: DownloadedFile,
         stage: DownloadStage,
     },
 }
@@ -163,6 +213,15 @@ pub enum HostFrame {
     },
     NewTabPlacement {
         placement: NewTabPlacement,
+    },
+    OpenWindow {
+        context: NewWindowContext,
+        page: NewWindowPage,
+    },
+    ReopenWindow,
+    DownloadCommand {
+        download_id: BrowserDownloadId,
+        command: DownloadCommand,
     },
 }
 
@@ -181,6 +240,9 @@ pub trait BrowserPageReports1 {
         tab_id: BrowserTabId,
         command: TabCommand,
     ) -> zbus::Result<()>;
+
+    #[zbus(signal)]
+    fn host_frame_requested(&self, browser_pid: ProcessId, frame_json: String) -> zbus::Result<()>;
 
     #[zbus(property)]
     fn new_tab_placement(&self) -> zbus::Result<NewTabPlacement>;

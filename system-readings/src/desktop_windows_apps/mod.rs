@@ -11,6 +11,7 @@ pub mod focused_window_menu_bar;
 pub mod gtk_menus_menu_bar;
 pub mod installed_app_package;
 pub mod kde_job_view_progress;
+pub mod last_focused_firefox;
 pub mod nix_flake_pin;
 pub mod nix_package_facts;
 pub mod nix_store_packages;

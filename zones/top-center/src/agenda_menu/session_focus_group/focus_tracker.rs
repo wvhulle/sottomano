@@ -2,6 +2,7 @@ use std::time::Duration;
 
 use chrono::{DateTime, TimeDelta, Utc};
 use iced::futures::{Stream, StreamExt, stream};
+use sottomano_app_integration::browser::firefox::firefox_tabs::FirefoxTabs;
 use sottomano_compositor_model::compositor_window_state::CompositorWindowState;
 use sottomano_system_readings::{
     blocking_background_work::blocking,
@@ -69,11 +70,13 @@ impl FocusTracker {
         &mut self,
         compositor: &CompositorWindowState,
         processes: &WindowProcesses,
+        firefox_tabs: &FirefoxTabs,
     ) -> Option<impl Future<Output = TrackerMessage> + Send + use<>> {
-        let probed = FocusIdentity::focused_window_identity(compositor, processes).map_or(
-            ProbedWindowFocus::NoWindowFocused,
-            ProbedWindowFocus::FocusedWindowIdentity,
-        );
+        let probed = FocusIdentity::focused_window_identity(compositor, processes, firefox_tabs)
+            .map_or(
+                ProbedWindowFocus::NoWindowFocused,
+                ProbedWindowFocus::FocusedWindowIdentity,
+            );
         if probed == self.last_probed_window_focus {
             return None;
         }

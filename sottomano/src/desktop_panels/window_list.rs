@@ -110,7 +110,7 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
             .panel_menus
             .shared_state
             .session_focus
-            .refocus(&self.compositor, &self.window_processes)
+            .refocus(&self.compositor, &self.window_processes, &self.firefox_tabs)
             .map(AgendaMenuMessage::SessionFocus)
             .map(PanelMenusMessage::from)
             .map(Message::PanelMenus)

@@ -1,4 +1,5 @@
 use iced::{Subscription, Task};
+use sottomano_app_integration::browser::firefox::firefox_tabs::FirefoxTabs;
 use sottomano_compositor_model::{
     compositor_ids::WindowId,
     compositor_styling_model::{HeatLevelBorder, WindowHeat},
@@ -72,9 +73,10 @@ impl SessionFocusState {
         &mut self,
         compositor: &CompositorWindowState,
         processes: &WindowProcesses,
+        firefox_tabs: &FirefoxTabs,
     ) -> Task<SessionFocusMessage> {
         self.tracker
-            .refocus(compositor, processes)
+            .refocus(compositor, processes, firefox_tabs)
             .map_or_else(Task::none, |probe| {
                 Task::perform(probe, SessionFocusMessage::Tracker)
             })

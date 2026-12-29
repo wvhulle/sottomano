@@ -38,6 +38,7 @@ struct StoredFocusSpan {
     window_id: i64,
     app_id: String,
     project_root: Vec<u8>,
+    site: String,
 }
 
 impl From<&FocusSpan> for StoredFocusSpan {
@@ -49,6 +50,7 @@ impl From<&FocusSpan> for StoredFocusSpan {
                 window_id: u64::from(span.window).cast_signed(),
                 app_id: String::new(),
                 project_root: Vec::new(),
+                site: String::new(),
             },
             |stored, unit| match unit {
                 FocusUnit::App(app_id) => Self {
@@ -57,6 +59,10 @@ impl From<&FocusSpan> for StoredFocusSpan {
                 },
                 FocusUnit::Project(root) => Self {
                     project_root: root.as_os_str().as_bytes().to_vec(),
+                    ..stored
+                },
+                FocusUnit::Site(host) => Self {
+                    site: host.clone(),
                     ..stored
                 },
             },
@@ -71,9 +77,14 @@ impl TryFrom<StoredFocusSpan> for FocusSpan {
         let app_unit = (!stored.app_id.is_empty()).then_some(FocusUnit::App(stored.app_id));
         let project_unit = (!stored.project_root.is_empty())
             .then(|| FocusUnit::Project(PathBuf::from(OsString::from_vec(stored.project_root))));
+        let site_unit = (!stored.site.is_empty()).then_some(FocusUnit::Site(stored.site));
         Ok(Self {
             window: WindowId::from(stored.window_id.cast_unsigned()),
-            units: app_unit.into_iter().chain(project_unit).collect(),
+            units: app_unit
+                .into_iter()
+                .chain(project_unit)
+                .chain(site_unit)
+                .collect(),
             started_at: stored.started_at.parse()?,
             ended_at: stored.ended_at.parse()?,
         })
@@ -208,4 +219,33 @@ fn record_span(connection: &mut SqliteConnection, write: &SpanWrite) -> Result<(
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use chrono::{DateTime, Utc};
+    use sottomano_compositor_model::compositor_ids::WindowId;
+    use sottomano_system_readings::login_session_presence::focus_time_ledger::{
+        FocusSpan, FocusUnit,
+    };
+
+    use super::StoredFocusSpan;
+
+    #[test]
+    fn a_span_spent_on_a_site_reads_back_as_recorded() {
+        let started_at = "2026-10-14T10:00:00Z".parse::<DateTime<Utc>>().unwrap();
+        let recorded = FocusSpan {
+            window: WindowId::known(2),
+            units: vec![
+                FocusUnit::App("firefox".to_owned()),
+                FocusUnit::Site("docs.example.org".to_owned()),
+            ],
+            started_at,
+            ended_at: started_at + chrono::TimeDelta::minutes(5),
+        };
+        assert_eq!(
+            FocusSpan::try_from(StoredFocusSpan::from(&recorded)).unwrap(),
+            recorded
+        );
+    }
 }

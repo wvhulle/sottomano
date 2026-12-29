@@ -33,6 +33,14 @@ fn focused(window: u64, app_id: &str) -> FocusSignal {
     })
 }
 
+fn visiting(window: u64, host: &str) -> FocusSignal {
+    FocusSignal::WindowFocused(Focused {
+        window: WindowId::from(window),
+        app_id: "firefox".to_owned(),
+        project: FocusProject::Site(host.to_owned()),
+    })
+}
+
 fn minutes_before(clock: Clock, minutes: u64) -> Clock {
     let earlier = Duration::from_mins(minutes);
     Clock {
@@ -65,7 +73,7 @@ pub fn group(config: &Config, clock: Clock) -> ShowcasedGroup {
         (focused(1, "kitty"), 186),
         (FocusSignal::Sleep(SleepEdge::Suspending), 150),
         (FocusSignal::Sleep(SleepEdge::Resumed), 105),
-        (focused(2, "firefox"), 105),
+        (visiting(2, "docs.example.org"), 105),
         (FocusSignal::Idle(IdleEdge::Idled), 50),
         (FocusSignal::Idle(IdleEdge::Resumed), 38),
         (focused(1, "kitty"), 38),

@@ -36,6 +36,14 @@ pub(super) fn focused_in(window: WindowId, app_id: &str) -> FocusSignal {
     })
 }
 
+pub(super) fn visiting(window: WindowId, host: &str) -> FocusSignal {
+    FocusSignal::WindowFocused(Focused {
+        window,
+        app_id: "firefox".to_owned(),
+        project: FocusProject::Site(host.to_owned()),
+    })
+}
+
 pub(super) fn no_window_focused() -> FocusSignal {
     FocusSignal::NoWindowFocused
 }

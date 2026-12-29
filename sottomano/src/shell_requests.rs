@@ -6,6 +6,7 @@ use sottomano_bottom_end_zone::{
         tray_group::TrayMessage,
     },
 };
+use sottomano_bus_contract::browser_page_reports::{HostFrame, NewWindowContext, NewWindowPage};
 use sottomano_compositor_model::{
     compositor_backend::CompositorBackend, compositor_requests::CompositorRequest,
     program_launches::ProgramLaunch,
@@ -203,13 +204,20 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
     }
 
     pub(crate) fn open_url(&mut self, url: String) -> Task<Message> {
-        Task::batch([
-            self.dismiss_popups(),
-            compositor_request(
-                &self.compositor_backend,
-                CompositorRequest::Spawn(ProgramLaunch::new("xdg-open", [url])),
-            ),
-        ])
+        let desktop_opened_url = url.clone();
+        let opened = self.ask_last_focused_firefox(
+            |tab_id| HostFrame::OpenWindow {
+                context: NewWindowContext::LikeTab { tab_id },
+                page: NewWindowPage::Address { url },
+            },
+            |shell| {
+                compositor_request(
+                    &shell.compositor_backend,
+                    CompositorRequest::Spawn(ProgramLaunch::new("xdg-open", [desktop_opened_url])),
+                )
+            },
+        );
+        Task::batch([self.dismiss_popups(), opened])
     }
 
     pub(crate) fn send_tray_command_with_activation_token(

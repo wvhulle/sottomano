@@ -5,7 +5,7 @@ use sottomano_app_integration::{
     shell_integration::shell_reports::ShellIntegrationEvent,
 };
 use sottomano_bus_contract::{
-    browser_page_reports::{BrowserTabId, NewTabPlacement, TabCommand},
+    browser_page_reports::{BrowserTabId, HostFrame, NewTabPlacement, TabCommand},
     bus_contract::{BROWSER_PAGE_REPORTS_PATH, ControlCallRefusal},
 };
 use sottomano_system_ids::ProcessId;
@@ -51,8 +51,15 @@ impl BrowserPageReports {
         let Some(&browser_pid) = process_ancestry(reporter_pid).get(1) else {
             return Err(ControlCallRefusal::CallerHasNoParentBrowser);
         };
+        let Some(reporter_bus_name) = header.sender() else {
+            return Err(ControlCallRefusal::CallerHasNoBusName);
+        };
         self.events
-            .send(ShellIntegrationEvent::FirefoxTabsReported { browser_pid, tabs })
+            .send(ShellIntegrationEvent::FirefoxTabsReported {
+                browser_pid,
+                reporter_bus_name: reporter_bus_name.to_string(),
+                tabs,
+            })
             .await
             .map_err(|_| ControlCallRefusal::ShellStopped)
     }
@@ -65,10 +72,28 @@ impl BrowserPageReports {
         command: TabCommand,
     ) -> zbus::Result<()>;
 
+    #[zbus(signal)]
+    async fn host_frame_requested(
+        emitter: &SignalEmitter<'_>,
+        browser_pid: ProcessId,
+        frame_json: String,
+    ) -> zbus::Result<()>;
+
     #[zbus(property)]
     fn new_tab_placement(&self) -> NewTabPlacement {
         self.browser_windows.new_tab_placement
     }
+}
+
+pub async fn request_browser_host_frame(
+    connection: Connection,
+    browser_pid: ProcessId,
+    frame: HostFrame,
+) -> zbus::Result<()> {
+    let frame_json = serde_json::to_string(&frame)
+        .map_err(|encoding_failure| zbus::Error::Failure(encoding_failure.to_string()))?;
+    let emitter = SignalEmitter::new(&connection, BROWSER_PAGE_REPORTS_PATH)?;
+    BrowserPageReports::host_frame_requested(&emitter, browser_pid, frame_json).await
 }
 
 pub async fn publish_browser_windows(

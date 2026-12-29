@@ -1,8 +1,9 @@
 use std::{os::unix::net::UnixStream, sync::Arc};
 
+use sottomano_app_integration::shell_integration::shell_reports::ShellIntegrationEvent;
 use sottomano_bus_contract::{
     browser_launcher::BrowserLauncher1Proxy,
-    browser_page_reports::{BrowserPageReports1Proxy, NewTabPlacement},
+    browser_page_reports::{BrowserPageReports1Proxy, NewTabPlacement, NewWindowPage},
     bus_contract::{
         BROWSER_LAUNCHER_INTERFACE, BROWSER_LAUNCHER_PATH, BROWSER_PAGE_REPORTS_INTERFACE,
         BROWSER_PAGE_REPORTS_PATH, BUS_NAME, COLOR_SCHEME_SWITCH_INTERFACE,
@@ -114,7 +115,7 @@ async fn terminal_launcher_answers_on_its_contract_interface() {
 
 #[tokio::test]
 async fn browser_launcher_answers_on_its_contract_interface() {
-    let (events, _event_receiver) = mpsc::channel(1);
+    let (events, mut event_receiver) = mpsc::channel(3);
     let peer = served_peer(BROWSER_LAUNCHER_PATH, BrowserLauncher { events }).await;
     let launcher = BrowserLauncher1Proxy::builder(&peer.client)
         .cache_properties(CacheProperties::No)
@@ -122,6 +123,23 @@ async fn browser_launcher_answers_on_its_contract_interface() {
         .await
         .expect("the proxy builds");
     assert_eq!(launcher.open().await, Ok(()));
+    assert_eq!(launcher.open_address("https://example.org/").await, Ok(()));
+    assert_eq!(launcher.reopen().await, Ok(()));
+    assert!(matches!(
+        event_receiver.recv().await,
+        Some(ShellIntegrationEvent::BrowserRequested(
+            NewWindowPage::Blank
+        ))
+    ));
+    assert!(matches!(
+        event_receiver.recv().await,
+        Some(ShellIntegrationEvent::BrowserRequested(NewWindowPage::Address { url }))
+            if url == "https://example.org/"
+    ));
+    assert!(matches!(
+        event_receiver.recv().await,
+        Some(ShellIntegrationEvent::BrowserReopenRequested)
+    ));
     assert!(
         introspected_interface_names(&peer, BROWSER_LAUNCHER_PATH)
             .await

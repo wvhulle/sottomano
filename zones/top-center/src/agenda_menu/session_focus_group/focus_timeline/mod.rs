@@ -85,6 +85,7 @@ fn break_glyph(cause: BreakCause) -> Phosphor {
 fn focus_unit_glyph(unit: &FocusUnit) -> Phosphor {
     match unit {
         FocusUnit::Project(_) => Phosphor::FolderSimple(Weight::Regular),
+        FocusUnit::Site(_) => Phosphor::Globe(Weight::Regular),
         FocusUnit::App(_) => Phosphor::AppWindow(Weight::Regular),
     }
 }

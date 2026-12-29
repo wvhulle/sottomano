@@ -58,6 +58,11 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
     }
 
     pub(crate) fn forget_bus_peer(&mut self, peer_name: String) -> Task<Message> {
+        let reporting_browsers = self.firefox_tabs.by_browser.len();
+        self.firefox_tabs.forget_departed_reporter(&peer_name);
+        if self.firefox_tabs.by_browser.len() != reporting_browsers {
+            self.derive_window_snapshot();
+        }
         let toasts_closed = self.update_notification(NotificationMessage::Lifecycle(
             ToastLifecycleMessage::SenderLeft(peer_name.clone()),
         ));

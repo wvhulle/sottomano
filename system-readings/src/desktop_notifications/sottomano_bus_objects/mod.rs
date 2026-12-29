@@ -10,7 +10,9 @@ mod window_notifications;
 #[cfg(test)]
 mod bus_contract_tests;
 
-pub use self::browser_page_reports::{publish_browser_windows, request_browser_tab_command};
+pub use self::browser_page_reports::{
+    publish_browser_windows, request_browser_host_frame, request_browser_tab_command,
+};
 pub(crate) use self::{
     browser_launcher::BrowserLauncher, browser_page_reports::BrowserPageReports,
     color_scheme_switch::ColorSchemeSwitch, notification_quiet_mode::NotificationQuietMode,

@@ -6,4 +6,8 @@ use crate::bus_contract::ControlCallRefusal;
 )]
 pub trait BrowserLauncher1 {
     fn open(&self) -> Result<(), ControlCallRefusal>;
+
+    fn open_address(&self, url: &str) -> Result<(), ControlCallRefusal>;
+
+    fn reopen(&self) -> Result<(), ControlCallRefusal>;
 }

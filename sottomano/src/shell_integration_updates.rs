@@ -11,19 +11,29 @@ use sottomano_app_integration::{
         kitty::{self, KITTY_PROGRAM},
     },
 };
+use sottomano_bus_contract::browser_page_reports::{
+    BrowserTabId, HostFrame, NewWindowContext, NewWindowPage,
+};
 use sottomano_compositor_model::{
     compositor_backend::CompositorBackend,
     compositor_requests::CompositorRequest,
     program_launches::{LaunchDirectory, ProgramLaunch},
 };
-use sottomano_surfaces::background_runtime::background_work::compositor_request;
+use sottomano_panel_nodes::group_indicators::node_tree::BusLink;
+use sottomano_surfaces::background_runtime::background_work::{
+    compositor_request, logged_failure_task,
+};
 use sottomano_system_ids::ProcessId;
-use sottomano_system_readings::desktop_windows_apps::{
-    terminal_pairing::{
-        ShellHosting,
-        last_focused_terminal::{LastFocusedTerminal, shell_working_directory},
+use sottomano_system_readings::{
+    desktop_notifications::request_browser_host_frame,
+    desktop_windows_apps::{
+        last_focused_firefox::LastFocusedFirefox,
+        terminal_pairing::{
+            ShellHosting,
+            last_focused_terminal::{LastFocusedTerminal, shell_working_directory},
+        },
+        window_edge_placement::FocusedWindow,
     },
-    window_edge_placement::FocusedWindow,
 };
 use tokio::task::spawn_blocking;
 
@@ -49,21 +59,85 @@ impl<Backend: CompositorBackend> DesktopShell<Backend> {
                 self.toast_finished_command(shell_pid, &finished)
             }
             ShellIntegrationEvent::TerminalRequested => self.open_terminal_beside_focus(),
-            ShellIntegrationEvent::BrowserRequested => self.open_browser_window(),
-            ShellIntegrationEvent::FirefoxTabsReported { browser_pid, tabs } => {
-                self.firefox_tabs.record(browser_pid, tabs);
+            ShellIntegrationEvent::BrowserRequested(page) => self.open_browser_window(page),
+            ShellIntegrationEvent::BrowserReopenRequested => self.reopen_browser_window(),
+            ShellIntegrationEvent::FirefoxTabsReported {
+                browser_pid,
+                reporter_bus_name,
+                tabs,
+            } => {
+                self.firefox_tabs
+                    .record(browser_pid, reporter_bus_name, tabs);
                 self.derive_window_snapshot();
-                self.favicons
-                    .track_shown_favicons(&self.window_snapshot)
-                    .map(Message::FaviconsResolved)
+                Task::batch([
+                    self.favicons
+                        .track_shown_favicons(&self.window_snapshot)
+                        .map(Message::FaviconsResolved),
+                    self.refocus_session(),
+                ])
             }
             ShellIntegrationEvent::MenuHints(request) => self.follow_menu_hint_request(request),
         }
     }
 
-    fn open_browser_window(&self) -> Task<Message> {
-        let browser_command = &self.config.launched_programs.browser_new_window_command;
-        match ProgramLaunch::try_from(browser_command.clone()) {
+    pub(crate) fn ask_last_focused_firefox(
+        &mut self,
+        frame_beside: impl FnOnce(BrowserTabId) -> HostFrame,
+        without_firefox: impl FnOnce(&Self) -> Task<Message>,
+    ) -> Task<Message> {
+        self.firefox_tabs.forget_exited_browsers();
+        let LastFocusedFirefox::Reporting {
+            browser_pid,
+            tab_id,
+        } = LastFocusedFirefox::among(&self.compositor, &self.firefox_tabs)
+        else {
+            return without_firefox(self);
+        };
+        let BusLink::Connected(session_bus) = &self.session_bus else {
+            return without_firefox(self);
+        };
+        logged_failure_task(
+            "browser request".to_owned(),
+            request_browser_host_frame(
+                session_bus.connection.clone(),
+                browser_pid,
+                frame_beside(tab_id),
+            ),
+        )
+    }
+
+    fn open_browser_window(&mut self, page: NewWindowPage) -> Task<Message> {
+        let spawned_page = page.clone();
+        self.ask_last_focused_firefox(
+            |tab_id| HostFrame::OpenWindow {
+                context: NewWindowContext::LikeTab { tab_id },
+                page,
+            },
+            |shell| shell.start_configured_browser(spawned_page),
+        )
+    }
+
+    fn reopen_browser_window(&mut self) -> Task<Message> {
+        self.ask_last_focused_firefox(
+            |_| HostFrame::ReopenWindow,
+            |_| {
+                tracing::warn!("no reporting browser to reopen a window in");
+                Task::none()
+            },
+        )
+    }
+
+    fn start_configured_browser(&self, page: NewWindowPage) -> Task<Message> {
+        let mut browser_command = self
+            .config
+            .launched_programs
+            .browser_new_window_command
+            .clone();
+        match page {
+            NewWindowPage::Blank => {}
+            NewWindowPage::Address { url } => browser_command.push(url),
+        }
+        match ProgramLaunch::try_from(browser_command) {
             Ok(launch) => {
                 compositor_request(&self.compositor_backend, CompositorRequest::Spawn(launch))
             }

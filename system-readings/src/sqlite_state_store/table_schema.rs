@@ -152,6 +152,7 @@ diesel::table! {
         window_id -> BigInt,
         app_id -> Text,
         project_root -> Binary,
+        site -> Text,
     }
 }
 

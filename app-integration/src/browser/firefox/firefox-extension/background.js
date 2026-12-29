@@ -31,6 +31,62 @@ function followHostFrame(hostFrame) {
     case "new-tab-placement":
       newTabPlacement = hostFrame.placement;
       break;
+    case "open-window":
+      openWindow(hostFrame);
+      break;
+    case "reopen-window":
+      reopenClosedWindow();
+      break;
+    case "download-command":
+      followDownloadCommand(hostFrame);
+      break;
+  }
+}
+
+async function openWindow(hostFrame) {
+  const windowDetails = {};
+  if (hostFrame.page.content === "address") {
+    windowDetails.url = hostFrame.page.url;
+  }
+  if (hostFrame.context.origin === "like-tab") {
+    try {
+      const originTab = await browser.tabs.get(hostFrame.context.tab_id);
+      if (originTab.incognito) {
+        windowDetails.incognito = true;
+      } else {
+        windowDetails.cookieStoreId = originTab.cookieStoreId;
+      }
+    } catch (originFailure) {
+      console.warn("sottomano found no tab to open a window like", originFailure);
+    }
+  }
+  try {
+    await browser.windows.create(windowDetails);
+  } catch (openFailure) {
+    console.warn("sottomano could not open a window", openFailure);
+  }
+}
+
+async function reopenClosedWindow() {
+  try {
+    await browser.sessions.restore();
+  } catch (restoreFailure) {
+    console.warn("sottomano could not reopen a closed window", restoreFailure);
+  }
+}
+
+async function followDownloadCommand(hostFrame) {
+  try {
+    switch (hostFrame.command) {
+      case "cancel":
+        await browser.downloads.cancel(hostFrame.download_id);
+        break;
+      case "show-in-folder":
+        await browser.downloads.show(hostFrame.download_id);
+        break;
+    }
+  } catch (commandFailure) {
+    console.warn("sottomano could not", hostFrame.command, "download", hostFrame.download_id, commandFailure);
   }
 }
 
@@ -261,6 +317,7 @@ async function reportDownloadChange(downloadDelta) {
     kind: "download",
     download_id: changedDownload.id,
     file_name: downloadFileName(changedDownload.filename),
+    file_path: changedDownload.filename,
   };
   downloadWindows.delete(changedDownload.id);
   requestPageReport();
@@ -315,6 +372,7 @@ async function reportDownloadStart(createdDownload) {
     kind: "download",
     download_id: createdDownload.id,
     file_name: downloadFileName(createdDownload.filename),
+    file_path: createdDownload.filename,
     stage: "started",
   });
   requestPageReport();

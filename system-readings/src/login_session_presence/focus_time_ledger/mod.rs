@@ -143,7 +143,7 @@ impl FocusLedger {
             .iter()
             .find_map(|unit| match unit {
                 FocusUnit::Project(root) => Some(root.as_path()),
-                FocusUnit::App(_) => None,
+                FocusUnit::App(_) | FocusUnit::Site(_) => None,
             })
     }
 }
@@ -154,7 +154,8 @@ mod tests {
 
     use super::{
         test_steps::{
-            BROWSER_WINDOW, TERMINAL_WINDOW, at, config, focused_in, no_window_focused, whole_day,
+            BROWSER_WINDOW, TERMINAL_WINDOW, at, config, focused_in, no_window_focused, visiting,
+            whole_day,
         },
         *,
     };
@@ -194,6 +195,54 @@ mod tests {
                 .accounted(&config)
                 .switches_within(whole_day(), at(20)),
             1
+        );
+    }
+
+    #[test]
+    fn navigating_to_another_site_starts_a_span_counted_under_that_site() {
+        let config = config();
+        let mut ledger = FocusLedger::started_at(at(0));
+        ledger.fold(visiting(BROWSER_WINDOW, "docs.example.org"), at(0), &config);
+        ledger.fold(visiting(BROWSER_WINDOW, "docs.example.org"), at(5), &config);
+        assert!(ledger.finished_window_focus_spans.is_empty());
+        ledger.fold(
+            visiting(BROWSER_WINDOW, "news.example.com"),
+            at(10),
+            &config,
+        );
+        assert_eq!(
+            ledger
+                .finished_window_focus_spans
+                .iter()
+                .map(|span| span.units.clone())
+                .collect::<Vec<_>>(),
+            [vec![
+                FocusUnit::App("firefox".to_owned()),
+                FocusUnit::Site("docs.example.org".to_owned()),
+            ]]
+        );
+        assert_eq!(
+            ledger.focused_window_span().unwrap().units,
+            [
+                FocusUnit::App("firefox".to_owned()),
+                FocusUnit::Site("news.example.com".to_owned()),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_site_is_budgeted_among_the_projects() {
+        let config = FocusSessionConfig {
+            project_daily_budget_minutes: [("news.example.com".to_owned(), 20)].into(),
+            ..config()
+        };
+        assert_eq!(
+            FocusUnit::Site("news.example.com".to_owned()).budget(&config),
+            DailyBudget::Limited(TimeDelta::minutes(20))
+        );
+        assert_eq!(
+            FocusUnit::Site("docs.example.org".to_owned()).budget(&config),
+            DailyBudget::Unlimited
         );
     }
 

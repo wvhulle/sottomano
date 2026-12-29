@@ -1,0 +1,1 @@
+ALTER TABLE window_focus_spans ADD COLUMN site TEXT NOT NULL DEFAULT '';

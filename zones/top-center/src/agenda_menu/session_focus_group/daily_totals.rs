@@ -104,11 +104,11 @@ impl DailyTotalsGauge {
         self.units
             .iter()
             .filter(|record| {
-                matches!(
-                    (listing, &record.total.unit),
-                    (FocusUnitListing::Applications, FocusUnit::App(_))
-                        | (FocusUnitListing::Projects, FocusUnit::Project(_))
-                )
+                listing
+                    == match record.total.unit {
+                        FocusUnit::App(_) => FocusUnitListing::Applications,
+                        FocusUnit::Project(_) | FocusUnit::Site(_) => FocusUnitListing::Projects,
+                    }
             })
             .collect()
     }

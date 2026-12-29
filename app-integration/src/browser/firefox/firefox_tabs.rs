@@ -107,14 +107,36 @@ impl FirefoxTab {
     }
 }
 
+#[derive(Debug, Clone)]
+pub struct ReportingBrowser {
+    pub reporter_bus_name: String,
+    pub tabs: Vec<FirefoxTab>,
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct FirefoxTabs {
-    pub by_browser: HashMap<ProcessId, Vec<FirefoxTab>>,
+    pub by_browser: HashMap<ProcessId, ReportingBrowser>,
 }
 
 impl FirefoxTabs {
-    pub fn record(&mut self, browser_pid: ProcessId, tabs: Vec<FirefoxTab>) {
-        self.by_browser.insert(browser_pid, tabs);
+    pub fn record(
+        &mut self,
+        browser_pid: ProcessId,
+        reporter_bus_name: String,
+        tabs: Vec<FirefoxTab>,
+    ) {
+        self.by_browser.insert(
+            browser_pid,
+            ReportingBrowser {
+                reporter_bus_name,
+                tabs,
+            },
+        );
+    }
+
+    pub fn forget_departed_reporter(&mut self, departed_bus_name: &str) {
+        self.by_browser
+            .retain(|_, browser| browser.reporter_bus_name != departed_bus_name);
     }
 
     pub fn forget_exited_browsers(&mut self) {
@@ -143,6 +165,7 @@ impl FirefoxTabs {
         };
         self.by_browser
             .get(&browser_pid)?
+            .tabs
             .iter()
             .find(|tab| tab.window_id == browser_window)
     }
@@ -162,6 +185,7 @@ mod tests {
     const BROWSER: ProcessId = ProcessId::known(40);
     const OTHER_BROWSER: ProcessId = ProcessId::known(41);
     const FIREFOX_WINDOW: WindowId = WindowId::known(1);
+    const REPORTER: &str = ":1.40";
 
     fn tab_in(window: BrowserWindowId, title: &str, host: &str) -> FirefoxTab {
         serde_json::from_value(serde_json::json!({
@@ -201,7 +225,7 @@ mod tests {
 
     fn recorded_tabs(browser: ProcessId, tabs: Vec<FirefoxTab>) -> FirefoxTabs {
         let mut firefox_tabs = FirefoxTabs::default();
-        firefox_tabs.record(browser, tabs);
+        firefox_tabs.record(browser, REPORTER.to_owned(), tabs);
         firefox_tabs
     }
 
@@ -271,5 +295,15 @@ mod tests {
             )),
             None
         );
+    }
+
+    #[test]
+    fn a_browser_is_forgotten_when_its_reporter_leaves_the_bus() {
+        let window = BrowserWindowId::from(3);
+        let mut firefox_tabs = recorded_tabs(BROWSER, vec![tab_in(window, "Issues", "github.com")]);
+        firefox_tabs.forget_departed_reporter(":1.99");
+        assert!(firefox_tabs.by_browser.contains_key(&BROWSER));
+        firefox_tabs.forget_departed_reporter(REPORTER);
+        assert!(firefox_tabs.by_browser.is_empty());
     }
 }

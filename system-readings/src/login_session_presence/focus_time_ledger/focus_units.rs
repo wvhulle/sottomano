@@ -12,6 +12,7 @@ use sottomano_toml_config::panel_menus::agenda_menu::focus_session::FocusSession
 pub enum FocusUnit {
     App(String),
     Project(PathBuf),
+    Site(String),
 }
 
 impl FocusUnit {
@@ -24,6 +25,7 @@ impl FocusUnit {
                     .map_or_else(|| root.display(), |name| Path::new(name).display())
                     .to_string(),
             ),
+            FocusUnit::Site(host) => Cow::Borrowed(host),
         }
     }
 
@@ -32,6 +34,7 @@ impl FocusUnit {
         match self {
             FocusUnit::App(_) => "app",
             FocusUnit::Project(_) => "project",
+            FocusUnit::Site(_) => "site",
         }
     }
 
@@ -42,6 +45,7 @@ impl FocusUnit {
             FocusUnit::Project(root) => root
                 .to_str()
                 .and_then(|root_text| config.project_daily_budget_minutes.get(root_text)),
+            FocusUnit::Site(host) => config.project_daily_budget_minutes.get(host),
         };
         match configured_minutes {
             Some(minutes) => DailyBudget::Limited(TimeDelta::minutes(i64::from(*minutes))),

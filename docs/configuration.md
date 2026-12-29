@@ -444,7 +444,8 @@ sottomanoctl appearance status --json
 | Command | Does |
 |---|---|
 | `terminal open` | opens another window of the last focused terminal, in its directory; from wezterm, or without a terminal, it runs the first word of `[launched_programs] terminal_command_prefix`; exits 1 when the bar is not running, so a binding can fall back with `sottomanoctl terminal open \|\| kitty` |
-| `browser open` | runs `[launched_programs] browser_new_window_command`; exits 1 when the bar is not running, so a binding can fall back with `sottomanoctl browser open \|\| firefox --new-window` |
+| `browser open [URL]` | opens another window of the last focused Firefox through the extension, in that window's container and private mode, on the address when one is given; without a connected Firefox it runs `[launched_programs] browser_new_window_command` with the address appended; exits 1 when the bar is not running, so a binding can fall back with `sottomanoctl browser open \|\| firefox --new-window` |
+| `browser reopen` | reopens the window the last focused Firefox closed last |
 | `notify` | shows a toast on the window that runs it; `--tag` replaces the earlier toast with that tag, `--expire-after 5s` closes it after that long instead of after `[notification_toasts.lifetime]`'s timeout for its severity, `--choice print` waits for the pressed action |
 | `close` | withdraws a tagged toast |
 | `quiet` | sets do not disturb: `on`, `off`, `hold -- <command>`, `schedule`, `status` |
@@ -461,8 +462,10 @@ downloads to the bar through the native host `sottomano-browser-host` from the
 `sottomanoctl` package. With it the window list groups Firefox windows by site
 and shows their favicons, a middle click mutes only that window's tab, a window
 that captures shows the device, a window that downloads shows the progress, the
-hover card links the page and names the container, and downloads show as
-toasts. Firefox windows without a report stay in the plain Firefox group.
+hover card links the page and names the container, focus time counts each
+site among the projects (private windows excepted), and downloads show as
+toasts that can cancel a running download and open a finished one or its
+folder. Links pressed in the bar open in the last focused Firefox. Firefox windows without a report stay in the plain Firefox group.
 
 The home-manager option `services.sottomano.firefoxIntegration.enable`
 installs the native host and the extension. Elsewhere, copy

@@ -96,12 +96,12 @@ impl FocusSession<'_> {
             now,
         );
         let most_used_project = totals.iter().find(|total| match total.unit {
-            FocusUnit::Project(_) => true,
+            FocusUnit::Project(_) | FocusUnit::Site(_) => true,
             FocusUnit::App(_) => false,
         });
         let most_used_app = totals.iter().find(|total| match total.unit {
             FocusUnit::App(_) => true,
-            FocusUnit::Project(_) => false,
+            FocusUnit::Project(_) | FocusUnit::Site(_) => false,
         });
         let unit_rows = |name_key, spent_key, total: &UnitTotal| {
             [

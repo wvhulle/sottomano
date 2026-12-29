@@ -185,6 +185,7 @@ pub(super) fn reported_tabs(firefox_window_tabs: &[FirefoxWindowTab]) -> Firefox
     let mut reported_tabs = FirefoxTabs::default();
     reported_tabs.record(
         FIREFOX_BROWSER_PID,
+        String::from(":1.40"),
         firefox_window_tabs
             .iter()
             .map(|firefox_window_tab| firefox_window_tab.tab.clone())

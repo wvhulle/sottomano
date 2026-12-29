@@ -9,7 +9,7 @@
     "96": "icons/sottomano.svg",
     "128": "icons/sottomano-128.png"
   },
-  "permissions": ["tabs", "nativeMessaging", "downloads", "contextualIdentities", "cookies"],
+  "permissions": ["tabs", "nativeMessaging", "downloads", "contextualIdentities", "cookies", "sessions"],
   "background": {
     "scripts": ["background.js"]
   },

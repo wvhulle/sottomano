@@ -1,7 +1,9 @@
 use std::path::PathBuf;
 
 pub use sottomano_bus_contract::terminal_command_reports::FinishedCommand;
-use sottomano_bus_contract::terminal_command_reports::ShellPlace;
+use sottomano_bus_contract::{
+    browser_page_reports::NewWindowPage, terminal_command_reports::ShellPlace,
+};
 use sottomano_system_ids::ProcessId;
 
 use crate::browser::firefox::firefox_tabs::FirefoxTab;
@@ -31,9 +33,11 @@ pub enum ShellIntegrationEvent {
         finished: FinishedCommand,
     },
     TerminalRequested,
-    BrowserRequested,
+    BrowserRequested(NewWindowPage),
+    BrowserReopenRequested,
     FirefoxTabsReported {
         browser_pid: ProcessId,
+        reporter_bus_name: String,
         tabs: Vec<FirefoxTab>,
     },
     MenuHints(MenuHintRequest),

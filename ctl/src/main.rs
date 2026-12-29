@@ -4,13 +4,14 @@ use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
 use sottomano_bus_contract::{
+    browser_page_reports::NewWindowPage,
     bus_contract::ControlCallRefusal,
     session_bus_reach::{SessionBusReach, reach_session_bus},
 };
 
 use self::commands::{
     appearance::AppearanceArguments,
-    browser_open::open_browser_beside_focus,
+    browser_open::{open_browser_beside_focus, reopen_browser_window},
     close::CloseArguments,
     menu_hints::MenuHintsArguments,
     notify::{NotifyArguments, NotifyFailure},
@@ -82,10 +83,16 @@ enum TerminalAction {
 #[derive(Debug, Subcommand)]
 enum BrowserAction {
     #[command(
-        about = "Open a browser window beside the focused window. Exits with status 1 when no \
+        about = "Open a browser window like the last focused one, in its container and private \
+                 mode, on the given address when one is named. Exits with status 1 when no \
                  sottomano shell is running."
     )]
-    Open,
+    Open { url: Option<String> },
+    #[command(
+        about = "Reopen the browser window that was closed last. Exits with status 1 when no \
+                 sottomano shell is running."
+    )]
+    Reopen,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -127,8 +134,17 @@ async fn main() -> Result<ExitCode, ControlFailure> {
             terminal_action: TerminalAction::Open,
         } => return Ok(open_terminal_beside_focus(&connection).await?),
         ControlArea::Browser {
-            browser_action: BrowserAction::Open,
-        } => return Ok(open_browser_beside_focus(&connection).await?),
+            browser_action: BrowserAction::Open { url },
+        } => {
+            let page = match url {
+                Some(url) => NewWindowPage::Address { url },
+                None => NewWindowPage::Blank,
+            };
+            return Ok(open_browser_beside_focus(&connection, page).await?);
+        }
+        ControlArea::Browser {
+            browser_action: BrowserAction::Reopen,
+        } => return Ok(reopen_browser_window(&connection).await?),
         ControlArea::Notify(notify) => notify.send(&connection).await?,
         ControlArea::Close(close) => close.send(&connection).await?,
         ControlArea::Quiet(quiet) => return Ok(quiet.send(&connection).await?),

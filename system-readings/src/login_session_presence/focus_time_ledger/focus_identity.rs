@@ -1,7 +1,11 @@
 use std::{iter::successors, path::PathBuf};
 
 use procfs::process::Process as Proc;
-use sottomano_app_integration::project_directory::repository_root;
+use sottomano_app_integration::{
+    browser::firefox::firefox_tabs::{FirefoxTab, FirefoxTabs, PageSite},
+    project_directory::repository_root,
+};
+use sottomano_bus_contract::browser_page_reports::BrowsingPrivacy;
 use sottomano_compositor_model::{
     compositor_ids::WindowId,
     compositor_window_facts::{WindowAppId, WindowPid, WindowTitle},
@@ -20,15 +24,17 @@ pub struct FocusIdentity {
     pub probe_target: ProjectProbeTarget,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ProjectProbeTarget {
     Process(ProcessId),
+    Site(String),
     Unreported,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum FocusProject {
     Repository(PathBuf),
+    Site(String),
     OutsideRepository,
 }
 
@@ -37,6 +43,7 @@ impl FocusIdentity {
     pub fn focused_window_identity(
         compositor: &CompositorWindowState,
         processes: &WindowProcesses,
+        firefox_tabs: &FirefoxTabs,
     ) -> Option<Self> {
         let window = compositor.focused_window()?;
         let WindowAppId::Reported(app_id) = &window.app_id else {
@@ -46,11 +53,18 @@ impl FocusIdentity {
             window: window.id,
             title: window.title.clone(),
             app_id: app_id.clone(),
-            probe_target: match processes.shown_in(window.id) {
-                Some(shell) => ProjectProbeTarget::Process(shell),
-                None => match window.pid {
-                    WindowPid::Reported(pid) => ProjectProbeTarget::Process(pid),
-                    WindowPid::Unreported => ProjectProbeTarget::Unreported,
+            probe_target: match firefox_tabs.shown_in(window) {
+                Some(FirefoxTab {
+                    privacy: BrowsingPrivacy::Regular,
+                    site: PageSite::Hosted(host),
+                    ..
+                }) => ProjectProbeTarget::Site(host.clone()),
+                Some(_) | None => match processes.shown_in(window.id) {
+                    Some(shell) => ProjectProbeTarget::Process(shell),
+                    None => match window.pid {
+                        WindowPid::Reported(pid) => ProjectProbeTarget::Process(pid),
+                        WindowPid::Unreported => ProjectProbeTarget::Unreported,
+                    },
                 },
             },
         })
@@ -62,6 +76,7 @@ impl FocusIdentity {
             window: self.window,
             project: match self.probe_target {
                 ProjectProbeTarget::Process(pid) => probe_project(pid),
+                ProjectProbeTarget::Site(host) => FocusProject::Site(host),
                 ProjectProbeTarget::Unreported => FocusProject::OutsideRepository,
             },
             app_id: self.app_id,
@@ -81,6 +96,7 @@ impl Focused {
         let app_unit = FocusUnit::App(self.app_id.clone());
         match &self.project {
             FocusProject::Repository(root) => vec![app_unit, FocusUnit::Project(root.clone())],
+            FocusProject::Site(host) => vec![app_unit, FocusUnit::Site(host.clone())],
             FocusProject::OutsideRepository => vec![app_unit],
         }
     }
