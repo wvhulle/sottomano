@@ -1,10 +1,11 @@
 [package]
 name = "sottomano-app-integration"
 description = "How each application's windows are titled, grouped and iconed in the sottomano window list: browsers, editors, mail clients and terminals with their shells."
-publish.workspace = true
-edition.workspace = true
 version.workspace = true
+edition.workspace = true
 license.workspace = true
+repository.workspace = true
+publish.workspace = true
 
 [lints]
 workspace = true

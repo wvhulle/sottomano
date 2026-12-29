@@ -6283,7 +6283,7 @@ dependencies = [
 
 [[package]]
 name = "sottomano-bus-contract"
-version = "0.2.2"
+version = "0.3.0"
 dependencies = [
  "bytesize",
  "pulldown-cmark",
@@ -6422,19 +6422,6 @@ dependencies = [
  "tokio",
  "tracing",
  "uom",
-]
-
-[[package]]
-name = "sottomano-panel-proxy"
-version = "0.3.0"
-dependencies = [
- "bytesize",
- "pulldown-cmark",
- "serde",
- "serde_json",
- "sottomano-system-ids",
- "thiserror 2.0.21",
- "zbus 6.8.0",
 ]
 
 [[package]]

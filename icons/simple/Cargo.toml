@@ -1,8 +1,10 @@
 [package]
 name = "sottomano-simple-icons"
-edition.workspace = true
 version.workspace = true
+edition.workspace = true
 license.workspace = true
+repository.workspace = true
+publish.workspace = true
 
 [build-dependencies]
 serde_json.workspace = true

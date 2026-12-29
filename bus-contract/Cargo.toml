@@ -1,10 +1,11 @@
 [package]
 name = "sottomano-bus-contract"
 description = "Session bus proxies and wire types of the work.sottomano interfaces served by the sottomano desktop shell."
-publish.workspace = true
-edition.workspace = true
 version.workspace = true
+edition.workspace = true
 license.workspace = true
+repository.workspace = true
+publish.workspace = true
 
 [lints]
 workspace = true

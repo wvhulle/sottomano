@@ -1,10 +1,11 @@
 [package]
 name = "sottomano-pipewire-session"
 description = "A PipeWire client session on its own thread: typed object events out, level writes and spectrum taps in."
-publish.workspace = true
-edition.workspace = true
 version.workspace = true
+edition.workspace = true
 license.workspace = true
+repository.workspace = true
+publish.workspace = true
 
 [lints]
 workspace = true

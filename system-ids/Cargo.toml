@@ -1,10 +1,11 @@
 [package]
 name = "sottomano-system-ids"
 description = "Process, user and session ids shared by the sottomano desktop shell crates."
-publish.workspace = true
-edition.workspace = true
 version.workspace = true
+edition.workspace = true
 license.workspace = true
+repository.workspace = true
+publish.workspace = true
 
 [lints]
 workspace = true
