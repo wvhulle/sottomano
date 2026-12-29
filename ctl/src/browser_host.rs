@@ -5,7 +5,7 @@ use std::{
 
 use futures::{StreamExt, future, stream};
 use rustix::process::getppid;
-use sottomano_panel_proxy::{
+use sottomano_bus_contract::{
     browser_page_reports::{
         BrowserDownloadId, BrowserPageReports1Proxy, DownloadStage, ExtensionFrame, HostFrame,
         TabCommandRequested,
@@ -256,7 +256,7 @@ async fn main() -> Result<(), BrowserHostFailure> {
 
 #[cfg(test)]
 mod tests {
-    use sottomano_panel_proxy::browser_page_reports::{BrowserTabId, NewTabPlacement, TabCommand};
+    use sottomano_bus_contract::browser_page_reports::{BrowserTabId, NewTabPlacement, TabCommand};
 
     use super::*;
 

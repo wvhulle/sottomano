@@ -1,5 +1,5 @@
 use clap::{Args, Subcommand};
-use sottomano_panel_proxy::{
+use sottomano_bus_contract::{
     bus_contract::ControlCallRefusal, panel_menu_hints::PanelMenuHints1Proxy,
     session_bus_reach::panel_delivery,
 };

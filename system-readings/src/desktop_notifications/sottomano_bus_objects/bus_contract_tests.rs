@@ -1,6 +1,6 @@
 use std::{os::unix::net::UnixStream, sync::Arc};
 
-use sottomano_panel_proxy::{
+use sottomano_bus_contract::{
     browser_launcher::BrowserLauncher1Proxy,
     browser_page_reports::{BrowserPageReports1Proxy, NewTabPlacement},
     bus_contract::{

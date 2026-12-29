@@ -2,7 +2,7 @@ use std::{io, process::ExitCode};
 
 use clap::{Args, Subcommand};
 use jiff::{SignedDuration, ToSpan, Zoned, civil::Time};
-use sottomano_panel_proxy::{
+use sottomano_bus_contract::{
     bus_contract::{ControlCallRefusal, NOTIFICATION_QUIET_MODE_PATH},
     notification_quiet_mode::{
         NotificationQuietMode1Proxy, QuietControlSource, QuietState, UNBOUNDED_END,

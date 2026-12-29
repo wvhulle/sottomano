@@ -3,7 +3,7 @@ mod commands;
 use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
-use sottomano_panel_proxy::{
+use sottomano_bus_contract::{
     bus_contract::ControlCallRefusal,
     session_bus_reach::{SessionBusReach, reach_session_bus},
 };

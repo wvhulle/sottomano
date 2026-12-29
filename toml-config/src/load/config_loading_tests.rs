@@ -1,6 +1,6 @@
 use std::{env, fs};
 
-use sottomano_panel_proxy::browser_page_reports::NewTabPlacement;
+use sottomano_bus_contract::browser_page_reports::NewTabPlacement;
 use sottomano_system_ids::ProcessId;
 
 use super::{ConfigFile, LoadError, UserConfig, config_toml, default_config_toml};

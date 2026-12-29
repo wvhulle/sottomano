@@ -1,5 +1,5 @@
 use clap::{Args, Subcommand, ValueEnum};
-use sottomano_panel_proxy::{
+use sottomano_bus_contract::{
     bus_contract::{COLOR_SCHEME_SWITCH_PATH, ControlCallRefusal},
     color_scheme_switch::{
         AutoSwitchState, ColorScheme, ColorSchemeReading, ColorSchemeSwitch1Proxy,

@@ -2,7 +2,7 @@ use std::{path::PathBuf, time::Duration};
 
 use clap::{Args, Subcommand};
 use jiff::SignedDuration;
-use sottomano_panel_proxy::{
+use sottomano_bus_contract::{
     bus_contract::ControlCallRefusal, session_bus_reach::panel_delivery,
     terminal_command_reports::TerminalCommandReports1Proxy,
 };

@@ -3,7 +3,7 @@ use std::{sync::Arc, time::Duration};
 use sottomano_app_integration::shell_integration::shell_reports::{
     ShellActivity, ShellIntegrationEvent, ShellReport,
 };
-use sottomano_panel_proxy::{
+use sottomano_bus_contract::{
     bus_contract::ControlCallRefusal,
     terminal_command_reports::{FinishedCommand, ShellPlace},
 };

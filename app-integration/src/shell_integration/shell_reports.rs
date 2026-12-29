@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
-pub use sottomano_panel_proxy::terminal_command_reports::FinishedCommand;
-use sottomano_panel_proxy::terminal_command_reports::ShellPlace;
+pub use sottomano_bus_contract::terminal_command_reports::FinishedCommand;
+use sottomano_bus_contract::terminal_command_reports::ShellPlace;
 use sottomano_system_ids::ProcessId;
 
 use crate::browser::firefox::firefox_tabs::FirefoxTab;

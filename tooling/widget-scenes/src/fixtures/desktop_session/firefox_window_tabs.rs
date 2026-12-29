@@ -8,11 +8,11 @@ use sottomano_app_integration::browser::firefox::{
         ScreenShare, SizedDownloads, TabAttention, TabResidence, ZoomPercent,
     },
 };
-use sottomano_compositor_model::compositor_ids::WindowId;
-use sottomano_panel_proxy::{
+use sottomano_bus_contract::{
     browser_page_reports::{BrowserTabId, BrowserWindowId},
     browser_window_marker::window_marker,
 };
+use sottomano_compositor_model::compositor_ids::WindowId;
 use sottomano_surfaces::icon_catalog::favicons::Favicons;
 use sottomano_system_ids::ProcessId;
 

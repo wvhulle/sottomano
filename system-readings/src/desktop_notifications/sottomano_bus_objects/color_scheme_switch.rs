@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use sottomano_panel_proxy::{
+use sottomano_bus_contract::{
     bus_contract::ControlCallRefusal,
     color_scheme_switch::{AutoSwitchState, ColorScheme, ColorSchemeReading, UNSCHEDULED_SWITCH},
 };

@@ -1,4 +1,4 @@
-use sottomano_panel_proxy::notification_ids::{CloseReason, NotificationId};
+use sottomano_bus_contract::notification_ids::{CloseReason, NotificationId};
 use sottomano_system_ids::ProcessId;
 use sottomano_system_readings::desktop_notifications::notification_data::Outbound;
 

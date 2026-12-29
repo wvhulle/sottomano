@@ -21,7 +21,7 @@ One diagram per flow. Building and testing is in [Development](development.md).
 | `panel-menus/` | the zone crates combined into one set of menus |
 | `sottomano/` | the running shell |
 | `system-ids/` | typed process, user and session ids |
-| `panel-proxy/` | the session bus interfaces the shell serves, their proxies and wire types |
+| `bus-contract/` | the session bus interfaces the shell serves, their proxies and wire types |
 | `ctl/` | `sottomanoctl` and the browser's native messaging host |
 | `tooling/` | scenes and fixtures, tour recordings, xtask |
 

@@ -4,11 +4,11 @@ use std::{
 };
 
 use sottomano_app_integration::shell_integration::shell_reports::ShellIntegrationEvent;
-use sottomano_compositor_model::compositor_ids::WindowId;
-pub use sottomano_panel_proxy::{
+pub use sottomano_bus_contract::{
     notification_ids::{CloseReason, NotANotificationId, NotificationId},
     window_notifications::FocusedWindowPolicy,
 };
+use sottomano_compositor_model::compositor_ids::WindowId;
 use sottomano_system_ids::ProcessId;
 use sottomano_toml_config::{notification_categories::NotificationCategory, severity::Severity};
 use uom::si::f64::Ratio;

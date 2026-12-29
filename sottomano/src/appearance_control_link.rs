@@ -1,9 +1,9 @@
 use iced::Task;
+use sottomano_bus_contract::color_scheme_switch::ColorScheme;
 use sottomano_compositor_model::compositor_backend::CompositorBackend;
 use sottomano_panel_menus::{
     panel_bars::top_bar::TopBarMessage, panel_menus::menu_routing::PanelMenusMessage,
 };
-use sottomano_panel_proxy::color_scheme_switch::ColorScheme;
 use sottomano_system_readings::desktop_notifications::appearance_requests::{
     AppearanceRequest, AppearanceStatus, AppearanceStatusPublisher, SchemeReading,
 };

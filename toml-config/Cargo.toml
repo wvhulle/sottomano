@@ -8,7 +8,7 @@ license.workspace = true
 workspace = true
 
 [dependencies]
-sottomano-panel-proxy = { path = "../panel-proxy" }
+sottomano-bus-contract = { path = "../bus-contract" }
 bytesize.workspace = true
 chrono.workspace = true
 chrono-tz.workspace = true

@@ -1,7 +1,7 @@
 use std::{collections::HashMap, sync::Arc, time::Duration};
 
 use sottomano_app_integration::program_icons::theme_icon_name;
-use sottomano_panel_proxy::{
+use sottomano_bus_contract::{
     bus_contract::ControlCallRefusal,
     window_notifications::{FocusedWindowPolicy, NotificationActionChoice, toast_hint_names},
 };
@@ -222,7 +222,7 @@ impl WindowNotifications {
 mod tests {
     use std::{collections::HashMap, time::Duration};
 
-    use sottomano_panel_proxy::window_notifications::toast_hint_names;
+    use sottomano_bus_contract::window_notifications::toast_hint_names;
     use zbus::OwnedVariant;
 
     use super::{hinted_expire_timeout, notification_body};

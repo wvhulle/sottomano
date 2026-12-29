@@ -1,5 +1,5 @@
 use chrono::{DateTime, Local};
-use sottomano_panel_proxy::{
+use sottomano_bus_contract::{
     bus_contract::COLOR_SCHEME_SWITCH_PATH,
     color_scheme_switch::{AutoSwitchState, ColorScheme},
 };

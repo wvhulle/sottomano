@@ -4,7 +4,7 @@ use sottomano_app_integration::{
     browser::firefox::firefox_tabs::FirefoxTab,
     shell_integration::shell_reports::ShellIntegrationEvent,
 };
-use sottomano_panel_proxy::{
+use sottomano_bus_contract::{
     browser_page_reports::{BrowserTabId, NewTabPlacement, TabCommand},
     bus_contract::{BROWSER_PAGE_REPORTS_PATH, ControlCallRefusal},
 };

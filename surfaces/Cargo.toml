@@ -11,7 +11,7 @@ workspace = true
 [dependencies]
 gamepad-steer-proxy.workspace = true
 sottomano-app-integration = { path = "../app-integration" }
-sottomano-panel-proxy = { path = "../panel-proxy" }
+sottomano-bus-contract = { path = "../bus-contract" }
 sottomano-system-ids = { path = "../system-ids" }
 corredo = { path = "../corredo", features = ["chrono", "karaoke", "markup"] }
 sottomano-toml-config = { path = "../toml-config" }

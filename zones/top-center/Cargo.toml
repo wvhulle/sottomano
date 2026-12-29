@@ -15,7 +15,7 @@ sottomano-surfaces = { path = "../../surfaces" }
 corredo = { path = "../../corredo", features = ["chrono", "karaoke", "markup"] }
 sottomano-toml-config = { path = "../../toml-config" }
 sottomano-compositor-model = { path = "../../compositors/model" }
-sottomano-panel-proxy = { path = "../../panel-proxy" }
+sottomano-bus-contract = { path = "../../bus-contract" }
 sottomano-system-readings = { path = "../../system-readings" }
 sottomano-system-commands = { path = "../../system-commands" }
 chrono.workspace = true

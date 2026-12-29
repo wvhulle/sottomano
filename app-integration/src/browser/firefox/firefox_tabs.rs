@@ -2,14 +2,14 @@ use std::collections::HashMap;
 
 use procfs::{ProcError, process::Process};
 use serde::Deserialize;
+pub use sottomano_bus_contract::browser_page_reports::{BrowsingPrivacy, TabSound};
+use sottomano_bus_contract::{
+    browser_page_reports::{BrowserTabId, BrowserWindowId},
+    browser_window_marker::MarkedTitle,
+};
 use sottomano_compositor_model::{
     compositor_window_facts::{WindowPid, WindowTitle},
     compositor_window_state::CompositorWindow,
-};
-pub use sottomano_panel_proxy::browser_page_reports::{BrowsingPrivacy, TabSound};
-use sottomano_panel_proxy::{
-    browser_page_reports::{BrowserTabId, BrowserWindowId},
-    browser_window_marker::MarkedTitle,
 };
 use sottomano_system_ids::ProcessId;
 
@@ -150,11 +150,11 @@ impl FirefoxTabs {
 
 #[cfg(test)]
 mod tests {
+    use sottomano_bus_contract::browser_window_marker::window_marker;
     use sottomano_compositor_model::{
         compositor_ids::WindowId, compositor_test_windows::unplaced_compositor_window,
         compositor_window_facts::WindowAppId,
     };
-    use sottomano_panel_proxy::browser_window_marker::window_marker;
 
     use super::*;
     use crate::browser::firefox::tab_details::CaptureActivity;

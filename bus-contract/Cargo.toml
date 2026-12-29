@@ -1,5 +1,5 @@
 [package]
-name = "sottomano-panel-proxy"
+name = "sottomano-bus-contract"
 description = "Session bus proxies and wire types of the work.sottomano interfaces served by the sottomano desktop shell."
 publish.workspace = true
 edition.workspace = true
@@ -10,7 +10,7 @@ license.workspace = true
 workspace = true
 
 [lib]
-name = "sottomano_panel_proxy"
+name = "sottomano_bus_contract"
 path = "src/lib.rs"
 
 [dependencies]

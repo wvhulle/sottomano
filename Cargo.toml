@@ -12,7 +12,7 @@ members = [
   "compositors/sway",
   "compositors/connection",
   "system-ids",
-  "panel-proxy",
+  "bus-contract",
   "ctl",
   "app-integration",
   "pipewire-session",

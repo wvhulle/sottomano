@@ -1,6 +1,6 @@
 use clap::{Args, ValueEnum};
 use jiff::SignedDuration;
-use sottomano_panel_proxy::window_notifications::{
+use sottomano_bus_contract::window_notifications::{
     BodyFormat, FocusedWindowPolicy, NotificationActionChoice, NotificationSeverity, NotifyRequest,
     TitledWindow, ToastCategory, ToastExpiry, ToastProgress, ToastReply, ToastSound, ToastTag,
     ToastWindowTarget, WindowNotification,

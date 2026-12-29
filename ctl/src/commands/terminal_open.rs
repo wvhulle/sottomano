@@ -1,6 +1,6 @@
 use std::process::ExitCode;
 
-use sottomano_panel_proxy::{
+use sottomano_bus_contract::{
     bus_contract::ControlCallRefusal,
     session_bus_reach::{PanelDelivery, panel_delivery},
     terminal_launcher::TerminalLauncher1Proxy,

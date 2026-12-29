@@ -38,7 +38,7 @@ changelog_include = [
   "sottomano-niri",
   "sottomano-panel-menus",
   "sottomano-panel-nodes",
-  "sottomano-panel-proxy",
+  "sottomano-bus-contract",
   "sottomano-phosphor-icons",
   "sottomano-pipewire-session",
   "sottomano-simple-icons",

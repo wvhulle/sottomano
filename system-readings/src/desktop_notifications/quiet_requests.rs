@@ -1,5 +1,5 @@
 use chrono::{DateTime, Local};
-use sottomano_panel_proxy::{
+use sottomano_bus_contract::{
     bus_contract::NOTIFICATION_QUIET_MODE_PATH,
     notification_quiet_mode::{QuietControlSource, QuietState},
 };

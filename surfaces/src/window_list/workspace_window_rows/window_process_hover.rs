@@ -1,7 +1,7 @@
 use iced::Task;
 use sottomano_app_integration::window_caption::WindowCaption;
+use sottomano_bus_contract::browser_page_reports::BROWSER_HOST_BINARY;
 use sottomano_compositor_model::compositor_ids::WindowId;
-use sottomano_panel_proxy::browser_page_reports::BROWSER_HOST_BINARY;
 use sottomano_system_readings::desktop_windows_apps::{
     nix_package_facts::{InspectedProgram, NixPackageFactsSource},
     process_tree_inspection::{InspectionSource, ProcessSource, Watched},

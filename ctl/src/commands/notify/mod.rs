@@ -4,7 +4,7 @@ use std::{future::ready, pin::pin};
 
 use clap::{Args, ValueEnum};
 use futures::TryStreamExt;
-use sottomano_panel_proxy::{
+use sottomano_bus_contract::{
     bus_contract::ControlCallRefusal,
     notification_ids::NotificationId,
     notification_outcome_signals::{ActionInvoked, NotificationClosed, NotificationReplied},

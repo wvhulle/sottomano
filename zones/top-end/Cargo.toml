@@ -21,7 +21,7 @@ sottomano-system-readings = { path = "../../system-readings" }
 sottomano-system-commands = { path = "../../system-commands" }
 bytesize.workspace = true
 chrono.workspace = true
-sottomano-panel-proxy = { path = "../../panel-proxy" }
+sottomano-bus-contract = { path = "../../bus-contract" }
 diesel.workspace = true
 iced.workspace = true
 iced_controller_diagram.workspace = true

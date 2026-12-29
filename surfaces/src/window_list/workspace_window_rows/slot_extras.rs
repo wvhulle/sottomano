@@ -4,10 +4,10 @@ use sottomano_app_integration::{
     browser::firefox::{firefox_tabs::TabSound, tab_details::DeviceCaptures},
     window_caption::WindowCaption,
 };
+use sottomano_bus_contract::browser_page_reports::TabCommand;
 use sottomano_compositor_model::compositor_window_facts::{
     Urgency, WindowFocus, WindowPid, WindowTiling,
 };
-use sottomano_panel_proxy::browser_page_reports::TabCommand;
 use sottomano_system_readings::{
     desktop_windows_apps::{
         unity_launcher_badges::{LauncherCount, LauncherProgress},
