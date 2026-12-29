@@ -85,7 +85,7 @@
     --sidebar-bg: var(--sottomano-background);
     --sidebar-fg: var(--sottomano-secondary);
     --sidebar-non-existant: var(--sottomano-background-strong);
-    --sidebar-active: var(--sottomano-background);
+    --sidebar-active: var(--sottomano-text);
     --sidebar-spacer: var(--sottomano-background-strong);
     --sidebar-header-border-color: var(--sottomano-primary);
 
