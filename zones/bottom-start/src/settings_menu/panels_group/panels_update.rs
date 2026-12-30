@@ -2,7 +2,7 @@ use iced::Task;
 use sottomano_panel_nodes::{
     group_indicators::{
         node_tree::{ChildEvent, KeyedChildEvent, NodeAction},
-        slider_control::{Action as SliderAction, ControlMessage},
+        slider_control::{ControlMessage, SliderAction},
     },
     menu_update::ShellRequest,
     setting_indicators::{SettingMessage, controlled_setting},
@@ -43,7 +43,7 @@ impl PanelSettings {
             SettingMessage::Controlled(control) => control,
         };
         let persisting = match framing_controls.float_offset.update(control) {
-            SliderAction::Commit(value) => {
+            SliderAction::WriteLevel(value) => {
                 framing_controls.framing_overrides.float_offset_px =
                     ThemeSetting::Overridden(value);
                 Task::future(theme_store::save_panel_framing_overrides(
@@ -56,10 +56,9 @@ impl PanelSettings {
                     ))
                 })
             }
-            SliderAction::None
-            | SliderAction::Opened
-            | SliderAction::Adjust(_)
-            | SliderAction::Right => Task::none(),
+            SliderAction::None | SliderAction::Opened | SliderAction::SecondaryPressed => {
+                Task::none()
+            }
         };
         if self.framing() == framing_before {
             NodeAction::Run(persisting)

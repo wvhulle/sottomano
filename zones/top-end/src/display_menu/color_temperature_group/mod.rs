@@ -292,8 +292,8 @@ impl GroupNode for ColorTemperatureGroup {
                 if let Some(gamma) = self.readings.gamma.get() {
                     self.readings
                         .dimming
-                        .update(ControlMessage::Sample(percent_f(gamma.brightness)));
-                    self.readings.warmth.update(ControlMessage::Sample(
+                        .update(ControlMessage::SourceReported(percent_f(gamma.brightness)));
+                    self.readings.warmth.update(ControlMessage::SourceReported(
                         gamma.temperature.get::<kelvin>() as f32,
                     ));
                 }

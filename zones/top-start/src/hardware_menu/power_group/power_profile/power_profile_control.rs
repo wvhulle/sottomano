@@ -3,7 +3,7 @@ use std::{collections::HashMap, ops::RangeInclusive, time::Instant};
 use iced::Task;
 use sottomano_panel_nodes::group_indicators::{
     node_tree::BusLink,
-    slider_control::{Action, ControlMessage, SliderControl},
+    slider_control::{ControlMessage, SliderAction, SliderControl},
 };
 use sottomano_surfaces::{
     background_runtime::clock::Clock,
@@ -104,7 +104,7 @@ pub fn commit_profile_switch(
     let BusLink::Connected(system_bus) = system_bus else {
         return Task::none();
     };
-    ControlMessage::commit(
+    ControlMessage::write_level(
         "power profile set",
         profile.position(),
         power_profile_selection::set(system_bus.clone(), profile),
@@ -134,7 +134,7 @@ impl PowerProfileControl {
                 self.status.receive(delivery, clock);
                 if let Some(profile) = self.active_profile() {
                     self.control
-                        .update(ControlMessage::Sample(profile.position()));
+                        .update(ControlMessage::SourceReported(profile.position()));
                 }
             }
             ProfileControlMessage::Conditions(delivery) => {
@@ -159,10 +159,12 @@ impl PowerProfileControl {
         control_message: ControlMessage,
     ) -> Task<ProfileControlMessage> {
         match self.control.update(control_message) {
-            Action::Commit(value) => {
+            SliderAction::WriteLevel(value) => {
                 commit_profile_switch(system_bus, Profile::nearest_position_profile(value))
             }
-            Action::Opened | Action::None | Action::Right | Action::Adjust(_) => Task::none(),
+            SliderAction::Opened | SliderAction::None | SliderAction::SecondaryPressed => {
+                Task::none()
+            }
         }
     }
 

@@ -1,15 +1,17 @@
 use std::error::Error;
 
 use corredo::value_controls::{
-    SliderEffect, SliderGesture, SliderMessage, SourceTracking, ValueWrite, WriteOutcome,
+    SliderEffect, SliderGesture, SliderMessage, SourceTracking, WriteOutcome,
 };
 use iced::Task;
 use sottomano_surfaces::notification_toasts::announced_change::LevelChangeOrigin;
 
-use super::{Action, ControlMessage, ControlWriteFailure, SliderControl, SliderLevelAnnouncing};
+use super::{
+    ControlMessage, ControlWriteFailure, SliderAction, SliderControl, SliderLevelAnnouncing,
+};
 
 impl ControlMessage {
-    pub fn commit<WriteError: Error + Send + Sync + 'static>(
+    pub fn write_level<WriteError: Error + Send + Sync + 'static>(
         label: &'static str,
         value: f32,
         write: impl Future<Output = Result<(), WriteError>> + Send + 'static,
@@ -21,7 +23,7 @@ impl ControlMessage {
             })
         };
         Task::perform(device_write, move |write_outcome| {
-            ControlMessage::DeviceAccepted {
+            ControlMessage::LevelWriteFinished {
                 value,
                 write_outcome,
             }
@@ -44,18 +46,18 @@ impl ControlMessage {
 
 impl SliderControl {
     #[allow(clippy::needless_pass_by_value)]
-    pub fn update(&mut self, msg: ControlMessage) -> Action {
-        match msg {
+    pub fn update(&mut self, control_message: ControlMessage) -> SliderAction {
+        match control_message {
             ControlMessage::Press => self.gestured(SliderGesture::Toggle),
             ControlMessage::Scroll(delta) => self.gestured(SliderGesture::Scroll(delta)),
             ControlMessage::Set(position) => self.gestured(SliderGesture::Drag(position)),
             ControlMessage::Release => self.gestured(SliderGesture::Release),
-            ControlMessage::DeviceAccepted {
+            ControlMessage::LevelWriteFinished {
                 value,
                 write_outcome,
             } => into_action(
                 self.expanding_slider
-                    .update(SliderMessage::AbsoluteWritten {
+                    .update(SliderMessage::LevelWriteFinished {
                         value,
                         outcome: slider_write_outcome(write_outcome),
                     }),
@@ -66,7 +68,7 @@ impl SliderControl {
             } => {
                 let follow_up = self
                     .expanding_slider
-                    .update(SliderMessage::AbsoluteWritten {
+                    .update(SliderMessage::LevelWriteFinished {
                         value,
                         outcome: slider_write_outcome(write_outcome),
                     });
@@ -79,24 +81,16 @@ impl SliderControl {
                 }
                 into_action(follow_up)
             }
-            ControlMessage::Adjusted(value) => into_action(
-                self.expanding_slider
-                    .update(SliderMessage::RelativeWritten(value)),
-            ),
-            ControlMessage::AdjustFailed => {
-                self.expanding_slider.update(SliderMessage::RelativeFailed);
-                Action::None
-            }
-            ControlMessage::Sample(sample) => {
+            ControlMessage::SourceReported(reported_value) => {
                 let tracking_before = self.expanding_slider.synced_value.source_tracking();
                 let shown_before = self.expanding_slider.synced_value.shown_value();
                 self.expanding_slider
-                    .update(SliderMessage::SourceReported(sample));
+                    .update(SliderMessage::SourceReported(reported_value));
                 let moved = (self.expanding_slider.synced_value.shown_value() - shown_before).abs()
                     >= self.expanding_slider.slider_step / 2.0;
                 let change_origin = match tracking_before {
                     SourceTracking::FollowingSource if moved => LevelChangeOrigin::OutsidePanel,
-                    SourceTracking::FollowingSource | SourceTracking::Diverging => {
+                    SourceTracking::FollowingSource | SourceTracking::AwaitingSource => {
                         LevelChangeOrigin::FromPanel
                     }
                 };
@@ -104,11 +98,11 @@ impl SliderControl {
                 {
                     announcement.device_reported(change_origin);
                 }
-                Action::None
+                SliderAction::None
             }
-            ControlMessage::Level(level) => {
-                self.live = level;
-                Action::None
+            ControlMessage::PeakLevel(peak_level) => {
+                self.peak_level = peak_level;
+                SliderAction::None
             }
             ControlMessage::Activity(slider_activity) => {
                 let change_origin = if slider_activity == self.slider_activity {
@@ -121,13 +115,13 @@ impl SliderControl {
                 {
                     announcement.device_reported(change_origin);
                 }
-                Action::None
+                SliderAction::None
             }
-            ControlMessage::Right => Action::Right,
+            ControlMessage::SecondaryPressed => SliderAction::SecondaryPressed,
         }
     }
 
-    fn gestured(&mut self, gesture: SliderGesture) -> Action {
+    fn gestured(&mut self, gesture: SliderGesture) -> SliderAction {
         into_action(
             self.expanding_slider
                 .update(SliderMessage::Gesture(gesture)),
@@ -142,7 +136,7 @@ impl From<SliderGesture> for ControlMessage {
             SliderGesture::Scroll(delta) => Self::Scroll(delta),
             SliderGesture::Drag(position) => Self::Set(position),
             SliderGesture::Release => Self::Release,
-            SliderGesture::SecondaryPress => Self::Right,
+            SliderGesture::SecondaryPress => Self::SecondaryPressed,
         }
     }
 }
@@ -154,12 +148,11 @@ fn slider_write_outcome(write_outcome: Result<(), ControlWriteFailure>) -> Write
     }
 }
 
-fn into_action(slider_effect: SliderEffect) -> Action {
+fn into_action(slider_effect: SliderEffect) -> SliderAction {
     match slider_effect {
-        SliderEffect::Write(ValueWrite::Absolute(value)) => Action::Commit(value),
-        SliderEffect::Write(ValueWrite::Relative(delta)) => Action::Adjust(delta),
-        SliderEffect::Opened => Action::Opened,
-        SliderEffect::SecondaryPressed => Action::Right,
-        SliderEffect::Closed | SliderEffect::Unchanged => Action::None,
+        SliderEffect::WriteLevel(value) => SliderAction::WriteLevel(value),
+        SliderEffect::Opened => SliderAction::Opened,
+        SliderEffect::SecondaryPressed => SliderAction::SecondaryPressed,
+        SliderEffect::Closed | SliderEffect::Unchanged => SliderAction::None,
     }
 }

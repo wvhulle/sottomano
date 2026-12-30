@@ -2,7 +2,7 @@ use std::ops::Index;
 
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{BusLink, NodeAction},
-    slider_control::{Action, ControlMessage, SliderControl, as_percent},
+    slider_control::{ControlMessage, SliderAction, SliderControl, as_percent},
     unit_switch::UnitSwitch,
 };
 use sottomano_surfaces::hover_cards::latest_source_value::LatestSourceValue;
@@ -46,15 +46,15 @@ impl ColorTemperatureReadings {
     ) -> NodeAction<ColorTemperatureMessage> {
         self.dimming.scroll_by(scroll_step);
         match self.dimming.update(control_message) {
-            Action::Opened => {
+            SliderAction::Opened => {
                 self.warmth.close();
                 NodeAction::None
             }
-            Action::Commit(value) => {
+            SliderAction::WriteLevel(value) => {
                 let BusLink::Connected(session_bus) = &self.session_bus else {
                     return NodeAction::None;
                 };
-                ControlMessage::commit(
+                ControlMessage::write_level(
                     "gamma dim",
                     value,
                     gammarelay_color_writes::set_brightness(session_bus.clone(), as_percent(value)),
@@ -65,7 +65,7 @@ impl ColorTemperatureReadings {
                 })
                 .into()
             }
-            Action::None | Action::Right | Action::Adjust(_) => NodeAction::None,
+            SliderAction::None | SliderAction::SecondaryPressed => NodeAction::None,
         }
     }
 
@@ -74,11 +74,11 @@ impl ColorTemperatureReadings {
         control_message: ControlMessage,
     ) -> NodeAction<ColorTemperatureMessage> {
         match self.warmth.update(control_message) {
-            Action::Opened => {
+            SliderAction::Opened => {
                 self.dimming.close();
                 NodeAction::None
             }
-            Action::Commit(value) => {
+            SliderAction::WriteLevel(value) => {
                 let BusLink::Connected(session_bus) = &self.session_bus else {
                     return NodeAction::None;
                 };
@@ -88,16 +88,15 @@ impl ColorTemperatureReadings {
                     .request(RunChange::Stop)
                     .map(ColorTemperatureMessage::SunFollow)
                     .chain(
-                        ControlMessage::commit("gamma temperature", value, temperature_write).map(
-                            |control| ColorTemperatureMessage::GammaControlled {
+                        ControlMessage::write_level("gamma temperature", value, temperature_write)
+                            .map(|control| ColorTemperatureMessage::GammaControlled {
                                 setting: GammaSetting::Warmth,
                                 control,
-                            },
-                        ),
+                            }),
                     )
                     .into()
             }
-            Action::None | Action::Right | Action::Adjust(_) => NodeAction::None,
+            SliderAction::None | SliderAction::SecondaryPressed => NodeAction::None,
         }
     }
 }

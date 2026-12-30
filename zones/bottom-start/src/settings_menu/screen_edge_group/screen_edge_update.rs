@@ -2,7 +2,7 @@ use iced::Task;
 use sottomano_panel_nodes::{
     group_indicators::{
         node_tree::{ChildEvent, KeyedChildEvent, NodeAction},
-        slider_control::{Action as SliderAction, ControlMessage},
+        slider_control::{ControlMessage, SliderAction},
     },
     setting_indicators::{SettingMessage, controlled_setting},
 };
@@ -65,7 +65,8 @@ impl ScreenEdgeSettings {
                 self.persisted_overrides()
             }
             SettingMessage::Controlled(control) => {
-                let SliderAction::Commit(opacity_percent) = shadow_controls.opacity.update(control)
+                let SliderAction::WriteLevel(opacity_percent) =
+                    shadow_controls.opacity.update(control)
                 else {
                     return NodeAction::None;
                 };
@@ -85,7 +86,7 @@ impl ScreenEdgeSettings {
                 self.persisted_overrides()
             }
             SettingMessage::Controlled(control) => {
-                let SliderAction::Commit(reach_px) = shadow_controls.reach_px.update(control)
+                let SliderAction::WriteLevel(reach_px) = shadow_controls.reach_px.update(control)
                 else {
                     return NodeAction::None;
                 };

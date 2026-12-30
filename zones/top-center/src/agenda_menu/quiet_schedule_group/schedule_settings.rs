@@ -1,6 +1,6 @@
 use iced::Task;
 use sottomano_panel_nodes::group_indicators::slider_control::{
-    Action, ControlMessage, SliderControl,
+    ControlMessage, SliderAction, SliderControl,
 };
 
 use super::{
@@ -24,7 +24,7 @@ impl QuietScheduleControl {
 
     #[must_use]
     pub fn schedule(&self) -> QuietHoursSchedule {
-        self.schedule_at(|slider| slider.expanding_slider.synced_value.reported_value())
+        self.schedule_at(|slider| slider.expanding_slider.synced_value.reported_value)
     }
 
     pub(super) fn requested_schedule(&self) -> QuietHoursSchedule {
@@ -35,13 +35,15 @@ impl QuietScheduleControl {
         self.schedule_adherence = schedule.schedule_adherence;
         self.sliders
             .quiet_from
-            .update(ControlMessage::Sample(clock_minutes(schedule.start)));
+            .update(ControlMessage::SourceReported(clock_minutes(
+                schedule.start,
+            )));
         self.sliders
             .quiet_until
-            .update(ControlMessage::Sample(clock_minutes(schedule.end)));
+            .update(ControlMessage::SourceReported(clock_minutes(schedule.end)));
         self.sliders
             .screen_off
-            .update(ControlMessage::Sample(screen_off_position(
+            .update(ControlMessage::SourceReported(screen_off_position(
                 schedule.screen_off,
             )));
         self.sliders
@@ -63,14 +65,14 @@ impl QuietScheduleControl {
         control: ControlMessage,
     ) -> Task<QuietScheduleMessage> {
         match self.sliders[slider].update(control) {
-            Action::Opened => {
+            SliderAction::Opened => {
                 [QuietSlider::Start, QuietSlider::End, QuietSlider::ScreenOff]
                     .into_iter()
                     .filter(|other| *other != slider)
                     .for_each(|other| self.sliders[other].close());
                 Task::none()
             }
-            Action::Commit(value) => {
+            SliderAction::WriteLevel(value) => {
                 if slider == QuietSlider::ScreenOff {
                     self.sliders
                         .screen_off
@@ -83,7 +85,7 @@ impl QuietScheduleControl {
                     },
                 )
             }
-            Action::None | Action::Right | Action::Adjust(_) => Task::none(),
+            SliderAction::None | SliderAction::SecondaryPressed => Task::none(),
         }
     }
 }

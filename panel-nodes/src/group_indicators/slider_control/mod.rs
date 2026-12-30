@@ -15,7 +15,7 @@ pub mod slider_look;
 use std::{borrow::Cow, ops::RangeInclusive};
 
 use chrono::Locale;
-use corredo::value_controls::{ExpandingSlider, ScrollWrites, SecondaryPress};
+use corredo::value_controls::{ExpandingSlider, SecondaryPress};
 use iced::mouse::ScrollDelta;
 use sottomano_surfaces::{
     glyph_icons::{
@@ -57,7 +57,7 @@ pub struct SliderControl {
     pub name: Cow<'static, str>,
     pub expanding_slider: ExpandingSlider,
     slider_activity: SliderActivity,
-    live: f32,
+    peak_level: f32,
     pub readout: fn(f32, Locale) -> String,
     gauge: SliderGauge,
     label_format: SliderLabelFormat,
@@ -113,7 +113,7 @@ pub enum ControlMessage {
     Scroll(ScrollDelta),
     Set(f32),
     Release,
-    DeviceAccepted {
+    LevelWriteFinished {
         value: f32,
         write_outcome: Result<(), ControlWriteFailure>,
     },
@@ -121,12 +121,10 @@ pub enum ControlMessage {
         value: f32,
         write_outcome: Result<(), ControlWriteFailure>,
     },
-    Adjusted(f32),
-    AdjustFailed,
-    Sample(f32),
-    Level(f32),
+    SourceReported(f32),
+    PeakLevel(f32),
     Activity(SliderActivity),
-    Right,
+    SecondaryPressed,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -134,12 +132,11 @@ pub enum ControlWriteFailure {
     Rejected,
 }
 
-pub enum Action {
+pub enum SliderAction {
     None,
     Opened,
-    Commit(f32),
-    Adjust(f32),
-    Right,
+    WriteLevel(f32),
+    SecondaryPressed,
 }
 
 impl ShellSource for SliderControl {}
@@ -161,7 +158,7 @@ impl SliderControl {
             name: name.into(),
             expanding_slider: ExpandingSlider::new(range),
             slider_activity: SliderActivity::Active,
-            live: 1.0,
+            peak_level: 1.0,
             readout: |value, _| format!("{value:.0}"),
             gauge: SliderGauge::Gauged,
             label_format: SliderLabelFormat::Unlabeled,
@@ -239,14 +236,6 @@ impl SliderControl {
             expanding_slider: self
                 .expanding_slider
                 .secondary_press(SecondaryPress::Reported { does }),
-            ..self
-        }
-    }
-
-    #[must_use]
-    pub fn relative_scroll(self) -> Self {
-        Self {
-            expanding_slider: self.expanding_slider.scroll_writes(ScrollWrites::Relative),
             ..self
         }
     }

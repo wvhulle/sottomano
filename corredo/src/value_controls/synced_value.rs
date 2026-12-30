@@ -1,23 +1,15 @@
 use std::mem;
 
-#[must_use = "perform the write and report the outcome via `absolute_write_finished`, \
-              `relative_write_resolved` or `relative_write_failed`, or the value never advances"]
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum ValueWrite {
-    Absolute(f32),
-    Relative(f32),
-}
-
-#[derive(Debug, Clone, Copy)]
-pub struct Nudge {
-    pub step_delta: f32,
-    pub resulting_value: f32,
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WriteOutcome {
+    Accepted,
+    Rejected,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SourceTracking {
     FollowingSource,
-    Diverging,
+    AwaitingSource,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -30,37 +22,32 @@ pub enum DragWrites {
 #[derive(Debug, Default)]
 pub struct SyncedValue {
     drag_writes: DragWrites,
-    source_feedback: SourceFeedback,
+    pub reported_value: f32,
     pub user_request: UserRequest,
-    outgoing_write: OutgoingWrite,
 }
 
-#[derive(Debug, Default)]
-struct SourceFeedback {
-    reported_value: f32,
-    accepted_value: f32,
-}
-
-#[derive(Debug, Default)]
+#[derive(Debug, Clone, Copy, Default)]
 pub enum UserRequest {
     #[default]
     FollowingSource,
-    DraggingTo {
+    Requested {
         requested_value: f32,
-    },
-    AwaitingArrival {
-        requested_value: f32,
+        pointer_grip: PointerGrip,
+        write_progress: WriteProgress,
     },
 }
 
-#[derive(Debug, Default)]
-enum OutgoingWrite {
-    #[default]
-    NothingOutstanding,
-    AwaitingConfirmation,
-    AwaitingConfirmationWithQueuedNudge {
-        queued_step_delta: f32,
-    },
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PointerGrip {
+    Dragging,
+    Released,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub enum WriteProgress {
+    Unsent,
+    InFlight { written_value: f32 },
+    Accepted { written_value: f32 },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -70,37 +57,49 @@ pub enum SourceLag {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum SourceArrival {
+enum RequestProgress {
     Reached,
-    Lagging,
+    Approaching,
+    Departed,
 }
 
-impl SourceFeedback {
-    fn arrival_at(&self, value: f32, step: f32) -> SourceArrival {
-        if (self.reported_value - value).abs() <= step / 2.0 {
-            SourceArrival::Reached
+#[derive(Debug, Clone, Copy)]
+struct SourceMovement {
+    previous_value: f32,
+    reported_value: f32,
+}
+
+impl SourceMovement {
+    fn progress_towards(self, requested_value: f32, step: f32) -> RequestProgress {
+        let approach_start = self.previous_value.min(requested_value);
+        let approach_end = self.previous_value.max(requested_value);
+        if within_half_step(self.reported_value, requested_value, step) {
+            RequestProgress::Reached
+        } else if self.reported_value <= approach_start - step
+            || self.reported_value >= approach_end + step
+        {
+            RequestProgress::Departed
         } else {
-            SourceArrival::Lagging
+            RequestProgress::Approaching
         }
     }
 }
 
 impl UserRequest {
+    #[must_use]
     pub fn requested_value(&self) -> Option<f32> {
         match self {
             Self::FollowingSource => None,
-            Self::DraggingTo { requested_value } | Self::AwaitingArrival { requested_value } => {
-                Some(*requested_value)
-            }
+            Self::Requested {
+                requested_value, ..
+            } => Some(*requested_value),
         }
     }
 
-    fn requesting(&self, requested_value: f32) -> Self {
+    fn write_progress(&self) -> WriteProgress {
         match self {
-            Self::DraggingTo { .. } => Self::DraggingTo { requested_value },
-            Self::FollowingSource | Self::AwaitingArrival { .. } => {
-                Self::AwaitingArrival { requested_value }
-            }
+            Self::FollowingSource => WriteProgress::Unsent,
+            Self::Requested { write_progress, .. } => *write_progress,
         }
     }
 }
@@ -118,178 +117,173 @@ impl SyncedValue {
     pub fn shown_value(&self) -> f32 {
         self.user_request
             .requested_value()
-            .unwrap_or(self.source_feedback.reported_value)
-    }
-
-    #[must_use]
-    pub fn reported_value(&self) -> f32 {
-        self.source_feedback.reported_value
+            .unwrap_or(self.reported_value)
     }
 
     #[must_use]
     pub fn source_lag(&self, step: f32) -> SourceLag {
-        let Some(requested_value) = self.user_request.requested_value() else {
-            return SourceLag::CaughtUp;
-        };
-        match self.source_feedback.arrival_at(requested_value, step) {
-            SourceArrival::Lagging => SourceLag::LaggingAt(self.source_feedback.reported_value),
-            SourceArrival::Reached => SourceLag::CaughtUp,
+        if within_half_step(self.reported_value, self.shown_value(), step) {
+            SourceLag::CaughtUp
+        } else {
+            SourceLag::LaggingAt(self.reported_value)
         }
     }
 
     #[must_use]
     pub fn source_tracking(&self) -> SourceTracking {
-        match (&self.user_request, &self.outgoing_write) {
-            (UserRequest::FollowingSource, OutgoingWrite::NothingOutstanding) => {
-                SourceTracking::FollowingSource
-            }
-            _ => SourceTracking::Diverging,
+        match self.user_request {
+            UserRequest::FollowingSource => SourceTracking::FollowingSource,
+            UserRequest::Requested { .. } => SourceTracking::AwaitingSource,
         }
     }
 
-    pub fn drag_moved_to(&mut self, requested_value: f32) -> Option<ValueWrite> {
-        self.user_request = UserRequest::DraggingTo { requested_value };
+    #[must_use = "perform the write and report it via `level_write_finished`"]
+    pub fn drag_moved_to(&mut self, requested_value: f32) -> Option<f32> {
+        self.user_request = UserRequest::Requested {
+            requested_value,
+            pointer_grip: PointerGrip::Dragging,
+            write_progress: self.user_request.write_progress(),
+        };
         match self.drag_writes {
             DragWrites::WhileDragging => self.write_requested_value(),
             DragWrites::OnRelease => None,
         }
     }
 
-    pub fn drag_ended(&mut self, step: f32) -> Option<ValueWrite> {
-        if let UserRequest::DraggingTo { requested_value } = self.user_request {
-            self.user_request = UserRequest::AwaitingArrival { requested_value };
+    #[must_use = "perform the write and report it via `level_write_finished`"]
+    pub fn drag_ended(&mut self, step: f32) -> Option<f32> {
+        if let UserRequest::Requested { pointer_grip, .. } = &mut self.user_request {
+            *pointer_grip = PointerGrip::Released;
         }
         let release_write = self.write_requested_value();
-        self.follow_source_already_arrived(step);
+        if release_write.is_none() {
+            self.settle_request(self.reported_value, step);
+        }
         release_write
     }
 
-    fn follow_source_already_arrived(&mut self, step: f32) {
-        if !matches!(self.outgoing_write, OutgoingWrite::NothingOutstanding) {
-            return;
+    #[must_use = "perform the write and report it via `level_write_finished`"]
+    pub fn scrolled_to(&mut self, scrolled_value: f32) -> Option<f32> {
+        match &mut self.user_request {
+            UserRequest::Requested {
+                requested_value, ..
+            } => *requested_value = scrolled_value,
+            UserRequest::FollowingSource if same_level(scrolled_value, self.reported_value) => {
+                return None;
+            }
+            UserRequest::FollowingSource => {
+                self.user_request = UserRequest::Requested {
+                    requested_value: scrolled_value,
+                    pointer_grip: PointerGrip::Released,
+                    write_progress: WriteProgress::Unsent,
+                };
+            }
         }
-        let Some(requested_value) = self.user_request.requested_value() else {
-            return;
-        };
-        if self.source_feedback.arrival_at(requested_value, step) == SourceArrival::Reached {
-            self.user_request = UserRequest::FollowingSource;
-        }
-    }
-
-    pub fn scrolled_to(&mut self, requested_value: f32) -> Option<ValueWrite> {
-        self.user_request = self.user_request.requesting(requested_value);
         self.write_requested_value()
     }
 
-    pub fn nudged_by(&mut self, nudge: Nudge) -> Option<ValueWrite> {
-        let Nudge {
-            step_delta,
-            resulting_value,
-        } = nudge;
-        self.user_request = self.user_request.requesting(resulting_value);
-        match &mut self.outgoing_write {
-            OutgoingWrite::NothingOutstanding => {
-                self.outgoing_write = OutgoingWrite::AwaitingConfirmation;
-                Some(ValueWrite::Relative(step_delta))
-            }
-            OutgoingWrite::AwaitingConfirmation => {
-                self.outgoing_write = OutgoingWrite::AwaitingConfirmationWithQueuedNudge {
-                    queued_step_delta: step_delta,
-                };
-                None
-            }
-            OutgoingWrite::AwaitingConfirmationWithQueuedNudge { queued_step_delta } => {
-                *queued_step_delta += step_delta;
-                None
-            }
-        }
-    }
-
-    pub fn absolute_write_finished<WriteFailure>(
+    #[must_use = "perform the write and report it via `level_write_finished`"]
+    pub fn level_write_finished(
         &mut self,
-        written_value: f32,
-        write_outcome: &Result<(), WriteFailure>,
-    ) -> Option<ValueWrite> {
-        if let Ok(()) = write_outcome {
-            self.source_feedback.accepted_value = written_value;
-        }
-        match self.take_queued_nudge() {
-            Some(queued_step_delta) => Some(self.send_nudge(queued_step_delta)),
-            None => self.write_requested_value(),
-        }
-    }
-
-    pub fn relative_write_failed(&mut self) {
-        self.take_queued_nudge();
-        self.user_request = UserRequest::FollowingSource;
-    }
-
-    pub fn relative_write_resolved(&mut self, value: f32) -> Option<ValueWrite> {
-        let queued_nudge = self.take_queued_nudge();
-        self.source_feedback = SourceFeedback {
-            reported_value: value,
-            accepted_value: value,
+        finished_value: f32,
+        write_outcome: WriteOutcome,
+    ) -> Option<f32> {
+        let UserRequest::Requested {
+            requested_value,
+            pointer_grip,
+            write_progress,
+        } = &mut self.user_request
+        else {
+            return None;
         };
-        if let Some(queued_step_delta) = queued_nudge {
-            self.user_request = self.user_request.requesting(value + queued_step_delta);
-            Some(self.send_nudge(queued_step_delta))
-        } else {
-            self.user_request = UserRequest::FollowingSource;
-            None
+        let WriteProgress::InFlight { written_value } = *write_progress else {
+            return None;
+        };
+        if !same_level(written_value, finished_value) {
+            return None;
         }
+        *write_progress = match write_outcome {
+            WriteOutcome::Accepted => WriteProgress::Accepted { written_value },
+            WriteOutcome::Rejected => WriteProgress::Unsent,
+        };
+        if !same_level(*requested_value, written_value) {
+            return self.write_requested_value();
+        }
+        match (write_outcome, pointer_grip) {
+            (WriteOutcome::Rejected, PointerGrip::Released) => self.abandon_request(),
+            (WriteOutcome::Rejected, PointerGrip::Dragging) | (WriteOutcome::Accepted, _) => {}
+        }
+        None
     }
 
     pub fn source_reported(&mut self, reported_value: f32, step: f32) {
-        self.source_feedback.reported_value = reported_value;
-        if matches!(self.user_request, UserRequest::DraggingTo { .. })
-            || !matches!(self.outgoing_write, OutgoingWrite::NothingOutstanding)
-        {
-            return;
-        }
-        if self
-            .source_feedback
-            .arrival_at(self.source_feedback.accepted_value, step)
-            == SourceArrival::Reached
-        {
-            self.user_request = UserRequest::FollowingSource;
-        } else if self.user_request.requested_value().is_none() {
-            self.source_feedback.accepted_value = reported_value;
-        }
+        let previous_value = mem::replace(&mut self.reported_value, reported_value);
+        self.settle_request(previous_value, step);
     }
 
-    pub fn follow_source(&mut self) {
-        self.take_queued_nudge();
+    pub fn abandon_request(&mut self) {
         self.user_request = UserRequest::FollowingSource;
     }
 
-    fn take_queued_nudge(&mut self) -> Option<f32> {
-        match mem::take(&mut self.outgoing_write) {
-            OutgoingWrite::AwaitingConfirmationWithQueuedNudge { queued_step_delta } => {
-                Some(queued_step_delta)
+    fn settle_request(&mut self, previous_value: f32, step: f32) {
+        let UserRequest::Requested {
+            requested_value,
+            pointer_grip: PointerGrip::Released,
+            write_progress,
+        } = self.user_request
+        else {
+            return;
+        };
+        let request_progress = SourceMovement {
+            previous_value,
+            reported_value: self.reported_value,
+        }
+        .progress_towards(requested_value, step);
+        let request_ended = match write_progress {
+            WriteProgress::Unsent => request_progress == RequestProgress::Reached,
+            WriteProgress::InFlight { written_value } => {
+                request_progress == RequestProgress::Reached
+                    && same_level(written_value, requested_value)
             }
-            OutgoingWrite::NothingOutstanding | OutgoingWrite::AwaitingConfirmation => None,
+            WriteProgress::Accepted { .. } => request_progress != RequestProgress::Approaching,
+        };
+        if request_ended {
+            self.abandon_request();
         }
     }
 
-    fn send_nudge(&mut self, queued_step_delta: f32) -> ValueWrite {
-        self.outgoing_write = OutgoingWrite::AwaitingConfirmation;
-        ValueWrite::Relative(queued_step_delta)
-    }
-
-    #[expect(
-        clippy::float_cmp,
-        reason = "a request equal to the accepted value was already written"
-    )]
-    fn write_requested_value(&mut self) -> Option<ValueWrite> {
-        if !matches!(self.outgoing_write, OutgoingWrite::NothingOutstanding) {
+    fn write_requested_value(&mut self) -> Option<f32> {
+        let UserRequest::Requested {
+            requested_value,
+            write_progress,
+            ..
+        } = &mut self.user_request
+        else {
+            return None;
+        };
+        let last_known_value = match *write_progress {
+            WriteProgress::InFlight { .. } => return None,
+            WriteProgress::Unsent => self.reported_value,
+            WriteProgress::Accepted { written_value } => written_value,
+        };
+        if same_level(*requested_value, last_known_value) {
             return None;
         }
-        match self.user_request.requested_value() {
-            Some(requested_value) if requested_value != self.source_feedback.accepted_value => {
-                self.outgoing_write = OutgoingWrite::AwaitingConfirmation;
-                Some(ValueWrite::Absolute(requested_value))
-            }
-            _ => None,
-        }
+        *write_progress = WriteProgress::InFlight {
+            written_value: *requested_value,
+        };
+        Some(*requested_value)
     }
+}
+
+fn within_half_step(reported_value: f32, requested_value: f32, step: f32) -> bool {
+    (reported_value - requested_value).abs() <= step / 2.0
+}
+
+#[expect(
+    clippy::float_cmp,
+    reason = "a written level comes back unchanged when its write finishes"
+)]
+fn same_level(first_level: f32, second_level: f32) -> bool {
+    first_level == second_level
 }

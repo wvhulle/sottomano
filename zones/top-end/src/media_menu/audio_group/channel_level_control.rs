@@ -27,7 +27,6 @@ impl Default for ChannelSliders {
                 VOLUME_RANGE,
                 Phosphor::SpeakerHigh(Weight::Regular),
             )
-            .relative_scroll()
             .right_click("mute or unmute")
             .readout(|value, _| format!("{}%", as_percent(value)))
             .limited_by(Crossing::AtOrAbove, |config| {
@@ -39,7 +38,6 @@ impl Default for ChannelSliders {
                 VOLUME_RANGE,
                 Phosphor::Microphone(Weight::Regular),
             )
-            .relative_scroll()
             .right_click("mute or unmute")
             .readout(|value, _| format!("{}%", as_percent(value)))
             .glyph(input_glyph)
@@ -64,8 +62,9 @@ impl Index<ControlKind> for ChannelSliders {
 
 impl ChannelSliders {
     pub(super) fn meter(&mut self, peaks: Peaks) {
-        self.speaker.update(ControlMessage::Level(peaks.output));
-        self.microphone.update(ControlMessage::Level(peaks.input));
+        self.speaker.update(ControlMessage::PeakLevel(peaks.output));
+        self.microphone
+            .update(ControlMessage::PeakLevel(peaks.input));
     }
 
     pub(super) fn follow_graph(&mut self, graph: &AudioGraph) {
@@ -107,7 +106,7 @@ fn input_glyph(_value: f32, slider_activity: SliderActivity) -> Phosphor {
 
 fn feed(control: &mut SliderControl, channel: &DefaultChannel) {
     if let DefaultChannel::Resolved(sample) = channel {
-        control.update(ControlMessage::Sample(percent_f(sample.percent)));
+        control.update(ControlMessage::SourceReported(percent_f(sample.percent)));
         control.update(ControlMessage::Activity(SliderActivity::from(
             sample.mute_state,
         )));

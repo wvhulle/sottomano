@@ -7,7 +7,7 @@ use crate::{
     scroll_input::{ScrollStepAccumulator, scroll_steps},
     value_controls::{
         inline_slider,
-        synced_value::{SourceLag, SyncedValue, ValueWrite},
+        synced_value::{SourceLag, SyncedValue, WriteOutcome},
     },
 };
 
@@ -78,11 +78,7 @@ impl<PlaybackSession: Clone + PartialEq> SeekBar<PlaybackSession> {
                 None
             }
             SeekMessage::Release => {
-                let Some(ValueWrite::Absolute(seconds)) =
-                    self.synced_position.drag_ended(ARRIVAL_STEP_SECONDS)
-                else {
-                    return None;
-                };
+                let seconds = self.synced_position.drag_ended(ARRIVAL_STEP_SECONDS)?;
                 self.seek_to(seconds, timeline)
             }
             SeekMessage::Scroll(delta) => self.scrolled(delta, timeline),
@@ -116,11 +112,7 @@ impl<PlaybackSession: Clone + PartialEq> SeekBar<PlaybackSession> {
             return None;
         };
         let target = scrolled_position(self.shown_position(played), steps, length);
-        let Some(ValueWrite::Absolute(seconds)) =
-            self.synced_position.scrolled_to(target.as_secs_f32())
-        else {
-            return None;
-        };
+        let seconds = self.synced_position.scrolled_to(target.as_secs_f32())?;
         self.seek_to(seconds, timeline)
     }
 
@@ -135,13 +127,13 @@ impl<PlaybackSession: Clone + PartialEq> SeekBar<PlaybackSession> {
         }
         let _seek_sent_without_confirmation = self
             .synced_position
-            .absolute_write_finished(seconds, &Ok::<(), ()>(()));
+            .level_write_finished(seconds, WriteOutcome::Accepted);
         self.seek_session = SeekSession::SeekingIn(timeline.session.clone());
         Some(Duration::from_secs_f32(seconds))
     }
 
     fn follow_player(&mut self) {
-        self.synced_position.follow_source();
+        self.synced_position.abandon_request();
         self.seek_session = SeekSession::NoSeek;
     }
 

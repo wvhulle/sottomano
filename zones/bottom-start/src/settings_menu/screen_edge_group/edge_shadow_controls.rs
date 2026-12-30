@@ -65,10 +65,10 @@ impl EdgeShadowControls {
 
     pub(super) fn resample_sliders(&mut self) {
         let resolved = self.overrides.applied_to(self.theme_shadow);
-        self.opacity.update(ControlMessage::Sample(
+        self.opacity.update(ControlMessage::SourceReported(
             resolved.shape.opacity * PERCENT_PER_UNIT,
         ));
         self.reach_px
-            .update(ControlMessage::Sample(resolved.shape.reach_px));
+            .update(ControlMessage::SourceReported(resolved.shape.reach_px));
     }
 }

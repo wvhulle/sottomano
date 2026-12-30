@@ -3,7 +3,7 @@ use std::{collections::BTreeMap, ops::RangeInclusive};
 use iced::Task;
 use sottomano_panel_nodes::group_indicators::{
     node_tree::{BusLink, NodeAction},
-    slider_control::{Action, ControlMessage, SliderControl, as_percent, percent_f},
+    slider_control::{ControlMessage, SliderAction, SliderControl, as_percent, percent_f},
 };
 use sottomano_surfaces::hover_cards::latest_source_value::LatestSourceValue;
 use sottomano_system_commands::screen_brightness_color::clightd_backlight_writes;
@@ -46,7 +46,7 @@ impl MonitorReadings {
                     .readout(|value, _| format!("{}%", as_percent(value)))
                     .announces_level("Brightness")
                 })
-                .update(ControlMessage::Sample(percent_f(backlight.percent)));
+                .update(ControlMessage::SourceReported(percent_f(backlight.percent)));
         });
     }
 
@@ -62,7 +62,7 @@ impl MonitorReadings {
     ) -> NodeAction<MonitorMessage> {
         let write_settled = matches!(
             control_message,
-            ControlMessage::DeviceAccepted {
+            ControlMessage::LevelWriteFinished {
                 write_outcome: Ok(()),
                 ..
             }
@@ -72,21 +72,21 @@ impl MonitorReadings {
         };
         slider.scroll_by(scroll_step);
         match slider.update(control_message) {
-            Action::Opened => {
+            SliderAction::Opened => {
                 self.sliders
                     .iter_mut()
                     .filter(|(other_serial, _other)| **other_serial != serial)
                     .for_each(|(_other_serial, other)| other.close());
                 NodeAction::None
             }
-            Action::Commit(value) => {
+            SliderAction::WriteLevel(value) => {
                 let BusLink::Connected(session_bus) = &self.session_bus else {
                     return NodeAction::None;
                 };
                 let BusLink::Connected(system_bus) = &self.system_bus else {
                     return NodeAction::None;
                 };
-                ControlMessage::commit(
+                ControlMessage::write_level(
                     "backlight set",
                     value,
                     clightd_backlight_writes::set(
@@ -102,7 +102,7 @@ impl MonitorReadings {
                 })
                 .into()
             }
-            Action::None | Action::Right | Action::Adjust(_) if write_settled => {
+            SliderAction::None | SliderAction::SecondaryPressed if write_settled => {
                 match &self.system_bus {
                     BusLink::Connected(system_bus) => Task::perform(
                         clightd_backlight::poll_all(system_bus.clone()),
@@ -112,7 +112,7 @@ impl MonitorReadings {
                     BusLink::Connecting | BusLink::ConnectionLost(_) => NodeAction::None,
                 }
             }
-            Action::None | Action::Right | Action::Adjust(_) => NodeAction::None,
+            SliderAction::None | SliderAction::SecondaryPressed => NodeAction::None,
         }
     }
 }

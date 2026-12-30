@@ -1,5 +1,5 @@
 use iced::Task;
-use sottomano_panel_nodes::group_indicators::slider_control::{Action, ControlMessage};
+use sottomano_panel_nodes::group_indicators::slider_control::{ControlMessage, SliderAction};
 use sottomano_surfaces::hover_cards::latest_source_value::CommandOutcome;
 use sottomano_system_commands::screen_brightness_color::umbra_mode_writes::set_mode;
 use sottomano_system_readings::{
@@ -19,11 +19,11 @@ impl DarkModeControl {
         control_message: ControlMessage,
     ) -> Task<DarkModeMessage> {
         match self.readings.offsets[edge].update(control_message) {
-            Action::Opened => {
+            SliderAction::Opened => {
                 self.readings.offsets[edge.opposite_mode()].close();
                 Task::none()
             }
-            Action::Commit(value) => {
+            SliderAction::WriteLevel(value) => {
                 let schedule = &mut self.readings.auto_switch;
                 let offsets = schedule
                     .saved_schedule
@@ -37,7 +37,7 @@ impl DarkModeControl {
                     },
                 )
             }
-            Action::None | Action::Right | Action::Adjust(_) => Task::none(),
+            SliderAction::None | SliderAction::SecondaryPressed => Task::none(),
         }
     }
 

@@ -101,7 +101,7 @@ impl DarkModeControl {
                     .for_each(|edge| {
                         let minutes =
                             time_delta_to_minutes(saved.sun_event_offsets.offset_for_mode(edge));
-                        self.readings.offsets[edge].update(ControlMessage::Sample(minutes));
+                        self.readings.offsets[edge].update(ControlMessage::SourceReported(minutes));
                     });
                 NodeAction::None
             }

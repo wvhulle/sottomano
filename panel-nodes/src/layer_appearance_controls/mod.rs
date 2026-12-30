@@ -133,8 +133,7 @@ impl LayerAppearanceControls {
 
     #[must_use]
     pub fn appearance(&self) -> LayerAppearance {
-        let reported =
-            |slider: &SliderControl| slider.expanding_slider.synced_value.reported_value();
+        let reported = |slider: &SliderControl| slider.expanding_slider.synced_value.reported_value;
         let resolved = self.resolved_look();
         LayerAppearance {
             frame: FrameStyle {
@@ -151,17 +150,19 @@ impl LayerAppearanceControls {
 
     fn resample_sliders(&mut self) {
         let appearance = self.resolved_look();
-        self.opacity.update(ControlMessage::Sample(
+        self.opacity.update(ControlMessage::SourceReported(
             appearance.frame.opacity * PERCENT_PER_UNIT,
         ));
-        self.corner_radius
-            .update(ControlMessage::Sample(appearance.frame.corner_radius_px));
-        self.shadow_softness
-            .update(ControlMessage::Sample(appearance.frame.shadow_softness_px));
-        self.shadow_opacity.update(ControlMessage::Sample(
+        self.corner_radius.update(ControlMessage::SourceReported(
+            appearance.frame.corner_radius_px,
+        ));
+        self.shadow_softness.update(ControlMessage::SourceReported(
+            appearance.frame.shadow_softness_px,
+        ));
+        self.shadow_opacity.update(ControlMessage::SourceReported(
             appearance.frame.shadow_opacity * PERCENT_PER_UNIT,
         ));
-        self.outline_opacity.update(ControlMessage::Sample(
+        self.outline_opacity.update(ControlMessage::SourceReported(
             appearance.frame.outline_opacity * PERCENT_PER_UNIT,
         ));
     }

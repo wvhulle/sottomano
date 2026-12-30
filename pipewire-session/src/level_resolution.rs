@@ -43,7 +43,6 @@ struct Resolved {
 }
 
 fn resolve(levels: &Levels, level_request: LevelRequest) -> Option<Resolved> {
-    let current = levels.percent();
     let channels = levels.channel_volumes.len();
     let uniform = |percent: i64| {
         (channels > 0).then(|| Resolved {
@@ -53,10 +52,9 @@ fn resolve(levels: &Levels, level_request: LevelRequest) -> Option<Resolved> {
     };
     match level_request {
         LevelRequest::SetVolume(percent) => uniform(percent.clamp(0, 100)),
-        LevelRequest::AdjustVolume(delta) => uniform((current + delta).clamp(0, 100)),
         LevelRequest::ToggleMute => Some(Resolved {
             change: LevelChange::Mute(levels.mute_state.toggled()),
-            percent: current,
+            percent: levels.percent(),
         }),
     }
 }
@@ -146,9 +144,7 @@ impl AudioGraph {
                         change: LevelChange::Mute(app_mute_state.toggled()),
                         percent: stream.levels.percent(),
                     },
-                    LevelRequest::SetVolume(_) | LevelRequest::AdjustVolume(_) => {
-                        resolve(&stream.levels, level_request)?
-                    }
+                    LevelRequest::SetVolume(_) => resolve(&stream.levels, level_request)?,
                 };
                 Some((**id, resolved))
             })

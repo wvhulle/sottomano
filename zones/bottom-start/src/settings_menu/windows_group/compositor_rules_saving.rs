@@ -80,8 +80,8 @@ impl WindowStylingControls {
                 .corner_radius
                 .expanding_slider
                 .synced_value
-                .reported_value(),
-            gaps_px: self.gaps.expanding_slider.synced_value.reported_value(),
+                .reported_value,
+            gaps_px: self.gaps.expanding_slider.synced_value.reported_value,
         }
     }
 
@@ -146,11 +146,11 @@ impl WindowStylingControls {
 
     pub(super) fn adopt_styling(&mut self, styling: CompositorStyling) {
         self.blur_depth = styling.blur_depth;
-        self.corner_radius.update(ControlMessage::Sample(
+        self.corner_radius.update(ControlMessage::SourceReported(
             styling.layout.window_corner_radius_px,
         ));
         self.gaps
-            .update(ControlMessage::Sample(styling.layout.gaps_px));
+            .update(ControlMessage::SourceReported(styling.layout.gaps_px));
     }
 
     pub(super) fn adopt_loaded_styling(

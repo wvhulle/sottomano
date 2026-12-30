@@ -88,7 +88,7 @@ impl EntitySlider {
             LevelPower::Toggles(_) => slider.right_click(power_hint(setting.kind)),
             LevelPower::Fixed => slider,
         };
-        slider.update(ControlMessage::Sample(setting.value));
+        slider.update(ControlMessage::SourceReported(setting.value));
         slider.update(ControlMessage::Activity(slider_activity(*power)));
         EntitySlider::Level(slider)
     }
@@ -105,7 +105,7 @@ impl EntitySlider {
                 if same_scale(previous, setting) =>
             {
                 slider.set_icon(glyph);
-                slider.update(ControlMessage::Sample(setting.value));
+                slider.update(ControlMessage::SourceReported(setting.value));
                 slider.update(ControlMessage::Activity(slider_activity(*power)));
             }
             (EntitySlider::Level(_) | EntitySlider::Levelless, _) => {

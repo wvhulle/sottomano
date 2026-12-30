@@ -12,7 +12,7 @@ use sottomano_panel_nodes::group_indicators::{
         ChildEvent, ChildState, IndicatorNode, NodeAction, NodeGestures, PressStates, SectionNode,
         panel_node::PanelNode,
     },
-    slider_control::{Action, ControlMessage, SliderShownIndicator},
+    slider_control::{ControlMessage, SliderAction, SliderShownIndicator},
     toggle_control::SwitchPosition,
 };
 use sottomano_surfaces::{
@@ -174,12 +174,15 @@ impl EntityRow {
                 };
                 adopt_percent_scroll_step(slider, setting.kind, config.sliders.scroll_step);
                 match slider.update(control_message) {
-                    Action::Commit(value) => Some(EntityServiceCall::SetLevel {
+                    SliderAction::WriteLevel(value) => Some(EntityServiceCall::SetLevel {
                         kind: setting.kind,
                         value,
                     }),
-                    Action::Right => Some(EntityServiceCall::Toggle),
-                    Action::Adjust(_) | Action::Opened | Action::None => None,
+                    SliderAction::SecondaryPressed => {
+                        slider.expanding_slider.synced_value.abandon_request();
+                        Some(EntityServiceCall::Toggle)
+                    }
+                    SliderAction::Opened | SliderAction::None => None,
                 }
             }
         }

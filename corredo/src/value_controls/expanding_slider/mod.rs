@@ -10,26 +10,14 @@ use crate::{
     transitions::ExpansionState,
     value_controls::{
         SliderAccents,
-        synced_value::{Nudge, SyncedValue, ValueWrite},
+        synced_value::{SyncedValue, WriteOutcome},
     },
 };
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ScrollWrites {
-    Absolute,
-    Relative,
-}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SecondaryPress {
     Ignored,
     Reported { does: &'static str },
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum WriteOutcome {
-    Accepted,
-    Rejected,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -44,9 +32,7 @@ pub enum SliderGesture {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum SliderMessage {
     Gesture(SliderGesture),
-    AbsoluteWritten { value: f32, outcome: WriteOutcome },
-    RelativeWritten(f32),
-    RelativeFailed,
+    LevelWriteFinished { value: f32, outcome: WriteOutcome },
     SourceReported(f32),
 }
 
@@ -56,7 +42,7 @@ pub enum SliderEffect {
     Opened,
     Closed,
     SecondaryPressed,
-    Write(ValueWrite),
+    WriteLevel(f32),
 }
 
 #[derive(Clone, Copy)]
@@ -87,7 +73,6 @@ pub struct ExpandingSlider {
     pub range: RangeInclusive<f32>,
     pub scroll_step: f32,
     pub slider_step: f32,
-    scroll_writes: ScrollWrites,
     secondary_press: SecondaryPress,
 }
 
@@ -101,7 +86,6 @@ impl ExpandingSlider {
             range,
             scroll_step: 1.0,
             slider_step: 1.0,
-            scroll_writes: ScrollWrites::Absolute,
             secondary_press: SecondaryPress::Ignored,
         }
     }
@@ -118,14 +102,6 @@ impl ExpandingSlider {
     pub fn slider_step(self, slider_step: f32) -> Self {
         Self {
             slider_step,
-            ..self
-        }
-    }
-
-    #[must_use]
-    pub fn scroll_writes(self, scroll_writes: ScrollWrites) -> Self {
-        Self {
-            scroll_writes,
             ..self
         }
     }
@@ -188,23 +164,10 @@ impl ExpandingSlider {
     pub fn update(&mut self, message: SliderMessage) -> SliderEffect {
         match message {
             SliderMessage::Gesture(gesture) => self.gestured(gesture),
-            SliderMessage::AbsoluteWritten { value, outcome } => {
-                let outcome = match outcome {
-                    WriteOutcome::Accepted => Ok(()),
-                    WriteOutcome::Rejected => Err(()),
-                };
-                self.synced_value
-                    .absolute_write_finished(value, &outcome)
-                    .map_or(SliderEffect::Unchanged, SliderEffect::Write)
-            }
-            SliderMessage::RelativeWritten(value) => self
+            SliderMessage::LevelWriteFinished { value, outcome } => self
                 .synced_value
-                .relative_write_resolved(value)
-                .map_or(SliderEffect::Unchanged, SliderEffect::Write),
-            SliderMessage::RelativeFailed => {
-                self.synced_value.relative_write_failed();
-                SliderEffect::Unchanged
-            }
+                .level_write_finished(value, outcome)
+                .map_or(SliderEffect::Unchanged, SliderEffect::WriteLevel),
             SliderMessage::SourceReported(value) => {
                 self.synced_value.source_reported(value, self.slider_step);
                 SliderEffect::Unchanged
@@ -228,11 +191,11 @@ impl ExpandingSlider {
             SliderGesture::Drag(value) => self
                 .synced_value
                 .drag_moved_to(value)
-                .map_or(SliderEffect::Unchanged, SliderEffect::Write),
+                .map_or(SliderEffect::Unchanged, SliderEffect::WriteLevel),
             SliderGesture::Release => self
                 .synced_value
                 .drag_ended(self.slider_step)
-                .map_or(SliderEffect::Unchanged, SliderEffect::Write),
+                .map_or(SliderEffect::Unchanged, SliderEffect::WriteLevel),
             SliderGesture::SecondaryPress => match self.secondary_press {
                 SecondaryPress::Reported { .. } => SliderEffect::SecondaryPressed,
                 SecondaryPress::Ignored => SliderEffect::Unchanged,
@@ -247,13 +210,8 @@ impl ExpandingSlider {
         let shown = self.synced_value.shown_value();
         let target =
             (shown + steps * self.scroll_step).clamp(*self.range.start(), *self.range.end());
-        match self.scroll_writes {
-            ScrollWrites::Absolute => self.synced_value.scrolled_to(target),
-            ScrollWrites::Relative => self.synced_value.nudged_by(Nudge {
-                step_delta: target - shown,
-                resulting_value: target,
-            }),
-        }
-        .map_or(SliderEffect::Unchanged, SliderEffect::Write)
+        self.synced_value
+            .scrolled_to(target)
+            .map_or(SliderEffect::Unchanged, SliderEffect::WriteLevel)
     }
 }

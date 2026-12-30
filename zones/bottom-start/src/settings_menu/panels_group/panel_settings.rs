@@ -58,7 +58,7 @@ impl Default for PanelSettings {
 
 impl PanelFramingControls {
     pub(super) fn resample_float_offset(&mut self) {
-        self.float_offset.update(ControlMessage::Sample(
+        self.float_offset.update(ControlMessage::SourceReported(
             self.framing_overrides
                 .float_offset_px
                 .resolved(self.theme_framing.float_offset_px),
@@ -80,7 +80,7 @@ impl PanelSettings {
             .float_offset
             .expanding_slider
             .synced_value
-            .reported_value()
+            .reported_value
     }
 
     #[must_use]

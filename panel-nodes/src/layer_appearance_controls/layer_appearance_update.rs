@@ -9,7 +9,7 @@ use super::{AppearanceMessage, LayerAppearanceControls, PERCENT_PER_UNIT};
 use crate::{
     group_indicators::{
         node_tree::{KeyedChildEvent, NodeAction},
-        slider_control::{Action as SliderAction, ControlMessage},
+        slider_control::{ControlMessage, SliderAction},
     },
     setting_indicators::{SettingMessage, controlled_setting},
 };
@@ -114,7 +114,7 @@ impl LayerAppearanceControls {
             | LayerIndicatorKey::DropShadow
             | LayerIndicatorKey::Outline => return NodeAction::None,
         };
-        let SliderAction::Commit(value) = slider.update(control) else {
+        let SliderAction::WriteLevel(value) = slider.update(control) else {
             return NodeAction::None;
         };
         match key {

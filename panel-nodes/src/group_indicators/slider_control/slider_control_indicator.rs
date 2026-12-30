@@ -63,7 +63,7 @@ impl SliderControl {
         let fill = self.range_fill();
         ReadoutGauge::Gauged {
             fill,
-            live: fill * Ratio::new::<ratio::ratio>(f64::from(self.live)),
+            live: fill * Ratio::new::<ratio::ratio>(f64::from(self.peak_level)),
         }
     }
 

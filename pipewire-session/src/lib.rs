@@ -88,7 +88,6 @@ pub enum LevelTarget {
 #[derive(Debug, Clone, Copy)]
 pub enum LevelRequest {
     SetVolume(i64),
-    AdjustVolume(i64),
     ToggleMute,
 }
 

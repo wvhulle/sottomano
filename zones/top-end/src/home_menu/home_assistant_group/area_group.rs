@@ -173,7 +173,7 @@ impl GroupNode for AreaGroup {
                 let call = call_entity_service(login, entity_id.clone(), service_call);
                 match service_call {
                     EntityServiceCall::SetLevel { value, .. } => NodeAction::Run(
-                        ControlMessage::commit("Home Assistant level", value, call).map(
+                        ControlMessage::write_level("Home Assistant level", value, call).map(
                             move |control_message| {
                                 AreaMessage::Indicator(KeyedChildEvent {
                                     key: entity_id.clone(),

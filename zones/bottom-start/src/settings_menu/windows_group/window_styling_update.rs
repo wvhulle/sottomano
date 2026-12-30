@@ -1,7 +1,7 @@
 use sottomano_panel_nodes::{
     group_indicators::{
         node_tree::{ChildEvent, KeyedChildEvent, NodeAction},
-        slider_control::Action as SliderAction,
+        slider_control::SliderAction,
     },
     setting_indicators::SettingMessage,
 };
@@ -49,7 +49,7 @@ impl WindowStylingControls {
                 return NodeAction::None;
             }
         };
-        let SliderAction::Commit(value) = slider.update(control) else {
+        let SliderAction::WriteLevel(value) = slider.update(control) else {
             return NodeAction::None;
         };
         self.persist_committed_slider(key, value)

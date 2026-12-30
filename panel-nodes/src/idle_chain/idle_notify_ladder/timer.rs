@@ -4,7 +4,7 @@ use sottomano_surfaces::{
 
 use crate::{
     group_indicators::slider_control::{
-        Action, ControlMessage, SliderActivity, SliderCaption, SliderControl,
+        ControlMessage, SliderAction, SliderActivity, SliderCaption, SliderControl,
     },
     idle_chain::{
         idle_notify_ladder::{IdleTimeout, MAX_POSITION, position, timeout_at},
@@ -100,7 +100,7 @@ impl IdleTimer {
     pub fn set_timeout(&mut self, timeout: IdleTimeout) {
         self.timeout = timeout;
         self.control
-            .update(ControlMessage::Sample(position(timeout)));
+            .update(ControlMessage::SourceReported(position(timeout)));
         self.show_as_off_when_inactive();
     }
 
@@ -110,13 +110,13 @@ impl IdleTimer {
 
     pub fn update(&mut self, msg: ControlMessage) -> TimerChange {
         match self.control.update(msg) {
-            Action::Opened => TimerChange::Opened,
-            Action::Commit(value) => {
+            SliderAction::Opened => TimerChange::Opened,
+            SliderAction::WriteLevel(value) => {
                 self.timeout = timeout_at(value);
                 self.show_as_off_when_inactive();
                 TimerChange::Persist(value)
             }
-            Action::None | Action::Right | Action::Adjust(_) => TimerChange::None,
+            SliderAction::None | SliderAction::SecondaryPressed => TimerChange::None,
         }
     }
 }

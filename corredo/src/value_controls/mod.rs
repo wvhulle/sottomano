@@ -1,7 +1,7 @@
 mod expanding_slider;
 pub use expanding_slider::{
-    ExpandingSlider, ExpandingSliderParts, ScrollWrites, SecondaryPress, SliderEffect,
-    SliderGesture, SliderLook, SliderMessage, WriteOutcome,
+    ExpandingSlider, ExpandingSliderParts, SecondaryPress, SliderEffect, SliderGesture, SliderLook,
+    SliderMessage,
 };
 mod inline_slider;
 pub(crate) use inline_slider::INLINE_SLIDER_WIDTH_PX;
@@ -11,7 +11,9 @@ pub use radio_mark::{RadioMark, radio_mark};
 mod seek_bar;
 pub use seek_bar::{PlaybackProgress, PlaybackTimeline, SeekAcceptance, SeekBar, SeekMessage};
 mod synced_value;
-pub use synced_value::{DragWrites, Nudge, SourceLag, SourceTracking, SyncedValue, ValueWrite};
+pub use synced_value::{DragWrites, SourceLag, SourceTracking, SyncedValue, WriteOutcome};
+#[cfg(test)]
+mod synced_value_tests;
 mod toggle_switch;
 pub use toggle_switch::{SwitchResponse, TogglePosition, ToggleSwitch, toggle_switch};
 #[cfg(feature = "chrono")]
