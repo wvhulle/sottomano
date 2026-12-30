@@ -14,6 +14,7 @@ mod enterprise_spend;
 mod oauth_rate_limit_wait;
 mod oauth_usage_api;
 mod usage_windows;
+mod weekly_model_windows;
 
 use std::{
     fmt::{Display, Formatter, Result as FmtResult},
@@ -38,10 +39,11 @@ pub use self::{
         ClaudeOrganizationSource, SpendLimit,
     },
     usage_windows::{
-        ClaudeExtraUsage, ClaudeSessionWindow, ClaudeSonnetWindow, ClaudeUsageWindows,
-        ClaudeUsageWindowsSource, ClaudeWeeklyWindow, ExtraAllowance, ExtraSpend, ExtraStatus,
-        ExtraUsage, ExtraUsageOffer, SonnetWindow, WindowUsage,
+        ClaudeExtraUsage, ClaudeSessionWindow, ClaudeUsageWindows, ClaudeUsageWindowsSource,
+        ClaudeWeeklyWindow, ExtraAllowance, ExtraSpend, ExtraStatus, ExtraUsage, ExtraUsageOffer,
+        WindowUsage,
     },
+    weekly_model_windows::WeeklyModelWindow,
 };
 use crate::{
     ai_usage_spend::{ccusage_cli_reports, subscription_plan::SubscriptionPlan},

@@ -26,8 +26,8 @@ use sottomano_system_readings::ai_usage_spend::{
     },
     claude_usage::{
         ClaudeCcusageBlock, ClaudeCcusageModels, ClaudeCcusagePeriods, ClaudeUsageWindows,
-        ExtraAllowance, ExtraSpend, ExtraStatus, ExtraUsage, ExtraUsageOffer, SonnetWindow,
-        SubscriptionCoverage, WindowUsage,
+        ExtraAllowance, ExtraSpend, ExtraStatus, ExtraUsage, ExtraUsageOffer, SubscriptionCoverage,
+        WeeklyModelWindow, WindowUsage,
     },
     model_spend_ranking::{ModelRanking, ModelSpend},
     spend_money::{Money, usd},
@@ -117,11 +117,10 @@ fn usage_windows(tick: u32, clock: Clock) -> ClaudeUsageWindows {
         plan: SubscriptionPlan::Named("Max".to_owned()),
         session: window(42.0 + 2.0 * elapsed_ticks, TimeDelta::minutes(95), clock),
         weekly: window(31.0 + 0.5 * elapsed_ticks, TimeDelta::days(3), clock),
-        sonnet: SonnetWindow::Tracked(window(
-            12.0 + 0.5 * elapsed_ticks,
-            TimeDelta::days(3),
-            clock,
-        )),
+        weekly_models: vec![WeeklyModelWindow {
+            model_name: "Fable".to_owned(),
+            window: window(12.0 + 0.5 * elapsed_ticks, TimeDelta::days(3), clock),
+        }],
         extra: ExtraUsageOffer::Taken(ExtraUsage {
             status: ExtraStatus::Enabled,
             spent: ExtraSpend::Spent(euro_cents(spent_cents)),

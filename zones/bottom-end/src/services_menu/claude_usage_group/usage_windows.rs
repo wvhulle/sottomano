@@ -21,7 +21,8 @@ use sottomano_surfaces::{
     background_runtime::{background_work::source_subscription, clock::Clock},
     glyph_icons::phosphor::{Phosphor, Weight},
     hover_cards::{
-        hover_card_body::{Caption, SectionBody, SectionContent, dictionary_table},
+        hover_card_body::{Caption, SectionBody, SectionContent, dictionary_table, headed_table},
+        keyed_record_table::{ColumnHeading, TableRecord},
         latest_source_value::LatestSourceValue,
         value_cells::{LabeledValue, ValueCell},
     },
@@ -32,9 +33,9 @@ use sottomano_system_readings::{
     Source,
     ai_usage_spend::{
         claude_usage::{
-            ClaudeExtraUsage, ClaudeSessionWindow, ClaudeSonnetWindow, ClaudeUsageWindows,
-            ClaudeUsageWindowsSource, ClaudeWeeklyWindow, ExtraAllowance, ExtraSpend, ExtraUsage,
-            ExtraUsageOffer, SonnetWindow, WindowUsage,
+            ClaudeExtraUsage, ClaudeSessionWindow, ClaudeUsageWindows, ClaudeUsageWindowsSource,
+            ClaudeWeeklyWindow, ExtraAllowance, ExtraSpend, ExtraUsage, ExtraUsageOffer,
+            WeeklyModelWindow, WindowUsage,
         },
         subscription_plan::SubscriptionPlan,
         usage_quota::{Pace, Quota},
@@ -94,6 +95,37 @@ fn window_section(
     ))
 }
 
+fn weekly_models_section(weekly_models: &[WeeklyModelWindow], now: DateTime<Utc>) -> SectionBody {
+    SectionBody::from(headed_table(
+        [
+            ColumnHeading::titled("Used"),
+            ColumnHeading::titled("Projected At Reset"),
+            ColumnHeading::titled("Resets In"),
+        ],
+        weekly_models.iter().map(|weekly_model| {
+            let projected_at_reset = weekly_model
+                .quota(now)
+                .as_ref()
+                .and_then(Quota::projected_at_reset);
+            TableRecord::with_cells(
+                weekly_model.model_name.as_str(),
+                [
+                    Quantity::share(weekly_model.window.utilization)
+                        .decimals(2)
+                        .into(),
+                    projected_at_reset.map_or(ValueCell::Blank, |at_reset| {
+                        Quantity::share(at_reset).decimals(2).into()
+                    }),
+                    weekly_model
+                        .window
+                        .resets_at
+                        .map_or(ValueCell::Blank, |at| ValueCell::duration(at - now)),
+                ],
+            )
+        }),
+    ))
+}
+
 fn extra_section(extra: &ExtraUsage) -> SectionBody {
     let mut extra_rows = extra_status_rows(&extra.status);
     if let ExtraSpend::Spent(spent) = extra.spent {
@@ -124,7 +156,7 @@ pub enum UsageWindowsSection {
     Plan,
     SessionWindow,
     WeeklyWindow,
-    WeeklySonnetWindow,
+    WeeklyModelWindows,
     ExtraUsage,
 }
 
@@ -182,29 +214,19 @@ impl From<&StoredSecret> for UsageWindows {
                     ),
                 ),
                 (
-                    UsageWindowsSection::WeeklySonnetWindow,
-                    SectionNode::<UsageWindows>::listed(
-                        "Weekly Sonnet window",
-                        |node, _input, _config, clock| {
+                    UsageWindowsSection::WeeklyModelWindows,
+                    SectionNode::<UsageWindows> {
+                        title: "Weekly model windows",
+                        presence: |node, _input| match node.windows.get() {
+                            Some(windows) if !windows.weekly_models.is_empty() => Presence::Listed,
+                            Some(_) | None => Presence::Unlisted,
+                        },
+                        draw: |node, _input, _config, clock| {
                             node.windows.section(|windows| {
-                                let now = clock.utc();
-                                let sonnet = ClaudeSonnetWindow::from(windows);
-                                match &sonnet.window {
-                                    SonnetWindow::Tracked(window) => window_section(
-                                        window,
-                                        sonnet.quota(now).as_ref().and_then(Quota::pace),
-                                        now,
-                                    ),
-                                    SonnetWindow::Untracked => SectionBody {
-                                        caption: Caption::Uncaptioned,
-                                        content: SectionContent::Paragraph(
-                                            "no separate Sonnet limit".into(),
-                                        ),
-                                    },
-                                }
+                                weekly_models_section(&windows.weekly_models, clock.utc())
                             })
                         },
-                    ),
+                    },
                 ),
                 (
                     UsageWindowsSection::ExtraUsage,

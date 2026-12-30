@@ -1,4 +1,4 @@
-use std::{path::PathBuf, time::Duration};
+use std::{borrow::Cow, path::PathBuf, time::Duration};
 
 use chrono::{DateTime, TimeDelta, Utc};
 use futures::Stream;
@@ -10,6 +10,7 @@ use uom::si::{f64::Ratio, ratio::percent};
 use super::{
     Error, LoginKind, login_online_gate,
     oauth_usage_api::{self, PlanReply},
+    weekly_model_windows::{UsageLimit, WeeklyModelWindow},
 };
 use crate::{
     PolledSource, ReadCadence, Source,
@@ -26,7 +27,7 @@ use crate::{
 };
 
 const SESSION_LENGTH: TimeDelta = TimeDelta::hours(5);
-const WEEKLY_LENGTH: TimeDelta = TimeDelta::days(7);
+pub(super) const WEEKLY_LENGTH: TimeDelta = TimeDelta::days(7);
 
 const CLAUDE_USAGE_WINDOWS_POLLING: Duration = Duration::from_mins(1);
 
@@ -34,7 +35,7 @@ const CLAUDE_USAGE_WINDOWS_POLLING: Duration = Duration::from_mins(1);
 struct Usage {
     five_hour: WindowUsage,
     seven_day: WindowUsage,
-    seven_day_sonnet: Option<WindowUsage>,
+    limits: Vec<UsageLimit>,
     #[serde(rename = "extra_usage")]
     overage: Option<Overage>,
 }
@@ -95,12 +96,6 @@ pub struct ExtraUsage {
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub enum SonnetWindow {
-    Tracked(WindowUsage),
-    Untracked,
-}
-
-#[derive(Debug, Clone, PartialEq)]
 pub enum ExtraUsageOffer {
     Taken(ExtraUsage),
     NeverUsed,
@@ -111,7 +106,7 @@ pub struct ClaudeUsageWindows {
     pub plan: SubscriptionPlan,
     pub session: WindowUsage,
     pub weekly: WindowUsage,
-    pub sonnet: SonnetWindow,
+    pub weekly_models: Vec<WeeklyModelWindow>,
     pub extra: ExtraUsageOffer,
 }
 
@@ -134,24 +129,21 @@ impl ClaudeUsageWindows {
     }
 
     fn all_usage_windows(&self) -> impl Iterator<Item = &WindowUsage> {
-        let sonnet = match &self.sonnet {
-            SonnetWindow::Tracked(sonnet) => Some(sonnet),
-            SonnetWindow::Untracked => None,
-        };
-        [&self.session, &self.weekly].into_iter().chain(sonnet)
-    }
-
-    #[must_use]
-    pub fn sonnet_quota(&self, now: DateTime<Utc>) -> Option<Quota> {
-        let SonnetWindow::Tracked(sonnet) = &self.sonnet else {
-            return None;
-        };
-        sonnet.quota("Claude weekly Sonnet limit", WEEKLY_LENGTH, now)
+        [&self.session, &self.weekly].into_iter().chain(
+            self.weekly_models
+                .iter()
+                .map(|weekly_model| &weekly_model.window),
+        )
     }
 }
 
 impl WindowUsage {
-    fn quota(&self, label: &'static str, length: TimeDelta, now: DateTime<Utc>) -> Option<Quota> {
+    pub(super) fn quota(
+        &self,
+        label: impl Into<Cow<'static, str>>,
+        length: TimeDelta,
+        now: DateTime<Utc>,
+    ) -> Option<Quota> {
         Some(Quota::within_window(
             label,
             self.utilization,
@@ -165,16 +157,16 @@ impl WindowUsage {
 impl ClaudeUsageWindows {
     #[must_use]
     pub fn quotas(&self, now: DateTime<Utc>) -> Vec<Quota> {
-        let extra = self.extra_quota(now);
-        [
-            self.session_quota(now),
-            self.weekly_quota(now),
-            self.sonnet_quota(now),
-            extra,
-        ]
-        .into_iter()
-        .flatten()
-        .collect()
+        [self.session_quota(now), self.weekly_quota(now)]
+            .into_iter()
+            .chain(
+                self.weekly_models
+                    .iter()
+                    .map(|weekly_model| weekly_model.quota(now)),
+            )
+            .chain([self.extra_quota(now)])
+            .flatten()
+            .collect()
     }
 }
 
@@ -248,9 +240,11 @@ impl PolledSource for ClaudeUsageWindowsSource {
                 .map_or(ExtraUsageOffer::NeverUsed, Overage::extra_usage),
             session: usage.five_hour,
             weekly: usage.seven_day,
-            sonnet: usage
-                .seven_day_sonnet
-                .map_or(SonnetWindow::Untracked, SonnetWindow::Tracked),
+            weekly_models: usage
+                .limits
+                .into_iter()
+                .filter_map(UsageLimit::weekly_model_window)
+                .collect(),
         })
     }
 }
@@ -335,29 +329,6 @@ impl From<&ClaudeUsageWindows> for ClaudeWeeklyWindow {
     fn from(windows: &ClaudeUsageWindows) -> Self {
         ClaudeWeeklyWindow {
             window: windows.weekly.clone(),
-        }
-    }
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct ClaudeSonnetWindow {
-    pub window: SonnetWindow,
-}
-
-impl ClaudeSonnetWindow {
-    #[must_use]
-    pub fn quota(&self, now: DateTime<Utc>) -> Option<Quota> {
-        let SonnetWindow::Tracked(sonnet) = &self.window else {
-            return None;
-        };
-        sonnet.quota("Claude weekly Sonnet limit", WEEKLY_LENGTH, now)
-    }
-}
-
-impl From<&ClaudeUsageWindows> for ClaudeSonnetWindow {
-    fn from(windows: &ClaudeUsageWindows) -> Self {
-        ClaudeSonnetWindow {
-            window: windows.sonnet.clone(),
         }
     }
 }

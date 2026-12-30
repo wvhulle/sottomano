@@ -37,7 +37,7 @@ Budget under `[panel_menus.services.claude_usage]`.
 
 | Indicator | Press | Popup |
 |---|---|---|
-| Subscription windows |  | Subscription windows, Session window, Weekly window, Weekly Sonnet window, Extra usage |
+| Subscription windows |  | Subscription windows, Session window, Weekly window, Weekly model windows, Extra usage |
 | Enterprise credit spend |  | Enterprise credit spend, Claude organization |
 | API-priced spend |  | Spend today, Spend this week, Spend this month |
 | 5-hour block spend |  | 5-hour block spend |
