@@ -6,7 +6,7 @@ use crate::{
     source_loops::{ChangeWatchFailure, nested_gate},
     system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
-mod ccusage_monthly_usage;
+mod cli_spend;
 mod free_quota;
 mod metered_quota;
 
@@ -17,7 +17,7 @@ use futures::{Stream, StreamExt, stream};
 use serde::Deserialize;
 
 pub use self::{
-    ccusage_monthly_usage::{CopilotCcusage, CopilotCcusageSource},
+    cli_spend::{CopilotCcusage, CopilotCcusageSource},
     free_quota::{CopilotFree, CopilotFreeSource},
     metered_quota::{CopilotMetered, CopilotMeteredSource},
 };

@@ -1,5 +1,3 @@
-use std::future::ready;
-
 use sottomano_app_integration::finished_commands::{self};
 
 use crate::{
@@ -8,13 +6,14 @@ use crate::{
     source_loops::{ChangeWatchFailure, nested_gate},
     system_protocol_clients::dbus_desktop_buses::SystemBus,
 };
-mod ccusage_billing_blocks;
-mod ccusage_model_ranking;
+mod ccusage_block;
+mod ccusage_local_logs;
+mod ccusage_models;
+mod ccusage_periods;
 mod enterprise_spend;
+mod oauth_api_requests;
 mod oauth_rate_limit_wait;
-mod oauth_usage_api;
 mod usage_windows;
-mod weekly_model_windows;
 
 use std::{
     fmt::{Display, Formatter, Result as FmtResult},
@@ -23,17 +22,18 @@ use std::{
     time::Duration,
 };
 
-use futures::{Stream, StreamExt, stream};
+use futures::{Stream, StreamExt};
 use serde::Deserialize;
 use sottomano_toml_config::secrets::StoredSecret;
 
 pub use self::{
-    ccusage_billing_blocks::{
-        ClaudeCcusageBlock, ClaudeCcusageBlockSource, ClaudeCcusagePeriods,
-        ClaudeCcusagePeriodsSource, ClaudeLocalLogs, ClaudeSpendThisMonth, ClaudeSpendThisWeek,
-        ClaudeSpendToday,
+    ccusage_block::{ClaudeCcusageBlock, ClaudeCcusageBlockSource},
+    ccusage_local_logs::ClaudeLocalLogs,
+    ccusage_models::{ClaudeCcusageModels, ClaudeCcusageModelsSource},
+    ccusage_periods::{
+        ClaudeCcusagePeriods, ClaudeCcusagePeriodsSource, ClaudeSpendThisMonth,
+        ClaudeSpendThisWeek, ClaudeSpendToday,
     },
-    ccusage_model_ranking::{ClaudeCcusageModels, ClaudeCcusageModelsSource},
     enterprise_spend::{
         ClaudeEnterpriseSpend, ClaudeEnterpriseSpendSource, ClaudeOrganization,
         ClaudeOrganizationSource, SpendLimit,
@@ -41,13 +41,11 @@ pub use self::{
     usage_windows::{
         ClaudeExtraUsage, ClaudeSessionWindow, ClaudeUsageWindows, ClaudeUsageWindowsSource,
         ClaudeWeeklyWindow, ExtraAllowance, ExtraSpend, ExtraStatus, ExtraUsage, ExtraUsageOffer,
-        WindowUsage,
+        WindowUsage, weekly_model_windows::WeeklyModelWindow,
     },
-    weekly_model_windows::WeeklyModelWindow,
 };
 use crate::{
     ai_usage_spend::{ccusage_cli_reports, subscription_plan::SubscriptionPlan},
-    backing_service_availability::{Availability, AvailabilityStreams},
     network_connectivity::internet_connectivity_gate,
     system_protocol_clients::{
         http_json_client::{self},
@@ -223,46 +221,6 @@ pub(super) fn login_online_gate(
         move || {
             internet_connectivity_gate::online_gate(system_bus.clone())
                 .map(|access| access.map_err(Error::from))
-        },
-    )
-}
-
-fn local_log_samples<Sample, Failure, R>(
-    logs: ClaudeLocalLogs,
-    wanted_coverage: SubscriptionCoverage,
-    samples: impl Fn(ClaudeLocalLogs) -> R + Send + Clone + 'static,
-) -> impl Stream<Item = Result<Sample, Failure>> + Send
-where
-    Sample: PartialEq + Send + 'static,
-    Failure: From<Error> + Send + 'static,
-    R: Stream<Item = Result<Sample, Failure>> + Send,
-{
-    stream::once(ready(ccusage_cli_reports::ccusage_availability())).while_available(
-        move || {
-            let coverage_availability = move |kind: LoginKind| {
-                if SubscriptionCoverage::from(kind) == wanted_coverage {
-                    Availability::Available
-                } else {
-                    Availability::Unavailable
-                }
-            };
-            let login_matches = stream::iter(logged_out_kinds(&logs.credentials))
-                .chain(stream::iter(credential_paths(&logs.credentials)).flat_map(logins))
-                .map(coverage_availability);
-            let logs = logs.clone();
-            let samples = samples.clone();
-            login_matches.while_available(
-                move || samples(logs.clone()),
-                || Err(Error::NoMatchingLogin.into()),
-            )
-        },
-        || {
-            Err(Error::Ccusage(ccusage_cli_reports::Error::Command(
-                finished_commands::Error::NotInstalled {
-                    program: ccusage_cli_reports::PROGRAM.to_owned(),
-                },
-            ))
-            .into())
         },
     )
 }

@@ -1,3 +1,5 @@
+pub mod weekly_model_windows;
+
 use std::{borrow::Cow, path::PathBuf, time::Duration};
 
 use chrono::{DateTime, TimeDelta, Utc};
@@ -7,10 +9,10 @@ use rusty_money::iso;
 use serde::Deserialize;
 use uom::si::{f64::Ratio, ratio::percent};
 
+use self::weekly_model_windows::{UsageLimit, WeeklyModelWindow};
 use super::{
     Error, LoginKind, login_online_gate,
-    oauth_usage_api::{self, PlanReply},
-    weekly_model_windows::{UsageLimit, WeeklyModelWindow},
+    oauth_api_requests::{self, PlanReply},
 };
 use crate::{
     PolledSource, ReadCadence, Source,
@@ -27,7 +29,7 @@ use crate::{
 };
 
 const SESSION_LENGTH: TimeDelta = TimeDelta::hours(5);
-pub(super) const WEEKLY_LENGTH: TimeDelta = TimeDelta::days(7);
+const WEEKLY_LENGTH: TimeDelta = TimeDelta::days(7);
 
 const CLAUDE_USAGE_WINDOWS_POLLING: Duration = Duration::from_mins(1);
 
@@ -138,7 +140,7 @@ impl ClaudeUsageWindows {
 }
 
 impl WindowUsage {
-    pub(super) fn quota(
+    fn quota(
         &self,
         label: impl Into<Cow<'static, str>>,
         length: TimeDelta,
@@ -231,7 +233,8 @@ impl PolledSource for ClaudeUsageWindowsSource {
         let http_client = http_client.clone();
         let key = self.key_file.clone();
         let PlanReply { plan, reply: usage } =
-            oauth_usage_api::fetch::<Usage>(&http_client, &key, oauth_usage_api::USAGE_URL).await?;
+            oauth_api_requests::fetch::<Usage>(&http_client, &key, oauth_api_requests::USAGE_URL)
+                .await?;
         Ok(ClaudeUsageWindows {
             plan,
             extra: usage

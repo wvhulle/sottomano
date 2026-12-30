@@ -2,7 +2,7 @@ use chrono::{DateTime, Utc};
 use serde::Deserialize;
 use uom::si::f64::Ratio;
 
-use super::usage_windows::{WEEKLY_LENGTH, WindowUsage};
+use super::{WEEKLY_LENGTH, WindowUsage};
 use crate::{
     ai_usage_spend::usage_quota::Quota,
     system_protocol_clients::http_json_client::deserialize_percent_ratio,

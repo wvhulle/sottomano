@@ -9,7 +9,7 @@ use uom::si::{f64::Ratio, ratio::percent};
 
 use super::{
     Error, ExtraStatus, LoginKind, login_online_gate,
-    oauth_usage_api::{self, PlanReply},
+    oauth_api_requests::{self, PlanReply},
     title_case,
 };
 use crate::{
@@ -144,9 +144,12 @@ impl PolledSource for ClaudeOrganizationSource {
     ) -> Result<ClaudeOrganization, Self::SourceError> {
         let http_client = http_client.clone();
         let key = self.key_file.clone();
-        let PlanReply { reply: profile, .. } =
-            oauth_usage_api::fetch::<Profile>(&http_client, &key, oauth_usage_api::PROFILE_URL)
-                .await?;
+        let PlanReply { reply: profile, .. } = oauth_api_requests::fetch::<Profile>(
+            &http_client,
+            &key,
+            oauth_api_requests::PROFILE_URL,
+        )
+        .await?;
         Ok(profile.organization.into())
     }
 }
@@ -192,7 +195,8 @@ impl PolledSource for ClaudeEnterpriseSpendSource {
         let http_client = http_client.clone();
         let key = self.key_file.clone();
         let PlanReply { reply: usage, .. } =
-            oauth_usage_api::fetch::<Usage>(&http_client, &key, oauth_usage_api::USAGE_URL).await?;
+            oauth_api_requests::fetch::<Usage>(&http_client, &key, oauth_api_requests::USAGE_URL)
+                .await?;
         usage.spend.try_into()
     }
 }

@@ -2,33 +2,26 @@ use std::future::ready;
 
 use chrono::{DateTime, Local, Utc};
 use futures::{Stream, StreamExt, TryFutureExt};
-use sottomano_toml_config::secrets::StoredSecret;
 
-use super::{Error, local_log_samples};
+use super::{
+    Error,
+    ccusage_local_logs::{ClaudeLocalLogs, local_log_samples},
+};
 use crate::{
     ReadCadence, Source,
     ai_usage_spend::{
         calendar_spend_forecast::SpendBudget,
-        ccusage_cli_reports::{
-            self, Agent, Period, RecentUsage, TRANSCRIPT_REREAD_MINIMUM_GAP,
-            active_block_report::{self, BillingBlock},
-        },
+        ccusage_cli_reports::{self, Agent, Period, RecentUsage, TRANSCRIPT_REREAD_MINIMUM_GAP},
         claude_usage::SubscriptionCoverage,
         usage_quota::Quota,
     },
-    source_loops::{ChangeTriggerStreams, RereadSchedule},
+    source_loops::ChangeTriggerStreams,
 };
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct ClaudeCcusagePeriods {
     pub recent: RecentUsage,
     pub budget: SpendBudget,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct ClaudeLocalLogs {
-    pub budget: SpendBudget,
-    pub credentials: StoredSecret,
 }
 
 impl ClaudeCcusagePeriods {
@@ -82,62 +75,6 @@ impl ClaudeCcusagePeriods {
             recent: ccusage_cli_reports::recent(Agent::ClaudeCode).await?,
             budget: logs.budget,
         })
-    }
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub enum ClaudeCcusageBlock {
-    Active(BillingBlock),
-    NoActiveBlock,
-}
-
-#[derive(Debug, Clone, Hash)]
-pub struct ClaudeCcusageBlockSource {
-    pub logs: ClaudeLocalLogs,
-}
-
-impl Source for ClaudeCcusageBlockSource {
-    type Value = ClaudeCcusageBlock;
-    type SourceError = Error;
-
-    const NAME: &'static str = "5-hour block spend";
-
-    fn read_values(
-        self,
-    ) -> impl Stream<Item = Result<ClaudeCcusageBlock, Self::SourceError>> + Send + 'static {
-        let logs = self.logs;
-        local_log_samples(logs, SubscriptionCoverage::Uncovered, |_| {
-            ccusage_cli_reports::transcript_changes(Agent::ClaudeCode).paced_rereads(
-                TRANSCRIPT_REREAD_MINIMUM_GAP,
-                ClaudeCcusageBlock::read,
-                |block| match block {
-                    Ok(ClaudeCcusageBlock::Active(active)) => RereadSchedule::RecheckAt(
-                        ccusage_cli_reports::monotonic_instant(active.ends_at),
-                    ),
-                    Ok(ClaudeCcusageBlock::NoActiveBlock) | Err(_) => {
-                        RereadSchedule::WaitForTrigger
-                    }
-                },
-            )
-        })
-        .fuse()
-    }
-
-    fn read_cadence(_value: &Self::Value) -> ReadCadence {
-        ReadCadence::Pushed
-    }
-}
-
-impl ClaudeCcusageBlock {
-    async fn read() -> Result<Self, Error> {
-        Ok(active_block_report::active_blocks(Agent::ClaudeCode)
-            .await?
-            .into_iter()
-            .next()
-            .map_or(
-                ClaudeCcusageBlock::NoActiveBlock,
-                ClaudeCcusageBlock::Active,
-            ))
     }
 }
 
